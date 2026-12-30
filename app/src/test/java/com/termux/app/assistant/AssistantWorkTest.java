@@ -59,6 +59,19 @@ public class AssistantWorkTest {
         assertEquals("Text size to 105", title(false, "s Text size to 105", "l ls"));
     }
 
+    @Test
+    public void agentsAreCountedNotWhatWasDoneWithEach() {
+        AssistantJob job = AssistantJob.NONE;
+        AssistantWork.Builder card = new AssistantWork.Builder();
+        for (long chat : new long[] {7, 7, 8}) {
+            card.does(job.steps.size());
+            job = job.with("Codex \u00b7 " + chat + "\nGo on", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.AGENT, Risk.CHANGE, 0, false).about(job.steps.size(), chat);
+            if (job.steps.size() == 2) assertEquals("Codex \u00b7 7", card.build(job).title(says, true));
+        }
+        assertEquals("Working with 2 agents", card.build(job).title(says, true));
+        assertEquals("Worked with 2 agents", card.build(job).title(says, false));
+    }
+
     /** What came to nothing is not claimed. */
     @Test
     public void aTitleClaimsNothingThatDidNotHappen() {

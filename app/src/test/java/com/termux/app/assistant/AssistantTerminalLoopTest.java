@@ -542,7 +542,7 @@ public class AssistantTerminalLoopTest {
     /** Stop waits for nobody, and a command takes its time to die: until then it writes. */
     @Test
     public void whatADeletedChatsCommandWritesAsItDiesIsRemovedToo() throws Exception {
-        engine.setStorage(new AssistantStorage(store, home, null, id -> engine.generatingChats().contains(id)), plan -> { });
+        engine.setStorage(new AssistantStorage(store, home, null, null, id -> engine.generatingChats().contains(id)), plan -> { });
         File made = new File(home, ".assistant/chats/" + chat);
         whileRunning = () -> {
             engine.deleteChat(chat, true);

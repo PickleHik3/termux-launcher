@@ -145,6 +145,8 @@
     <string name="assistant_work_looking">Sieht sich um</string>
     <string name="assistant_work_code">Code %1$d</string>
     <string name="assistant_work_lines">%1$d Zeilen hinzugefügt, %2$d entfernt</string>
+    <string name="assistant_work_changed_since">%1$s war inzwischen geändert. „Anwenden“ holt das zurück.</string>
+    <string name="assistant_work_not_put_back">%1$s konnte nicht wiederhergestellt werden</string>
     <plurals name="assistant_work_files">
         <item quantity="one">An %1$d Datei gearbeitet</item>
         <item quantity="other">An %1$d Dateien gearbeitet</item>
@@ -161,9 +163,17 @@
         <item quantity="one">Führt %1$d Befehl aus</item>
         <item quantity="other">Führt %1$d Befehle aus</item>
     </plurals>
+    <plurals name="assistant_work_agents_now">
+        <item quantity="one">Arbeitet mit %1$d Agenten</item>
+        <item quantity="other">Arbeitet mit %1$d Agenten</item>
+    </plurals>
+    <plurals name="assistant_work_agents">
+        <item quantity="one">Mit %1$d Agenten gearbeitet</item>
+        <item quantity="other">Mit %1$d Agenten gearbeitet</item>
+    </plurals>
     <plurals name="assistant_work_failed">
-        <item quantity="one">%1$d fehlgeschlagen</item>
-        <item quantity="other">%1$d fehlgeschlagen</item>
+        <item quantity="one">%1$d Fehler</item>
+        <item quantity="other">%1$d Fehler</item>
     </plurals>
     <string name="assistant_status_asking">Wartet auf deine Antwort</string>
     <string name="assistant_away_working">Bin dabei</string>

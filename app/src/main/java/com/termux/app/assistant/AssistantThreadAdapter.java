@@ -96,6 +96,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
         }
 
+        /** The file step {@code step} of the answer changed goes back to what it was, or to what the step made of it when it is there already. */
+        default void swapEarlier(long messageId, int step) {
+        }
+
         /** The chat's terminal opens in a Workspace. */
         default void openTerminal() {
         }

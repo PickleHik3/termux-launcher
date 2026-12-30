@@ -33,7 +33,7 @@ public final class AssistantStorage {
     public enum Kind {
         /** What was made in the chats' own folders. The user's: it goes only when they say so. */
         FILES,
-        /** The chats themselves, with what the tools printed. */
+        /** The chats themselves, with what the tools printed and what the files they changed were before. */
         CHATS,
         /** Copies of the pictures in a chat. They go with it, as {@link #OUTPUT} does. */
         PICTURES,
@@ -121,10 +121,12 @@ public final class AssistantStorage {
     private final Map<Kind, File> roots = new EnumMap<>(Kind.class);
     private final LongPredicate works;
     private final File sandbox;
+    @Nullable private final File earlier;
     @Nullable private volatile OtherAgents.Git git;
 
-    /** {@code works}: whether the chat of that id writes an answer now. */
-    AssistantStorage(@NonNull AssistantChatStore store, @NonNull File home, @Nullable File pictures, @NonNull LongPredicate works) {
+    /** {@code earlier}: where {@code EarlierFiles} keeps its own; {@code works}: whether the chat of that id writes an answer now. */
+    AssistantStorage(@NonNull AssistantChatStore store, @NonNull File home, @Nullable File pictures, @Nullable File earlier, @NonNull LongPredicate works) {
+        this.earlier = earlier;
         this.store = store;
         this.works = works;
         sandbox = AssistantSandbox.folder(home);
@@ -157,9 +159,11 @@ public final class AssistantStorage {
         long all = 0, tools = 0;
         for (Map.Entry<Long, String> chat : titles.entrySet()) {
             long[] size = sizes.getOrDefault(chat.getKey(), new long[2]);
+            Tally before = new Tally();
+            if (earlier != null) count(before, new File(earlier, String.valueOf(chat.getKey())).toPath(), Long.MAX_VALUE);
             all += size[0];
             tools += size[1];
-            chats.add(new Item(chat.getKey(), chat.getValue(), size[0], 0, Collections.emptyList(), works.test(chat.getKey())));
+            chats.add(new Item(chat.getKey(), chat.getValue(), size[0] + before.bytes, 0, Collections.emptyList(), works.test(chat.getKey())));
         }
         put(kept, Kind.CHATS, chats);
         kept.mostlyTools = tools > all / 2;
@@ -245,11 +249,16 @@ public final class AssistantStorage {
     /** Removes what is left of chats that are no more. Ids are not given twice: one begun meanwhile keeps its own. */
     void clearGone(@NonNull Kind kind) {
         for (long chat : folders(kind)) if (store.chat(chat) == null) delete(kind, chat);
+        if (kind != Kind.CHATS) return;
+        for (long chat : folders(earlier)) if (store.chat(chat) == null) clear(new File(earlier, String.valueOf(chat)), false);
     }
 
     private List<Long> folders(Kind kind) {
+        return folders(roots.get(kind));
+    }
+
+    private static List<Long> folders(@Nullable File root) {
         List<Long> out = new ArrayList<>();
-        File root = roots.get(kind);
         String[] names = root == null ? null : root.list();
         if (names != null) for (String name : names) {
             // As the app writes an id, and no other way.

@@ -39,7 +39,8 @@ final class AssistantDiffView extends HorizontalScrollView {
     /** {@code diff}: lines that begin with "+ " or "- ". */
     void show(@NonNull String diff, @NonNull AssistantUi.Palette p) {
         boolean dark = ColorUtils.calculateLuminance(p.onSurface) > .5;
-        setBackgroundColor(dark ? 0x2E000000 : 0x0D141428);
+        // Darker or lighter than the card, whichever its words are not: they are read on their colours too.
+        setBackgroundColor(dark ? 0x2E000000 : 0x73FFFFFF);
         lines.gives = p.success;
         lines.takes = p.stepLoseInk;
         lines.setTextColor(p.onSurfaceVariant);

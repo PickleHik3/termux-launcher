@@ -75,10 +75,13 @@ public final class AssistantJob {
         public final long tookMs;
         /** How many lines a change to a file gave it and took from it; -1 where nobody counted. */
         final int plus, minus;
+        /** What the file it changed was before; null where that is not kept. */
+        @Nullable final Earlier earlier;
 
         private Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
              @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, @Nullable Risk risk, int at,
-             boolean shown, long startedMs, long tookMs, long chat, int plus, int minus) {
+             boolean shown, long startedMs, long tookMs, long chat, int plus, int minus, @Nullable Earlier earlier) {
+            this.earlier = earlier;
             this.plus = plus;
             this.minus = minus;
             this.chat = chat;
@@ -134,6 +137,31 @@ public final class AssistantJob {
         /** That file was there: {@code write} says of one that all of it goes. */
         boolean edits() {
             return command.startsWith("edit ") || command.contains("\n- ");
+        }
+    }
+
+    /** What a changed file was before, and how to put that back ({@code EarlierFiles}). */
+    static final class Earlier {
+        /** Where the file is, the name what it was is kept by, and the mark of what the change made of it. */
+        @NonNull final String path, name, left;
+        /** The user put it back: what is kept is what the change had made of it. */
+        final boolean isBack;
+
+        Earlier(@NonNull String path, @NonNull String name, @NonNull String left, boolean isBack) {
+            this.path = path;
+            this.name = name;
+            this.left = left;
+            this.isBack = isBack;
+        }
+
+        @NonNull
+        JSONObject toJson() throws JSONException {
+            return new JSONObject().put("path", path).put("name", name).put("left", left).put("back", isBack);
+        }
+
+        @Nullable
+        static Earlier fromJson(@Nullable JSONObject json) {
+            return json == null ? null : new Earlier(json.optString("path"), json.optString("name"), json.optString("left"), json.optBoolean("back"));
         }
     }
 
@@ -209,7 +237,10 @@ public final class AssistantJob {
     @NonNull
     String signature(boolean printed) {
         Step last = last();
-        return last == null ? "" : steps.size() + " " + open() + " " + last.state + " " + last.exitCode + (printed ? " " + last.output.length() : "");
+        if (last == null) return "";
+        StringBuilder back = new StringBuilder();
+        for (int i = 0; i < steps.size(); i++) if (steps.get(i).earlier != null) back.append(steps.get(i).earlier.isBack ? " -" : " +").append(i);
+        return steps.size() + " " + open() + " " + last.state + " " + last.exitCode + (printed ? " " + last.output.length() : "") + back;
     }
 
     @VisibleForTesting
@@ -229,7 +260,7 @@ public final class AssistantJob {
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
                       @NonNull Kind kind, @Nullable Risk risk, int at, boolean shown) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, risk, at, shown, System.currentTimeMillis(), -1L, 0L, -1, -1));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, risk, at, shown, System.currentTimeMillis(), -1L, 0L, -1, -1, null));
         return new AssistantJob(next);
     }
 
@@ -267,7 +298,7 @@ public final class AssistantJob {
         // Of one read back from the store nobody knows when it began.
         boolean timed = started >= 0L && step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
         next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.risk, step.at,
-            step.shown, started, timed ? Math.max(0L, now - started) : -1L, step.chat, step.plus, step.minus));
+            step.shown, started, timed ? Math.max(0L, now - started) : -1L, step.chat, step.plus, step.minus, step.earlier));
         return new AssistantJob(next);
     }
 
@@ -277,7 +308,7 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, workspace, pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier));
         return new AssistantJob(next);
     }
 
@@ -287,7 +318,17 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, chat, step.plus, step.minus));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, chat, step.plus, step.minus, step.earlier));
+        return new AssistantJob(next);
+    }
+
+    /** What the file step {@code index} changed was before. */
+    @NonNull
+    AssistantJob earlier(int index, @NonNull Earlier earlier) {
+        List<Step> next = new ArrayList<>(steps);
+        Step step = next.get(index);
+        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, earlier));
         return new AssistantJob(next);
     }
 
@@ -298,7 +339,7 @@ public final class AssistantJob {
         int index = next.size() - 1;
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, plus, minus));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, plus, minus, step.earlier));
         return new AssistantJob(next);
     }
 
@@ -329,6 +370,7 @@ public final class AssistantJob {
                 if (step.at >= 0) each.put("at", step.at);
                 if (step.chat > 0L) each.put("chat", step.chat);
                 if (step.tookMs >= 0L) each.put("ms", step.tookMs);
+                if (step.earlier != null) each.put("earlier", step.earlier.toJson());
                 if (step.plus >= 0) each.put("plus", step.plus).put("minus", step.minus);
                 out.put(each);
             }
@@ -352,7 +394,7 @@ public final class AssistantJob {
                     each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0), false, false,
                     each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND,
                     each.has("risk") ? Risk.valueOf(each.getString("risk")) : null, each.optInt("at", -1),
-                    false, -1L, each.optLong("ms", -1L), each.optLong("chat", 0L), each.optInt("plus", -1), each.optInt("minus", -1)));
+                    false, -1L, each.optLong("ms", -1L), each.optLong("chat", 0L), each.optInt("plus", -1), each.optInt("minus", -1), Earlier.fromJson(each.optJSONObject("earlier"))));
             }
             return new AssistantJob(steps);
         } catch (JSONException | IllegalArgumentException e) {

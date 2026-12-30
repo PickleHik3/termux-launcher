@@ -42,7 +42,7 @@ final class AssistantWorkView extends LinearLayout {
     private static final int ICON_START_DP = 14, WORDS_DP = 42, END_DP = 14, ICON_DP = 16;
     /** The title's sign, and where it begins, dp. */
     private static final int SIGN_DP = 20, SIGN_START_DP = 12;
-    private static final int TITLE_DP = 42, LINE_DP = 34, ONE_LINE_DP = 42, BUTTON_DP = 40;
+    private static final int TITLE_DP = 42, LINE_DP = 34, ONE_LINE_DP = 42, BUTTON_DP = 40, BUTTON_SIDE_DP = 12;
     /** Under the last line, dp: a coloured one does not reach the card's corners. */
     private static final int UNDER_DP = 6;
 
@@ -82,19 +82,38 @@ final class AssistantWorkView extends LinearLayout {
         addView(title, wide());
         lines = new Lines(context);
         addView(lines, wide());
-        goes = AssistantUi.text(context);
-        goes.setGravity(Gravity.CENTER_VERTICAL);
-        goes.setMinHeight(dp(BUTTON_DP));
-        goes.setPadding(dp(12), 0, dp(12), 0);
+        goes = button(context);
         goes.setOnClickListener(v -> {
             if (row != null && row.jobGoesTo != null) actions.goToWorkspace(row.jobGoesToPane);
             else actions.openTerminal();
         });
-        LayoutParams gp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gp.gravity = Gravity.END;
-        gp.setMarginEnd(dp(6));
-        addView(goes, gp);
+        addView(goes, atEnd(context));
         setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+    }
+
+    /** Words at the card's end that do something. */
+    @NonNull
+    private static TextView button(@NonNull Context context) {
+        TextView button = AssistantUi.text(context);
+        button.setGravity(Gravity.CENTER_VERTICAL);
+        button.setMinHeight(AssistantUi.dp(context, BUTTON_DP));
+        button.setPadding(AssistantUi.dp(context, BUTTON_SIDE_DP), 0, AssistantUi.dp(context, BUTTON_SIDE_DP), 0);
+        return button;
+    }
+
+    @NonNull
+    private static LayoutParams atEnd(@NonNull Context context) {
+        LayoutParams params = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.gravity = Gravity.END;
+        // Its words end where those of the lines do.
+        params.setMarginEnd(AssistantUi.dp(context, END_DP - BUTTON_SIDE_DP));
+        return params;
+    }
+
+    private static void dress(@NonNull TextView button, @StringRes int says, @NonNull AssistantUi.Palette p) {
+        AssistantUi.labelSmall(button, p.primary);
+        button.setText(says);
+        button.setBackground(AssistantUi.ripple(button.getContext(), AssistantUi.fill(Color.WHITE, AssistantUi.dp(button.getContext(), BUTTON_DP) / 2f)));
     }
 
     private int dp(float dp) {
@@ -143,9 +162,8 @@ final class AssistantWorkView extends LinearLayout {
         boolean opens = !r.asks() && (r.jobGoesTo != null || opensTerminal && looksIn);
         AssistantUi.setVisible(goes, opens);
         if (opens) {
-            AssistantUi.labelSmall(goes, p.primary);
-            goes.setText(r.jobGoesTo != null ? getContext().getString(R.string.assistant_job_go, r.jobGoesTo) : getContext().getString(R.string.assistant_job_open));
-            goes.setBackground(AssistantUi.ripple(getContext(), AssistantUi.fill(Color.WHITE, dp(BUTTON_DP) / 2f)));
+            dress(goes, R.string.assistant_job_open, p);
+            if (r.jobGoesTo != null) goes.setText(getContext().getString(R.string.assistant_job_go, r.jobGoesTo));
         }
         setPadding(0, 0, 0, titled && lines.getChildCount() > 0 && !opens ? dp(UNDER_DP) : 0);
         float[] radii = AssistantThreadAdapter.corners(this, r.starts, r.ends, r.opensUnder);
@@ -185,7 +203,7 @@ final class AssistantWorkView extends LinearLayout {
             addView(sign, sp);
             says = AssistantUi.text(context);
             says.setSingleLine(true);
-            says.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+            says.setEllipsize(TextUtils.TruncateAt.END);
             addView(says, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             failed = AssistantUi.text(context);
             LayoutParams fp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -380,6 +398,8 @@ final class AssistantWorkView extends LinearLayout {
         private final Line line;
         private final TextView printed;
         @Nullable private AssistantDiffView diff;
+        /** The file goes back to what it was before this step, or to what the step made of it. */
+        @Nullable private TextView back;
         /** What it stands on. */
         private int fill;
 
@@ -432,6 +452,15 @@ final class AssistantWorkView extends LinearLayout {
             if (changed && diff == null) addView(diff = new AssistantDiffView(context, AssistantUi.dp(context, WORDS_DP), AssistantUi.dp(context, END_DP)), 1, wide());
             if (diff != null) AssistantUi.setVisible(diff, changed);
             if (changed) diff.show(change, p);
+            boolean goesBack = open && step.earlier != null && !row.jobLive;
+            if (goesBack && back == null) addView(back = button(context), atEnd(context));
+            if (back != null) AssistantUi.setVisible(back, goesBack);
+            if (goesBack) {
+                dress(back, step.earlier.isBack ? R.string.assistant_card_apply : R.string.assistant_skill_put_back, p);
+                long message = row.messageId;
+                int at = row.jobFrom + index;
+                back.setOnClickListener(v -> actions.swapEarlier(message, at));
+            }
 
             boolean newest = runs && !open && !row.jobTaken && step.isCommand(), prints = !output.isEmpty() && (open || newest);
             AssistantUi.setVisible(printed, prints);
@@ -507,6 +536,8 @@ final class AssistantWorkView extends LinearLayout {
                 boolean code = step.isCommand();
                 line.ends(code ? context.getString(R.string.assistant_work_code, step.exitCode) : context.getString(R.string.assistant_inbox_failed), p.error,
                     code ? context.getString(R.string.assistant_job_failed, step.exitCode) : null);
+            } else if (step.earlier != null && step.earlier.isBack) {
+                line.ends(context.getString(R.string.assistant_card_undone), p.onSurfaceVariant, null);
             } else if (step.plus > 0 || step.minus > 0) {
                 line.ends((step.plus > 0 ? "+" + step.plus : "") + (step.plus > 0 && step.minus > 0 ? " " : "") + (step.minus > 0 ? "−" + step.minus : ""),
                     p.onSurfaceVariant, context.getString(R.string.assistant_work_lines, step.plus, Math.max(0, step.minus)));

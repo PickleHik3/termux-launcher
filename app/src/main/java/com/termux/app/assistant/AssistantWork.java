@@ -162,6 +162,7 @@ final class AssistantWork {
         // 1 for a file that was made, 2 for one that was changed, 3 for both.
         Map<String, Integer> files = new LinkedHashMap<>();
         List<AssistantJob.Step> others = new ArrayList<>(), commands = new ArrayList<>();
+        java.util.Set<Long> agents = new java.util.HashSet<>();
         int looks = 0, ran = 0;
         boolean onlyLooks = true;
         for (AssistantJob.Step step : job.steps) {
@@ -179,7 +180,8 @@ final class AssistantWork {
                 continue;
             } else if (file != null) {
                 files.merge(file, step.edits() ? 2 : 1, (was, now) -> was | now);
-            } else {
+            } else if (step.kind != AssistantJob.Kind.AGENT || agents.add(step.chat)) {
+                // Whatever it did with one agent, that is one.
                 others.add(step);
             }
         }
@@ -192,6 +194,7 @@ final class AssistantWork {
         }
         if (files.size() > 1) return count(says, live ? R.plurals.assistant_work_files_now : R.plurals.assistant_work_files, files.size());
         if (others.size() == 1) return firstLine(others.get(0).command);
+        if (others.size() > 1 && agents.size() == others.size()) return count(says, live ? R.plurals.assistant_work_agents_now : R.plurals.assistant_work_agents, agents.size());
         if (others.size() > 1) return count(says, R.plurals.assistant_job_steps, others.size());
         if (commands.size() + looks == 0) return count(says, R.plurals.assistant_job_steps, ran);
         if (commands.size() == 1 && (looks == 0 || !onlyLooks)) {

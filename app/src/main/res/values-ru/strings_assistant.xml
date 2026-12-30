@@ -147,6 +147,8 @@
     <string name="assistant_work_looking">Смотрит, что есть</string>
     <string name="assistant_work_code">код %1$d</string>
     <string name="assistant_work_lines">Добавлено строк: %1$d, удалено: %2$d</string>
+    <string name="assistant_work_changed_since">Файл %1$s с тех пор изменился. «Применить» вернёт эти изменения.</string>
+    <string name="assistant_work_not_put_back">Не удалось вернуть %1$s</string>
     <plurals name="assistant_work_files">
         <item quantity="one">Работа с %1$d файлом</item>
         <item quantity="few">Работа с %1$d файлами</item>
@@ -170,6 +172,18 @@
         <item quantity="few">Выполняет %1$d команды</item>
         <item quantity="many">Выполняет %1$d команд</item>
         <item quantity="other">Выполняет %1$d команды</item>
+    </plurals>
+    <plurals name="assistant_work_agents_now">
+        <item quantity="one">Работает с %1$d агентом</item>
+        <item quantity="few">Работает с %1$d агентами</item>
+        <item quantity="many">Работает с %1$d агентами</item>
+        <item quantity="other">Работает с %1$d агентами</item>
+    </plurals>
+    <plurals name="assistant_work_agents">
+        <item quantity="one">Работа с %1$d агентом</item>
+        <item quantity="few">Работа с %1$d агентами</item>
+        <item quantity="many">Работа с %1$d агентами</item>
+        <item quantity="other">Работа с %1$d агентами</item>
     </plurals>
     <plurals name="assistant_work_failed">
         <item quantity="one">%1$d с ошибкой</item>

@@ -13,6 +13,7 @@ import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
 import com.termux.app.assistant.agent.tools.BashRisk;
 import com.termux.app.assistant.agent.tools.BashTool;
+import com.termux.app.assistant.agent.tools.EarlierFiles;
 import com.termux.app.assistant.agent.tools.PlanTool;
 import com.termux.app.assistant.phone.PhoneTool;
 
@@ -70,6 +71,9 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** The newest call. */
     @NonNull private volatile String called = "";
     private final Object oneAtATime = new Object();
+    @Nullable private EarlierFiles earlier;
+    /** The files the calls at hand write over, each with the name what it was is kept by. */
+    private final Map<String, String[]> writesOver = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile boolean asksWithin;
     @NonNull private Supplier<ApprovalMode> mode = () -> ApprovalMode.ASK;
     /** Where a yes to one extension's tool is kept, far below the other places. */
@@ -88,6 +92,13 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         this.stopped = stopped;
         this.onChange = onChange;
         this.onStep = onStep;
+    }
+
+    /** Keeps what the files its calls write over were before. */
+    @NonNull
+    AssistantAgentTurn keepsIn(@Nullable EarlierFiles files) {
+        earlier = files;
+        return this;
     }
 
     /** Has launcherctl ask here for what a command of this answer has it do, until {@link #end}. */
@@ -259,12 +270,28 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         runs.put(callId, risk);
         String said = tool.summary(args, context.get());
         int[] lines = tool.linesChanged(args, context.get());
+        keepEarlier(callId, tool, args);
         become(job -> {
             stepOf.put(callId, job.steps.size());
             AssistantJob next = job.with(said, AssistantJob.State.RUNNING, place == null ? null : place.workspace,
                 place == null ? 0 : place.pane, place != null && place.usersOwn, kind, risk, saidChars, args.optBoolean(BashTool.SHOW));
             return lines == null ? next : next.lastCounts(lines[0], lines[1]);
         });
+    }
+
+    /** Keeps the file the call writes over as it is now, in place of what was kept of it for this call. */
+    private void keepEarlier(String callId, AgentTool tool, JSONObject args) {
+        EarlierFiles files = earlier;
+        if (files == null) return;
+        forgetEarlier(callId);
+        java.io.File file = tool.writesOver(args, context.get());
+        String name = file == null ? null : files.keep(chatId, file);
+        if (name != null) writesOver.put(callId, new String[] {file.getPath(), name});
+    }
+
+    private void forgetEarlier(String callId) {
+        String[] kept = writesOver.remove(callId);
+        if (kept != null && earlier != null) earlier.forget(chatId, kept[1]);
     }
 
     /** {@link #onCall} of an agent's step, which may come while a command of another step has launcherctl ask. */
@@ -302,7 +329,11 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         runs.remove(called);
         become(job -> job.lastAsks(kept == NEVER_KEPT));
         boolean yes = approvals.await(chatId, kept, messageId, stopped);
-        if (yes) runs.put(called, risk);
+        if (yes) {
+            runs.put(called, risk);
+            // The user may have changed it while they were asked.
+            keepEarlier(called, tool, args);
+        }
         become(job -> job.lastBecame(yes ? AssistantJob.State.RUNNING : AssistantJob.State.REFUSED, null, ""));
         return yes;
     }
@@ -349,7 +380,14 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     @Override
     public void onResult(@NonNull String callId, @NonNull ToolResult result) {
         runs.remove(callId);
-        become(job -> ended(job, callId, result));
+        String[] kept = result.error || result.ran != ToolResult.Ran.YES ? null : writesOver.remove(callId);
+        forgetEarlier(callId);
+        String left = kept == null ? "" : EarlierFiles.mark(new java.io.File(kept[0]));
+        become(job -> {
+            Integer at = stepOf.get(callId);
+            AssistantJob next = ended(job, callId, result);
+            return kept == null || at == null || at >= next.steps.size() ? next : next.earlier(at, new AssistantJob.Earlier(kept[0], kept[1], left, false));
+        });
     }
 
     /** {@code job} with the call's step ended. */
@@ -381,6 +419,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     void end() {
         LIVE.remove(chatId, this);
         runs.clear();
+        for (String callId : new java.util.ArrayList<>(writesOver.keySet())) forgetEarlier(callId);
         become(AssistantJob::ended);
     }
 

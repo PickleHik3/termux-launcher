@@ -452,11 +452,11 @@ public class AssistantChatViewTest {
         return out.toString();
     }
 
-    private static AssistantChatView worked(AssistantJob job) {
+    private AssistantChatView worked(AssistantJob job) {
         return worked(job, new AssistantRows.Context());
     }
 
-    private static AssistantChatView worked(AssistantJob job, AssistantRows.Context context) {
+    private AssistantChatView worked(AssistantJob job, AssistantRows.Context context) {
         List<AssistantMessage> messages = Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
             "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson()));
         AssistantChatView[] made = new AssistantChatView[1];
@@ -466,6 +466,7 @@ public class AssistantChatViewTest {
             @Override public void copy(@NonNull String text) { }
             @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
             @Override public void retry(long messageId) { }
+            @Override public void swapEarlier(long messageId, int step) { swapped += messageId + " " + step; }
             @Override public void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
                 context.opened.put(row.key, unfold);
                 made[0].adapter().submit(AssistantRows.build(messages, -1, context));
@@ -560,6 +561,24 @@ public class AssistantChatViewTest {
         assertEquals("build it | Changed app.js | Now. | edit site/app.js | +2 −1 | ls | Done.", said(chat, "Changed app.js"));
         assertEquals("build it | Changed app.js | Now. | edit site/app.js | +2 −1 | - old\n+ new\n+ more | ls | Done.", said(chat, "edit site/app.js"));
     }
+
+    /** An opened change can be taken back, and brought again; its line says which it is. */
+    @Test
+    public void aChangeIsTakenBackFromItsStep() {
+        for (boolean isBack : new boolean[] {false, true}) {
+            AssistantJob job = alone(AssistantJob.Kind.FILE, "edit app.js\n- old\n+ new", AssistantJob.State.DONE, "").lastCounts(1, 1)
+                .earlier(0, new AssistantJob.Earlier("/a/app.js", "7", "", isBack));
+            AssistantChatView chat = worked(job);
+            String line = "build it | edit app.js | " + (isBack ? "Undone" : "+1 −1");
+            assertEquals(line + " | Now. | Done.", said(chat, null));
+            assertTrue(said(chat, "edit app.js"), said(chat, null).startsWith(line + " | - old\n+ new | " + (isBack ? "Apply" : "Put back")));
+            tap(chat, isBack ? "Apply" : "Put back");
+            assertEquals("2 0", swapped);
+            swapped = "";
+        }
+    }
+
+    private String swapped = "";
 
     /** Seen on a phone: over a bright wallpaper a card that is an edge alone cannot be read. */
     @Test

@@ -53,6 +53,12 @@ public final class EditTool implements AgentTool {
         return lasting ? Preview.lasting(out.toString()) : Preview.cut(out.toString());
     }
 
+    @Nullable @Override public File writesOver(@NonNull JSONObject args, @NonNull ToolContext context) {
+        String path = args.optString("path");
+        File file = path.isEmpty() ? null : context.resolve(path);
+        return file != null && file.isFile() ? file : null;
+    }
+
     @NonNull @Override public int[] linesChanged(@NonNull JSONObject args, @NonNull ToolContext context) {
         int[] changed = new int[2];
         JSONArray edits = edits(args);

@@ -146,6 +146,8 @@
     <string name="assistant_work_looking">Dando uma olhada</string>
     <string name="assistant_work_code">código %1$d</string>
     <string name="assistant_work_lines">%1$d linhas adicionadas, %2$d removidas</string>
+    <string name="assistant_work_changed_since">%1$s tinha mudado desde então. Aplicar traz isso de volta.</string>
+    <string name="assistant_work_not_put_back">Não foi possível restaurar %1$s</string>
     <plurals name="assistant_work_files">
         <item quantity="one">Trabalhou em %1$d arquivo</item>
         <item quantity="many">Trabalhou em %1$d arquivos</item>
@@ -165,6 +167,16 @@
         <item quantity="one">Executando %1$d comando</item>
         <item quantity="many">Executando %1$d comandos</item>
         <item quantity="other">Executando %1$d comandos</item>
+    </plurals>
+    <plurals name="assistant_work_agents_now">
+        <item quantity="one">Trabalhando com %1$d agente</item>
+        <item quantity="many">Trabalhando com %1$d agentes</item>
+        <item quantity="other">Trabalhando com %1$d agentes</item>
+    </plurals>
+    <plurals name="assistant_work_agents">
+        <item quantity="one">Trabalhou com %1$d agente</item>
+        <item quantity="many">Trabalhou com %1$d agentes</item>
+        <item quantity="other">Trabalhou com %1$d agentes</item>
     </plurals>
     <plurals name="assistant_work_failed">
         <item quantity="one">%1$d falhou</item>

@@ -1351,6 +1351,15 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
+    public void swapEarlier(long messageId, int step) {
+        AssistantEngine.getInstance(context).swapEarlier(conversation.snapshot().chatId, messageId, step, (outcome, file) -> {
+            if (outcome == com.termux.app.assistant.agent.tools.EarlierFiles.Outcome.BACK) return;
+            AppNotice.show(context, context.getString(outcome == com.termux.app.assistant.agent.tools.EarlierFiles.Outcome.FAILED
+                ? R.string.assistant_work_not_put_back : R.string.assistant_work_changed_since, file.getName()));
+        });
+    }
+
+    @Override
     public void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
         opened.put(row.key, unfold);
         staysPut = true;
