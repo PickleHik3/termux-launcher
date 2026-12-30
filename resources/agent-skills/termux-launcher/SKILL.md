@@ -21,10 +21,10 @@ launcherctl --help all      # every command
 launcherctl run --help      # one of them: usage, every flag, what it does
 ```
 
-`run` and `wait` exit with your command's own code, with 124 while it still runs or waits for an answer, and with 125 when
-`launcherctl` itself could not. The others exit 1 when the launcher refuses, with its `code` and `message`, and 2 for a
-mistake in the command line. Don't leave arguments off to see what a command wants: `launcherctl pane open` alone opens a
-pane.
+`run` and `wait` exit with your command's own code, and with 124 while it still runs or waits for an answer. `start` exits 0,
+or with the command's code when that ended at once. All three exit 125 when `launcherctl` itself could not. The other
+commands exit 1 when the launcher refuses, with its `code` and `message`, and 2 for a mistake in the command line. Don't
+leave arguments off to see what a command wants: `launcherctl pane open` alone opens a pane.
 
 | You want to... | Run | More in |
 | --- | --- | --- |

@@ -215,6 +215,7 @@ public final class LauncherSkill {
                 State state = state();
                 if (state == State.CHANGED || state == State.GONE) return false;
                 if (state == State.NONE || !build.equals(stamp(folder)[0])) write();
+                else clearOld();
             } catch (IOException | RuntimeException e) {
                 Logger.logStackTraceWithMessage("LauncherSkill", "The skill was not written", e);
                 return false;
@@ -243,8 +244,12 @@ public final class LauncherSkill {
     @WorkerThread
     boolean leadsToGuide() {
         Path docs = new File(folder, DOCS).toPath();
+        return leadsTo(docs, AssistantGuideFiles.folder(home));
+    }
+
+    private static boolean leadsTo(Path link, File there) {
         try {
-            return Files.isSymbolicLink(docs) && Files.readSymbolicLink(docs).equals(AssistantGuideFiles.folder(home).toPath());
+            return Files.isSymbolicLink(link) && Files.readSymbolicLink(link).equals(there.toPath());
         } catch (IOException e) {
             return false;
         }
@@ -333,6 +338,15 @@ public final class LauncherSkill {
     }
 
     /** Whole at each moment: the new one is finished beside the old one, which goes when the new one is in its place. */
+    /** The one the skill replaced: left there, it would read as a write that was cut short. */
+    private void clearOld() {
+        try {
+            delete(old.toPath());
+        } catch (IOException e) {
+            Logger.logError("LauncherSkill", "The old skill is still there: " + e);
+        }
+    }
+
     private void write() throws IOException {
         Map<String, byte[]> files = source.files();
         delete(next.toPath());
@@ -349,7 +363,7 @@ public final class LauncherSkill {
         }
         Files.move(next.toPath(), folder.toPath(), StandardCopyOption.ATOMIC_MOVE);
         done.set(WRITTEN);
-        delete(old.toPath());
+        clearOld();
     }
 
     /**
@@ -361,7 +375,12 @@ public final class LauncherSkill {
         boolean there = claude.isDirectory();
         for (File each : bins()) there |= new File(each, "claude").canExecute();
         Path link = new File(skills, NAME).toPath();
-        if (!there || Files.exists(link, LinkOption.NOFOLLOW_LINKS) || !asked && done.has(LINKED) && skills.isDirectory()) return;
+        if (Files.exists(link, LinkOption.NOFOLLOW_LINKS)) {
+            // tlstore's leads to the same place, and is as good.
+            if (leadsTo(link, folder)) done.set(LINKED);
+            return;
+        }
+        if (!there || !asked && done.has(LINKED) && skills.isDirectory()) return;
         // It may be a link itself, to where the user keeps their skills; what is no folder is theirs too.
         if (!skills.isDirectory() && Files.exists(skills.toPath(), LinkOption.NOFOLLOW_LINKS)) return;
         try {

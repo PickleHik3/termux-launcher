@@ -169,6 +169,28 @@ public class LauncherSkillTest {
     }
 
     @Test
+    public void whatAnUpdateLeftBehindDoesNotBringADeletedSkillBack() throws Exception {
+        program(new File(bin, "pi"));
+        skill("1", "One").keep();
+        Files.createDirectories(at(".agents/skills/.termux-launcher.old/references"));
+        skill("1", "One").keep();
+        assertArrayEquals(new String[] {"termux-launcher"}, new File(home, ".agents/skills").list());
+        Files.move(at(".agents/skills/termux-launcher"), at("elsewhere"));
+        assertEquals(State.GONE, skill("1", "One").state());
+    }
+
+    @Test
+    public void aLinkThatTlstoreMadeIsNotMadeAgainEither() throws Exception {
+        program(new File(bin, "claude"));
+        Files.createDirectories(at(".claude/skills"));
+        Files.createSymbolicLink(at(".claude/skills/termux-launcher"), at(".agents/skills/termux-launcher"));
+        skill("1", "One").keep();
+        Files.delete(at(".claude/skills/termux-launcher"));
+        skill("1", "One").keep();
+        assertFalse(Files.exists(at(".claude/skills/termux-launcher")));
+    }
+
+    @Test
     public void claudeCodeGetsALinkAndNothingOfItsOwnIsReplaced() throws Exception {
         program(new File(bin, "codex"));
         skill("1", "One").keep();
