@@ -79,7 +79,7 @@ tabs: its id, its name in the palette, and `NAME=` for each value it takes. The 
 screen.
 
 A script may not run every action. Closing a pane, pasting, copying or sharing a terminal's text,
-dictation, restarting the phone and a few more are refused with `needs_user`: pick those in the
+dictation and a few more are refused with `needs_user`: pick those in the
 palette yourself. New panes and windows are refused too, since [`pane open`](#pane) and
 [`window open`](#window) do that and give the script a pane of its own.
 

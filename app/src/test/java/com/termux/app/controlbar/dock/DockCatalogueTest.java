@@ -30,7 +30,6 @@ public class DockCatalogueTest {
             LauncherToolRegistry.ToolMetadata tool = registry.getTool(id);
             assertNotNull(id + " is a launcher action", tool);
             assertTrue(id + " has a title", tool.titleRes != 0);
-            assertFalse(id + " is offered", LauncherToolRegistry.isPaletteOnly(id));
         }
     }
 

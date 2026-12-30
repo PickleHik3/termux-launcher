@@ -24,8 +24,8 @@ import java.util.List;
  *
  * <p>Not all of them: an action works on what the user has in front of them, and the pane routes
  * keep a script out of shells it did not open. {@link #needsThePerson} holds back those the
- * registry marks as needing confirmation (new panes and windows, closing, pasting, sharing, a
- * restart) and two more. The palette itself runs some of these on one tap; a script has
+ * registry marks as needing confirmation (new panes and windows, closing, pasting, sharing) and
+ * two more. The palette itself runs some of these on one tap; a script has
  * {@code launcherctl pane open} and {@code window open} for the first.
  */
 final class ActionRoutes {

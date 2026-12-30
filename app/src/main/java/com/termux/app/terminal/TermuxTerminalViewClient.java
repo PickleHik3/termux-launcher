@@ -669,10 +669,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         String toolId = com.termux.app.terminal.inappkeyboard.KeyEdits.toolIdOf(toolKeyId);
         JSONObject arguments = new JSONObject(
             com.termux.app.terminal.inappkeyboard.KeyEdits.toolArguments(toolKeyId));
-        if (com.termux.launcherctl.LauncherToolRegistry.isPaletteOnly(toolId)) {
-            Logger.logWarn(LOG_TAG, "Keyboard tool " + toolId + " is palette-only");
-            return;
-        }
         TerminalActionDispatcher dispatcher = TerminalActionDispatcher.getInstance();
         TerminalKeyInspector inspector = TerminalKeyInspector.active();
         if (inspector != null)
@@ -736,11 +732,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 continue;
             }
 
-            if (com.termux.launcherctl.LauncherToolRegistry.isPaletteOnly(action.value)) {
-                Logger.logWarn(LOG_TAG, "Binding " + match.stroke + " -> " + action.value
-                    + " is palette-only");
-                continue;
-            }
             JSONObject arguments = mergeArguments(action.arguments, match.arguments);
             JSONObject result = dispatcher.execute(action.value, arguments);
             if (!result.optBoolean("ok", false)) {

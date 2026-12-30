@@ -2163,9 +2163,6 @@
     <string name="tool_pane_new">Новая панель</string>
     <string name="tool_pane_focus_left">Фокус на панель слева</string>
     <string name="tool_pane_focus_right">Фокус на панель справа</string>
-    <string name="tool_device_restart">Перезагрузить телефон</string>
-    <string name="tool_device_restart_recovery">Перезагрузить в recovery</string>
-    <string name="tool_device_restart_bootloader">Перезагрузить в bootloader</string>
     <string name="tool_pane_close_focused">Закрыть панель</string>
     <string name="tool_wall_widgets">Перейти на главный экран</string>
     <string name="tool_wall_terminal">Перейти в терминал</string>
@@ -2351,9 +2348,6 @@
     <string name="tool_pane_rename_prompt">Переименовать панель…</string>
     <string name="tool_desc_pane_split">Делит панель в фокусе пополам по длинной стороне.</string>
     <string name="tool_desc_pane_new">Открывает новую панель рядом с той, что в фокусе.</string>
-    <string name="tool_desc_device_restart">Перезагружает телефон сейчас.</string>
-    <string name="tool_desc_device_restart_recovery">Перезагружает телефон в режим recovery.</string>
-    <string name="tool_desc_device_restart_bootloader">Перезагружает телефон в bootloader.</string>
     <string name="tool_desc_pane_close_focused">Закрывает панель в фокусе и её оболочку.</string>
     <string name="tool_desc_wall_widgets">Показывает страницы главного экрана.</string>
     <string name="tool_desc_wall_terminal">Показывает терминал.</string>
@@ -2559,7 +2553,6 @@
     <string name="session_browser_close_title">Закрыть %1$s?</string>
     <string name="session_browser_close_unnamed">Закрыть это окно?</string>
     <string name="termux_window_close_running_message">В этом окне ещё что-то работает.</string>
-    <string name="palette_unavailable_no_root">Недоступно: root-доступ выключен</string>
     <string name="palette_unavailable_no_selection">Недоступно: текст не выделен</string>
     <string name="palette_unavailable_no_session">Недоступно: нет активного сеанса</string>
     <string name="palette_unavailable_no_in_app_keyboard">Недоступно: встроенная клавиатура выключена</string>
