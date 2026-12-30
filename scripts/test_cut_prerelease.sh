@@ -10,7 +10,8 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null CUT_POLL_SECONDS=
 mkdir "$T/bin"; export PATH=$T/bin:$PATH AD=$T/bin/ad
 
 # GitHub: its state is $GH/state.json, every change is a line in $GH/calls. What a run comes to is in $GH/build
-# and $GH/suite; a line in $GH/refuse makes the call that holds it fail once.
+# and $GH/suite; a line in $GH/refuse makes the call that holds it fail once; with $GH/immutable, what is published
+# from then on is immutable.
 cat > "$T/bin/gh" <<'PY'
 #!/usr/bin/env python3
 import fcntl, json, os, subprocess, sys
@@ -38,10 +39,11 @@ if what == "release list": out(S["releases"])
 if what == "run list": out([r for r in S["runs"] if r["workflow"] == opt("--workflow")][::-1])
 open(root + "/calls", "a").write(line.split(" --repo")[0] + (" draft=false" if "--draft=false" in a else "") + "\n")
 if what == "release create":
-    S["releases"].append({"tagName": a[2], "isDraft": "--draft" in a, "isPrerelease": True, "createdAt": f"{len(S['releases']):04}",
+    S["releases"].append({"tagName": a[2], "isDraft": "--draft" in a, "isPrerelease": True, "isImmutable": False, "createdAt": f"{len(S['releases']):04}",
                           "body": open(opt("--notes-file")).read(), "targetCommitish": opt("--target")})
 elif what == "release edit":
-    if "--draft=false" in a: rel["isDraft"] = False
+    if "--draft" in a and rel["isImmutable"]: sys.exit("HTTP 422: state cannot be changed when release is immutable")
+    if "--draft=false" in a: rel.update(isDraft=False, isImmutable=os.path.exists(root + "/immutable"))
     if "--draft" in a: rel["isDraft"] = True
     if opt("--target"): rel["targetCommitish"] = opt("--target")
 elif what == "release delete": S["releases"].remove(rel)
@@ -176,6 +178,16 @@ case_phone_then_publish() {
     rm "$GH/phone-bad"; o=$(cut --prepare 1.1.0-pre.2); is "prepare: exit" $? 0; hasnt "prepare: no tag" "$(refs)" "tags/v1.1.0-pre.2"; has "prepare: drafts" "$(drafts)" "v1.1.0-pre.2"
     n=$(times 'driver smoke' "$GH/phone"); o=$(cut --publish 1.1.0-pre.2); is "publish: exit" $? 0; is "publish: the phone is not asked again" "$(times 'driver smoke' "$GH/phone")" "$n"
     is "publish: one build" "$(times 'workflow run attach' "$GH/calls")" 1
+}
+case_immutable_releases() {
+    first_drop; touch "$GH/immutable"
+    for n in 2 3 4 5; do
+        o=$(cut --publish 1.1.0-pre.$n); is "pre.$n: exit" $? 0
+        [ $n != 2 ] || is "one from before the setting: a draft still" "$(drafts)" "nix-v1.1.0-pre.1 trmx-v1.1.0-pre.1 v1.1.0-pre.1 vaj-v1.1.0-pre.1"
+        rm -f "$GH/suite-now"; notes "after $n"; git commit -qam "notes $n"; git push -q origin v2
+    done
+    is "this drop and two before it are out" "$(out_now)" "$(for e in nix-v trmx-v v vaj-v; do printf "${e}1.1.0-pre.%s " 3 4 5; done | sed 's/ $//')"
+    is "no drafts left" "$(drafts)" ""; has "the tags stay" "$(refs)" "tags/v1.1.0-pre.2"
 }
 case_stopped_while_publishing() {
     first_drop; echo "release edit trmx-v1.1.0-pre.2 --repo PickleHik3/termux-launcher --draft=false" > "$GH/refuse"
