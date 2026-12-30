@@ -20,7 +20,7 @@ _Avoid_: cap, quota (in prose; `frameQuotaForThisDevice` is the code's name for 
 Forks of the Termux plugins (termux-api, termux-styling, termux-boot), one branch per edition and
 released on their own cadence, not with a launcher cut. A plugin is only granted the launcher's
 permissions when it shares that edition's `sharedUserId` and signature, so each edition needs its
-own build; all are signed with the shared `testkey_untrusted.jks`, which is why an F-Droid
+own build, signed with the launcher's key (ADR 0088), which is why an F-Droid
 plugin never pairs. The Nix edition's are TLNix API, Styling and Boot.
 _Avoid_: plugins, add-ons (the README's word for the same apps)
 
