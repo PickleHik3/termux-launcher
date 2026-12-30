@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_group_needs">Te necesitan</string>
+    <string name="assistant_group_finished">Terminados</string>
+    <string name="assistant_inbox_runs">Quiere ejecutar %1$s</string>
+    <string name="assistant_inbox_changes">Quiere cambiar %1$s</string>
+    <string name="assistant_inbox_builds">Quiere preparar el Workspace “%1$s”</string>
+    <string name="assistant_inbox_failed">Ha fallado</string>
+    <string name="assistant_inbox_stopped">Se detuvo al reiniciarse el launcher</string>
+    <string name="assistant_inbox_on_home">Inicio</string>
+    <string name="assistant_inbox_workspace">Workspace %1$d</string>
+    <string name="assistant_inbox_later">Más tarde</string>
+    <string name="assistant_inbox_remove">Quitar de la lista</string>
+    <string name="assistant_inbox_removed">Quitado de la lista</string>
+    <string name="assistant_inbox_hour">En una hora</string>
+    <string name="assistant_inbox_tonight">Esta noche</string>
+    <string name="assistant_inbox_tomorrow">Mañana</string>
+    <string name="assistant_notice_asks">Tiene una pregunta para ti</string>
+    <string name="assistant_notice_channel_asks">Preguntas</string>
+    <string name="assistant_notice_channel_work">Trabajando</string>
+    <plurals name="assistant_notice_works">
+        <item quantity="one">%d chat trabajando</item>
+        <item quantity="many">%d chats trabajando</item>
+        <item quantity="other">%d chats trabajando</item>
+    </plurals>
+    <plurals name="assistant_notice_ended">
+        <item quantity="one">%d chat terminado</item>
+        <item quantity="many">%d chats terminados</item>
+        <item quantity="other">%d chats terminados</item>
+    </plurals>
+    <plurals name="assistant_chats_button_asks">
+        <item quantity="one">Chats. %d espera tu respuesta</item>
+        <item quantity="many">Chats. %d esperan tu respuesta</item>
+        <item quantity="other">Chats. %d esperan tu respuesta</item>
+    </plurals>
+</resources>

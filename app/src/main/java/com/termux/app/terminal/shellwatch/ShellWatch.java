@@ -226,6 +226,31 @@ public final class ShellWatch {
         return mMarks.mark(pid);
     }
 
+    /** An agent that has something for the user. */
+    public static final class Waiting {
+        /** As {@link AgentStatus#agent}. */
+        @NonNull public final String agent;
+        /** It asks; else it is done. */
+        public final boolean asks;
+
+        Waiting(@NonNull String agent, boolean asks) {
+            this.agent = agent;
+            this.asks = asks;
+        }
+    }
+
+    /**
+     * What the agent in {@code pid} waits with, while its shell has a mark; null for no agent. A bell
+     * alone does not say which: one that rang it at the end of its turn is done.
+     */
+    @Nullable
+    public Waiting waiting(int pid) {
+        AgentStatus status = mAgents.get(pid);
+        if (status == null || status.state == AgentStatus.State.WORKING || mMarks.mark(pid) == WindowStateMark.NONE) return null;
+        return new Waiting(status.agent, status.state == AgentStatus.State.BLOCKED
+            || mPhases.phaseOf(pid) == ShellPhaseTracker.Phase.ATTENTION);
+    }
+
     /** What has the terminal in {@code pid}, as last read; null before the first reading. */
     @Nullable
     public WindowForegroundResolver.ForegroundInfo foreground(int pid) {

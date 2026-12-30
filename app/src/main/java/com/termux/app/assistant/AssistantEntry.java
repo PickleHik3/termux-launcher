@@ -15,5 +15,11 @@ public final class AssistantEntry {
     public static final String ACTION_OPEN_ASSISTANT =
         TermuxConstants.TERMUX_PACKAGE_NAME + ".app.open_assistant";
 
+    /** The chat to open there, a long, or {@link #CHATS}; without it the page stays on its own. */
+    public static final String EXTRA_CHAT = TermuxConstants.TERMUX_PACKAGE_NAME + ".app.assistant_chat";
+
+    /** The Chats list, whose first rows are what waits. */
+    public static final long CHATS = -1L;
+
     private AssistantEntry() {}
 }

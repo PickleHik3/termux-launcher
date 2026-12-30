@@ -47,6 +47,12 @@ public class AssistantChatsViewTest {
             @Override public void onDelete(@NonNull List<Long> chatIds, @NonNull String title) { heard.add("delete " + chatIds + " " + title); }
             @Override public void onHistory() { heard.add("history"); }
             @Override public void onQuery(@NonNull String query) { }
+            @Override @NonNull public AssistantInboxRow.Actions inbox() { return new AssistantInboxRow.Actions() {
+                @Override public void open(@NonNull AssistantInbox.Row row) { heard.add("go to " + row.key()); }
+                @Override public void answer(@NonNull AssistantStatus.Asked asked, boolean run) { heard.add((run ? "run " : "refuse ") + asked.messageId); }
+                @Override public void remove(@NonNull AssistantInbox.Row row) { heard.add("remove " + row.key()); }
+                @Override public void putOff(@NonNull AssistantInbox.Row row, @NonNull AssistantInboxRow at) { heard.add("later " + row.key()); }
+            }; }
         });
     }
 
@@ -97,6 +103,43 @@ public class AssistantChatsViewTest {
         assertTrue("nor does the way to the older ones lead away", heard.isEmpty());
         press(said(R.string.assistant_delete), false);
         assertEquals(Arrays.asList("delete [8, 7] Chat 8"), heard);
+    }
+
+    private void waits(AssistantJob.Step what) {
+        ConversationFakes.Runner runner = new ConversationFakes.Runner();
+        runner.answering(9, 90);
+        runner.job = AssistantJob.NONE.with(what.command, AssistantJob.State.ASKING, null, 0, false);
+        AssistantInbox inbox = new AssistantInbox(() -> runner, () -> 5L);
+        inbox.panesChanged();
+        List<AssistantInboxRow.Shown> waiting = new ArrayList<>();
+        for (AssistantInbox.Row row : inbox.rows(Arrays.asList(new AssistantChatStore.End(8, AssistantMessage.STATE_ERROR, 4, 0)))) {
+            waiting.add(new AssistantInboxRow.Shown(row, "Chat " + row.chatId, null, false));
+        }
+        List<AssistantChatGroups.Item> chats = new ArrayList<>();
+        for (long id : new long[] {9, 8, 7}) chats.add(new AssistantChatGroups.Item(null, new AssistantChat(id, "Chat " + id, id, id)));
+        view.bind(new AssistantChatsView.Data(AssistantChatGroups.under(waiting, chats), Collections.emptyMap(), Collections.emptyMap(), true, "", false), -1L);
+        settle();
+    }
+
+    @Test public void aShortQuestionIsAnsweredInItsRowOnceItCanHaveBeenRead() {
+        waits(AssistantJob.NONE.with("make", AssistantJob.State.ASKING, null, 0, false).last());
+        press(said(R.string.assistant_job_run), false);
+        assertTrue("too soon for a yes to this one", heard.isEmpty());
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1));
+        press(said(R.string.assistant_job_run), false);
+        press("Chat 9", false);
+        press("Chat 8", true);
+        assertEquals(Arrays.asList("run 90", "go to chat 9", "later chat 8"), heard);
+        assertTrue(seen(view, said(R.string.assistant_group_needs)) != null && seen(view, said(R.string.assistant_group_finished)) != null);
+    }
+
+    @Test public void whileChatsAreSelectedWhatWaitsDoesNothing() {
+        waits(AssistantJob.NONE.with("make", AssistantJob.State.ASKING, null, 0, false).last());
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1));
+        press("Chat 7", true);
+        press("Chat 9", false);
+        press(said(R.string.assistant_job_run), false);
+        assertTrue(heard.toString(), heard.isEmpty());
     }
 
     @Test public void theLastChatLetGoEndsTheSelecting() {

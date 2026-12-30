@@ -207,9 +207,10 @@ public class AssistantPageView extends PaneContentFrame
         return controller.dockAction(tool);
     }
 
-    /** Goes to this chat. */
-    void showChat(long chatId) {
-        controller.showChat(chatId);
+    /** Goes to this chat, or to {@link AssistantEntry#CHATS}. */
+    public void showChat(long chatId) {
+        if (chatId == AssistantEntry.CHATS) controller.openChats();
+        else controller.showChat(chatId);
     }
 
     /**

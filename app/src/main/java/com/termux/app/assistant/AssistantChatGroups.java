@@ -10,8 +10,10 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.TimeZone;
 
 /**
@@ -22,6 +24,9 @@ import java.util.TimeZone;
 public final class AssistantChatGroups {
 
     public enum Group {
+        /** What waits for the user (ADR 0085), over the days. */
+        NEEDS(R.string.assistant_group_needs),
+        FINISHED(R.string.assistant_group_finished),
         TODAY(R.string.assistant_group_today),
         YESTERDAY(R.string.assistant_group_yesterday),
         WEEK(R.string.assistant_group_week),
@@ -41,12 +46,22 @@ public final class AssistantChatGroups {
     public static final class Item {
         @Nullable public final Group header;
         @Nullable public final AssistantChat chat;
+        /** One that waits for the user. */
+        @Nullable final AssistantInboxRow.Shown waits;
         /** How many chats the History page holds, for the row that leads there; 0 for any other. */
         final int older;
 
         Item(@Nullable Group header, @Nullable AssistantChat chat) {
             this.header = header;
             this.chat = chat;
+            this.waits = null;
+            this.older = 0;
+        }
+
+        private Item(@NonNull AssistantInboxRow.Shown waits) {
+            this.header = null;
+            this.chat = null;
+            this.waits = waits;
             this.older = 0;
         }
 
@@ -54,6 +69,7 @@ public final class AssistantChatGroups {
         Item(int older) {
             this.header = null;
             this.chat = null;
+            this.waits = null;
             this.older = older;
         }
     }
@@ -101,6 +117,32 @@ public final class AssistantChatGroups {
             items.add(new Item(null, chat));
         }
         return items;
+    }
+
+    /** {@code items} with what waits for the user over them; a chat that is there is not among the days too. */
+    @NonNull
+    static List<Item> under(@NonNull List<AssistantInboxRow.Shown> waiting, @NonNull List<Item> items) {
+        if (waiting.isEmpty()) return items;
+        List<Item> out = new ArrayList<>(items.size() + waiting.size() + 2);
+        Set<Long> there = new HashSet<>();
+        Group group = null;
+        for (AssistantInboxRow.Shown each : waiting) {
+            Group its = each.row.needs ? Group.NEEDS : Group.FINISHED;
+            if (its != group) out.add(new Item(group = its, null));
+            out.add(new Item(each));
+            there.add(each.row.chatId);
+        }
+        Item day = null;
+        for (Item item : items) {
+            if (item.header != null) {
+                day = item;
+            } else if (item.chat == null || !there.contains(item.chat.id)) {
+                if (day != null && item.chat != null) out.add(day);
+                if (item.chat != null) day = null;
+                out.add(item);
+            }
+        }
+        return out;
     }
 
     /** hh:mm today and yesterday, the weekday this week, d MMM earlier (with the year when not this one). */

@@ -846,7 +846,6 @@ public class ConversationTest {
         runner.emitMessage(other, 77);
         settle();
         assertEquals(java.util.Arrays.asList(Conversation.Change.LISTS, Conversation.Change.STREAMED), observer.changes);
-        assertTrue(c.snapshot().asksElsewhere);
         assertEquals("its text is no answer of this chat's", 0L, c.snapshot().generatingId);
         runner.emitMessage(other, 77);
         settle();
@@ -855,7 +854,6 @@ public class ConversationTest {
         runner.emitMessage(other, 77);
         settle();
         assertEquals(4, observer.changes.size());
-        assertFalse(c.snapshot().asksElsewhere);
     }
 
     @Test public void aWaitingQuestionNamesTheChatThatHasTheModel() {

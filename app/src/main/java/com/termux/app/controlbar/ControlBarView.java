@@ -7470,10 +7470,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     @NonNull private final DockModelDrawer mModelDrawer;
 
-    /** A chat of the Assistant's waits for the user: its button's dot. */
-    void setChatsWait(@Nullable Boolean wait) {
-        String waits = Boolean.TRUE.equals(wait) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_CHATS : null;
-        if (mButtonDrawer.setWaits(waits) | mTurnDrawer.setWaits(waits)) invalidate();
+    /** So many wait for the user's answer in the Assistant's Chats list: the count at its button. */
+    void setChatsWait(int waiting) {
+        String waits = com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_CHATS;
+        if (mButtonDrawer.setWaits(waits, waiting) | mTurnDrawer.setWaits(waits, waiting)) invalidate();
     }
 
     /** What the model item says. */
@@ -9724,7 +9724,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
         if (item.isBlock()) return null;
         com.termux.app.controlbar.dock.DockButton button = item.button();
-        if (mButtonDrawer.waits(button)) return getContext().getString(R.string.assistant_chats_button_asks);
+        int waiting = mButtonDrawer.waits(button);
+        if (waiting > 0) return getResources().getQuantityString(R.plurals.assistant_chats_button_asks, waiting, waiting);
         if (button.label() != null && !button.label().isEmpty()) return button.label();
         com.termux.app.controlbar.dock.DockAct tap = button.tap();
         if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) {

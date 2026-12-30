@@ -216,6 +216,23 @@ public class ShellWatchTest {
         assertEquals(WindowStateMark.NONE, watch.mark(PID));
     }
 
+    @Test
+    public void anAgentWaitsWithAQuestionOrDoneUntilItIsSeen() {
+        assertEquals(null, watch.waiting(PID));
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.BLOCKED);
+        assertTrue(watch.waiting(PID).asks);
+        assertEquals(AgentStatus.AGENT_CLAUDE, watch.waiting(PID).agent);
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.WORKING);
+        assertEquals(null, watch.waiting(PID));
+        workFor(3_000L);
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.IDLE);
+        ticker.advance(ShellPhaseTracker.QUIET_MS + ShellActivityTracker.DECAY_MS + 500L);
+        assertFalse(watch.waiting(PID).asks);
+        source.onScreen = PID;
+        watch.onScreenChanged();
+        assertEquals(null, watch.waiting(PID));
+    }
+
     /** Claude Code 2.1's model picker, as it stood on the phone: a highlighted numbered row. */
     private static final String CLAUDE_MODEL_PICKER = "  Select model\n"
         + "  Your pick is the default for new sessions. For other models, use --model.\n\n"

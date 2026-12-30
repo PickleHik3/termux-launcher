@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_group_needs">A besoin de vous</string>
+    <string name="assistant_group_finished">Terminés</string>
+    <string name="assistant_inbox_runs">Veut exécuter %1$s</string>
+    <string name="assistant_inbox_changes">Veut modifier %1$s</string>
+    <string name="assistant_inbox_builds">Veut préparer le Workspace « %1$s »</string>
+    <string name="assistant_inbox_failed">Échec</string>
+    <string name="assistant_inbox_stopped">Arrêté au redémarrage du launcher</string>
+    <string name="assistant_inbox_on_home">Accueil</string>
+    <string name="assistant_inbox_workspace">Workspace %1$d</string>
+    <string name="assistant_inbox_later">Plus tard</string>
+    <string name="assistant_inbox_remove">Retirer de la liste</string>
+    <string name="assistant_inbox_removed">Retiré de la liste</string>
+    <string name="assistant_inbox_hour">Dans une heure</string>
+    <string name="assistant_inbox_tonight">Ce soir</string>
+    <string name="assistant_inbox_tomorrow">Demain</string>
+    <string name="assistant_notice_asks">A une question pour vous</string>
+    <string name="assistant_notice_channel_asks">Questions</string>
+    <string name="assistant_notice_channel_work">Au travail</string>
+    <plurals name="assistant_notice_works">
+        <item quantity="one">%d chat au travail</item>
+        <item quantity="many">%d chats au travail</item>
+        <item quantity="other">%d chats au travail</item>
+    </plurals>
+    <plurals name="assistant_notice_ended">
+        <item quantity="one">%d chat terminé</item>
+        <item quantity="many">%d chats terminés</item>
+        <item quantity="other">%d chats terminés</item>
+    </plurals>
+    <plurals name="assistant_chats_button_asks">
+        <item quantity="one">Chats. %d attend votre réponse</item>
+        <item quantity="many">Chats. %d attendent votre réponse</item>
+        <item quantity="other">Chats. %d attendent votre réponse</item>
+    </plurals>
+</resources>
