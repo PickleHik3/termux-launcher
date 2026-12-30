@@ -27,12 +27,15 @@ abstract class AgentWire {
         @Nullable final String session;
         /** The first number of its version; 0 where the kind is spoken with alike in all. */
         final int version;
+        /** What it is to know of where it answers. It comes after the user's own instructions and takes the place of none. */
+        @Nullable final String told;
 
-        Start(@NonNull File folder, @Nullable String model, @Nullable String session, int version) {
+        Start(@NonNull File folder, @Nullable String model, @Nullable String session, int version, @Nullable String told) {
             this.folder = folder;
             this.model = model;
             this.session = session;
             this.version = version;
+            this.told = told;
         }
     }
 

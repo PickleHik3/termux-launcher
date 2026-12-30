@@ -22,13 +22,16 @@ import com.termux.app.assistant.web.WebTool;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 
 /**
  * One agent answer as the page sees it: each call is a step of the answer's job, a call that asks
@@ -80,6 +83,10 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** The newest call. */
     @NonNull private volatile String called = "";
     private final Object oneAtATime = new Object();
+    /** One step on the chat's page at a time, its question included. */
+    private final Object onPage = new Object();
+    /** A command that does one thing with launcherctl's browser, and nothing besides. */
+    private static final Pattern BROWSES = Pattern.compile("\\s*launcherctl\\s+browser\\s(?:[^;&|<>`$()'\"\\\\\n]++|'[^']*+'|\"[^\"`$\\\\]*+\")*+");
     @Nullable private EarlierFiles earlier;
     /** The files the calls at hand write over, each with the name what it was is kept by. */
     private final Map<String, String[]> writesOver = new java.util.concurrent.ConcurrentHashMap<>();
@@ -150,30 +157,84 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         if (sealed != null) return sealed;
         Risk risk = BashRisk.of(line, inChatFolder, here);
         if (risk == Risk.NEVER) return LauncherctlCheck.NEVER;
-        String call = called;
         if (risk.compareTo(let()) <= 0 || risk.compareTo(had) <= 0 || !mode.get().asks(risk)) return null;
-        if (runs.isEmpty()) return LauncherctlCheck.NOBODY;
         boolean once = risk == Risk.ALWAYS || BashRisk.setsLauncher(line) || BashTool.savesLasting(line, inChatFolder, here);
-        int kept = once ? NEVER_KEPT : place("files") - (risk == Risk.DESTRUCTIVE ? LOSES : 0);
+        return asks(line, AssistantJob.Kind.PROGRAM, risk, once ? NEVER_KEPT : place("files") - (risk == Risk.DESTRUCTIVE ? LOSES : 0), -1, gone);
+    }
+
+    /**
+     * Asks the user for what a running call has launcherctl do, and waits for them: on step {@code its}, the call's own, or on
+     * a new one. Why it may not, or null when it may. {@code kept}: the place a yes "for this chat" stands at.
+     */
+    @Nullable
+    private String asks(@NonNull String line, @NonNull AssistantJob.Kind kind, @NonNull Risk risk, int kept, int its, @NonNull BooleanSupplier gone) {
+        // Which of them it is nobody can tell: it goes on as long as one of them does.
+        Set<String> calls = new HashSet<>(runs.keySet());
+        if (calls.isEmpty()) return LauncherctlCheck.NOBODY;
+        boolean once = kept == NEVER_KEPT;
         synchronized (oneAtATime) {
             if (!once && approvals.isAllowed(chatId, kept)) return null;
-            BooleanSupplier over = () -> stopped.getAsBoolean() || gone.getAsBoolean() || !runs.containsKey(call);
+            BooleanSupplier over = () -> stopped.getAsBoolean() || gone.getAsBoolean() || java.util.Collections.disjoint(calls, runs.keySet());
             int[] at = new int[1];
             asksWithin = true;
             try {
                 become(job -> {
-                    at[0] = job.steps.size();
-                    return job.with(line, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, risk, saidChars, false);
+                    // Only the newest step can ask.
+                    at[0] = its >= 0 && its == job.steps.size() - 1 ? its : job.steps.size();
+                    return at[0] == its ? job : job.with(line, AssistantJob.State.RUNNING, null, 0, false, kind, risk, saidChars, false);
                 });
                 approvals.open(messageId, at[0] + 1);
                 become(job -> job.lastAsks(once, null));
                 boolean yes = approvals.await(chatId, kept, messageId, over);
-                become(job -> job.became(at[0], yes ? AssistantJob.State.DONE : AssistantJob.State.REFUSED, null, ""));
+                become(job -> job.became(at[0], !yes ? AssistantJob.State.REFUSED : at[0] == its ? AssistantJob.State.RUNNING : AssistantJob.State.DONE, null, ""));
                 return yes ? null : over.getAsBoolean() ? LauncherctlCheck.TOO_LATE : LauncherctlCheck.REFUSED;
             } finally {
                 asksWithin = false;
             }
         }
+    }
+
+    /**
+     * Has {@code tool}, the Assistant's browser, do {@code args} for a launcherctl of this answer: refused, judged, asked
+     * about and shown as the Assistant's own call of it is. What the running command was let do covers none of it.
+     */
+    @NonNull
+    ToolResult browses(@NonNull AgentTool tool, @NonNull JSONObject args, @NonNull BooleanSupplier gone) {
+        synchronized (onPage) {
+            ToolContext here = context.get().unless(gone);
+            if (here.cancelled.getAsBoolean()) return ToolResult.error(LauncherctlCheck.TOO_LATE);
+            String refusal = tool.refusal(args, here);
+            if (refusal != null) return ToolResult.error(refusal);
+            Risk risk = tool.risk(args, here);
+            String said = tool.summary(args, here);
+            int its = browsing(job);
+            if (its >= 0) become(job -> job.does(its, said, AssistantJob.Kind.WEB, risk));
+            if (mode.get().asks(risk)) {
+                int kept = risk == Risk.ALWAYS || tool.asksEachTime(args, here) ? NEVER_KEPT : place(tool.consent()) - (risk == Risk.DESTRUCTIVE ? LOSES : 0);
+                String no = asks(said, AssistantJob.Kind.WEB, risk, kept, its, gone);
+                if (no != null) return ToolResult.error(no);
+            }
+            try {
+                return tool.run(args, here);
+            } catch (Exception e) {
+                return ToolResult.error(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * The step whose command does this one thing with the browser: "click e12" says nothing to the user, and what that is
+     * takes its place. -1 for none, and for two at once, as nobody can tell then which of them it is.
+     */
+    private static int browsing(AssistantJob job) {
+        int at = -1;
+        for (int i = 0; i < job.steps.size(); i++) {
+            AssistantJob.Step each = job.steps.get(i);
+            if (each.state != AssistantJob.State.RUNNING || each.kind != AssistantJob.Kind.PROGRAM || !BROWSES.matcher(each.command).matches()) continue;
+            if (at >= 0) return -1;
+            at = i;
+        }
+        return at;
     }
 
     /**

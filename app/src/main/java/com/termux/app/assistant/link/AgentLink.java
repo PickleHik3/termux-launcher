@@ -51,6 +51,12 @@ public final class AgentLink {
     private volatile boolean closed;
     private volatile long interruptedMs;
 
+    /** What it was told of where it answers; null for nothing. */
+    @Nullable
+    public String told() {
+        return wire.start.told;
+    }
+
     private AgentLink(AgentWire wire, Process process, Consumer<Process> kill) {
         this.wire = wire;
         this.process = process;
@@ -60,20 +66,23 @@ public final class AgentLink {
     /**
      * Starts {@code agent}, {@code program}, in {@code folder}. {@code model}: the user's own name for one, null for the
      * agent's choice. {@code session}: the conversation to go on with, null for a new one. {@code own}: a folder of the
-     * launcher's. {@code kill} ends the program and all it started.
+     * launcher's. {@code told}: what it is to know of where it answers, null for nothing. {@code kill} ends the program and
+     * all it started.
      */
     @NonNull
     public static AgentLink start(@NonNull CodingAgent agent, @NonNull File program, @NonNull File folder, @Nullable String model,
-                                  @Nullable String session, @NonNull File own, @NonNull Starter starter, @NonNull Consumer<Process> kill) throws IOException {
-        if (agent == CodingAgent.PI) {
-            if (!own.isDirectory() && !own.mkdirs()) throw new IOException("Cannot make " + own);
-            File asks = new File(own, "ask.js");
-            byte[] text = PiWire.EXTENSION.getBytes(StandardCharsets.UTF_8);
-            // Another one may be reading it.
-            if (!asks.isFile() || !java.util.Arrays.equals(text, Files.readAllBytes(asks.toPath()))) Files.write(asks.toPath(), text);
-        }
+                                  @Nullable String session, @NonNull File own, @Nullable String told, @NonNull Starter starter,
+                                  @NonNull Consumer<Process> kill) throws IOException {
         int version = agent == CodingAgent.OPENCODE ? OpenCodeWire.known(version(program, folder, starter, kill)) : 0;
-        AgentWire wire = agent.wire(new AgentWire.Start(folder, model, session, version), own);
+        AgentWire.Start start = new AgentWire.Start(folder, model, session, version, told);
+        for (java.util.Map.Entry<String, String> each : agent.given(start).entrySet()) {
+            if (!own.isDirectory() && !own.mkdirs()) throw new IOException("Cannot make " + own);
+            File file = new File(own, each.getKey());
+            byte[] text = each.getValue().getBytes(StandardCharsets.UTF_8);
+            // Another one may be reading it.
+            if (!file.isFile() || !java.util.Arrays.equals(text, Files.readAllBytes(file.toPath()))) Files.write(file.toPath(), text);
+        }
+        AgentWire wire = agent.wire(start, own);
         List<String> argv = new ArrayList<>();
         argv.add(program.getPath());
         argv.addAll(wire.words());

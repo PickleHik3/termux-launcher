@@ -24,7 +24,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
 import java.io.File;
-import java.lang.reflect.Proxy;
 import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -43,10 +42,7 @@ public class WebToolTest {
     @Before
     public void setUp() throws Exception {
         browser = new WebBrowser(web, now::get);
-        // Each line says which it is, and with what.
-        WebTool.Words words = (WebTool.Words) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {WebTool.Words.class},
-            (proxy, method, args) -> method.getName() + (args == null ? "" : " " + java.util.Arrays.toString(args)));
-        tool = new WebTool(browser, Acts.of(RuntimeEnvironment.getApplication()), words, () -> true, () -> false);
+        tool = new WebTool(browser, Acts.of(RuntimeEnvironment.getApplication()), WebFake.said(), () -> true, () -> false);
         File work = folder.newFolder("work");
         context = new ToolContext(1, 2, work, folder.getRoot(), () -> false, said -> { }, new HashSet<>());
     }

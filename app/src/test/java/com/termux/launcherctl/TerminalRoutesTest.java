@@ -23,6 +23,24 @@ public class TerminalRoutesTest {
         assertEquals("", TerminalRoutes.commandLine(null));
     }
 
+    /** What the browser is told holds the tool's words, and none of the route's; the script reads the exit code off the last line. */
+    @Test
+    public void aStepOnAWebPageIsPassedOnAsItWasSaid() throws Exception {
+        String[] seen = new String[2];
+        TerminalRoutes.answeredBy(() -> (TerminalsByName) java.lang.reflect.Proxy.newProxyInstance(TerminalsByName.class.getClassLoader(),
+            new Class<?>[] {TerminalsByName.class}, (self, method, args) -> {
+                assertEquals("browse", method.getName());
+                seen[0] = (String) args[1];
+                seen[1] = args[2].toString();
+                return new TerminalsByName.Answer(1, "It said no", "", new org.json.JSONObject().put("ok", false));
+            }));
+        TerminalRoutes.Reply reply = TerminalRoutes.browse(org.robolectric.RuntimeEnvironment.getApplication(),
+            "{\"action\":\"look\",\"chat\":\"p\",\"caller\":\"assistant-4\",\"format\":\"text\"}", () -> false);
+        assertEquals("assistant-4", seen[0]);
+        assertEquals("{\"action\":\"look\",\"chat\":\"p\"}", seen[1]);
+        assertEquals("It said no\n1 \n", reply.text);
+    }
+
     @Test
     public void everyNameSharesOneAllowance() {
         assertTrue(TerminalRoutes.handles("/v1/terminals") && TerminalRoutes.handles("/v1/terminals/web/run"));

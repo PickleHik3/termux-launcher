@@ -34,6 +34,8 @@ public final class TerminalRoutes {
     private static final String ROOT = "/v1/terminals";
     /** Where launcherctl says what it is about to do for a chat of the Assistant's ({@link TerminalsByName#refusal}). */
     static final String ASK = "/v1/ask";
+    /** One step on the web page of a chat ({@link TerminalsByName#browse}). */
+    static final String BROWSER = "/v1/browser";
     /** How many may be answered at once, those that wait among them. */
     static final int MAX_CONCURRENT = 12;
 
@@ -102,6 +104,23 @@ public final class TerminalRoutes {
         String caller = query.get("caller");
         String refusal = terminals().refusal(context, caller == null ? "" : caller, words, query.get("cwd"), gone);
         return refusal == null ? new JSONObject().put("ok", true) : PaneRoutes.error(403, "not_allowed", refusal);
+    }
+
+    /** {@code POST /v1/browser}: the step's words as the Assistant's browser tool has them, with {@code caller} and {@code format}. */
+    @NonNull
+    static Reply browse(@NonNull Context context, @Nullable String body, @NonNull BooleanSupplier gone) throws JSONException {
+        JSONObject asked;
+        try {
+            asked = new JSONObject(body == null ? "" : body);
+        } catch (JSONException e) {
+            return new Reply(PaneRoutes.error(400, "bad_request", "Request body must be a JSON object"), null);
+        }
+        String caller = asked.optString("caller");
+        boolean text = "text".equals(asked.optString("format"));
+        asked.remove("caller");
+        asked.remove("format");
+        TerminalsByName.Answer answer = terminals().browse(context, caller, asked, gone);
+        return new Reply(answer.fields, text ? answer.lines() : null);
     }
 
     @Nullable

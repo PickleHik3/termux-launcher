@@ -101,8 +101,9 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         });
         AssistantUi.Palette palette = AssistantUi.Palette.read(view);
         view.setPalette(palette);
-        view.ask(new AssistantAskView.Question(asks.messageId, asks.step, asks.what,
-            AssistantModelPresenter.nameOf(context, TaiFeaturePlans.modelOf(context, TaiFunction.ASSISTANT), false), asks.agent));
+        // What a page or an app shows goes to whom the agent's own program works with.
+        view.ask(new AssistantAskView.Question(asks.messageId, asks.step, asks.what, asks.agent != null ? asks.agent
+            : AssistantModelPresenter.nameOf(context, TaiFeaturePlans.modelOf(context, TaiFunction.ASSISTANT), false), asks.agent));
         view.setVisibility(View.VISIBLE);
         card.dismiss();
         open = asks;

@@ -31,20 +31,31 @@ final class PiWire extends AgentWire {
         + "  });\n"
         + "}\n";
 
-    private final File extension;
+    /** Another one, for what it is told: its flag for that would take the place of the user's APPEND_SYSTEM.md. */
+    @NonNull
+    static String telling(@NonNull String told) {
+        return "// Written by Termux Launcher: what an agent it started is to know of where it answers.\n"
+            + "export default function (pi) {\n"
+            + "  pi.on(\"before_agent_start\", (event) => ({ systemPrompt: event.systemPrompt + \"\\n\\n\" + " + JSONObject.quote(told) + " }));\n"
+            + "}\n";
+    }
+
+    private final File extension, telling;
     private final Set<String> begun = new HashSet<>();
     private volatile boolean interrupted;
     private String trouble = "";
     private int asked;
 
-    /** {@code extension}: where {@link #EXTENSION} lies. */
-    PiWire(@NonNull Start start, @NonNull File extension) {
+    /** {@code extension}: where {@link #EXTENSION} lies; {@code telling}: where {@link #telling} does. */
+    PiWire(@NonNull Start start, @NonNull File extension, @NonNull File telling) {
         super(start);
         this.extension = extension;
+        this.telling = telling;
     }
 
     @NonNull @Override List<String> words() {
         List<String> out = new ArrayList<>(Arrays.asList("--mode", "rpc", "--extension", extension.getPath()));
+        if (start.told != null) Collections.addAll(out, "--extension", telling.getPath());
         if (start.model != null) Collections.addAll(out, "--model", start.model);
         if (start.session != null) Collections.addAll(out, "--session", start.session);
         return out;

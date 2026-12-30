@@ -323,6 +323,16 @@ public final class AssistantJob {
         return new AssistantJob(next);
     }
 
+    /** Step {@code index}, a command, turned out to do what {@code said} says, and nothing besides. */
+    @NonNull
+    AssistantJob does(int index, @NonNull String said, @NonNull Kind kind, @NonNull Risk risk) {
+        List<Step> next = new ArrayList<>(steps);
+        Step step = next.get(index);
+        next.set(index, new Step(said, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
+            kind, risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier));
+        return new AssistantJob(next);
+    }
+
     /** Step {@code index} is about chat {@code chat}. */
     @NonNull
     AssistantJob about(int index, long chat) {

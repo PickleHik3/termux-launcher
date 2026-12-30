@@ -554,6 +554,58 @@ public class LauncherCtlCliScriptTest {
     }
 
     @Test
+    public void aStepOnAWebPageIsSentAsTheAssistantsOwnToolHasIt() throws Exception {
+        caller = "assistant-4";
+        Files.write(new File(work, "page.html").toPath(), new byte[0]);
+        String[][] said = {
+            {"open example.com", "\"action\":\"open\",\"url\":\"example.com\",\"mine\":false"},
+            {"open https://a.example/?b=c --mine", "\"action\":\"open\",\"url\":\"https://a.example/?b=c\",\"mine\":true"},
+            {"open page.html", "\"action\":\"open\",\"url\":\"" + work.getCanonicalPath() + "/page.html\",\"mine\":false"},
+            {"look", "\"action\":\"look\""},
+            {"look blue mug --part 2", "\"action\":\"look\",\"find\":\"blue mug\",\"part\":2"},
+            {"click e12 --does buy --what the=mug", "\"element\":\"e12\",\"action\":\"click\",\"what\":\"the=mug\",\"does\":\"buy\""},
+            {"type e3 -- --does it", "\"element\":\"e3\",\"action\":\"type\",\"text\":\"--does it\""},
+            {"type e3 - \"milk\"", "\"element\":\"e3\",\"action\":\"type\",\"text\":\"- \\\"milk\\\"\""},
+            {"choose e3 Dark red --does set", "\"element\":\"e3\",\"action\":\"choose\",\"option\":\"Dark red\",\"does\":\"set\""},
+            {"enter", "\"action\":\"enter\""},
+            {"scroll", "\"action\":\"scroll\",\"to\":\"down\""},
+            {"back", "\"action\":\"back\""},
+            {"click e4 --does nothing", "\"element\":\"e4\",\"action\":\"click\",\"does\":\"nothing\""},
+            {"wait 5", "\"action\":\"wait\",\"seconds\":5"},
+            {"picture", "\"action\":\"picture\""},
+            {"answer yes", "\"yes\":true,\"action\":\"answer\""},
+            {"answer no my name", "\"yes\":false,\"action\":\"answer\",\"text\":\"my name\""},
+            {"use add {\"n\":2} --does buy", "\"action\":\"use\",\"name\":\"add\",\"args\":\"{\\\"n\\\":2}\",\"does\":\"buy\""},
+            {"show Sign in, please", "\"action\":\"show\",\"why\":\"Sign in, please\""},
+            {"close", "\"action\":\"close\""},
+        };
+        for (String[] each : said) {
+            server.answer(200, "text/plain; charset=utf-8", "On the page now.\n- button [e1]\n0 \n");
+            Run result = run(null, ("browser " + each[0]).split(" "));
+            assertEquals(each[0] + result.err, 0, result.code);
+            assertEquals("On the page now.\n- button [e1]\n", result.out);
+            Request sent = server.requests.poll();
+            assertEquals("POST /v1/browser", sent.line);
+            assertEquals("{" + each[1] + ",\"chat\":\"proof-of-4\",\"caller\":\"assistant-4\",\"format\":\"text\"}", sent.body);
+        }
+        assertTrue("the launcher asks where it knows the page", server.asked.isEmpty());
+
+        server.answer(200, "text/plain; charset=utf-8", "The person said no\n1 \n");
+        Run refused = run(null, "browser", "click", "e3");
+        assertEquals("1 The person said no\n", refused.code + " " + refused.out);
+        server.answer(200, "text/plain; charset=utf-8", "125 Not switched on\n");
+        Run off = run(null, "browser", "back");
+        assertEquals("1 Not switched on\n", off.code + " " + off.err);
+        server.requests.clear();
+        for (String wrong : new String[] {"open", "click", "click --does buy", "click e1 --does steal", "type e1", "choose e1", "answer maybe", "scroll left", "wait long", "use", "show", "print", "back 2"}) {
+            Run mistake = run(null, ("browser " + wrong).split(" "));
+            assertEquals(wrong, 2, mistake.code);
+            assertTrue(mistake.err, mistake.err.contains("usage: launcherctl browser "));
+        }
+        assertTrue(server.requests.isEmpty());
+    }
+
+    @Test
     public void aChatsCommandSaysFirstWhatItIsAboutToDo() throws Exception {
         server.answer(200, "text/plain; charset=utf-8", "0 fine\n");
         run("p7", "run", "tests", "--", "rm -rf x");
@@ -689,6 +741,7 @@ public class LauncherCtlCliScriptTest {
         env.put("HOME", home.getAbsolutePath());
         if (pane != null) env.put("TERMUX_LAUNCHER_PANE", pane);
         if (caller != null) env.put("LAUNCHERCTL_CALLER", caller);
+        if (caller != null) env.put("LAUNCHERCTL_CHAT", "proof-of-4");
         builder.redirectInput(ProcessBuilder.Redirect.from(input));
         Process process = builder.start();
         ByteArrayOutputStream err = new ByteArrayOutputStream();

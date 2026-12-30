@@ -21,6 +21,8 @@ import java.util.Set;
  */
 final class CodexWire extends AgentWire {
     private static final int HELLO = 1, THREAD = 2;
+    /** Far from the numbers that are counted up. */
+    private static final int SETTINGS = 1_000_000;
 
     /** What each item does, from its beginning: a question about a file names only the item. */
     private final Map<String, List<AgentCall>> items = new HashMap<>();
@@ -46,10 +48,18 @@ final class CodexWire extends AgentWire {
         out.send(json("id", HELLO, "method", "initialize", "params",
             json("clientInfo", json("name", "termux_launcher", "title", "Termux Launcher", "version", "2"))));
         out.send(json("method", "initialized"));
+        // What it is told here takes the place of what the user's settings tell it: those are read first.
+        if (start.told != null) out.send(json("id", SETTINGS, "method", "config/read", "params", json("cwd", start.folder.getPath(), "includeLayers", false)));
+        else thread(null);
+    }
+
+    /** Begins the conversation, or goes on with it. {@code told}: what it is told besides its own instructions; null for what the user's settings say. */
+    private void thread(@Nullable String told) throws IOException {
         // Signed in with ChatGPT it would have a model of its own say yes in the user's place.
         JSONObject about = json("cwd", start.folder.getPath(), "approvalPolicy", "untrusted", "approvalsReviewer", "user", "sandbox", "workspace-write");
         if (start.model != null) AgentCall.put(about, "model", start.model);
         if (start.session != null) AgentCall.put(about, "threadId", start.session);
+        if (told != null) AgentCall.put(about, "developerInstructions", told);
         out.send(json("id", THREAD, "method", start.session == null ? "thread/start" : "thread/resume", "params", about));
     }
 
@@ -138,6 +148,12 @@ final class CodexWire extends AgentWire {
     private AgentEnd answered(JSONObject message, AgentHost host) throws IOException {
         int id = message.optInt("id");
         JSONObject error = message.optJSONObject("error");
+        if (id == SETTINGS) {
+            String users = text(in(in(message, "result"), "config"), "developer_instructions");
+            // Not known, and so not replaced.
+            thread(error != null ? null : users.isEmpty() ? start.told : users + "\n\n" + start.told);
+            return null;
+        }
         synchronized (this) {
             String sent = steered.remove(id);
             if (sent != null) {
