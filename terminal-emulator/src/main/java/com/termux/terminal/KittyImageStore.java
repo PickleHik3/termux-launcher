@@ -205,6 +205,12 @@ final class KittyImageStore {
         final List<Frame> frames = new ArrayList<>();
         /** Frames accepted against the quota whose decode has not landed yet. */
         int pendingFrames;
+        /**
+         * Frames composed and not yet stored, by number: a frame may build on the one before it, and
+         * a whole GIF can be decoded before its first frame is stored. Decoder thread only, which
+         * composes in the order the frames came and drops each one after it is stored.
+         */
+        final Map<Integer, Bitmap> composedAhead = new HashMap<>();
         /** Where the next fold falls, so thinning walks the animation instead of eating its front. */
         int thinCursor;
         /**

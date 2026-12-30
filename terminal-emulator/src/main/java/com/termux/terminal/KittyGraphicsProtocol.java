@@ -1128,7 +1128,8 @@ final class KittyGraphicsProtocol {
 
     /**
      * Frame data transmission ({@code a=f}): decode off-thread, resolve the base canvas on the
-     * update thread strictly after earlier decodes have landed, compose off-thread, commit. The
+     * update thread strictly after earlier decodes have landed, compose off-thread, commit. A base
+     * that is composed and not committed yet comes from {@link KittyImageStore.Entry#composedAhead}. The
      * canvas is a previous frame's pixels ({@code c=}), the frame being edited ({@code r=}), or a
      * solid {@code Y=} colour; {@code X=1} replaces instead of alpha blending, and {@code z} is
      * the frame gap (positive milliseconds, negative gapless, absent defaults to 40 ms).
@@ -1160,6 +1161,7 @@ final class KittyGraphicsProtocol {
         // or fails. Every return below releases it exactly once; an edit replaces pixels in place
         // and so costs nothing new.
         final boolean reservedFrame = editNumber == 0;
+        final int frameNumber = reservedFrame ? frameCountAtAccept + initial.pendingFrames + 1 : editNumber;
         if (reservedFrame) store.reserveFrame(initial);
         final int transmittedBytes = data.length;
         decodeBytesInFlight += transmittedBytes;
@@ -1225,7 +1227,8 @@ final class KittyGraphicsProtocol {
                     reply(command, "ENOENT:base frame data unavailable", true, false, id);
                     return;
                 }
-                final Bitmap canvasSource = base;
+                final Bitmap storedBase = base;
+                final int baseNumber = targetNumber != 0 ? targetNumber : command.displayColumns;
                 final long backgroundColor = command.values.containsKey('Y')
                     ? Command.unsigned(command.values, 'Y') : 0;
                 final int imageWidth = entry.width;
@@ -1235,6 +1238,7 @@ final class KittyGraphicsProtocol {
                     String composeError = null;
                     try {
                         int[] canvas = new int[imageWidth * imageHeight];
+                        Bitmap canvasSource = entry.composedAhead.getOrDefault(baseNumber, storedBase);
                         if (canvasSource != null) {
                             canvasSource.getPixels(canvas, 0, imageWidth, 0, 0, imageWidth, imageHeight);
                         } else if (backgroundColor != 0) {
@@ -1249,6 +1253,7 @@ final class KittyGraphicsProtocol {
                         composed = Bitmap.createBitmap(canvas, imageWidth, imageHeight,
                             Bitmap.Config.ARGB_8888);
                         if (composed == null) throw new OutOfMemoryError("frame compose failed");
+                        entry.composedAhead.put(frameNumber, composed);
                     } catch (IllegalArgumentException e) {
                         composeError = "EINVAL:" + printable(e.getMessage());
                     } catch (RuntimeException | OutOfMemoryError e) {
@@ -1257,6 +1262,8 @@ final class KittyGraphicsProtocol {
                     final Bitmap frameBitmap = composed;
                     final String finalError = composeError;
                     output.postTerminalUpdate(() -> {
+                        // Behind every frame that looked for its base before this one was stored.
+                        decoder.execute(() -> entry.composedAhead.remove(frameNumber, frameBitmap));
                         // From here the frame either takes its bytes for real or takes none, so
                         // the reservation has done its job either way.
                         if (reservedFrame) store.releaseFrame(initial);
@@ -1387,20 +1394,24 @@ final class KittyGraphicsProtocol {
                 String error = null;
                 try {
                     int[] under = new int[imageWidth * imageHeight];
-                    destination.getPixels(under, 0, imageWidth, 0, 0, imageWidth, imageHeight);
+                    entry.composedAhead.getOrDefault(destinationNumber, destination)
+                        .getPixels(under, 0, imageWidth, 0, 0, imageWidth, imageHeight);
                     int[] over = new int[imageWidth * imageHeight];
-                    source.getPixels(over, 0, imageWidth, 0, 0, imageWidth, imageHeight);
+                    entry.composedAhead.getOrDefault(sourceNumber, source)
+                        .getPixels(over, 0, imageWidth, 0, 0, imageWidth, imageHeight);
                     composeRegion(under, imageWidth, over, imageWidth,
                         width, height, srcX, srcY, dstX, dstY, replace);
                     composed = Bitmap.createBitmap(under, imageWidth, imageHeight,
                         Bitmap.Config.ARGB_8888);
                     if (composed == null) throw new OutOfMemoryError("compose failed");
+                    entry.composedAhead.put(destinationNumber, composed);
                 } catch (RuntimeException | OutOfMemoryError e) {
                     error = "ENOMEM:frame compose failed";
                 }
                 final Bitmap result = composed;
                 final String composeError = error;
                 output.postTerminalUpdate(() -> {
+                    decoder.execute(() -> entry.composedAhead.remove(destinationNumber, result));
                     KittyImageStore.Entry still = store.get(id);
                     if (composeError != null || still != entry) {
                         reply(command, composeError != null ? composeError : "ENOENT:image not found",
