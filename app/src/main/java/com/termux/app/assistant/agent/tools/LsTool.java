@@ -39,10 +39,10 @@ public final class LsTool implements AgentTool {
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
         File dir = context.resolve(args.optString("path", "."));
-        if (!dir.exists()) return ToolResult.error("No such folder: " + dir);
-        if (!dir.isDirectory()) return ToolResult.error(dir + " is a file: use read.");
+        if (!dir.exists()) return ToolResult.error("No such folder: " + context.nameOf(dir));
+        if (!dir.isDirectory()) return ToolResult.error(context.nameOf(dir) + " is a file: use read.");
         File[] files = dir.listFiles();
-        if (files == null) return ToolResult.error("Cannot list " + dir + " (not allowed).");
+        if (files == null) return ToolResult.error("Cannot list " + context.nameOf(dir) + " (not allowed).");
         if (files.length == 0) return ToolResult.ok("(the folder is empty)");
         Arrays.sort(files, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         StringBuilder out = new StringBuilder();

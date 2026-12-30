@@ -472,7 +472,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatView.composer().setGenerating(snap.generatingHere);
         meter.show(snap.chatId, model == null ? null : model.defaultModel.modelId);
         renderShares();
-        renderExtras(snap.folder);
+        renderExtras(snap);
         projectAsk.folder(snap.folder);
         AssistantJob.Step asked = snap.generatingHere && snap.job != null && snap.job.asks() ? snap.job.last() : null;
         chatView.composer().setQuestion(asked == null ? null
@@ -590,8 +590,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         addCard.show(context, AssistantPopupCard.Anchor.of(at), palette);
     }
 
-    private void renderExtras(@Nullable String folder) {
-        chatView.composer().setExtras(folder == null ? null : AssistantAddCard.shown(folder,
+    private void renderExtras(@NonNull Conversation.Snapshot snap) {
+        String folder = snap.folder;
+        chatView.composer().setExtras(snap.sandbox, folder == null ? null : AssistantAddCard.shown(folder,
             new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH)), attached);
     }
 
@@ -600,7 +601,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         List<java.io.File> all = new ArrayList<>(attached);
         all.addAll(more);
         attached = all;
-        renderExtras(conversation.snapshot().folder);
+        renderExtras(conversation.snapshot());
     }
 
     private void onlySoMany() {
@@ -628,12 +629,26 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         List<java.io.File> left = new ArrayList<>(attached);
         left.remove(index);
         attached = left;
-        renderExtras(conversation.snapshot().folder);
+        renderExtras(conversation.snapshot());
     }
 
     @Override
     public void onFolderOff() {
         conversation.setFolder(null);
+    }
+
+    @Override
+    public void onSandboxOff() {
+        conversation.setSandbox(false);
+    }
+
+    /** What the user showed the chat is not in the sandbox: they get it back. */
+    private void enterSandbox() {
+        for (OpenTerminal each : AssistantShells.shared().sharedWith(sharingChat())) {
+            engine.takenBack(sharingChat(), AssistantShells.shared().unshare(sharingChat(), each.shell));
+        }
+        renderShares();
+        conversation.setSandbox(true);
     }
 
     @Override
@@ -690,6 +705,27 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         @NonNull @Override public List<String> usedFolders() { return engine.folders(); }
         @NonNull @Override public List<OpenTerminal> terminals() { return AssistantShells.shared().toShare(sharingChat()); }
         @Override public void setFolder(@Nullable String path) { conversation.setFolder(path); }
+        @Nullable @Override public AssistantAddCard.Box sandbox() {
+            AssistantSandbox sandbox = new AssistantSandbox(context);
+            boolean in = conversation.snapshot().sandbox;
+            if (!in && !sandbox.isOn()) return null;
+            // Switched off, all there is to do is take the chat out.
+            if (!sandbox.isOn()) return AssistantAddCard.Box.IN;
+            return sandbox.isBeingSetUp() ? in ? AssistantAddCard.Box.IN_COMING : AssistantAddCard.Box.OUT_COMING
+                : sandbox.isReady() ? in ? AssistantAddCard.Box.IN : AssistantAddCard.Box.OUT
+                : in ? AssistantAddCard.Box.IN_MISSING : AssistantAddCard.Box.OUT_MISSING;
+        }
+        @Override public void setSandbox(boolean in) {
+            if (in) enterSandbox();
+            else conversation.setSandbox(false);
+        }
+        @Override public void setUpSandbox() {
+            if (!conversation.snapshot().sandbox) enterSandbox();
+            AssistantSandbox sandbox = new AssistantSandbox(context);
+            com.termux.app.install.InstallRun run = com.termux.app.install.InstallRun.get(context);
+            if (!sandbox.isBeingSetUp()) run.start(sandbox.job());
+            context.startActivity(com.termux.app.install.InstallScreen.intent(context));
+        }
         @Override public void away(@NonNull Runnable work, @NonNull Runnable then) { AssistantPageController.this.away(work, then); }
     }
 
@@ -701,10 +737,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         @Override public void share(@NonNull String text) { AssistantPageController.this.share(text); }
         @Override public void open(long chatId) { AssistantPageController.this.openChat(chatId); }
         @Override public void openNew() {
-            String folder = conversation.snapshot().folder;
+            Conversation.Snapshot now = conversation.snapshot();
             leaveChat();
             conversation.newChat();
-            conversation.setFolder(folder);
+            conversation.setFolder(now.folder);
+            conversation.setSandbox(now.sandbox);
         }
         @Override public void ask(@NonNull AssistantEngine.GoneBack question) {
             backToField(question.question);
@@ -1102,7 +1139,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         forceFollow = true;
         List<java.io.File> with = attached;
         attached = java.util.Collections.emptyList();
-        renderExtras(conversation.snapshot().folder);
+        renderExtras(conversation.snapshot());
         conversation.send(text, with);
     }
 

@@ -74,6 +74,7 @@ public final class WriteTool implements AgentTool {
     /** Why a file tool cannot save {@code text} to {@code path}: nothing for an ordinary file. */
     @Nullable
     static String refusal(@NonNull String path, @NonNull String text, @NonNull ToolContext context) {
+        if (!path.isEmpty() && context.isReadOnly(path)) return READ_ONLY;
         if (path.isEmpty() || !LastingFiles.changes(path, context)) return null;
         if (LastingFiles.sealed(context.resolve(path).getPath())) return SEALED;
         String hidden = BashTool.hiddenCharacter(text.replace("\r\n", "\n"));
@@ -81,15 +82,16 @@ public final class WriteTool implements AgentTool {
             + "Leave it out, or write it as an escape.";
     }
 
+    static final String READ_ONLY = "Not done: from the sandbox the user's skills and the guide can only be read.";
     static final String SEALED = "Not done: this holds which folders are trusted, which only the user changes, in the app's own pages.";
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         File file = context.resolve(Schema.need(args, "path"));
         String content = Schema.need(args, "content");
-        if (file.isDirectory()) return ToolResult.error(file + " is a folder.");
+        if (file.isDirectory()) return ToolResult.error(context.nameOf(file) + " is a folder.");
         boolean replaced = file.exists();
         Files.write(file, content);
-        return ToolResult.ok((replaced ? "Replaced " : "Created ") + file + " ("
+        return ToolResult.ok((replaced ? "Replaced " : "Created ") + context.nameOf(file) + " ("
             + content.getBytes(StandardCharsets.UTF_8).length + " bytes).");
     }
 }

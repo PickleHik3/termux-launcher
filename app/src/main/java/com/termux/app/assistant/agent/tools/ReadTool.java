@@ -54,21 +54,21 @@ public final class ReadTool implements AgentTool {
 
     private ToolResult image(File file, String mime, ToolContext context) throws IOException {
         if (!takesImages.getAsBoolean()) {
-            return ToolResult.error(file + " is an image (" + mime + ", " + file.length() + " bytes). This model takes no images, so it cannot "
+            return ToolResult.error(context.nameOf(file) + " is an image (" + mime + ", " + file.length() + " bytes). This model takes no images, so it cannot "
                 + "be seen.");
         }
-        if (context.imageDir == null) return ToolResult.error("Images cannot be kept here, so " + file + " cannot be shown.");
+        if (context.imageDir == null) return ToolResult.error("Images cannot be kept here, so " + context.nameOf(file) + " cannot be shown.");
         AgentImage image = AgentImage.copy(file, context.imageDir);
-        return ToolResult.ok("Read image file " + file + " [" + image.mime + "]").withImage(image);
+        return ToolResult.ok("Read image file " + context.nameOf(file) + " [" + image.mime + "]").withImage(image);
     }
 
     @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) throws Exception {
         File file = context.resolve(Schema.need(args, "path"));
-        if (file.isDirectory()) return ToolResult.error(file + " is a folder: use ls.");
-        if (!file.isFile()) return ToolResult.error("No such file: " + file);
+        if (file.isDirectory()) return ToolResult.error(context.nameOf(file) + " is a folder: use ls.");
+        if (!file.isFile()) return ToolResult.error("No such file: " + context.nameOf(file));
         String mime = AgentImage.mimeOf(file);
         if (mime != null) return image(file, mime, context);
-        if (Files.binary(file)) return ToolResult.error(file + " is not a text file (" + file.length() + " bytes).");
+        if (Files.binary(file)) return ToolResult.error(context.nameOf(file) + " is not a text file (" + file.length() + " bytes).");
         int first = Math.max(1, Schema.integer(args, "offset", 1));
         int limit = Math.min(ToolOutput.MOST_LINES, Math.max(1, Schema.integer(args, "limit", ToolOutput.MOST_LINES)));
         StringBuilder out = new StringBuilder();

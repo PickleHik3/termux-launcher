@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_sandbox_title">Sandbox</string>
+    <string name="assistant_sandbox_line">Los chats pueden trabajar en una carpeta Linux aparte.</string>
+    <string name="assistant_add_sandbox">Trabajar en una sandbox</string>
+    <string name="assistant_add_sandbox_note">En una carpeta Linux aparte</string>
+    <string name="assistant_add_sandbox_missing">Aún sin preparar</string>
+    <string name="assistant_add_sandbox_coming">Preparándose</string>
+    <string name="assistant_add_terminal_sandbox">No en una sandbox</string>
+    <string name="assistant_sandbox_about">Los comandos de este chat se ejecutan en una carpeta Linux propia. Ven la carpeta de este chat y la de su proyecto, y nada más de tu carpeta personal. Lo que instalan se queda ahí, para todos los chats que trabajan en la sandbox.\n\nEstá aparte, no protegida: no cuentes con ella para detener un programa dañino.</string>
+    <string name="assistant_sandbox_set_up">Prepararla</string>
+    <string name="assistant_sandbox_download">Descarga Alpine Linux, unos 8 MB</string>
+    <string name="assistant_sandbox_off">Sacar este chat de la sandbox</string>
+    <string name="assistant_sandbox_works">Un chat está trabajando en ella</string>
+    <string name="assistant_sandbox_delete_title">¿Eliminar la sandbox?</string>
+    <string name="assistant_sandbox_delete_body">Se elimina todo lo instalado o guardado en ella (%1$s). Tus proyectos y los archivos hechos en los chats se quedan. No se puede deshacer.</string>
+    <string name="assistant_storage_delete_data_body_sandbox">Chats: %1$s\nImágenes: %2$s\nSalidas largas: %3$s\nSandbox: %4$s\n\nNo se puede deshacer.</string>
+</resources>

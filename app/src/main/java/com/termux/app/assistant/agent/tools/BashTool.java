@@ -42,6 +42,12 @@ public final class BashTool implements AgentTool {
             return start(command, directory);
         }
 
+        /** The same where the chat works: in its sandbox, if it has one. */
+        @NonNull default Process start(@NonNull String command, @NonNull ToolContext context) throws IOException {
+            if (context.sandbox != null) throw new IOException("There is no sandbox here.");
+            return start(command, context.workDir, context.chatId);
+        }
+
         /** Ends the program and what it started. */
         default void end(@NonNull Process process) {
             process.destroy();
@@ -201,6 +207,8 @@ public final class BashTool implements AgentTool {
     }
 
     @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        String problem = context.sandbox == null ? null : context.sandbox.problem();
+        if (problem != null) return problem;
         String hidden = hiddenCharacter(args.optString("command"));
         return hidden == null ? sealed(args.optString("command"), true, context)
             : "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out, or write it as an escape.";
@@ -233,7 +241,7 @@ public final class BashTool implements AgentTool {
             return ToolResult.error(context.inOwnDir(context.workDir) ? "Cannot make the chat's folder " + context.workDir
                 : "The folder this chat works in is not there: " + context.workDir);
         }
-        Process process = starter.start(command, context.workDir, context.chatId);
+        Process process = starter.start(command, context);
         // Nothing is ever typed: a program that reads finds the end at once.
         process.getOutputStream().close();
         Kept kept = new Kept(new SavedOutput(context.outputDir, name()));

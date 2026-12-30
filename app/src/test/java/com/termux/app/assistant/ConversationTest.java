@@ -167,6 +167,33 @@ public class ConversationTest {
         assertEquals(1, observer.foldersRefused);
     }
 
+    /** A question meant for the sandbox is never answered outside it. */
+    @Test public void aNewChatIsInTheSandboxBeforeItsFirstQuestionOrNotAskedAtAll() {
+        c.setModelReady(true);
+        c.attach();
+        settle();
+        c.setSandbox(true);
+        assertTrue(c.snapshot().sandbox);
+        c.send("what is here");
+        settle();
+        long made = c.openChatId();
+        assertTrue(runner.calls.indexOf("sandbox " + made + " true") < runner.calls.indexOf("send " + made + " what is here"));
+        assertTrue(runner.calls.contains("sandbox " + made + " true"));
+        assertTrue(c.snapshot().sandbox);
+        c.setSandbox(false);
+        settle();
+        assertFalse(c.snapshot().sandbox);
+
+        c.newChat();
+        assertFalse("the next one starts outside", c.snapshot().sandbox);
+        runner.sandboxRefused = true;
+        c.setSandbox(true);
+        int calls = runner.calls.size();
+        c.send("and here");
+        settle();
+        assertFalse(runner.calls.subList(calls, runner.calls.size()).toString().contains("send "));
+    }
+
     @Test public void anAnswerThatTakesNothingLeavesTheQuestionForAfterIt() {
         long a = chatWith("fix it", "");
         runner.answering(a, 2L);

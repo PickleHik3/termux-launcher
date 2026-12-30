@@ -8,6 +8,8 @@ import android.system.OsConstants;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.agent.Sandbox;
+import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.shared.shell.ShellUtils;
 import com.termux.shared.termux.TermuxConstants;
@@ -168,6 +170,34 @@ public final class AssistantBash implements BashTool.Starter {
         return start(command, directory, caller(chatId));
     }
 
+    /** In a sandbox launcherctl is not there, and nothing tells the command which chat it is of. */
+    @NonNull
+    @Override
+    public Process start(@NonNull String command, @NonNull ToolContext context) throws IOException {
+        Sandbox sandbox = context.sandbox;
+        if (sandbox == null) return start(command, context.workDir, context.chatId);
+        String problem = sandbox.problem();
+        if (problem != null) throw new IOException(problem);
+        // A place to share is there before proot looks for it.
+        for (File each : sandbox.shared) if (!each.isDirectory() && !each.mkdirs()) throw new IOException("Cannot make " + each);
+        List<String> argv = own();
+        argv.addAll(AssistantSandbox.argv(sandbox, context.workDir, command));
+        ProcessBuilder builder = new ProcessBuilder(argv).directory(context.workDir).redirectErrorStream(true);
+        Map<String, String> environment = builder.environment();
+        environment.clear();
+        for (String[] each : AssistantSandbox.environment(sandbox)) environment.put(each[0], each[1]);
+        return builder.start();
+    }
+
+    /** What stands before a command: a group of its own, and the lowest priority. */
+    @NonNull
+    private static List<String> own() {
+        List<String> argv = new ArrayList<>();
+        if (new File(SETSID).canExecute()) argv.add(SETSID);
+        argv.addAll(lowest());
+        return argv;
+    }
+
     /**
      * What a chat's launcherctl says it is ({@code LAUNCHERCTL_CALLER}), as it has no pane of its own to
      * name: the panes it opens then stand together in one Workspace, and the user stays where they are.
@@ -187,9 +217,7 @@ public final class AssistantBash implements BashTool.Starter {
 
     @NonNull
     private Process start(@NonNull String command, @NonNull File directory, @Nullable String caller) throws IOException {
-        List<String> argv = new ArrayList<>();
-        if (new File(SETSID).canExecute()) argv.add(SETSID);
-        argv.addAll(lowest());
+        List<String> argv = own();
         argv.addAll(argv(shell(), command));
         ProcessBuilder builder = new ProcessBuilder(argv).directory(directory).redirectErrorStream(true);
         Map<String, String> environment = builder.environment();

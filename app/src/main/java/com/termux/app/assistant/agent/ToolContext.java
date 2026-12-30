@@ -26,6 +26,8 @@ public final class ToolContext {
     @Nullable public final File outputDir;
     /** Where the chat's pictures are kept ({@link AgentImage#copy}); null for nowhere. */
     @Nullable public final File imageDir;
+    /** The separate Linux folder this chat's commands run in, and its paths lead into; null for Termux itself. */
+    @Nullable public final Sandbox sandbox;
     /** The user's home, for {@code ~}. */
     @NonNull public final File home;
     /** True once the user stopped the answer: a long tool ends early. */
@@ -55,9 +57,11 @@ public final class ToolContext {
         this.progress = progress;
         this.activated = activated;
         this.imageDir = null;
+        this.sandbox = null;
     }
 
-    private ToolContext(ToolContext from, File workDir, File imageDir) {
+    private ToolContext(ToolContext from, File workDir, File imageDir, Sandbox sandbox) {
+        this.sandbox = sandbox;
         this.chatId = from.chatId;
         this.answerId = from.answerId;
         this.workDir = workDir;
@@ -74,19 +78,31 @@ public final class ToolContext {
     /** The same, keeping the pictures a tool shows the model in {@code folder}. */
     @NonNull
     public ToolContext keepingImagesIn(@Nullable File folder) {
-        return new ToolContext(this, workDir, folder);
+        return new ToolContext(this, workDir, folder, sandbox);
     }
 
     /** The same, working in a folder of the user's: paths and commands start there, and it is not the chat's own. */
     @NonNull
     public ToolContext startingIn(@NonNull File folder) {
-        return new ToolContext(this, folder, imageDir);
+        return new ToolContext(this, folder, imageDir, sandbox);
+    }
+
+    /** The same, with its commands and paths in {@code sandbox}. */
+    @NonNull
+    public ToolContext within(@NonNull Sandbox sandbox) {
+        return new ToolContext(this, workDir, imageDir, sandbox);
+    }
+
+    /** Whether a file tool may only read {@code path}. */
+    public boolean isReadOnly(@NonNull String path) {
+        return sandbox != null && sandbox.isReadOnly(resolve(path));
     }
 
     /** The file a tool's {@code path} names: {@code ~} is home, a relative path starts at {@link #workDir}. */
     @NonNull
     public File resolve(@NonNull String path) {
         String p = path.trim();
+        if (sandbox != null) return sandbox.file(p, workDir);
         File file;
         if (p.equals("~")) file = home;
         else if (p.startsWith("~/")) file = new File(home, p.substring(2));
@@ -99,8 +115,15 @@ public final class ToolContext {
         }
     }
 
-    /** Whether {@code file} lies in the chat's own folder (or is it). */
+    /** The path of {@code file}, as {@link #resolve} gave it, for the model: in a sandbox, the one its commands know. */
+    @NonNull
+    public String nameOf(@NonNull File file) {
+        return sandbox == null ? file.getPath() : sandbox.nameOf(file);
+    }
+
+    /** Whether {@code file} lies in the chat's own folder (or is it), or in the sandbox, which is there to be used up. */
     public boolean inOwnDir(@NonNull File file) {
+        if (sandbox != null && sandbox.holds(file)) return true;
         String root;
         String path;
         try {

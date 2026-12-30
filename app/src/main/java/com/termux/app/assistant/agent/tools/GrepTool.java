@@ -72,7 +72,7 @@ public final class GrepTool implements AgentTool {
             return ToolResult.error("Not a regular expression: " + e.getDescription() + ". Use literal for plain text.");
         }
         File root = context.resolve(args.optString("path", "."));
-        if (!root.exists()) return ToolResult.error("No such file or folder: " + root);
+        if (!root.exists()) return ToolResult.error("No such file or folder: " + context.nameOf(root));
         String glob = args.optString("glob", "");
         Search search = new Search(pattern, glob.isEmpty() ? null : Glob.of(glob, true), glob.contains("/"),
             Math.min(MATCHES_MOST, Math.max(1, Schema.integer(args, "limit", MATCHES))), context);
