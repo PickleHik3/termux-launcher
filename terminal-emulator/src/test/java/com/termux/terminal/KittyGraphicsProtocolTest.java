@@ -548,6 +548,22 @@ public class KittyGraphicsProtocolTest extends TerminalTestCase {
         assertFalse("a temporary file is consumed", png.exists());
     }
 
+    /** Its data is deleted on another thread: that can take most of a second on busy storage. */
+    public void testATemporaryFilesDataIsNotDeletedOnTheTerminalThread() throws IOException {
+        File png = tempFile("tty-graphics-protocol-", ".png", pngHeader(2, 2));
+        java.util.List<Runnable> work = new java.util.ArrayList<>();
+        java.util.concurrent.Executor own = KittyTempFiles.deleter;
+        KittyTempFiles.deleter = work::add;
+        try {
+            enterString("\033_Gi=83,a=t,f=100,t=t;" + base64Path(png) + "\033\\");
+            assertFalse(png.exists());
+            assertEquals(1, work.size());
+        } finally {
+            KittyTempFiles.deleter = own;
+            for (Runnable delete : work) delete.run();
+        }
+    }
+
     /**
      * Deleting what a client names is only safe under kitty's rule: the path must carry the
      * protocol marker and live in a temporary directory. The rule is on the deletion, not on the
