@@ -60,15 +60,16 @@ export AD_RUNAS_PRELUDE="P=$F; export HOME=\$P/home PREFIX=\$P/usr TMPDIR=\$P/us
 fails=0
 a() { "$AD" -s "$SLOT" "$@"; }
 die() { echo "FAIL $*" >&2; exit 1; }
-# Emulators and the HTC only, whatever the name: `fresh` wipes data, and the rest taps and types. The HTC is
-# the device whose serial its line in ad's targets gives (`hub`, its id there), so a phone that answers in its place
-# is refused.
+# Emulators and the HTC only, whatever the name: `fresh` wipes data, and the rest taps and types. The HTC goes by its
+# name or its id in ad's targets (`hub`), as a lease on its bare address would be a second one, and must have the
+# serial its line there gives, so a phone that answers in its place is refused.
 HTC="" ABI=x86_64 STOCK=com.google.android.apps.nexuslauncher/.NexusLauncherActivity
 case "$(a shell 'getprop ro.boot.qemu; getprop ro.kernel.qemu')" in
     *1*) ;;
-    *)  hw=$(sed -n 's/^hub[[:space:]].*[[:space:]]hw=\([^[:space:]]*\).*/\1/p' "$HOME/.config/ad/targets" 2>/dev/null)
+    *)  case "${SLOT,,}" in htc|hub) ;; *) die "$SLOT is not a running emulator you hold the lease on, nor the HTC" ;; esac
+        hw=$(sed -n 's/^hub[[:space:]].*[[:space:]]hw=\([^[:space:]]*\).*/\1/p' "$HOME/.config/ad/targets" 2>/dev/null)
         [ -n "$hw" ] && [ "$(a shell getprop ro.serialno)" = "$hw" ] ||
-            die "$SLOT is not a running emulator you hold the lease on, nor the HTC"
+            die "$SLOT does not have the HTC's serial, or you do not hold its lease"
         # Its Trmx holds the ssh server that installs go through.
         [ "$PKG" != io.trmx.tl ] || die "Trmx on the HTC is its way in: drive com.termux there"
         HTC=1 ABI=arm64-v8a STOCK=com.android.launcher3/.uioverrides.QuickstepLauncher
