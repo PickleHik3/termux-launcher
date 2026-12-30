@@ -35,6 +35,7 @@ import com.termux.app.launcher.data.LauncherCategoryOrderStore;
 import com.termux.app.launcher.data.LauncherCategoryOverrideStore;
 import com.termux.app.launcher.data.LauncherCategoryMoves;
 import com.termux.app.launcher.data.LauncherCategoryPendingApps;
+import com.termux.app.launcher.data.LauncherCategoryProposal;
 import com.termux.app.launcher.data.LauncherCategoryReviewStore;
 import com.termux.app.launcher.data.LauncherCategorySortPrompt;
 import com.termux.app.launcher.drawer.AppDrawerCategoryMovesDialog;
@@ -139,8 +140,13 @@ final class CategorySuggestDialogs {
     }
 
     private static void showMoves(@NonNull LauncherCategoryMoves.Review review) {
-        boolean[] ticked = AppDrawerCategoryMovesDialog.firstTicks(review.moves);
-        go(context -> AppDrawerCategoryMovesDialog.show(context, review, ticked, null, () -> go(null)));
+        Context page = sPage;
+        // The categories on offer were part of what was just kept: the moves are all there is to ask.
+        LauncherCategoryProposal proposal = page == null ? null
+            : LauncherCategoryProposal.of(review, null, new LauncherCategoryListStore(page).current());
+        if (proposal == null) return;
+        boolean[] ticked = AppDrawerCategoryMovesDialog.firstTicks(proposal.moves);
+        go(context -> AppDrawerCategoryMovesDialog.show(context, proposal, ticked, () -> go(null)));
     }
 
     /** The ways to ask, as the sort chooser's cards. */

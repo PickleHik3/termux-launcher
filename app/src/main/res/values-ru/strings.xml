@@ -783,9 +783,11 @@
     <string name="app_drawer_category_review_title_fill">Переместить приложения в «%1$s»</string>
     <string name="app_drawer_category_review_title_resort">Куда теперь попадут приложения</string>
     <string name="app_drawer_category_review_title_list">Переместить приложения в новые категории</string>
+    <string name="app_drawer_category_review_title_better">Переместить приложения в подходящие категории</string>
+    <string name="app_drawer_category_review_new">Новая</string>
+    <string name="app_drawer_category_review_from">Сейчас: %1$s</string>
+    <string name="app_drawer_category_review_move">Переместить %1$d</string>
     <string name="app_drawer_category_review_check">Проверьте эти</string>
-    <string name="app_drawer_category_review_rest">Остальные</string>
-    <string name="app_drawer_category_review_apply">Переместить</string>
     <string name="app_drawer_category_review_discard">Не перемещать</string>
     <string name="app_drawer_category_review_later">Не сейчас</string>
     <string name="app_drawer_category_review_failed">Не удалось переместить приложения</string>
@@ -817,11 +819,6 @@
     <string name="app_drawer_category_unfinished_title">Не удалось разложить приложения</string>
     <string name="app_drawer_category_unfinished_body">Сортировка остановилась, не закончив.</string>
     <string name="app_drawer_category_unfinished_dismiss">Закрыть</string>
-    <string name="app_drawer_category_ai_title">Добавить категорию «ИИ»?</string>
-    <string name="app_drawer_category_offer_add">Добавить</string>
-    <string name="app_drawer_category_offer_decline">Нет, спасибо</string>
-    <string name="app_drawer_category_add_title">Добавить «%1$s»?</string>
-    <string name="app_drawer_category_add_two_title">Добавить «%1$s» и «%2$s»?</string>
     <plurals name="app_drawer_category_new_notice">
         <item quantity="one">%1$d приложение подходит для новой категории</item>
         <item quantity="few">%1$d приложения подходят для новых категорий</item>

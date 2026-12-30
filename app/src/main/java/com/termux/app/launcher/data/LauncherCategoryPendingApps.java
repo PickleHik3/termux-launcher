@@ -21,7 +21,6 @@ import com.termux.app.x11.X11Apps;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -174,15 +173,7 @@ public final class LauncherCategoryPendingApps {
         return now;
     }
 
-    /**
-     * What the row above the categories offers a phone that lacks newer defaults, one offer at a
-     * time: the AI category first, then the two split out of Utilities together.
-     */
-    private static final List<List<AppDrawerCategory>> OFFERS = Arrays.asList(
-        Collections.singletonList(AppDrawerCategory.AI),
-        Arrays.asList(AppDrawerCategory.DEVICES_HOME, AppDrawerCategory.PERSONALISATION));
-
-    /** Newer defaults to take or turn down, and the apps they would take. */
+    /** Newer defaults to take or turn down ({@link LauncherCategoryProposal}), and the apps they would take. */
     public static final class Offer {
         @NonNull public final List<AppDrawerCategory> categories;
         @NonNull public final List<LauncherCategoryMoves.Move> moves;
@@ -201,51 +192,47 @@ public final class LauncherCategoryPendingApps {
     }
 
     /**
-     * The first offer with apps for it, or null. Hand placements hold, and so does a category the
-     * person made; a model's earlier answers for a shipped one do not, since they were given without
-     * the new ones to choose. Blocking.
+     * Every default this phone lacks that has apps for it, as one offer, or null. Hand placements hold, and
+     * so does a category the person made; a model's earlier answers for a shipped one do not, since they
+     * were given without the new ones to choose. One with no apps yet waits until there are some. Blocking.
      */
     @WorkerThread
     @Nullable
     public static Offer offer(@NonNull Context context, @NonNull List<LauncherAppEntry> catalogue) {
         AppDrawerCategoryList current = new LauncherCategoryListStore(context).current();
-        LauncherCategoryOverrideStore overrides = new LauncherCategoryOverrideStore(context);
         List<AppDrawerCategory> open = current.onOffer(category -> category.label(context.getResources()));
-        for (List<AppDrawerCategory> group : OFFERS) {
-            List<AppDrawerCategory> pending = new ArrayList<>();
-            AppDrawerCategoryList with = current;
-            for (AppDrawerCategory category : group) {
-                if (!open.contains(category)) continue;
-                pending.add(category);
-                with = with.adopting(category.slug);
-            }
-            if (pending.isEmpty()) continue;
-            List<LauncherCategoryMoves.Move> moves = movesInto(context, catalogue, pending, current, with, overrides);
-            if (!moves.isEmpty()) return new Offer(pending, moves);
-        }
-        return null;
+        if (open.isEmpty()) return null;
+        AppDrawerCategoryList with = current;
+        for (AppDrawerCategory category : open) with = with.adopting(category.slug);
+        List<LauncherCategoryMoves.Move> moves = movesInto(context, catalogue, open, current, with);
+        List<AppDrawerCategory> wanted = new ArrayList<>();
+        for (AppDrawerCategory category : open)
+            for (LauncherCategoryMoves.Move move : moves)
+                if (category.slug.equals(move.toSlug)) {
+                    wanted.add(category);
+                    break;
+                }
+        return wanted.isEmpty() ? null : new Offer(wanted, moves);
     }
 
+    /** The apps the rules file under {@code targets} once the phone has them, each from where it is now. */
     @NonNull
     private static List<LauncherCategoryMoves.Move> movesInto(
         @NonNull Context context, @NonNull List<LauncherAppEntry> catalogue,
         @NonNull List<AppDrawerCategory> targets, @NonNull AppDrawerCategoryList current,
-        @NonNull AppDrawerCategoryList with, @NonNull LauncherCategoryOverrideStore overrides) {
+        @NonNull AppDrawerCategoryList with) {
+        LauncherCategoryOverrideStore overrides = new LauncherCategoryOverrideStore(context);
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
             AppDrawerCuratedCategoryMap.shipped(context.getResources()), (pkg, list) -> list.fromSlug(overrides.get(pkg)), () -> with);
         Map<String, AppDrawerCategory> roles = AppDrawerSystemRoleResolver.resolve(context);
-        Map<String, String> labels = LauncherCategoryCatalogue.labelByPackage(catalogue);
-        Map<String, String> now = categoryNow(context, catalogue);
-        List<LauncherCategoryMoves.Move> moves = new ArrayList<>();
-        for (AppDrawerCategory target : targets) {
-            List<String> members = new ArrayList<>();
-            for (LauncherAppEntry entry : catalogue)
-                if (target.equals(classifier.assign(entry, Build.VERSION.SDK_INT, roles).category))
-                    members.add(entry.appRef.packageName);
-            moves.addAll(outOfShipped(LauncherCategoryMoves.fill(target.slug, members, now, labels,
-                overrides.packages(), with, Collections.emptyMap()), current));
+        Map<String, String> answers = new java.util.LinkedHashMap<>();
+        for (LauncherAppEntry entry : catalogue) {
+            AppDrawerCategory category = classifier.assign(entry, Build.VERSION.SDK_INT, roles).category;
+            if (targets.contains(category)) answers.putIfAbsent(entry.appRef.packageName, category.slug);
         }
-        return moves;
+        return outOfShipped(LauncherCategoryMoves.plan(categoryNow(context, catalogue), answers,
+            LauncherCategoryCatalogue.labelByPackage(catalogue), overrides.packages(), with,
+            Collections.emptyMap()), current);
     }
 
     /** The moves an offer may make: none out of a category the person made, where they filed the app. */
@@ -258,47 +245,6 @@ public final class LauncherCategoryPendingApps {
             if (from == null || from.isBuiltIn()) out.add(move);
         }
         return out;
-    }
-
-    /**
-     * Takes the offered categories and files each app the person was shown: a ticked one under its
-     * new category (a model's older answer in the file would keep it where it was), the others where
-     * they are (the drawer's rules would move them now that the category exists). Blocking.
-     *
-     * @throws IOException when the file cannot be written; the categories are not taken then
-     */
-    @WorkerThread
-    public static void accept(@NonNull Context context, @NonNull Offer offer, @NonNull boolean[] ticked)
-        throws IOException {
-        new LauncherCategoryReviewStore(context).file(filed(offer.moves, ticked));
-        take(new LauncherCategoryListStore(context), offer);
-    }
-
-    /** The lines an accepted offer writes: a move for a ticked app, a hold where it is for another. */
-    @NonNull
-    static List<LauncherCategoryMoves.Move> filed(@NonNull List<LauncherCategoryMoves.Move> shown,
-                                                  @NonNull boolean[] ticked) {
-        List<LauncherCategoryMoves.Move> filed = new ArrayList<>();
-        for (int i = 0; i < ticked.length; i++) {
-            LauncherCategoryMoves.Move move = shown.get(i);
-            filed.add(ticked[i] ? move : new LauncherCategoryMoves.Move(move.packageName, move.label,
-                move.fromSlug, move.fromSlug));
-        }
-        return filed;
-    }
-
-    static void take(@NonNull LauncherCategoryListStore store, @NonNull Offer offer) {
-        AppDrawerCategoryList list = store.current();
-        for (AppDrawerCategory category : offer.categories) list = list.adopting(category.slug);
-        store.write(list);
-    }
-
-    /** Turns the offered categories down: they are not offered again. */
-    public static void decline(@NonNull Context context, @NonNull Offer offer) {
-        LauncherCategoryListStore store = new LauncherCategoryListStore(context);
-        AppDrawerCategoryList list = store.current();
-        for (AppDrawerCategory category : offer.categories) list = list.declining(category.slug);
-        store.write(list);
     }
 
     /**

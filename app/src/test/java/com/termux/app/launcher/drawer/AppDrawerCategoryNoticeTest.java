@@ -8,14 +8,14 @@ import org.junit.Test;
 public class AppDrawerCategoryNoticeTest {
 
     @Test public void aRunComesFirst_thenItsMoves_thenWhatDidNotFinish_thenWhatIsOnOffer() {
-        assertEquals(AppDrawerCategoryNotice.SORTING, AppDrawerCategoryNotice.of(true, true, true, true, 3));
-        assertEquals(AppDrawerCategoryNotice.REVIEW, AppDrawerCategoryNotice.of(false, false, true, true, 3));
-        assertEquals(AppDrawerCategoryNotice.UNFINISHED, AppDrawerCategoryNotice.of(false, false, false, true, 3));
-        assertEquals(AppDrawerCategoryNotice.CATEGORY_OFFER, AppDrawerCategoryNotice.of(false, false, false, false, 3));
-        assertEquals(AppDrawerCategoryNotice.NONE, AppDrawerCategoryNotice.of(false, false, false, false, 0));
+        assertEquals(AppDrawerCategoryNotice.SORTING, AppDrawerCategoryNotice.of(true, true, true, true, true));
+        assertEquals(AppDrawerCategoryNotice.REVIEW, AppDrawerCategoryNotice.of(false, false, true, true, true));
+        assertEquals(AppDrawerCategoryNotice.UNFINISHED, AppDrawerCategoryNotice.of(false, false, false, true, true));
+        assertEquals(AppDrawerCategoryNotice.CATEGORY_OFFER, AppDrawerCategoryNotice.of(false, false, false, false, true));
+        assertEquals(AppDrawerCategoryNotice.NONE, AppDrawerCategoryNotice.of(false, false, false, false, false));
     }
 
     @Test public void aQuestionBehindAnotherSortIsNotOfferedAgainUntilThatEnds() {
-        assertEquals(AppDrawerCategoryNotice.NONE, AppDrawerCategoryNotice.of(false, true, false, true, 0));
+        assertEquals(AppDrawerCategoryNotice.NONE, AppDrawerCategoryNotice.of(false, true, false, true, false));
     }
 }

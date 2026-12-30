@@ -57,46 +57,114 @@ public class LauncherCategoryOfferTest {
         new LauncherCategoryOverrideStore(context).set("com.example.dragged", "utilities");
     }
 
-    @Test public void aiIsOfferedFirstAndThenBothSplitCategoriesAsOne() {
-        LauncherCategoryPendingApps.Offer first = LauncherCategoryPendingApps.offer(context, catalogue);
-        assertEquals(Collections.singletonList(AppDrawerCategory.AI), first.categories);
+    /** One notice for all of them: an answer must not bring on the next. */
+    @Test public void everyDefaultThePhoneLacksIsOneOffer() {
+        LauncherCategoryPendingApps.Offer offer = LauncherCategoryPendingApps.offer(context, catalogue);
 
-        LauncherCategoryPendingApps.decline(context, first);
-        LauncherCategoryPendingApps.Offer second = LauncherCategoryPendingApps.offer(context, catalogue);
-
-        assertEquals(Arrays.asList(AppDrawerCategory.DEVICES_HOME, AppDrawerCategory.PERSONALISATION),
-            second.categories);
+        assertEquals(Arrays.asList(AppDrawerCategory.AI, AppDrawerCategory.DEVICES_HOME,
+            AppDrawerCategory.PERSONALISATION), offer.categories);
         // Not the launcher placed by hand, nor the VPN, which stays where it is.
-        assertEquals(Arrays.asList("com.example.buds: utilities -> devices_home",
-            "com.example.nova: utilities -> personalisation"), lines(second.moves));
+        assertEquals(Arrays.asList("com.example.gpt: other -> ai", "com.example.buds: utilities -> devices_home",
+            "com.example.nova: utilities -> personalisation"), lines(offer.moves));
     }
 
-    @Test public void takingThemMovesTheTickedAppsAndHoldsTheRest() throws Exception {
-        LauncherCategoryPendingApps.decline(context, LauncherCategoryPendingApps.offer(context, catalogue));
-        LauncherCategoryPendingApps.Offer offer = LauncherCategoryPendingApps.offer(context, catalogue);
-        File file = folder.newFile("app-categories.conf");
+    @Test public void aDefaultWithNoAppsWaitsUntilThereAreSome() {
+        LauncherCategoryPendingApps.Offer offer = LauncherCategoryPendingApps.offer(context, catalogue.subList(0, 1));
 
-        LauncherCategoryReviewStore.apply(file,
-            LauncherCategoryPendingApps.filed(offer.moves, new boolean[] {true, false}));
-        LauncherCategoryPendingApps.take(new LauncherCategoryListStore(context), offer);
+        assertEquals(Collections.singletonList(AppDrawerCategory.DEVICES_HOME), offer.categories);
+    }
 
-        LauncherCategoryFile written = LauncherCategoryFile.parse(file);
-        assertEquals("devices_home", written.categoryForPackage("com.example.buds"));
-        assertEquals("utilities", written.categoryForPackage("com.example.nova"));
-        AppDrawerCategoryList list = new LauncherCategoryListStore(context).current();
-        assertEquals(true, list.has(AppDrawerCategory.DEVICES_HOME));
-        assertEquals(true, list.has(AppDrawerCategory.PERSONALISATION));
+    @Test public void oneAnswerSettlesEveryCategory() {
+        LauncherCategoryListStore store = new LauncherCategoryListStore(context);
+        LauncherCategoryProposal proposal = proposal(null);
+        // GPT and the launcher ticked, the headphones not: Devices & Home is left with nothing.
+        boolean[] ticked = {true, false, true};
+
+        AppDrawerCategoryList answered = proposal.answered(store.current(), ticked);
+        List<LauncherCategoryMoves.Move> filed = proposal.filed(ticked, answered);
+        store.write(answered);
+
+        assertEquals(Arrays.asList("com.example.gpt: other -> ai",
+            "com.example.nova: utilities -> personalisation"), lines(filed));
+        assertEquals(true, answered.has(AppDrawerCategory.AI));
+        assertEquals(false, answered.has(AppDrawerCategory.DEVICES_HOME));
+        assertEquals(true, answered.has(AppDrawerCategory.PERSONALISATION));
         assertNull(LauncherCategoryPendingApps.offer(context, catalogue));
     }
 
+    @Test public void anUntickedAppIsHeldWhereItIsWhenItsCategoryIsTaken() throws Exception {
+        File file = folder.newFile("app-categories.conf");
+        List<LauncherAppEntry> two = Arrays.asList(app("com.example.buds", "Zeta Headphones"),
+            app("com.example.pods", "Zeta Headphones Pro"));
+        AppDrawerCategoryList current = new LauncherCategoryListStore(context).current();
+        LauncherCategoryProposal proposal = LauncherCategoryProposal.of(null,
+            LauncherCategoryPendingApps.offer(context, two), current);
+        boolean[] ticked = {true, false};
+
+        LauncherCategoryReviewStore.apply(file, proposal.filed(ticked, proposal.answered(current, ticked)));
+
+        LauncherCategoryFile written = LauncherCategoryFile.parse(file);
+        assertEquals("devices_home", written.categoryForPackage("com.example.buds"));
+        assertEquals("utilities", written.categoryForPackage("com.example.pods"));
+    }
+
     @Test public void turningThemDownIsRememberedAndMovesNothing() {
-        LauncherCategoryPendingApps.decline(context, LauncherCategoryPendingApps.offer(context, catalogue));
-        LauncherCategoryPendingApps.decline(context, LauncherCategoryPendingApps.offer(context, catalogue));
+        proposal(null).decline(context);
         LauncherCategoryListStore.resetForTests();
 
         assertNull(LauncherCategoryPendingApps.offer(context, catalogue));
         assertEquals("utilities",
             LauncherCategoryPendingApps.categoryNow(context, catalogue).get("com.example.nova"));
+    }
+
+    // ------------------------------------------------------------ with a model's moves waiting too
+
+    @Test public void aModelsMovesAndTheOffersAreOneQuestionWithEachAppOnce() {
+        LauncherCategoryListStore store = new LauncherCategoryListStore(context);
+        store.write(store.current().withCategory("Sound", null, null).list);
+        LauncherCategoryProposal proposal = proposal(review(
+            move("com.example.gpt", "Zeta GPT", "productivity", "information_reading"),
+            move("com.example.buds", "Zeta Headphones", "utilities", "sound"),
+            move("com.example.vpn", "Zeta VPN", "utilities", "productivity"),
+            move("com.example.gone", "Gone", "other", "deleted_since")));
+
+        // The model answered without AI to choose; Sound is the person's own, so it keeps what it was given.
+        assertEquals(Arrays.asList("com.example.gpt: other -> ai", "com.example.buds: utilities -> sound",
+            "com.example.nova: utilities -> personalisation", "com.example.vpn: utilities -> productivity"),
+            lines(proposal.moves));
+    }
+
+    @Test public void turningItDownDropsTheReviewTooButNotANewerOne() {
+        LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(context);
+        LauncherCategoryMoves.Review shown = review(move("com.example.vpn", "Zeta VPN", "utilities", "productivity"));
+        LauncherCategoryMoves.Review newer = review(move("com.example.vpn", "Zeta VPN", "utilities", "travel"));
+        store.offer(shown);
+        proposal(shown).decline(context);
+        assertNull(store.pending());
+
+        store.offer(newer);
+        proposal(shown).decline(context);
+        assertEquals(newer.moves, store.pending().moves);
+    }
+
+    @Test public void nothingWaitingIsNoQuestion() {
+        AppDrawerCategoryList current = new LauncherCategoryListStore(context).current();
+
+        assertNull(LauncherCategoryProposal.of(null, null, current));
+        assertNull(LauncherCategoryProposal.of(review(move("a", "A", "other", "deleted_since")), null, current));
+    }
+
+    private LauncherCategoryProposal proposal(LauncherCategoryMoves.Review review) {
+        return LauncherCategoryProposal.of(review, LauncherCategoryPendingApps.offer(context, catalogue),
+            new LauncherCategoryListStore(context).current());
+    }
+
+    private static LauncherCategoryMoves.Review review(LauncherCategoryMoves.Move... moves) {
+        return new LauncherCategoryMoves.Review(LauncherCategoryMoves.Reason.LIST, null, Arrays.asList(moves));
+    }
+
+    private static LauncherCategoryMoves.Move move(String packageName, String label, String from, String to) {
+        return new LauncherCategoryMoves.Move(packageName, label, from, to);
     }
 
     @Test public void aDefaultWhoseNameThePersonAlreadyUsesIsNotOffered() {

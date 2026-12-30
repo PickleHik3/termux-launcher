@@ -765,9 +765,11 @@
     <string name="app_drawer_category_review_title_fill">Apps in %1$s verschieben</string>
     <string name="app_drawer_category_review_title_resort">Wohin die Apps jetzt kommen</string>
     <string name="app_drawer_category_review_title_list">Apps in deine neuen Kategorien verschieben</string>
+    <string name="app_drawer_category_review_title_better">Apps in passendere Kategorien verschieben</string>
+    <string name="app_drawer_category_review_new">Neu</string>
+    <string name="app_drawer_category_review_from">Aus %1$s</string>
+    <string name="app_drawer_category_review_move">%1$d verschieben</string>
     <string name="app_drawer_category_review_check">Bitte prüfen</string>
-    <string name="app_drawer_category_review_rest">Der Rest</string>
-    <string name="app_drawer_category_review_apply">Verschieben</string>
     <string name="app_drawer_category_review_discard">Nicht verschieben</string>
     <string name="app_drawer_category_review_later">Nicht jetzt</string>
     <string name="app_drawer_category_review_failed">Apps konnten nicht verschoben werden</string>
@@ -793,11 +795,6 @@
     <string name="app_drawer_category_unfinished_title">Deine Apps konnten nicht sortiert werden</string>
     <string name="app_drawer_category_unfinished_body">Das Sortieren wurde vor dem Ende abgebrochen.</string>
     <string name="app_drawer_category_unfinished_dismiss">Schließen</string>
-    <string name="app_drawer_category_ai_title">KI-Kategorie hinzufügen?</string>
-    <string name="app_drawer_category_offer_add">Hinzufügen</string>
-    <string name="app_drawer_category_offer_decline">Nein danke</string>
-    <string name="app_drawer_category_add_title">%1$s hinzufügen?</string>
-    <string name="app_drawer_category_add_two_title">%1$s und %2$s hinzufügen?</string>
     <plurals name="app_drawer_category_new_notice">
         <item quantity="one">%1$d App passt in eine neue Kategorie</item>
         <item quantity="other">%1$d Apps passen in neue Kategorien</item>
