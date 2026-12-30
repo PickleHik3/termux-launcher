@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-28
 amends: 0035 (a capable model's settings change may apply without a tap, once the user said so for the chat), 0075 §2 and §4 (commands ask by risk, not each one; the everyday command is a program, not a terminal)
-amended-by: 0088 (§12 and the checklist: steps stand in cards coloured by what they did; the checklist's line stands at the end, beside the face)
+amended-by: 0090 (§12 and the checklist: steps stand in cards coloured by what they did; the checklist's line stands at the end, beside the face)
 ---
 
 # A capable model gets plain tools, a small one stays guided
