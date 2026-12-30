@@ -20,6 +20,8 @@
 #   --edition-diff-ok CODE   the editions' changes were read     } about, and a later change makes a new one
 #   --suite-red-ok           publish on red unit tests or lint   } on the developer's word only
 #   --phone-ok               publish without the release phone   }
+#   --test-key-ok            this drop once more without the release key, on the developer's word only
+#   --key-ok CODE            the checks on the first drop with the release key were made (for --publish)
 #   --only termux|nix|vaj|trmx
 #
 # `pre` is the channel's own, persistent branch: features bound for the channel are merged into it
@@ -40,6 +42,10 @@
 # body is project-docs/prerelease-notes.md as it is on pre after the merges.
 #
 # What can stop a drop:
+#   the key    a Termux or Trmx drop whose base has no app/release-lineage.bin is not cut at all: the developer
+#              is to make the switch to the release key first (ADR 0088), or to say --test-key-ok for this one.
+#              The first drop after the switch has checks of its own between --prepare, which has GitHub build and
+#              sign its APKs, and --publish. Then --key-ok CODE.
 #   lint       `gradle-slot :app:lintDebug` on the cut, at once, unless CI's run on the base is green
 #              already. CI finds the same errors 20 minutes later.
 #   tests      CI's unit tests on the base commit. --prepare starts a run when there is none.
@@ -97,6 +103,8 @@ usage() { sed -n '2,/^#   --only/{s/^# \{0,1\}//;p}' "$0"; exit "$1"; }
 MODE=trial
 SUITE_RED_OK=0
 PHONE_OK=0
+TEST_KEY_OK=""
+KEY_OK=""
 EDITION_DIFF_OK=""
 INSTALLS_OK=""
 BASE="$(git -C "$ROOT" config --get claude.mainBranch || echo dev)"
@@ -106,10 +114,11 @@ while [ $# -gt 0 ]; do
         --prepare|--publish|--discard) MODE="${1#--}"; shift ;;
         --suite-red-ok) SUITE_RED_OK=1; shift ;;
         --phone-ok) PHONE_OK=1; shift ;;
-        --edition-diff-ok|--installs-ok|--base|--only)
+        --test-key-ok) TEST_KEY_OK=1; shift ;;
+        --edition-diff-ok|--installs-ok|--key-ok|--base|--only)
             [ $# -ge 2 ] || die "$1 needs a value"
             case "$1" in
-                --edition-diff-ok) EDITION_DIFF_OK="$2" ;; --installs-ok) INSTALLS_OK="$2" ;;
+                --edition-diff-ok) EDITION_DIFF_OK="$2" ;; --installs-ok) INSTALLS_OK="$2" ;; --key-ok) KEY_OK="$2" ;;
                 --base) BASE="$2" ;; --only) ONLY="$2" ;;
             esac
             shift 2 ;;
@@ -283,6 +292,27 @@ if [ -n "$CUT_FROM" ]; then
     BASE_COMMIT="${CUT_FROM##* }"
 else
     BASE_COMMIT="$(git rev-parse --verify --quiet "$BASE^{commit}")" || die "base ref '$BASE' does not exist"
+fi
+# Whether a commit's Termux and Trmx releases are signed with the release key (ADR 0088).
+LINEAGE="app/release-lineage.bin"
+has_key() { git cat-file -e "$1:$LINEAGE" 2>/dev/null; }
+KEY_EDITIONS="$(printf '%s\n' "${EDITIONS[@]}" | grep -xE 'termux|trmx' || true)"
+if [ -n "$KEY_EDITIONS" ] && ! has_key "$BASE_COMMIT"; then
+    [ -n "$TEST_KEY_OK" ] || die "nothing was cut. STOP and ask the developer to switch to the release key now: without it
+this drop goes out signed with the public test key, which anyone can sign with (docs/adr/0088-releases-get-a-key-of-their-own.md).
+Show them these steps, and do none of theirs for them. All in one sitting, with no test build put on a phone in between:
+from step 3 until step 5, Termux and Trmx releases stop at signing.
+  1. They run $ROOT/scripts/make-release-key.sh
+     in a terminal of their own. The password goes into no chat.
+  2. They copy the key and its password off this computer. If either is lost, nobody gets an update any more.
+  3. They give GitHub both, with the commands the script prints: the launcher and the three add-ons.
+  4. They decide whether the key stays on this computer; the script says what that means for test builds.
+  5. At once, you commit the two files it wrote there, $LINEAGE and SECURITY.md, to $BASE and push:
+     the add-ons read it from GitHub. Then the same SECURITY.md to main, whose text GitHub shows.
+Then cut again (--discard $VERSION first if it was cut before): the first drop with the key has checks of its own.
+Only if the developer says that this one drop goes out with the test key once more: --test-key-ok. At least one
+pre-release has to carry the release key before the stable."
+    say "warning: this drop is signed with the public test key once more (--test-key-ok)"
 fi
 BASE_TIP="$BASE"
 if [ "$MODE" != trial ]; then
@@ -568,6 +598,26 @@ if [ -s "$OWN_CHANGES" ]; then
     owe --edition-diff-ok "$EDITION_DIFF_OK" "$(code_of < "$OWN_CHANGES")" "the editions' own lines changed; check that each is the edition's own ($OWN_CHANGES):
 $(cut -c1-160 "$OWN_CHANGES" | awk 'NR <= 40 {print "    " $0} END {if (NR > 40) print "    and " NR - 40 " more"}')"
 fi
+# Phones have the drop before with the test key; this is the first to ask them to take the new one. Its checks
+# need the APKs GitHub signed, so they come between --prepare and --publish.
+KEY_CODE=""
+for e in $KEY_EDITIONS; do
+    prev="$(prev_tag_of "$e")"
+    if [ -n "$prev" ] && has_key "$(commit_of "$e")" && ! has_key "$prev"; then
+        KEY_CODE="$(git cat-file blob "$(commit_of "$e"):$LINEAGE" | code_of)"
+        KEY_CHECKS="${KEY_CHECKS:-this is the first drop with the release key. With the developer, after --prepare and before --publish:}
+    - $(tag_of "$e"): its APK over $prev on a real phone that has an add-on (gh release download $(tag_of "$e") --repo $REPO_SLUG
+      takes it from the draft): the update goes in and the files are still there"
+    fi
+done
+if [ -n "$KEY_CODE" ]; then
+    KEY_CHECKS+="
+      Not on $PHONE: --prepare has put this drop there already, so an update there shows nothing
+    - the same update through Obtainium: it skips drafts, but a scratch repository's release with these APKs will do
+    - the add-ons' releases (API, Styling, Boot; Termux and Trmx edition) ready to go out right with this drop: from
+      Android 14 on, one signed with the test key can't be installed beside it any more"
+    [ "$MODE" != publish ] || owe --key-ok "$KEY_OK" "$KEY_CODE" "$KEY_CHECKS"
+fi
 # The two install checks are owed only when something they run changed since the drop before.
 INSTALL_PATHS=(app/src/main/java/com/termux/app/upgrade app/src/main/java/com/termux/app/TermuxInstaller.java
     app/src/main/java/com/termux/app/setup app/src/main/java/com/termux/app/install
@@ -593,8 +643,9 @@ emulator, where you also pkg install something and run it), and an upgrade over 
 fi
 if [ "$MODE" = trial ]; then
     echo
-    echo "Nothing was pushed. Next: $0 --prepare --base $BASE${ONLY:+ --only $ONLY}${OWED[*]:+ ${OWED[*]}} $VERSION${EXTRA[*]:+ ${EXTRA[*]}}"
+    echo "Nothing was pushed. Next: $0 --prepare --base $BASE${ONLY:+ --only $ONLY}${TEST_KEY_OK:+ --test-key-ok}${OWED[*]:+ ${OWED[*]}} $VERSION${EXTRA[*]:+ ${EXTRA[*]}}"
     [ ${#OWED[@]} -eq 0 ] || echo "(each code once its check above is made)"
+    [ -z "$KEY_CODE" ] || echo "The first drop with the release key: --prepare ends with checks to make before --publish"
     echo "To drop this cut: $0 --discard $VERSION"
     exit 0
 fi
@@ -730,6 +781,8 @@ for e in "${EDITIONS[@]}"; do
 done
 if [ "$MODE" = prepare ]; then
     echo "ready after $((SECONDS / 60)) min: the releases are drafts with their APKs, and nothing is tagged. The same command with --publish puts them out"
+    [ -z "$KEY_CODE" ] || echo "but first, $KEY_CHECKS
+Then --publish with --key-ok $KEY_CODE"
     exit 0
 fi
 TAG_REFS=(); for e in "${EDITIONS[@]}"; do TAG_REFS+=("refs/tags/$(tag_of "$e")"); done

@@ -42,6 +42,12 @@ public class AssistantBashTest {
         assertEquals("dumb", sets.get("TERM"));
     }
 
+    /** On a phone: {@code setsid /system/bin/nice} takes LD_PRELOAD away, and then no script with {@code #!/usr/bin/env} runs. */
+    @Test
+    public void whatStandsBeforeACommandIsTermuxs() {
+        assertTrue(AssistantBash.NICE, AssistantBash.NICE.startsWith(com.termux.shared.termux.TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/"));
+    }
+
     /** Without XDG_RUNTIME_DIR herdr opens a second, empty core. */
     @Test
     public void itHasWhatTheLauncherAndPackagesGiveEveryShell() throws Exception {

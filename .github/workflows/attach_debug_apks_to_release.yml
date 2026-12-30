@@ -67,6 +67,11 @@ jobs:
             esac
             git fetch -q --depth 1 --filter=blob:none origin "$ref"
             commit="$(git rev-parse 'FETCH_HEAD^{commit}')"
+            # Pre-releases may go out with the test key until the switch (cut-prerelease.sh asks for it). A stable
+            # may not: everybody on v1 comes to it (ADR 0088).
+            if [[ "$edition" =~ ^(termux|trmx)$ && "$tag" != *-pre.* ]] && [ -z "$(git ls-tree "$commit" app/release-lineage.bin)" ]; then
+              echo "::error title=$tag::a stable needs the release key. Ask the developer to make the switch first: docs/adr/0088-releases-get-a-key-of-their-own.md"; exit 1
+            fi
             # A library's key is what it is built from, so editions that share it share the build.
             key() { { echo "$1"; git ls-tree -r "$commit" -- gradle.properties "${@:2}"; } | sha256sum | cut -c1-16; }
             wayland="$(key rust wayland-host scripts/build-wayland-host.sh)"
