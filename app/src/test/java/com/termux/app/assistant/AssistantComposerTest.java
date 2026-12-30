@@ -166,7 +166,7 @@ public class AssistantComposerTest {
         layout(c, dp(c, 358));
         View off = find(c, c.getContext().getString(R.string.assistant_folder_off, "~/site"));
         assertTrue(onScreenTop(c, off) < onScreenTop(c, c.field()));
-        assertEquals(c.getResources().getQuantityString(R.plurals.assistant_composer_hint_pictures, 2), c.field().getHint().toString());
+        assertEquals(c.getContext().getString(R.string.assistant_composer_hint_pictures), c.field().getHint().toString());
         off.performClick();
         find(c, c.getContext().getString(R.string.assistant_picture_off)).performClick();
         assertEquals("folder 0 ", gone.toString());

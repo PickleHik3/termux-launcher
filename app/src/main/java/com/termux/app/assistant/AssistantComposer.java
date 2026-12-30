@@ -469,8 +469,8 @@ final class AssistantComposer extends FrameLayout {
         boolean asksAnew = pictures.size() != this.pictures.size();
         this.pictures = new java.util.ArrayList<>(pictures);
         fillExtras();
-        if (asksAnew) field.setHint(pictures.isEmpty() ? getContext().getString(R.string.assistant_composer_hint)
-            : getResources().getQuantityString(R.plurals.assistant_composer_hint_pictures, pictures.size()));
+        if (asksAnew) field.setHint(pictures.isEmpty() ? R.string.assistant_composer_hint
+            : pictures.size() == 1 ? R.string.assistant_composer_hint_picture : R.string.assistant_composer_hint_pictures);
     }
 
     private void fillExtras() {

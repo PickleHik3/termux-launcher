@@ -110,12 +110,8 @@
     <string name="assistant_project_ignore">Не использовать</string>
     <string name="assistant_project_skills">навыки</string>
     <string name="assistant_project_prompts">промпты</string>
-    <plurals name="assistant_composer_hint_pictures">
-        <item quantity="one">Спросите об этом изображении</item>
-        <item quantity="few">Спросите об этих изображениях</item>
-        <item quantity="many">Спросите об этих изображениях</item>
-        <item quantity="other">Спросите об этих изображениях</item>
-    </plurals>
+    <string name="assistant_composer_hint_picture">Спросите об этом изображении</string>
+    <string name="assistant_composer_hint_pictures">Спросите об этих изображениях</string>
     <string name="assistant_terminal">Терминал Ассистента</string>
     <string name="assistant_job_ask">Выполнить это в терминале?</string>
     <string name="assistant_job_ask_build">Собрать Workspace «%1$s»?</string>

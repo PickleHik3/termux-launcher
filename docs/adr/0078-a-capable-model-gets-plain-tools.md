@@ -159,6 +159,11 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     again shows what it thought once. A reply is taken for a call leaked as words, and asked again, only when it begins
     with that markup or holds nothing else: an answer that speaks of the markup or quotes it is kept, for it is paid for.
 
+    **A question stopped before a word of its answer is marked so for the model** (the developer, 2026-12-30), and so is
+    one that was steered in and not answered. A chat never has two questions in a row, so the next one joins it: without
+    the mark the model did both, the stopped one too, which is what pi does. It stays, for what follows may lean on it.
+    A question whose answer failed is not marked: nobody stopped it.
+
 18. **Calls that only read run side by side.** When every call of one reply only reads, with a tool that says it can
     run beside others (`read`, `ls`, `grep`, `find`), up to four run at once; their results go back in the order of the
     calls, and each step of the page is told its own by the call's id. One call that asks or changes, and all of that

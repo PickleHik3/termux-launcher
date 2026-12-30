@@ -112,10 +112,8 @@
     <string name="assistant_project_ignore">Don’t use</string>
     <string name="assistant_project_skills">skills</string>
     <string name="assistant_project_prompts">prompts</string>
-    <plurals name="assistant_composer_hint_pictures">
-        <item quantity="one">Ask about this picture</item>
-        <item quantity="other">Ask about these pictures</item>
-    </plurals>
+    <string name="assistant_composer_hint_picture">Ask about this picture</string>
+    <string name="assistant_composer_hint_pictures">Ask about these pictures</string>
     <string name="assistant_terminal">Assistant’s terminal</string>
     <string name="assistant_job_ask">Run this in the terminal?</string>
     <string name="assistant_job_ask_build">Set up the Workspace “%1$s”?</string>
