@@ -61,6 +61,8 @@ public final class AssistantRows {
         public boolean goesOn;
         /** It is the first, or the last, of the bubbles and cards that stand close together as one answer. */
         public boolean starts, ends;
+        /** By this it is found again when the list is made anew: for what the user said its place among that. */
+        @NonNull public String piece = "";
         /** The small face stands on it: the newest answer's buttons, or the {@link Type#TAIL}. */
         public boolean face;
         /** A JOB row's commands, and whether they still go on. */
@@ -429,8 +431,11 @@ public final class AssistantRows {
             if (ends.type == Type.ANSWER && ends.hasActions()) ends.face = true;
             else rows.add(Row.ofTail(context, null, false));
         }
+        int said = 0;
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
+            // While it is sent it has another key than once it is kept.
+            row.piece = row.type == Type.USER ? "u" + said++ : row.key;
             row.starts = !row.goesOn;
             row.ends = i + 1 == rows.size() || !rows.get(i + 1).goesOn;
         }

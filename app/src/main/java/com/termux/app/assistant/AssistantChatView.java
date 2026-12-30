@@ -84,6 +84,11 @@ final class AssistantChatView extends LinearLayout {
     /** Where the field stands while no Dock holds it. */
     private final Foot foot;
     private final AssistantChatFace face;
+    private final AssistantThreadRide ride;
+    private final android.view.ViewTreeObserver.OnPreDrawListener frames = () -> {
+        frame();
+        return true;
+    };
     /** There is something to read: the thread has the whole page, and the face goes small with it. */
     private boolean inChat;
     private AssistantUi.Palette palette;
@@ -158,6 +163,8 @@ final class AssistantChatView extends LinearLayout {
         thread.setAdapter(adapter);
         thread.setItemAnimator(null);
         thread.addItemDecoration(new AssistantThreadAdapter.Gap());
+        ride = new AssistantThreadRide(thread);
+        thread.addItemDecoration(ride);
         thread.setClipToPadding(false);
         thread.setPadding(AssistantUi.dp(context, 16), AssistantUi.dp(context, 8), AssistantUi.dp(context, 16),
             AssistantUi.dp(context, 16));
@@ -593,16 +600,35 @@ final class AssistantChatView extends LinearLayout {
         standFace(drawnIn && !composer.isDocked() ? 1f : Math.max(0f, Math.min(1f, (down - roomPx + cutPx) / span)));
     }
 
+    /** The rows first: the face goes with the one it stands on. */
+    private void frame() {
+        long time = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        ride.frame(time);
+        face.frame(time);
+    }
+
+    /** What is shown next is another chat. */
+    void startOver() {
+        ride.startOver();
+        face.startOver();
+    }
+
+    /** Step {@code index} of the answer {@code messageId} is what the field asks about: it leaves that for the thread. */
+    void setAsked(long messageId, int index) {
+        ride.setRises(AssistantThreadAdapter.pieceOf(messageId, index));
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        face.onAttached();
+        getViewTreeObserver().addOnPreDrawListener(frames);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        face.onDetached();
+        getViewTreeObserver().removeOnPreDrawListener(frames);
+        face.startOver();
         stopSettling();
         easeEnd();
     }
@@ -923,23 +949,12 @@ final class AssistantChatView extends LinearLayout {
         return !placing && (headsForEnd || atBottom() || readsFromTop());
     }
 
-    /** {@link #followEnd} is on its way: what is below the thread's end now is no reason to offer the way there. */
-    private boolean followsSoon;
-    private final Runnable follow = this::followEnd;
     /** What a tapped line opened has no place yet: until it has, that the thread is at its end says nothing. */
     private boolean placing;
 
-    /** {@link #followEnd} once the new rows are taken in. */
-    void followSoon() {
-        followsSoon = true;
-        thread.post(follow);
-    }
-
-    /** To the end after new rows, unless what is there is still being read. */
+    /** To the end after new rows. What is there and still being read is stood at its top again as they are laid out. */
     void followEnd() {
-        followsSoon = false;
-        if (readsFromTop()) updateJump();
-        else scrollToEnd();
+        scrollToEnd();
     }
 
     /**
@@ -949,9 +964,8 @@ final class AssistantChatView extends LinearLayout {
     void keepInPlace(@NonNull String key, @NonNull Runnable change) {
         View row = layout.findViewByPosition(adapter.positionOf(key));
         int top = row == null ? 0 : layout.getDecoratedTop(row) - thread.getPaddingTop();
+        ride.before(true);
         headsForEnd = false;
-        followsSoon = false;
-        thread.removeCallbacks(follow);
         placing = true;
         held = row == null ? null : key;
         heldTop = top;
@@ -989,6 +1003,12 @@ final class AssistantChatView extends LinearLayout {
      * unless the end is followed, what is first in view keeps its place, be it the checklist or something over it.
      */
     void submit(@NonNull List<AssistantRows.Row> rows) {
+        if (adapter.getItemCount() == 0 && !rows.isEmpty()) {
+            // A question that is on its way out has this key until it is kept.
+            if (rows.get(0).key.equals("s0")) ride.begin();
+            else startOver();
+        }
+        ride.before(adapter.loses(rows));
         String plan = adapter.openPlan();
         // Until the rows before these are laid out, what is on screen is not where the adapter has it.
         if (held == null && plan != null && !followsEnd() && !thread.hasPendingAdapterUpdates()) {
@@ -1027,7 +1047,6 @@ final class AssistantChatView extends LinearLayout {
     private static final int JUMP_FROM_DP = 96;
 
     void updateJump() {
-        if (followsSoon) return;
         int range = thread.computeVerticalScrollRange();
         int offset = thread.computeVerticalScrollOffset();
         int extent = thread.computeVerticalScrollExtent();

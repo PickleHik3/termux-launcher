@@ -416,6 +416,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final java.util.Set<Long> unfolded = new java.util.HashSet<>();
     /** The answer that was being written at the last render, 0 for none, and the chat that was open then. */
     private long written, writtenIn;
+    /** The chat whose rows are shown. */
+    private long rowsOf;
     /** What stands beside the face, as last shown. */
     @NonNull private String answerSays = "";
     /** The thread is not to go to its end: rows come under one that was tapped. */
@@ -464,11 +466,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rowsLeaveOut = rc.saidInField = saidInField();
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
         forceFollow = false;
+        if (snap.chatId != rowsOf) {
+            // A new chat has no number (below 0) until its first question is kept: that is the same chat still.
+            if (rowsOf > 0L && snap.chatId > 0L) chatView.startOver();
+            rowsOf = snap.chatId;
+        }
         chatView.submit(rows);
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
-        if (follow) chatView.followSoon();
+        if (follow) chatView.followEnd();
         else chatView.updateJump();
         chatView.composer().setGenerating(snap.generatingHere);
         meter.show(snap.chatId, model == null ? null : model.defaultModel.modelId);
@@ -478,6 +485,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantJob.Step asked = snap.generatingHere && snap.job != null && snap.job.asks() ? snap.job.last() : null;
         chatView.composer().setQuestion(asked == null ? null
             : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked, rc.modelName));
+        if (asked != null) chatView.setAsked(snap.generatingId, snap.job.steps.size() - 1);
         makeRoomToAnswer(snap);
         updateChip();
         updateNotice();

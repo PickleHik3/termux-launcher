@@ -1,0 +1,292 @@
+package com.termux.app.assistant;
+
+import android.animation.ValueAnimator;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.termux.R;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * How the chat moves when something in it changes. The rows are laid out where they belong at once; what is seen of
+ * them goes there from where it was. So the end holds and what stands over it rides up, what is new fades in at its
+ * own place as the room opens, and what goes fades out while the rest closes over it.
+ *
+ * <p>What moves is a piece: a bubble, a card, a line of buttons, each under a name of its own ({@link #name}) that it
+ * keeps from row to row. {@link #before} remembers where they are, and {@link #frame}, once the change is laid out and
+ * before that is drawn, sends them on.
+ */
+final class AssistantThreadRide extends RecyclerView.ItemDecoration {
+    /** The chat's own pace; what goes away is gone sooner. */
+    static final long MS = 250L;
+    private static final long FADE_OUT_MS = 130L;
+    /** What is new is seen from when this much of the way is gone, and wholly from there on: what it would stand on has left by then. */
+    private static final float FADES_FROM = .6f, FADES_TO = .97f, RISES_FROM = .4f, RISES_TO = .85f;
+
+    /** A piece as it was last seen, in the thread's px. */
+    private static final class Seen {
+        final float top, bottom;
+
+        Seen(float top, float bottom) {
+            this.top = top;
+            this.bottom = bottom;
+        }
+    }
+
+    /** A piece on its way: how far off it began, how much of its lower end was not there yet, and whether it is new. */
+    private static final class Ride {
+        float off, cut;
+        boolean fades, rises;
+        /** When it set out, and when it was first there: being sent on again it does not begin to fade in anew. */
+        long since, born;
+
+        float left(long time) {
+            return 1f - gone(since, time);
+        }
+
+        float alpha(long time) {
+            return fades ? between(gone(born, time), FADES_FROM, FADES_TO) : rises ? between(gone(born, time), RISES_FROM, RISES_TO) : 1f;
+        }
+
+        private static float gone(long since, long time) {
+            return AssistantChatFace.CURVE.getInterpolation(Math.min(1f, (time - since) / (MS * AssistantChatFace.pace())));
+        }
+    }
+
+    private final RecyclerView thread;
+    private final Map<String, Seen> before = new HashMap<>();
+    private final Map<String, Ride> rides = new HashMap<>();
+    private final List<View> pieces = new ArrayList<>();
+    /** Where the pieces were that are no more. */
+    private final List<Rect> ghosts = new ArrayList<>();
+    private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    @Nullable private Bitmap picture;
+    private long ghostsSince;
+    private boolean armed, rests = true, startsOver = true;
+    private int height;
+    /** A piece that comes out of the field once it is here: what it asked about. */
+    @Nullable private String rises;
+
+    AssistantThreadRide(@NonNull RecyclerView thread) {
+        this.thread = thread;
+        thread.setClipChildren(false);
+    }
+
+    /** Names a piece; its parents let it be drawn outside of them. */
+    static void name(@NonNull View piece, @NonNull String name) {
+        piece.setTag(R.id.assistant_piece, name);
+    }
+
+    /** What comes next is another chat: it stands there. */
+    void startOver() {
+        startsOver = true;
+        armed = false;
+    }
+
+    /** The first message of a chat was just sent. */
+    void begin() {
+        startsOver = false;
+    }
+
+    /** The piece that will stand for what the field asks about now. */
+    void setRises(@Nullable String name) {
+        if (name != null) rises = name;
+    }
+
+    /** Something is about to change; {@code goes}: some of what is seen may go away with it. */
+    void before(boolean goes) {
+        if (armed || startsOver || !thread.isShown() || thread.getHeight() == 0 || !ValueAnimator.areAnimatorsEnabled()
+            || thread.getScrollState() != RecyclerView.SCROLL_STATE_IDLE || thread.hasPendingAdapterUpdates()) return;
+        armed = true;
+        height = thread.getHeight();
+        before.clear();
+        collect();
+        for (View piece : pieces) {
+            float top = topOf(piece) + piece.getTranslationY();
+            Rect clip = piece.getClipBounds();
+            before.put(nameOf(piece), new Seen(top, top + (clip == null ? piece.getHeight() : clip.height())));
+        }
+        if (!goes || pieces.isEmpty()) return;
+        picture = Bitmap.createBitmap(thread.getWidth(), height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(picture);
+        for (int i = 0; i < thread.getChildCount(); i++) {
+            View row = thread.getChildAt(i);
+            int save = canvas.save();
+            canvas.translate(row.getLeft(), row.getTop());
+            row.draw(canvas);
+            canvas.restoreToCount(save);
+        }
+    }
+
+    /** Everything is laid out, and about to be drawn. */
+    void frame(long time) {
+        if (armed) {
+            armed = false;
+            collect();
+            // The page was laid out at another height meanwhile: where a row was says nothing now.
+            if (before.isEmpty() || height == thread.getHeight()) sendOn(time);
+            else forgetPicture();
+            before.clear();
+        }
+        if (startsOver && thread.getChildCount() > 0) {
+            startsOver = false;
+            rides.clear();
+            forgetPicture();
+        }
+        if (rides.isEmpty() && rests && picture == null) return;
+        rests = rides.isEmpty();
+        collect();
+        for (View piece : pieces) {
+            Ride ride = rides.get(nameOf(piece));
+            float left = ride == null ? 0f : ride.left(time);
+            show(piece, left == 0f ? 0f : ride.off * left, left == 0f ? 0 : Math.round(ride.cut * left),
+                ride == null ? 1f : ride.alpha(time));
+        }
+        rides.values().removeIf(ride -> time - ride.since >= MS * AssistantChatFace.pace());
+        if (picture != null) {
+            float alpha = 1f - (time - ghostsSince) / (FADE_OUT_MS * AssistantChatFace.pace());
+            if (alpha <= 0f) forgetPicture();
+            else paint.setAlpha(Math.round(255f * alpha));
+            thread.invalidate();
+        }
+        if (!rides.isEmpty() || picture != null || !rests) thread.postInvalidateOnAnimation();
+    }
+
+    private static float between(float at, float from, float to) {
+        return Math.max(0f, Math.min(1f, (at - from) / (to - from)));
+    }
+
+    private void forgetPicture() {
+        picture = null;
+        ghosts.clear();
+    }
+
+    private void sendOn(long time) {
+        // What came into view from over the top goes with the first that was seen before.
+        Float above = null;
+        for (View piece : pieces) {
+            Seen was = before.get(nameOf(piece));
+            if (was == null) continue;
+            above = was.top - topOf(piece);
+            break;
+        }
+        boolean over = above != null;
+        for (View piece : pieces) {
+            String name = nameOf(piece);
+            Seen was = before.remove(name);
+            Ride ride = rides.get(name);
+            float top = topOf(piece), off, cut = 0f;
+            boolean fades = false, rise = false;
+            if (was != null) {
+                over = false;
+                off = was.top - top;
+                cut = Math.max(0f, top + off + piece.getHeight() - was.bottom);
+            } else if (over) {
+                off = above;
+            } else if (name.startsWith("u") || name.equals(rises)) {
+                // It leaves the field, which is under the thread.
+                off = Math.max(0f, thread.getHeight() - top);
+                rise = true;
+                if (name.equals(rises)) rises = null;
+            } else {
+                off = 0f;
+                fades = true;
+            }
+            if (was != null && ride != null) {
+                float left = ride.left(time);
+                // Nothing changed for it: it goes on as it was.
+                if (Math.abs(ride.off * left - off) < 1f && Math.abs(ride.cut * left - cut) < 2f) continue;
+                float seen = ride.alpha(time);
+                fades = ride.fades && seen < 1f;
+                rise = ride.rises && seen < 1f;
+                // Not seen yet, it has no place to come from.
+                if (fades && seen == 0f) {
+                    off = 0f;
+                    cut = 0f;
+                }
+            }
+            if (Math.abs(off) < 1f && cut < 1f && !fades) {
+                rides.remove(name);
+                continue;
+            }
+            Ride next = new Ride();
+            next.off = off;
+            next.cut = cut;
+            next.fades = fades;
+            next.rises = rise;
+            next.since = time;
+            next.born = was != null && ride != null ? ride.born : time;
+            rides.put(name, next);
+        }
+        rests = false;
+        if (picture == null) return;
+        for (Seen gone : before.values()) {
+            Rect at = new Rect(0, Math.max(0, Math.round(gone.top)), picture.getWidth(), Math.min(picture.getHeight(), Math.round(gone.bottom)));
+            if (at.height() > 0) ghosts.add(at);
+        }
+        ghostsSince = time;
+        if (ghosts.isEmpty()) forgetPicture();
+    }
+
+    private static void show(@NonNull View piece, float off, int cut, float alpha) {
+        piece.setTranslationY(off);
+        piece.setAlpha(alpha);
+        if (piece.getBackground() instanceof AssistantGround) ((AssistantGround) piece.getBackground()).setCut(cut);
+        Rect clip = piece.getClipBounds();
+        if (cut == 0) {
+            if (clip != null) piece.setClipBounds(null);
+        } else {
+            piece.setClipBounds(new Rect(0, 0, piece.getWidth(), Math.max(0, piece.getHeight() - cut)));
+        }
+    }
+
+    /** Under the rows, what is no more. */
+    @Override
+    public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+        if (picture == null) return;
+        for (Rect ghost : ghosts) canvas.drawBitmap(picture, ghost, ghost, paint);
+    }
+
+    // ---- the pieces, from the top down
+
+    private void collect() {
+        pieces.clear();
+        for (int i = 0; i < thread.getChildCount(); i++) collect(thread.getChildAt(i));
+        pieces.sort((a, b) -> Integer.compare(topOf(a), topOf(b)));
+    }
+
+    private void collect(@NonNull View view) {
+        if (view.getVisibility() != View.VISIBLE) return;
+        if (view.getTag(R.id.assistant_piece) != null) {
+            pieces.add(view);
+            return;
+        }
+        if (!(view instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) collect(group.getChildAt(i));
+    }
+
+    @NonNull
+    private static String nameOf(@NonNull View piece) {
+        return (String) piece.getTag(R.id.assistant_piece);
+    }
+
+    /** Where it is laid out, wherever it is drawn. */
+    private int topOf(@NonNull View piece) {
+        int top = 0;
+        for (View v = piece; v != thread && v.getParent() instanceof View; v = (View) v.getParent()) top += v.getTop();
+        return top;
+    }
+}

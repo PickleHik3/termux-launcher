@@ -471,7 +471,7 @@ public class AssistantChatViewTest {
             AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null,
             ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive").toJson()));
         int top = topOf(chat, "make");
-        chat.followSoon();
+        chat.followEnd();
         View line = tap(chat, "make");
         assertTrue("a new view would have lost it", line.isAttachedToWindow());
         // What is written before the next layout finds the thread at its end still.
@@ -682,7 +682,7 @@ public class AssistantChatViewTest {
                 null, null, null, null, null, null, null, job.toJson()) : answer(2, text, AssistantMessage.STATE_STREAMING, null));
             boolean follow = chat.followsEnd();
             chat.submit(AssistantRows.build(messages, -1, context));
-            if (follow) chat.followSoon();
+            if (follow) chat.followEnd();
         }
 
         void shows(String text, boolean done) {

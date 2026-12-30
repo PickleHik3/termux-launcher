@@ -185,6 +185,23 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
+    /** The name of step {@code index} of an answer ({@link AssistantThreadRide#name}). */
+    @NonNull
+    static String pieceOf(long messageId, int index) {
+        return "m" + messageId + "#" + index;
+    }
+
+    /** Whether some of what is shown goes away with {@code next}: a row, or the steps of one that is done. */
+    boolean loses(@NonNull List<AssistantRows.Row> next) {
+        int at = 0;
+        for (AssistantRows.Row row : rows) {
+            while (at < next.size() && !next.get(at).key.equals(row.key)) at++;
+            if (at == next.size()) return true;
+            if (row.jobLive && !next.get(at).jobLive || row.unfolded && !next.get(at).unfolded) return true;
+        }
+        return false;
+    }
+
     @NonNull
     String keyAt(int position) {
         return rows.get(position).key;
@@ -277,7 +294,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         holder.setGrouped(isLaterInUserGroup(rows, position));
-        holder.bind(rows.get(position), palette);
+        AssistantRows.Row row = rows.get(position);
+        // An answer and its steps are pieces of their own.
+        if (row.type != AssistantRows.Type.ANSWER && row.type != AssistantRows.Type.JOB) AssistantThreadRide.name(holder.itemView, row.piece);
+        holder.bind(row, palette);
     }
 
     /** Whether the row is a user message directly after another user message (no answer between). */
@@ -341,10 +361,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
      */
     private static void ground(@NonNull View view, int fill, int edge, int endDp, boolean starts, boolean ends) {
         Context context = view.getContext();
-        GradientDrawable ground = view.getBackground() instanceof GradientDrawable ? (GradientDrawable) view.getBackground() : new GradientDrawable();
-        ground.setColor(fill);
-        ground.setStroke(edge == 0 ? 0 : AssistantUi.dp(context, 1.5f), edge);
-        ground.setCornerRadii(corners(view, endDp, starts, ends));
+        AssistantGround ground = view.getBackground() instanceof AssistantGround ? (AssistantGround) view.getBackground() : new AssistantGround();
+        ground.wear(fill, edge, AssistantUi.dp(context, 1.5f), corners(view, endDp, starts, ends));
         if (view.getBackground() != ground) view.setBackground(ground);
     }
 
@@ -632,6 +650,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             root.setOrientation(LinearLayout.VERTICAL);
             thinkingCard = new LinearLayout(context);
             thinkingCard.setOrientation(LinearLayout.VERTICAL);
+            root.setClipChildren(false);
             thinkingHeader = new FoldLine(context);
             thinkingCard.addView(thinkingHeader, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -760,6 +779,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         @Override
         void bind(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
             row = r;
+            AssistantThreadRide.name(thinkingCard, "t" + r.piece);
+            AssistantThreadRide.name(column, r.piece);
+            AssistantThreadRide.name(actionsRow, "b" + r.messageId);
             bindThinking(r, p);
             AssistantUi.setVisible(column, !r.text.isEmpty());
             if (!r.text.isEmpty()) {
@@ -1261,8 +1283,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             this.actions = actions;
             this.inPlace = inPlace;
             this.expanded = expanded;
+            ((ViewGroup) itemView).setClipChildren(false);
             column = new LinearLayout(context);
             column.setOrientation(LinearLayout.VERTICAL);
+            column.setClipChildren(false);
             fold = new FoldLine(context);
             fold.setOnClickListener(v -> {
                 if (row == null) return;
@@ -1272,6 +1296,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             column.addView(fold, wide());
             steps = new LinearLayout(context);
             steps.setOrientation(LinearLayout.VERTICAL);
+            steps.setClipChildren(false);
             column.addView(steps, wide());
             open = small(context);
             open.setOnClickListener(v -> {
@@ -1311,6 +1336,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantJob job = r.job;
             if (job == null || job.last() == null) return;
             boolean asking = r.asks();
+            AssistantThreadRide.name(fold, "f" + r.piece);
+            AssistantThreadRide.name(open, "o" + r.piece);
 
             // Under a folded answer's line the steps are not folded once more.
             boolean folds = r.folds || !r.jobLive && !r.inFold && job.steps.size() >= AssistantRows.FOLDS_FROM;
@@ -1334,6 +1361,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 if (!stands || plan && r.planElsewhere) continue;
                 if (steps.getChildCount() == shown) steps.addView(new StepView(context), under(context));
                 StepView view = (StepView) steps.getChildAt(shown++);
+                AssistantThreadRide.name(view, pieceOf(r.messageId, r.jobStep - job.steps.size() + i));
                 boolean typed = step.kind == AssistantJob.Kind.COMMAND || step.kind == AssistantJob.Kind.PROGRAM;
                 boolean runs = r.jobLive && step.state == AssistantJob.State.RUNNING;
                 boolean shows = r.jobLive && typed && r.jobShows;

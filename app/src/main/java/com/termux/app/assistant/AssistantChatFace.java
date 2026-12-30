@@ -3,8 +3,6 @@ package com.termux.app.assistant;
 import android.animation.ValueAnimator;
 import android.graphics.RectF;
 import android.view.View;
-import android.view.ViewTreeObserver;
-import android.view.animation.AnimationUtils;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 
@@ -23,7 +21,7 @@ import com.termux.app.assistant.face.DotSheetView;
  *
  * <p>Read before each frame, once everything is laid out and moved: it goes with its row whatever moves that.
  */
-final class AssistantChatFace implements ViewTreeObserver.OnPreDrawListener {
+final class AssistantChatFace {
 
     /** What it finds its places in, all in the chat's px. */
     interface Chat {
@@ -68,6 +66,11 @@ final class AssistantChatFace implements ViewTreeObserver.OnPreDrawListener {
     static final long LARGE_MS = 320L, STEP_MS = 250L;
     /** Everything in the chat that goes somewhere goes like this: at once, and slowly to its end. */
     static final Interpolator CURVE = new PathInterpolator(.2f, 0f, 0f, 1f);
+    /** How slow the phone is asked to move: what a time here is multiplied by. */
+    static float pace() {
+        return android.os.Build.VERSION.SDK_INT >= 33 ? Math.max(.01f, ValueAnimator.getDurationScale()) : 1f;
+    }
+
     /** Its pitch on the way back to the newest, dp. */
     private static final float JUMP_CELL_DP = 1.7f;
 
@@ -145,23 +148,10 @@ final class AssistantChatFace implements ViewTreeObserver.OnPreDrawListener {
         if (spot == Spot.LARGE && since == 0L || spot == Spot.NONE && !inChat) sheet.lightFace(!is, ms);
     }
 
-    void onAttached() {
-        host.getViewTreeObserver().addOnPreDrawListener(this);
-    }
-
-    void onDetached() {
-        host.getViewTreeObserver().removeOnPreDrawListener(this);
-        jumps = true;
-    }
-
-    @Override
-    public boolean onPreDraw() {
-        if (!host.isShown()) {
-            jumps = true;
-            return true;
-        }
-        place(AnimationUtils.currentAnimationTimeMillis());
-        return true;
+    /** Before every frame, with everything laid out and moved. */
+    void frame(long time) {
+        if (host.isShown()) place(time);
+        else jumps = true;
     }
 
     private void place(long time) {
@@ -181,7 +171,7 @@ final class AssistantChatFace implements ViewTreeObserver.OnPreDrawListener {
         }
         jumps = false;
         if (since != 0L) {
-            float t = Math.min(1f, (time - since) / (float) lasts);
+            float t = Math.min(1f, (time - since) / (lasts * pace()));
             now.between(from, to, CURVE.getInterpolation(t));
             if (t < 1f) {
                 host.postInvalidateOnAnimation();
