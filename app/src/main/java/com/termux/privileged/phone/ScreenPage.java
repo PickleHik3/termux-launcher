@@ -59,11 +59,6 @@ final class ScreenPage {
     }
 
     private final List<Element> elements = new ArrayList<>();
-
-    int size() {
-        return elements.size();
-    }
-
     /** One more element, until {@link #ended} the one that the next ones are inside of. {@code words}: all it says itself. */
     int add(@NonNull String words, boolean field, boolean scrolls) {
         elements.add(new Element(words, field, scrolls));
