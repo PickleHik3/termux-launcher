@@ -118,13 +118,7 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
 
     @Override @Nullable
     public String shellAt(int pid) {
-        return ShellForeground.waitingShell(pid);
-    }
-
-    @Override @Nullable
-    public String promptOf(@NonNull TerminalSession shell) {
-        Integer front = inFront(shell);
-        return front == null || ShellForeground.waitsForAProgram(front) ? null : shellAt(front);
+        return ShellForeground.waitsForAProgram(pid) ? null : ShellForeground.waitingShell(pid);
     }
 
     @Override @NonNull
