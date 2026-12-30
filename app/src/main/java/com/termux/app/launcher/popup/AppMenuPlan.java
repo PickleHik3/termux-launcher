@@ -17,8 +17,7 @@ import java.util.List;
  * With root, a group of its own follows: Force stop, Clear cache and Freeze or Unfreeze. An app in a dock folder trades Pin for
  * Move to dock and Remove from folder, the two things only a folder member can do. An icon on Home
  * has no Add to home (it is there already) and offers Remove from Home before Uninstall: the same
- * thing its drag onto the Remove target does. An icon on the dock adds Edit dock, alone in the last
- * group: the dock's card, two taps away (editor-redesign §3). An icon on the Trmx bar is the dock's
+ * thing its drag onto the Remove target does. An icon on the Trmx bar is the dock's
  * card with Remove from dock for Unpin and no Add to Home; one among the Dock's Frequent apps can be
  * hidden from them. Hide ends the drawer's card for any app.
  */
@@ -52,8 +51,7 @@ public final class AppMenuPlan {
         FORCE_STOP,
         FREEZE,
         UNFREEZE,
-        CLEAR_CACHE,
-        EDIT_DOCK
+        CLEAR_CACHE
     }
 
     /** Where the long-pressed icon lives, which decides the Pin slot. */
@@ -72,8 +70,8 @@ public final class AppMenuPlan {
          */
         FREQUENT,
         /**
-         * An app held on the Trmx bar: the card is the bar's own, with Remove from dock and Edit
-         * dock where the drawer's has Pin, Add to Home, Move to category, Add to folder and Hide.
+         * An app held on the Trmx bar: the card is the bar's own, with Remove from dock
+         * where the drawer's has Pin, Add to Home, Move to category, Add to folder and Hide.
          */
         BAR
     }
@@ -198,7 +196,6 @@ public final class AppMenuPlan {
             root.add(in.appDisabled ? Row.UNFREEZE : Row.FREEZE);
             groups.add(root);
         }
-        if (in.onDock) groups.add(Collections.singletonList(Row.EDIT_DOCK));
         return groups;
     }
 }

@@ -104,6 +104,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
                     }
                 }
             }
+            if (AssistantMessage.STATE_STOPPED.equals(message.state)) transcript.stopped();
         }
         return transcript;
     }

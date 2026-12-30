@@ -5,7 +5,6 @@
     <string name="surface_popup_hide">Hide</string>
     <!-- Spoken when the popup opens; %1$s is what was pressed, such as "Keyboard". -->
     <string name="surface_popup_a11y_pane">%1$s menu</string>
-    <string name="app_menu_edit_dock">Edit dock</string>
     <string name="app_menu_remove_from_dock">Remove from dock</string>
     <string name="app_menu_hidden">%s hidden</string>
     <string name="app_menu_hide_from_frequent">Hide from here</string>

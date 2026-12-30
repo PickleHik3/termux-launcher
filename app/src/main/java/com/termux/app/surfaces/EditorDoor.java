@@ -78,9 +78,7 @@ public enum EditorDoor {
     /** Long-press the dock, then the popup's Edit: the Dock card, on the bar pressed. */
     POPUP_DOCK("popup-dock"),
     /** Long-press the keyboard's frame, then the popup's Edit. */
-    POPUP_KEYBOARD("popup-keyboard"),
-    /** Long-press an app icon on the dock, then the App menu's Edit dock. */
-    APP_MENU_EDIT_DOCK("app-menu-edit-dock");
+    POPUP_KEYBOARD("popup-keyboard");
 
     /** The tag every door's line is logged under. */
     public static final String LOG_TAG = "EditorDoor";
@@ -118,7 +116,6 @@ public enum EditorDoor {
             case POPUP_KEYBOARD:
                 return EditorCard.KEYBOARD;
             case POPUP_DOCK:
-            case APP_MENU_EDIT_DOCK:
                 return EditorCard.DOCK;
             case SETTINGS_STATUS:
                 return EditorCard.STATUS;

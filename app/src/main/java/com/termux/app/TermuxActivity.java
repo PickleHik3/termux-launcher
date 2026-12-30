@@ -10415,7 +10415,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged();
             }
         });
-        mAppShelf.setEditDockListener(mSurfaceLongPress::editDock);
         // The app menu's Pin: the drawer gets out of the dock's way, then the pin grows into it.
         mAppShelf.setPinLanding((entry, commit) -> {
             if (mControlBar != null) mControlBar.expectPinArrival(entry.appRef.stableId());
@@ -17536,7 +17535,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * until the panel's ✓ or Copy uses them. With no speech model it asks for one
      * ({@link #dictateWithoutModel}); any other way it cannot — no microphone permission, a runtime
      * refusal — falls back to the Android recognizer ({@link #launchVoiceTyping}) with a one-line
-     * notice, so the key always does something.
+     * notice, so the key always does something. A service the user picked that fails only says why.
      *
      * @param fromKeyboard started from the in-app keyboard's voice key, which needs that keyboard
      *     up and stops the dictation when it goes down; the Dictate key needs neither
@@ -18495,10 +18494,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public void onFailure(@NonNull String code, @NonNull String message, boolean anyTranscriptDelivered) {
             String said = com.termux.ai.TaiFailureText.of(TermuxActivity.this, code, message);
             String detail = said.isEmpty() ? code : said;
+            VoiceInputSession failing = mVoiceInput;
             if (anyTranscriptDelivered || !mVoiceTiedToKeyboard
-                || mInAppKeyboard == null || !mInAppKeyboard.isVisible()) {
+                || mInAppKeyboard == null || !mInAppKeyboard.isVisible()
+                || failing != null && failing.online()) {
                 // Text already came through, or nothing to fall back for (the recognizer types
-                // where the keyboard does, which the Dictate key may not have): just say why.
+                // where the keyboard does, which the Dictate key may not have), or the user picked
+                // the service that takes their voice, which is then no one else's: just say why.
                 AppNotice.show(TermuxActivity.this, R.drawable.ic_rl_mic, getString(R.string.voice_input_stopped, detail), true);
                 return;
             }

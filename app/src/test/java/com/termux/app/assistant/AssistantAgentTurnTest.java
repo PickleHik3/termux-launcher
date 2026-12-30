@@ -1,12 +1,14 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
 import com.termux.app.assistant.agent.tools.LsTool;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -15,6 +17,8 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 
 /** The answer's job, changed by the loop's thread while what a program prints comes on another. */
 @RunWith(RobolectricTestRunner.class)
@@ -36,5 +40,38 @@ public class AssistantAgentTurnTest {
         }
         printing.join();
         assertEquals(AssistantJob.State.DONE, turn.job().steps.get(0).state);
+    }
+
+    @Test
+    public void aQuestionStoppedBeforeAWordIsMarkedForTheModel() throws Exception {
+        String sent = lastSent(Map.of(), said(1, "user", "count to 5000", AssistantMessage.STATE_COMPLETE),
+            said(2, "assistant", "", AssistantMessage.STATE_STOPPED), said(3, "user", "what time is it", AssistantMessage.STATE_COMPLETE));
+        assertTrue(sent, sent.matches("(?s)count to 5000\\n\\n\\[The message above was not answered: .*]\\n\\nwhat time is it"));
+    }
+
+    @Test
+    public void aStopAfterSomeWordsOrAFailureMarksNothing() throws Exception {
+        assertEquals("next", lastSent(Map.of(), said(1, "user", "go", AssistantMessage.STATE_COMPLETE),
+            said(2, "assistant", "I began", AssistantMessage.STATE_STOPPED), said(3, "user", "next", AssistantMessage.STATE_COMPLETE)));
+        assertEquals("go\n\nnext", lastSent(Map.of(), said(1, "user", "go", AssistantMessage.STATE_COMPLETE),
+            said(2, "assistant", "", AssistantMessage.STATE_ERROR), said(3, "user", "next", AssistantMessage.STATE_COMPLETE)));
+    }
+
+    @Test
+    public void aMessageSentIntoAnAnswerThatWasThenStoppedIsMarkedToo() throws Exception {
+        List<String> kept = List.of("{\"role\":\"assistant\",\"content\":\"First step.\"}", "{\"role\":\"user\",\"content\":\"also this\"}");
+        String sent = lastSent(Map.of(2L, kept), said(1, "user", "go", AssistantMessage.STATE_COMPLETE),
+            said(2, "assistant", "First step.", AssistantMessage.STATE_STOPPED), said(3, "user", "next", AssistantMessage.STATE_COMPLETE));
+        assertTrue(sent, sent.startsWith("also this\n\n[The message above was not answered: ") && sent.endsWith("]\n\nnext"));
+    }
+
+    private static AssistantMessage said(long id, String role, String text, String state) {
+        return new AssistantMessage(id, 1, role, text, state, null, 0);
+    }
+
+    /** The last message the model is sent. */
+    private static String lastSent(Map<Long, List<String>> steps, AssistantMessage... history) throws Exception {
+        JSONArray sent = AssistantAgentTurn.transcript(List.of(history), steps).fit(100_000, 0, "m").messages;
+        return sent.getJSONObject(sent.length() - 1).getString("content");
     }
 }

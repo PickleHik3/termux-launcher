@@ -291,6 +291,11 @@ public final class VoiceInputSession {
         return true;
     }
 
+    /** Whether the online model's service hears this dictation, not a speech model on the phone. */
+    public boolean online() {
+        return config.online != null;
+    }
+
     /** Releases the microphone; segments already captured still transcribe and deliver. */
     public void stop(@NonNull EndReason reason) {
         if (!stopRequested.compareAndSet(false, true)) return;
