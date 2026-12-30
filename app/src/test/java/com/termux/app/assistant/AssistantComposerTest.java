@@ -21,6 +21,8 @@ import com.termux.R;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.page.PageDock;
 
+import androidx.annotation.NonNull;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -152,6 +154,35 @@ public class AssistantComposerTest {
         assertEquals("Enter on nothing neither sends nor stops", "", did[0]);
         button(c, R.string.assistant_stop).performClick();
         assertEquals("stop", did[0]);
+    }
+
+    /** Seen on a phone: between Send and Stop the button was the microphone for two frames, while the new chat was made. */
+    @Test
+    public void sendStaysUntilTheAnswerBegins() {
+        AssistantComposer c = composer();
+        StringBuilder did = new StringBuilder();
+        c.setListener(new Heard() {
+            @Override public void onSend(@NonNull String text) {
+                did.append("send ");
+                c.clearText();
+                c.setSending(true);
+            }
+
+            @Override public void onStop() { did.append("stop "); }
+            @Override public void onMic() { did.append("mic "); }
+        });
+        c.setText("hello");
+        button(c, R.string.assistant_send).performClick();
+        button(c, R.string.assistant_send).performClick();
+        assertEquals("a second tap does nothing", "send ", did.toString());
+        c.setGenerating(true);
+        c.setSending(false);
+        button(c, R.string.assistant_stop).performClick();
+        c.setGenerating(false);
+        c.setSending(true);
+        c.setSending(false);
+        assertTrue("it could not go out", shows(c, R.string.assistant_dictate));
+        assertEquals("send stop ", did.toString());
     }
 
     @Test

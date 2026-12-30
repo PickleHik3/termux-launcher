@@ -69,7 +69,12 @@ public class ConversationTest {
         c.attach();
         c.open(a);
         settle();
+        c.reload();
+        io.runAll();
         c.send("links too");
+        assertEquals("before anything is read again", Collections.singletonList("links too"), texts(c.snapshot().queued));
+        main.runAll();
+        assertEquals("nor does an older reading take it away", Collections.singletonList("links too"), texts(c.snapshot().queued));
         settle();
         assertEquals("steer " + a + " links too", runner.calls.get(runner.calls.size() - 1));
         assertEquals("ok links too", observer.sent.get(0));
@@ -81,6 +86,24 @@ public class ConversationTest {
         assertEquals("links too", c.snapshot().steered.get(2L).get(0).text);
         c.newChat();
         assertTrue(c.snapshot().steered.isEmpty());
+    }
+
+    /** Its model takes the first just as the second is sent: until the first is read in its place, it is not gone. */
+    @Test public void aSecondOneTakesNoneAwayThatWaits() {
+        long a = chatWith("fix it", "");
+        runner.steers = true;
+        runner.answering(a, 2L);
+        c.attach();
+        c.open(a);
+        settle();
+        c.send("one");
+        settle();
+        runner.delivers();
+        c.send("two");
+        assertEquals(Arrays.asList("one", "two"), texts(c.snapshot().queued));
+        settle();
+        assertEquals(Collections.singletonList("two"), texts(c.snapshot().queued));
+        assertEquals("one", c.snapshot().steered.get(2L).get(0).text);
     }
 
     @Test public void whatWaitsIsTakenBackOneByOneOrAll() {
@@ -762,6 +785,18 @@ public class ConversationTest {
         runner.answering(a, 55);
         c.delete(Collections.singleton(b), false);
         assertFalse(runner.calls.toString().contains("stop"));
+    }
+
+    @Test public void aNewChatBeginsUntilItsQuestionIsOut() {
+        c.setModelReady(true);
+        assertFalse(c.snapshot().beginning);
+        c.send("hi");
+        assertTrue(c.snapshot().beginning);
+        settle();
+        assertFalse(c.snapshot().beginning);
+        assertEquals("ok hi", observer.sent.get(0));
+        c.send("and then");
+        assertFalse("this one is there already", c.snapshot().beginning);
     }
 
     // ------------------------------------------------------ undo once something new started
