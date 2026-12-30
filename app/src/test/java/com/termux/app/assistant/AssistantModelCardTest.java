@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -108,6 +109,32 @@ public class AssistantModelCardTest {
         assertEquals("", second(list, 2));
         row(list, 1).performClick();
         assertEquals(CodingAgent.CLAUDE, host.agent);
+    }
+
+    /** Away from them it would go while a finger is on its way to one. */
+    @Test
+    public void theAgentsStayInViewWhenHundredsOfModelsCome() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_Light);
+        FrameLayout page = new FrameLayout(activity);
+        activity.setContentView(page);
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        AssistantModelMenu menu = new AssistantModelMenu(new AssistantPopupCard(page), new Host());
+        List<String> all = new ArrayList<>();
+        for (int i = 0; i < 500; i++) all.add("model-" + i);
+        open(menu, activity, page, online(null));
+        menu.onAgents(new AssistantModelMenu.Agents(java.util.Arrays.asList(CodingAgent.CLAUDE, CodingAgent.CODEX), null, Collections.emptySet()));
+        settled(menu);
+        menu.onOnline(online(all));
+        RecyclerView list = settled(menu);
+        assertTrue("the agents", shows(list, 1));
+        assertTrue("and the one in use, first of the models as it was before", shows(list, 4) && row(list, 4).isSelected());
+        assertEquals("in one place", 6 + 500, list.getAdapter().getItemCount());
+        // The way back from an agent to the model that was used.
+        menu.onAgents(new AssistantModelMenu.Agents(java.util.Arrays.asList(CodingAgent.CLAUDE, CodingAgent.CODEX), CodingAgent.CODEX, Collections.emptySet()));
+        list = settled(menu);
+        assertFalse(row(list, 4).isSelected());
+        assertEquals("Model 60", name(row(list, 4)));
     }
 
     /** The rows' names, the chosen one with a star, and the phone's own as one. */
