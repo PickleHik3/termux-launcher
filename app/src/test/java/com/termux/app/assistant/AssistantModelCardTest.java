@@ -99,12 +99,14 @@ public class AssistantModelCardTest {
         open(menu, activity, page, online(java.util.Arrays.asList("model-" + IN_USE)));
         assertEquals("[Models, model-60*, Gemma]", said(settled(menu)));
         List<CodingAgent> both = java.util.Arrays.asList(CodingAgent.CLAUDE, CodingAgent.CODEX);
-        menu.onAgents(new AssistantModelMenu.Agents(both, null));
+        menu.onAgents(new AssistantModelMenu.Agents(both, null, Collections.emptySet()));
         assertEquals("[Agents, Claude Code, Codex, Models, model-60*, Gemma]", said(settled(menu)));
-        menu.onAgents(new AssistantModelMenu.Agents(both, CodingAgent.CODEX));
+        menu.onAgents(new AssistantModelMenu.Agents(both, CodingAgent.CODEX, Collections.singleton(CodingAgent.CLAUDE)));
         RecyclerView list = settled(menu);
         assertEquals("[Agents, Claude Code, Codex*, Models, model-60, Gemma]", said(list));
-        list.findViewHolderForAdapterPosition(1).itemView.performClick();
+        assertEquals("and it says who is signed out", "Not signed in", second(list, 1));
+        assertEquals("", second(list, 2));
+        row(list, 1).performClick();
         assertEquals(CodingAgent.CLAUDE, host.agent);
     }
 
@@ -112,7 +114,7 @@ public class AssistantModelCardTest {
     private static String said(RecyclerView list) {
         List<String> out = new ArrayList<>();
         for (int i = 0; i < list.getAdapter().getItemCount(); i++) {
-            View row = list.findViewHolderForAdapterPosition(i).itemView;
+            View row = row(list, i);
             String name = name(row).toLowerCase(java.util.Locale.ROOT);
             if (name.contains("gemma")) {
                 if (!out.contains("Gemma")) out.add("Gemma");
@@ -121,6 +123,27 @@ public class AssistantModelCardTest {
             }
         }
         return out.toString();
+    }
+
+    /** The row at {@code at}, once the list was taken there. */
+    private static View row(RecyclerView list, int at) {
+        list.scrollToPosition(at);
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50));
+        return list.findViewHolderForAdapterPosition(at).itemView;
+    }
+
+    private static String second(RecyclerView list, int row) {
+        android.view.ViewGroup words = (android.view.ViewGroup) row(list, row);
+        StringBuilder out = new StringBuilder();
+        collect(words, out);
+        String all = out.toString();
+        return all.contains("Not signed in") ? "Not signed in" : "";
+    }
+
+    private static void collect(View view, StringBuilder out) {
+        if (view.getVisibility() != View.VISIBLE) return;
+        if (view instanceof android.widget.TextView) out.append(((android.widget.TextView) view).getText()).append('\n');
+        if (view instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) view).getChildCount(); i++) collect(((android.view.ViewGroup) view).getChildAt(i), out);
     }
 
     private static String name(View row) {

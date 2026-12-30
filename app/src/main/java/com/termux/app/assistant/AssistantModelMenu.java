@@ -31,6 +31,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 /**
@@ -107,14 +108,17 @@ final class AssistantModelMenu {
 
     /** The coding agents that can answer instead of a model, and the one that does; none where they are switched off. */
     static final class Agents {
-        static final Agents NONE = new Agents(Collections.emptyList(), null);
+        static final Agents NONE = new Agents(Collections.emptyList(), null, Collections.emptySet());
 
         @NonNull final List<CodingAgent> all;
         @Nullable final CodingAgent chosen;
+        /** Those that say the user is not signed in. */
+        @NonNull final Set<CodingAgent> signedOut;
 
-        Agents(@NonNull List<CodingAgent> all, @Nullable CodingAgent chosen) {
+        Agents(@NonNull List<CodingAgent> all, @Nullable CodingAgent chosen, @NonNull Set<CodingAgent> signedOut) {
             this.all = all;
             this.chosen = chosen;
+            this.signedOut = signedOut;
         }
     }
 
@@ -262,7 +266,7 @@ final class AssistantModelMenu {
     }
 
     void onAgents(@NonNull Agents agents) {
-        if (this.agents.all.equals(agents.all) && this.agents.chosen == agents.chosen) return;
+        if (this.agents.all.equals(agents.all) && this.agents.chosen == agents.chosen && this.agents.signedOut.equals(agents.signedOut)) return;
         this.agents = agents;
         remake();
     }
@@ -400,6 +404,7 @@ final class AssistantModelMenu {
             Row row = new Row(agent.title);
             row.chosen = agent == agents.chosen;
             if (row.chosen) row.icon = R.drawable.ic_rl_check;
+            if (agents.signedOut.contains(agent)) row.told = c.getString(R.string.assistant_agent_not_signed_in);
             row.tap = () -> host.chooseAgent(agent);
             rows.add(row);
         }

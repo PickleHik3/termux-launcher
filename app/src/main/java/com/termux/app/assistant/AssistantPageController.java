@@ -171,6 +171,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private boolean micRequestPending;
     private final AssistantModelMenu modelMenu;
     private final OtherAgentSettings agentSettings;
+    private final AgentAccounts accounts;
     /** The coding agents that are installed, as they were found last; none while they are switched off. */
     @NonNull private List<CodingAgent> agentsHere = java.util.Collections.emptyList();
     /** What the online service last said it has, and the address of that. */
@@ -225,6 +226,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         this.conversation.setObserver(this);
         agentSettings = new OtherAgentSettings(app);
         this.conversation.setNext(agentSettings.picked());
+        accounts = AgentAccounts.getInstance(app);
         offers = new AssistantOffersController(app, chatView.composer()::setOffer, prefs(), io, new AssistantOffersController.Host() {
             @Override public void sortNow() { CategorySortNow.start(context); }
             @Override public void say(@NonNull String message) { AppNotice.show(context, message); }
@@ -298,6 +300,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         // They may have been switched off, or installed, meanwhile.
         conversation.setNext(agentSettings.picked());
         lookForAgents();
+        accounts.setObserver(this::onAccounts);
+        StartedAgent answers = conversation.snapshot().agent;
+        if (answers != null) accounts.look(answers.kind);
         render();
         // What was counted while nobody looked was not read.
         meter.stale(conversation.openChatId());
@@ -325,6 +330,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         stage.onHidden();
         AssistantShells.shared().setSharedChanged(null);
         offers.onHidden();
+        accounts.setObserver(null);
         engine.removeListener(engineListener);
         screen.setDictating(false);
         updateFace();
@@ -1258,10 +1264,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private AssistantNoticeView.Content answerNotice;
     /** The answer it is about; the one whose failure the user closed; and the one the thread left out for it. */
     private long answerNoticeId, closedFailure, rowsLeaveOut;
+    /** The failed answer after which its agent was asked whether the user is signed in. */
+    private long lookedAfter;
 
     /** The answer the field speaks for now; 0 while something of the page's own goes before it. */
     private long saidInField() {
-        return answerNotice == null || composerNotice != null || modelNotice() != null ? 0L : answerNoticeId;
+        return answerNotice == null || composerNotice != null || accountNotice() != null || modelNotice() != null ? 0L : answerNoticeId;
     }
 
     @Nullable
@@ -1279,8 +1287,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantRows.ErrorKind kind = AssistantRows.errorKind(last.errorCode);
         boolean e2b = kind == AssistantRows.ErrorKind.MEMORY && offerE2b;
         boolean choose = AssistantRows.errorAction(kind) == AssistantRows.ErrorAction.CHOOSE_MODEL;
+        CodingAgent agent = kind == AssistantRows.ErrorKind.AGENT && snap.agent != null ? snap.agent.kind : null;
+        if (agent != null && lookedAfter != last.id) {
+            lookedAfter = last.id;
+            accounts.look(agent);
+        }
+        // Why it failed is in its own words; with one that says nothing of its sign-in, that may be missing.
+        boolean signs = agent != null && agent.asksSignedIn() == null;
         return new AssistantNoticeView.Content(context.getString(AssistantRows.errorTitle(kind)), errorBody(kind, last, offerE2b), -1, true,
-            e2b ? context.getString(R.string.assistant_use_e2b) : null, e2b ? () -> useE2b(last.id) : null,
+            e2b ? context.getString(R.string.assistant_use_e2b) : signs ? context.getString(R.string.assistant_agent_sign_in) : null,
+            e2b ? () -> useE2b(last.id) : signs ? () -> accounts.begin(agent) : null,
             context.getString(choose ? R.string.assistant_choose_model : R.string.assistant_try_again),
             choose ? this::openModelMenu : () -> retry(last.id), false).closes(() -> {
                 closedFailure = last.id;
@@ -1757,11 +1773,54 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void updateNotice() {
-        AssistantNoticeView.Content model = composerNotice == null ? modelNotice() : null;
+        AssistantNoticeView.Content account = composerNotice == null ? accountNotice() : null;
+        AssistantNoticeView.Content model = account != null ? account : composerNotice == null ? modelNotice() : null;
         chatView.composer().setNotice(composerNotice != null ? composerNotice : model != null ? model
             : answerNotice != null ? answerNotice : projectAsk.content());
         // The thread says what the field no longer does, and the other way round.
         if (saidInField() != rowsLeaveOut) render();
+    }
+
+    /** The way to sign in with the agent that answers here, and how far that is; null when nothing is missing. */
+    @Nullable
+    private AssistantNoticeView.Content accountNotice() {
+        StartedAgent answers = conversation.snapshot().agent;
+        if (answers == null) return null;
+        CodingAgent agent = answers.kind;
+        AgentAccounts.SignIn now = accounts.signIn(agent);
+        if (now == null) {
+            return !Boolean.FALSE.equals(accounts.signedIn(agent)) ? null
+                : new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_signed_out, agent.title), "", -1, false, null, null,
+                    context.getString(R.string.assistant_agent_sign_in), () -> accounts.begin(agent), true);
+        }
+        String cancel = context.getString(R.string.assistant_cancel);
+        switch (now.step) {
+            case STARTS:
+                return new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_sign_in_starts), "", -1, false, null, null,
+                    cancel, accounts::cancel, false);
+            case IN_BROWSER:
+                return new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_sign_in_browser, agent.account()),
+                    now.takesCode ? context.getString(R.string.assistant_agent_sign_in_code) : "", -1, false, cancel, accounts::cancel,
+                    context.getString(now.takesCode ? R.string.assistant_agent_paste_code : R.string.assistant_agent_open_again),
+                    now.takesCode ? this::pasteCode : accounts::browseAgain, false);
+            default:
+                return new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_sign_in_failed), now.why, -1, true, null, null,
+                    context.getString(R.string.assistant_try_again), () -> accounts.begin(agent), false).closes(accounts::cancel);
+        }
+    }
+
+    private void onAccounts() {
+        render();
+        modelMenu.onAgents(agentsNow());
+    }
+
+    /** The code of the sign-in page, as the user copied it. */
+    private void pasteCode() {
+        ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData copied = clipboard == null ? null : clipboard.getPrimaryClip();
+        String code = copied == null || copied.getItemCount() == 0 ? null : com.termux.app.assistant.link.SignInScreen.code(copied.getItemAt(0).getText());
+        if (code == null) AppNotice.show(context, context.getString(R.string.assistant_agent_no_code));
+        else accounts.giveCode(code);
     }
 
     @Nullable
@@ -1873,9 +1932,17 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         List<CodingAgent> found = new ArrayList<>();
         away(() -> found.addAll(OtherAgentSettings.present()), () -> {
             agentsHere = found;
-            StartedAgent now = conversation.snapshot().agent;
-            modelMenu.onAgents(new AssistantModelMenu.Agents(found, now == null ? null : now.kind));
+            CodingAgent picked = agentSettings.picked();
+            conversation.setNext(picked != null && found.contains(picked) ? picked : null);
+            for (CodingAgent each : found) if (accounts.signedIn(each) == null) accounts.look(each);
+            modelMenu.onAgents(agentsNow());
         });
+    }
+
+    @NonNull
+    private AssistantModelMenu.Agents agentsNow() {
+        StartedAgent now = conversation.snapshot().agent;
+        return new AssistantModelMenu.Agents(agentsHere, now == null ? null : now.kind, accounts.signedOut());
     }
 
     @Override
@@ -1888,6 +1955,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         Conversation.Snapshot now = conversation.snapshot();
         agentSettings.setPicked(agent);
         conversation.setNext(agent);
+        if (agent != null) accounts.look(agent);
         boolean leaves = now.chatId > 0L && (now.agent == null ? agent != null : now.agent.kind != agent);
         if (leaves) {
             leaveChat();
@@ -1913,10 +1981,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         TaiRemoteSettings settings = new TaiRemoteSettings(app);
         String address = settings.baseUrl();
         if (!address.equals(onlineModelsOf)) onlineModels = null;
-        CodingAgent agent = chat.agent == null ? null : chat.agent.kind;
-        modelMenu.show(context, at, snap, online(settings), new AssistantModelMenu.Agents(agentsHere, agent),
-            agent == null || chat.chatId <= 0L ? null : onAgent(new AssistantCardList(context, palette), chat, chat.agent).view,
-            agent == null ? meter.reading() : null, palette);
+        AssistantCardList about = chat.agent == null ? null : onAgent(new AssistantCardList(context, palette), chat, chat.agent);
+        modelMenu.show(context, at, snap, online(settings), agentsNow(), about == null || about.view.getChildCount() == 0 ? null : about.view,
+            chat.agent == null ? meter.reading() : null, palette);
         lookForAgents();
         if (!settings.isConfigured()) return;
         askService(() -> {
@@ -1948,9 +2015,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         popup.show(list.view, at, LATER_DP, title, palette, null);
     }
 
-    /** Where {@code agent} works, and the way to its conversation in a terminal. */
+    /** Where {@code agent} works, and the ways to its conversation in a terminal and to a sign-in. */
     @NonNull
     private AssistantCardList onAgent(@NonNull AssistantCardList list, @NonNull Conversation.Snapshot chat, @NonNull StartedAgent agent) {
+        // One that says whether it is signed in has that over the field when it is not.
+        if (agent.kind.asksSignedIn() == null) {
+            list.row(R.drawable.ic_ms_open_in_new, context.getString(R.string.assistant_agent_sign_in),
+                context.getString(R.string.assistant_agent_account, agent.kind.account()), 0, () -> {
+                    popup.dismiss();
+                    accounts.begin(agent.kind);
+                });
+        }
+        if (chat.chatId <= 0L) return list;
         if (chat.folder != null) {
             list.note(AssistantAddCard.shown(chat.folder, new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH)));
         }

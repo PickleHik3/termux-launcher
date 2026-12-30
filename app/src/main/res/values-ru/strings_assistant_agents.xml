@@ -14,4 +14,15 @@
     <string name="assistant_agent_from">Чат, который его запустил</string>
     <string name="assistant_error_agent">Агент завершился с ошибкой.</string>
     <string name="assistant_job_ask_agent">Поручить эту работу другому агенту?</string>
+    <string name="assistant_agent_not_signed_in">Вход не выполнен</string>
+    <string name="assistant_agent_signed_out">%s: вход не выполнен</string>
+    <string name="assistant_agent_sign_in">Войти</string>
+    <string name="assistant_agent_sign_in_starts">Открывается страница входа…</string>
+    <string name="assistant_agent_sign_in_browser">Войдите в %s в браузере</string>
+    <string name="assistant_agent_sign_in_code">Если страница покажет код, скопируйте его и вернитесь сюда.</string>
+    <string name="assistant_agent_paste_code">Вставить код</string>
+    <string name="assistant_agent_no_code">Сначала скопируйте код со страницы.</string>
+    <string name="assistant_agent_open_again">Открыть снова</string>
+    <string name="assistant_agent_sign_in_failed">Вход не завершён</string>
+    <string name="assistant_agent_account">С вашим аккаунтом %s</string>
 </resources>

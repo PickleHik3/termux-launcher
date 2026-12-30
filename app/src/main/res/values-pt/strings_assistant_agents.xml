@@ -14,4 +14,15 @@
     <string name="assistant_agent_from">O chat que o iniciou</string>
     <string name="assistant_error_agent">O agente terminou com um erro.</string>
     <string name="assistant_job_ask_agent">Passar este trabalho para outro agente?</string>
+    <string name="assistant_agent_not_signed_in">Sem sessão iniciada</string>
+    <string name="assistant_agent_signed_out">%s não está com a sessão iniciada</string>
+    <string name="assistant_agent_sign_in">Entrar</string>
+    <string name="assistant_agent_sign_in_starts">Abrindo a página de login…</string>
+    <string name="assistant_agent_sign_in_browser">Entre no %s no seu navegador</string>
+    <string name="assistant_agent_sign_in_code">Se a página mostrar um código, copie-o e volte aqui.</string>
+    <string name="assistant_agent_paste_code">Colar código</string>
+    <string name="assistant_agent_no_code">Copie primeiro o código da página.</string>
+    <string name="assistant_agent_open_again">Abrir de novo</string>
+    <string name="assistant_agent_sign_in_failed">O login não foi concluído</string>
+    <string name="assistant_agent_account">Com a sua conta do %s</string>
 </resources>

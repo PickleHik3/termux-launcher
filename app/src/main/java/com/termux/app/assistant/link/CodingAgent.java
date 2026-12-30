@@ -45,6 +45,48 @@ public enum CodingAgent {
         }
     }
 
+    /** The words that sign the user in with their account, by a page in their browser. */
+    @NonNull
+    public List<String> signIn() {
+        switch (this) {
+            case CLAUDE:
+                return Arrays.asList(program, "auth", "login", "--claudeai");
+            case CODEX:
+                return Arrays.asList(program, "login");
+            case OPENCODE:
+                return Arrays.asList(program, "auth", "login", "-p", "openai", "-m", "ChatGPT Pro/Plus (browser)");
+            default:
+                return Arrays.asList(program, "auth", "login", "openai-codex");
+        }
+    }
+
+    /** Whose account {@link #signIn} asks for. */
+    @NonNull
+    public String account() {
+        return this == CLAUDE ? "Claude" : "ChatGPT";
+    }
+
+    /** The words that have it say whether the user is signed in; null for one that works with many services and says it of none. */
+    @Nullable
+    public List<String> asksSignedIn() {
+        switch (this) {
+            case CLAUDE:
+                return Arrays.asList(program, "auth", "status");
+            case CODEX:
+                return Arrays.asList(program, "login", "status");
+            default:
+                return null;
+        }
+    }
+
+    /** What it said to {@link #asksSignedIn}, and ended with; null where that is no answer. */
+    @Nullable
+    public Boolean signedIn(int exit, @NonNull String said) {
+        if (exit == 0) return true;
+        // A program that broke is not one that is signed out.
+        return said.contains("Not logged in") || said.replace(" ", "").contains("\"loggedIn\":false") ? Boolean.FALSE : null;
+    }
+
     /** {@code own}: a folder of the launcher's for what an agent is given of it. */
     @NonNull
     AgentWire wire(@NonNull AgentWire.Start start, @NonNull File own) {
