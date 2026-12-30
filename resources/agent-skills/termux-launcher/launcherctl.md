@@ -49,8 +49,8 @@ launcherctl run tests --timeout 5m -- 'cd app && ./gradlew test 2>&1 | tail -40'
   `launch` take them somewhere, so use those when they asked to see it.
 - **Clean up.** `stop` what you no longer need.
 
-With no pane of your own (`TERMUX_LAUNCHER_PANE` is empty: a tool service, a cron job), set `LAUNCHERCTL_CALLER` to a
-name of your own first, the same for every call, or you will not find your terminals again.
+With no pane of your own (`TERMUX_LAUNCHER_PANE` is empty: a tool service, a cron job) and no `LAUNCHERCTL_CALLER` either, set
+that to a name of your own first, the same for every call, or you will not find your terminals again.
 
 ## Another agent
 

@@ -191,15 +191,16 @@ it answers at once.
 ### A web page for an agent's chat
 <!-- asked: browser api for agents | v1 browser | let claude code open a web page through the api -->
 
-`POST /v1/browser` does one step on the web page of the chat its `caller` answers in, for a coding agent on the
-[Assistant page](On_Device_AI.md#chat-with-claude-code-codex-opencode-or-pi). `launcherctl browser` is this route, and
+`POST /v1/browser` does one step on the web page of a chat, for the coding agent that answers in it on the
+[Assistant page](On_Device_AI.md#chat-with-claude-code-codex-opencode-or-pi). `chat` says which chat it is: the value of
+`$LAUNCHERCTL_CHAT`, which only programs of that chat are given. `launcherctl browser` is this route, and
 `launcherctl browser --help` says what each step does. The body has the `action` (`open`, `look`, `click`, `type`, `choose`,
 `enter`, `scroll`, `back`, `wait`, `picture`, `answer`, `use`, `show`, `close`) and what that takes: `url` and `mine`; `find`
 and `part`; `element`, `what`, `text`, `option`; `to`; `seconds`; `yes`; `name` and `args`; `why`; and `does` for what comes of it.
 
 The answer comes once the step is done, and once the user has agreed where they are asked. It has the page as `text`, and
 the path of a `picture`. With `"format": "text"` it is the text, then one last line with the exit code. The refusals are
-`no_chat` (404) for a caller that is answering in no chat, `switched_off` (409), and `not_done` (409) with the reason.
+`no_chat` (404) without a `chat` that is being answered in, `switched_off` (409), and `not_done` (409) with the reason.
 
 ### Workspaces, windows and panes
 <!-- asked: how do i open a new terminal pane from a script | i get activity not running when trying to use panes | terminal pane api -->

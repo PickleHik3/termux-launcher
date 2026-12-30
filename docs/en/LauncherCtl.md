@@ -164,6 +164,22 @@ launcherctl show NAME
 
 Brings the terminal in front, in a Workspace. `NAME` can also be the number or name of a Workspace.
 
+## browser
+<!-- asked: let claude code use a web page | launcherctl browser says it is for an agent | how does an agent open a website -->
+
+```text
+launcherctl browser open ADDRESS
+launcherctl browser look
+launcherctl browser click REF
+launcherctl browser type REF TEXT
+```
+
+For a coding agent that answers in a
+[chat on the Assistant page](On_Device_AI.md#chat-with-claude-code-codex-opencode-or-pi): it uses a web page in the
+Assistant's browser. `launcherctl browser --help` has all steps. You see each step in the chat, and are asked before something is
+sent, bought or deleted. It needs **Settings › AI › Experimental › Web browser**. In a terminal of your own it does nothing;
+`terminal-browser` is for that.
+
 ## launch
 <!-- asked: how do I open whatsapp from the command line | launcherctl launch did not find my app | start an app -->
 

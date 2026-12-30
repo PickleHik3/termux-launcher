@@ -43,14 +43,18 @@ final class LauncherctlBrowser {
         return new WebSettings(app).isOn() ? TELLS : null;
     }
 
-    /** Has the browser do {@code args}, as the Assistant's tool takes them, for {@code caller}. It may wait for the user. */
+    /**
+     * Has the browser do {@code args}, as the Assistant's tool takes them, for {@code caller}. It may wait for the user.
+     * Whose page it is says {@code chat} among them, {@link AssistantBash#proof}, and no name.
+     */
     @NonNull
     @WorkerThread
     static Answer does(@NonNull Context app, @NonNull String caller, @NonNull JSONObject args, @NonNull BooleanSupplier gone) throws JSONException {
         AssistantShells.Behind behind = AssistantShells.shared().behind(caller);
         if (behind == null) return NamedTerminals.refused("not_ready", LauncherctlCheck.NOT_NOW);
+        Object proof = args.remove("chat");
         // Every picture is taken as one the agent can look at: it reads the file with a tool of its own.
-        return does(behind.usersOwn ? 0L : LauncherctlCheck.chat(behind, caller), AssistantWeb.getInstance(app).tool(() -> true), args, gone);
+        return does(behind.usersOwn || !(proof instanceof String) ? 0L : AssistantBash.provenBy((String) proof), AssistantWeb.getInstance(app).tool(() -> true), args, gone);
     }
 
     @NonNull

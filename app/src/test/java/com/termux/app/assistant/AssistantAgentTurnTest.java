@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.assistant.agent.Risk;
@@ -10,6 +11,8 @@ import com.termux.app.assistant.agent.tools.LsTool;
 import com.termux.app.assistant.agent.tools.PlanTool;
 
 import org.json.JSONArray;
+import androidx.annotation.Nullable;
+
 import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -267,6 +270,28 @@ public class AssistantAgentTurnTest {
         // What a page's own action takes comes as text from a shell.
         assertEquals("bad_request", LauncherctlBrowser.does(43, web, new JSONObject().put("action", "use").put("name", "add").put("args", "two"), () -> false).fields.getString("error"));
         turn.end();
+    }
+
+    /** The page may be open under the user's sign-ins: another chat's agent can say its number, or its terminal's id, as well as its own can. */
+    @Test
+    public void aChatsPageIsReachedByWhatOnlyItsOwnProgramsHave() throws Exception {
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        File dir = new File(System.getProperty("java.io.tmpdir"));
+        ToolContext context = new ToolContext(46, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
+        AssistantAgentTurn turn = new AssistantAgentTurn(new AssistantApprovals(), 46, 2, () -> false, job -> { }, () -> 0, () -> { }, () -> context)
+            .answersFor(() -> com.termux.app.assistant.agent.ApprovalMode.AUTO);
+        String its = AssistantBash.proof(46), others = AssistantBash.proof(47);
+        assertEquals("the switch is off here, so it came as far as that", LauncherctlBrowser.OFF, look(app, "assistant-46", its));
+        assertEquals("a name of its own changes nothing", LauncherctlBrowser.OFF, look(app, "me", its));
+        for (String proof : new String[] {null, "", "46", "assistant-46", others}) assertEquals(proof, LauncherctlBrowser.NO_CHAT, look(app, "assistant-46", proof));
+        turn.end();
+        // Its programs are given it, in its terminal too, and nobody else's are.
+        assertTrue(AssistantBash.terminal(true, "assistant-46").contains("LAUNCHERCTL_CHAT=" + its));
+        for (String who : new String[] {null, "assistant-0", "me"}) assertFalse(who, AssistantBash.terminal(true, who).toString().contains("LAUNCHERCTL_CHAT"));
+    }
+
+    private static String look(android.content.Context app, String caller, @Nullable String proof) throws Exception {
+        return LauncherctlBrowser.does(app, caller, new JSONObject().put("action", "look").put("chat", proof), () -> false).note;
     }
 
     /** Two calls at once: the one that ends first takes no question of the other's along. */

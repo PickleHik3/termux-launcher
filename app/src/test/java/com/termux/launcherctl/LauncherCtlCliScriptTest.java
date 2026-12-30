@@ -570,6 +570,7 @@ public class LauncherCtlCliScriptTest {
             {"enter", "\"action\":\"enter\""},
             {"scroll", "\"action\":\"scroll\",\"to\":\"down\""},
             {"back", "\"action\":\"back\""},
+            {"click e4 --does nothing", "\"element\":\"e4\",\"action\":\"click\",\"does\":\"nothing\""},
             {"wait 5", "\"action\":\"wait\",\"seconds\":5"},
             {"picture", "\"action\":\"picture\""},
             {"answer yes", "\"yes\":true,\"action\":\"answer\""},
@@ -585,7 +586,7 @@ public class LauncherCtlCliScriptTest {
             assertEquals("On the page now.\n- button [e1]\n", result.out);
             Request sent = server.requests.poll();
             assertEquals("POST /v1/browser", sent.line);
-            assertEquals("{" + each[1] + ",\"caller\":\"assistant-4\",\"format\":\"text\"}", sent.body);
+            assertEquals("{" + each[1] + ",\"chat\":\"proof-of-4\",\"caller\":\"assistant-4\",\"format\":\"text\"}", sent.body);
         }
         assertTrue("the launcher asks where it knows the page", server.asked.isEmpty());
 
@@ -596,7 +597,7 @@ public class LauncherCtlCliScriptTest {
         Run off = run(null, "browser", "back");
         assertEquals("1 Not switched on\n", off.code + " " + off.err);
         server.requests.clear();
-        for (String wrong : new String[] {"open", "click", "click --does buy", "click e1 --does nothing", "type e1", "choose e1", "answer maybe", "scroll left", "wait long", "use", "show", "print", "back 2"}) {
+        for (String wrong : new String[] {"open", "click", "click --does buy", "click e1 --does steal", "type e1", "choose e1", "answer maybe", "scroll left", "wait long", "use", "show", "print", "back 2"}) {
             Run mistake = run(null, ("browser " + wrong).split(" "));
             assertEquals(wrong, 2, mistake.code);
             assertTrue(mistake.err, mistake.err.contains("usage: launcherctl browser "));
@@ -740,6 +741,7 @@ public class LauncherCtlCliScriptTest {
         env.put("HOME", home.getAbsolutePath());
         if (pane != null) env.put("TERMUX_LAUNCHER_PANE", pane);
         if (caller != null) env.put("LAUNCHERCTL_CALLER", caller);
+        if (caller != null) env.put("LAUNCHERCTL_CHAT", "proof-of-4");
         builder.redirectInput(ProcessBuilder.Redirect.from(input));
         Process process = builder.start();
         ByteArrayOutputStream err = new ByteArrayOutputStream();

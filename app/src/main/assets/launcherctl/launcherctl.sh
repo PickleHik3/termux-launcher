@@ -270,7 +270,7 @@ in front of them: WHY says what they are to do there, in their language. Then en
 look once they say it is done.
 
 The person is asked before something is sent, bought or deleted. --does says that a step does so:
-send, buy, delete, or set for a setting. Say it truthfully. --what names a thing that has no name.
+send, buy, delete, set for a setting, or nothing. Say it truthfully. --what names a thing that has no name.
 A command waits until they have answered, so give your shell tool a long time limit for those.
 
 It exits 1 when nothing was done, with the reason. The page closes after five idle minutes, and with
@@ -1091,7 +1091,9 @@ browser() {
     show) count "$#" 1 999 "what are they to do there?"; text why "$*" ;;
     enter|back|picture|close) count "$#" 0 0 "it takes no words" ;;
   esac
-  case "$opt_does" in ''|send|buy|delete|set) text does "$opt_does" ;; *) mistake "--does is send, buy, delete or set" ;; esac
+  case "$opt_does" in ''|nothing|send|buy|delete|set) text does "$opt_does" ;; *) mistake "--does is send, buy, delete, set or nothing" ;; esac
+  # Whose page it is: only what the chat itself started has this.
+  text chat "${LAUNCHERCTL_CHAT:-}"
   # A page takes its time to load, and is looked at before and after a step.
   API_MAX_TIME=300
   answered /v1/browser

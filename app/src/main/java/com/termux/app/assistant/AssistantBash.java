@@ -86,7 +86,7 @@ public final class AssistantBash implements BashTool.Starter {
         List<String> argv = lowest ? lowest() : new ArrayList<>();
         argv.add(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/env");
         for (Map.Entry<String, String> each : likeLogin().entrySet()) argv.add(each.getKey() + "=" + each.getValue());
-        if (caller != null) argv.add("LAUNCHERCTL_CALLER=" + caller);
+        for (Map.Entry<String, String> each : says(caller).entrySet()) argv.add(each.getKey() + "=" + each.getValue());
         java.util.Collections.addAll(argv, shell(), "--noprofile", "--rcfile", SET_UP, "-i");
         return argv;
     }
@@ -212,6 +212,35 @@ public final class AssistantBash implements BashTool.Starter {
 
     private static final String CALLER = "assistant-";
 
+    /**
+     * What proves which chat a program is of ({@code LAUNCHERCTL_CHAT}): anybody can call itself by another's name, or by the
+     * id of its pane. Made anew each time the launcher starts, as what a chat started ends with it. Not called a key: Codex
+     * keeps variables of such names from the commands it runs.
+     */
+    private static final Map<Long, String> PROOFS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @NonNull
+    static String proof(long chatId) {
+        return PROOFS.computeIfAbsent(chatId, id -> java.util.UUID.randomUUID().toString());
+    }
+
+    /** The chat whose {@link #proof} that is; 0 for none. */
+    static long provenBy(@NonNull String proof) {
+        for (Map.Entry<Long, String> each : PROOFS.entrySet()) if (each.getValue().equals(proof)) return each.getKey();
+        return 0L;
+    }
+
+    /** What launcherctl reads of whom it works for: nothing for null. */
+    @NonNull
+    private static Map<String, String> says(@Nullable String caller) {
+        Map<String, String> out = new java.util.TreeMap<>();
+        if (caller == null) return out;
+        out.put("LAUNCHERCTL_CALLER", caller);
+        long chat = chatOf(caller);
+        if (chat > 0L) out.put("LAUNCHERCTL_CHAT", proof(chat));
+        return out;
+    }
+
     /** The chat {@link #caller} was said of; 0 for any other program. */
     static long chatOf(@NonNull String caller) {
         String number = caller.startsWith(CALLER) ? caller.substring(CALLER.length()) : "";
@@ -226,7 +255,7 @@ public final class AssistantBash implements BashTool.Starter {
         Map<String, String> environment = builder.environment();
         environment.clear();
         environment.putAll(environment(directory));
-        if (caller != null) environment.put("LAUNCHERCTL_CALLER", caller);
+        environment.putAll(says(caller));
         return builder.start();
     }
 
@@ -249,7 +278,7 @@ public final class AssistantBash implements BashTool.Starter {
         Map<String, String> environment = builder.environment();
         environment.clear();
         environment.putAll(environment(directory));
-        environment.put("LAUNCHERCTL_CALLER", caller(chatId));
+        environment.putAll(says(caller(chatId)));
         environment.putAll(more);
         return builder.start();
     }

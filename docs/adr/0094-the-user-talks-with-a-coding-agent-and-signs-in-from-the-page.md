@@ -48,7 +48,11 @@ settings) is as in t3code, its own.
    judged as harmless: what `click e12` does is known only where the page is. The step shows the tool's words in place of the
    command's. No MCP server: each agent would need its own set-up, and all four can run a command. "Web browser" on the
    Experimental page counts for agents too. Only an agent that is answering in a chat can use it: a pane outside any chat has
-   nowhere to ask, and has terminal-browser.
+   nowhere to ask, and has terminal-browser. **Which chat it is says a random word** (`LAUNCHERCTL_CHAT`) that each chat's programs
+   are started with, for the page may be open under the user's sign-ins. The name launcherctl goes by elsewhere grants nothing
+   (ADR 0083): any agent can say another chat's number, or read a pane's id from `pane list`. All programs are of one Android
+   user, so one that sets out to read another's environment can still find the word; this keeps apart agents that were led
+   astray or mixed up.
 11. **While the browser is on, an agent is told of it as it starts** (`LauncherctlBrowser.tells`). The launcher's skill was not
    enough: terminal-browser installs a skill of its own, and pi went by that one, also with the command named in the description
    of ours. It is the only thing an agent is told besides the user's words, and it is added to the user's own instructions: each
