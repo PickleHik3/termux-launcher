@@ -10,8 +10,8 @@
 # is meant to carry. The tracked tree must be clean, so the APK is the commit it says it is.
 #
 # BUILD_TYPE     staging (default) or debug. Debug skips R8, about 80 s a build: for diagnostic
-#                rounds. Both are signed with the test key under one package, so either installs
-#                over the other with the phone's data kept.
+#                rounds. Both are signed alike under one package, so either installs over the
+#                other with the phone's data kept. Over a release only with the release key here (ADR 0088).
 # DEVICE         the `ad` device name (default pong)
 # GRADLE_FLAGS   extra Gradle flags (default "-Pwayland=true -Pghostty=true")
 # NO_BUILD=1     install the APK already built, after the same checks
@@ -67,8 +67,20 @@ else
   [ -f "$APK" ] || die "no $APK to install"
 fi
 
+# A phone that has a release signed with the release key takes only that key (ADR 0088).
+if [ -f app/release-lineage.bin ]; then
+  if [ -f "${RELEASE_KEYSTORE:-$HOME/.config/trmx-release-key/release.jks}" ]; then
+    signed="$(mktemp -t pong-install.XXXXXX.apk)"; trap 'rm -f "$signed"' EXIT
+    cp "$APK" "$signed"
+    scripts/sign-apk.sh "$signed" || die "the APK could not be signed; nothing was installed"
+    APK="$signed"
+  else
+    echo "pong-install: no release key here, so this goes over other test builds and not over a release" >&2
+  fi
+fi
+
 "$AD" -s "$DEVICE" lease acquire "pong-install $head" >/dev/null || die "could not take the lease on $DEVICE"
-trap '"$AD" -s "$DEVICE" lease release >/dev/null 2>&1 || true' EXIT
+trap '"$AD" -s "$DEVICE" lease release >/dev/null 2>&1 || true; rm -f "${signed:-}"' EXIT
 
 updated() { "$AD" -s "$DEVICE" shell "dumpsys package $PKG" | sed -n 's/^ *lastUpdateTime=//p' | head -1 | tr -d '\r'; }
 before="$(updated)"

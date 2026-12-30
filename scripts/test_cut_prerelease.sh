@@ -114,6 +114,22 @@ first_drop() { # 1.1.0-pre.1 is out on every edition, and the notes are on to th
     notes second; git commit -qam "notes"; git push -q origin v2
 }
 
+case_the_phone_after_the_release_key() {
+    printf '#!/bin/sh\necho "sign $*" >> "$GH/phone"; [ ! -e "$GH/sign-bad" ] || exit 1; echo signed >> "$1"\n' > scripts/sign-apk.sh; chmod +x scripts/sign-apk.sh
+    echo lineage > app/release-lineage.bin; git add -A; git commit -qm key; git push -q origin v2; first_drop
+    phone() { grep -E "^(sign|driver update)" "$GH/phone" | sed "s#$PWD/##g" | tr '\n' ' '; }
+    echo a > app/src/Code.java; git commit -qam a; git push -q origin v2; o=$(cut --publish 1.1.0-pre.2)
+    is "no key here: Gradle's own build" "$(phone)" "driver update .claude/worktrees/pre/app/build/outputs/apk/staging/termux-app_apt-android-7-staging_arm64-v8a.apk "
+    export RELEASE_KEYSTORE=$GH/key; echo key > "$RELEASE_KEYSTORE"; rm "$GH/phone"
+    echo b > app/src/Code.java; notes third; git commit -qam b; git push -q origin v2; o=$(cut --publish 1.1.0-pre.3); is "with the key: exit" $? 0
+    is "with the key: a signed copy" "$(phone)" "sign .claude/worktrees/cut-phone.apk driver update .claude/worktrees/cut-phone.apk "
+    hasnt "Gradle's build was left alone" "$(cat .claude/worktrees/pre/app/build/outputs/apk/staging/*.apk)" signed
+    is "the copy is gone" "$(ls .claude/worktrees/cut-phone.apk 2>/dev/null)" ""
+    touch "$GH/sign-bad"; echo c > app/src/Code.java; notes fourth; git commit -qam c; git push -q origin v2; before=$(git ls-remote --tags origin)
+    o=$(cut --publish 1.1.0-pre.4); is "no signature: exit" $? 1; has "no signature: says so" "$o" "signing the staging build failed"
+    is "no signature: nothing tagged" "$(git ls-remote --tags origin)" "$before"
+}
+
 case_first_drop_and_the_next() {
     before=$(refs); o=$(cut 1.1.0-pre.1); is "trial: exit" $? 0
     is "trial: origin untouched" "$(refs)" "$before"; is "trial: GitHub untouched" "$(cat "$GH/calls" 2>/dev/null)" ""; is "trial: lint ran" "$(times lintDebug "$GH/gradle")" 1

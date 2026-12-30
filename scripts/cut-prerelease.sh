@@ -663,15 +663,22 @@ start_suite() {
 # hold it while this builds.
 PHONE_LOG="$WT_DIR/cut-phone.log" PHONE_SHOTS="$WT_DIR/cut-phone"
 phone_check() {
-    local lease ok=1
+    local lease ok=1 apk="$PRE_WT/app/build/outputs/apk/staging/termux-app_apt-android-7-staging_arm64-v8a.apk"
     "$AD" -s "$PHONE" lease acquire --wait --for 60 "v$VERSION: install the drop and go through it" & lease=$!
     (cd "$PRE_WT" && TERMUX_APP_VERSION_NAME="$VERSION+dev.$(git rev-parse --short=9 HEAD)" \
         "${GRADLE_CMD[@]}" -q -Pghostty=true :app:assembleStaging) || { stop_job "$lease"; echo "the staging build failed"; return 1; }
+    # Once the phone has had a build with the release key it takes only that key (ADR 0088). A copy, so that
+    # Gradle still knows its own.
+    if [ -f "$PRE_WT/app/release-lineage.bin" ] && [ -f "${RELEASE_KEYSTORE:-$HOME/.config/trmx-release-key/release.jks}" ]; then
+        cp "$apk" "$WT_DIR/cut-phone.apk"; apk="$WT_DIR/cut-phone.apk"
+        "$PRE_WT/scripts/sign-apk.sh" "$apk" || { stop_job "$lease"; rm -f "$apk"; echo "signing the staging build failed"; return 1; }
+    fi
     wait "$lease" || { echo "no turn on $PHONE"; return 1; }
     export SLOT="$PHONE" OUT="$PHONE_SHOTS" PKG=com.termux AD
-    if "$PRE_WT/scripts/app-driver.sh" update "$PRE_WT/app/build/outputs/apk/staging/termux-app_apt-android-7-staging_arm64-v8a.apk" \
+    if "$PRE_WT/scripts/app-driver.sh" update "$apk" \
         && "$PRE_WT/scripts/app-driver.sh" smoke; then ok=0; fi
     "$PRE_WT/scripts/app-driver.sh" "done" || true
+    rm -f "$WT_DIR/cut-phone.apk"
     return "$ok"
 }
 
