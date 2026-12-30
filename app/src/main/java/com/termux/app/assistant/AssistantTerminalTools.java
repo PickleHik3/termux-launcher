@@ -10,6 +10,7 @@ import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.ToolResult;
 import com.termux.app.assistant.agent.tools.BashRisk;
 import com.termux.app.assistant.agent.tools.BashTool;
+import com.termux.app.assistant.agent.tools.ScreenCommands;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -168,6 +169,8 @@ final class AssistantTerminalTools {
             String gone = where(args, context);
             if (gone != null) return gone;
             if (text.isEmpty()) return "Nothing to run: it was empty.";
+            String screen = ScreenCommands.refusal(text, terminal.reaches(context.chatId, pane));
+            if (screen != null) return screen;
             String sealed = BashTool.sealed(text, false, context);
             if (sealed != null) return sealed;
             if (terminal.isShared(context.chatId, pane) && mayCallUpHistory(text)

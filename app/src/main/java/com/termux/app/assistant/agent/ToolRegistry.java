@@ -41,12 +41,13 @@ public final class ToolRegistry {
 
     @Nullable
     public AgentTool find(@Nullable String name) {
-        return name == null ? null : tools.get(name);
+        AgentTool tool = name == null ? null : tools.get(name);
+        return tool == null || !tool.switchedOn() ? null : tool;
     }
 
     /** Whether a request offers {@code tool}: always, or once the chat brought it in. */
     public static boolean offered(@NonNull AgentTool tool, @NonNull Set<String> activated) {
-        return !tool.deferred() || activated.contains(tool.name());
+        return tool.switchedOn() && (!tool.deferred() || activated.contains(tool.name()));
     }
 
     /** The tools of a request, as chat completions take them. */
@@ -78,7 +79,7 @@ public final class ToolRegistry {
         List<AgentTool> found = new ArrayList<>();
         List<Integer> scores = new ArrayList<>();
         for (AgentTool tool : tools.values()) {
-            if (!tool.deferred()) continue;
+            if (!tool.deferred() || !tool.switchedOn()) continue;
             String name = tool.name().toLowerCase(Locale.ROOT);
             String rest = (tool.description() + " " + tool.keywords()).toLowerCase(Locale.ROOT);
             int score = 0;

@@ -133,6 +133,25 @@ public class AgentKnowledgeTest {
         assertEquals(2, knowledge.load(null).skills.size());
     }
 
+    /** Its folder's time may be the same as before then, as two changes within some milliseconds share one. */
+    @Test
+    public void aSkillAddedRightAfterALookIsFound() throws Exception {
+        for (int i = 0; i < 100; i++) {
+            File dir = new File(folder.newFolder("t" + i), "skills");
+            file(dir, "s/SKILL.md", skill("s", "first"));
+            SkillLibrary library = new SkillLibrary(new TextFiles());
+            assertEquals(1, found(library, dir));
+            file(dir, "new/SKILL.md", skill("new", "added"));
+            assertEquals("time " + i, 2, found(library, dir));
+        }
+    }
+
+    private static int found(SkillLibrary library, File root) {
+        Map<String, Skill> found = new HashMap<>();
+        library.load(root, false, found, new java.util.HashSet<>(), new ArrayList<>());
+        return found.size();
+    }
+
     @Test
     public void theListOfSkillsIsBounded() throws Exception {
         String long_ = new String(new char[900]).replace('\0', 'd');

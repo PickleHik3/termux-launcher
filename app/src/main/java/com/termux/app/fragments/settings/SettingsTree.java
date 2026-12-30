@@ -220,6 +220,9 @@ public final class SettingsTree {
         page(ai, aiAdvanced, R.string.termux_ai_zone_advanced_title, R.xml.tai_advanced_preferences);
         page(aiAdvanced, PAGES + "TaiApiPreferencesFragment", R.string.termux_ai_local_api_title,
             R.xml.tai_api_preferences);
+        String experimental = PAGES + "AssistantExperimentalFragment";
+        page(ai, experimental, R.string.assistant_experimental_title, R.xml.assistant_experimental_preferences);
+        page(experimental, PAGES + "AssistantPhoneAppsFragment", R.string.assistant_phone_closed, 0);
         page(ai, PAGES + "TaiRemotePreferencesFragment", R.string.tai_remote_screen_title,
             R.xml.tai_remote_preferences);
         page(ai, PAGES + "ReadAloudPreferencesFragment", R.string.read_aloud_title, R.xml.read_aloud_preferences);

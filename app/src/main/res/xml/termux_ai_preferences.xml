@@ -60,5 +60,9 @@
             app:title="@string/termux_ai_zone_advanced_title"
             app:summary="@string/termux_ai_advanced_summary"
             app:persistent="false"/>
+        <Preference
+            app:key="assistant_experimental"
+            app:title="@string/assistant_experimental_title"
+            app:persistent="false"/>
     </PreferenceCategory>
 </PreferenceScreen>

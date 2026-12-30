@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_experimental_title">Expérimental</string>
+    <string name="assistant_experimental_note">Ces fonctions sont nouvelles et peuvent encore mal marcher.</string>
+    <string name="assistant_phone_title">Contrôle du téléphone</string>
+    <string name="assistant_phone_line">L’Assistant peut voir l’écran, toucher et écrire dans vos applis. Demande Shizuku ou root.</string>
+    <string name="assistant_phone_lane">Shizuku et root</string>
+    <string name="assistant_phone_lane_line">Pas prêt. Le contrôle du téléphone a besoin de l’un des deux.</string>
+    <string name="assistant_phone_overlay">Affichage par-dessus les applis</string>
+    <string name="assistant_phone_overlay_line">Pas encore autorisé. Le bouton « Arrêter » en a besoin.</string>
+    <string name="assistant_phone_closed">Applis à ne pas utiliser</string>
+    <string name="assistant_phone_closed_none">Aucune ajoutée</string>
+    <string name="assistant_phone_never">Jamais ouvertes</string>
+    <string name="assistant_phone_closed_note">Il n’ouvre jamais les applis d’argent ou de mots de passe, même absentes de cette liste.</string>
+    <string name="assistant_phone_ask">Laisser l’Assistant faire ceci ?</string>
+    <string name="assistant_phone_allow">Autoriser</string>
+    <string name="assistant_phone_refuse">Ne pas autoriser</string>
+    <string name="assistant_phone_sent">Ce que montre l’appli est envoyé à %1$s.</string>
+    <string name="assistant_inbox_phone">Demande : %1$s</string>
+    <string name="assistant_phone_look">Regarder l’écran</string>
+    <string name="assistant_phone_picture">Prendre une image de %1$s</string>
+    <string name="assistant_phone_open">Ouvrir %1$s</string>
+    <string name="assistant_phone_opened">Dans ce chat, il peut ensuite y voir, toucher et écrire sans redemander.</string>
+    <string name="assistant_phone_tap">Toucher « %1$s »</string>
+    <string name="assistant_phone_hold">Maintenir « %1$s »</string>
+    <string name="assistant_phone_type">Écrire « %1$s »</string>
+    <string name="assistant_phone_enter">Appuyer sur Entrée</string>
+    <string name="assistant_phone_scroll">Faire défiler</string>
+    <string name="assistant_phone_back">Revenir en arrière</string>
+    <string name="assistant_phone_wait">Attendre un instant</string>
+    <string name="assistant_phone_sends">Cela peut envoyer quelque chose dans %1$s.</string>
+    <string name="assistant_phone_calls">Cela peut lancer un appel dans %1$s.</string>
+    <string name="assistant_phone_buys">Cela peut coûter de l’argent dans %1$s.</string>
+    <string name="assistant_phone_deletes">Cela peut supprimer quelque chose dans %1$s.</string>
+    <string name="assistant_phone_sets">Cela peut modifier un réglage dans %1$s.</string>
+    <string name="assistant_phone_go_on">Continuer</string>
+    <string name="assistant_phone_open_chat">Ouvrir le chat</string>
+</resources>

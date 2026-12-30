@@ -58,6 +58,8 @@ final class AssistantAskView extends LinearLayout {
     private final Command block;
     private final AssistantAnswerRow answers;
     private final MaterialButton refuse, run, allow;
+    /** It stands in a window of its own, which is never as wide as a screen on its side. */
+    private boolean narrow;
     @Nullable private Question question;
     private long since;
     private AssistantUi.Palette palette;
@@ -113,6 +115,10 @@ final class AssistantAskView extends LinearLayout {
         listener.answer(asked.messageId, asked.step, answer);
     }
 
+    void setNarrow() {
+        narrow = true;
+    }
+
     /** Whether that changed what is asked. */
     boolean ask(@Nullable Question next) {
         if (next == null ? question == null : next.same(question)) return false;
@@ -133,22 +139,22 @@ final class AssistantAskView extends LinearLayout {
     private void fill(@NonNull Question q) {
         Context c = getContext();
         AssistantJob.Step what = q.what;
-        boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING;
-        heading.setText(what.kind == AssistantJob.Kind.SETTING ? c.getString(R.string.assistant_job_ask_setting)
+        boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING, phone = what.kind == AssistantJob.Kind.PHONE;
+        heading.setText(phone ? c.getString(R.string.assistant_phone_ask) : what.kind == AssistantJob.Kind.SETTING ? c.getString(R.string.assistant_job_ask_setting)
             : what.kind == AssistantJob.Kind.FILE ? c.getString(R.string.assistant_job_ask_file)
             : what.kind == AssistantJob.Kind.PROGRAM ? c.getString(R.string.assistant_job_ask_command)
             : what.workspace == null ? c.getString(R.string.assistant_job_ask)
             : c.getString(what.builds() ? R.string.assistant_job_ask_build
                 : what.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, what.workspace));
         // A setting is named as Settings names it, not as something typed.
-        command.setTypeface(what.kind == AssistantJob.Kind.SETTING ? Typeface.DEFAULT : Typeface.MONOSPACE);
+        command.setTypeface(what.kind == AssistantJob.Kind.SETTING || phone ? Typeface.DEFAULT : Typeface.MONOSPACE);
         words(what, command);
         if (what.kind == AssistantJob.Kind.FILE && palette != null) command.setText(changed(command.getText()));
-        note.setText(c.getString(R.string.assistant_job_sent, q.model));
+        note.setText(c.getString(phone ? R.string.assistant_phone_sent : R.string.assistant_job_sent, q.model));
         noteBeside.setText(note.getText());
         placeNote();
-        run.setText(changes ? R.string.assistant_job_change : R.string.assistant_job_run);
-        refuse.setText(changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
+        run.setText(phone ? R.string.assistant_phone_allow : changes ? R.string.assistant_job_change : R.string.assistant_job_run);
+        refuse.setText(phone ? R.string.assistant_phone_refuse : changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
         AssistantUi.setVisible(allow, !what.once);
     }
 
@@ -188,7 +194,7 @@ final class AssistantAskView extends LinearLayout {
     /** Turned on its side: no line to spare, and all three buttons fit beside each other. */
     private boolean isLow() {
         Configuration screen = getResources().getConfiguration();
-        return screen.screenHeightDp < 480 && screen.screenWidthDp >= 600;
+        return !narrow && screen.screenHeightDp < 480 && screen.screenWidthDp >= 600;
     }
 
     @Override
