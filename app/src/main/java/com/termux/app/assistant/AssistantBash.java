@@ -214,8 +214,8 @@ public final class AssistantBash implements BashTool.Starter {
 
     /**
      * What proves which chat a program is of ({@code LAUNCHERCTL_CHAT}): anybody can call itself by another's name, or by the
-     * id of its pane. Made anew each time the launcher starts, as what a chat started ends with it. Not called a key: Codex
-     * keeps variables of such names from the commands it runs.
+     * id of its pane. Made anew each time the launcher starts, as what a chat started ends with it. Not called a key: an
+     * agent may keep variables of such names from the commands it runs.
      */
     private static final Map<Long, String> PROOFS = new java.util.concurrent.ConcurrentHashMap<>();
 
