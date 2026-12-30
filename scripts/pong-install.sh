@@ -11,9 +11,7 @@
 #
 # BUILD_TYPE     staging (default) or debug. Debug skips R8, about 80 s a build: for diagnostic
 #                rounds. Both are signed with the test key under one package, so either installs
-#                over the other with the phone's data kept. Before a cut pong runs the base as
-#                staging, since only a shrunk build shows a hole in the keep rules
-#                (scripts/cut-prerelease.sh checks it).
+#                over the other with the phone's data kept.
 # DEVICE         the `ad` device name (default pong)
 # GRADLE_FLAGS   extra Gradle flags (default "-Pwayland=true -Pghostty=true")
 # NO_BUILD=1     install the APK already built, after the same checks
