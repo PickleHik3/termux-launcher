@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -11,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
+@RunWith(RobolectricTestRunner.class)
 public class AssistantChatGroupsTest {
 
     private static final TimeZone ZONE = TimeZone.getTimeZone("UTC");
@@ -61,6 +64,24 @@ public class AssistantChatGroupsTest {
         assertEquals(AssistantChatGroups.Group.WEEK, items.get(3).header);
         assertEquals(AssistantChatGroups.Group.EARLIER, items.get(5).header);
         assertEquals(4, items.get(6).chat.id);
+    }
+
+    /** A chat that waits is on the list once: over the days, and its day is not there for it alone. */
+    @Test
+    public void whatWaitsStandsOverTheDaysAndNotInThemToo() {
+        ConversationFakes.Runner runner = new ConversationFakes.Runner();
+        AssistantInbox inbox = new AssistantInbox(() -> runner, () -> NOW);
+        List<AssistantInboxRow.Shown> waiting = new ArrayList<>();
+        for (AssistantInbox.Row row : inbox.rows(java.util.Arrays.asList(new AssistantChatStore.End(3, AssistantMessage.STATE_COMPLETE, NOW, 0),
+            new AssistantChatStore.End(1, AssistantMessage.STATE_ERROR, NOW - 1, 0)))) waiting.add(new AssistantInboxRow.Shown(row, "c", null, false));
+        List<AssistantChat> chats = java.util.Arrays.asList(chat(1, at(2026, 11, 5, 8, 15)), chat(2, at(2026, 11, 5, 7, 0)), chat(3, at(2026, 11, 2, 9, 0)));
+        List<AssistantChatGroups.Item> items = AssistantChatGroups.under(waiting, AssistantChatGroups.build(chats, NOW, ZONE));
+        assertEquals(5, items.size());
+        assertEquals(AssistantChatGroups.Group.FINISHED, items.get(0).header);
+        assertEquals(3, items.get(1).waits.row.chatId);
+        assertEquals(1, items.get(2).waits.row.chatId);
+        assertEquals(AssistantChatGroups.Group.TODAY, items.get(3).header);
+        assertEquals(2, items.get(4).chat.id);
     }
 
     @Test

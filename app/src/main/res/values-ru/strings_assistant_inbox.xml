@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_group_needs">Нужны вы</string>
+    <string name="assistant_group_finished">Готово</string>
+    <string name="assistant_inbox_runs">Хочет выполнить %1$s</string>
+    <string name="assistant_inbox_changes">Хочет изменить %1$s</string>
+    <string name="assistant_inbox_builds">Хочет собрать Workspace «%1$s»</string>
+    <string name="assistant_inbox_failed">Ошибка</string>
+    <string name="assistant_inbox_stopped">Остановлено при перезапуске лаунчера</string>
+    <string name="assistant_inbox_on_home">Главный экран</string>
+    <string name="assistant_inbox_workspace">Workspace %1$d</string>
+    <string name="assistant_inbox_later">Позже</string>
+    <string name="assistant_inbox_remove">Убрать из списка</string>
+    <string name="assistant_inbox_removed">Убрано из списка</string>
+    <string name="assistant_inbox_hour">Через час</string>
+    <string name="assistant_inbox_tonight">Сегодня вечером</string>
+    <string name="assistant_inbox_tomorrow">Завтра</string>
+    <string name="assistant_inbox_delete">Удалить чат</string>
+    <string name="assistant_notice_asks">Есть вопрос к вам</string>
+    <string name="assistant_notice_channel_asks">Вопросы</string>
+    <string name="assistant_notice_channel_work">За работой</string>
+    <plurals name="assistant_notice_works">
+        <item quantity="one">Работает %d чат</item>
+        <item quantity="few">Работают %d чата</item>
+        <item quantity="many">Работают %d чатов</item>
+        <item quantity="other">Работают %d чата</item>
+    </plurals>
+    <plurals name="assistant_notice_ended">
+        <item quantity="one">Готов %d чат</item>
+        <item quantity="few">Готовы %d чата</item>
+        <item quantity="many">Готовы %d чатов</item>
+        <item quantity="other">Готовы %d чата</item>
+    </plurals>
+    <plurals name="assistant_chats_button_asks">
+        <item quantity="one">Чаты. Ждёт вашего ответа: %d</item>
+        <item quantity="few">Чаты. Ждут вашего ответа: %d</item>
+        <item quantity="many">Чаты. Ждут вашего ответа: %d</item>
+        <item quantity="other">Чаты. Ждут вашего ответа: %d</item>
+    </plurals>
+</resources>

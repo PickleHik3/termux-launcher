@@ -383,12 +383,30 @@ An extension cannot ask you a question of its own yet: it gets no answer.
 Ask something, start another chat with **New chat** and ask there too: with an [online model](#online-model) the
 Assistant works on up to four chats at the same time. Each has its own answer, terminal and **Stop**.
 
-- **The Chats list says what each is doing**: **Working**, **Waits for your answer** or **Waiting**. A dot on
-  the Chats button means a chat you are not looking at waits for your answer.
+- **The Chats list says what each is doing**: **Working**, **Waits for your answer** or **Waiting**.
 - **A question that has to wait says what for.** With four chats at work it goes out as soon as one of them
   is done.
 - **A local model answers one chat at a time.** The waiting question names the chat that is being answered,
   and **Stop that answer** ends that one so yours comes next.
+
+## See what waits for you
+<!-- asked: what does the number on the chats button mean | which agent is waiting for me | how do I know when the assistant is done | the assistant needs my answer while I use another app | turn off the assistant's notifications | snooze a question from the assistant | see claude code and codex in one list -->
+
+The Chats list starts with what waits for you, from the Assistant's chats and from coding agents such as Claude Code or
+Codex in your terminals.
+
+- **Needs you** has the questions. When the Assistant wants to run a command you read it there and tap **Run** or
+  **Don't run**. Tap a row to go to its chat or terminal.
+- **Finished** has the chats and agents that ended while you looked elsewhere.
+- **The number on the Chats button** counts what needs you, without the chat you are looking at.
+- **A row goes away** when you answer or look. Swipe it off to be rid of it sooner, or hold it for **Later**: in an
+  hour, this evening or tomorrow. The chat or terminal itself stays, and a new question brings the row back. Holding a
+  chat's row also offers **Delete chat**.
+
+**While you use another app** the Assistant uses notifications: one for each question, and a quiet one while it works
+that then says how it ended. Tap one to open the chat. They need the launcher's **App notifications** permission under
+**Settings › System › Permissions & services**. To turn one kind off, hold a notification: **Questions** and **At work**
+are separate in Android's settings. Agents in terminals send [notifications of their own](Notifications.md#notifications-from-the-shell).
 
 ## Find and delete chats
 <!-- asked: where are my old chats | how do I delete a chat | delete several chats at once | clear the assistant's history | find something I asked before -->

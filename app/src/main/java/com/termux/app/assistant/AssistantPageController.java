@@ -278,6 +278,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         stopFaceTail();
         away.end();
         AssistantStatus.shared().setOnPage(true);
+        AssistantInbox.shared().addListener(inbox);
         engine.addListener(engineListener);
         // Watched while away for a held question: taken again, so the state is told afresh and
         // a download that ended meanwhile is noted against the last state the page drew.
@@ -311,6 +312,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (!shown) return;
         shown = false;
         AssistantStatus.shared().setOnPage(false);
+        AssistantInbox.shared().removeListener(inbox);
+        AssistantInbox.shared().setOnPage(0L);
         stage.onHidden();
         AssistantShells.shared().setSharedChanged(null);
         offers.onHidden();
@@ -420,7 +423,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     private void render() {
         Conversation.Snapshot snap = conversation.snapshot();
-        if (dock != null) dock.setChatsWait(snap.asksElsewhere);
+        tellInbox();
         // How it ended is being read: drawn now, the answer would lose its last words and stand as stopped for a moment.
         if (snap.ending) return;
         AssistantRows.Context rc = new AssistantRows.Context();
@@ -984,9 +987,80 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             if (e.getValue().waits) states.put(e.getKey(), context.getString(R.string.assistant_chat_waits));
         }
         for (Map.Entry<Long, Conversation.Work> e : conversation.work().entrySet()) states.put(e.getKey(), says(e.getValue()));
-        chatsView.bind(new AssistantChatsView.Data(list.items, previews, states, list.anyChats, list.query, list.history),
-            conversation.openChatId());
+        chatsView.bind(new AssistantChatsView.Data(AssistantChatGroups.under(waiting(list, previews), list.items), previews, states,
+            list.anyChats, list.query, list.history), conversation.openChatId());
     }
+
+    // ------------------------------------------------------------------------- what waits for the user
+
+    private final AssistantInbox.Listener inbox = this::onInbox;
+
+    private void onInbox() {
+        if (shown && screen.chatsOpen()) loadChats();
+    }
+
+    /** Which chat the user looks at: under the Chats list it is none. */
+    private void tellInbox() {
+        AssistantInbox.shared().setOnPage(shown && !screen.chatsOpen() ? Math.max(0L, conversation.openChatId()) : 0L);
+    }
+
+    /** The rows over the newest chats; none in a search and over the older ones. */
+    @NonNull
+    private List<AssistantInboxRow.Shown> waiting(@NonNull Conversation.ChatList list, @NonNull Map<Long, CharSequence> previews) {
+        List<AssistantInboxRow.Shown> waiting = new ArrayList<>();
+        if (list.history || !list.query.isEmpty()) return waiting;
+        for (AssistantInbox.Row row : AssistantInbox.shared().rows(list.ends)) {
+            AssistantChat chat = list.chats.get(row.chatId);
+            // One that was deleted, or is not on the list yet: the list is read again when it is.
+            if (row.pane == null && (chat == null || conversation.isDeleted(row.chatId))) continue;
+            waiting.add(new AssistantInboxRow.Shown(row, chat == null ? "" : chat.title, previews.get(row.chatId),
+                row.chatId > 0L && row.chatId == conversation.openChatId()));
+        }
+        return waiting;
+    }
+
+    @Override
+    @NonNull
+    public AssistantInboxRow.Actions inbox() {
+        return inboxActions;
+    }
+
+    private final AssistantInboxRow.Actions inboxActions = new AssistantInboxRow.Actions() {
+        @Override public void open(@NonNull AssistantInbox.Row row) {
+            if (row.pane == null) showChat(row.chatId);
+            else if (!AssistantInbox.shared().goTo(row.pane)) loadChats();
+        }
+
+        @Override public void answer(@NonNull AssistantStatus.Asked asked, boolean run) {
+            AssistantStatus.shared().answer(asked.messageId, asked.step, run ? AssistantApprovals.Answer.RUN : AssistantApprovals.Answer.REFUSE);
+        }
+
+        @Override public void remove(@NonNull AssistantInbox.Row row) {
+            Runnable undo = AssistantInbox.shared().remove(row);
+            AppNotice.undoable(context, context.getString(R.string.assistant_inbox_removed), context.getString(R.string.home_item_removed_undo_hint),
+                undo, AppNoticeHostView.HOLD_UNDO_MS, R.drawable.ic_rl_check);
+        }
+
+        @Override public void putOff(@NonNull AssistantInbox.Row row, @NonNull AssistantInboxRow at) {
+            String title = context.getString(R.string.assistant_inbox_later);
+            // Now: while the card is open the row may come to show another chat.
+            String chat = at.title();
+            AssistantCardList times = new AssistantCardList(context, palette).title(title);
+            for (AssistantInboxLater when : AssistantInboxLater.from(System.currentTimeMillis(), TimeZone.getDefault())) {
+                times.row(when.icon, context.getString(when.name), android.text.format.DateFormat.getTimeFormat(context).format(new Date(when.atMs)), 0, () -> {
+                    popup.dismiss();
+                    AssistantInbox.shared().later(row, when.atMs);
+                });
+            }
+            // Its row in its day, which is held to select it, is not there meanwhile.
+            if (row.pane == null) times.row(R.drawable.ic_symbol_delete, context.getString(R.string.assistant_inbox_delete), null, 0, () -> {
+                popup.dismiss();
+                onDelete(java.util.Collections.singletonList(row.chatId), chat);
+            });
+            popup.show(times.view, AssistantPopupCard.Anchor.of(at), LATER_DP, title, palette, null);
+        }
+    };
+    private static final float LATER_DP = 260f;
 
     @Override
     public void onSent(@NonNull String text, @NonNull List<java.io.File> images, boolean accepted) {
@@ -1385,6 +1459,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     public void openChats() {
         if (screen.chatsOpen()) return;
         screen.setChatsOpen(true);
+        tellInbox();
         // The Chats list takes the screen: the composer lets go of focus and the keyboard, and the
         // list's own search raises it again if it is tapped.
         if (chatView.composer().field().hasFocus()) {
@@ -1413,6 +1488,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private void closeChats() {
         if (!screen.chatsOpen()) return;
         screen.setChatsOpen(false);
+        tellInbox();
         chatView.setVisibility(View.VISIBLE);
         chatView.sheet().lightFace(true, CHATS_SLIDE_MS);
         bot.setActive(page.isShown());

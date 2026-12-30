@@ -160,6 +160,12 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("CREATE TABLE IF NOT EXISTS harness_switches (name TEXT PRIMARY KEY, turned_on INTEGER NOT NULL)");
             // A phone that had chats before this was there keeps everything until its user says otherwise.
             if (first) opened.execSQL("INSERT OR IGNORE INTO harness_switches (name, turned_on) VALUES ('keep_days', " + KEEP_DAYS + ")");
+            // How a chat's last answer ended, until its user looks at the chat (ADR 0085).
+            opened.execSQL("CREATE TABLE IF NOT EXISTS ends (chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, "
+                + "state TEXT NOT NULL, ended_ms INTEGER NOT NULL, later_ms INTEGER NOT NULL DEFAULT 0)");
+            // The launcher's process went while these were written.
+            opened.execSQL("INSERT OR REPLACE INTO ends (chat_id, state, ended_ms) SELECT m.chat_id, '" + AssistantMessage.STATE_STOPPED
+                + "', c.updated_ms FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.state = '" + AssistantMessage.STATE_STREAMING + "'");
             ContentValues stopped = new ContentValues();
             stopped.put("state", AssistantMessage.STATE_STOPPED);
             opened.update("messages", stopped, "state = ?",
@@ -996,7 +1002,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         });
     }
 
-    private static final String[] OF_A_CHAT = {"messages", "agent_steps", "steers", "chat_memory", "extension_entries", "input_due"};
+    private static final String[] OF_A_CHAT = {"messages", "agent_steps", "steers", "chat_memory", "extension_entries", "input_due", "ends"};
 
     /** All of it or nothing: with no room left halfway, a chat keeps its words. */
     private void atOnce(@NonNull java.util.function.Consumer<SQLiteDatabase> work) {
@@ -1009,6 +1015,62 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         } finally {
             database.endTransaction();
         }
+    }
+
+    /** How a chat's last answer ended, which its user has not seen. */
+    static final class End {
+        final long chatId;
+        /** {@link AssistantMessage#STATE_COMPLETE}, {@code STATE_ERROR}, or {@code STATE_STOPPED} with the launcher's process. */
+        @NonNull final String state;
+        final long endedMs;
+        /** The list does not show it before then. */
+        final long laterMs;
+
+        End(long chatId, @NonNull String state, long endedMs, long laterMs) {
+            this.chatId = chatId;
+            this.state = state;
+            this.endedMs = endedMs;
+            this.laterMs = laterMs;
+        }
+
+        @NonNull
+        End later(long untilMs) {
+            return new End(chatId, state, endedMs, untilMs);
+        }
+    }
+
+    /** Takes the place of the chat's last one; a chat that is gone gets none. */
+    synchronized void addEnd(@NonNull End end) {
+        writeEnd("REPLACE", end);
+    }
+
+    /** The same, unless the chat has one again. */
+    synchronized void restoreEnd(@NonNull End end) {
+        writeEnd("IGNORE", end);
+    }
+
+    private void writeEnd(@NonNull String or, @NonNull End end) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return;
+        database.execSQL("INSERT OR " + or + " INTO ends (chat_id, state, ended_ms, later_ms) SELECT id, ?, ?, ? FROM chats WHERE id = ?",
+            new Object[] {end.state, end.endedMs, end.laterMs, end.chatId});
+    }
+
+    synchronized void removeEnd(long chatId) {
+        SQLiteDatabase database = getDb();
+        if (database != null) database.delete("ends", "chat_id = ?", new String[]{String.valueOf(chatId)});
+    }
+
+    @Override
+    @NonNull
+    public synchronized List<End> ends() {
+        List<End> out = new ArrayList<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT chat_id, state, ended_ms, later_ms FROM ends ORDER BY ended_ms DESC", null)) {
+            while (c.moveToNext()) out.add(new End(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3)));
+        }
+        return out;
     }
 
     /** First line of the text, whitespace collapsed, at most {@link #TITLE_MAX_CHARS} characters. */

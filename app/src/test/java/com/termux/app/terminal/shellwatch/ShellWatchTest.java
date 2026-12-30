@@ -216,6 +216,52 @@ public class ShellWatchTest {
         assertEquals(WindowStateMark.NONE, watch.mark(PID));
     }
 
+    @Test
+    public void anAgentWaitsWithAQuestionOrDoneUntilItIsSeen() {
+        assertEquals(null, watch.waiting(PID));
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.BLOCKED);
+        assertTrue(watch.waiting(PID).asks);
+        assertEquals(AgentStatus.AGENT_CLAUDE, watch.waiting(PID).agent);
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.WORKING);
+        assertEquals(null, watch.waiting(PID));
+        workFor(3_000L);
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.IDLE);
+        ticker.advance(ShellPhaseTracker.QUIET_MS + ShellActivityTracker.DECAY_MS + 500L);
+        assertFalse(watch.waiting(PID).asks);
+        source.onScreen = PID;
+        watch.onScreenChanged();
+        assertEquals(null, watch.waiting(PID));
+    }
+
+    @Test
+    public void whatAnAgentRangItsBellForIsToldWhenItIsRead() {
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.WORKING);
+        watch.bell(PID);
+        assertEquals("it still works, for all that is known", null, watch.waiting(PID));
+        int before = marksChanged;
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.BLOCKED);
+        assertTrue(watch.waiting(PID).asks);
+        assertTrue("the mark is the same, what it stands for is not", marksChanged > before);
+        before = marksChanged;
+        ticker.advance(ShellWatch.LOOK_DELAY_MS + 100L);
+        assertEquals("told once", before, marksChanged);
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.WORKING);
+        assertEquals(null, watch.waiting(PID));
+        assertTrue("answered in its own terminal", marksChanged > before);
+    }
+
+    @Test
+    public void anAgentWhoseShellClosedWaitsNoMore() {
+        watch.start();
+        watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.BLOCKED);
+        ticker.advance(ShellWatch.LOOK_DELAY_MS + 100L);
+        int before = marksChanged;
+        source.shells.clear();
+        ticker.advance(ShellWatch.POLL_MS + ShellWatch.LOOK_DELAY_MS + 100L);
+        assertEquals(null, watch.waiting(PID));
+        assertTrue(marksChanged > before);
+    }
+
     /** Claude Code 2.1's model picker, as it stood on the phone: a highlighted numbered row. */
     private static final String CLAUDE_MODEL_PICKER = "  Select model\n"
         + "  Your pick is the default for new sessions. For other models, use --model.\n\n"

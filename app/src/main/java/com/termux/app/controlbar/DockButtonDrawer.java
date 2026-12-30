@@ -629,7 +629,7 @@ final class DockButtonDrawer {
                         cell.centerY(), legendInk, true);
                     break;
             }
-            if (waits(button)) drawWaits(canvas, cell);
+            if (waits(button) > 0) drawWaits(canvas, cell);
             Layout up = i < mUpLegends.size() ? mUpLegends.get(i) : null;
             if (up != null) {
                 int upInk = ColorUtils.setAlphaComponent(legendInk,
@@ -657,27 +657,38 @@ final class DockButtonDrawer {
         }
     }
 
-    /** The action whose button has a dot at its glyph's corner: something there waits for the user. */
-    @Nullable private String mWaits;
-    private static final float WAITS_DP = 7f;
+    /** The action whose button has a count at its glyph's corner: so many there wait for the user. */
+    @NonNull private String mWaits = "";
+    private int mWaiting;
+    private static final float WAITS_DP = 14f, WAITS_TEXT_DP = 9.5f;
+    @NonNull private final Paint mWaitsText = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     /** Whether that changed. */
-    boolean setWaits(@Nullable String action) {
-        if (java.util.Objects.equals(action, mWaits)) return false;
+    boolean setWaits(@NonNull String action, int waiting) {
+        if (action.equals(mWaits) && waiting == mWaiting) return false;
         mWaits = action;
+        mWaiting = waiting;
         return true;
     }
 
-    /** Whether {@code button} shows that something behind it waits for the user. */
-    boolean waits(@NonNull DockButton button) {
-        return mWaits != null && button.tap().kind() == DockAct.Kind.ACTION && mWaits.equals(button.tap().value());
+    /** How many behind {@code button} wait for the user. */
+    int waits(@NonNull DockButton button) {
+        return button.tap().kind() == DockAct.Kind.ACTION && mWaits.equals(button.tap().value()) ? mWaiting : 0;
     }
 
     private void drawWaits(@NonNull Canvas canvas, @NonNull RectF cell) {
-        float glyph = dp(ToolDrawer.TOOL_ICON_DP) / 2f, dot = dp(WAITS_DP) / 2f;
+        float glyph = dp(ToolDrawer.TOOL_ICON_DP) / 2f, half = dp(WAITS_DP) / 2f;
+        int ink = mKit.litInk();
         mPlatePaint.setStyle(Paint.Style.FILL);
-        mPlatePaint.setColor(mKit.litInk());
-        canvas.drawCircle(cell.centerX() + glyph, cell.centerY() - glyph + dot, dot, mPlatePaint);
+        mPlatePaint.setColor(ink);
+        // Beside the glyph more than on it, and within its button.
+        float x = Math.min(cell.centerX() + glyph + dp(4f), cell.right - half), y = cell.centerY() - glyph + dp(2.5f);
+        canvas.drawCircle(x, y, half, mPlatePaint);
+        mWaitsText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        mWaitsText.setTextAlign(Paint.Align.CENTER);
+        mWaitsText.setTextSize(dp(WAITS_TEXT_DP));
+        mWaitsText.setColor(ColorUtils.calculateLuminance(ink) > 0.4 ? Color.BLACK : Color.WHITE);
+        canvas.drawText(mWaiting > 9 ? "9+" : String.valueOf(mWaiting), x, y - (mWaitsText.ascent() + mWaitsText.descent()) / 2f, mWaitsText);
     }
 
     /** One of the Dock's page dots and the air between two, in dp, and the share of the ink of a page not in front. */

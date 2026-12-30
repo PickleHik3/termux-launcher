@@ -2,7 +2,6 @@
 <resources>
     <!-- The Assistant page (ADR 0022). Plain copy from the wave 1 spec sheets. -->
     <string name="assistant_chats_button">Chats</string>
-    <string name="assistant_chats_button_asks">Chats. One is waiting for your answer</string>
     <string name="assistant_new_chat">New chat</string>
     <string name="assistant_chat_title_new">New chat</string>
     <string name="assistant_title">Assistant</string>
