@@ -90,6 +90,23 @@ public class AssistantInkTest {
         }
     }
 
+    /** Seen on an emulator: a light theme whose accent container is dark gave dark words a dark green card. */
+    @Test
+    public void whatAStepMakesIsReadOnItsCardWhateverTheAccentIs() {
+        for (int container : new int[] {0xFFD6E3FF, 0xFF0E423C, 0xFF000000}) {
+            AssistantUi.Palette p = light();
+            p.primaryContainer = container;
+            p.grounds(false);
+            for (int ink : new int[] {p.onSurface, p.onSurfaceVariant}) {
+                assertTrue(Integer.toHexString(container), ColorUtils.calculateContrast(ink, p.stepMake) >= 4.5);
+            }
+            assertTrue("it has the accent's colour", p.stepMake != p.stepLook);
+        }
+        AssistantUi.Palette usual = light();
+        usual.grounds(false);
+        assertEquals("a pale one is as it was", ColorUtils.blendARGB(usual.surfaceHigh, usual.primaryContainer, .7f), usual.stepMake);
+    }
+
     @Test
     public void aBubbleRoleEqualToTheSolidCardStepsApartFromIt() {
         AssistantUi.Palette p = light();
