@@ -1267,6 +1267,12 @@ public final class MaterialTerminalColorScheme {
         return (int) Math.round(Hct.fromInt(OnGlass.opaque(ground)).getTone() / GROUND_TONE_STEP);
     }
 
+    /** {@code color}, its hue kept, as light or dark as it takes to read at {@code target} on {@code ground}. */
+    @ColorInt
+    public static int readableOn(@ColorInt int color, @ColorInt int ground, double target) {
+        return contrastTone(color, ground, target, 100d, 0d, 100d, ACCENT_CHROMA_KEPT);
+    }
+
     /** WCAG relative-luminance contrast ratio. */
     public static double contrastRatio(@ColorInt int first, @ColorInt int second) {
         double a = luminance(first);

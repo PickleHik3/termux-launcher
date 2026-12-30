@@ -1,7 +1,9 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -76,5 +78,16 @@ public class ShellForegroundTest {
         } finally {
             shell.destroy();
         }
+    }
+
+    /** The names as an Android 16 emulator gave them, bash at its prompt and bash with tmux in its start-up file. */
+    @Test
+    public void aShellThatWaitsForItsProgramIsTold() {
+        assertTrue(ShellForeground.isWait("do_wait"));
+        assertTrue(ShellForeground.isWait("sigsuspend"));
+        assertTrue(ShellForeground.isWait("do_sigsuspend"));
+        assertFalse(ShellForeground.isWait("do_select"));
+        assertFalse("reads its terminal", ShellForeground.isWait("wait_woken"));
+        assertFalse("not told", ShellForeground.isWait("0"));
     }
 }

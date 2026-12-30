@@ -138,6 +138,7 @@
     <string name="assistant_away_working">Bin dabei</string>
     <string name="assistant_away_done">Antwort ansehen</string>
     <string name="assistant_code">Code</string>
+    <string name="assistant_code_to_terminal">In ein Terminal schreiben</string>
     <string name="assistant_copied">Kopiert</string>
     <string name="assistant_cutoff">Ältere Nachrichten sieht das Modell nicht mehr</string>
     <string name="assistant_jump_latest">Zum Neuesten springen</string>

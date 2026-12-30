@@ -139,6 +139,7 @@
     <string name="assistant_away_working">J’y travaille</string>
     <string name="assistant_away_done">Voir la réponse</string>
     <string name="assistant_code">Code</string>
+    <string name="assistant_code_to_terminal">L’écrire dans un terminal</string>
     <string name="assistant_copied">Copié</string>
     <string name="assistant_cutoff">Le modèle ne voit plus les messages les plus anciens</string>
     <string name="assistant_jump_latest">Aller au plus récent</string>
