@@ -641,6 +641,54 @@ public class ConversationTest {
         assertEquals(15, store.chats.size());
     }
 
+    /** Seen on an emulator: a deleted chat's two agents came up in the list, and one that worked would have gone on. */
+    @Test public void theAgentsAChatStartedGoAndComeBackWithIt() {
+        long a = chatWith("one", "two");
+        long agent = chatWith("make it", "made"), other = chatWith("x", "y");
+        store.startedBy.put(agent, a);
+        c.open(agent);
+        settle();
+        runner.answering(agent, 55);
+        c.delete(Collections.singleton(a), true);
+        settle();
+        assertTrue("it no longer works", runner.calls.contains("stop " + agent));
+        assertTrue(c.isDeleted(agent));
+        assertEquals("nor is it on the page", -1L, c.openChatId());
+        assertEquals(Collections.singletonList(other), listedNow());
+        assertTrue(c.undoDelete(a));
+        settle();
+        assertEquals(java.util.Arrays.asList(other, agent, a), listedNow());
+        assertEquals(agent, c.openChatId());
+        c.delete(Collections.singleton(a), true);
+        settle();
+        c.commitDelete();
+        settle();
+        assertEquals(Collections.singleton(other), store.chats.keySet());
+        assertEquals(java.util.Arrays.asList(a + " with files", agent + " with files"), runner.gone);
+    }
+
+    /** The user's next step may come before the store was asked for them, and a chat may start one as it is deleted. */
+    @Test public void anAgentNotYetKnownOfGoesWithItsChatToo() {
+        long a = chatWith("one", "two"), agent = chatWith("make it", "made"), late = chatWith("more", "made");
+        store.startedBy.put(agent, a);
+        c.delete(Collections.singleton(a), false);
+        assertTrue(c.undoDelete(a));
+        settle();
+        assertFalse("it came back before", c.isDeleted(agent));
+        c.delete(Collections.singleton(a), false);
+        settle();
+        store.startedBy.put(late, a);
+        c.commitDelete();
+        settle();
+        assertTrue(store.chats.isEmpty());
+        assertEquals(java.util.Arrays.asList(String.valueOf(a), String.valueOf(agent), String.valueOf(late)), runner.gone);
+    }
+
+    private List<Long> listedNow() {
+        load("", false);
+        return listed();
+    }
+
     /** What the two pages show together, as they are read one after the other. */
     private List<Long> bothPages() {
         load("", false);

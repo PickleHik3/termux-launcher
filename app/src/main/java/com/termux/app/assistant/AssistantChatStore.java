@@ -609,6 +609,14 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return parent <= 0L ? new ArrayList<>() : agents("parent = ?", parent);
     }
 
+    @NonNull
+    @Override
+    public java.util.Set<Long> withAgents(@NonNull java.util.Collection<Long> chats) {
+        java.util.Set<Long> out = new java.util.LinkedHashSet<>(chats);
+        for (long chat : chats) for (StartedAgent each : agentsStartedBy(chat)) out.add(each.chatId);
+        return out;
+    }
+
     /** Those of them whose last answer broke off, and how. */
     @NonNull
     synchronized java.util.Map<Long, Conversation.Work> brokenOff(long parent) {

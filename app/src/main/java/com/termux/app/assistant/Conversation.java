@@ -62,6 +62,11 @@ final class Conversation {
 
         void deleteChat(long chatId);
 
+        /** {@code chats}, and the chats of the coding agents they gave work to: these are part of them. */
+        @NonNull default Set<Long> withAgents(@NonNull Collection<Long> chats) {
+            return new LinkedHashSet<>(chats);
+        }
+
         /** How chats ended that their user has not looked at since, the newest first. */
         @NonNull default List<AssistantChatStore.End> ends() {
             return Collections.emptyList();
@@ -953,9 +958,22 @@ final class Conversation {
     void delete(@NonNull Collection<Long> ids, boolean files) {
         commitDelete();
         deletedFiles = files;
-        deleted = new LinkedHashSet<>(ids);
+        deletedOpen = -1L;
+        takeOut(new LinkedHashSet<>(ids));
+        final Set<Long> these = deleted;
+        io.execute(() -> {
+            Set<Long> all = store.withAgents(these);
+            if (all.size() > these.size()) main.execute(() -> {
+                // Unless they are back, or gone for good.
+                if (deleted == these) takeOut(all);
+            });
+        });
+    }
+
+    private void takeOut(Set<Long> chats) {
+        deleted = chats;
         boolean open = deleted.contains(chatId);
-        deletedOpen = open ? chatId : -1L;
+        if (open) deletedOpen = chatId;
         // Their answers go with them: nothing keeps writing into a chat that is gone, nor starts to in one
         // whose question waits for the place this frees.
         runner.setAside(deleted, true);
@@ -995,8 +1013,11 @@ final class Conversation {
         if (gone.isEmpty()) return;
         deleted = Collections.emptySet();
         io.execute(() -> {
+            // With those that were started, or not yet known of, as the chats were taken out.
+            Set<Long> all = store.withAgents(gone), late = new LinkedHashSet<>(all);
+            late.removeAll(gone);
             try {
-                for (long id : gone) {
+                for (long id : all) {
                     AssistantCards.shared().forget(store.messages(id));
                     store.deleteChat(id);
                 }
@@ -1005,6 +1026,12 @@ final class Conversation {
                 android.util.Log.w("Conversation", "Could not delete: " + e.getMessage());
             }
             runner.setAside(gone, false);
+            if (!late.isEmpty()) main.execute(() -> {
+                for (long id : late) {
+                    if (runner.isGenerating(id)) runner.stop(id);
+                    runner.chatDeleted(id, files);
+                }
+            });
         });
         for (long id : gone) runner.chatDeleted(id, files);
         loadRecent();

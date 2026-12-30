@@ -37,6 +37,8 @@ final class ConversationFakes {
         boolean refuseCreate;
         /** How often a chat's messages were read. */
         int reads;
+        /** The chat of an agent, and the one that started it. */
+        final Map<Long, Long> startedBy = new LinkedHashMap<>();
 
         long add(String title) {
             long id = nextId++;
@@ -80,6 +82,13 @@ final class ConversationFakes {
         @Override public void deleteChat(long chatId) {
             chats.remove(chatId);
             messages.remove(chatId);
+            startedBy.remove(chatId);
+        }
+
+        @NonNull @Override public java.util.Set<Long> withAgents(@NonNull java.util.Collection<Long> of) {
+            java.util.Set<Long> all = new java.util.LinkedHashSet<>(of);
+            for (Map.Entry<Long, Long> each : startedBy.entrySet()) if (of.contains(each.getValue())) all.add(each.getKey());
+            return all;
         }
     }
 

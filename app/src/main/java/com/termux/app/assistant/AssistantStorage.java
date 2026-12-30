@@ -175,10 +175,10 @@ public final class AssistantStorage {
         kept.items.put(kind, items);
     }
 
-    /** What was made in {@code chats}, null for all there ever were; counted for {@code mostMs} at most. */
+    /** What was made in {@code chats} and by the agents they started, null for all there ever were; counted for {@code mostMs} at most. */
     @NonNull
     public Tally files(@Nullable Collection<Long> chats, long mostMs) {
-        return count(Kind.FILES, chats == null ? folders(Kind.FILES) : chats, mostMs);
+        return count(Kind.FILES, chats == null ? folders(Kind.FILES) : store.withAgents(chats), mostMs);
     }
 
     @NonNull
