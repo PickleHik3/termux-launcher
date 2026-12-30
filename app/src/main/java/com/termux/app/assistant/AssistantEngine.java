@@ -1637,9 +1637,12 @@ public final class AssistantEngine implements Conversation.Runner {
         } catch (RuntimeException | OutOfMemoryError e) {
             Log.e(LOG_TAG, "The waiting answer could not be stopped: " + e);
         } finally {
-            synchronized (lock) {
-                halted.remove(chatId);
-            }
+            // After whatever is at it there: that may have read the answer while it still waited.
+            controlExecutor.execute(() -> {
+                synchronized (lock) {
+                    halted.remove(chatId);
+                }
+            });
         }
         notifyChats();
     }

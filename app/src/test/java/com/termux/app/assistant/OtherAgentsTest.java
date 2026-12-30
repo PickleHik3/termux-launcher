@@ -325,11 +325,13 @@ public class OtherAgentsTest {
     /** Two work at once: the third would get the place of the first that is stopped. */
     @Test
     public void stopReachesTheAgentsThatWaitForAPlace() throws Exception {
-        for (String each : new String[] {"one", "two", "three"}) calls("agent_start", "agent", "claude", "name", each, "task", "hold " + each);
-        says("Started.");
+        // Each takes its place on a thread of its own: the third is started once the first two have theirs.
+        for (String each : new String[] {"one", "two"}) calls("agent_start", "agent", "claude", "name", each, "task", "hold " + each);
         assertTrue(engine.send(chat, "Go"));
         puppet.awaitHeld("one");
         puppet.awaitHeld("two");
+        calls("agent_start", "agent", "claude", "name", "three", "task", "hold three");
+        says("Started.");
         until("the third waits", () -> sent.size() == 4 && agents.stands(its3()).state == OtherAgents.State.WAITING);
         assertEquals(java.util.Collections.singletonMap(its("three").chatId, Conversation.Work.WAITS), engine.offWork(chat));
         engine.stop(chat);
@@ -341,9 +343,10 @@ public class OtherAgentsTest {
         long three = its("three").chatId;
         assertEquals(AssistantMessage.STATE_STOPPED, last(three).state);
         // One alone, that waits.
-        StartedAgent a = begin("a", "hold a"), b = begin("b", "hold b"), c = begin("c", "hold c");
+        StartedAgent a = begin("a", "hold a"), b = begin("b", "hold b");
         puppet.awaitHeld("a");
         puppet.awaitHeld("b");
+        StartedAgent c = begin("c", "hold c");
         until("the third waits", () -> agents.stands(c).state == OtherAgents.State.WAITING);
         agents.stop(c);
         assertEquals(OtherAgents.State.STOPPED, agents.stands(c).state);

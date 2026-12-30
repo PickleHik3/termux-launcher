@@ -56,8 +56,11 @@ user; two at once on phones with up to 6 GB, four above; behind a switch on the 
 The launcher starts the program the user installed, as they would. It never reads, asks for or passes on a sign-in: the
 agent does that itself, in a terminal. Anthropic's page on this (read 2026-12-30) allows an unmodified Claude Code in which
 each user signs in through Anthropic's own way, and rules out offering that sign-in or sending requests with it. It also
-says that a product that runs Claude Code needs its commercial terms, which is the developer's to settle. OpenAI's pages do
-not say whether another app may drive Codex with a ChatGPT sign-in. Names stand in plain text, without logos.
+says that a product that runs Claude Code needs its commercial terms, which is the developer's to settle. OpenAI's page
+on the app server (read the same day) describes it for use inside other products. It says that signing in through it was
+never permitted for commercial or hosted services, that a local or open-source app that does so may go on, and that
+"Sign in with ChatGPT" is recommended instead. The launcher does none of this: the user has signed in with Codex itself.
+Whether that covers a ChatGPT plan used from here is not said there. Names stand in plain text, without logos.
 
 ## Limits
 
