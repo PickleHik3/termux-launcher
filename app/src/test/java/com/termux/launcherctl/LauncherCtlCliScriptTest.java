@@ -487,6 +487,8 @@ public class LauncherCtlCliScriptTest {
         assertEquals("web is busy\n", busy.err);
         server.answer(200, "text/plain; charset=utf-8", "125 You have no terminal called web\n");
         assertEquals(1, run(null, "read", "web").code);
+        server.answer(403, "application/json", "{\"message\":\"It is \\\"off\\\"\",\"code\":\"x\"}");
+        assertEquals("launcherctl: It is \"off\"\n", run(null, "run", "web", "--", "ls").err);
         server.answer(403, "application/json", "{\"ok\":false,\"error\":\"disabled\"}");
         Run off = run(null, "run", "web", "--", "ls");
         assertEquals(125, off.code);
@@ -526,6 +528,33 @@ public class LauncherCtlCliScriptTest {
         server.answer(200, "application/json", "{\"ok\":true}");
         assertEquals(0, run(null, "settings", "set", "theme.mode", "dark").code);
         assertEquals("{\"op\":\"set\",\"id\":\"theme.mode\",\"value\":\"dark\"}", server.requests.poll().body);
+    }
+
+    @Test
+    public void aChatsCommandSaysFirstWhatItIsAboutToDo() throws Exception {
+        server.answer(200, "text/plain; charset=utf-8", "0 fine\n");
+        run("p7", "run", "tests", "--", "rm -rf x");
+        assertTrue("a program in a pane is not asked", server.asked.isEmpty());
+
+        caller = "assistant-4";
+        server.answer(200, "text/plain; charset=utf-8", "0 fine\n");
+        assertEquals(0, run(null, "run", "tests", "--", "rm -rf 'a b'\nls").code);
+        Request asked = server.asked.poll();
+        assertEquals("POST /v1/ask?caller=assistant-4&cwd=" + work.getCanonicalPath(), decoded(asked.line));
+        assertEquals("run\0tests\0--\0rm -rf 'a b'\nls\0", asked.body);
+        server.requests.clear();
+
+        server.answer(200, "text/plain; charset=utf-8", "In front: Home 1\n0 \n");
+        assertEquals(0, run(null, "status").code);
+        assertTrue("what only looks needs no asking", server.asked.isEmpty());
+        server.requests.clear();
+
+        server.mayGo = new String[] {"403", "application/json", "{\"ok\":false,\"error\":\"not_allowed\",\"message\":\"The person said no\"}"};
+        Run no = run(null, "run", "tests", "--", "rm -rf x");
+        assertEquals(125, no.code);
+        assertEquals("launcherctl: The person said no\n", no.err);
+        assertEquals(1, run(null, "notify", "hi").code);
+        assertTrue("and nothing was done", server.requests.isEmpty());
     }
 
     @Test
@@ -703,6 +732,9 @@ public class LauncherCtlCliScriptTest {
      */
     private static final class FakeServer {
         final ConcurrentLinkedQueue<Request> requests = new ConcurrentLinkedQueue<>();
+        /** What a chat's launcherctl said it was about to do, and the answer to that. */
+        final ConcurrentLinkedQueue<Request> asked = new ConcurrentLinkedQueue<>();
+        volatile String[] mayGo = {"200", "application/json", "{\"ok\":true}"};
         private final ConcurrentLinkedQueue<String[]> answers = new ConcurrentLinkedQueue<>();
         private final ServerSocket socket;
         private final Thread thread;
@@ -744,8 +776,10 @@ public class LauncherCtlCliScriptTest {
                         read += n;
                     }
                     String[] parts = requestLine.split(" ");
-                    requests.add(new Request(parts[0] + " " + parts[1], new String(body, StandardCharsets.UTF_8)));
-                    String[] answer = answers.poll();
+                    Request request = new Request(parts[0] + " " + parts[1], new String(body, StandardCharsets.UTF_8));
+                    boolean ask = parts[1].startsWith("/v1/ask");
+                    (ask ? asked : requests).add(request);
+                    String[] answer = ask ? mayGo : answers.poll();
                     if (answer == null) answer = new String[]{"500", "application/json", "{\"ok\":false}"};
                     byte[] payload = answer[2].getBytes(StandardCharsets.UTF_8);
                     OutputStream out = client.getOutputStream();

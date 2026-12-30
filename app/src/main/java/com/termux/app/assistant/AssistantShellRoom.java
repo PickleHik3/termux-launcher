@@ -61,8 +61,8 @@ public final class AssistantShellRoom implements AssistantShells.Host {
     }
 
     @Override @Nullable
-    public TerminalSession createShell(boolean own, @Nullable String cwd, @Nullable String name) {
-        List<String> bash = own ? AssistantBash.terminal(true) : null;
+    public TerminalSession createShell(boolean own, @Nullable String cwd, @Nullable String name, @Nullable String caller) {
+        List<String> bash = own ? AssistantBash.terminal(true, caller) : null;
         TerminalSession shell = bash == null ? service.createShell(cwd)
             : host.createTerminal(bash.get(0), bash.subList(1, bash.size()).toArray(new String[0]), cwd, name);
         if (shell != null && !host.sizeLikeATerminal(shell)) {
@@ -76,7 +76,7 @@ public final class AssistantShellRoom implements AssistantShells.Host {
         TilingDesktop desktop = host.desktop();
         if (desktop == null) return null;
         // What the user's own programs run is no slower than what they type.
-        PaneRequest request = PaneRequest.window(own ? AssistantBash.terminal(false) : java.util.Collections.emptyList());
+        PaneRequest request = PaneRequest.window(own ? AssistantBash.terminal(false, null) : java.util.Collections.emptyList());
         request.cwd = cwd;
         request.title = name;
         request.focus = false;

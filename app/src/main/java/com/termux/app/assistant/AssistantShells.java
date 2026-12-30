@@ -42,8 +42,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
          * A new shell with a size, so that it runs with nobody looking; null when none can start.
          * {@code own}: that bash, set up as it starts; else the shell the user has, as their terminals start it.
          * It starts in {@code cwd}, null for where terminals start, and is called {@code name}, null for no name.
+         * {@code caller}: the chat it is, as launcherctl is told; null for none.
          */
-        @Nullable TerminalSession createShell(boolean own, @Nullable String cwd, @Nullable String name);
+        @Nullable TerminalSession createShell(boolean own, @Nullable String cwd, @Nullable String name, @Nullable String caller);
         /**
          * The same as a window of its own, right of the one with the pane {@code handle} and in its Workspace, or of
          * what is in front when no pane has that shell. The user is not taken to it.
@@ -1015,7 +1016,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         Host host = hostRef.get();
         if (host == null || !host.shellsReady()) return null;
         boolean own = host.hasOwnBash();
-        TerminalSession session = host.createShell(own, null, null);
+        TerminalSession session = host.createShell(own, null, null, AssistantBash.caller(chatId));
         if (session == null) {
             full.add(chatId);
             return null;
@@ -1113,7 +1114,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         Host host = hostRef.get();
         if (host == null || !host.shellsReady()) return null;
         boolean own = host.hasOwnBash();
-        TerminalSession session = owner > 0 ? host.createShell(own, cwd, name) : host.createBeside(handle, own, cwd, name);
+        TerminalSession session = owner > 0 ? host.createShell(own, cwd, name, AssistantBash.caller(owner)) : host.createBeside(handle, own, cwd, name);
         if (session == null) {
             full.add(owner);
             return null;
@@ -1146,13 +1147,25 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         return owner == null ? 0L : owner;
     }
 
+    /** Whether the shell {@code handle} is a chat's that the user took to a Workspace: what is typed there may be theirs. */
+    boolean isPlaced(@NonNull String handle) {
+        return Boolean.TRUE.equals(onMain(() -> {
+            List<Shell> all = new ArrayList<>(shells.values());
+            for (List<Shell> each : panes.values()) all.addAll(each);
+            for (Shell each : all) if (each != null && handle.equals(each.session.mHandle)) return each.moved;
+            return false;
+        }));
+    }
+
     /** Every terminal {@code owner} works in, its own first. */
     @NonNull
     List<Seen> seen(long owner) {
         List<Seen> all = onMain(() -> {
             sharedShells(owner);
             List<Seen> found = new ArrayList<>();
-            if (running(owner) != null) found.add(seenNow(running(owner)));
+            Shell own = running(owner);
+            // One stands ready before anything ran in it.
+            if (own != null && (own.command != null || lookNow(own).busy())) found.add(seenNow(own));
             for (Shell each : panes.getOrDefault(owner, java.util.Collections.emptyList())) if (each != null) found.add(seenNow(each));
             return found;
         });
@@ -1398,7 +1411,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         if (host == null || !host.shellsReady()) return null;
         List<Shell> made = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            TerminalSession session = host.createShell(false, null, null);
+            TerminalSession session = host.createShell(false, null, null, null);
             if (session == null) {
                 full.add(chatId);
                 for (Shell each : made) host.killShell(each.session);

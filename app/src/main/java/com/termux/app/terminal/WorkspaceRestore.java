@@ -183,6 +183,12 @@ public final class WorkspaceRestore {
         return "'" + argument.replace("'", "'\\''") + "'";
     }
 
+    /** {@code word} for a POSIX shell, quoted only where it has to be, for a line somebody reads. */
+    @NonNull
+    public static String quoted(@NonNull String word) {
+        return word.matches("[A-Za-z0-9_@%+=:,./-]+") ? word : shellQuote(word, false);
+    }
+
     /** Rebuild a shell command line from captured argv, quoting every word. */
     @NonNull
     public static String commandLine(@NonNull List<String> command, boolean fishStyle) {

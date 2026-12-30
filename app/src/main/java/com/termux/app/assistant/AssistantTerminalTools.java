@@ -33,7 +33,7 @@ final class AssistantTerminalTools {
 
     /** How long a call waits for a command; one still running then is reported as running. */
     static final long COMMAND_WAIT_MS = 60_000L;
-    /** The same in a pane of a Workspace: what is started there is there to stay. */
+    /** The same in a pane of a Workspace, and for a look at a terminal with a name: what is started there is there to stay. */
     private static final long PANE_WAIT_MS = 5_000L;
     /** The same for a look at a program that still runs, so a long one takes few of the answer's steps. */
     private static final long READ_WAIT_MS = 30_000L;
@@ -327,7 +327,8 @@ final class AssistantTerminalTools {
 
             @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
                 int lines = Math.max(1, Math.min(READ_LINES_MOST, args.optInt("lines", READ_LINES)));
-                return told(terminal.read(context.chatId, pane(args, context), lines, READ_WAIT_MS, context.cancelled), context);
+                return told(terminal.read(context.chatId, pane(args, context), lines,
+                    called(args).isEmpty() ? READ_WAIT_MS : PANE_WAIT_MS, context.cancelled), context);
             }
         });
         registry.add(new Tool(terminal) {

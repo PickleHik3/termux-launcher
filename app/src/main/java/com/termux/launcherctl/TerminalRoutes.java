@@ -1,8 +1,11 @@
 package com.termux.launcherctl;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.LauncherctlCheck;
 import com.termux.app.assistant.NamedTerminals;
 import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.app.terminal.WorkspaceRestore;
@@ -12,6 +15,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +33,8 @@ import java.util.function.BooleanSupplier;
 final class TerminalRoutes {
 
     private static final String ROOT = "/v1/terminals";
+    /** Where launcherctl says what it is about to do for a chat of the Assistant's ({@link LauncherctlCheck}). */
+    static final String ASK = "/v1/ask";
     /** How many may be answered at once, those that wait among them. */
     static final int MAX_CONCURRENT = 12;
 
@@ -74,6 +80,17 @@ final class TerminalRoutes {
         return new Reply(answer.fields, text ? answer.lines() : null);
     }
 
+    /** {@code POST /v1/ask}: the words launcherctl was given, each with a NUL behind it. Answers once it may go on, or may not. */
+    @NonNull
+    static JSONObject ask(@NonNull Context context, @NonNull Map<String, String> query, @Nullable String body,
+                          @NonNull BooleanSupplier gone) throws JSONException {
+        List<String> words = new ArrayList<>(Arrays.asList((body == null ? "" : body).split("\0", -1)));
+        words.remove(words.size() - 1);
+        String caller = query.get("caller");
+        String refusal = LauncherctlCheck.refusal(context, caller == null ? "" : caller, words, query.get("cwd"), gone);
+        return refusal == null ? new JSONObject().put("ok", true) : PaneRoutes.error(403, "not_allowed", refusal);
+    }
+
     @Nullable
     private static NamedTerminals.Answer verb(@NonNull String verb, @NonNull String caller, @NonNull String name, @NonNull JSONObject asked,
                                               @NonNull BooleanSupplier gone) throws JSONException {
@@ -109,7 +126,7 @@ final class TerminalRoutes {
         StringBuilder line = new StringBuilder();
         // Quoted only where it has to be: the line stands in the terminal, and in what status tells.
         for (String word : argv) {
-            line.append(line.length() == 0 ? "" : " ").append(word.matches("[A-Za-z0-9_@%+=:,./-]+") ? word : WorkspaceRestore.shellQuote(word, false));
+            line.append(line.length() == 0 ? "" : " ").append(WorkspaceRestore.quoted(word));
         }
         return line.toString();
     }

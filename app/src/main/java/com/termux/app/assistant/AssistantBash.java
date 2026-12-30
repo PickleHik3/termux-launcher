@@ -73,13 +73,15 @@ public final class AssistantBash implements BashTool.Starter {
     /**
      * What starts the bash of a chat's own terminal, the program first. Its set-up is a file it is
      * given, so nothing is typed at it, and no file of the user's can answer or print into it.
-     * {@code lowest}: it and what it runs give way to everything else.
+     * {@code lowest}: it and what it runs give way to everything else. {@code caller}: who a chat's launcherctl
+     * there says it is; null for no chat.
      */
     @NonNull
-    static List<String> terminal(boolean lowest) {
+    static List<String> terminal(boolean lowest, @Nullable String caller) {
         List<String> argv = lowest ? lowest() : new ArrayList<>();
         argv.add(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/env");
         for (Map.Entry<String, String> each : likeLogin().entrySet()) argv.add(each.getKey() + "=" + each.getValue());
+        if (caller != null) argv.add("LAUNCHERCTL_CALLER=" + caller);
         java.util.Collections.addAll(argv, shell(), "--noprofile", "--rcfile", SET_UP, "-i");
         return argv;
     }

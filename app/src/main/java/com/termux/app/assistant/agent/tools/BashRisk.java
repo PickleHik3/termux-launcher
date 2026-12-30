@@ -90,10 +90,9 @@ public final class BashRisk {
     }
 
     /** The same without a look at the phone. */
-    @VisibleForTesting
     @NonNull
-    static Risk of(@NonNull String command, boolean inChatFolder) {
-        return of(command, Ground.start(Ground.BLIND, inChatFolder, null));
+    public static Risk of(@NonNull String command, boolean inChatFolder) {
+        return guess(command, Ground.start(Ground.BLIND, inChatFolder, null));
     }
 
     /** The lines of the scripts {@code command} runs that make it ask, which the command alone does not show. */

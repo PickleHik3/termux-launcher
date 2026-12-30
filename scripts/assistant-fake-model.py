@@ -10,7 +10,7 @@ requests.jsonl as a .wav, and the answer says how long it was and which model wa
 import email, email.policy, json, os, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-def call(name, **args):
+def call(name, /, **args):
     return {"call": (name, args)}
 
 def plan(done):
@@ -43,6 +43,24 @@ SCRIPTS = {
         call("tool_search", query="interactive terminal"),
         call("terminal_run", command="launcherctl window open --print-id --title second; launcherctl workspace list"),
         "Both stand in one Workspace.",
+    ],
+    # Terminals by name (ADR 0086): output and exit code of each, the folder kept, a server that goes on, all out of sight.
+    "named": [
+        call("bash", command="launcherctl run tests -- 'mkdir -p d && cd d && echo in d'; echo \"code $?\"; "
+             "launcherctl run tests -- pwd; launcherctl run tests -- sh -c 'echo no; exit 3'; echo \"code $?\""),
+        call("bash", command="launcherctl start web -- 'sleep 3; echo ready on 3000; sleep 600'; launcherctl wait web --for 'ready on'; "
+             "launcherctl run web -- ls; echo \"code $?\"; launcherctl status"),
+        call("tool_search", query="interactive terminal"),
+        call("terminal_read", name="web"),
+        call("terminal_run", command="echo from the tool", name="tests"),
+        call("bash", command="launcherctl send web --key ctrl+c; launcherctl wait web; echo \"code $?\"; launcherctl stop web; launcherctl status"),
+        "The server ran beside the tests.",
+    ],
+    # What the command does not show: awk's program stands in a file, and deletes. Asked about when it arrives.
+    "hidden": [
+        call("bash", command="mkdir -p ~/gone; echo 'BEGIN { system(\"launcherctl run tests -- \\\"rm -rf ~/gone\\\"; echo code $?\") }' > go.awk"),
+        call("bash", command="awk -f go.awk; ls -d ~/gone"),
+        "Done.",
     ],
     "slow": [
         call("bash", command="for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo tick $i; sleep 1; done"),

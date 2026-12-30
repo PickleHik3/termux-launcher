@@ -32,6 +32,8 @@ public final class ToolContext {
     @NonNull public final BooleanSupplier cancelled;
     /** What a running tool prints, as it comes; shown, never sent to the model. */
     @NonNull public final Consumer<String> progress;
+    /** Whether something the running tool started waits for the user's word: that is no time of its own. */
+    @NonNull public volatile BooleanSupplier asks = () -> false;
     /** Names of the deferred tools this chat has brought in. The caller keeps it for the chat. */
     @NonNull public final Set<String> activated;
 
@@ -65,6 +67,7 @@ public final class ToolContext {
         this.cancelled = from.cancelled;
         this.progress = from.progress;
         this.activated = from.activated;
+        this.asks = from.asks;
         this.imageDir = imageDir;
     }
 

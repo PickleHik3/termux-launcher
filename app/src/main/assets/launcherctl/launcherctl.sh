@@ -871,20 +871,23 @@ named() {
   text caller "${TERMUX_LAUNCHER_PANE:-${LAUNCHERCTL_CALLER:-}}"
   text format text
   answer=$(post "/v1/terminals/$(urlenc "$NAME")/$1") || {
-    # Nothing at all: api has said why.
-    [ -z "$answer" ] || printf '%s\n' "$answer" >&2
-    refused
+    refused "$answer"
   }
   last="${answer##*"$nl"}"
   [ "$last" = "$answer" ] || printf '%s\n' "${answer%"$nl"*}"
   code="${last%% *}"
   case "$code" in ''|*[!0-9]*) echo "launcherctl: the launcher's answer makes no sense: $last" >&2; exit 125 ;; esac
   [ -z "${last#* }" ] || printf '%s\n' "${last#* }" >&2
-  [ "$code" -ne 125 ] || refused
+  [ "$code" -ne 125 ] || refused ''
   exit "$code"
 }
-# Of those that exit with a command's code 125 is launcherctl's own; of the others, 1.
-refused() { case "$GROUP" in run|start|wait) exit 125 ;; *) exit 1 ;; esac; }
+# refused ANSWER: says why, in the words of an answer that is a refusal, and exits. Empty: it is said.
+# Of the commands that exit with a program's own code 125 is launcherctl's; of the others, 1.
+refused() {
+  why=$(printf '%s' "$1" | sed -n 's/^.*"message":"\(\([^"\\]\|\\.\)*\)".*$/\1/p' | sed 's/\\\(.\)/\1/g')
+  [ -z "$1" ] || printf 'launcherctl: %s\n' "${why:-$1}" >&2
+  case "$GROUP" in run|start|wait) exit 125 ;; *) exit 1 ;; esac
+}
 # timeout_of TIME: 90, 90s or 5m, as the request's timeout_ms; curl then has to outlast it.
 timeout_of() {
   n="${1%[sm]}"
@@ -1456,6 +1459,21 @@ dns() {
   esac
 }
 
+# ---- what a chat of the Assistant's asks for ----
+
+# may_go WORDS...: says what this is about to do, for a chat. What its command line did not show, a
+# script's or a variable's words, the launcher asks the person about there, and this waits for them.
+# What only looks needs no asking.
+may_go() {
+  [ -n "${LAUNCHERCTL_CALLER:-}" ] || return 0
+  case "$1" in status|read|wait|stop|apps|linux-apps|battery) return 0 ;; esac
+  API_MAX_TIME=3600
+  said=$(printf '%s\000' "$@" \
+    | api POST "/v1/ask?caller=$(urlenc "${TERMUX_LAUNCHER_PANE:-$LAUNCHERCTL_CALLER}")&cwd=$(urlenc "${PWD:-}")" -) \
+    || refused "$said"
+  API_MAX_TIME=15
+}
+
 # ---- which command ----
 
 GROUP="${1:-help}"
@@ -1473,6 +1491,7 @@ esac
 case "${1:-}" in
   -h|--help) if group_help "$GROUP"; then exit 0; fi ;;
 esac
+may_go "$GROUP" "$@"
 # Those with commands of their own: the first word is one, and without it they explain themselves.
 case "$GROUP" in
   workspace|window|pane|agent|clipboard|keyboard|wallpaper|root|action|config|settings|look|layout|motion-log|x11|media)

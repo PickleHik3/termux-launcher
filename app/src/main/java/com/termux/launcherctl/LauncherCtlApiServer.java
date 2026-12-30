@@ -484,6 +484,11 @@ public class LauncherCtlApiServer {
                     () -> launcherResponse(PaneRoutes.wait(context, request.path, request.body)));
                 return;
             }
+            if (("POST " + TerminalRoutes.ASK).equals(route)) {
+                handedOff = handOff(terminalExecutor, TerminalRoutes.MAX_CONCURRENT, "too_many_waits", socket, output, origin,
+                    () -> launcherResponse(TerminalRoutes.ask(context, queryParameters(request.query), request.body, new HungUp(socket))));
+                return;
+            }
             if (TerminalRoutes.handles(request.path)) {
                 handedOff = handOff(terminalExecutor, TerminalRoutes.MAX_CONCURRENT, "too_many_waits", socket, output, origin,
                     () -> terminalResponse(context, request, new HungUp(socket)));
@@ -1901,6 +1906,7 @@ public class LauncherCtlApiServer {
         rateLimiters.put("GET:/v1/workspaces", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("POST:/v1/workspaces/*/focus", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/workspaces/*/name", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:" + TerminalRoutes.ASK, new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("GET:/v1/terminals", new SimpleRateLimiter(240, 60_000));
         for (String verb : new String[] {"run", "start", "read", "send", "wait", "stop", "show"}) {
             rateLimiters.put("POST:/v1/terminals/*/" + verb, new SimpleRateLimiter(240, 60_000));

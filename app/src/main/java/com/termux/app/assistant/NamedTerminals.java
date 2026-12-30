@@ -212,7 +212,10 @@ public final class NamedTerminals {
         if (result.problem != null && !result.closed) return problem(name, result);
         AssistantShells.Seen now = shells.seen(owner, pane);
         if (now == null) return answer(name, "closed", 0, "", name + " closed");
-        return answer(name, state(now), 0, cut(result.output, name), how(now));
+        String shows = result.output.trim();
+        // Back at its prompt, which is no output.
+        if (!now.running) shows = shows.substring(0, Math.max(0, shows.lastIndexOf('\n')));
+        return answer(name, state(now), 0, cut(shows, name), how(now));
     }
 
     /** What {@link #send} has a name for. */
@@ -305,7 +308,7 @@ public final class NamedTerminals {
     private static Answer ended(@NonNull String name, @NonNull AssistantShells.Seen seen, @NonNull String text, @NonNull String lead,
                                 @NonNull String in) throws JSONException {
         if (seen.command == null) return answer(name, "idle", 0, text, "nothing has run in " + name + " yet");
-        String how = seen.exit == null ? "ended after " + time(seen.ranMs) + "; its shell gives no exit code" : "exit " + seen.exit + " after " + time(seen.ranMs);
+        String how = seen.exit == null ? "ended after " + time(seen.ranMs) + "; its shell gives no exit code" : "exit " + seen.exit + (seen.ranMs < 1_000L ? "" : " after " + time(seen.ranMs));
         Answer answer = answer(name, "ended", seen.exit == null ? 0 : seen.exit, text, lead + how + in);
         answer.fields.put("exit", seen.exit == null ? JSONObject.NULL : seen.exit).put("seconds", seen.ranMs / 1000d);
         return answer;

@@ -184,12 +184,13 @@ public class AssistantShellsTest {
         @Nullable @Override public TerminalSession createBeside(@Nullable String handle, boolean own, @Nullable String cwd,
                                                                 @NonNull String name) {
             beside.add(handle + " " + cwd + " " + name);
-            return createShell(own, cwd, name);
+            return createShell(own, cwd, name, null);
         }
 
         @Override public void closeShell(@NonNull TerminalSession shell) { ((Bash) shell).killed = true; }
 
-        @Nullable @Override public TerminalSession createShell(boolean own, @Nullable String cwd, @Nullable String name) {
+        @Nullable @Override public TerminalSession createShell(boolean own, @Nullable String cwd, @Nullable String name,
+                                                               @Nullable String caller) {
             asked.add(own);
             if (room == 0) {
                 refused++;
@@ -265,8 +266,8 @@ public class AssistantShellsTest {
         NamedTerminals.Answer failed = named("assistant-1", "tests", "fail 2", false);
         assertEquals("ran fail 2", failed.text.trim());
         assertEquals(2, failed.exit);
-        assertTrue(failed.note, failed.note.startsWith("exit 2 after "));
-        assertTrue(failed.lines(), failed.lines().matches("(?s)ran fail 2\\s*\n2 exit 2 after .*\n"));
+        assertEquals("exit 2", failed.note);
+        assertTrue(failed.lines(), failed.lines().matches("(?s)ran fail 2\\s*\n2 exit 2\n"));
         assertEquals(0, named("assistant-1", "tests", "ls", false).exit);
         assertEquals("one terminal for one name", 1, started.size());
         assertEquals("ran ls", named.read("assistant-1", "tests", 0).text.trim());
@@ -385,7 +386,7 @@ public class AssistantShellsTest {
     @Test
     public void theSetUpIsAFileTheAppBrings() throws Exception {
         String home = com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH;
-        List<String> own = AssistantBash.terminal(true);
+        List<String> own = AssistantBash.terminal(true, null);
         for (String file : new String[] {AssistantShells.FIRST_LINE.trim().substring(2).replace("~", home), own.get(own.indexOf("--rcfile") + 1)}) {
             assertEquals(home + "/.termux/shell-integration", new java.io.File(file).getParent());
             assertTrue(file, java.util.Arrays.asList(androidx.test.core.app.ApplicationProvider.getApplicationContext()
