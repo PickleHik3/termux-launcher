@@ -43,6 +43,21 @@ public class AssistantAgentTurnTest {
         assertEquals(AssistantJob.State.DONE, turn.job().steps.get(0).state);
     }
 
+    /** A program says what it does and then does it, for a minute maybe. */
+    @Test
+    public void theLastThingPrintedIsShownThoughNothingFollows() throws Exception {
+        File dir = new File(System.getProperty("java.io.tmpdir"));
+        ToolContext context = new ToolContext(1, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
+        AssistantAgentTurn turn = new AssistantAgentTurn(new AssistantApprovals(), 1, 2, () -> false, job -> { }, () -> 0, () -> { }, () -> context);
+        turn.onCall("a", new LsTool(), new JSONObject(), Risk.READ);
+        turn.onProgress("Unpacking\n");
+        turn.onProgress("Setting ");
+        turn.onProgress("up\n");
+        long end = System.nanoTime() + 5_000_000_000L;
+        while (!turn.job().steps.get(0).output.endsWith("Setting up\n") && System.nanoTime() < end) Thread.sleep(5);
+        assertEquals("Unpacking\nSetting up\n", turn.job().steps.get(0).output);
+    }
+
     @Test
     public void theChecklistIsAStepOfItsOwnKind() throws Exception {
         File dir = new File(System.getProperty("java.io.tmpdir"));

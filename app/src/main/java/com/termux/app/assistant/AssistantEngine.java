@@ -2060,8 +2060,20 @@ public final class AssistantEngine implements Conversation.Runner {
         File root = images;
         long copy = store.copyChat(chatId, beforeId, clock.getAsLong(), made -> json -> copiedImages(json, root, String.valueOf(made)));
         if (copy < 0) return -1L;
+        EarlierFiles files = earlier;
+        if (files != null) files.copy(chatId, copy, keptBy(store.messages(copy)));
         notifyChats();
         return copy;
+    }
+
+    /** The names under which what the steps of {@code messages} changed is kept as it was. */
+    @NonNull
+    private static List<String> keptBy(@NonNull List<AssistantMessage> messages) {
+        List<String> names = new java.util.ArrayList<>();
+        for (AssistantMessage message : messages) {
+            for (AssistantJob.Step step : message.job().steps) if (step.earlier != null) names.add(step.earlier.name);
+        }
+        return names;
     }
 
     /** Copies of the pictures {@code json} names in the folder {@code name}: a chat keeps its own, so either can go. */

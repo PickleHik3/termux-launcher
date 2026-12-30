@@ -13,6 +13,8 @@ import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
 
 /**
  * What files were before a chat changed them, a folder for each chat, so that the user can put one back. What it is
@@ -23,6 +25,9 @@ public final class EarlierFiles {
     /** A larger file is not kept: a phone has little room, and what the user reads and writes is smaller. */
     @VisibleForTesting static final int MOST_BYTES = 512 * 1024;
     @VisibleForTesting static final int MOST_FILES = 50;
+
+    /** What stands in a file, until the file is back and it takes the copy's place. */
+    private static final String NEXT = ".next";
 
     public enum Outcome {
         BACK,
@@ -47,8 +52,8 @@ public final class EarlierFiles {
             if (now == null || !folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) return null;
             File[] old = folder.listFiles();
             if (old != null && old.length >= MOST_FILES) {
-                // The names begin with the time.
-                Arrays.sort(old);
+                // What was swapped last holds what the user wrote, however long ago it was first kept.
+                Arrays.sort(old, Comparator.comparingLong(File::lastModified).thenComparing(File::getName));
                 for (int i = 0; i <= old.length - MOST_FILES; i++) delete(old[i]);
             }
             File copy = File.createTempFile(System.currentTimeMillis() + "-", "", folder);
@@ -56,6 +61,22 @@ public final class EarlierFiles {
             return copy.getName();
         } catch (IOException | RuntimeException e) {
             return null;
+        }
+    }
+
+    /** Chat {@code to} keeps what {@code from} keeps under {@code names} too: either can go, and puts back by itself. */
+    public void copy(long from, long to, @NonNull Collection<String> names) {
+        for (String name : names) {
+            File kept = new File(folder(from), name), copy = new File(folder(to), name);
+            try {
+                byte[] text = kept.isFile() ? read(kept) : null;
+                if (text == null) continue;
+                Files.write(copy, text);
+                //noinspection ResultOfMethodCallIgnored
+                copy.setLastModified(kept.lastModified());
+            } catch (IOException | RuntimeException e) {
+                delete(copy);
+            }
         }
     }
 
@@ -70,13 +91,22 @@ public final class EarlierFiles {
      */
     @NonNull
     public Outcome swap(long chatId, @NonNull String name, @NonNull File file, @NonNull String left) {
-        File copy = new File(folder(chatId), name);
+        File copy = new File(folder(chatId), name), next = new File(folder(chatId), name + NEXT);
         try {
             byte[] before = copy.isFile() ? read(copy) : null, now = file.isFile() ? read(file) : null;
             // What cannot be kept is not written over; what is gone is not made again behind the user's back.
             if (before == null || now == null) return Outcome.FAILED;
-            Files.write(file, before);
-            Files.write(copy, now);
+            // The process ended when the file was back and what had stood there not yet in the copy's place.
+            if (next.isFile() && Arrays.equals(before, now)) return next.renameTo(copy) ? Outcome.BACK : Outcome.FAILED;
+            // First what stands there now, so that no end of this leaves it nowhere.
+            Files.write(next, now);
+            try {
+                Files.write(file, before);
+            } catch (IOException | RuntimeException e) {
+                delete(next);
+                throw e;
+            }
+            if (!next.renameTo(copy)) return Outcome.FAILED;
             return mark(now).equals(left) ? Outcome.BACK : Outcome.BACK_OVER_NEWER;
         } catch (IOException | RuntimeException e) {
             return Outcome.FAILED;

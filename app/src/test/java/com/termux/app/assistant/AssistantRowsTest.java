@@ -359,6 +359,21 @@ public class AssistantRowsTest {
         assertFalse(before.equals(after));
     }
 
+    /** What is kept of it has one length from then on. */
+    @Test
+    public void aCommandThatPrintsMuchStillShowsItsNewestLine() {
+        AssistantJob running = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING, null, 0, false);
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.generatingId = 2;
+        List<AssistantRows.Row> newest = new ArrayList<>();
+        for (String line : new String[] {"cc one.c", "cc two.c"}) {
+            context.job = running.lastBecame(AssistantJob.State.RUNNING, null, "x".repeat(3000) + "\n" + line);
+            newest.add(build(Arrays.asList(user(1, "build"), worked("", AssistantMessage.STATE_STREAMING, running)), -1, context).stream()
+                .filter(r -> r.type == AssistantRows.Type.JOB).findFirst().get());
+        }
+        assertFalse(newest.get(0).equals(newest.get(1)));
+    }
+
     @Test
     public void aJobCutOffByARestartNoLongerAsks() {
         AssistantJob job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false);

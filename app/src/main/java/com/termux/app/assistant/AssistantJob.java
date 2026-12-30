@@ -240,7 +240,7 @@ public final class AssistantJob {
         if (last == null) return "";
         StringBuilder back = new StringBuilder();
         for (int i = 0; i < steps.size(); i++) if (steps.get(i).earlier != null) back.append(steps.get(i).earlier.isBack ? " -" : " +").append(i);
-        return steps.size() + " " + open() + " " + last.state + " " + last.exitCode + (printed ? " " + last.output.length() : "") + back;
+        return steps.size() + " " + open() + " " + last.state + " " + last.exitCode + (printed ? " " + last.output.hashCode() : "") + back;
     }
 
     @VisibleForTesting

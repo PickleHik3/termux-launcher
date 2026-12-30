@@ -86,4 +86,44 @@ public class EarlierFilesTest {
         files.keep(8, file);
         assertEquals("each chat its own", 1, files.folder(8).list().length);
     }
+
+    @Test
+    public void whatTheUserWroteSinceIsAmongTheNewest() throws Exception {
+        for (int i = 0; i < EarlierFiles.MOST_FILES; i++) files.keep(7, file);
+        String[] names = files.folder(7).list();
+        java.util.Arrays.sort(names);
+        String first = names[0];
+        for (File kept : files.folder(7).listFiles()) assertTrue(kept.setLastModified(1_000_000L));
+        write("mine");
+        files.swap(7, first, file, "");
+        assertEquals("one", text());
+        files.keep(7, file);
+        assertEquals(EarlierFiles.Outcome.BACK, files.swap(7, first, file, EarlierFiles.mark(file)));
+        assertEquals("mine", text());
+    }
+
+    @Test
+    public void whatStoodThereIsKeptBeforeItIsWrittenOver() throws Exception {
+        File away = folder.newFolder("away");
+        File there = new File(away, "b.txt");
+        java.nio.file.Files.write(there.toPath(), "one".getBytes(StandardCharsets.UTF_8));
+        String name = files.keep(7, there);
+        java.nio.file.Files.write(there.toPath(), "mine".getBytes(StandardCharsets.UTF_8));
+        // No room there, no leave to write: the file stays, and what is kept is what it was.
+        assertTrue(away.setWritable(false));
+        try {
+            assertEquals(EarlierFiles.Outcome.FAILED, files.swap(7, name, there, ""));
+        } finally {
+            assertTrue(away.setWritable(true));
+        }
+        assertEquals("mine", new String(java.nio.file.Files.readAllBytes(there.toPath()), StandardCharsets.UTF_8));
+        assertEquals(1, files.folder(7).list().length);
+        // The process ended between the two: the file is back, and what stood there waits beside the copy.
+        java.nio.file.Files.write(new File(files.folder(7), name + ".next").toPath(), "mine".getBytes(StandardCharsets.UTF_8));
+        java.nio.file.Files.write(there.toPath(), "one".getBytes(StandardCharsets.UTF_8));
+        assertEquals(EarlierFiles.Outcome.BACK, files.swap(7, name, there, ""));
+        assertEquals("one", new String(java.nio.file.Files.readAllBytes(there.toPath()), StandardCharsets.UTF_8));
+        files.swap(7, name, there, "");
+        assertEquals("mine", new String(java.nio.file.Files.readAllBytes(there.toPath()), StandardCharsets.UTF_8));
+    }
 }

@@ -68,6 +68,18 @@ public class AssistantEarlierTest extends AgentHarness {
     }
 
     @Test
+    public void aNewChatFromThereCanTakeItBackToo() throws Exception {
+        did("edit", EDIT);
+        long fork = engine.fork(chat, answer().id);
+        store.deleteChat(chat);
+        new AssistantStorage(store, home, null, root, id -> false).clearGone(AssistantStorage.Kind.CHATS);
+        EarlierFiles.Outcome[] told = new EarlierFiles.Outcome[1];
+        engine.swapEarlier(fork, store.messages(fork).get(1).id, 0, (outcome, of) -> told[0] = outcome);
+        assertEquals(EarlierFiles.Outcome.BACK, told[0]);
+        assertEquals("one\n", text(file));
+    }
+
+    @Test
     public void onlyWhatWroteOverAFileCanGoBack() throws Exception {
         assertNull("a new file", did("write", "{\"path\":\"~/new.txt\",\"content\":\"x\"}").steps.get(0).earlier);
         assertNull("one that failed", did("edit", EDIT.replace("one", "three")).steps.get(0).earlier);

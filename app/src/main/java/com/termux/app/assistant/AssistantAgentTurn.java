@@ -59,6 +59,13 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     private final Map<String, Integer> stepOf = new java.util.concurrent.ConcurrentHashMap<>();
     private final StringBuilder printed = new StringBuilder();
     private long lastProgressMs;
+    /** What was printed since is shown in a moment. */
+    private boolean showsSoon;
+    private static final java.util.concurrent.ScheduledExecutorService SOON = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(run -> {
+        Thread thread = new Thread(run, "assistant-printed");
+        thread.setDaemon(true);
+        return thread;
+    });
     /** Where the calls of the step at hand stand in the answer's words. */
     private int saidChars;
     /** The call at hand works in a terminal, and does not only look. */
@@ -360,16 +367,32 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     /** What the running tool printed, as it comes. Any thread. */
     void onProgress(@NonNull String piece) {
-        String shown;
         synchronized (printed) {
             printed.append(piece);
             if (printed.length() > PROGRESS_CHARS) printed.delete(0, printed.length() - AssistantJob.KEPT_OUTPUT_CHARS);
-            long now = System.currentTimeMillis();
-            if (now - lastProgressMs < PROGRESS_MS) return;
-            lastProgressMs = now;
-            shown = printed.toString();
+            if (showsSoon) return;
+            long wait = Math.min(PROGRESS_MS, lastProgressMs + PROGRESS_MS - System.currentTimeMillis());
+            if (wait > 0L) {
+                // It may be the last for long: a program prints what it does and then does it.
+                showsSoon = true;
+                SOON.schedule(this::showPrinted, wait, java.util.concurrent.TimeUnit.MILLISECONDS);
+                return;
+            }
+        }
+        showPrinted();
+    }
+
+    private void showPrinted() {
+        synchronized (printed) {
+            showsSoon = false;
+            lastProgressMs = System.currentTimeMillis();
         }
         become(job -> {
+            // Read here: by now it may be another call that runs, which has printed nothing.
+            String shown;
+            synchronized (printed) {
+                shown = printed.toString();
+            }
             for (int i = job.steps.size() - 1; i >= 0; i--) {
                 if (job.steps.get(i).state == AssistantJob.State.RUNNING) return job.became(i, AssistantJob.State.RUNNING, null, shown);
             }
