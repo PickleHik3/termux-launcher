@@ -1894,6 +1894,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         updateFace();
         if (result == AssistantDictation.Start.NO_PERMISSION) showMicNotice();
         else if (result == AssistantDictation.Start.NO_SPEECH_MODEL) showSpeechNotice();
+        else if (result == AssistantDictation.Start.FAILED) {
+            AppNotice.show(context, R.drawable.ic_rl_mic, context.getString(R.string.voice_input_mic_unavailable), true);
+        }
         updateNotice();
     }
 

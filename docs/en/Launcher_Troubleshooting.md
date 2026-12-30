@@ -249,8 +249,9 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
   **Settings → Keyboard & input → Dictation**.
 - **Dictation's Runs on list has only Android.** No speech model is installed. Tap **Add a model**
   there, or open **Settings → AI → Add a model → Speech**.
-- **Microphone permission.** The first on-device dictation asks for the microphone. Refusing uses
-  the Android recognizer instead. To allow it later, open Android's app settings for Termux
+- **Microphone permission.** The first dictation asks for the microphone. Refusing uses the Android
+  recognizer instead, but not when you picked an online service under **Runs on**: then it only says
+  **Microphone access denied**. To allow it later, open Android's app settings for Termux
   Launcher → **Permissions** → **Microphone**.
 - **Nothing heard.** Start speaking just after the sound, hold the phone nearer, and avoid single
   very short words. If you speak softly, set **Mic sensitivity** to **High**. In a noisy room try a

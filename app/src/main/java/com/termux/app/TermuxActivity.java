@@ -17709,7 +17709,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Says why no dictation started and opens Android's recognizer instead, but not when the user picked
      * the service that takes their voice: it is then no one else's.
      */
-    private void dictationNotStarted(@androidx.annotation.StringRes int why) {
+    @androidx.annotation.VisibleForTesting
+    void dictationNotStarted(@androidx.annotation.StringRes int why) {
         if (com.termux.ai.TaiRemoteSpeech.picked(this) != null) {
             // Refused for good, Android asks no more: only the app's page in its settings turns it on.
             if (why == R.string.voice_input_permission_denied
@@ -18590,7 +18591,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (grantResults.length > 0
                 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 startOnDeviceVoiceInput(mVoiceMicrophoneAskedFromKeyboard);
-            } else {
+            } else if (grantResults.length > 0 || com.termux.ai.TaiRemoteSpeech.picked(this) == null) {
+                // Empty while an earlier question is still up: that one tells.
                 // The system recognizer asks for the microphone itself.
                 dictationNotStarted(R.string.voice_input_permission_denied);
             }
