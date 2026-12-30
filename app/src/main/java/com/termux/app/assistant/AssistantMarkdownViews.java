@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 
@@ -363,14 +364,16 @@ final class AssistantMarkdownViews {
         say(state.code, ink.paint(block.text, block.lang));
     }
 
-    /** The button of a code block that copies it, for tests. */
+    /** The button of a code block that copies it. */
+    @VisibleForTesting
     @Nullable
     static ImageButton copyButton(@NonNull View codeBlock) {
         Object state = codeBlock.getTag(R.id.assistant_code_state);
         return state == null ? null : ((CodeState) state).copy;
     }
 
-    /** The button that types a code block in a terminal, null where it is no shell's; for tests. */
+    /** The button that types a code block in a terminal, null where it is no shell's. */
+    @VisibleForTesting
     @Nullable
     static ImageButton terminalButton(@NonNull View codeBlock) {
         Object state = codeBlock.getTag(R.id.assistant_code_state);

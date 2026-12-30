@@ -692,7 +692,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final ImageButton share;
         private final ImageButton retry;
         private final TextView speed;
-        private final Actions actions;
         private final AssistantMarkdownViews.CodeActions codeActions;
         private final Set<Long> expanded;
         /** What it thought, in a card of its own over the words: the line that opens it, and the thoughts. */
@@ -705,7 +704,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         AnswerHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<Long> expanded) {
             super(new LinearLayout(context));
-            this.actions = actions;
             codeActions = new AssistantMarkdownViews.CodeActions() {
                 @Override public void copy(@NonNull String code) { actions.copy(code); }
                 @Override public void toTerminal(@NonNull String command) { actions.typeInTerminal(command); }
