@@ -197,6 +197,7 @@ public final class AgentLoop {
     @NonNull
     public Outcome run(@NonNull Request request, @NonNull AgentTranscript transcript, @NonNull ToolContext context,
                        @NonNull Gate gate, @NonNull Listener listener, @NonNull AgentHooks hooks) {
+        transcript.standingBy(this::standing);
         int[] depth = new int[1];
         int[] nestedCalls = new int[1];
         hooks.nested((name, args) -> {
@@ -371,6 +372,12 @@ public final class AgentLoop {
             for (StreamReply.Call made : calls) called.add(made.id);
             if (hooks.endsAfter(called)) return new Outcome(End.ENDED_BY_TOOL, worked);
         }
+    }
+
+    @Nullable
+    private String standing(@NonNull String tool, @NonNull String arguments) {
+        AgentTool found = tools.find(tool);
+        return found == null ? null : found.standing(arguments);
     }
 
     private static void deliver(List<AgentSteer> steered, AgentTranscript transcript) {
@@ -626,6 +633,7 @@ public final class AgentLoop {
      */
     public boolean compact(@NonNull Request request, @NonNull AgentTranscript transcript, @NonNull ToolContext context,
                            @Nullable String instructions, @NonNull AgentHooks hooks) {
+        transcript.standingBy(this::standing);
         return sumUp(request, transcript, context, new Listener() { }, hooks,
             request.compaction.keep(request.compaction.threshold(request.windowTokens)), instructions);
     }
@@ -695,8 +703,9 @@ public final class AgentLoop {
         AgentTranscript.Fit fit = transcript.fit(request.windowTokens, fixed, model);
         whole[0] = fit.whole;
         JSONArray messages = new JSONArray();
-        messages.put(new JSONObject().put("role", "system").put("content",
-            fit.turnsLeftOut ? system + "\n\n(The start of this chat no longer fits and was left out.)" : system));
+        if (fit.turnsLeftOut) system += "\n\n(The start of this chat no longer fits and was left out.)";
+        if (!fit.stands.isEmpty()) system += "\n\n" + fit.stands;
+        messages.put(new JSONObject().put("role", "system").put("content", system));
         JSONArray chat = hooks.context(fit.messages);
         // What an extension changed is no longer what the service will count.
         whole[0] &= chat == fit.messages;

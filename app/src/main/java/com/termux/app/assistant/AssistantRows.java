@@ -62,6 +62,10 @@ public final class AssistantRows {
         /** A JOB row's commands, and whether they still go on. */
         @Nullable public AssistantJob job;
         public boolean jobLive;
+        /** On the live row: the answer's checklist, wherever in it that was last written down; null for none. */
+        @Nullable public AssistantJob.Step plan;
+        /** The answer is being written: its checklist stands on the live row, and not once more where it was written down. */
+        public boolean planElsewhere;
         /** Which step of the answer its newest is, from 1. */
         public int jobStep;
         /** It stands for all an ended answer did and said before its last words; and whether those rows are shown under it. */
@@ -156,6 +160,8 @@ public final class AssistantRows {
             row.job = job;
             row.jobStep = to;
             row.jobLive = live;
+            row.planElsewhere = messageId == context.generatingId && context.generatingId != 0L;
+            row.plan = live ? whole.plan() : null;
             row.jobTaken = live && context.terminalTakes;
             row.jobShows = live && context.terminalShows;
             boolean elsewhere = live && job.last() != null && job.last().workspace != null;
@@ -170,7 +176,7 @@ public final class AssistantRows {
             row.jobGoesTo = away != null && context.stillThere.test(away.pane, away.workspace) ? away.workspace : null;
             // What a terminal takes is no part of the row: that stays as it is while a finger is on it.
             row.cardSignature = job.signature(!row.jobTaken) + " " + live + " " + row.jobTaken + " " + row.jobOpens
-                + " " + row.jobShows + " " + row.jobGoesTo;
+                + " " + row.jobShows + " " + row.jobGoesTo + " " + row.planElsewhere + (row.plan == null ? "" : row.plan.command);
             return row;
         }
 
@@ -449,7 +455,9 @@ public final class AssistantRows {
                 rows.add(said);
                 thinks = false;
             }
-            if (onlyAsks(job, from, live)) continue;
+            // The checklist stays in sight while the field asks.
+            if (onlyAsks(job, from, live) && job.plan() == null) continue;
+            if (live && to < job.steps.size() && job.onlyPlans(from, to)) continue;
             Row steps = Row.ofJob(messageId, job, from, to, live && to == job.steps.size(), context);
             steps.goesOn = !rows.isEmpty();
             rows.add(steps);

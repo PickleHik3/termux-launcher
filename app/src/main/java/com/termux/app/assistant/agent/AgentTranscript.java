@@ -26,6 +26,8 @@ public final class AgentTranscript {
     static final String COMPACTION = "compaction";
     /** On the message a summary stands as: the summary alone, for the next one to bring up to date. Never sent. */
     private static final String SUMMED = "_tai_summary";
+    /** On that message and on the mark: what a call before it left standing ({@link AgentTool#standing}). Never sent by itself. */
+    private static final String STANDS = "_tai_stands";
     /**
      * Ends a question whose answer was stopped before it said anything. A chat never has two questions in a row, so
      * without it the next one joins it and the model does what the user had just stopped.
@@ -55,6 +57,33 @@ public final class AgentTranscript {
     /** Told each message an answer adds, so it can be kept as it is made; null while a chat is put together. */
     @Nullable private Consumer<JSONObject> onAppend;
 
+    /** What a call leaves standing, by its tool's name and its arguments: {@link AgentTool#standing}. */
+    interface Standing {
+        @Nullable String of(@NonNull String tool, @NonNull String arguments);
+    }
+
+    @NonNull private Standing standing = (tool, arguments) -> null;
+
+    void standingBy(@NonNull Standing standing) {
+        this.standing = standing;
+    }
+
+    /** What the newest call of {@code messages} that leaves something standing left; empty for nothing. */
+    @NonNull
+    private String standing(@NonNull List<JSONObject> messages) {
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            JSONObject message = messages.get(i);
+            JSONArray calls = message.optJSONArray("tool_calls");
+            for (int c = calls == null ? -1 : calls.length() - 1; c >= 0; c--) {
+                JSONObject function = calls.optJSONObject(c) == null ? null : calls.optJSONObject(c).optJSONObject("function");
+                String stands = function == null ? null : standing.of(function.optString("name"), function.optString("arguments"));
+                if (stands != null) return stands;
+            }
+            if (message.has(STANDS)) return message.optString(STANDS);
+        }
+        return "";
+    }
+
     /** What a request carries. */
     public static final class Fit {
         @NonNull public final JSONArray messages;
@@ -62,8 +91,11 @@ public final class AgentTranscript {
         public final boolean turnsLeftOut;
         /** Nothing was left out: what the service counts is the length of the chat. */
         final boolean whole;
+        /** What still stands of a call that was cut or left out; empty for nothing. */
+        @NonNull final String stands;
 
-        Fit(@NonNull JSONArray messages, boolean turnsLeftOut, boolean whole) {
+        Fit(@NonNull JSONArray messages, boolean turnsLeftOut, boolean whole, @NonNull String stands) {
+            this.stands = stands;
             this.whole = whole;
             this.messages = messages;
             this.turnsLeftOut = turnsLeftOut;
@@ -93,7 +125,7 @@ public final class AgentTranscript {
         JSONObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
         if (last == null || !"user".equals(last.optString("role"))) return;
         // A summary with nothing after it is no question; one asked right after it has joined it.
-        int summary = last.has(SUMMED) ? AgentCompaction.SUMMARY.length() + last.optString(SUMMED).length() : 0;
+        int summary = last.has(SUMMED) ? summed(last.optString(SUMMED), last.optString(STANDS)).length() : 0;
         if (last.optString("content").length() > summary) addUser(STOPPED);
     }
 
@@ -140,7 +172,9 @@ public final class AgentTranscript {
         int keep = Math.max(0, Math.min(messages.size(), message.optInt("keep", 0)));
         List<JSONObject> kept = new ArrayList<>(messages.subList(messages.size() - keep, messages.size()));
         messages.clear();
-        messages.add(put(message("user", AgentCompaction.SUMMARY + message.optString("summary")), SUMMED, message.optString("summary")));
+        String summary = message.optString("summary"), stands = message.optString(STANDS);
+        JSONObject summed = put(message("user", summed(summary, stands)), SUMMED, summary);
+        messages.add(stands.isEmpty() ? summed : put(summed, STANDS, stands));
         for (JSONObject each : kept) {
             // It was counted with all that the summary stands for now.
             each.remove(MEASURED);
@@ -149,6 +183,11 @@ public final class AgentTranscript {
             }
             else messages.add(each);
         }
+    }
+
+    /** The words a summary is sent as, and after them what stands word for word. */
+    private static String summed(String summary, String stands) {
+        return AgentCompaction.SUMMARY + summary + (stands.isEmpty() ? "" : "\n\n" + stands);
     }
 
     /** What all of it comes to in tokens, roughly, were it sent whole. */
@@ -201,7 +240,7 @@ public final class AgentTranscript {
         String previous = older.get(0).optString(SUMMED, "");
         if (!previous.isEmpty()) {
             // What was asked right after it joined it, and is told with the rest.
-            String since = older.get(0).optString("content").substring(AgentCompaction.SUMMARY.length() + previous.length()).trim();
+            String since = older.get(0).optString("content").substring(summed(previous, older.get(0).optString(STANDS)).length()).trim();
             if (since.isEmpty()) older.remove(0);
             else older.set(0, message("user", since));
         }
@@ -218,6 +257,9 @@ public final class AgentTranscript {
         if (cut <= 0) return;
         int keep = messages.size() - cut;
         JSONObject mark = put(put(put(new JSONObject(), "role", COMPACTION), "summary", summary), "keep", keep);
+        // The summary's writer may shorten a list; what stands is the app's to carry over. A newer call that stays says it itself.
+        String stands = standing(messages);
+        if (!stands.equals(standing(messages.subList(cut, messages.size())))) put(mark, STANDS, stands);
         addKept(mark);
         if (onAppend != null) onAppend.accept(mark);
     }
@@ -376,7 +418,8 @@ public final class AgentTranscript {
             total += tokens(cut) - tokens(sent.get(i));
             sent.set(i, cut);
         }
-        return new Fit(new JSONArray(joined(sent)), leftOut, fits);
+        String stands = fits ? "" : standing(messages);
+        return new Fit(new JSONArray(joined(sent)), leftOut, fits, stands.equals(standing(sent)) ? "" : stands);
     }
 
     /** Whether a turn begins here. */

@@ -61,6 +61,15 @@ public interface AgentTool {
         return false;
     }
 
+    /**
+     * What of a call has to be known word for word also once the chat before it was summed up or left out;
+     * {@code arguments} are as the model wrote them. Null for a call that says nothing of the kind, empty for
+     * one after which nothing stands any more. The newest call that says anything counts, of all tools.
+     */
+    @Nullable default String standing(@NonNull String arguments) {
+        return null;
+    }
+
     /** True for a tool that is not sent with every request: {@code tool_search} brings it in. */
     default boolean deferred() {
         return false;

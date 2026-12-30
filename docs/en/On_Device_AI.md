@@ -303,6 +303,9 @@ Workspace with a pane for each program, and goes there while it works.
   all of it and what it printed. A long piece of work folds to one line above the answer once it is done,
   such as "7 steps": tap it to open them. **Open in Workspace** makes its terminal one of yours; that chat
   can still use it.
+- **A long job can have a checklist.** While the Assistant works, a line such as "2/5 Write the report" stands over
+  its newest steps: tap it for the whole list. The model decides when one is worth keeping; you can also ask
+  for it.
 
 **Settings › AI › Assistant** has the rest: the **AI page** switch, which adds the Assistant as a
 page left of Home's first page, and what it **Runs on**. With an online model it also shows what the Assistant

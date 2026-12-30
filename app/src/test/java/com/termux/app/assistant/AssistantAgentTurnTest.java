@@ -7,6 +7,7 @@ import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
 import com.termux.app.assistant.agent.tools.LsTool;
+import com.termux.app.assistant.agent.tools.PlanTool;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -40,6 +41,25 @@ public class AssistantAgentTurnTest {
         }
         printing.join();
         assertEquals(AssistantJob.State.DONE, turn.job().steps.get(0).state);
+    }
+
+    @Test
+    public void theChecklistIsAStepOfItsOwnKindAndIsNotCountedBesideWork() throws Exception {
+        File dir = new File(System.getProperty("java.io.tmpdir"));
+        ToolContext context = new ToolContext(1, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
+        AssistantAgentTurn turn = new AssistantAgentTurn(new AssistantApprovals(), 1, 2, () -> false, job -> { }, () -> 0, () -> { }, () -> context);
+        turn.onCall("a", new PlanTool(), new JSONObject("{\"plan\":[{\"step\":\"Look\",\"status\":\"in_progress\"}]}"), Risk.READ);
+        turn.onResult("a", ToolResult.ok("Plan updated."));
+        assertEquals(1, turn.job().counted());
+        turn.onCall("b", new LsTool(), new JSONObject(), Risk.READ);
+        turn.onResult("b", ToolResult.ok("done"));
+        turn.onCall("c", new LsTool(), new JSONObject(), Risk.READ);
+        turn.onResult("c", ToolResult.ok("done"));
+        AssistantJob kept = AssistantJob.fromJson(turn.job().toJson());
+        assertEquals("1/1 Look\n●\tLook", kept.plan().command);
+        assertEquals(AssistantJob.State.DONE, kept.plan().state);
+        assertEquals("", kept.plan().output);
+        assertEquals(2, kept.counted());
     }
 
     @Test
@@ -77,6 +97,9 @@ public class AssistantAgentTurnTest {
         // With nothing kept beside the summary there is no question to mark.
         sent = lastSent(Map.of(4L, List.of(String.format(mark, 0))), chat);
         assertTrue(sent, sent.endsWith("They said hello.\n\nnext"));
+        // A checklist carried over with the summary is no question either.
+        sent = lastSent(Map.of(4L, List.of(String.format(mark, 0).replace("}", ",\"_tai_stands\":\"[Your plan]\"}"))), chat);
+        assertTrue(sent, sent.endsWith("They said hello.\n\n[Your plan]\n\nnext"));
     }
 
     private static AssistantMessage said(long id, String role, String text, String state) {
