@@ -306,7 +306,19 @@ final class CommandRisk {
         if (group.equals("root") && verb.equals("reboot") || group.equals("action") && hasLike(rest, "device\\.restart.*")) return PhoneRisk.restarts(rest, here);
         if (has(rest, "root", "reboot", "bootloader", "recovery") || group.equals("notifications")) return Risk.ALWAYS;
         switch (group) {
+            case "run":
+            case "start":
+                return runs(rest, here);
+            case "send":
+                return sends(rest, here);
+            // A program's own terminals. Whose they are, the launcher sees to.
+            case "status":
+            case "read":
+            case "wait":
+            case "stop":
+                return Risk.READ;
             case "config":
+            case "settings":
                 return OwnTerms.set(rest) ? Risk.ALWAYS : verb.equals("set") ? Risk.OVERWRITE : Risk.READ;
             case "look":
             case "layout":
@@ -339,9 +351,33 @@ final class CommandRisk {
         }
     }
 
+    /** What {@code run NAME -- CMD} runs, in a terminal that may stand in any folder: one word is a shell's line, several a program's. */
+    private static Risk runs(String[] rest, Ground here) {
+        Ground there = here.fed(false).at(null, false, false, false);
+        for (int i = 1; i < rest.length; i++) {
+            if (rest[i].equals("--")) {
+                String[] command = from(rest, i + 1);
+                return command.length == 1 ? BashRisk.of(command[0], there) : BashRisk.words(command, null, there);
+            }
+            // May be anything once it runs, a command too.
+            if (!rest[i].matches("[\\w.,=:/~+@-]+")) return Risk.DESTRUCTIVE;
+        }
+        return Risk.READ;
+    }
+
+    /** What {@code send NAME TEXT} types at a program that runs, which may be a shell. */
+    private static Risk sends(String[] rest, Ground here) {
+        if (rest.length > 2 && rest[2].startsWith("--key")) {
+            return rest[rest.length - 1].matches("(?i)(--key=)?ctrl\\+c") ? Risk.READ : Risk.CHANGE;
+        }
+        int at = rest.length > 2 && rest[2].equals("--") ? 3 : 2;
+        Ground there = here.fed(false).at(null, false, false, false);
+        return max(Risk.CHANGE, BashRisk.typed(String.join(" ", from(rest, at)), there, there.within()));
+    }
+
     /** The commands of launcherctl whose second word is a verb; what follows the others may be a text. */
     private static final Set<String> WITH_VERBS = new HashSet<>(Arrays.asList("workspace", "window", "pane", "agent", "clipboard",
-        "keyboard", "wallpaper", "root", "action", "config", "look", "layout", "motion-log", "x11", "media"));
+        "keyboard", "wallpaper", "root", "action", "config", "settings", "look", "layout", "motion-log", "x11", "media"));
 
     /**
      * Whether launcherctl only prints its help: asked for first, or right after a command or its verb.

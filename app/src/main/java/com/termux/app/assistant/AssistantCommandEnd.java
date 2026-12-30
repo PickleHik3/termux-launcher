@@ -77,9 +77,16 @@ final class AssistantCommandEnd {
     @NonNull private String place;
     private long placeSince;
     private long quietSince = -1L;
+    private final boolean patient;
 
     /** {@code before}: the shell at its prompt, just before the command was typed. */
     AssistantCommandEnd(@NonNull Look before, long now) {
+        this(before, now, false);
+    }
+
+    /** {@code patient}: one that says nothing goes on, however long, and only a question is taken for one. */
+    AssistantCommandEnd(@NonNull Look before, long now, boolean patient) {
+        this.patient = patient;
         this.before = before;
         place = before.place;
         placeSince = now;
@@ -109,7 +116,14 @@ final class AssistantCommandEnd {
 
     @NonNull
     private Verdict runs(@NonNull Look is, long now) {
+        if (patient) return asks(is) && now - placeSince >= ASKS_MS ? Verdict.RUNNING : Verdict.GOING;
         return now - placeSince >= (is.midLine ? ASKS_MS : SILENT_MS) ? Verdict.RUNNING : Verdict.GOING;
+    }
+
+    /** The cursor stands after words that end as a question does: "Password:", "Continue? [Y/n]", a program's own prompt. */
+    static boolean asks(@NonNull Look is) {
+        String words = is.words();
+        return is.midLine && !words.isEmpty() && "?:>])}#$%".indexOf(words.charAt(words.length() - 1)) >= 0;
     }
 
     /** The second prompt of a plain shell, where its first is another. */

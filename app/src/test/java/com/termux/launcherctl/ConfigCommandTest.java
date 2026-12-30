@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.List;
 
 /** {@code launcherctl config get|set|list} over the Settings registry on an in-memory store. */
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner.class)
 public class ConfigCommandTest {
 
     private final InMemorySettingStore store = new InMemorySettingStore();
@@ -63,6 +64,15 @@ public class ConfigCommandTest {
         assertEquals("harder", answer.getString("value"));
         assertEquals("harder", store.getString("terminal_contrast_level"));
         assertEquals(Collections.singletonList(SettingRefresh.RESTYLE), refreshed);
+    }
+
+    @Test
+    public void findAnswersTheSettingsTheWordsAreAbout() throws Exception {
+        TerminalRoutes.answeredBy(com.termux.app.assistant.NamedTerminals::shared);
+        String found = handle("{\"op\":\"find\",\"query\":\"terminal contrast\"}").getString(ConfigCommand.TEXT);
+        assertTrue(found, found.contains("terminal.contrast"));
+        assertEquals("no_match", handle("{\"op\":\"find\",\"query\":\"zzxxqq\"}").getString("error"));
+        assertEquals("bad_request", handle("{\"op\":\"find\"}").getString("error"));
     }
 
     @Test
@@ -230,7 +240,7 @@ public class ConfigCommandTest {
     public void anUnknownOpIsA400() throws Exception {
         JSONObject answer = handle("{\"op\":\"frobnicate\"}");
         assertEquals(400, answer.getInt("_statusCode"));
-        assertEquals("'op' must be get, set, list, export or apply", answer.getString("message"));
+        assertEquals("'op' must be get, set, find, list, export or apply", answer.getString("message"));
     }
 
     @Test

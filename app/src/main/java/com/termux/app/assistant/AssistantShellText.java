@@ -26,6 +26,13 @@ final class AssistantShellText {
     @NonNull
     static String output(@NonNull TerminalEmulator emulator, @NonNull String command, boolean ended,
                          boolean marks, @NonNull String prompt) {
+        return output(emulator, command, ended, marks, prompt, ROWS_MOST);
+    }
+
+    /** The same with {@code most} rows of it, the last ones. */
+    @NonNull
+    static String output(@NonNull TerminalEmulator emulator, @NonNull String command, boolean ended,
+                         boolean marks, @NonNull String prompt, int most) {
         TerminalContent content = emulator.getContent();
         int bottom = content.screenRows() - 1;
         int until = bottom;
@@ -35,7 +42,7 @@ final class AssistantShellText {
             from = emulator.findPromptRow(from, true);
         }
         boolean marked = from != Integer.MIN_VALUE;
-        int first = Math.max(-content.historyRows(), until - ROWS_MOST + 1);
+        int first = Math.max(-content.historyRows(), until - most + 1);
         boolean cut = marked && from < first;
         if (!marked || cut) from = first;
         if (until < from) return "";
@@ -44,14 +51,30 @@ final class AssistantShellText {
         return cut ? trimmed(text) : withoutCommand(text, command, marked, ended, prompt);
     }
 
+    /** What the line {@code command} was typed on is known by. */
+    @NonNull
+    private static String start(@NonNull String command) {
+        String first = command.trim().split("\n")[0].trim();
+        return first.length() > 24 ? first.substring(0, 24) : first;
+    }
+
+    /** The screen, and over it what scrolled off since the row {@code index} ({@link TerminalContent#rowIndex}) was the last. */
+    @NonNull
+    static String sinceRow(@NonNull TerminalEmulator emulator, long index) {
+        TerminalContent content = emulator.getContent();
+        int least = -content.historyRows();
+        int from = (int) Math.max(least, Math.min(index - content.rowIndex(0), 0L));
+        while (from > least && content.row(from - 1).getLineWrap()) from--;
+        return content.text(0, from, content.columns(), content.screenRows() - 1, true, false);
+    }
+
     /** {@code text} after the line {@code command} was typed on; a command of several lines takes as many. */
     @NonNull
     private static String withoutCommand(@NonNull String text, @NonNull String command, boolean atTop, boolean ended,
                                          @NonNull String prompt) {
         String[] lines = text.split("\n", -1);
         String[] typed = command.trim().split("\n");
-        String start = typed[0].trim();
-        if (start.length() > 24) start = start.substring(0, 24);
+        String start = start(command);
         int at = -1;
         if (atTop) {
             for (int i = 0; i < Math.min(PROMPT_LINES_MOST, lines.length) && at < 0; i++) {

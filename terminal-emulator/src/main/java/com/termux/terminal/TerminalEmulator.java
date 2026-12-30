@@ -723,6 +723,7 @@ public final class TerminalEmulator {
     /** How many commands the shell said it started, and how many of those it said ended. */
     private int mCommandsStarted;
     private int mCommandsFinished;
+    private long mCommandFinishedMs;
     private boolean mCommandTypedInto;
 
     /**
@@ -5178,7 +5179,10 @@ public final class TerminalEmulator {
     /** A shell reports the last status again at every prompt: only one with a command before it finishes a command. */
     private void onCommandEnded() {
         mCommandsEnded++;
-        if (mShellIntegrationCommandRunning) mCommandsFinished++;
+        if (mShellIntegrationCommandRunning) {
+            mCommandsFinished++;
+            mCommandFinishedMs = System.nanoTime() / 1_000_000L;
+        }
         mShellIntegrationCommandRunning = false;
     }
 
@@ -5193,6 +5197,11 @@ public final class TerminalEmulator {
      */
     public int getCommandsFinished() {
         return mCommandsFinished;
+    }
+
+    /** When the last of {@link #getCommandsFinished()} ended, in ms of {@link System#nanoTime()}; 0 for none. */
+    public long getCommandFinishedMs() {
+        return mCommandFinishedMs;
     }
 
     /**

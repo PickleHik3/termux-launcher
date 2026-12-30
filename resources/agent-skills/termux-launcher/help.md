@@ -70,7 +70,7 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 
 - `docs/Agent_Skills.md` — How do I install these agent skills and ask an agent for them.
 - `docs/Agent_Status.md` — How does the launcher show what a coding agent in a pane is doing without opening the pane.
-- `docs/LauncherCtl.md` — What `launcherctl` can do from a shell: apps, panes, windows, notifications, progress, clipboard, keyboard, settings, the look, layouts, the wallpaper, Linux apps, phone functions.
+- `docs/LauncherCtl.md` — What `launcherctl` can do from a shell: commands in terminals by name, apps, panes, windows, notifications, progress, clipboard, keyboard, settings, the look, layouts, the wallpaper, Linux apps, phone functions.
 - `docs/LauncherCtl_API.md` — The localhost HTTP API behind `launcherctl` and `tai`: routes, auth, LAN access, rate limits.
 
 ## Packages, Shizuku and X11
