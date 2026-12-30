@@ -612,7 +612,7 @@ for e in $KEY_EDITIONS; do
 done
 if [ -n "$KEY_CODE" ]; then
     KEY_CHECKS+="
-      If the key is not on this computer, use another phone than $PHONE: later drops are tried there with the test key
+      Not on $PHONE: --prepare has put this drop there already, so an update there shows nothing
     - the same update through Obtainium: it skips drafts, but a scratch repository's release with these APKs will do
     - the add-ons' releases (API, Styling, Boot; Termux and Trmx edition) ready to go out right with this drop: from
       Android 14 on, one signed with the test key can't be installed beside it any more"

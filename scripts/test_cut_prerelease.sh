@@ -132,7 +132,7 @@ case_the_switch_to_the_release_key() {
     o=$(cut 1.1.0-pre.2); is "first with the key, trial: exit" $? 0; has "first with the key, trial: says what comes" "$o" "checks to make before --publish"
     before=$(refs); o=$(cut --publish 1.1.0-pre.2); is "first with the key, unprepared: exit" $? 1; is "first with the key, unprepared: origin untouched" "$(refs)" "$before"
     o=$(cut --prepare 1.1.0-pre.2); is "first with the key, prepare: exit" $? 0; has "first with the key, prepare: the checks" "$o" "Obtainium"
-    has "their APK is a draft now" " $(drafts) " " $(sed -n 's/.*gh release download \(v[^ ]*\) .*/\1/p' <<<"$o") "; has "Trmx too" "$o" "trmx-v1.1.0-pre.2: its APK over trmx-v1.1.0-pre.1"
+    has "their APK is a draft now" " $(drafts) " " $(sed -n 's/.*gh release download \(v[^ ]*\) .*/\1/p' <<<"$o") "; has "Trmx too" "$o" "trmx-v1.1.0-pre.2: its APK over trmx-v1.1.0-pre.1"; has "not on the release phone" "$o" "Not on htc"
     k=$(sed -n 's/^Then --publish with \(--key-ok [0-9a-f]*\)$/\1/p' <<<"$o")
     o=$(cut --publish 1.1.0-pre.2); is "first with the key, unchecked: exit" $? 1; hasnt "first with the key, unchecked: no tag" "$(refs)" "refs/tags/v1.1.0-pre.2"
     # shellcheck disable=SC2086
