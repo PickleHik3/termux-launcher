@@ -158,12 +158,13 @@ final class DockFieldHolder extends FrameLayout implements ControlBarView.FieldO
         float y = view.getTranslationY() + top - (view.getHeight() - getHeight());
         if (getTranslationY() != y) setTranslationY(y);
         if (getTranslationX() != view.getTranslationX()) setTranslationX(view.getTranslationX());
-        // Taller than the card is yet, it comes out from under its plate's edge.
+        // Taller than the card is yet, it comes out from under its plate's edge, or over its foot when it hangs from that edge.
         int over = Math.max(0, (int) Math.ceil(view.fieldEdgePx() - top - 0.5f));
-        if (over == 0) {
+        int foot = Math.max(over, getHeight() - Math.max(0, (int) Math.ceil(top + getHeight() - view.fieldFootMostPx() - 0.5f)));
+        if (over == 0 && foot == getHeight()) {
             if (getClipBounds() != null) setClipBounds(null);
-        } else if (cut.top != over || cut.right != getWidth() || cut.bottom != getHeight() || getClipBounds() == null) {
-            cut.set(0, over, getWidth(), getHeight());
+        } else if (cut.top != over || cut.right != getWidth() || cut.bottom != foot || getClipBounds() == null) {
+            cut.set(0, over, getWidth(), foot);
             setClipBounds(cut);
         }
     }

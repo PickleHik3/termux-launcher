@@ -2840,7 +2840,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void drawFieldPlate(@NonNull Canvas canvas) {
         float shown = mField == null || mKit.form.isRail() ? 0f : mField.shown();
         if (shown <= 0f || mField.heightPx() <= 0) return;
-        float top = fieldEdgePx(), foot = fieldTopPx(mField.heightPx()) + mField.heightPx(), side = dp(SIDE_PAD_DP);
+        float top = fieldEdgePx(), side = dp(SIDE_PAD_DP);
+        float foot = Math.min(fieldTopPx(mField.heightPx()) + mField.heightPx(), fieldFootMostPx());
         if (foot <= top) return;
         int save = canvas.save();
         canvas.translate(side, top);
@@ -2852,6 +2853,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Where the plate starts under the card's edge as it is drawn, own px. */
     float fieldEdgePx() {
         return outlineTopPx() + dp(ControlBarPlacement.PAD_DP);
+    }
+
+    /** The lowest the field shows: the card's foot, own px. */
+    float fieldFootMostPx() {
+        return getHeight() - dp(ControlBarPlacement.PAD_DP);
     }
 
     /** What the field wears: the bar's ink and accent at a page's rest, or the case's once its plastic is in. */

@@ -122,8 +122,13 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     private long shownAt;
     private boolean armed, rests = true, startsOver = true;
     private int height;
-    /** A piece that comes out of the field once it is here: what it asked about. */
-    @Nullable private String rises;
+    /** The piece that stands for what the field asked about, once it is here. */
+    @Nullable private String answered;
+    /** What moves set out in the last frame, from rest; and how long all late frames held it up, ms. */
+    private boolean setOut;
+    private long heldUp, drawnAt;
+    /** A frame that comes later than this after the one that set out is late, and what of that is not counted at most. */
+    private static final long LATE_MS = 24L, HELD_UP_MOST_MS = 80L;
 
     AssistantThreadRide(@NonNull RecyclerView thread) {
         this.thread = thread;
@@ -147,8 +152,20 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     }
 
     /** The piece that will stand for what the field asks about now. */
-    void setRises(@Nullable String name) {
-        if (name != null) rises = name;
+    void setAsked(@NonNull String name) {
+        answered = name;
+    }
+
+    /**
+     * The chat's own time at {@code now}. The first frame of a move is the one that lays out and draws what is new, and
+     * often late: the way is not gone meanwhile, unseen.
+     */
+    long clock(long now) {
+        long since = now - drawnAt;
+        if (setOut && since > LATE_MS) heldUp += Math.min(since - LATE_MS / 2, HELD_UP_MOST_MS);
+        setOut = false;
+        drawnAt = now;
+        return now - heldUp;
     }
 
     /** Something is about to change; {@code goes}: some of what is seen may go away with it. */
@@ -212,8 +229,10 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
             if (ride != null && ride.done(time)) ride = null;
             float off = ride == null ? 0f : ride.off(time), top = topOf(piece) + off;
             int cut = ride == null ? 0 : Math.round(ride.cut(time));
-            // What is new stands at its place already: it is uncovered as the piece over it moves off.
-            show(piece, off, Math.round(Math.max(0f, above - top)), cut, ride == null ? 1f : ride.alpha(time));
+            // What is new stands at its place already: it is uncovered as the piece over it moves off. What was there
+            // before is seen all the way, also past a new one.
+            float covered = ride == null || ride.fades ? above - top : 0f;
+            show(piece, off, Math.round(Math.max(0f, covered)), cut, ride == null ? 1f : ride.alpha(time));
             if (ride == null || !ride.rises) above = Math.max(above, top + piece.getHeight() - cut);
         }
         rides.values().removeIf(ride -> ride.done(time));
@@ -253,6 +272,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     }
 
     private void sendOn(long time) {
+        setOut = rides.isEmpty() && picture == null;
         // What came into view from over the top goes with the first that was seen before.
         Float above = null;
         for (View piece : pieces) {
@@ -274,15 +294,15 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
                 cut = Math.max(0f, top + off + piece.getHeight() - was.bottom);
             } else if (over) {
                 off = above;
-            } else if (name.startsWith("u") || name.equals(rises)) {
+            } else if (name.startsWith("u")) {
                 // It leaves the field, which is under the thread.
                 off = Math.max(0f, thread.getHeight() - top);
                 rise = true;
-                if (name.equals(rises)) rises = null;
             } else {
                 off = 0f;
-                // The card opens: nothing comes that was not under it.
-                fades = !name.equals(OPENS);
+                // The card opens, or what the field asked about goes on here: seen from the first as far as there is room.
+                fades = !name.equals(OPENS) && !name.equals(answered);
+                if (name.equals(answered)) answered = null;
             }
             if (was != null && ride != null) {
                 // Nothing changed for it: it goes on as it was.

@@ -183,6 +183,75 @@ public class AssistantThreadRideTest {
         assertEquals(null, piece(AssistantThreadRide.OPENS).getClipBounds());
     }
 
+    /** Seen on a phone: the red card of a finished answer was gone while the steps round it folded, and came back under them. */
+    @Test
+    public void whatStaysIsSeenAllTheWayAlsoPastWhatIsNew() {
+        names.clear();
+        heights.clear();
+        put("u0", 50);
+        put("s1", 40);
+        put("red", 40);
+        put("s2", 40);
+        put("s3", 40);
+        put("a", 100);
+        put("tail", 40);
+        layOut();
+        frame(400);
+        float from = seenTop("red"), before = from;
+        ride.before(true);
+        names.remove("s2");
+        names.remove("s3");
+        names.set(names.indexOf("s1"), "fold");
+        for (int i = 0; i < 2; i++) heights.remove(3);
+        layOut();
+        frame(0);
+        assertEquals(from, seenTop("red"), 1f);
+        for (int i = 0; i < 25; i++) {
+            assertEquals("frame " + i, null, piece("red").getClipBounds());
+            assertEquals(1f, piece("red").getAlpha(), 0f);
+            assertTrue("only ever down", seenTop("red") >= before);
+            before = seenTop("red");
+            frame(16);
+        }
+        assertEquals(from + 80, seenTop("red"), 0f);
+    }
+
+    /** Seen on a phone: the card of an answered question came up through the line under it, both to be read at once. */
+    @Test
+    public void whatWasAskedGoesOnInTheChatAtOnce() {
+        ride.setAsked("m1#0");
+        ride.before(false);
+        names.add(1, "m1#0");
+        heights.add(1, 100);
+        layOut();
+        float at = seenTop("tail") - 100;
+        frame(0);
+        frame(32);
+        assertEquals("at its place", at, seenTop("m1#0"), 0f);
+        assertEquals(1f, piece("m1#0").getAlpha(), 0f);
+        android.graphics.Rect clip = piece("m1#0").getClipBounds();
+        assertEquals("as far as there is room", seenTop("u0") + 50, at + clip.top, 1f);
+        assertTrue(clip.top < 100);
+    }
+
+    /** Seen on a phone: the frame that lays a terminal out took 46 ms, and the chat was half way there in the next one. */
+    @Test
+    public void aLateFirstFrameSkipsNoneOfTheWay() {
+        float question = seenTop("u0");
+        long now = 50_000L;
+        ride.frame(ride.clock(now));
+        answer(100);
+        ride.frame(ride.clock(now += 8));
+        ride.frame(ride.clock(now += 60));
+        float late = question - seenTop("u0");
+        assertTrue("went " + late, late > 0f && late < 12f);
+        for (int i = 0; i < 60; i++) ride.frame(ride.clock(now += 8));
+        assertEquals(question - 100, seenTop("u0"), 0f);
+        // Only that one: a phone that draws few frames is not slowed down in each.
+        long from = ride.clock(now);
+        assertEquals(300L, ride.clock(now + 300) - from);
+    }
+
     @Test
     public void anotherChatStandsWhereItIs() {
         ride.startOver();

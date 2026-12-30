@@ -503,6 +503,43 @@ public class AssistantChatViewTest {
         assertEquals(top, topOf(chat, "make"));
     }
 
+    /** Seen on a phone: who read further up while the answer was still written had the words go up under their eyes. */
+    @Test
+    public void whatIsReadFurtherUpStaysWhileTheAnswerGrows() {
+        AssistantChatView chat = longChat(writing("one"));
+        List<AssistantMessage> messages = new ArrayList<>();
+        for (int i = 0; i < 20; i++) messages.add(user(10 + i, "and " + i));
+        StringBuilder said = new StringBuilder("one");
+        for (int i = 0; i < 40; i++) said.append("\nline ").append(i);
+        List<AssistantMessage> now = new ArrayList<>(messages);
+        now.add(writing(said.toString()));
+        chat.submit(AssistantRows.build(now, -1, new AssistantRows.Context()));
+        chat.followEnd();
+        layout(chat, chat.getWidth(), chat.getHeight());
+        assertTrue(chat.atBottom());
+        // Inside the answer, whose own top is out of view.
+        drag(chat.thread(), -120);
+        layout(chat, chat.getWidth(), chat.getHeight());
+        assertFalse(chat.followsEnd());
+        View answer = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().getItemCount() - 1);
+        int top = answer.getTop();
+        for (int i = 0; i < 10; i++) {
+            said.append("\nmore ").append(i);
+            now.set(20, writing(said.toString()));
+            chat.submit(AssistantRows.build(now, -1, new AssistantRows.Context()));
+            layout(chat, chat.getWidth(), chat.getHeight());
+            assertEquals("after " + i, top, chat.thread().getLayoutManager().findViewByPosition(chat.adapter().getItemCount() - 1).getTop());
+        }
+        // The end is followed again by who goes back to it.
+        chat.scrollToEnd();
+        layout(chat, chat.getWidth(), chat.getHeight());
+        assertTrue(chat.followsEnd());
+    }
+
+    private static AssistantMessage writing(String said) {
+        return new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, said, AssistantMessage.STATE_STREAMING, null, 2, null, null, null, null, null);
+    }
+
     @Test
     public void manyStepsInOnePlaceAreOneLineThatOpensToThem() {
         AssistantJob job = AssistantJob.NONE;

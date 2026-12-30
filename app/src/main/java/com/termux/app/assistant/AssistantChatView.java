@@ -551,7 +551,7 @@ final class AssistantChatView extends LinearLayout {
 
     /** The rows first: the face goes with the one it stands on. */
     private void frame() {
-        long time = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        long time = ride.clock(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
         ride.frame(time);
         face.frame(time);
         if (!laidOut) return;
@@ -574,7 +574,7 @@ final class AssistantChatView extends LinearLayout {
 
     /** Step {@code index} of the answer {@code messageId} is what the field asks about: it leaves that for the thread. */
     void setAsked(long messageId, int index) {
-        ride.setRises(AssistantThreadAdapter.pieceOf(messageId, index));
+        ride.setAsked(AssistantThreadAdapter.pieceOf(messageId, index));
     }
 
     @Override
@@ -950,8 +950,8 @@ final class AssistantChatView extends LinearLayout {
     }
 
     /**
-     * Shows {@code rows}. The open checklist goes from row to row with the newest steps, and may be taller than all else:
-     * unless the end is followed, what is first in view keeps its place, be it the checklist or something over it.
+     * Shows {@code rows}. Unless the end is followed, what is first in view keeps its place: by itself the list would hold
+     * the lower end of an answer that grows. That may be the open checklist, which goes from row to row with the newest steps.
      */
     void submit(@NonNull List<AssistantRows.Row> rows) {
         if (adapter.getItemCount() == 0 && !rows.isEmpty()) {
@@ -962,7 +962,7 @@ final class AssistantChatView extends LinearLayout {
         ride.before(adapter.loses(rows));
         String plan = adapter.openPlan();
         // Until the rows before these are laid out, what is on screen is not where the adapter has it.
-        if (held == null && plan != null && !followsEnd() && !thread.hasPendingAdapterUpdates()) {
+        if (held == null && !followsEnd() && !thread.hasPendingAdapterUpdates()) {
             int first = firstRead();
             if (first >= 0) {
                 held = adapter.keyAt(first);
@@ -970,6 +970,8 @@ final class AssistantChatView extends LinearLayout {
             }
         }
         adapter.submit(rows);
+        // Nothing is laid out again for this.
+        if (!thread.hasPendingAdapterUpdates()) held = null;
         if (held == null) return;
         if (held.equals(plan)) held = adapter.openPlan();
         // The answer is done, and with it the list: on to what it says.
