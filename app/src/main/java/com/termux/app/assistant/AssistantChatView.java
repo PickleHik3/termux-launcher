@@ -788,7 +788,6 @@ final class AssistantChatView extends LinearLayout {
             case LOADING_MODEL: line = c.getString(R.string.assistant_status_loading, modelName); break;
             case WAITING: line = c.getString(R.string.assistant_status_waiting); break;
             case THINKING: line = c.getString(R.string.assistant_status_thinking); break;
-            case SUMMING: line = c.getString(R.string.assistant_status_summing); break;
             // Its words, its steps and the field say the rest.
             default:
                 AssistantUi.setVisible(answerStatus, false);

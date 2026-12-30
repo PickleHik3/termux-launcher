@@ -2,6 +2,7 @@ package com.termux.app.assistant.agent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import java.io.File;
 import java.io.IOException;
@@ -34,6 +35,7 @@ public final class ToolContext {
     /** Names of the deferred tools this chat has brought in. The caller keeps it for the chat. */
     @NonNull public final Set<String> activated;
 
+    @VisibleForTesting
     public ToolContext(long chatId, long answerId, @NonNull File workDir, @NonNull File home, @NonNull BooleanSupplier cancelled,
                        @NonNull Consumer<String> progress, @NonNull Set<String> activated) {
         this(chatId, answerId, workDir, null, home, cancelled, progress, activated);

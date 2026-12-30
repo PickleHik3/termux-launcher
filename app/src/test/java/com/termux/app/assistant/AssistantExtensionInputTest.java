@@ -192,22 +192,25 @@ public class AssistantExtensionInputTest extends ExtensionHarness {
     }
 
     @Test
-    public void aSummaryTheUserAsksForRunsTheExtensionHooks() throws Exception {
-        agent.asking(() -> new AgentCompaction.Settings(true, 16_384, 10, 0), Collections::emptyMap);
+    public void aSummaryRunsTheExtensionHooks() throws Exception {
+        boolean[] due = {false};
+        agent.asking(() -> new AgentCompaction.Settings(true, 16_384, 10, due[0] ? 40 : 0), Collections::emptyMap);
         List<String> reasons = new ArrayList<>();
         host.on("session_before_compact", (params, waiting) -> {
-            reasons.add(params.getJSONObject("event").getString("reason") + " " + params.getJSONObject("event").optString("customInstructions"));
+            reasons.add(params.getJSONObject("event").getString("reason"));
             return object("compaction", object("summary", "THEIR SUMMARY"));
         }).on("session_compact", (params, waiting) -> new JSONObject());
         replies.add("one");
         engine.send(chat, "first");
         replies.add("two");
         engine.send(chat, "second");
-        assertTrue(engine.compact(chat, "mind the paths"));
-        assertEquals(Collections.singletonList("manual mind the paths"), reasons);
+        due[0] = true;
+        replies.add("three");
+        engine.send(chat, "third");
+        assertEquals(Collections.singletonList("threshold"), reasons);
         assertTrue(host.heard.contains("event session_compact"));
         // No request of the model's own for the summary.
-        assertEquals(2, bodies.size());
+        assertEquals(3, bodies.size());
         assertTrue(store.agentSteps(chat).toString().contains("THEIR SUMMARY"));
     }
 

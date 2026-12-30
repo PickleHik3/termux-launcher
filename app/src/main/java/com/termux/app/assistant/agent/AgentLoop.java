@@ -293,7 +293,7 @@ public final class AgentLoop {
             if (failed.get()) {
                 // The window was guessed too large: the chat is summed up to half of what was sent, and sent once more.
                 if (tooLong.get() && !recovered && request.compaction.enabled && reply.text.length() == 0
-                    && sumUp(request, transcript, context, listener, hooks, Math.max(2000, transcript.tokens() / 4), null)) {
+                    && sumUp(request, transcript, context, listener, hooks, Math.max(2000, transcript.tokens() / 4))) {
                     recovered = true;
                     listener.onResend();
                     step--;
@@ -620,23 +620,13 @@ public final class AgentLoop {
             compaction.enabled ? compaction.threshold(windowTokens) : 0, transcript.measured());
     }
 
-    /**
-     * Sums up the older part now, though the chat still fits, as the user asked for it; {@code instructions}:
-     * what the summary is to mind, or null. False when nothing is old enough or the summary failed.
-     */
-    public boolean compact(@NonNull Request request, @NonNull AgentTranscript transcript, @NonNull ToolContext context,
-                           @Nullable String instructions, @NonNull AgentHooks hooks) {
-        return sumUp(request, transcript, context, new Listener() { }, hooks,
-            request.compaction.keep(request.compaction.threshold(request.windowTokens)), instructions);
-    }
-
     /** When the chat has outgrown the window, or the length the user set, its older part is summed up. */
     private void sumUpIfDue(Request request, ToolRegistry tools, AgentTranscript transcript, ToolContext context, Listener listener,
                             AgentHooks hooks) {
         int length = length(transcript, request.system, tools, context.activated);
         if (!hooks.sumUpNow() && !AgentCompaction.due(length, request.windowTokens, request.compaction)) return;
         sumUp(request, transcript, context, listener, hooks,
-            request.compaction.keep(request.compaction.threshold(request.windowTokens)), null);
+            request.compaction.keep(request.compaction.threshold(request.windowTokens)));
     }
 
     /**
@@ -645,7 +635,7 @@ public final class AgentLoop {
      * and the request leaves the oldest out instead.
      */
     private boolean sumUp(Request request, AgentTranscript transcript, ToolContext context, Listener listener, AgentHooks hooks,
-                          int keepTokens, @Nullable String instructions) {
+                          int keepTokens) {
         AgentTranscript.Older older = transcript.olderPart(keepTokens);
         if (older == null) return false;
         AgentHooks.Summary own = hooks.beforeSumUp(older.previous == null ? older.conversation : AgentCompaction.SUMMARY + older.previous + "\n\n" + older.conversation, transcript.tokens());
@@ -664,7 +654,7 @@ public final class AgentLoop {
                 .put(new JSONObject().put("role", "user").put("content",
                     // The writer's own window is the same: a part too long for it keeps its start and its end.
                     AgentCompaction.asked(ToolOutput.headAndTail(older.conversation, Math.max(4000, request.windowTokens * 2)),
-                        older.previous, instructions))));
+                        older.previous))));
             aside.start(body.toString(), event -> {
                 if (context.cancelled.getAsBoolean()) throw new java.io.IOException("stopped");
                 if (event.type == FeatureRequest.Event.Type.ERROR) failed.set(true);

@@ -743,7 +743,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantModelStatus.Kind kind = model == null ? AssistantModelStatus.Kind.NONE : model.defaultModel.state.kind;
         AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(snap.generatingHere,
             snap.liveEmpty(), kind, snap.phase);
-        stage = snap.summingUp ? AssistantModelPresenter.Stage.SUMMING : AssistantModelPresenter.stage(stage, snap.job);
+        stage = AssistantModelPresenter.stage(stage, snap.job);
         String name = model == null ? "" : modelName(model.defaultModel.modelId, false);
         chatView.setAnswerStatus(stage, name);
     }
@@ -913,7 +913,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             AssistantPageController.this.onMoodTag(chatId, messageId, tag);
         }
         @Override public void onUsageChanged(long chatId, long messageId) { if (shown) meter.stale(chatId); }
-        @Override public void onCompacted(long chatId, @NonNull AssistantEngine.Compacted how) { if (shown) onSummedUp(chatId, how); }
     };
 
     /** With the page away, a running request keeps the bot's mood (its answer's tag) current until it ends. */
@@ -1043,7 +1042,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             attach(each.images);
         }
         backToField(String.join("\n", texts));
-        sumUpStopped = conversation.snapshot().summingUp;
         conversation.stop();
         bot.endSpeech();
         updateFace();
@@ -1692,20 +1690,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         updateChip();
         modelMenu.onChat(meter.reading());
     }
-
-    private void onSummedUp(long chatId, @NonNull AssistantEngine.Compacted how) {
-        meter.stale(chatId);
-        if (chatId != conversation.openChatId()) return;
-        // Stopped by the user, it says nothing: they know.
-        if (how == AssistantEngine.Compacted.DONE) AppNotice.confirm(context, R.drawable.ic_rl_check, context.getString(R.string.assistant_chat_summed_up));
-        else if (!sumUpStopped) AppNotice.show(context, context.getString(how == AssistantEngine.Compacted.NOTHING
-            ? R.string.assistant_chat_not_summed_up : R.string.assistant_chat_sum_failed));
-        sumUpStopped = false;
-        modelMenu.onChat(meter.reading());
-    }
-
-    /** The user stopped the summing up that ends now. */
-    private boolean sumUpStopped;
 
     private void openModelMenu() {
         openModelMenu(onDock(LauncherToolRegistry.TOOL_ASSISTANT_MODEL));
