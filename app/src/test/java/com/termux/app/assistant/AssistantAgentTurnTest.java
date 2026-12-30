@@ -65,6 +65,20 @@ public class AssistantAgentTurnTest {
         assertTrue(sent, sent.startsWith("also this\n\n[The message above was not answered: ") && sent.endsWith("]\n\nnext"));
     }
 
+    /** The chat was summed up for the question that was then stopped: it stands joined to the summary. */
+    @Test
+    public void aStopAfterTheChatWasSummedUpIsMarkedToo() throws Exception {
+        AssistantMessage[] chat = {said(1, "user", "hello", AssistantMessage.STATE_COMPLETE),
+            said(2, "assistant", "hi", AssistantMessage.STATE_COMPLETE), said(3, "user", "count to 5000", AssistantMessage.STATE_COMPLETE),
+            said(4, "assistant", "", AssistantMessage.STATE_STOPPED), said(5, "user", "next", AssistantMessage.STATE_COMPLETE)};
+        String mark = "{\"role\":\"compaction\",\"summary\":\"They said hello.\",\"keep\":%d}";
+        String sent = lastSent(Map.of(4L, List.of(String.format(mark, 1))), chat);
+        assertTrue(sent, sent.matches("(?s).*They said hello\\.\\n\\ncount to 5000\\n\\n\\[The message above was not answered: .*]\\n\\nnext"));
+        // With nothing kept beside the summary there is no question to mark.
+        sent = lastSent(Map.of(4L, List.of(String.format(mark, 0))), chat);
+        assertTrue(sent, sent.endsWith("They said hello.\n\nnext"));
+    }
+
     private static AssistantMessage said(long id, String role, String text, String state) {
         return new AssistantMessage(id, 1, role, text, state, null, 0);
     }
