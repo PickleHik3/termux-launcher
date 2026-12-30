@@ -2741,6 +2741,7 @@
     <string name="voice_input_permission_denied">Microphone access denied</string>
     <string name="voice_input_permission_title">Microphone for dictation</string>
     <string name="voice_input_permission_message">Dictation on this phone listens through the microphone only from the moment you start it until it stops. Your voice stays on the phone.</string>
+    <string name="voice_input_permission_message_online">Dictation listens through the microphone only from the moment you start it until it stops. Your voice is sent to %1$s.</string>
     <string name="voice_input_permission_allow">Allow</string>
     <string name="voice_input_permission_dismiss">Not now</string>
     <string name="voice_input_language_fallback">No speech language known for this keyboard layout — using English</string>

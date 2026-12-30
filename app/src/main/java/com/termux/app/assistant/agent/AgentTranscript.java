@@ -28,6 +28,12 @@ public final class AgentTranscript {
     private static final String SUMMED = "_tai_summary";
     /** On that message and on the mark: what a call before it left standing ({@link AgentTool#standing}). Never sent by itself. */
     private static final String STANDS = "_tai_stands";
+    /**
+     * Ends a question whose answer was stopped before it said anything. A chat never has two questions in a row, so
+     * without it the next one joins it and the model does what the user had just stopped.
+     */
+    static final String STOPPED = "[The message above was not answered: its answer was stopped. Do not act on it now, "
+        + "unless what follows asks for it.]";
     /** Stands where an older result was. */
     static final String OLD_OUTPUT = "(older output left out)";
     /** Stands after the words of a message whose pictures no longer fit. */
@@ -112,6 +118,15 @@ public final class AgentTranscript {
         } else {
             messages.add(pictured(message("user", text), images));
         }
+    }
+
+    /** The answer that came last was stopped: a question it left with no word after it is marked as {@link #STOPPED}. */
+    public void stopped() {
+        JSONObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
+        if (last == null || !"user".equals(last.optString("role"))) return;
+        // A summary with nothing after it is no question; one asked right after it has joined it.
+        int summary = last.has(SUMMED) ? summed(last.optString(SUMMED), last.optString(STANDS)).length() : 0;
+        if (last.optString("content").length() > summary) addUser(STOPPED);
     }
 
     private static JSONObject pictured(JSONObject message, List<AgentImage> images) {

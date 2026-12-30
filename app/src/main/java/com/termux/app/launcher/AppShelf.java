@@ -1658,18 +1658,6 @@ public final class AppShelf {
 
     @Nullable private AddToHomeListener addToHomeListener;
 
-    /** Who opens the Dock card for the App menu's Edit dock (editor-redesign §3). */
-    public interface EditDockListener {
-        void onEditDock();
-    }
-
-    @Nullable private EditDockListener editDockListener;
-
-    /** Who opens the Dock card; null takes Edit dock out of the App menu. */
-    public void setEditDockListener(@Nullable EditDockListener listener) {
-        editDockListener = listener;
-    }
-
     /** Who puts an app on Home; null takes the Add to Home row out of the app menu. */
     public void setAddToHomeListener(@Nullable AddToHomeListener listener) {
         addToHomeListener = listener;
@@ -2634,8 +2622,7 @@ public final class AppShelf {
             : context.removeFromHome != null ? AppMenuPlan.Source.HOME
             : topPinned ? AppMenuPlan.Source.PINNED : AppMenuPlan.Source.UNPINNED;
         inputs.pinnedToDock = topPinned || context.fromBar;
-        inputs.onDock = (context.fromBar || context.hideFromFrequent != null)
-            && editDockListener != null;
+        inputs.onDock = context.fromBar || context.hideFromFrequent != null;
         inputs.badged = !linuxApp && LauncherNotificationBadgeStore.hasBadge(packageName);
         inputs.shortcutCount = shortcutCount;
         inputs.androidPackage = !linuxApp;
@@ -2944,11 +2931,6 @@ public final class AppShelf {
                     } else {
                         resetAppIcon(entry);
                     }
-                });
-            case EDIT_DOCK:
-                return appMenuItem(R.string.app_menu_edit_dock, R.drawable.ic_rl_edit, () -> {
-                    EditDockListener listener = editDockListener;
-                    if (listener != null) listener.onEditDock();
                 });
             case HIDE:
                 return appMenuItem(R.string.settings_x11_app_drawer_hide, R.drawable.ic_rl_eye_off,
@@ -3787,7 +3769,7 @@ public final class AppShelf {
         @Nullable final Runnable removeFromHome;
         /** The icon was pressed in the drawer (grid, search result or category tile). */
         boolean fromDrawer;
-        /** The icon was held on the Trmx bar: the card is the bar's (Remove from dock, Edit dock). */
+        /** The icon was held on the Trmx bar: the card is the bar's (Remove from dock). */
         boolean fromBar;
         /** Set for an app of the Dock's Frequent apps item: what its Hide row runs. */
         @Nullable Runnable hideFromFrequent;

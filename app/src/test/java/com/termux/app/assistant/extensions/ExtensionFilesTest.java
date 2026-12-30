@@ -240,32 +240,41 @@ public class ExtensionFilesTest {
         assertTrue(shown.endsWith("(extension: /x.ts)"));
     }
 
+    /** The whole install is one command, so one that was cut off can be run again after a restart. */
     @Test
-    public void oneInstallAtATimeSoThatNoneDeletesAnothersFiles() throws Exception {
-        java.util.concurrent.CountDownLatch fetching = new java.util.concurrent.CountDownLatch(1);
-        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
-        java.util.concurrent.atomic.AtomicInteger started = new java.util.concurrent.atomic.AtomicInteger();
-        ExtensionPackages packages = new ExtensionPackages((command, directory) -> {
-            started.incrementAndGet();
-            fetching.countDown();
-            try {
-                if (!go.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("never released");
-            } catch (InterruptedException e) {
-                throw new IOException(e);
-            }
-            throw new IOException("offline");
-        }, "/bin/sh", temp.getRoot(), null);
-        Thread first = new Thread(() -> assertThrows(IOException.class, () -> packages.install("npm:a", line -> { }, () -> false)));
-        first.start();
-        assertTrue(fetching.await(10, java.util.concurrent.TimeUnit.SECONDS));
-        IOException second = assertThrows(IOException.class, () -> packages.install("npm:b", line -> { }, () -> false));
-        assertTrue(second.getMessage(), second.getMessage().contains("Another package"));
-        go.countDown();
-        first.join(10_000);
-        assertTrue(!first.isAlive());
-        assertEquals(1, started.get());
-        // And the next one is let in.
-        assertThrows(IOException.class, () -> packages.install("npm:b", line -> { }, () -> false));
-        assertEquals(2, started.get());
+    public void aPackageIsPutInItsPlaceOnlyOnceItIsAllThere() throws Exception {
+        File home = temp.newFolder("home");
+        // Stands for npm: what it is asked to install becomes a package with one extension.
+        File npm = write("bin/npm", "#!/bin/sh\n[ -e \"$HOME/offline\" ] && exit 1\n"
+            + "at=\"$3/node_modules/pi-tools\"; mkdir -p \"$at\"; cp \"$HOME/index\" \"$at/index.ts\"\n"
+            + "echo '{\"name\":\"pi-tools\",\"pi\":{\"extensions\":[\"./index.ts\"]}}' > \"$at/package.json\"\n"
+            + "ln -s \"$HOME/other\" \"$3/source.json\"\n");
+        assertTrue(npm.setExecutable(true));
+        write("home/index", "one");
+        File other = write("home/other", "the user's");
+        String install = "PATH=" + npm.getParent() + ":$PATH; "
+            + new ExtensionPackages(temp.getRoot(), null).job(" npm:pi-tools@1 ").command;
+        assertEquals(0, shell(temp.getRoot(), home, install));
+        ExtensionInfo found = files().find().get(0);
+        assertEquals(ExtensionInfo.Kind.PACKAGE, found.kind);
+        assertEquals("npm:pi-tools@1", found.name);
+        String first = files().hash(found);
+        assertEquals("a link of the package's is not written through", "the user's",
+            new String(java.nio.file.Files.readAllBytes(other.toPath()), StandardCharsets.UTF_8));
+
+        // One that fails leaves what was there; one that works takes its place, as other code.
+        write("home/index", "two");
+        File offline = write("home/offline", "");
+        assertNotEquals(0, shell(temp.getRoot(), home, install));
+        assertEquals(first, files().hash(files().find().get(0)));
+        File staging = new File(temp.getRoot(), ".assistant/extension-packages/" + ExtensionFiles.STAGING);
+        assertTrue("what was fetched of it is gone", !staging.exists());
+        // One cut off just before it was put in its place is no package yet.
+        write(".assistant/extension-packages/" + ExtensionFiles.STAGING + "/source.json", "{\"source\":\"npm:pi-tools@1\",\"root\":\"\"}");
+        assertEquals(1, files().find().size());
+        assertTrue(offline.delete());
+        assertEquals(0, shell(temp.getRoot(), home, install));
+        assertEquals(1, files().find().size());
+        assertNotEquals(first, files().hash(files().find().get(0)));
     }
 }

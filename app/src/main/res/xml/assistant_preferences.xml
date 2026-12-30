@@ -1,5 +1,5 @@
-<!-- Settings › AI › Assistant: whether it has a page, what it runs on, what it may do
-     and how it answers. The last two groups show while an online model answers as an agent. -->
+<!-- Settings › AI › Assistant: whether it has a page, what it runs on, what it may do,
+     what it uses and how it answers. The last three groups show while an online model answers as an agent. -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
@@ -39,6 +39,32 @@
         <SwitchPreferenceCompat
             app:key="tai_remote_notifications"
             app:title="@string/tai_remote_notifications_title"
+            app:persistent="false"/>
+    </PreferenceCategory>
+
+    <!-- Each opens a page of its own, made in code (AssistantKeepsFragment). -->
+    <PreferenceCategory
+        app:key="assistant_uses_category"
+        app:title="@string/assistant_set_uses_header">
+        <Preference
+            app:key="assistant_memory"
+            app:title="@string/assistant_memory_title"
+            app:summary="@string/assistant_memory_line"
+            app:persistent="false"/>
+        <Preference
+            app:key="assistant_skills"
+            app:title="@string/assistant_skills_title"
+            app:summary="@string/assistant_skills_line"
+            app:persistent="false"/>
+        <Preference
+            app:key="assistant_projects"
+            app:title="@string/assistant_projects_title"
+            app:summary="@string/assistant_projects_line"
+            app:persistent="false"/>
+        <Preference
+            app:key="assistant_extensions"
+            app:title="@string/assistant_extensions_title"
+            app:summary="@string/assistant_extensions_line"
             app:persistent="false"/>
     </PreferenceCategory>
 

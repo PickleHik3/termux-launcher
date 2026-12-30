@@ -27,8 +27,8 @@ import java.util.concurrent.Executors;
 
 /**
  * Settings › AI › Assistant: everything that is the Assistant's alone. Whether it has a page
- * (the AI page switch, which is here only), what it runs on ({@link TaiRunsOn}), what it may do, how it answers, and
- * its chats. What it may do and how it answers apply while an online model answers as an agent
+ * (the AI page switch, which is here only), what it runs on ({@link TaiRunsOn}), what it may do,
+ * what it uses, how it answers, and its chats. What it may do, what it uses and how it answers apply while an online model answers as an agent
  * ({@link AssistantAgentRows}), and show only then.
  */
 @Keep

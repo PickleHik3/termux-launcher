@@ -188,8 +188,8 @@ public final class AssistantExtensions {
         AssistantBash bash = new AssistantBash(application);
         AssistantExtensions out = new AssistantExtensions(chats, home, ExtensionStore.of(application),
             new NodeExtensionHosts(bash, home, () -> application.getAssets().open("assistant/extension-host/host.mjs")), app, IDLE_MS);
-        out.install = new ExtensionInstall(bash, AssistantBash.shell(), home);
-        out.packages = new ExtensionPackages(bash, AssistantBash.shell(), home, out);
+        out.install = new ExtensionInstall(bash, home);
+        out.packages = new ExtensionPackages(home, out);
         return out;
     }
 
@@ -233,6 +233,7 @@ public final class AssistantExtensions {
         for (ExtensionInfo info : files.find()) {
             if (!info.path.equals(path)) continue;
             store.enable(path.getPath(), files.hash(info));
+            forgetErrors(path.getPath());
             return;
         }
         throw new IOException("There is no extension at " + path);
@@ -241,7 +242,7 @@ public final class AssistantExtensions {
     public void disable(@NonNull File path) {
         store.disable(path.getPath());
         forgetCommands();
-        loadErrors.remove(path.getPath());
+        forgetErrors(path.getPath());
         // With the process goes whatever its code left running.
         closeHost();
     }
@@ -276,8 +277,14 @@ public final class AssistantExtensions {
         return out;
     }
 
+    /** What was said of its code as it was: of the file or folder, and of each file in it. */
+    private void forgetErrors(String path) {
+        loadErrors.keySet().removeIf(at -> at.equals(path) || at.startsWith(path + "/"));
+    }
+
     private void switchOff(String path) {
         store.changed(path);
+        forgetErrors(path);
         forgetCommands();
         closeHost();
         diagnostic(0, path, "Switched off: its files changed since it was enabled.");

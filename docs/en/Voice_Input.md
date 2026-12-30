@@ -25,8 +25,9 @@ marked **Online · sends your voice**. It uses the key you already gave; nothing
 service up does not choose it: dictation goes there only after you tap that line.
 
 - Each phrase is sent as you finish it, as sound, and comes back as text in the same card. It needs a
-  connection: when the service cannot be reached or refuses, the dictation stops and says why, and from
-  the keyboard's voice key the phone's own recognizer opens instead.
+  connection: when the service cannot be reached or refuses, the dictation stops and says why. Your voice
+  then goes nowhere else: the phone's own recognizer does not take over, also not when the microphone is
+  busy or not allowed.
 - **Voice language** set to a language is passed on; **Auto-detect** lets the service hear which it is.
 - **Google**, **NVIDIA** and **Anthropic** take no speech, so the line is not there with them.
 - Your choice is of that one service. With another service in use, dictation is as it was before you

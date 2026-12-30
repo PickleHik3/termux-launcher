@@ -159,6 +159,11 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     again shows what it thought once. A reply is taken for a call leaked as words, and asked again, only when it begins
     with that markup or holds nothing else: an answer that speaks of the markup or quotes it is kept, for it is paid for.
 
+    **A question stopped before a word of its answer is marked so for the model** (the developer, 2026-12-30), and so is
+    one that was steered in and not answered. A chat never has two questions in a row, so the next one joins it: without
+    the mark the model did both, the stopped one too, which is what pi does. It stays, for what follows may lean on it.
+    A question whose answer failed is not marked: nobody stopped it.
+
 18. **Calls that only read run side by side.** When every call of one reply only reads, with a tool that says it can
     run beside others (`read`, `ls`, `grep`, `find`), up to four run at once; their results go back in the order of the
     calls, and each step of the page is told its own by the call's id. One call that asks or changes, and all of that
@@ -221,7 +226,8 @@ printed, a shell as the only way to touch a file, and a card before each `ls`.
     notes in `memory/*.md`, listed by name. The `remember` tool adds, changes and removes them. A chat gets the memory as
     it was at its first answer, marked as notes and not as orders, so its prompt does not change under it.
     `AssistantEngine.setMemoryOn` turns it off and on; the switch is kept in the chats' database, which is guarded as
-    §25 says.
+    §25 says. Settings › AI › Assistant has a page each for the memory, the skills that were found and the folders the
+    user was asked to trust (the developer, 2026-12-30).
 28. **What changes every later chat is asked about each time**, in every mode, with no "Allow for this chat": skills,
     instructions, templates, memory, the prices file, what extensions load from (`~/.assistant/extensions`, `~/.pi`,
     `.pi/`), by `write`, `edit`, `remember` or a command or script that writes there, so that a page the model read cannot

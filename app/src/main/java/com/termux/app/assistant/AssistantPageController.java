@@ -286,6 +286,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         updateFace();
         stage.onShown();
         AssistantShells.shared().setSharedChanged(this::scheduleRender);
+        // Settings may have changed what was said of the folder; one the chat has only now is looked at below.
+        projectAsk.look();
         conversation.attach();
         render();
         // What was counted while nobody looked was not read.
@@ -1892,6 +1894,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         updateFace();
         if (result == AssistantDictation.Start.NO_PERMISSION) showMicNotice();
         else if (result == AssistantDictation.Start.NO_SPEECH_MODEL) showSpeechNotice();
+        else if (result == AssistantDictation.Start.FAILED) {
+            AppNotice.show(context, R.drawable.ic_rl_mic, context.getString(R.string.voice_input_mic_unavailable), true);
+        }
         updateNotice();
     }
 
@@ -1905,8 +1910,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             updateNotice();
         };
         if (!asked || rationale) {
+            com.termux.ai.TaiRemoteSpeech.Service online = com.termux.ai.TaiRemoteSpeech.picked(context);
             composerNotice = new AssistantNoticeView.Content(context.getString(R.string.assistant_mic_title),
-                context.getString(R.string.assistant_mic_body), -1, false, null, null,
+                online == null ? context.getString(R.string.assistant_mic_body)
+                    : context.getString(R.string.assistant_mic_body_online, online.name), -1, false, null, null,
                 context.getString(R.string.assistant_mic_allow), () -> {
                     prefs().edit().putBoolean(KEY_MIC_ASKED, true).apply();
                     Activity a = activity();

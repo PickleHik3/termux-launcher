@@ -78,11 +78,13 @@ public class AssistantPreferencesFragmentTest {
     public void theAssistantsSettingsStandThereWhileAnOnlineModelIsItsAgent() {
         assertFalse(open().findPreference(AssistantAgentRows.CATEGORY).isVisible());
         assertFalse(open().findPreference(AssistantAgentRows.MAY_CATEGORY).isVisible());
+        assertFalse(open().findPreference(AssistantAgentRows.USES_CATEGORY).isVisible());
         TaiRemoteSettings settings = new TaiRemoteSettings(context);
         settings.setBaseUrl(TaiRemotePresets.GROQ.baseUrl);
         settings.setModelId("openai/gpt-oss-120b");
         assertTrue(open().findPreference(AssistantAgentRows.CATEGORY).isVisible());
         assertTrue(open().findPreference(AssistantAgentRows.MAY_CATEGORY).isVisible());
+        assertTrue(open().findPreference(AssistantAgentRows.USES_CATEGORY).isVisible());
     }
 
     @Test

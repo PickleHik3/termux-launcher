@@ -55,7 +55,8 @@ run none of what exists. The developer wants pi's extensions to run as they are.
    or later is there, then `npm install --ignore-scripts` of pi at exactly 1.12.0 into
    `~/.assistant/extension-host`. pi packages (`npm:`, `git:`) are installed the same way, each into a
    folder of its own, off until enabled. npm is given `--git=git`: it reads the `.npmrc` of a cloned package, which
-   could else name a program of the package's to run as git while it is installed. One package is installed at a time.
+   could else name a program of the package's to run as git while it is installed. Both run on the app's install
+   screen (`InstallJob`), one at a time, each as one command, so one that was cut off can be tried again after a restart.
 10. **Stop reaches the host.** A cancelled request the extension does not let go of ends the whole
     process, which is started again when needed; other chats' calls under way then get an error. That is watched
     apart from the thread that writes to the host, and a host that takes nothing more is ended when a request's time
@@ -136,5 +137,7 @@ writes to `extensions` do (ADR 0078 §28).
 - Node (about 80 MB resident) and pi's modules (140 to 190 MB with extensions that import pi, which
   most do) stand beside the app while extensions are in use. Desktop figures; not measured on a phone.
 - A `tool_call` gate adds a round trip to each call, only with an extension that has one.
-- The settings page that lists, enables, installs and answers dialogs is still to be designed.
+- Settings › AI › Assistant › Extensions lists them, sets up Node and pi, turns each on after saying what an
+  enabled one can do, and adds and removes packages (2026-12-30). While Node or pi is missing one can only be turned
+  off: an enabled one that cannot be asked blocks every call (§4). What answers dialogs is still to be designed.
 - Checked by `scripts/extension-host-e2e.mjs <pi folder>`: the host against pi's examples.

@@ -110,10 +110,8 @@
     <string name="assistant_project_ignore">Nicht verwenden</string>
     <string name="assistant_project_skills">Skills</string>
     <string name="assistant_project_prompts">Prompts</string>
-    <plurals name="assistant_composer_hint_pictures">
-        <item quantity="one">Frag etwas zu diesem Bild</item>
-        <item quantity="other">Frag etwas zu diesen Bildern</item>
-    </plurals>
+    <string name="assistant_composer_hint_picture">Frag etwas zu diesem Bild</string>
+    <string name="assistant_composer_hint_pictures">Frag etwas zu diesen Bildern</string>
     <string name="assistant_terminal">Terminal des Assistenten</string>
     <string name="assistant_job_ask">Das im Terminal ausführen?</string>
     <string name="assistant_job_ask_build">Workspace „%1$s“ einrichten?</string>
@@ -179,6 +177,7 @@
     <string name="assistant_didnt_catch">Nicht verstanden</string>
     <string name="assistant_mic_title">Das Diktat braucht das Mikrofon.</string>
     <string name="assistant_mic_body">Android fragt einmal. Der Ton bleibt auf diesem Handy.</string>
+    <string name="assistant_mic_body_online">Android fragt einmal. Deine Stimme wird an %1$s gesendet.</string>
     <string name="assistant_mic_allow">Mikrofon erlauben</string>
     <string name="assistant_mic_off_title">Der Mikrofonzugriff ist aus.</string>
     <string name="assistant_mic_off_body">Schalte ihn für Trmx Launcher in den App-Einstellungen ein.</string>

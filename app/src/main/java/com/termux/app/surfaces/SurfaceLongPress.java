@@ -182,11 +182,6 @@ public final class SurfaceLongPress {
         if (mShown == Target.KEYBOARD) dismiss();
     }
 
-    /** The App menu's Edit dock: the Dock card. */
-    public void editDock() {
-        mHost.openCard(EditorDoor.APP_MENU_EDIT_DOCK);
-    }
-
     private void arm(@NonNull MotionEvent ev) {
         float x = ev.getRawX();
         float y = ev.getRawY();

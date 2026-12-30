@@ -110,12 +110,8 @@
     <string name="assistant_project_ignore">Не использовать</string>
     <string name="assistant_project_skills">навыки</string>
     <string name="assistant_project_prompts">промпты</string>
-    <plurals name="assistant_composer_hint_pictures">
-        <item quantity="one">Спросите об этом изображении</item>
-        <item quantity="few">Спросите об этих изображениях</item>
-        <item quantity="many">Спросите об этих изображениях</item>
-        <item quantity="other">Спросите об этих изображениях</item>
-    </plurals>
+    <string name="assistant_composer_hint_picture">Спросите об этом изображении</string>
+    <string name="assistant_composer_hint_pictures">Спросите об этих изображениях</string>
     <string name="assistant_terminal">Терминал Ассистента</string>
     <string name="assistant_job_ask">Выполнить это в терминале?</string>
     <string name="assistant_job_ask_build">Собрать Workspace «%1$s»?</string>
@@ -183,6 +179,7 @@
     <string name="assistant_didnt_catch">Не расслышал</string>
     <string name="assistant_mic_title">Для диктовки нужен микрофон.</string>
     <string name="assistant_mic_body">Android спросит один раз. Звук остаётся на телефоне.</string>
+    <string name="assistant_mic_body_online">Android спросит один раз. Ваш голос отправляется в %1$s.</string>
     <string name="assistant_mic_allow">Разрешить микрофон</string>
     <string name="assistant_mic_off_title">Доступ к микрофону выключен.</string>
     <string name="assistant_mic_off_body">Включите его для Trmx Launcher в настройках приложения.</string>

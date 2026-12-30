@@ -129,9 +129,6 @@ public class SurfaceLongPressRouteTest {
         assertEquals("popup-dock -> DOCK", EditorDoor.POPUP_DOCK.line(EditorCard.DOCK));
         assertEquals("popup-keyboard -> KEYBOARD",
             EditorDoor.POPUP_KEYBOARD.line(EditorCard.KEYBOARD));
-        assertEquals(EditorCard.DOCK, EditorDoor.APP_MENU_EDIT_DOCK.cardFor(null, null));
-        assertEquals("app-menu-edit-dock -> DOCK",
-            EditorDoor.APP_MENU_EDIT_DOCK.line(EditorCard.DOCK));
     }
 
     @Test

@@ -309,7 +309,8 @@ Workspace with a pane for each program, and goes there while it works.
 
 **Settings › AI › Assistant** has the rest: the **AI page** switch, which adds the Assistant as a
 page left of Home's first page, and what it **Runs on**. With an online model it also shows what the Assistant
-may do and how it answers. A change there counts from the next answer, and only for answers from an
+may do, what it uses ([memory, skills, projects](#teach-the-assistant-and-let-it-remember) and
+[extensions](#add-extensions-to-the-assistant)) and how it answers. A change there counts from the next answer, and only for answers from an
 online model.
 
 - **Ask before** is what the Assistant checks with you first: every change, changes to your files and
@@ -335,21 +336,42 @@ online model.
 <!-- asked: does the assistant remember things about me | make the assistant remember something | make it forget what it remembers | where do I put skills for the assistant | give the assistant standing instructions | make my own slash command -->
 
 This works with an [online model](#online-model) that can use tools. All of it is plain text files under
-your home folder, in `~/.assistant`.
+your home folder, in `~/.assistant`. **Settings › AI › Assistant** shows it under **What it uses**.
 
 - **Memory**: say "remember that I use metric units", or ask it to forget that. It keeps one short fact a
-  line in `~/.assistant/memory.md`, which you can also edit yourself, and every new chat gets them. A chat
-  you already have keeps what it started with. Longer notes go in `~/.assistant/memory/`.
+  line in `~/.assistant/memory.md`, and every new chat gets them. A chat you already have keeps what it
+  started with. The **Memory** page lists the facts: tap one to change or delete it, or tap **Add a fact**.
+  **Remember things about me** turns all of it off. Longer notes go in `~/.assistant/memory/`.
 - **Instructions**: what you write in `~/.assistant/AGENTS.md` goes to the Assistant with every question.
 - **Skills**: a folder with a `SKILL.md` in `~/.agents/skills` or `~/.assistant/skills` teaches it one
   kind of work. It reads the file when the work calls for it, or when you type `/skill:` and its name. The
-  launcher's own [agent skills](Agent_Skills.md) are found by themselves.
+  launcher's own [agent skills](Agent_Skills.md) are found by themselves. The **Skills** page lists what was
+  found, and says why one was not loaded.
 - **Your own commands**: `~/.assistant/prompts/review.md` makes `/review`. What the file says is sent in
   its place; `$1` stands for the first word you type after it, and `$@` for all of them.
 
 It asks every time before it changes any of these, also with **Ask before** set to its loosest, and shows
 what would be saved. Read it: a web page or a file can try to talk the model into keeping an order for
 later.
+
+## Add extensions to the Assistant
+<!-- asked: can the assistant use pi extensions | add more tools to the assistant | use an mcp server with the assistant | install an extension for the assistant | is an assistant extension safe -->
+
+An extension is a program that gives the Assistant more tools and commands. Extensions made for
+[pi](https://github.com/earendil-works/pi) work here, with an [online model](#online-model) that can use tools.
+Everything about them is in **Settings › AI › Assistant › Extensions**.
+
+1. Tap **Set up extensions** once. It installs Node.js and pi, which extensions run in, and takes up to 400 MB.
+2. Put an extension in `~/.assistant/extensions`, or tap **Add a package** and type where it comes from, such as
+   `npm:name` or `git:github.com/owner/name`. Extensions you already have for pi are listed too, and so are the
+   MCP servers in `~/.assistant/mcp.json`.
+3. Tap the extension, read what it is allowed to do, then tap **Turn on**.
+
+**Turn on only what you trust.** An extension can run commands, change your files, and read your chats and saved API
+keys, all without asking. When its files change, it is turned off until you turn it on again. The Assistant still asks
+before it uses a tool that an extension adds.
+
+An extension cannot ask you a question of its own yet: it gets no answer.
 
 ## Ask in several chats at once
 <!-- asked: can the assistant answer two chats at the same time | why does my question wait | what does waiting for another chat mean | how many chats can work at once -->
@@ -395,7 +417,8 @@ run commands. What you add stands above your message; tap its **×** to take it 
 - **Project folder**: the chat's commands start in that folder. The Assistant asks before it writes over or deletes
   a file of yours there. When the folder has instructions of its own, such as an `AGENTS.md` or skills, the text
   field asks whether to use them. Say **Use** only for a project you trust: the Assistant follows them like your
-  own words. **Use** for a folder that holds several projects counts for all of them.
+  own words. **Use** for a folder that holds several projects counts for all of them. Change your answer in
+  **Settings › AI › Assistant › Projects**.
 
 ## Add something while it works
 <!-- asked: can i write to the assistant while it is working | change what the assistant is doing without stopping it | take back a message to the assistant | where did the stop button go -->

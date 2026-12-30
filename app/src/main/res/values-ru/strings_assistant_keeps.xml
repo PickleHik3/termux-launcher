@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_set_uses_header">Что он использует</string>
+    <string name="assistant_memory_title">Память</string>
+    <string name="assistant_memory_line">Что он помнит о вас.</string>
+    <string name="assistant_skills_title">Навыки</string>
+    <string name="assistant_skills_line">Чему его научили.</string>
+    <string name="assistant_extensions_title">Расширения</string>
+    <string name="assistant_extensions_line">Программы, которые дают ему больше инструментов.</string>
+    <string name="assistant_projects_title">Проекты</string>
+    <string name="assistant_projects_line">Папки, чьим инструкциям он может следовать.</string>
+    <string name="assistant_keeps_failed">Не получилось</string>
+    <string name="assistant_memory_switch">Запоминать обо мне</string>
+    <string name="assistant_memory_switch_line">Ассистент хранит короткие факты и начинает с них каждый новый чат.</string>
+    <string name="assistant_memory_facts">Факты</string>
+    <string name="assistant_memory_add">Добавить факт</string>
+    <string name="assistant_memory_change">Изменить факт</string>
+    <string name="assistant_memory_hint">Я пользуюсь метрическими единицами</string>
+    <string name="assistant_memory_full">Память заполнена. Сначала удалите какой-нибудь факт.</string>
+    <string name="assistant_memory_notes">Длинные заметки в ~/.assistant/memory: %1$s</string>
+    <string name="assistant_skills_lede">Навык учит Ассистента одному виду работы. Это папка с файлом SKILL.md в ~/.agents/skills или ~/.assistant/skills.</string>
+    <string name="assistant_skills_none">Навыки не найдены.</string>
+    <string name="assistant_skills_problems">Проблемы</string>
+    <string name="assistant_projects_lede">Если в папке есть свои инструкции или навыки, Ассистент спрашивает, использовать ли их. Здесь можно изменить ответ.</string>
+    <string name="assistant_projects_none">О папках вас ещё не спрашивали.</string>
+    <string name="assistant_projects_ask">Спросить снова</string>
+    <string name="assistant_extensions_lede">Расширения для pi работают и здесь. Положите их в ~/.assistant/extensions или добавьте пакет.</string>
+    <string name="assistant_extensions_setup">Настроить расширения</string>
+    <string name="assistant_extensions_setup_line">Устанавливает Node.js и pi, в которых они работают. Занимает до 400 МБ.</string>
+    <string name="assistant_extensions_none">Расширения не найдены.</string>
+    <string name="assistant_extensions_add">Добавить пакет</string>
+    <string name="assistant_extensions_add_hint">npm:name или git:github.com/owner/name</string>
+    <string name="assistant_extensions_add_bad">Начните с npm: или git:</string>
+    <string name="assistant_extension_changed">Его файлы изменились, поэтому оно выключено.</string>
+    <string name="assistant_extension_error">Не удалось загрузить.</string>
+    <string name="assistant_extension_warning">Расширение — это программа. Оно может выполнять команды, менять ваши файлы и читать ваши чаты и сохранённые ключи API, и всё это без спроса. Включайте только то, чему доверяете.</string>
+    <string name="assistant_extension_turn_off">Выключить</string>
+</resources>

@@ -47,6 +47,10 @@ public class AgentKnowledgeTest {
                 if (trusted == null) said.remove(path);
                 else said.put(path, trusted);
             }
+
+            @NonNull @Override public java.util.Map<String, Boolean> projectTrusts() {
+                return said;
+            }
         }), new AgentMemory(home, () -> true));
     }
 

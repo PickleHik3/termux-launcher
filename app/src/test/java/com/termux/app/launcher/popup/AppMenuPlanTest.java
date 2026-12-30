@@ -4,7 +4,6 @@ import static com.termux.app.launcher.popup.AppMenuPlan.Row.ADD_TO_FOLDER;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.ADD_TO_HOME;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.APP_INFO;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.CHANGE_ICON;
-import static com.termux.app.launcher.popup.AppMenuPlan.Row.EDIT_DOCK;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.HIDE;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.MORE_SHORTCUTS;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.MOVE_TO_DOCK;
@@ -46,16 +45,6 @@ public class AppMenuPlanTest {
         assertEquals(Collections.singletonList(
                 Arrays.asList(WIDGETS, APP_INFO, ADD_TO_HOME, UNPIN, CHANGE_ICON, UNINSTALL)),
             AppMenuPlan.groups(dockApp()));
-    }
-
-    @Test
-    public void anIconPressedOnTheDock_endsWithEditDockAloneInItsGroup() {
-        AppMenuPlan.Inputs in = dockApp();
-        in.onDock = true;
-        assertEquals(Arrays.asList(
-                Arrays.asList(WIDGETS, APP_INFO, ADD_TO_HOME, UNPIN, CHANGE_ICON, UNINSTALL),
-                Collections.singletonList(EDIT_DOCK)),
-            AppMenuPlan.groups(in));
     }
 
     @Test
@@ -309,17 +298,6 @@ public class AppMenuPlanTest {
     }
 
     @Test
-    public void theRootGroupSitsBeforeEditDock() {
-        AppMenuPlan.Inputs in = dockApp();
-        in.rootActions = true;
-        in.onDock = true;
-        List<List<AppMenuPlan.Row>> groups = AppMenuPlan.groups(in);
-        assertEquals(3, groups.size());
-        assertEquals(AppMenuPlan.Row.FORCE_STOP, groups.get(1).get(0));
-        assertEquals(Collections.singletonList(EDIT_DOCK), groups.get(2));
-    }
-
-    @Test
     public void anAndroidAppInTheDrawer_endsWithUninstallThenHide() {
         AppMenuPlan.Inputs in = dockApp();
         in.source = AppMenuPlan.Source.UNPINNED;
@@ -343,10 +321,9 @@ public class AppMenuPlanTest {
     }
 
     @Test
-    public void aBarApp_hasRemoveFromDockAndEditDock_andNoDrawerRows() {
-        assertEquals(Arrays.asList(
-                Arrays.asList(WIDGETS, APP_INFO, REMOVE_FROM_DOCK, CHANGE_ICON, UNINSTALL),
-                Collections.singletonList(EDIT_DOCK)),
+    public void aBarApp_hasRemoveFromDock_andNoDrawerRows() {
+        assertEquals(Collections.singletonList(
+                Arrays.asList(WIDGETS, APP_INFO, REMOVE_FROM_DOCK, CHANGE_ICON, UNINSTALL)),
             AppMenuPlan.groups(barApp()));
     }
 
@@ -354,18 +331,7 @@ public class AppMenuPlanTest {
     public void aBarLinuxApp_hasNoPackageRowsAndNoHide() {
         AppMenuPlan.Inputs in = barApp();
         in.androidPackage = false;
-        assertEquals(Arrays.asList(
-                Arrays.asList(REMOVE_FROM_DOCK, CHANGE_ICON),
-                Collections.singletonList(EDIT_DOCK)),
-            AppMenuPlan.groups(in));
-    }
-
-    @Test
-    public void aBarAppWithoutAnEditDockHost_hasNoEditDockGroup() {
-        AppMenuPlan.Inputs in = barApp();
-        in.onDock = false;
-        assertEquals(Collections.singletonList(
-                Arrays.asList(WIDGETS, APP_INFO, REMOVE_FROM_DOCK, CHANGE_ICON, UNINSTALL)),
+        assertEquals(Collections.singletonList(Arrays.asList(REMOVE_FROM_DOCK, CHANGE_ICON)),
             AppMenuPlan.groups(in));
     }
 

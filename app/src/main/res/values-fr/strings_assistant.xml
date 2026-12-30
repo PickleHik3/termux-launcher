@@ -110,11 +110,8 @@
     <string name="assistant_project_ignore">Ne pas utiliser</string>
     <string name="assistant_project_skills">skills</string>
     <string name="assistant_project_prompts">prompts</string>
-    <plurals name="assistant_composer_hint_pictures">
-        <item quantity="one">Une question sur cette image</item>
-        <item quantity="many">Une question sur ces images</item>
-        <item quantity="other">Une question sur ces images</item>
-    </plurals>
+    <string name="assistant_composer_hint_picture">Une question sur cette image</string>
+    <string name="assistant_composer_hint_pictures">Une question sur ces images</string>
     <string name="assistant_terminal">Terminal de l’Assistant</string>
     <string name="assistant_job_ask">Exécuter ceci dans le terminal ?</string>
     <string name="assistant_job_ask_build">Préparer le Workspace « %1$s » ?</string>
@@ -181,6 +178,7 @@
     <string name="assistant_didnt_catch">Je n’ai pas compris</string>
     <string name="assistant_mic_title">La dictée a besoin du micro.</string>
     <string name="assistant_mic_body">Android demande une seule fois. Le son reste sur ce téléphone.</string>
+    <string name="assistant_mic_body_online">Android demande une seule fois. Votre voix est envoyée à %1$s.</string>
     <string name="assistant_mic_allow">Autoriser le micro</string>
     <string name="assistant_mic_off_title">L’accès au micro est désactivé.</string>
     <string name="assistant_mic_off_body">Activez-le pour Trmx Launcher dans les paramètres de l’appli.</string>

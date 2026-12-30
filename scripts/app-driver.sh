@@ -5,8 +5,8 @@
 #   ad lease acquire --any "what you are checking"    # prints the slot; then `ad -s SLOT emu start`
 #   SLOT=<slot> scripts/app-driver.sh COMMAND
 #
-# SLOT=hub is the developer's test device with a real GPU. It takes the arm64 build (apk-store get REF --abi
-# arm64-v8a) and a phone's shape until `done`. `update` installs there; `fresh` does not, as ad wipes no real device.
+# SLOT=htc is the agents' own phone (HTC 5G Hub), with a real GPU: the first choice for performance, smoothness and
+# the assistant. It takes the arm64 build (apk-store get REF --abi arm64-v8a) and a phone's shape until `done`.
 #
 #   fresh [apk]     wipe-install the debug APK, wait for the bootstrap, clear the first run (2-3 min)
 #   update [apk]    install over the top (keeps data), relaunch
@@ -27,7 +27,7 @@
 #   film NAME 'CMD' run CMD as sh does ('launcherctl pane open', 'launcherctl action run overview.toggle') with
 #                   animations 4 times slower and film it: a sheet of the motion in $OUT/NAME/sheet.png,
 #                   every frame beside it. A file instead of CMD is touches for `ad play`. This is for how
-#                   motion looks; frame times are pong's to tell
+#                   motion looks; frame times are the HTC's to tell
 #   smoke           a shot of Home, a terminal, the drawer and Settings, and a crash check (1-2 min)
 #   smoke edit [light|dark|large|side]
 #                   the same for edit mode: every page of every card on its strip, top and end, in
@@ -49,7 +49,7 @@
 set -u
 usage() { sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0"; exit 2; }
 [ $# -gt 0 ] || usage
-SLOT=${SLOT:?name the emulator slot you leased: SLOT=omen scripts/app-driver.sh ...}
+SLOT=${SLOT:?name the emulator slot you leased: SLOT=local-2 scripts/app-driver.sh ...}
 PKG=${PKG:-com.termux} OUT=${OUT:-/tmp/trmx-shots/$SLOT}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 AD=${AD:-$HOME/.claude/skills/android-control/ad}
@@ -60,20 +60,22 @@ export AD_RUNAS_PRELUDE="P=$F; export HOME=\$P/home PREFIX=\$P/usr TMPDIR=\$P/us
 fails=0
 a() { "$AD" -s "$SLOT" "$@"; }
 die() { echo "FAIL $*" >&2; exit 1; }
-# Emulators and the hub only, whatever the name: `fresh` wipes data, and the rest taps and types. The hub is
-# the device whose serial its line in ad's targets gives, so a phone that answers in its place is refused.
-ABI=x86_64 STOCK=com.google.android.apps.nexuslauncher/.NexusLauncherActivity
+# Emulators and the HTC only, whatever the name: `fresh` wipes data, and the rest taps and types. The HTC goes by its
+# name or its id in ad's targets (`hub`), as a lease on its bare address would be a second one, and must have the
+# serial its line there gives, so a phone that answers in its place is refused.
+HTC="" ABI=x86_64 STOCK=com.google.android.apps.nexuslauncher/.NexusLauncherActivity
 case "$(a shell 'getprop ro.boot.qemu; getprop ro.kernel.qemu')" in
     *1*) ;;
-    *)  hw=$(sed -n 's/^hub[[:space:]].*[[:space:]]hw=\([^[:space:]]*\).*/\1/p' "$HOME/.config/ad/targets" 2>/dev/null)
-        [ "$SLOT" = hub ] && [ -n "$hw" ] && [ "$(a shell getprop ro.serialno)" = "$hw" ] ||
-            die "$SLOT is not a running emulator you hold the lease on, nor the hub"
+    *)  case "${SLOT,,}" in htc|hub) ;; *) die "$SLOT is not a running emulator you hold the lease on, nor the HTC" ;; esac
+        hw=$(sed -n 's/^hub[[:space:]].*[[:space:]]hw=\([^[:space:]]*\).*/\1/p' "$HOME/.config/ad/targets" 2>/dev/null)
+        [ -n "$hw" ] && [ "$(a shell getprop ro.serialno)" = "$hw" ] ||
+            die "$SLOT does not have the HTC's serial, or you do not hold its lease"
         # Its Trmx holds the ssh server that installs go through.
-        [ "$PKG" != io.trmx.tl ] || die "Trmx on the hub is its way in: drive com.termux there"
-        ABI=arm64-v8a STOCK=com.android.launcher3/.uioverrides.QuickstepLauncher
+        [ "$PKG" != io.trmx.tl ] || die "Trmx on the HTC is its way in: drive com.termux there"
+        HTC=1 ABI=arm64-v8a STOCK=com.android.launcher3/.uioverrides.QuickstepLauncher
         if [ "$1" != done ] && ! a shell wm size | grep -q 'Override size: 1080x2340'; then
             a shell 'input keyevent 224; settings put system accelerometer_rotation 0; settings put system user_rotation 0
-                wm size 1080x2340; wm density 420' >/dev/null || die "could not give the hub a phone's shape (do you hold its lease?)"
+                wm size 1080x2340; wm density 420' >/dev/null || die "could not give the HTC a phone's shape (do you hold its lease?)"
             sleep 3
         fi ;;
 esac
@@ -147,8 +149,8 @@ apk_package() {
 }
 install() { # install <apk or ""> [--fresh]
     local f=${1:-$(apk)}; [ -f "$f" ] || die "no $f; build it: gradle-slot :app:assembleDebug"
-    # By what the APK is, not by PKG: Trmx installed over itself on the hub stops the server it came through.
-    [ "$SLOT" != hub ] || [ "$(apk_package "$f")" = com.termux ] || die "only com.termux goes on the hub, and $f is not known to be it"
+    # By what the APK is, not by PKG: Trmx installed over itself on the HTC stops the server it came through.
+    [ -z "$HTC" ] || [ "$(apk_package "$f")" = com.termux ] || die "only com.termux goes on the HTC, and $f is not known to be it"
     a install "$f" ${2:-} | tail -1 | grep -q Success || die "install of $f"
     # An APK of another edition goes in beside the app, and an install that never arrived says nothing.
     [ "$(a shell "md5sum \$(pm path $PKG | cut -d: -f2 | head -n 1) </dev/null" | cut -c1-32)" = "$(md5sum <"$f" | cut -c1-32)" ] ||
@@ -384,7 +386,7 @@ term)   term "${2:?CMD}" ;;
 shot)   shot "${2:?NAME}" ;;
 done)
     a shell cmd package set-home-activity "$STOCK"
-    [ "$SLOT" != hub ] || a shell 'wm size reset; wm density reset'
+    [ -z "$HTC" ] || a shell 'wm size reset; wm density reset'
     a stop "$PKG"; a lease release ;;
 in)     in_states "${@:2}" ;;
 both)   both "${2:?OLD.apk}" "${@:3}" ;;
