@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_web_title">Webbrowser</string>
+    <string name="assistant_web_line">Der Assistent kann Webseiten öffnen und benutzen. Braucht einen Download von 194 MB.</string>
+    <string name="assistant_web_line_there">Der Assistent kann Webseiten öffnen und benutzen.</string>
+    <string name="assistant_web_install">Browser installieren</string>
+    <string name="assistant_web_install_line">Braucht etwa 1 GB auf dem Smartphone.</string>
+    <string name="assistant_web_update">Browser aktualisieren</string>
+    <string name="assistant_web_sent">Was die Seite zeigt, wird an %1$s gesendet.</string>
+    <string name="assistant_web_opened">Mit deinen Anmeldungen in terminal-browser. In diesem Chat kann er %1$s dann in deinem Namen lesen und benutzen.</string>
+    <string name="assistant_web_look">Seite ansehen</string>
+    <string name="assistant_web_choose">„%1$s“ auswählen</string>
+    <string name="assistant_web_answer">„%1$s“ mit „%2$s“ beantworten</string>
+    <string name="assistant_web_use">„%1$s“ benutzen</string>
+    <string name="assistant_web_show">Dir %1$s in einem Bereich zeigen</string>
+    <string name="assistant_web_close">Seite schließen</string>
+    <string name="assistant_web_delete_title">Daten des Browsers löschen?</string>
+    <string name="assistant_web_delete_body">Der eigene Browser des Assistenten wird überall abgemeldet und verliert seine Downloads und was Seiten dort gespeichert haben (%1$s). Deine Browser bleiben, wie sie sind. Das lässt sich nicht rückgängig machen.</string>
+    <string name="assistant_storage_delete_data_web">Webbrowser: %1$s</string>
+    <string name="assistant_web_sends">Das kann auf %1$s etwas senden.</string>
+    <string name="assistant_web_buys">Das kann auf %1$s Geld kosten.</string>
+    <string name="assistant_web_deletes">Das kann auf %1$s etwas löschen.</string>
+    <string name="assistant_web_sets">Das kann auf %1$s eine Einstellung ändern.</string>
+</resources>

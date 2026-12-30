@@ -39,6 +39,7 @@ public class AssistantStorageFragment extends MaterialPreferenceFragment {
     static final String KEY_DELETE_CHATS = "tai_delete_all_chats";
     static final String KEY_DELETE_DATA = "assistant_delete_data";
     static final String KEY_SANDBOX = "assistant_storage_sandbox";
+    static final String KEY_WEB = "assistant_storage_web";
     private static final String KEY_KEEP_NOTE = "assistant_storage_keep_note";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -96,6 +97,7 @@ public class AssistantStorageFragment extends MaterialPreferenceFragment {
             });
         }
         tapped(KEY_SANDBOX, this::askDeleteSandbox);
+        tapped(KEY_WEB, this::askDeleteWeb);
         tapped(KEY_DELETE_CHATS, this::askDeleteChats);
         tapped(KEY_DELETE_DATA, this::askDeleteAll);
         Preference total = findPreference(KEY_TOTAL);
@@ -198,6 +200,11 @@ public class AssistantStorageFragment extends MaterialPreferenceFragment {
             sandbox.setSummary(kept.sandboxWorks ? getString(R.string.assistant_sandbox_works) : null);
             sandbox.setEnabled(!kept.sandboxWorks);
         }
+        SettingsValuePreference web = findPreference(KEY_WEB);
+        if (web != null) {
+            web.setVisible(kept.webBytes > 0);
+            web.setValue(size(kept.webBytes), false);
+        }
         int chats = kept.of(Kind.CHATS).size();
         Preference deleteChats = findPreference(KEY_DELETE_CHATS), deleteData = findPreference(KEY_DELETE_DATA);
         if (deleteChats != null) {
@@ -238,18 +245,31 @@ public class AssistantStorageFragment extends MaterialPreferenceFragment {
             .show();
     }
 
+    private void askDeleteWeb() {
+        Context context = getContext();
+        if (context == null || kept == null) return;
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.assistant_web_delete_title)
+            .setMessage(getString(R.string.assistant_web_delete_body, size(kept.webBytes)))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.tai_delete_all_chats_confirm, (d, which) -> AssistantEngine.getInstance(context).deleteWeb())
+            .show();
+    }
+
     /** The files made in chats have a tick of their own, set at first: the row says all of it goes. */
     private void askDeleteAll() {
         Context context = getContext();
         if (context == null || kept == null) return;
         String chats = sizeOrNone(Kind.CHATS), pictures = sizeOrNone(Kind.PICTURES), output = sizeOrNone(Kind.OUTPUT);
-        AssistantDeleteDialog.ask(context, getString(R.string.assistant_storage_delete_data_title),
-            kept.sandboxBytes == 0 ? getString(R.string.assistant_storage_delete_data_body, chats, pictures, output)
-                : getString(R.string.assistant_storage_delete_data_body_sandbox, chats, pictures, output, size(kept.sandboxBytes)),
-            null, true, this::isResumed, files -> {
+        String body = kept.sandboxBytes == 0 ? getString(R.string.assistant_storage_delete_data_body, chats, pictures, output)
+            : getString(R.string.assistant_storage_delete_data_body_sandbox, chats, pictures, output, size(kept.sandboxBytes));
+        // One more line of the list, before the sentence under it.
+        if (kept.webBytes > 0) body = body.replace("\n\n", "\n" + getString(R.string.assistant_storage_delete_data_web, size(kept.webBytes)) + "\n\n");
+        AssistantDeleteDialog.ask(context, getString(R.string.assistant_storage_delete_data_title), body, null, true, this::isResumed, files -> {
                 AssistantEngine engine = AssistantEngine.getInstance(context);
                 engine.deleteAllChats(files);
                 engine.deleteSandbox();
+                engine.deleteWeb();
             });
     }
 

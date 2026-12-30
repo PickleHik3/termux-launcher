@@ -1,0 +1,165 @@
+package com.termux.app.assistant.web;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** A browser that answers as the real one was seen to, over pages written as it lists them. */
+final class WebFake implements WebBrowser.Program {
+    private static final Pattern ELEMENT = Pattern.compile("^ *- (\\w+)(?: \"((?:[^\"\\\\]|\\\\.)*)\")? \\[(?:[^\\]]*, )?ref=(e\\d+)");
+
+    final Map<String, String> pages = new HashMap<>();
+    /** What an element of the page now does, by its ref; and fields that hold a password. */
+    final Map<String, Runnable> does = new HashMap<>();
+    final Set<String> passwords = new HashSet<>();
+    final Map<String, JSONArray> offers = new HashMap<>();
+    /** Every command that did something, and every start of the program. */
+    final List<String> done = new ArrayList<>(), started = new ArrayList<>();
+    @Nullable String missing, dialog;
+    boolean dies, attached;
+    String url = "about:blank";
+    int tabs = 1, browsers;
+    /** The tab a call began in: it stays there, also when a link opens another. */
+    private int in;
+    private String opener = url;
+    /** How often its helper has not heard of the tab yet. */
+    int late;
+    /** How many of the next looks end in a tab that another browser opened meanwhile. */
+    int astray;
+
+    static WebFake shop() {
+        WebFake web = new WebFake();
+        web.pages.put("https://shop.example/", "- banner\n  - searchbox \"Search products\" [ref=e9]\n  - button \"Search\" [ref=e10]\n- main\n  - heading \"Blue mug\" [level=1, ref=e1]\n  - paragraph\n"
+            + "    - StaticText \"A mug for 350 ml. 4.500 KD.\"\n  - button \"Add to cart\" [ref=e2]\n  - button \"Buy now\" [ref=e3]\n  - form\n    - LabelText\n      - StaticText \"Your message \"\n"
+            + "      - textbox \"Your message \" [ref=e15]\n    - textbox \"Password \" [ref=e16]\n    - combobox \"Colour\" [expanded=false, ref=e13]: Blue\n      - MenuListPopup\n"
+            + "        - option \"Blue\" [selected, ref=e17]\n        - option \"Red\" [ref=e18]\n    - button \"Go on\" [ref=e14]\n    - button [ref=e20]\n  - generic [ref=e5] clickable [cursor:pointer, onclick]\n"
+            + "    - StaticText \"More details\"\n  - button \"Accept all\" [ref=e21]\n  - button \"Off\" [disabled, ref=e22]\n- dialog \"Sure?\"\n  - paragraph\n    - StaticText \"Send this to everyone?\"\n  - button \"Yes\" [ref=e29]");
+        web.passwords.add("e16");
+        return web;
+    }
+
+    /** Writes {@code text} into a field of the page now, as the browser lists it then. */
+    void write(String ref, String text) {
+        pages.put(url, pages.get(url).replaceFirst("(?m)^( *- [^\\n]*ref=" + ref + "\\])[^\\n]*$", "$1" + (text.isEmpty() ? "" : Matcher.quoteReplacement(": " + text))));
+    }
+
+    @Nullable @Override public String missing() {
+        return missing;
+    }
+
+    @Override public boolean show(long chatId, boolean mine, @NonNull String id) {
+        done.add("show " + id + (mine ? " mine" : ""));
+        return attached = true;
+    }
+
+    @NonNull @Override public WebBrowser.Ran run(boolean mine, @NonNull List<String> words, @Nullable String in, @NonNull BooleanSupplier cancelled) {
+        started.add(String.join(" ", words) + (mine ? " (mine)" : ""));
+        if (words.get(0).equals("--headless")) return new WebBrowser.Ran(0, "browser id: 77-" + ++browsers + "\n", "");
+        if (words.get(0).equals("ls")) {
+            JSONArray its = new JSONArray();
+            try {
+                for (int i = 1; i <= tabs; i++) its.put(new JSONObject().put("id", i).put("targetId", "T" + i));
+                return new WebBrowser.Ran(0, new JSONObject().put("browsers", new JSONArray().put(new JSONObject().put("key", "12-1").put("tabs", new JSONArray().put(new JSONObject().put("targetId", "OTHER"))))
+                    .put(new JSONObject().put("key", "77-" + browsers).put("attached", attached).put("tabs", its))).toString(), "");
+            } catch (JSONException e) {
+                throw new AssertionError(e);
+            }
+        }
+        if (!words.get(0).equals("action")) return new WebBrowser.Ran(0, "", "");
+        if (words.contains("close")) {
+            tabs--;
+            url = opener;
+            return new WebBrowser.Ran(0, "{}", "");
+        }
+        if (dies) return new WebBrowser.Ran(1, "", "no browser 77-1");
+        if (late > 0) {
+            late--;
+            return new WebBrowser.Ran(1, "", "terminal-browser: agent-browser does not see terminal browser tab 1 (" + url + ") yet");
+        }
+        try {
+            this.in = tabs;
+            String from = url;
+            int had = tabs;
+            JSONArray all = new JSONArray(in), out = new JSONArray();
+            for (int i = 0; i < all.length(); i++) {
+                boolean elsewhere = tabs > this.in && all.getJSONArray(i).getString(0).matches("get|eval|snapshot|webmcp");
+                String now = url;
+                if (elsewhere) url = from;
+                out.put(answer(all.getJSONArray(i)));
+                if (elsewhere) url = now;
+            }
+            if (tabs > had) opener = from;
+            return new WebBrowser.Ran(0, out.toString(), "");
+        } catch (JSONException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private JSONObject answer(JSONArray command) throws JSONException {
+        JSONObject out = new JSONObject().put("command", command).put("success", true).put("error", JSONObject.NULL);
+        String verb = command.getString(0), first = command.optString(1);
+        if (dialog != null && !verb.equals("dialog")) return out.put("success", false).put("error", "A JavaScript confirm dialog is blocking the page").put("result", JSONObject.NULL);
+        JSONObject result = new JSONObject();
+        if (!verb.equals("wait") && !verb.equals("tab") && !verb.equals("get") && !verb.equals("eval") && !verb.equals("snapshot") && !verb.equals("webmcp") && !(verb.equals("dialog") && first.equals("status"))
+            || verb.equals("webmcp") && first.equals("invoke") || verb.equals("wait") && first.matches("\\d{4,}")) done.add(command.join(" ").replace("\"", ""));
+        switch (verb) {
+            case "goto":
+                if (first.contains("nowhere")) return out.put("success", false).put("error", "Navigation failed: net::ERR_NAME_NOT_RESOLVED").put("result", JSONObject.NULL);
+                url = first;
+                break;
+            case "eval":
+                result.put("result", first.equals("location.href") ? url : "Title of " + url.length());
+                break;
+            case "snapshot":
+                String page = astray > 0 ? "- heading \"Somebody else's\" [ref=e1]" : pages.getOrDefault(url, "- main");
+                JSONObject refs = new JSONObject();
+                for (String line : page.split("\n")) {
+                    Matcher element = ELEMENT.matcher(line);
+                    if (element.find()) refs.put(element.group(3), new JSONObject().put("role", element.group(1)).put("name", element.group(2) == null ? "" : new JSONArray("[\"" + element.group(2) + "\"]").getString(0)));
+                }
+                result.put("snapshot", page).put("refs", refs);
+                break;
+            case "get":
+                if (first.equals("count")) result.put("count", pages.getOrDefault(url, "").contains("Password") ? 1 : 0);
+                else result.put("value", command.getString(3).equals("type") && passwords.contains(command.getString(2).substring(1)) ? "password" : JSONObject.NULL);
+                break;
+            case "tab":
+                JSONArray list = new JSONArray();
+                for (int i = 1; i <= tabs; i++) list.put(new JSONObject().put("active", i == in && astray == 0).put("targetId", "T" + i));
+                list.put(new JSONObject().put("active", astray > 0).put("targetId", "OTHER"));
+                if (astray > 0) astray--;
+                result.put("tabs", list);
+                break;
+            case "webmcp":
+                if (first.equals("list")) result.put("tools", offers.getOrDefault(url, new JSONArray()));
+                else result.put("output", new JSONObject().put("content", "Added mug"));
+                break;
+            case "dialog":
+                if (first.equals("status")) result.put("hasDialog", dialog != null).put("message", dialog == null ? "" : dialog).put("type", "confirm");
+                else dialog = null;
+                break;
+            case "click":
+                Runnable does = this.does.get(first.substring(1));
+                if (does != null) does.run();
+                break;
+            case "fill":
+                write(first.substring(1), command.getString(2));
+                break;
+            default:
+        }
+        return out.put("result", result);
+    }
+}

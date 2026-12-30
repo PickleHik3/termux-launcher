@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The browser the Assistant opens pages in: its switch and its install, what the user reads of a step, its place on the Storage page. -->
+<resources>
+    <string name="assistant_web_title">Web browser</string>
+    <string name="assistant_web_line">The Assistant can open and use web pages. Needs a 194 MB download.</string>
+    <string name="assistant_web_line_there">The Assistant can open and use web pages.</string>
+    <string name="assistant_web_install">Install the browser</string>
+    <string name="assistant_web_install_line">Takes about 1 GB on the phone.</string>
+    <string name="assistant_web_update">Update the browser</string>
+    <string name="assistant_web_sent">What the page shows is sent to %1$s.</string>
+    <string name="assistant_web_opened">With your sign-ins in terminal-browser. In this chat it can then read and use %1$s as you.</string>
+    <string name="assistant_web_look">Look at the page</string>
+    <string name="assistant_web_choose">Choose “%1$s”</string>
+    <string name="assistant_web_answer">Answer “%1$s” with “%2$s”</string>
+    <string name="assistant_web_use">Use “%1$s”</string>
+    <string name="assistant_web_show">Show you %1$s in a pane</string>
+    <string name="assistant_web_close">Close the page</string>
+    <string name="assistant_web_delete_title">Delete the browser’s data?</string>
+    <string name="assistant_web_delete_body">The Assistant’s own browser is signed out everywhere and loses its downloads and what pages kept there (%1$s). Your own browsers stay as they are. This can’t be undone.</string>
+    <string name="assistant_storage_delete_data_web">Web browser: %1$s</string>
+    <string name="assistant_web_sends">This may send something on %1$s.</string>
+    <string name="assistant_web_buys">This may cost money on %1$s.</string>
+    <string name="assistant_web_deletes">This may delete something on %1$s.</string>
+    <string name="assistant_web_sets">This may change a setting on %1$s.</string>
+</resources>

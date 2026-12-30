@@ -1679,7 +1679,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 }
                 for (int i = 0; i < count; i++) {
                     TextView line = (TextView) words.getChildAt(i);
-                    line.setTypeface(step.kind == AssistantJob.Kind.SETTING || step.kind == AssistantJob.Kind.PHONE || step.kind == AssistantJob.Kind.AGENT || plan ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
+                    line.setTypeface(step.kind == AssistantJob.Kind.SETTING || step.isAbroad() || step.kind == AssistantJob.Kind.AGENT || plan ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
                     line.setTextColor(p.onSurface);
                     line.setMaxLines(open ? Integer.MAX_VALUE : told ? TOLD_LINES : live && !panes && !plan ? 2 : 1);
                     line.setEllipsize(open ? null : android.text.TextUtils.TruncateAt.END);

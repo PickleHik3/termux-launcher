@@ -130,6 +130,7 @@ final class AssistantAgent {
         PhoneSettings phone = new PhoneSettings(app);
         ScreenCommands.allowedBy(phone::isOn);
         tools.add(AssistantPhone.getInstance(app).control.tool(app, sees));
+        tools.add(AssistantWeb.getInstance(app).tool(sees));
         File guide = AssistantGuideFiles.folder(home);
         String appName = AgentAnswers.appName(app);
         String system = "Android " + Build.VERSION.RELEASE + ", " + (Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
