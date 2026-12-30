@@ -894,7 +894,43 @@ public class AssistantChatViewTest {
             boolean says = false;
             for (TextView view : seen(chat.thread())) says |= view.getText().toString().equals("Let me see");
             assertEquals(open, says);
-            chat.toggleThoughts(2L, render);
+            chat.toggleThoughts(2L, new java.util.HashMap<>(), render);
+        }
+    }
+
+    /** In a card that is folded to its title too, and one far above the end of its answer comes into view. */
+    @Test
+    public void whatAnAnswerThoughtBeforeItsStepsShowsOnceAskedFor() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        AssistantJob job = ran(ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "one", AssistantJob.State.DONE, ""),
+            AssistantJob.Kind.PROGRAM, "two", AssistantJob.State.DONE, "");
+        StringBuilder words = new StringBuilder("Now.\n\nDone.");
+        for (int i = 0; i < 60; i++) words.append("\n\nAnd line ").append(i);
+        for (String said : new String[] {"Now.\n\nDone.", words.toString()}) {
+            List<AssistantMessage> messages = Arrays.asList(user(1, "q"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, said,
+                AssistantMessage.STATE_COMPLETE, null, 2, 3200L, 400L, 90, "Let me see", 1600L, null, null, job.toJson()));
+            AssistantRows.Context context = new AssistantRows.Context();
+            context.thoughts = chat.openThoughts();
+            chat.openThoughts().clear();
+            java.util.Map<String, Boolean> opened = new java.util.HashMap<>();
+            context.opened = opened;
+            Runnable render = () -> chat.submit(AssistantRows.build(messages, -1, context));
+            render.run();
+            chat.scrollToEnd();
+            for (boolean open : new boolean[] {false, true, false}) {
+                layout(chat, Math.round(360 * d), Math.round(700 * d));
+                ShadowLooper.idleMainLooper();
+                layout(chat, Math.round(360 * d), Math.round(700 * d));
+                boolean says = false;
+                for (TextView view : seen(chat.thread())) says |= view.getText().toString().equals("Let me see");
+                assertEquals(open, says);
+                // The user folds the card over them: asked for again they come again.
+                if (open) opened.put("j2", false);
+                if (open) render.run();
+                if (open) chat.toggleThoughts(2L, opened, render);
+                chat.toggleThoughts(2L, opened, render);
+            }
         }
     }
 

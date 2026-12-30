@@ -18,6 +18,8 @@ import com.termux.app.assistant.agent.tools.PlanTool;
 final class AssistantPlanView extends ScrollView {
     /** The most of the screen's height it takes. */
     private static final float MOST = .4f;
+    /** The room a mark has beside its step, as large as the words are. */
+    private static final float MARK_SP = 24f;
 
     private final TextView list;
 
@@ -57,7 +59,7 @@ final class AssistantPlanView extends ScrollView {
     @NonNull
     static CharSequence steps(@NonNull Context context, @NonNull String plan, @NonNull AssistantUi.Palette p, boolean counts) {
         SpannableStringBuilder out = new SpannableStringBuilder();
-        int in = AssistantUi.dp(context, 24), whole = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        int in = Math.round(MARK_SP * context.getResources().getDisplayMetrics().scaledDensity), whole = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
         String[] lines = plan.trim().split("\n");
         if (counts) out.append(lines[0].split(" ", 2)[0]);
         for (int i = 1; i < lines.length; i++) {

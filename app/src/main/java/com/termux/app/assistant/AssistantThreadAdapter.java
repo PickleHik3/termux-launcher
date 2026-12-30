@@ -186,17 +186,20 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         return expandedThinking;
     }
 
-    /** Shows what the answer {@code messageId} thought, or no more; the key of the first row that is to be bound for it, null for none. */
+    /** Shows what the answer {@code messageId} thought, or no more; the row they are in, null for none. */
     @Nullable
-    String toggleThoughts(long messageId) {
-        if (!expandedThinking.remove(messageId)) expandedThinking.add(messageId);
-        String first = null;
-        for (int i = 0; i < rows.size(); i++) {
-            if (rows.get(i).messageId != messageId || !rows.get(i).hasThinking()) continue;
-            if (first == null) first = rows.get(i).key;
-            notifyItemChanged(i);
+    AssistantRows.Row toggleThoughts(long messageId) {
+        AssistantRows.Row has = null;
+        for (int i = 0; has == null && i < rows.size(); i++) {
+            if (rows.get(i).messageId == messageId && rows.get(i).hasThinking()) {
+                has = rows.get(i);
+                notifyItemChanged(i);
+            }
         }
-        return first;
+        // Open in a folded card is not seen: they are asked for, not sent away.
+        boolean unseen = has != null && has.foldsThoughts();
+        if (unseen || !expandedThinking.remove(messageId)) expandedThinking.add(messageId);
+        return has;
     }
 
     void setPalette(@NonNull AssistantUi.Palette palette) {

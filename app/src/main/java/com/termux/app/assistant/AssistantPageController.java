@@ -824,7 +824,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void toggleThoughts(long messageId) {
         staysPut = true;
-        chatView.toggleThoughts(messageId, this::render);
+        chatView.toggleThoughts(messageId, opened, this::render);
         staysPut = false;
     }
 
@@ -832,9 +832,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void onThoughts() {
         long id = conversation.snapshot().generatingId;
-        if (id == 0L) return;
-        forceFollow = !chatView.openThoughts().contains(id);
-        chatView.toggleThoughts(id, this::render);
+        if (id != 0L) toggleThoughts(id);
     }
 
     private void shareTerminal(@NonNull AssistantPopupCard.Anchor at) {

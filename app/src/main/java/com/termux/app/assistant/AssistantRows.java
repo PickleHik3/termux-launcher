@@ -201,6 +201,12 @@ public final class AssistantRows {
             return false;
         }
 
+        /** Whether what the answer thought is a line of a card that does not show it now. */
+        boolean foldsThoughts() {
+            for (int i = 0; did != null && i < stands.length; i++) if (did.lines.get(i).isThought()) return !stands[i];
+            return false;
+        }
+
         /** How many of its lines stand. */
         int standing() {
             int n = 0;

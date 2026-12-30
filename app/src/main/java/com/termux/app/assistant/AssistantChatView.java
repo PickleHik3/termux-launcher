@@ -902,12 +902,18 @@ final class AssistantChatView extends LinearLayout {
      * is, or goes up by the empty room a short chat has over its first message.
      */
     void keepInPlace(@NonNull String key, @NonNull Runnable change) {
+        keepInPlace(key, false, change);
+    }
+
+    /** {@code comes}: the upper end of the row is what they want to see, so it comes into view where it is not. */
+    private void keepInPlace(@NonNull String key, boolean comes, @NonNull Runnable change) {
         View row = layout.findViewByPosition(adapter.positionOf(key));
         int top = row == null ? 0 : layout.getDecoratedTop(row) - thread.getPaddingTop();
+        if (comes) top = Math.max(top, readTopPx() - thread.getPaddingTop());
         ride.before(true);
         headsForEnd = false;
         placing = true;
-        held = row == null ? null : key;
+        held = row == null && !comes ? null : key;
         heldTop = top;
         change.run();
         placeHeld();
@@ -918,11 +924,20 @@ final class AssistantChatView extends LinearLayout {
         return adapter.openThoughts();
     }
 
-    /** Shows what the answer {@code messageId} thought, or no more; {@code render} draws the rows then. */
-    void toggleThoughts(long messageId, @NonNull Runnable render) {
-        String[] key = {adapter.toggleThoughts(messageId)};
-        if (key[0] == null) render.run();
-        else keepInPlace(key[0], render);
+    /**
+     * Shows what the answer {@code messageId} thought, or no more; {@code render} draws the rows then. {@code opened}: the
+     * cards the user opened, among which the one that has them comes.
+     */
+    void toggleThoughts(long messageId, @NonNull java.util.Map<String, Boolean> opened, @NonNull Runnable render) {
+        AssistantRows.Row row = adapter.toggleThoughts(messageId);
+        if (row != null && row.foldsThoughts()) opened.put(row.key, true);
+        boolean open = openThoughts().contains(messageId);
+        if (row != null) {
+            keepInPlace(row.key, open, render);
+            return;
+        }
+        render.run();
+        if (open) followEnd();
     }
 
     /** The row that keeps its place until that is laid out, and the place. */
