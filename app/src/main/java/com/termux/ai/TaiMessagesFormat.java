@@ -24,7 +24,7 @@ import java.util.Set;
  *   <li>{@code temperature}, {@code top_p} and {@code top_k} stay out: newer Claude models refuse them.</li>
  *   <li>With tools the model's thinking goes back as it came, in {@code reasoning_details} as OpenRouter
  *   writes it. It is signed for the conversation it came from, and one that has changed since (a tool more,
- *   an older part summed up) is refused whole; {@link #BETA} has the server leave the thought out instead.</li>
+ *   its beginning made a summary) is refused whole; {@link #BETA} has the server leave the thought out instead.</li>
  *   <li>A call and its result only stand as such beside the tools they came from. A request that
  *   offers none has them as plain text.</li>
  * </ul>

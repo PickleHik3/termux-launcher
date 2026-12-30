@@ -29,6 +29,21 @@ SCRIPTS = {
         call("launcher", action="settings_search", query="dock style"),
         "All seven steps ran. The plan has three items now.",
     ],
+    # launcherctl from the page (ADR 0083): both panes in one new Workspace, the user staying in the chat.
+    "panes": [
+        call("bash", command="launcherctl workspace list; echo \"caller=$LAUNCHERCTL_CALLER\"; "
+             "id=$(launcherctl pane open --print-id --title counter) && launcherctl pane write $id --enter 'echo $((6*7))'; echo $id"),
+        call("bash", command="launcherctl window open --title monitor -- top; launcherctl workspace list"),
+        call("bash", command="launcherctl apps set; launcherctl pane list"),
+        "Two terminals are open.",
+    ],
+    # The same from the chat's own terminal, which no pane shows: the chat's Workspace, the user still in the chat.
+    "ownpanes": [
+        call("bash", command="launcherctl window open --print-id --title first"),
+        call("tool_search", query="interactive terminal"),
+        call("terminal_run", command="launcherctl window open --print-id --title second; launcherctl workspace list"),
+        "Both stand in one Workspace.",
+    ],
     "slow": [
         call("bash", command="for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo tick $i; sleep 1; done"),
         "The count finished.",

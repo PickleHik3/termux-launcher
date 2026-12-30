@@ -78,15 +78,11 @@ public final class AgentCompaction {
             + "- Move what is finished from In progress to Done, and bring Next up to date\n"
             + "- Leave out only what no longer matters";
 
-    /** What the writer of a summary is sent: the older part, with the summary it replaces and what the user asked of this one. */
+    /** What the writer of a summary is sent: the older part, with the summary it replaces. */
     @NonNull
-    static String asked(@NonNull String conversation, @Nullable String previous, @Nullable String instructions) {
-        boolean focus = instructions != null && !instructions.trim().isEmpty();
-        if (previous == null && !focus) return conversation;
-        StringBuilder out = new StringBuilder("<conversation>\n").append(conversation).append("\n</conversation>");
-        if (previous != null) out.append("\n\n<previous-summary>\n").append(previous).append("\n</previous-summary>\n\n").append(UPDATE);
-        if (focus) out.append("\n\nAdditional focus: ").append(instructions.trim());
-        return out.toString();
+    static String asked(@NonNull String conversation, @Nullable String previous) {
+        return previous == null ? conversation : "<conversation>\n" + conversation + "\n</conversation>\n\n<previous-summary>\n" + previous
+            + "\n</previous-summary>\n\n" + UPDATE;
     }
 
     private AgentCompaction() {

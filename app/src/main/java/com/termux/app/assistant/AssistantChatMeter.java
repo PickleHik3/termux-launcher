@@ -53,7 +53,7 @@ final class AssistantChatMeter {
         this.changed = changed;
     }
 
-    /** The open chat's; null while it is not known, or its model has no window to fill. */
+    /** The open chat's; null while it is not known. */
     @Nullable
     Reading reading() {
         return reading;
@@ -89,7 +89,7 @@ final class AssistantChatMeter {
         io.execute(() -> {
             Reading read = null;
             try {
-                ContextUsage context = id > 0 ? source.context(id) : null;
+                ContextUsage context = source.context(id);
                 if (context != null && context.windowTokens > 0) read = new Reading(context, source.spent(id));
             } catch (RuntimeException e) {
                 // A chat deleted meanwhile has no numbers.

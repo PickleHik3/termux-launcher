@@ -72,8 +72,6 @@ public final class ExtensionAnswer implements AgentHooks {
     private final BooleanSupplier cancelled;
     /** The question is not in the runner's session yet: it is added as the answer starts. */
     private final boolean unseen;
-    /** The user asked for the summary being made, and what it is to mind; null for one that came due. */
-    @Nullable private String instructions;
     private final Map<JSONObject, String> callOf = new IdentityHashMap<>();
     private final Map<String, JSONObject> detailsOf = new HashMap<>();
     private final Set<String> terminates = new HashSet<>();
@@ -98,13 +96,6 @@ public final class ExtensionAnswer implements AgentHooks {
         this.messageId = messageId;
         this.cancelled = cancelled;
         session.answerId = messageId;
-    }
-
-    /** These are the hooks of a summary the user asked for. */
-    @NonNull
-    public ExtensionAnswer byUser(@NonNull String instructions) {
-        this.instructions = instructions;
-        return this;
     }
 
     /** The prompt and what goes with the question: {@code before_agent_start}, then {@code agent_start}. */
@@ -445,8 +436,7 @@ public final class ExtensionAnswer implements AgentHooks {
     public Summary beforeSumUp(@NonNull String older, int tokens) {
         if (!session.listens("session_before_compact")) return null;
         JSONArray toSum = new JSONArray().put(object("role", "user", "content", older, "timestamp", 0));
-        JSONObject result = ask("session_before_compact", 120_000, "reason", compactReason(), "willRetry", false, "branchEntries", new JSONArray(),
-            "customInstructions", instructions == null || instructions.isEmpty() ? null : instructions,
+        JSONObject result = ask("session_before_compact", 120_000, "reason", "threshold", "willRetry", false, "branchEntries", new JSONArray(),
             "preparation", object("firstKeptEntryId", "", "tokensBefore", tokens, "messagesToSummarize", toSum,
                 "turnPrefixMessages", new JSONArray(), "isSplitTurn", false));
         if (result == null) return null;
@@ -458,12 +448,8 @@ public final class ExtensionAnswer implements AgentHooks {
 
     @Override
     public void summedUp(@NonNull String summary, boolean own) {
-        note("session_compact", "reason", compactReason(), "willRetry", false, "fromExtension", own,
+        note("session_compact", "reason", "threshold", "willRetry", false, "fromExtension", own,
             "compactionEntry", object("type", "compaction", "summary", summary));
-    }
-
-    private String compactReason() {
-        return instructions == null ? "threshold" : "manual";
     }
 
     @Override

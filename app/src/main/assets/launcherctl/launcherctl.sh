@@ -1,0 +1,1237 @@
+#!@BIN@/sh
+# launcherctl: the launcher's own command. The launcher writes this file when it starts, so a
+# change made here is lost. It speaks to the local API: docs LauncherCtl_API.md.
+set -eu
+
+overview() {
+  cat <<'EOF'
+launcherctl - drive the launcher from a shell
+
+Usage:
+  launcherctl COMMAND [ARGS...]
+  launcherctl COMMAND --help      what it takes, and what it answers
+
+Apps:
+  launch APP                      open an app, by its name or package
+  apps [QUERY]                    the installed apps
+  linux-apps                      the Linux apps
+  linux-app open ID               open a Linux app
+
+Workspaces, windows and panes. A Workspace is a numbered screen, a row of windows; a window is
+one screenful of panes; a pane is one terminal or Linux app:
+  workspace list | go N|NAME | rename N|NAME NEW-NAME
+  pane open [options] [--] [CMD ARGS...]       a new pane beside this one
+  window open [options] [--] [CMD ARGS...]     a new window beside this one
+  pane list | current | get ID | focus ID | resize ID --size 0.1-0.9
+  pane write ID [--enter] TEXT | read ID | wait ID --match TEXT | close ID
+  window list | focus ID | close ID
+
+Telling the person:
+  notify [--title T] TEXT         a notification
+  toast TEXT                      a short message on the screen
+  agent working|blocked|idle      what the coding agent in this pane is doing
+  progress error|clear            marks this pane as needing them, and unmarks it
+  vibrate
+
+The phone:
+  clipboard copy|paste            the clipboard
+  notifications                   what other apps have notified
+  keyboard show|hide              the on-screen keyboard
+  battery | volume | torch on|off | wallpaper get|set
+  root lock|reboot|wifi|data|airplane|dnd      only on a phone with root
+
+The launcher itself:
+  action list | run ID            what the command palette does
+  config list | get ID | set ID VALUE | export | apply FILE      its settings
+  look | layout                   the glass look; where things sit on a page
+  x11 | dns | media | motion-log  the Linux display, DNS, media players, diagnostics
+
+Examples:
+  launcherctl launch whatsapp
+  id=$(launcherctl pane open --print-id --title tests)
+  launcherctl pane write "$id" --enter 'make test'
+  launcherctl pane wait "$id" --regex 'passed|failed' --timeout 120000
+  launcherctl pane read "$id" --lines 40 --text
+  launcherctl pane close "$id"
+  launcherctl window open --workspace notes -- vim notes.md
+  git diff | launcherctl clipboard copy
+
+A command prints JSON, or lines of text where its help says so. It exits 0 when it worked; 1
+when the launcher refused, with the reason as code and message in the JSON; 2 when the command
+itself was wrong. Text that starts with a dash goes after --.
+For local AI models: tai --help
+EOF
+}
+
+# group_help COMMAND: one command's help; false for one there is not. The lines under Usage are
+# also what a mistake in that command prints.
+group_help() {
+  case "$1" in
+    launch) cat <<'EOF'
+launcherctl launch - open an app
+
+Usage:
+  launcherctl launch APP
+
+APP is the app's name, package or activity, or an id from launcherctl apps; the closest match
+opens. When several match equally well it opens none, answers ambiguous and lists them as
+candidates: launch one by its stableId. A Linux app opens on the Linux display.
+EOF
+      ;;
+    apps) cat <<'EOF'
+launcherctl apps - the installed apps
+
+Usage:
+  launcherctl apps [QUERY] [--json]
+
+One line per app: its name, a tab, and the id launcherctl launch takes. QUERY keeps the apps
+with those words in their name or package. The Linux apps are among them.
+EOF
+      ;;
+    workspace) cat <<'EOF'
+launcherctl workspace - the numbered screens
+
+Usage:
+  launcherctl workspace list [--json]
+  launcherctl workspace go N|NAME
+  launcherctl workspace rename N|NAME NEW-NAME
+
+list prints one line per Workspace: its number, its name, how many windows and panes it has, and
+"current" for the one in front, tab separated. go takes the person there. rename with an empty
+name ('') takes the name away.
+
+A Workspace is there while it holds something. To make one, open a pane or a window with
+--workspace new, or --workspace NAME for one with a name. Numbers move up when one before them
+closes: a name stays.
+EOF
+      ;;
+    window) cat <<'EOF'
+launcherctl window - a window is one screenful of panes in a Workspace
+
+Usage:
+  launcherctl window open [options] [--] [CMD ARGS...]
+  launcherctl window list
+  launcherctl window focus ID
+  launcherctl window close ID
+
+open makes a window with one pane, right of the window this runs in, and runs CMD there in the
+login shell. It closes when CMD ends. Without CMD it holds a shell, which stays.
+  --title NAME           what its title bar says
+  --cwd DIR              start in DIR (default: where this command runs)
+  --workspace N|NAME     in that Workspace; a NAME there is none of makes one called so
+  --workspace new        in a new Workspace
+  --from ID              beside the window of that pane instead
+  --no-focus, --focus    leave the person where they are, or take them to it (the default; not
+                         for a program with no pane of its own, such as the Assistant)
+  --keep, --close        keep a shell when CMD ends, or close with it (the default)
+  --tag TAG              a label kept with the pane, shown by list
+  --print-id             print only the new pane's id
+
+It answers id (the pane's, which the pane commands take), number, windowId and workspace.
+
+list prints every window with its panes, as pane list does. ID is a window's id from there, or
+the id or number of a pane in it. focus goes to the pane that had the focus there last. close
+closes every pane in the window, and only when launcherctl opened them all.
+EOF
+      ;;
+    pane) cat <<'EOF'
+launcherctl pane - a pane is one terminal or Linux app, alone in its window or beside others
+
+Usage:
+  launcherctl pane open [options] [--] [CMD ARGS...]
+  launcherctl pane current
+  launcherctl pane list
+  launcherctl pane get ID
+  launcherctl pane focus ID
+  launcherctl pane resize ID --size 0.1-0.9 | --columns N | --rows N
+  launcherctl pane write ID [--enter] [TEXT...]
+  launcherctl pane read ID [--lines N] [--text]
+  launcherctl pane wait ID --match TEXT | --regex RE [--timeout MS] [--lines N]
+  launcherctl pane close ID
+
+ID is a pane's id, or its number. Yours is in $TERMUX_LAUNCHER_PANE.
+
+open splits the pane this runs in and runs CMD in the new one, in the login shell, which stays
+when CMD ends. Where there is no room for another pane it gets a window of its own.
+  --direction SIDE       right, left, down or up (default: across the longer side)
+  --size 0.1-0.9         its part of the room (default 0.5); or --columns N, or --rows N
+  --title NAME           what its title bar says
+  --cwd DIR              start in DIR (default: where this command runs)
+  --from ID              split that pane instead
+  --workspace N|NAME     in that Workspace; a NAME there is none of makes one called so
+  --workspace new        in a new Workspace
+  --no-focus, --focus    leave the person where they are, or take them to it (the default; not
+                         for a program with no pane of its own, such as the Assistant)
+  --keep, --close        keep the shell when CMD ends (the default), or close with it
+  --tag TAG              a label kept with the pane, shown by list
+  --print-id             print only the new pane's id
+What a program with no pane of its own opens goes to one Workspace: a new one the first time.
+It answers id, number, windowId, workspace and pane.
+
+current and get print one pane and its window. list prints every window of every Workspace with
+its panes. A pane has id, number, kind (shell, linux_app or display), name, title, cwd, window,
+workspace, focused, visible, floating, columns, rows, and geometry: its place in its window in
+cells (left, top, columns, rows). A Linux app has a number and no id,
+and so has a shell nobody has gone to since the app started again.
+
+resize gives a pane a part of the room it shares with its neighbour, or a width or height in
+cells. It answers no_split when the pane stands alone in that direction.
+
+write, read, wait and close work only on a pane launcherctl opened (not_owned otherwise).
+  write  types TEXT, or what comes in on stdin without the newlines at its end; --enter presses
+         Enter after it, or alone without a text. Every other word after ID is typed as it
+         stands, dashes and all; a text that starts with a dash goes after --.
+  read   the last N lines, 60 by default and 500 at most, as .text; --text prints just them.
+  wait   until one of the last N lines contains TEXT or matches RE (Java syntax); lines already
+         there count, so match on something the command does not print early. It answers the
+         line as .text, or timeout after MS milliseconds (default 30000, at most 300000), or
+         pane_not_running when the shell ends first. After a timeout the command may still be
+         running: read the pane before you run it again.
+EOF
+      ;;
+    agent) cat <<'EOF'
+launcherctl agent - what the coding agent in this pane is doing
+
+Usage:
+  launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]
+  launcherctl agent session --agent NAME [--id ID] [--pane ID]
+  launcherctl agent install-hooks
+
+The state shows on the pane's title and in Overview, so the person sees from anywhere which one
+needs an answer. clear hands the pane back to the launcher's own reading of its screen. It is
+said of $TERMUX_LAUNCHER_PANE unless --pane names another.
+
+session says which conversation the agent is in (from a hook's JSON on stdin without --id), so a
+saved Workspace can resume it. install-hooks makes Claude Code, Codex and OpenCode report by
+themselves and leaves their other hooks alone; in Codex, run /hooks once to trust the new one.
+EOF
+      ;;
+    notify) cat <<'EOF'
+launcherctl notify - a notification in the phone's shade
+
+Usage:
+  launcherctl notify [--title T] [--id ID] [--urgency low|normal|critical] [--pane ID] [TEXT...]
+  launcherctl notify --close ID [--pane ID]
+
+Without TEXT it reads stdin. Another notify with the same --id replaces the first, and --close
+takes it down. A tap on it goes to the pane it came from: this one, or --pane.
+EOF
+      ;;
+    progress) cat <<'EOF'
+launcherctl progress - mark this pane as needing the person
+
+Usage:
+  launcherctl progress 0-100|clear|error [PCT]|indeterminate|paused [PCT] [--pane ID]
+
+error marks the pane until clear. The other states are kept and shown nowhere: to say how far
+something is, use the pane itself or notify.
+EOF
+      ;;
+    clipboard) cat <<'EOF'
+launcherctl clipboard - the phone's clipboard
+
+Usage:
+  launcherctl clipboard copy [TEXT...]
+  launcherctl clipboard paste
+
+copy without TEXT reads stdin. paste answers the text as .text, only while the launcher is on
+the screen and Let programs read the clipboard is on (Settings > Workspace > Clipboard &
+compatibility).
+EOF
+      ;;
+    notifications) cat <<'EOF'
+launcherctl notifications - what other apps have notified
+
+Usage:
+  launcherctl notifications [--app APP] [--since 7d] [--until 1d] [--query TEXT] [--limit N] [--json]
+  launcherctl notifications apps|active [--json]
+  launcherctl notifications clear [--app APP]
+
+The history of the apps the person turned on in the launcher's settings (none at first), newest
+first, one line each: time · app · title — text. --since and --until take 90m, 12h, 7d, 2w or an
+ISO date; --app a package or part of the app's name. apps lists the apps with a history, active
+what is in the shade now, and clear empties the history. One-time codes are masked unless the
+person switched that off.
+EOF
+      ;;
+    keyboard) cat <<'EOF'
+launcherctl keyboard - the on-screen keyboard
+
+Usage:
+  launcherctl keyboard show|hide [--source manual|focus] [--hold]
+
+--source focus says a text field took or lost the focus, which the launcher weighs against its
+own rules; manual (the default) is the person asking. hide --hold keeps it down until this shell
+shows it again or ends.
+EOF
+      ;;
+    vibrate) cat <<'EOF'
+launcherctl vibrate - vibrate the phone
+
+Usage:
+  launcherctl vibrate [-d MS] [--force]
+
+For 1000 milliseconds, or MS, at most 10000. The phone's silent mode and vibration setting
+apply unless --force is given.
+EOF
+      ;;
+    torch) cat <<'EOF'
+launcherctl torch - the camera's light
+
+Usage:
+  launcherctl torch on|off
+EOF
+      ;;
+    battery) cat <<'EOF'
+launcherctl battery - the battery
+
+Usage:
+  launcherctl battery
+
+Prints health, percentage, plugged, status, temperature (°C) and current (microamperes).
+EOF
+      ;;
+    motion-log) cat <<'EOF'
+launcherctl motion-log - the motion log
+
+Usage:
+  launcherctl motion-log dump
+  launcherctl motion-log clear
+  launcherctl motion-log places
+  launcherctl motion-log go home:N|workspace:N
+
+With Settings > System > Diagnostics > Motion log on, the launcher notes page changes and
+resizes, one line each with its uptime in milliseconds. dump prints the last 2,000 lines, then
+the counters: every hold and guard with its count, first and last time. clear empties both.
+places lists the Home pages and Workspaces and the one in front; go moves to one.
+EOF
+      ;;
+    look) cat <<'EOF'
+launcherctl look - the glass look
+
+Usage:
+  launcherctl look get PROPERTY [--element background]
+  launcherctl look set PROPERTY VALUE [--element background]
+  launcherctl look reset [PROPERTY] [--element background]
+
+Without --element it is Global's: corners, depth, shine, vibrancy or margin. With --element
+background it is the Terminal's Background: opacity, blur (a size in dp) or dim. Values are
+numbers. get says whose the value is; reset puts the shipped one back.
+
+The rest of what edit mode sets is under config: look, look.custom.*, look.corners, look.tint,
+look.film_grain, look.edge_width, and what the Dock (look.control-bar.*), the keyboard
+(look.keyboard.*) and the windows (look.windows.*) set for themselves.
+
+  launcherctl look set depth 30
+  launcherctl look set dim 30 --element background
+EOF
+      ;;
+    config) cat <<'EOF'
+launcherctl config - the launcher's settings
+
+Usage:
+  launcherctl config list [--json]
+  launcherctl config get ID
+  launcherctl config set ID VALUE
+  launcherctl config export
+  launcherctl config apply FILE
+
+list prints each setting as ID = VALUE; --json adds its kind, range or choices and default. set
+works as its row in Settings does, at once while the launcher is open. A value outside the range
+is refused with the range, and nothing changes.
+
+export prints every setting as a file of ID = VALUE lines (# starts a comment). apply checks the
+whole FILE first and changes nothing when a line is wrong, naming each one; - reads stdin.
+
+  launcherctl config set theme.mode dark
+  launcherctl config get terminal.scrollback
+EOF
+      ;;
+    layout) cat <<'EOF'
+launcherctl layout - where things sit on each kind of page
+
+Usage:
+  launcherctl layout get home|terminal|sizes
+  launcherctl layout set home|terminal|sizes FILE
+
+sizes are those every page shares; the display's layout is the terminal's. get prints the layout
+as JSON. set replaces all of it with FILE, and a field left out goes back to its default, so
+start from what get prints. A FILE with a wrong value is refused with the field named.
+
+  launcherctl layout get home > home.json
+  launcherctl layout set home home.json
+EOF
+      ;;
+    volume) cat <<'EOF'
+launcherctl volume - the phone's volumes
+
+Usage:
+  launcherctl volume [STREAM VALUE]
+
+Lists every stream with its volume and maximum, or sets one: alarm, music, notification, ring,
+system or call.
+EOF
+      ;;
+    toast) cat <<'EOF'
+launcherctl toast - a short message on the screen
+
+Usage:
+  launcherctl toast [--short] [TEXT...]
+
+Without TEXT it reads stdin.
+EOF
+      ;;
+    wallpaper) cat <<'EOF'
+launcherctl wallpaper - the wallpaper
+
+Usage:
+  launcherctl wallpaper get
+  launcherctl wallpaper set FILE [--home|--lock|--both]
+
+set makes a picture the wallpaper of the home screen, the lock screen or both (the default).
+EOF
+      ;;
+    root) cat <<'EOF'
+launcherctl root - what only a phone with root can do
+
+Usage:
+  launcherctl root lock
+  launcherctl root reboot [recovery|bootloader]
+  launcherctl root wifi|data|airplane|dnd on|off
+
+lock turns the screen off and locks it; dnd is Do Not Disturb. Without root each answers
+root_unavailable. reboot needs Let launcherctl restart the phone in Settings (Privileged access).
+EOF
+      ;;
+    action) cat <<'EOF'
+launcherctl action - what the command palette does
+
+Usage:
+  launcherctl action list [--json]
+  launcherctl action run ID [NAME=VALUE...]
+
+list prints one line per action, tab separated: its id, its name, and NAME= for each value it
+takes. run does what picking it does, so the launcher must be on the screen. Closing, pasting,
+copying, sharing, dictation and a restart answer needs_user: they are the person's.
+
+  launcherctl action run wall.widgets            # Home
+  launcherctl action run app.open_app_drawer
+EOF
+      ;;
+    x11) cat <<'EOF'
+launcherctl x11 - graphics for the Linux apps
+
+Usage:
+  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]
+
+gpu says which graphics profiles fit this phone, whether their packages are installed, and which
+is picked. --env prints the exports for a shell to eval, --table the profiles the graphics test
+tries. --wayland-env prints what an app picked to PROFILE gets while Linux apps open in windows
+(XDISPLAY: the number of the X server they share). --lent-ready prints "ready" when the test can
+check on this phone that frames lent to Linux apps look right, else sdk, switch-off or
+no-program; --lent-check says what became of the newest window of APPID (default tl-gl-check).
+EOF
+      ;;
+    linux-apps) cat <<'EOF'
+launcherctl linux-apps - the Linux apps the app drawer lists
+
+Usage:
+  launcherctl linux-apps [--json]
+
+One line per app, tab separated: its id, its name, where it is from (termux, or the container's
+name), and desktop for a whole desktop. launcherctl linux-app open takes the id.
+EOF
+      ;;
+    linux-app) cat <<'EOF'
+launcherctl linux-app - open a Linux app as a tap in the app drawer does
+
+Usage:
+  launcherctl linux-app open ID
+
+ID is from launcherctl linux-apps. An app that is open already comes forward. It prints opened
+ID when the app is started, without waiting for its window; launcherctl window list shows it.
+EOF
+      ;;
+    dns) cat <<'EOF'
+launcherctl dns - the DNS servers Linux programs use
+
+Usage:
+  launcherctl dns
+  launcherctl dns sync
+
+The launcher keeps a file of them in step with the phone's network. dns shows the network and the
+file; sync reads the network again now. With a private DNS host set in Android, the file holds
+1.1.1.1 and 8.8.8.8.
+EOF
+      ;;
+    media) cat <<'EOF'
+launcherctl media - what Linux media players are doing
+
+Usage:
+  launcherctl media player NAME [PID] < REPLY
+  launcherctl media gone NAME
+  launcherctl media seeked NAME MICROSECONDS
+  launcherctl media streams COUNT
+
+The launcher's own media helper reports through these for the media notification; you do not need
+them. NAME is an MPRIS bus name (org.mpris.MediaPlayer2.*), REPLY what dbus-send --print-reply
+printed for the player's Properties.GetAll, COUNT how many sound streams play.
+EOF
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+# ---- mistakes and arguments ----
+
+GROUP=
+SUB=
+
+# mistake TEXT: what is wrong and how the command is written; exits 2, nothing sent.
+mistake() {
+  echo "launcherctl $GROUP${SUB:+ $SUB}: $1" >&2
+  how=$(group_help "$GROUP" | sed -n '/^Usage:$/,/^$/s/^  /usage: /p')
+  one=
+  if [ -n "$SUB" ]; then
+    # The line that names SUB, alone or among others: wifi in "root wifi|data on|off".
+    line="^usage: launcherctl $GROUP \([a-z-]*|\)*$SUB"
+    one=$(printf '%s\n' "$how" | grep -e "${line}[ |]" -e "$line\$" 2>/dev/null || true)
+  fi
+  printf '%s\n' "${one:-$how}" >&2
+  exit 2
+}
+
+nl='
+'
+tab=$(printf '\t')
+# args SPEC FUNCTION WORDS...: reads the options SPEC names out of WORDS, wherever they stand, and
+# calls FUNCTION with the rest. An option is in $opt_NAME (- becomes _): its value where SPEC has
+# NAME=, else true; empty when it was not given. -- ends the options, and so does the first plain
+# word when SPEC has + (a command with options of its own follows). With ~ a text follows: from its
+# first word on only SPEC's own --options are read, and every other word is the text's.
+args() {
+  spec=" $1 "
+  run="$2"
+  shift 2
+  for name in $spec; do
+    case "$name" in [+~]) ;; *) set_option "${name%=}" '' ;; esac
+  done
+  left=$#
+  options=true
+  while [ "$left" -gt 0 ]; do
+    word="$1"
+    shift
+    left=$((left - 1))
+    case "$options$word" in
+      true--) options=false; continue ;;
+      true-h|true--help) group_help "$GROUP"; exit 0 ;;
+      # A text in one word, as "- milk" is: no option has a space in its name.
+      true-*) case "${word%%=*}" in *[" $tab$nl"]*) plain=yes ;; -[0-9]*|-) plain=yes ;; *) plain= ;; esac ;;
+      text--*)
+        name="${word#--}"
+        name="${name%%=*}"
+        plain=yes
+        case "$name" in
+          ''|*[!a-z0-9_-]*) ;;
+          *) case "$spec" in *" $name "*|*" $name= "*) plain= ;; esac ;;
+        esac
+        ;;
+      *) plain=yes ;;
+    esac
+    if [ -n "$plain" ]; then
+      set -- "$@" "$word"
+      case "$spec" in *" + "*) options=false ;; *" ~ "*) if [ "$options" = true ]; then options=text; fi ;; esac
+      continue
+    fi
+    name="${word#-}"
+    # One dash takes one letter.
+    case "$name" in -*) name="${name#-}" ;; ?|?=*) ;; *) name=' ' ;; esac
+    value=true
+    case "$name" in *=*) value="${name#*=}"; name="${name%%=*}"; set_value=yes ;; *) set_value= ;; esac
+    case "$name" in ''|*[!a-z0-9_-]*) mistake "unknown option $word (text that starts with a dash goes after --)" ;; esac
+    case "$spec" in
+      *" $name= "*)
+        if [ -z "$set_value" ]; then
+          [ "$left" -gt 0 ] || mistake "--$name needs a value"
+          case "$1" in --?*) mistake "--$name needs a value (one that starts with -- is written --$name=VALUE)" ;; esac
+          value="$1"
+          shift
+          left=$((left - 1))
+        fi
+        ;;
+      *" $name "*) [ -z "$set_value" ] || mistake "--$name takes no value" ;;
+      *) mistake "unknown option $word (text that starts with a dash goes after --)" ;;
+    esac
+    set_option "$name" "$value"
+  done
+  "$run" "$@"
+}
+# A name comes from SPEC, or was found in it: letters, digits, - and _ only.
+set_option() {
+  case "$1" in *-*) set -- "${1%%-*}_${1#*-}" "$2" ;; esac
+  eval "opt_$1=\$2"
+}
+
+# count COUNT MIN MAX WHAT: a mistake unless COUNT is between the two.
+count() { [ "$1" -ge "$2" ] && [ "$1" -le "$3" ] || mistake "$4"; }
+
+# an_id ID: a mistake unless it looks like one, so a mangled id never names another request.
+an_id() {
+  case "$1" in
+    '') mistake "an id is needed; launcherctl $GROUP list shows them" ;;
+    -*|*[!A-Za-z0-9_.-]*) mistake "not an id: $1" ;;
+  esac
+}
+whole() { case "$2" in ''|*[!0-9]*) mistake "$1 is a whole number, not: $2" ;; esac; }
+
+# ---- the launcher's local API ----
+
+LAUNCHERCTL_DIR="$HOME/.launcherctl"
+TOKEN_FILE="$LAUNCHERCTL_DIR/token"
+ENDPOINT_FILE="$LAUNCHERCTL_DIR/endpoint"
+# Seconds one call may take; pane wait raises it past the wait it asks for.
+API_MAX_TIME=15
+# pane wait's default and ceiling in milliseconds, the launcher's own numbers.
+WAIT_DEFAULT_MS=@WAIT_DEFAULT_MS@
+WAIT_MAX_MS=@WAIT_MAX_MS@
+
+# The text on stdin as JSON, quotes and all, to its last newline.
+json_str() {
+  printf '"'
+  { cat; printf .; } | LC_ALL=C sed -e ':a' -e '$!{' -e 'N' -e 'ba' -e '}' \
+    -e 's/\.$//' -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/\\t/g' -e 's/\r/\\r/g' -e 's/\n/\\n/g' | tr -d '\n'
+  printf '"'
+}
+json() { printf '%s' "$1" | json_str; }
+
+# BODY collects the fields of a request: text NAME VALUE (left out when empty), field NAME JSON.
+BODY=
+field() { BODY="$BODY${BODY:+,}\"$1\":$2"; }
+text() { [ -z "$2" ] || field "$1" "$(json "$2")"; }
+# words NAME WORDS...: the words as one text, or stdin when there are none.
+words() {
+  name="$1"
+  shift
+  if [ "$#" -gt 0 ]; then field "$name" "$(json "$*")"
+  elif [ -t 0 ]; then mistake "text is needed"
+  else field "$name" "$(json_str)"; fi
+}
+# Percent-encodes every byte, so any text is safe in a URL.
+urlenc() { printf '%s' "$1" | od -An -tx1 | tr -d '\n' | sed 's/ /%/g'; }
+
+# api METHOD PATH [BODY]: prints the answer; false when it is a refusal, whose code and message
+# are in the answer. BODY - sends stdin as it is.
+api() {
+  if [ ! -r "$TOKEN_FILE" ] || [ ! -r "$ENDPOINT_FILE" ]; then
+    echo "launcherctl: no $TOKEN_FILE or $ENDPOINT_FILE: open the launcher first" >&2
+    exit 1
+  fi
+  token=$(cat "$TOKEN_FILE")
+  base=$(sed -n '1p' "$ENDPOINT_FILE")
+  method="$1" url="$base$2" sent="${3-}"
+  set -- -sS --connect-timeout 2 --max-time "$API_MAX_TIME" -X "$method" -w '\n%{http_code}' \
+    -H "Authorization: Bearer $token"
+  # On stdin: a long text does not fit in one argument.
+  case "$sent" in
+    '') out=$(curl "$@" "$url") ;;
+    -) out=$(curl "$@" -H 'Content-Type: text/plain' --data-binary @- "$url") ;;
+    *) out=$(printf '%s' "$sent" | curl "$@" -H 'Content-Type: application/json' --data-binary @- "$url") ;;
+  esac || {
+    echo "launcherctl: no answer from the launcher at $base: is it running?" >&2
+    exit 1
+  }
+  answer="${out%????}"
+  while :; do case "$answer" in *"$nl") answer="${answer%?}" ;; *) break ;; esac; done
+  [ -z "$answer" ] || printf '%s\n' "$answer"
+  case "$out" in *"$nl"[123]??) ;; *) return 1 ;; esac
+}
+post() { api POST "$1" "{$BODY}"; }
+
+# ---- apps ----
+
+launch() {
+  count "$#" 1 999 "which app?"
+  text query "$*"
+  [ -n "$BODY" ] || mistake "which app?"
+  post /v1/apps/launch
+}
+apps() {
+  query=$(urlenc "$*")
+  if [ -n "$opt_json" ]; then api GET "/v1/apps${query:+?query=$query}"
+  else api GET "/v1/apps?format=text${query:+&query=$query}"; fi
+}
+linux_apps() {
+  count "$#" 0 0 "it takes no words"
+  if [ -n "$opt_json" ]; then api GET "/v1/linux-apps?format=json"; else api GET /v1/linux-apps; fi
+}
+linux_app() {
+  [ "${1:-}" = open ] || mistake "open is all it does"
+  SUB=open
+  count "$#" 2 2 "which app? launcherctl linux-apps lists their ids"
+  [ -n "$2" ] || mistake "which app? launcherctl linux-apps lists their ids"
+  text id "$2"
+  post /v1/linux-apps/open
+}
+
+# ---- Workspaces, windows and panes ----
+
+workspace() {
+  case "$SUB" in
+    list|ls)
+      count "$#" 0 0 "it takes no words"
+      if [ -n "$opt_json" ]; then api GET /v1/workspaces; else api GET "/v1/workspaces?format=text"; fi
+      ;;
+    go)
+      count "$#" 1 1 "which Workspace? its number or its name"
+      [ -n "$1" ] || mistake "which Workspace? its number or its name"
+      api POST "/v1/workspaces/$(urlenc "$1")/focus" '{}'
+      ;;
+    rename)
+      count "$#" 2 2 "which Workspace, and which name?"
+      [ -n "$1" ] || mistake "which Workspace, and which name?"
+      field name "$(json "$2")"
+      post "/v1/workspaces/$(urlenc "$1")/name"
+      ;;
+    *) mistake "there is no such command" ;;
+  esac
+}
+
+OPEN_OPTIONS='+ cwd= title= tag= from= workspace= focus no-focus keep close print-id'
+# open_at ROUTE CMD...: a new pane or window, with the options args read.
+open_at() {
+  route="$1"
+  shift
+  [ -z "$opt_keep" ] || [ -z "$opt_close" ] || mistake "--keep or --close, not both"
+  [ -z "$opt_focus" ] || [ -z "$opt_no_focus" ] || mistake "--focus or --no-focus, not both"
+  # Without either the launcher knows: it takes nobody to what a program without a pane opens.
+  if [ -n "$opt_focus" ]; then field focus true; fi
+  if [ -n "$opt_no_focus" ]; then field focus false; fi
+  if [ -n "$opt_keep" ]; then field keep true; fi
+  if [ -n "$opt_close" ]; then field keep false; fi
+  # It starts where this command runs, as a split in tmux does; the launcher's default is home.
+  text cwd "${opt_cwd:-${PWD:-}}"
+  text title "$opt_title"
+  text tag "$opt_tag"
+  text from "$opt_from"
+  text workspace "$opt_workspace"
+  text caller "${TERMUX_LAUNCHER_PANE:-${LAUNCHERCTL_CALLER:-}}"
+  # The launcher then answers the id alone, as text.
+  if [ -n "$opt_print_id" ]; then text print id; fi
+  if [ "$#" -gt 0 ]; then
+    argv=
+    for word in "$@"; do argv="$argv${argv:+,}$(json "$word")"; done
+    field command "[$argv]"
+  fi
+  post "$route"
+}
+pane_open() {
+  # Numbers go as text: the launcher reads them, so a slip is its clear answer, not bad JSON.
+  text direction "${opt_direction:-$opt_split}"
+  text size "$opt_size"
+  text columns "$opt_columns"
+  text rows "$opt_rows"
+  open_at /v1/panes "$@"
+}
+window_open() { open_at /v1/windows "$@"; }
+
+window() {
+  case "$SUB" in
+    list|ls)
+      count "$#" 0 0 "it takes no words"
+      api GET /v1/panes
+      ;;
+    focus|close)
+      count "$#" 1 1 "one id is needed; launcherctl window list shows them"
+      an_id "$1"
+      api POST "/v1/windows/$1/$SUB" '{}'
+      ;;
+    *) mistake "there is no such command" ;;
+  esac
+}
+
+pane() {
+  case "$SUB" in
+    list|ls)
+      count "$#" 0 0 "it takes no words"
+      api GET /v1/panes
+      ;;
+    current)
+      count "$#" 0 0 "it takes no words"
+      [ -n "${TERMUX_LAUNCHER_PANE:-}" ] \
+        || mistake "this shell is not in a pane (TERMUX_LAUNCHER_PANE is not set); launcherctl pane list shows them"
+      api GET "/v1/panes/$TERMUX_LAUNCHER_PANE"
+      ;;
+    get|focus|close)
+      count "$#" 1 1 "one id is needed; launcherctl pane list shows them"
+      an_id "$1"
+      if [ "$SUB" = get ]; then api GET "/v1/panes/$1"; else api POST "/v1/panes/$1/$SUB" '{}'; fi
+      ;;
+    *) mistake "there is no such command" ;;
+  esac
+}
+pane_resize() {
+  count "$#" 1 1 "one id is needed; launcherctl pane list shows them"
+  an_id "$1"
+  text size "$opt_size"
+  text columns "$opt_columns"
+  text rows "$opt_rows"
+  [ -n "$BODY" ] || mistake "how big? --size, --columns or --rows"
+  post "/v1/panes/$1/resize"
+}
+pane_write() {
+  if [ -n "$opt_enter" ]; then field enter true; fi
+  if [ "$#" -eq 0 ]; then
+    # Without the newlines at its end, which would press Enter.
+    if [ ! -t 0 ]; then set -- "$(cat)"
+    elif [ -z "$opt_enter" ]; then mistake "text is needed"; fi
+  fi
+  field text "$(json "$*")"
+  post "/v1/panes/$ID/write"
+}
+pane_read() {
+  count "$#" 1 1 "one id is needed; launcherctl pane list shows them"
+  an_id "$1"
+  lines="${opt_lines:-60}"
+  whole --lines "$lines"
+  api GET "/v1/panes/$1/text?lines=$lines${opt_text:+&format=text}"
+}
+pane_wait() {
+  count "$#" 1 1 "one id is needed; launcherctl pane list shows them"
+  an_id "$1"
+  [ -z "$opt_match" ] || [ -z "$opt_regex" ] || mistake "--match or --regex, not both"
+  [ -n "$opt_match$opt_regex" ] || mistake "wait for what? --match TEXT or --regex RE"
+  text match "$opt_match"
+  text regex "$opt_regex"
+  ms="${opt_timeout:-$WAIT_DEFAULT_MS}"
+  case "$ms" in *[!0-9]*) ms= ;; esac
+  # Without leading zeros, which a shell reads as octal.
+  while :; do case "$ms" in 0?*) ms="${ms#0}" ;; *) break ;; esac; done
+  [ -n "$ms" ] && [ "${#ms}" -le 9 ] && [ "$ms" -le "$WAIT_MAX_MS" ] \
+    || mistake "--timeout is milliseconds, 0 to $WAIT_MAX_MS"
+  field timeout_ms "$ms"
+  if [ -n "$opt_lines" ]; then
+    whole --lines "$opt_lines"
+    text lines "$opt_lines"
+  fi
+  # The answer only comes when the wait is over, so curl has to outlast it.
+  API_MAX_TIME=$((ms / 1000 + 15))
+  post "/v1/panes/$1/wait"
+}
+
+# ---- telling the person ----
+
+agent() {
+  count "$#" 0 0 "it takes no other words"
+  case "$SUB" in
+    working|blocked|idle|clear) ;;
+    install-hooks)
+      hooked=0
+      out=$(api POST /v1/agents/hooks '{}') || hooked=1
+      printf '%s\n' "$out"
+      case "$out" in *'run /hooks'*) echo "Codex asks you to trust the new hook once: open Codex and run /hooks." ;; esac
+      return "$hooked"
+      ;;
+    *) mistake "a state is working, blocked, idle or clear" ;;
+  esac
+  pane="${opt_pane:-${TERMUX_LAUNCHER_PANE:-}}"
+  if [ -z "$pane" ]; then
+    echo "launcherctl agent: which pane? TERMUX_LAUNCHER_PANE is not set; pass --pane" >&2
+    exit 1
+  fi
+  an_id "$pane"
+  text state "$SUB"
+  text agent "$opt_agent"
+  post "/v1/panes/$pane/agent"
+}
+# A hook's call: silent (Claude adds what a SessionStart hook prints to the conversation) and never
+# an error, so an agent outside the launcher is not nagged.
+agent_session() {
+  name='' id='' pane="${TERMUX_LAUNCHER_PANE:-}"
+  while [ "$#" -ge 2 ]; do
+    case "$1" in
+      --agent) name="$2"; shift ;;
+      --id) id="$2"; shift ;;
+      --pane) pane="$2"; shift ;;
+    esac
+    shift
+  done
+  case "$pane" in ''|*[!A-Za-z0-9_.-]*) return 0 ;; esac
+  if [ -z "$id" ] && [ ! -t 0 ]; then
+    id=$(tr -d '\n' | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+  fi
+  [ -n "$name" ] && [ -n "$id" ] || return 0
+  text agent "$name"
+  text session_id "$id"
+  (post "/v1/panes/$pane/agent-session") > /dev/null 2>&1 || true
+}
+
+notify() {
+  if [ -n "$opt_close" ]; then
+    count "$#" 0 0 "--close takes no text"
+    text close "$opt_close"
+  else
+    case "$opt_urgency" in
+      ''|low|normal|critical) ;;
+      *) mistake "--urgency is low, normal or critical" ;;
+    esac
+    if [ "$#" -gt 0 ] || [ ! -t 0 ]; then words body "$@"; fi
+    if [ "${BODY:-\"body\":\"\"}" = '"body":""' ] && [ -z "$opt_title" ]; then mistake "text is needed"; fi
+    text title "$opt_title"
+    text id "$opt_id"
+    text urgency "$opt_urgency"
+  fi
+  text pane "${opt_pane:-${TERMUX_LAUNCHER_PANE:-}}"
+  post /v1/notify
+}
+progress() {
+  count "$#" 1 2 "a percent or a state is needed"
+  case "$1" in
+    clear|indeterminate) count "$#" 1 1 "$1 takes no percent"; state="$1" pct= ;;
+    error|paused) state="$1" pct="${2:-}" ;;
+    *) count "$#" 1 1 "a state is clear, error, indeterminate or paused"; state=normal pct="$1" ;;
+  esac
+  if [ "$state" = normal ] || [ -n "$pct" ]; then
+    case "$pct" in
+      ''|*[!0-9]*|????*) mistake "a percent is 0 to 100, not: $pct" ;;
+    esac
+    [ "$pct" -le 100 ] || mistake "a percent is 0 to 100, not: $pct"
+  fi
+  text state "$state"
+  text percent "$pct"
+  text pane "${opt_pane:-${TERMUX_LAUNCHER_PANE:-}}"
+  post /v1/progress
+}
+toast() {
+  words text "$@"
+  [ "$BODY" != '"text":""' ] || mistake "text is needed"
+  if [ -n "$opt_short$opt_s" ]; then field short true; else field short false; fi
+  post /v1/toast
+}
+vibrate() {
+  count "$#" 0 0 "it takes no words"
+  ms="${opt_d:-${opt_duration_ms:-1000}}"
+  whole "a duration in milliseconds" "$ms"
+  field duration_ms "$ms"
+  if [ -n "$opt_force$opt_f" ]; then field force true; else field force false; fi
+  post /v1/vibrate
+}
+
+# ---- the phone ----
+
+clipboard() {
+  case "$SUB" in
+    copy) words text "$@"; post /v1/clipboard ;;
+    paste) count "$#" 0 0 "it takes no words"; api GET /v1/clipboard ;;
+    *) mistake "copy or paste" ;;
+  esac
+}
+notifications() {
+  count "$#" 0 1 "it takes apps, active or clear"
+  what="${1:-}"
+  case "$what" in
+    ''|apps|active) ;;
+    clear)
+      text app "$opt_app"
+      post /v1/notifications/clear
+      return
+      ;;
+    *) mistake "it takes apps, active or clear" ;;
+  esac
+  query=
+  [ -n "$opt_json" ] || query="format=text"
+  for name in app since until query limit; do
+    eval "value=\$opt_$name"
+    [ -z "$value" ] || query="$query${query:+&}$name=$(urlenc "$value")"
+  done
+  api GET "/v1/notifications${what:+/$what}${query:+?$query}"
+}
+keyboard() {
+  case "$SUB" in show|hide) ;; *) mistake "show or hide" ;; esac
+  count "$#" 0 0 "it takes no other words"
+  case "$opt_source" in ''|manual|focus) ;; *) mistake "--source is manual or focus" ;; esac
+  text source "${opt_source:-manual}"
+  field hold "${opt_hold:-false}"
+  post "/v1/keyboard/$SUB"
+}
+torch() {
+  count "$#" 1 1 "on or off"
+  case "$1" in on) field on true ;; off) field on false ;; *) mistake "on or off" ;; esac
+  post /v1/torch
+}
+battery() {
+  count "$#" 0 0 "it takes no words"
+  api GET /v1/battery
+}
+volume() {
+  if [ "$#" -eq 0 ]; then api GET /v1/volume; return; fi
+  count "$#" 2 2 "a stream and a value"
+  whole "a volume" "$2"
+  text stream "$1"
+  field volume "$2"
+  post /v1/volume
+}
+wallpaper() {
+  case "$SUB" in
+    get) count "$#" 0 0 "it takes no words"; api GET /v1/wallpaper ;;
+    set)
+      count "$#" 1 1 "one picture's file"
+      file="$1"
+      case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
+      [ -f "$file" ] || mistake "no such file: $file"
+      target=both
+      if [ -n "$opt_home" ]; then target=home; fi
+      if [ -n "$opt_lock" ]; then target=lock; fi
+      if [ -n "$opt_both" ] || [ -n "$opt_home" ] && [ -n "$opt_lock" ]; then target=both; fi
+      text path "$file"
+      text target "$target"
+      post /v1/wallpaper
+      ;;
+    *) mistake "get or set" ;;
+  esac
+}
+root() {
+  case "$SUB" in
+    lock) count "$#" 0 0 "it takes no words" ;;
+    reboot)
+      count "$#" 0 1 "recovery, bootloader or nothing"
+      case "${1:-}" in ''|system|recovery|bootloader) ;; *) mistake "recovery, bootloader or nothing" ;; esac
+      text target "${1:-system}"
+      ;;
+    wifi|data|airplane|dnd)
+      count "$#" 1 1 "on or off"
+      case "$1" in on) field on true ;; off) field on false ;; *) mistake "on or off" ;; esac
+      ;;
+    *) mistake "there is no such command" ;;
+  esac
+  post "/v1/root/$SUB"
+}
+
+# ---- the launcher itself ----
+
+action() {
+  case "$SUB" in
+    list|ls)
+      count "$#" 0 0 "it takes no words"
+      if [ -n "$opt_json" ]; then api GET "/v1/actions?format=json"; else api GET /v1/actions; fi
+      ;;
+    run)
+      count "$#" 1 99 "which action? launcherctl action list shows their ids"
+      [ -n "$1" ] || mistake "which action? launcherctl action list shows their ids"
+      text id "$1"
+      shift
+      values=
+      for pair in "$@"; do
+        case "$pair" in ?*=*) ;; *) mistake "not NAME=VALUE: $pair" ;; esac
+        values="$values${values:+,}$(json "${pair%%=*}"):$(json "${pair#*=}")"
+      done
+      field arguments "{$values}"
+      post /v1/actions/run
+      ;;
+    *) mistake "list or run" ;;
+  esac
+}
+config() {
+  text op "$SUB"
+  case "$SUB" in
+    get|set)
+      if [ "$SUB" = get ]; then count "$#" 1 1 "one setting's id"; else count "$#" 2 2 "a setting's id and a value"; fi
+      [ -n "$1" ] || mistake "a setting's id is needed; launcherctl config list shows them"
+      text id "$1"
+      [ "$SUB" = get ] || field value "$(json "$2")"
+      ;;
+    list)
+      count "$#" 0 0 "it takes no words"
+      [ -n "$opt_json" ] || text format text
+      ;;
+    export) count "$#" 0 0 "it takes no words" ;;
+    apply)
+      count "$#" 1 1 "one file"
+      if [ "$1" = - ]; then field text "$(json_str)"; else
+        [ -f "$1" ] && [ -r "$1" ] || mistake "cannot read $1"
+        field text "$(json_str < "$1")"
+      fi
+      ;;
+    *) mistake "there is no such command" ;;
+  esac
+  post /v1/config
+}
+look() {
+  text op "$SUB"
+  case "$SUB" in
+    get) count "$#" 1 1 "one property" ;;
+    set) count "$#" 2 2 "a property and a value" ;;
+    reset) count "$#" 0 1 "one property, or none for all" ;;
+    *) mistake "get, set or reset" ;;
+  esac
+  [ -z "$opt_page$opt_kind" ] || mistake "the look is the same on every page: leave out --page and --kind"
+  field property "$(json "${1:-}")"
+  [ "$SUB" != set ] || field value "$(json "$2")"
+  text element "$opt_element"
+  post /v1/look
+}
+layout() {
+  case "$SUB" in
+    get) count "$#" 1 1 "one kind: home, terminal or sizes" ;;
+    set) count "$#" 2 2 "a kind and a file" ;;
+    *) mistake "get or set" ;;
+  esac
+  [ -n "$1" ] || mistake "a kind: home, terminal or sizes"
+  text op "$SUB"
+  text kind "$1"
+  if [ "$SUB" = set ]; then
+    [ -f "$2" ] && [ -r "$2" ] || mistake "cannot read $2"
+    layout=$(cat "$2")
+    field layout "${layout:-null}"
+  fi
+  post /v1/layout
+}
+motion_log() {
+  case "$SUB" in
+    go) count "$#" 1 1 "one place: home:N or workspace:N" ;;
+    dump|clear|places) count "$#" 0 0 "it takes no words" ;;
+    *) mistake "there is no such command" ;;
+  esac
+  case "$SUB" in
+    dump)
+      # The kept lines, one per line, oldest first.
+      out=$(api GET /v1/motion-log) || { printf '%s\n' "$out"; exit 1; }
+      case "$out" in
+        *'"lines":[]'*) ;;
+        *) printf '%s\n' "$out" | sed 's/^.*"lines":\["//; s/"\]}$//; s/","/\n/g' ;;
+      esac
+      ;;
+    clear) api POST /v1/motion-log/clear '{}' ;;
+    places) api GET /v1/motion-log/places ;;
+    go) text place "$1"; post /v1/motion-log/go ;;
+  esac
+}
+# The graphics test and the media helper call these two: their words are read in order.
+x11() {
+  [ "$SUB" = gpu ] || mistake "gpu is all there is"
+  count "$#" 0 3 "too many words"
+  case "${1:-}" in
+    ''|--json) api GET /v1/x11/gpu ;;
+    -h|--help) group_help x11 ;;
+    --env|--table|--lent-ready) api GET "/v1/x11/gpu?format=${1#--}" ;;
+    --lent-check) api GET "/v1/x11/gpu?format=lent-check&app=$(urlenc "${2:-tl-gl-check}")" ;;
+    --wayland-env) api GET "/v1/x11/gpu?format=wayland-env&profile=$(urlenc "${2:-}")&x=$(urlenc "${3:-}")" ;;
+    *) mistake "unknown option $1" ;;
+  esac
+}
+media() {
+  if [ "$SUB" = streams ]; then
+    count "$#" 1 1 "how many?"
+    whole "a count" "$1"
+    api POST "/v1/media/streams?playing=$1" '{}'
+    return
+  fi
+  case "$SUB" in player|gone|seeked) ;; *) mistake "there is no such command" ;; esac
+  # A bus name, which is also safe in a URL as it stands.
+  case "${1:-}" in *[!A-Za-z0-9._-]*) mistake "not an MPRIS bus name: $1" ;; org.mpris.MediaPlayer2.*) ;; *) mistake "an MPRIS bus name is needed" ;; esac
+  case "$SUB" in
+    gone) api POST "/v1/media/gone?name=$1" '{}' ;;
+    seeked)
+      case "${2:-}" in ''|-|*[!0-9-]*|?*-*) mistake "a position in microseconds is needed" ;; esac
+      api POST "/v1/media/seeked?name=$1&position=$2" '{}'
+      ;;
+    player)
+      pid="${2:-0}"
+      case "$pid" in *[!0-9]*) pid=0 ;; esac
+      # The reply goes as it was printed; the launcher reads it.
+      api POST "/v1/media/player?name=$1&pid=$pid" -
+      ;;
+  esac
+}
+dns() {
+  count "$#" 0 1 "it takes sync, or nothing"
+  case "${1:-}" in
+    '') api GET /v1/dns ;;
+    sync) api POST /v1/dns/sync '{}' ;;
+    *) mistake "it takes sync, or nothing" ;;
+  esac
+}
+
+# ---- which command ----
+
+GROUP="${1:-help}"
+[ "$#" -eq 0 ] || shift
+case "$GROUP" in
+  -h|--help|help)
+    if [ "$#" -eq 0 ]; then overview; exit 0; fi
+    group_help "$1" || { echo "launcherctl: no such command: $1; launcherctl --help lists them" >&2; exit 2; }
+    exit 0
+    ;;
+esac
+case "${1:-}" in
+  -h|--help) if group_help "$GROUP"; then exit 0; fi ;;
+esac
+# Those with commands of their own: the first word is one, and without it they explain themselves.
+case "$GROUP" in
+  workspace|window|pane|agent|clipboard|keyboard|wallpaper|root|action|config|look|layout|motion-log|x11|media)
+    if [ "$#" -eq 0 ]; then group_help "$GROUP" >&2; exit 2; fi
+    SUB="$1"
+    shift
+    ;;
+  launch|progress|torch|linux-app)
+    if [ "$#" -eq 0 ]; then group_help "$GROUP" >&2; exit 2; fi
+    ;;
+esac
+case "$GROUP $SUB" in
+  'launch ') args '~' launch "$@" ;;
+  'apps ') args 'json' apps "$@" ;;
+  'linux-apps ') args 'json' linux_apps "$@" ;;
+  'linux-app ') args '' linux_app "$@" ;;
+  'pane open') args "$OPEN_OPTIONS direction= split= size= columns= rows=" pane_open "$@" ;;
+  'pane resize') args 'size= columns= rows=' pane_resize "$@" ;;
+  'pane write')
+    # The id comes first, so what follows it is options and then the text, dashes and all.
+    case "${1:-}" in -h|--help) group_help pane; exit 0 ;; esac
+    an_id "${1:-}"
+    ID="$1"
+    shift
+    args '~ enter' pane_write "$@"
+    ;;
+  'pane read') args 'lines= text' pane_read "$@" ;;
+  'pane wait') args 'match= regex= timeout= lines=' pane_wait "$@" ;;
+  'pane '*) args '' pane "$@" ;;
+  'window open') args "$OPEN_OPTIONS" window_open "$@" ;;
+  'window '*) args '' window "$@" ;;
+  'workspace '*) args 'json' workspace "$@" ;;
+  'agent session')
+    case "${1:-}" in -h|--help) group_help agent; exit 0 ;; esac
+    agent_session "$@"
+    ;;
+  'agent '*) args 'agent= pane=' agent "$@" ;;
+  'notify ') args '~ title= id= urgency= pane= close=' notify "$@" ;;
+  'progress ') args 'pane=' progress "$@" ;;
+  'toast ') args '~ short s' toast "$@" ;;
+  'vibrate ') args 'd= duration_ms= force f' vibrate "$@" ;;
+  'clipboard copy')
+    # It has no options: a text may start with a dash as it is.
+    case "${1:-}" in
+      -h|--help) group_help clipboard; exit 0 ;;
+      --) shift ;;
+    esac
+    clipboard "$@"
+    ;;
+  'clipboard '*) args '' clipboard "$@" ;;
+  'notifications ') args 'app= since= until= query= limit= json' notifications "$@" ;;
+  'keyboard '*) args 'source= hold' keyboard "$@" ;;
+  'torch ') args '' torch "$@" ;;
+  'battery ') args '' battery "$@" ;;
+  'volume ') args '' volume "$@" ;;
+  'wallpaper '*) args 'home lock both' wallpaper "$@" ;;
+  'root '*) args '' root "$@" ;;
+  'action '*) args 'json' action "$@" ;;
+  'config '*) args 'json' config "$@" ;;
+  'look '*) args 'element= page= kind=' look "$@" ;;
+  'layout '*) args '' layout "$@" ;;
+  'motion-log '*) args '' motion_log "$@" ;;
+  'x11 '*) x11 "$@" ;;
+  'dns ') args '' dns "$@" ;;
+  'media '*) media "$@" ;;
+  *)
+    echo "launcherctl: no such command: $GROUP; launcherctl --help lists them. For local AI models use tai." >&2
+    exit 2
+    ;;
+esac

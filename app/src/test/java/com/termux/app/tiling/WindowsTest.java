@@ -54,6 +54,36 @@ public class WindowsTest {
         assertEquals("bottom of " + p.id, b, p.bottom, EPS);
     }
 
+    // ---- a split a script asks for (ADR 0083) ------------------------------------------------------
+
+    @Test public void aNewPaneTakesTheSideAndShareAskedFor() {
+        Windows.State right = Windows.splitToward(open(1), 1, 2, Windows.SIDE_RIGHT, 0f, PHONE);
+        assertRect(at(Windows.arrange(right, PHONE), 1), 0, 0, 196, 800);
+        assertRect(at(Windows.arrange(right, PHONE), 2), 204, 0, 400, 800);
+
+        Windows.State above = Windows.splitToward(open(1), 1, 2, Windows.SIDE_TOP, 0.25f, PHONE);
+        assertRect(at(Windows.arrange(above, PHONE), 2), 0, 0, 400, 198);
+        assertRect(at(Windows.arrange(above, PHONE), 1), 0, 206, 400, 800);
+        assertEquals("it has the focus, for the caller to keep or move", 2, above.focused);
+    }
+
+    @Test public void neitherPartOfASplitGetsSmallerThanTheLeastPane() {
+        Windows.Metrics room = PHONE.withMinimum(60f, 120f);
+        Windows.State tiny = Windows.splitToward(open(1), 1, 2, Windows.SIDE_BOTTOM, 0.01f, room);
+        assertEquals(120f, Windows.extentOf(tiny, 2, false, room), 1f);
+        assertEquals(120f, Windows.extentOf(Windows.sized(tiny, 2, 0.99f, room), 1, false, room), 1f);
+        assertEquals("no such pane", 0f, Windows.extentOf(tiny, 9, true, room), 0f);
+        assertNull("no room for two halves", Windows.splitToward(open(1), 1, 2, Windows.SIDE_BOTTOM, 0.5f, PHONE.withMinimum(60f, 500f)));
+    }
+
+    @Test public void aPaneHasANeighbourOnlyWhereOneSharesItsEdge() {
+        assertFalse(Windows.hasNeighbour(open(1), 1, PHONE));
+        Windows.State beside = Windows.splitToward(open(1), 1, 2, Windows.SIDE_LEFT, 0f, PHONE);
+        assertTrue(Windows.hasNeighbour(beside, 1, PHONE));
+        assertTrue(Windows.hasNeighbour(beside, 1, true, PHONE));
+        assertFalse(Windows.hasNeighbour(beside, 1, false, PHONE));
+    }
+
     // ---- One Linux app at a time -------------------------------------------------------------------
 
     /** Opens {@code spec} in Workspace 1 and answers how its panes stand, a window as "id+id". */
@@ -1229,6 +1259,18 @@ public class WindowsTest {
         TilingInput.Zone zone = TilingInput.edgeZoneAt(hidden.middleX(), 400f, -50f, 850f,
             0f, 0f, 1000f, 800f, pushed.edges, 0f, 24f);
         assertTrue(zone.kind != TilingInput.Zone.Kind.EDGE);
+    }
+
+    @Test public void aViewShowsAsManyWindowsAsFit() {
+        Windows.State state = Windows.newWindow(Windows.newWindow(open(2), 3), 4);
+        Windows.Metrics two = new Windows.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
+        state = Windows.sync(tiles(2, 3, 4), state, 3, two);
+        assertTrue(state.shows(3, two));
+        assertEquals("the window beside it, one way or the other", 2,
+            (state.shows(2, two) ? 1 : 0) + (state.shows(3, two) ? 1 : 0) + (state.shows(4, two) ? 1 : 0));
+        state = Windows.sync(tiles(2, 3, 4), state, 3, PHONE);
+        assertTrue(state.shows(3, PHONE));
+        assertFalse(state.shows(2, PHONE) || state.shows(4, PHONE) || state.shows(9, PHONE));
     }
 
     @Test public void aRoomThatPassesTurnsNoWindow() {

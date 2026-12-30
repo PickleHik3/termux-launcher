@@ -7,15 +7,11 @@
     <string name="assistant_title">Ассистент</string>
     <string name="assistant_chip_ready">Модель чата: %1$s, готова</string>
     <string name="assistant_chip_full">Модель чата: %1$s, готова. Контекст занят на %2$d%%</string>
-    <string name="assistant_this_chat">Этот чат</string>
+    <string name="assistant_context">Контекст</string>
+    <string name="assistant_ai_settings">Настройки ИИ</string>
     <string name="assistant_context_of">%1$s из %2$s токенов</string>
-    <string name="assistant_sum_up_now">Сжать сейчас</string>
     <string name="assistant_cost_about">Около %1$s</string>
     <string name="assistant_cost_least">Не менее %1$s</string>
-    <string name="assistant_chat_summed_up">Старая часть сжата</string>
-    <string name="assistant_chat_not_summed_up">Пока нечего сжимать</string>
-    <string name="assistant_chat_sum_failed">Не удалось сжать чат</string>
-    <string name="assistant_status_summing">Сжатие чата</string>
     <string name="assistant_chip_loading">Модель чата: %1$s, загружается</string>
     <string name="assistant_chip_not_loaded">Модель чата: %1$s, не загружена</string>
     <string name="assistant_chip_none">Модель чата: нет</string>
@@ -212,7 +208,6 @@
     <string name="assistant_model_e4b_short">E4B</string>
     <string name="assistant_model_sheet_title">Модель чата</string>
     <string name="assistant_model_all">Все модели</string>
-    <string name="assistant_model_all_count">Все модели: %1$d</string>
     <string name="assistant_model_set_up_online">Настроить онлайн-модель</string>
     <string name="assistant_model_e2b_desc">Быстрые ответы, меньше расход заряда</string>
     <string name="assistant_model_e4b_desc">Лучше с длинными файлами и кодом</string>

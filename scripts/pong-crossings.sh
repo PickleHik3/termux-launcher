@@ -75,11 +75,11 @@ if [ "${RESCAN:-0}" != 1 ]; then
         [ -n "$NAME" ] || continue
         D="$OUT/$NAME"; mkdir -p "$D"
         echo "== $NAME (from $SETUP)"
-        # One call sets the place up: the place, the window in front (workspace:N@PANE) and, for a
+        # One call sets the place up: the place, the pane in focus (workspace:N@PANE) and, for a
         # Workspace, the keyboard down, which the Dock gestures are placed for.
         PLACE=${SETUP%@*}; PANE=; [ "$PLACE" != "$SETUP" ] && PANE=${SETUP#*@}
         EXTRA=
-        [ -n "$PANE" ] && EXTRA="launcherctl window focus $PANE >/dev/null 2>&1;"
+        [ -n "$PANE" ] && EXTRA="launcherctl pane focus $PANE >/dev/null 2>&1;"
         case "$PLACE" in workspace:*) EXTRA="$EXTRA launcherctl keyboard hide >/dev/null 2>&1;" ;; esac
         ssh -n "$SSHA" "launcherctl motion-log go $PLACE; $EXTRA sleep 2.2; launcherctl motion-log clear >/dev/null" > "$D/setup.json"
         adbs "P=\$(pidof $PKG); $FRONT || exit 3

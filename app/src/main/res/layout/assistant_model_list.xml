@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The models in the model card (AssistantModelMenu). Inflated: a list made in code has no scroll bar. -->
+<androidx.recyclerview.widget.RecyclerView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:clipToPadding="false"
+    android:overScrollMode="ifContentScrolls"
+    android:paddingBottom="8dp"
+    android:scrollbars="vertical" />

@@ -2,13 +2,13 @@
 
 ## Overview
 <!-- asked: how do i start the launcherctl api server | the local ai endpoint is not responding | launcherctl endpoint -->
-LauncherCtl is a localhost HTTP server that exposes an OpenAI- and Ollama-compatible inference endpoint, model management for the On-device AI runtime (`tai` internal code prefix), one app-launch route, the pane routes that let a process in a shell open and drive a terminal pane of its own, the signal routes (a notification, progress, the clipboard) for a process that has no terminal to write the matching escape sequence into, and the opt-in notification history routes. It is not a general device-control or agent bridge.
+LauncherCtl is a localhost HTTP server that exposes an OpenAI- and Ollama-compatible inference endpoint, model management for the On-device AI runtime (`tai` internal code prefix), the routes that list and launch apps, the Workspace, window and pane routes that let a program open and drive terminal panes of its own, the signal routes (a notification, progress, the clipboard) for a process that has no terminal to write the matching escape sequence into, and the opt-in notification history routes. It is not a general device-control or agent bridge.
 
 - Server: in app process, isolated from native model work which runs in `:tai_runtime`.
 - Bind mode: `localhost` (default, `127.0.0.1`) or opt-in `lan` (`0.0.0.0`).
 - Auth: bearer token from `~/.launcherctl/token`, or `X-Api-Key: <token>` header. The token can be made optional for localhost (see [Auth](#auth)).
 - Endpoint URL: `~/.launcherctl/endpoint`.
-- CLIs: `$PREFIX/bin/tai` for local AI and `$PREFIX/bin/launcherctl` for `launcherctl launch <app name, package, or activity>`, `launcherctl action …`, `launcherctl pane …`, `window open`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11 gpu`, and the device commands `vibrate`, `torch`, `battery`, `volume`, `toast` and `wallpaper`. The launcher app installs both when `TermuxActivity` starts. The shell commands one by one: [launcherctl](LauncherCtl.md).
+- CLIs: `$PREFIX/bin/tai` for local AI and `$PREFIX/bin/launcherctl` for everything else here. The launcher app installs both when `TermuxActivity` starts. The shell commands one by one: [launcherctl](LauncherCtl.md).
 - Removed helpers: `launcherctl-mcp` and `launcher-restart` are no longer installed and are deleted on upgrade.
 
 `tai` uses this authenticated server for the local On-device AI endpoint; native AI runtime work is isolated in `:tai_runtime`.
@@ -143,125 +143,153 @@ launcherctl launch maps
 launcherctl launch com.example.maps
 ```
 
-`launcherctl`'s other commands are `action`, `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11` and the device commands, below; [launcherctl](LauncherCtl.md) lists them as the shell sees them. Use `tai` for model and inference commands.
+`GET /v1/apps` lists the apps of the app drawer, Linux apps included:
+`{"ok": true, "apps": [{"label", "id", "packageName", "activityName", "clonedProfile"}]}`. `id` is what the
+launch route takes to open just that one: the package, or the app's stable id where several have the
+same package. `?query=` keeps the apps with every word of it in their name or package, and
+`?format=text` answers one line per app, `label TAB id`. 60 requests a minute.
 
-### Panes
+### Workspaces, windows and panes
 <!-- asked: how do i open a new terminal pane from a script | i get activity not running when trying to use panes | terminal pane api -->
 
-These routes exist so that something running inside a shell — an AI coding agent, a build, a
-script — can open a pane of its own to show its work in, the way it would open a browser tab, and
-drive that pane whether or not the user is currently looking at the terminal. Every route runs as
-one terminal action on the UI thread. The launcher does not need to be in the foreground: it only
-needs to be running at all, which covers a plain app switch (the user opened something else, or
-the screen is off) as well as the terminal actually being on screen. `activity_not_running` (HTTP
-409) means the launcher process itself is not there to ask — it was killed, or the Activity was
-destroyed and nothing has recreated it yet — not merely that another app is in front right now.
+A **Workspace** is a numbered screen, a row of windows. A **window** is one screenful of panes. A **pane** is
+one terminal or Linux app. With these routes a program — a coding agent, the Assistant, a build — opens
+panes of its own to show its work in, and drives them whether or not anyone is looking.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/v1/panes` | List the windows and panes of the current session |
-| POST | `/v1/panes` | Open a new pane, split off the focused pane or one you name |
-| GET | `/v1/panes/{id}` | One pane of the current session, with its window |
-| POST | `/v1/panes/{id}/focus` | Switch to the pane's window and focus it |
-| POST | `/v1/panes/{id}/resize` | Resize a pane opened through this API |
-| POST | `/v1/panes/{id}/write` | Type text into a pane opened through this API |
-| POST | `/v1/panes/{id}/text-field` | Tell the launcher a text field in the pane's program took or lost focus |
-| GET | `/v1/panes/{id}/text?lines=N` | Read the last `N` transcript lines of a pane opened through this API |
-| POST | `/v1/panes/{id}/wait` | Wait until a pane opened through this API shows a given text |
-| POST | `/v1/panes/{id}/close` | Close a pane opened through this API |
+| GET | `/v1/workspaces` | The Workspaces |
+| POST | `/v1/workspaces/{number or name}/focus` | Go to one |
+| POST | `/v1/workspaces/{number or name}/name` | Name it: `{"name": "notes"}`, or `""` for no name |
+| GET | `/v1/panes`, `/v1/windows` | Every window of every Workspace, with its panes |
+| POST | `/v1/panes` | Open a pane beside another |
+| POST | `/v1/windows` | Open a pane in a window of its own |
+| GET | `/v1/panes/{id}` | One pane, and its window |
+| POST | `/v1/panes/{id}/focus` | Go to the pane |
+| POST | `/v1/panes/{id}/resize` | Resize it |
+| POST | `/v1/panes/{id}/write` | Type into it (own panes only) |
+| GET | `/v1/panes/{id}/text` | Read its last lines (own panes only) |
+| POST | `/v1/panes/{id}/wait` | Wait until it shows a text (own panes only) |
+| POST | `/v1/panes/{id}/close` | Close it (own panes only) |
+| POST | `/v1/panes/{id}/text-field` | A text field in the pane's program took or lost the focus |
+| POST | `/v1/windows/{id}/focus` | Go to a window |
+| POST | `/v1/windows/{id}/close` | Close a window (all of its panes your own) |
 
-**Ownership is the security boundary.** Opening a pane marks it as owned by the API; `write`,
-`text`, `wait` and `close` answer HTTP 403 `not_owned` for any other pane, including every shell
-the user opened by hand; so does `resize`. `GET /v1/panes`, `GET /v1/panes/{id}` and `focus` work
-on all panes. The token therefore buys a pane, not
-the user's shells — which is why these routes could come back after the general remote-action
-endpoints were removed.
+**Ownership is the security boundary.** A pane opened here belongs to the API. `write`, `text`, `wait` and
+`close` answer 403 `not_owned` for any other, which includes every shell the user opened. Listing, focus
+and resize work on all panes. While **Let programs and agents control panes** is off, every route here
+answers 403 `panes_api_disabled`.
 
-`POST /v1/panes` takes:
+**Ids.** A pane that runs a terminal has an `id`, a long text that is never used again, and every pane has a
+`number`. `{id}` takes either. A window's `id` is the lowest number among its panes, and `{id}` of a window
+also takes the id or number of any pane in it. A Workspace is named by its number as the user sees it, or
+by its name, in any case and percent-encoded. Numbers move when an earlier Workspace closes.
+
+**Background.** The launcher needs to be running, not in front. 409 `activity_not_running` means it is not
+running at all.
+
+`POST /v1/panes` and `POST /v1/windows` take a JSON object, every field optional:
 
 ```json
 {"command": ["kitten", "icat", "out.png"], "cwd": "/data/data/com.termux/files/home/proj",
- "title": "preview", "focus": false, "tag": "claude-code"}
+ "title": "preview", "focus": false, "direction": "down", "size": 0.3, "tag": "claude-code"}
 ```
 
-- `command` — an argv array, or a string that is run through `sh -c`. Omit it for a plain shell.
-  The command runs through the user's login shell (so their `PATH` applies) and the shell stays
-  behind when the command exits, exactly like a restored workspace pane.
-- `cwd` — defaults to the home directory here; `launcherctl pane open` sends the directory it runs
-  in unless `--cwd` is given. `title` — the session name shown on the pane.
-- `focus` — default `true`; `false` leaves the keyboard where the user has it.
-- `tag` — a free-form label (agent name, task id) that `GET /v1/panes` reports back.
-- `print` — `"id"` answers a successful open with the new pane's id alone, one line of
-  `text/plain`, instead of the JSON below (`launcherctl … --print-id`). A refusal is JSON either
-  way, so check the status before using the body as an id.
+- `command` — an argv array, or a string that is run through `sh -c`. Without it, a plain shell. It runs
+  through the user's login shell, so their `PATH` applies.
+- `keep` — whether the shell stays when the command ends. The default is `true` for a pane and `false` for a
+  window, which closes with its command.
+- `cwd` — the folder it starts in: by default that of the pane it starts from, else the home folder.
+  `launcherctl` sends the folder it runs in.
+- `title` — the pane's name, shown in its title bar.
+- `focus` — `true` goes to the new pane; `false` leaves the user where they are, with their focus and a
+  pane in full screen as they were. The default is `true`, and `false` for a program without a pane.
+- `from` — the pane it starts from: a new pane splits it, a new window stands right of its window. An
+  unknown one is 404 `pane_not_found`.
+- `caller` — who is asking: the id of the pane the program runs in, or any name for a program with none.
+  It is what `from` defaults to when it is a pane in a Workspace; one that has gone counts as none given. What a
+  caller without a pane opens goes to the Workspace of the last pane it opened, and to a new one the first
+  time; the Assistant's own terminal counts as its chat. `launcherctl` sends `$TERMUX_LAUNCHER_PANE`, else
+  `$LAUNCHERCTL_CALLER`. Without `from` and `caller`
+  a pane starts from the focused one.
+- `workspace` — open it there instead: a number (404 `workspace_not_found` when there is none), `"new"`, or a
+  name; a name there is none of makes a Workspace called so.
+- `tag` — a label the list reports back.
+- `print` — `"id"` answers a successful open with the new pane's id alone, one line of `text/plain`. A
+  refusal is JSON either way, so check the status before using the body as an id.
 
-The new pane splits the focused tile; Auto tile chooses the side and the size. On Home, or with a
-floating pane focused, it opens as a new window instead. `from`, `direction`, `size`, `columns` and
-`rows` are accepted and ignored, so older scripts keep working. The response carries the new
-pane's `id` and `windowId` (the ids `window.open` answers with), the pane record and `layout`:
-`{"ok": true, "id": "6d3f…", "windowId": 3, "pane": {…}, "layout": null}`.
+For a pane only:
 
-Every pane record looks like:
+- `direction` — `right`, `left`, `down` or `up`; by default across the longer side.
+- `size` — its part of the room, 0.1 to 0.9, by default half. Or `columns` or `rows`, one of the three. A
+  size that would leave either pane too small stops at the least one.
+
+A pane that has no room beside the one it starts from gets a window of its own, and so does one that
+starts from a floating or minimised pane when the window in view is full. The answer says where it went:
 
 ```json
-{"id": "6d3f…", "title": "~/proj", "name": "preview", "cwd": "/data/data/com.termux/files/home/proj",
- "pid": 12345, "running": true, "columns": 80, "rows": 24, "focused": false,
- "window": 2, "floating": false, "geometry": {"left": 80, "top": 0, "columns": 40, "rows": 48},
+{"ok": true, "id": "6d3f…", "number": 12, "windowId": 9, "workspace": 2, "workspaceName": "notes",
+ "pane": {…}}
+```
+
+409 `pane_open_failed` or `window_open_failed` means no terminal could start: the most the launcher runs
+are open, or it is not ready yet, as `message` says.
+
+A pane's record:
+
+```json
+{"id": "6d3f…", "number": 12, "kind": "shell", "name": "preview", "window": 9, "workspace": 2,
+ "focused": false, "visible": true, "floating": false,
+ "geometry": {"left": 0, "top": 24, "columns": 80, "rows": 24},
+ "title": "~/proj", "cwd": "/data/data/com.termux/files/home/proj", "pid": 12345, "running": true,
+ "columns": 78, "rows": 22,
  "agent": {"tag": "claude-code", "command": ["kitten", "icat", "out.png"], "openedAt": 1756569600000}}
 ```
 
-`agent` is `null` for panes the user opened. `window` is the id of the window holding the pane (the
-`id` of a window entry below, not its index). `geometry` is where the pane sits in cells, relative
-to its window's pane area; it is worked out from the window's splits, so it is current straight
-after an open or resize even before the pane's own `columns`/`rows` catch up, and it is `null` until
-anything in the window has been drawn. `floating` is true for a pane floating above the splits.
+`kind` is `shell`, `linux_app` or `display`. A pane without a terminal has `"id": null` and ends at
+`geometry`: a Linux app, the display, or a shell nobody has gone to since the app started again, which starts
+once someone does. `workspace` is `null` for one on Home or the display. `geometry` is the pane's place in its
+window in cells, frames and title bars counted, and `null` for a pane that floats; `columns` and `rows` are
+what the terminal itself has, which follows a moment after an open or a resize. `agent` is `null` for a pane the API did not open, and for every pane
+that was there before the app started again. Where the panes fold into tabs, `geometry` is the place each
+takes side by side.
 
-`GET /v1/panes` returns
-`{"windows": [{"index", "id", "name", "current", "focusedPane", "owned", "layout", "panes": […]}], "activePane", "layout", "features"}`.
-A window is `owned` when every pane in it was opened through this API. `features` lists what this
-launcher's pane API can do beyond the basics, so a caller can check for it rather than for a
-version: `placement`, `resize`, `geometry` and `windows`, then `info` (`GET /v1/panes/{id}`),
-`wait` (`POST /v1/panes/{id}/wait`) and `print-id` (`"print": "id"` on an open). An older launcher
-lists fewer of them, or has no `features` at all.
+`GET /v1/panes` answers `{"ok": true, "front": "Workspace 2", "windows": […], "activePane": "6d3f…",
+"features": […]}`. `front` is what the person is looking at: a Workspace, `Home page 1`, `Display` or
+`Assistant`. A window's entry:
 
-`GET /v1/panes/{id}` answers one pane of the current session, owned or not:
-`{"ok": true, "pane": {…}, "window": {"index", "id", "name", "current", "focusedPane", "owned", "layout"}, "layout": …}`,
-the pane record above, its window's entry from the list (without `panes`) and that window's
-layout. It is how a program learns about the pane it runs in — `launcherctl pane current` asks for
-`$TERMUX_LAUNCHER_PANE` — so it can size and place what it opens next. A pane of another session,
-or no pane at all, is HTTP 404 `pane_not_found`.
+```json
+{"index": 0, "id": 9, "name": "preview", "workspace": 2, "workspaceName": "notes", "place": "Workspace 2",
+ "current": true, "floating": false, "focusedPane": "6d3f…", "owned": false, "panes": […]}
+```
 
-For callers that parse JSON: the new pane's id is `.pane.id` after `POST /v1/panes` and `.pane`
-(also `.id`) after `POST /v1/windows`, whose window id is `.windowId`; a pane's place is
-`.pane.geometry` and its size `.pane.columns` and `.pane.rows`, and `.pane.window` is the window's
-`id`. With `jq` installed, `launcherctl pane current | jq .pane.geometry`.
+`place` is `Workspace N`, `Home page N` or `Display`. A floating or minimised pane, and one on Home, is a
+window of its own. `owned` says that every pane in it was opened here. `features` names what this
+launcher's routes can do, for a caller that may meet an older one: `placement`, `resize`, `geometry`,
+`windows`, `info`, `wait`, `print-id`, and `workspaces` for what this page says of Workspaces, `number`,
+`caller`, `keep` and `format=text`.
 
-`POST /v1/panes/{id}/resize` takes one of `{"size": 0.7}` (0.1 to 0.9), `{"columns": 60}` or
-`{"rows": 12}` and checks it (HTTP 400 `bad_request`), but Auto tile sizes the panes: a tiled pane
-answers HTTP 409 `no_split` and a floating one HTTP 409 `pane_not_tiled`.
+`GET /v1/panes/{id}` answers `{"ok": true, "pane": {…}, "window": {…}}` for any pane. A program finds its own
+with `$TERMUX_LAUNCHER_PANE`.
 
-`POST /v1/panes/{id}/text-field` takes `{"focused": true}` or `{"focused": false}` and answers
-`{"ok": true, "action": "raised"|"lowered"|"none"}`: a program that draws its own text fields in a
-pane (a web browser) says when one took or lost focus, and the launcher's keyboard follows, as it
-does for a text field in a Linux app. It works on any pane, owned or not, because it only moves the
-keyboard, and only for the pane that is focused and on screen: a pane on another Workspace or page,
-or one hidden behind a Linux window, answers `none`. `focused: true` raises the
-keyboard (`raised`) when "Auto keyboard" is on and the keyboard is not already up. `focused: false`
-lowers it (`lowered`) one main-thread turn later, only if a field raised it and nobody raised or
-lowered it by hand since, so a blur followed at once by a focus does not flicker. Focus moving to
-another pane, the pane being hidden, or its session ending forgets the field without lowering. A
-missing or non-boolean `focused` is HTTP 400 `bad_request`; an unknown id is HTTP 404
-`pane_not_found`. A launcher that predates the route answers its generic 404, so a caller treats any
-non-2xx as unsupported.
+`GET /v1/workspaces` answers `{"ok": true, "front": "Workspace 2", "workspaces": [{"number": 2, "name":
+"notes", "current": true, "windows": 1, "panes": 2}]}`, or with `?format=text` one line for each, `number TAB
+name TAB windows TAB panes`, and `TAB current` for the one in front. `focus` and `name` answer
+`{"ok": true, "workspace": {…}}`.
 
-`write` takes `{"text": "…", "enter": true}` (at most 16 KiB per call; `enter` appends a carriage
-return) and answers 409 `pane_not_running` once the shell has exited. `text` accepts `lines` from 1
-to 500 (default 60). An unknown id is HTTP 404 `pane_not_found`; a pane that could not be opened
-(no session, terminal limit reached, compatibility mode on) is HTTP 409.
+`resize` takes one of `{"size": 0.7}` (0.1 to 0.9, of the room the pane shares with its neighbour),
+`{"columns": 60}` or `{"rows": 12}`, and answers the pane. 409 `no_split` means nothing stands beside it, or
+above or below it, to give or take the room; 409 `pane_not_tiled` that it floats, is minimised or is the
+display.
 
-`POST /v1/panes/{id}/wait` holds the request until one of the pane's last lines contains a text,
-or matches a regular expression, like `herdr pane wait-output` or polling `text` yourself, without
-the polling:
+`write` takes `{"text": "…", "enter": true}`, at most 16 KiB a call (413 `text_too_long`); `enter` presses Enter
+after the text. 409 `pane_not_running` means its shell has ended, and 409 `no_terminal` that the pane runs a
+Linux app.
+
+`text` takes `?lines=` from 1 to 500, 60 by default, and answers `{"ok": true, "id": "…", "text": "…",
+"running": true}`, or just the lines with `&format=text`.
+
+`wait` holds the request until one of the pane's last lines contains a text or matches a regular expression:
 
 ```json
 {"match": "tests passed", "timeout_ms": 120000, "lines": 60}
@@ -270,108 +298,38 @@ the polling:
 - `match` — a literal text, or `regex` — a Java regular expression, matched against each line on
   its own (so `^` and `$` are the line's ends). Exactly one of the two.
 - `timeout_ms` — 0 to 300000, default 30000. 0 looks once.
-- `lines` — how many of the last lines to search, as for `text` (default 60, at most 500).
+- `lines` — how many of the last lines to search, as for `text`.
 
-The text already in the pane is searched first, so output that came before the wait still counts;
-after that the pane is looked at four times a second. A match answers
-`{"ok": true, "matched": true, "id": "…", "text": "<the newest matching line>", "running": true}`.
-No match in time is HTTP 408 `timeout`, with `"running"` — and a timeout does not mean the command
-did not run, only that the text did not show up: read the pane before running anything again. When
-the pane's shell exits, or the pane is closed, before a match (after one last look) the answer is
-HTTP 409 `pane_not_running`. A missing or empty `match`/`regex`, both at once, a regular expression
-that does not compile, or a `timeout_ms` out of range is HTTP 400 `bad_request`. At most four waits
-run at once; a fifth is HTTP 429 `too_many_waits` until one of them answers. A client must allow the
-request to take as long as `timeout_ms` (`launcherctl pane wait` sets curl's own limit to match).
+The text already in the pane is searched first, so output that came before the wait counts; after that the
+pane is looked at four times a second. A match answers `{"ok": true, "matched": true, "id": "…", "text":
+"<the newest matching line>", "running": true}`. No match in time is 408 `timeout`. It does not mean the
+command did not run, only that the text did not show up: read the pane before running anything again.
+When the shell ends or the pane closes before a match, the answer is 409 `pane_not_running`. At most four
+waits run at once; a fifth is 429 `too_many_waits`. A client must allow the request to take as long as
+`timeout_ms`.
 
-Rate limits per minute: list 240, pane info 240, open 30, focus 120, resize 120, write 240,
-text 240, wait 240, text-field 240, close 60.
+`close` answers `{"ok": true, "id": "…", "closed": true}`, for a window with its `id` and how many `panes` it
+closed. 409 `not_closed` means the pane is still there.
 
-The shell client wraps all of this:
+`text-field` takes `{"focused": true}` or `{"focused": false}` and answers
+`{"ok": true, "action": "raised"|"lowered"|"none"}`: a program that draws its own text fields in a
+pane (a web browser) says when one took or lost focus, and the launcher's keyboard follows, as it
+does for a text field in a Linux app. It works on any pane, owned or not, because it only moves the
+keyboard, and only for the pane that is focused and on screen; any other answers `none`.
+`focused: true` raises the keyboard when "Auto keyboard" is on and the keyboard is not already up.
+`focused: false` lowers it one main-thread turn later, only if a field raised it and nobody raised or
+lowered it by hand since, so a blur followed at once by a focus does not flicker. Focus moving to
+another pane, the pane being hidden, or its shell ending forgets the field without lowering.
+
+Rate limits per minute: opening 30; going to a pane, window or Workspace and resizing 120; closing and
+naming 60; the rest 240.
 
 ```sh
 id=$(launcherctl pane open --print-id --title tests --no-focus)
 launcherctl pane write "$id" --enter 'make test'
 launcherctl pane wait "$id" --regex 'passed|failed' --timeout 120000
-launcherctl pane read "$id" --lines 40
-launcherctl pane current
-launcherctl pane list
-launcherctl pane focus "$id"
-launcherctl pane open --no-focus -- htop
+launcherctl pane read "$id" --lines 40 --text
 launcherctl pane close "$id"
-```
-
-`launcherctl pane write` reads the text from its arguments, or from stdin when none are given.
-Every `pane` command prints the server's JSON body and exits 1 on an HTTP error, so the error code
-(`not_owned`, `pane_not_found`, …) is always visible to the caller; `--print-id` prints just the id
-on success. A mistake in the command line exits 2 without asking the launcher anything.
-
-### Windows
-<!-- asked: how do i open a full size window for a command | my api window closed as soon as the command finished | open window command -->
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| POST | `/v1/windows` | Open a NEW full-size window (not a split) |
-| POST | `/v1/windows/{id}/focus` | Bring a window of the current session to the front |
-| POST | `/v1/windows/{id}/close` | Close a window opened through this API |
-
-A pane shares the screen with whatever else is in the current window; a window is the same kind of
-full-size surface **New window** opens. This route is for a script that wants
-one of those for itself instead of a pane squeezed in beside the user's — tlstore-ui's own
-full-screen UI is the motivating case. It is background-safe exactly like the pane routes: the
-launcher only needs to be running, not in the foreground.
-
-`POST /v1/windows` takes:
-
-```json
-{"command": ["tlstore"], "title": "tlstore", "cwd": "/data/data/com.termux/files/home", "focus": true}
-```
-
-- `command` — an argv array, or a string that is run through `sh -c`. Unlike `POST /v1/panes`, this
-  is required: a window with nothing to run is just `launcherctl window open`'s job in the
-  interactive UI (leader+Enter, or the Dock's New pane button), not this API's. The command runs through the
-  user's login shell, and the window is the command's: when it exits, the window closes
-  with it — unlike a pane opened through `POST /v1/panes`, where the shell stays behind.
-  If it was the last window, you are left with an empty home, as when you close the last window
-  yourself.
-- `title` — the name shown on the window's title. `cwd` — the folder the command starts in;
-  defaults to the home directory here, while `launcherctl window open` sends the directory it runs
-  in unless `--cwd` is given.
-- `focus` — default `true`, brings it to the front; `false` leaves whichever window is on
-  screen alone while the new one keeps running behind it.
-- `print` — `"id"` answers a successful open with the window's pane id alone, one line of
-  `text/plain`, as for `POST /v1/panes`.
-
-The response is flat, not a pane record:
-
-```json
-{"ok": true, "id": "6d3f…", "pane": "6d3f…", "window": 2, "windowId": 7, "columns": 80, "rows": 24}
-```
-
-`id` and `pane` are both the window's pane id, for the pane routes. `window` is the new window's
-index, in the same order `GET /v1/panes` lists windows under; `windowId` is its `id` there, for the
-window routes below.
-`columns`/`rows` are `0` when the window has not been laid out yet (an unfocused window nobody has
-looked at). The opened pane is owned exactly like one opened through `POST /v1/panes`, so
-`/v1/panes/{id}/write|read|close` reach it the same way — `GET /v1/panes` and `/focus` too. A
-window that could not be opened (no session, terminal limit reached, compatibility mode on, or the
-window could never be given a starting size) is HTTP 409 `window_open_failed`; a missing `command`
-is HTTP 400 `bad_request`.
-
-`POST /v1/windows/{id}/focus` and `/close` take a window `id` from `GET /v1/panes` (or the id of
-any pane in the window) and no body. `focus` works on every window of the current session and
-answers `{"ok": true, "window": {…}}` with the window entry; on screen it switches the window strip
-as a tap on the chip would. `close` only reaches an `owned` window — every pane in it opened through
-this API — and is HTTP 403 `not_owned` otherwise, so a window the user split a shell of their own
-into stays theirs. It answers `{"ok": true, "id": 7, "closed": true, "panes": 1}`. An id that names
-no window of the current session is HTTP 404 `window_not_found`.
-
-Rate limits per minute: open 30, focus 120, close 60.
-
-```sh
-id=$(launcherctl window open --print-id --title tlstore --no-focus -- tlstore)
-launcherctl pane read "$id" --lines 40
-launcherctl window focus "$id"
-launcherctl window close "$id"
 ```
 
 ### Command palette actions
@@ -1023,11 +981,12 @@ Limits are per-route, not global, so heavy generation traffic does not starve un
 | Route | Limit |
 | --- | ---: |
 | `POST /v1/apps/launch` | 30 |
+| `GET /v1/apps` | 60 |
 | `POST /v1/auth/rotate` | 5 |
-| `GET /v1/panes`, `GET /v1/panes/{id}`, `POST /v1/panes/{id}/write`, `GET /v1/panes/{id}/text`, `POST /v1/panes/{id}/wait`, `POST /v1/panes/{id}/text-field` | 240 |
+| `GET /v1/workspaces`, `GET /v1/windows`, `GET /v1/panes`, `GET /v1/panes/{id}`, `POST /v1/panes/{id}/write`, `GET /v1/panes/{id}/text`, `POST /v1/panes/{id}/wait`, `POST /v1/panes/{id}/text-field` | 240 |
 | `POST /v1/panes`, `POST /v1/windows` | 30 |
-| `POST /v1/panes/{id}/focus`, `POST /v1/panes/{id}/resize`, `POST /v1/windows/{id}/focus` | 120 |
-| `POST /v1/panes/{id}/close`, `POST /v1/windows/{id}/close` | 60 |
+| `POST /v1/panes/{id}/focus`, `POST /v1/panes/{id}/resize`, `POST /v1/windows/{id}/focus`, `POST /v1/workspaces/{id}/focus` | 120 |
+| `POST /v1/panes/{id}/close`, `POST /v1/windows/{id}/close`, `POST /v1/workspaces/{id}/name` | 60 |
 | `POST /v1/panes/{id}/agent` | 600 |
 | `POST /v1/agents/hooks` | 10 |
 | `POST /v1/keyboard/show`, `POST /v1/keyboard/hide` | 240 each |
@@ -1068,7 +1027,16 @@ Limits are per-route, not global, so heavy generation traffic does not starve un
 ## Error Envelope
 <!-- asked: how do i read api error envelope | got 401 unauthorized on local api | api error -->
 
-OpenAI-style routes (`/v1/*`) return a nested OpenAI error object:
+The launcher's own routes answer a refusal with its `code`, a `message` in words, and whatever else the route
+says of it (such as `candidates`):
+
+```json
+{"ok": false, "code": "pane_not_found", "message": "No pane with id 12; launcherctl pane list shows them",
+ "error": {"code": "pane_not_found", "message": "No pane with id 12; launcherctl pane list shows them"}}
+```
+
+OpenAI-style routes (`/v1/models`, `/v1/chat/completions`, `/v1/ai/*` and the like), and every route's `401`
+and `429`, return a nested OpenAI error object:
 
 ```json
 {

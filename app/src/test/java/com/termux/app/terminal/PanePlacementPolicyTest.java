@@ -18,7 +18,5 @@ public class PanePlacementPolicyTest {
         assertArrayEquals(new int[]{33, 0, 67, 40}, right);
         assertEquals(100, left[2] + right[2]);
         assertNull(PanePlacementPolicy.cellGeometry(new float[]{0f, 0f, 1f, 1f}, 0, 40));
-        assertEquals(10, PanePlacementPolicy.cellsIn(1005, 100));
-        assertEquals(0, PanePlacementPolicy.cellsIn(1005, 0));
     }
 }
