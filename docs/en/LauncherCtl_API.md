@@ -202,14 +202,15 @@ running at all.
 - `cwd` — the folder it starts in: by default that of the pane it starts from, else the home folder.
   `launcherctl` sends the folder it runs in.
 - `title` — the pane's name, shown in its title bar.
-- `focus` — default `true`: go to the new pane. `false` leaves the user where they are, with their
-  focus and a pane in full screen as they were.
+- `focus` — `true` goes to the new pane; `false` leaves the user where they are, with their focus and a
+  pane in full screen as they were. The default is `true`, and `false` for a `caller` that no pane shows.
 - `from` — the pane it starts from: a new pane splits it, a new window stands right of its window. An
   unknown one is 404 `pane_not_found`.
 - `caller` — who is asking: the id of the pane the program runs in, or any name for a program with none.
   It is what `from` defaults to when it is a pane in a Workspace; one that has gone is no error. What a
   caller without a pane opens goes to the Workspace of the last pane it opened, and to a new one the first
-  time. `launcherctl` sends `$TERMUX_LAUNCHER_PANE`, else `$LAUNCHERCTL_CALLER`. Without `from` and `caller`
+  time; the Assistant's own terminal counts as its chat. `launcherctl` sends `$TERMUX_LAUNCHER_PANE`, else
+  `$LAUNCHERCTL_CALLER`. Without `from` and `caller`
   a pane starts from the focused one.
 - `workspace` — open it there instead: a number (404 `workspace_not_found` when there is none), `"new"`, or a
   name; a name there is none of makes a Workspace called so.

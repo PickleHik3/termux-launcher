@@ -152,6 +152,8 @@ public class BashRiskTest {
         // launcherctl reads its options up to the command, and so does this: the command's own are not its.
         is(Risk.DESTRUCTIVE, "launcherctl pane open --split down rm -rf ~/x", "launcherctl pane open rm -rf ~/x -- ls",
             "launcherctl pane open -- rm -rf ~/x --help", "launcherctl pane open --title -h -- rm -rf ~/x", "launcherctl window open --workspace ls rm -rf ~/x");
+        is(Risk.CHANGE, "launcherctl toast a --help", "launcherctl notify a -h", "launcherctl launch maps --help", "launcherctl clipboard copy a --help");
+        is(Risk.READ, "launcherctl toast --help", "launcherctl clipboard copy --help");
         is(Risk.ALWAYS, "launcherctl pane write 3 -- --help", "launcherctl pane write 3 --enter 'rm -rf x' -h");
         for (String command : new String[] {"launcherctl config set a.b c", "x; launcherctl look 'reset'", "launcherctl layout set home h"}) {
             assertEquals(command, true, BashRisk.setsLauncher(command));

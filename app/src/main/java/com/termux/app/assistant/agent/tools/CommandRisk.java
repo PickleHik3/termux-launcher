@@ -339,12 +339,17 @@ final class CommandRisk {
         }
     }
 
+    /** The commands of launcherctl whose second word is a verb; what follows the others may be a text. */
+    private static final Set<String> WITH_VERBS = new HashSet<>(Arrays.asList("workspace", "window", "pane", "agent", "clipboard",
+        "keyboard", "wallpaper", "root", "action", "config", "look", "layout", "motion-log", "x11", "media"));
+
     /**
      * Whether launcherctl only prints its help: asked for first, or right after a command or its verb.
-     * Further on it may be the value of an option, or belong to the command a new pane runs.
+     * Further on it may be the value of an option, or belong to a text or the command a new pane runs.
      */
     private static boolean asksHelp(String[] rest) {
-        for (int i = 0; i < Math.min(3, rest.length); i++) {
+        int most = rest.length > 0 && WITH_VERBS.contains(rest[0]) ? 3 : 2;
+        for (int i = 0; i < Math.min(most, rest.length); i++) {
             if (rest[i].equals("--help") || rest[i].equals("-h") || i == 0 && rest[i].equals("help")) return true;
             if (rest[i].startsWith("-")) return false;
         }

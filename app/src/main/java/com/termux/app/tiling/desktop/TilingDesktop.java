@@ -6654,17 +6654,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return all;
     }
 
-    /** {@link #inFront(long)} of the pane showing {@code shell}. */
+    /**
+     * Whether the pane showing {@code shell} is in front: a tile of the window in front, or a Float
+     * over what is in front. False in another window or place, under another tab, beside the one
+     * pane a folded, maximised or full-screen window shows, minimised, or with no pane.
+     */
     public boolean shellInFront(@NonNull TerminalSession shell) {
-        return inFront(paneOfShell(shell));
+        return shows(paneOfShell(shell), false);
     }
 
-    /**
-     * Whether pane {@code id} is in front: a tile of the window in front, or a Float
-     * over what is in front. False in another window or place, under another tab, beside the one
-     * pane a folded, maximised or full-screen window shows, minimised, or gone.
-     */
-    public boolean inFront(long id) {
+    /** As {@link #shellInFront}, of pane {@code id}, and true in every window a wide view shows. */
+    public boolean paneOnView(long id) {
+        return shows(id, true);
+    }
+
+    private boolean shows(long id, boolean inAnyWindow) {
         TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
         if (pane == null || pane.isMinimised()) return false;
         com.termux.app.tiling.Place place = mStack.current();
@@ -6677,7 +6681,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         Windows.State state = mWindows.get(workspace);
         if (state == null) return true;
         boolean oneShown = maximisedOf(workspace) != TilingStack.NO_PANE || !frontFoldTabs().isEmpty();
-        return oneShown ? id == state.front(metrics()) : state.windowOf(id) == state.windowOf(state.focused);
+        if (oneShown) return id == state.front(metrics());
+        return inAnyWindow ? state.shows(id, metrics()) : state.windowOf(id) == state.windowOf(state.focused);
     }
 
     /** The pane showing {@code shell}, shown or parked, or {@link TilingStack#NO_PANE}. */

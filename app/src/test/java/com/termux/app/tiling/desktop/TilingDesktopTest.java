@@ -7508,6 +7508,9 @@ public class TilingDesktopTest {
         assertEquals("one Workspace, the waiting one untold", 1, panes.workspaces().size());
         assertTrue(panes.workspaces().get(0).current);
         assertEquals("Workspace 1", panes.front());
+        DesktopPanes overAssistant = new DesktopPanes(desktop, () -> true, () -> { });
+        assertEquals("the wall's page under a Workspace is not in front", "Workspace 1", overAssistant.front());
+        assertTrue(overAssistant.windows().get(0).panes.get(0).onScreen);
 
         assertTrue(panes.focus(third));
         idle();
@@ -7517,6 +7520,7 @@ public class TilingDesktopTest {
         assertEquals("the Float is a window of its own", 2, windows.size());
         assertTrue(windows.get(1).floating());
         assertEquals(third, windows.get(1).id);
+        assertTrue("the tiles under a Float in focus", windows.get(0).panes.get(0).onScreen && windows.get(1).panes.get(0).onScreen);
         assertTrue(panes.close(second));
         idle();
         assertEquals(1, panes.windows().get(0).panes.size());

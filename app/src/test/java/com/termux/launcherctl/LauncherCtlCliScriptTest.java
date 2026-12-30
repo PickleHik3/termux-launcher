@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -296,14 +297,14 @@ public class LauncherCtlCliScriptTest {
         assertEquals(opened.err, 0, opened.code);
         String fromPane = server.requests.poll().body;
         assertTrue(fromPane, fromPane.contains("\"caller\":\"p7\""));
-        assertTrue("it goes to the new pane", fromPane.contains("\"focus\":true"));
+        assertFalse("the launcher decides whether to go there", fromPane.contains("\"focus\""));
 
         caller = "assistant-7";
         server.answer(200, "application/json", "{\"ok\":true}");
         run(null, "window", "open", "--workspace", "my notes", "--", "htop");
         String fromProgram = server.requests.poll().body;
         assertTrue(fromProgram, fromProgram.contains("\"caller\":\"assistant-7\""));
-        assertTrue("the user stays where they are", fromProgram.contains("\"focus\":false"));
+        assertFalse(fromProgram, fromProgram.contains("\"focus\""));
         assertTrue(fromProgram, fromProgram.contains("\"workspace\":\"my notes\""));
 
         server.answer(200, "application/json", "{\"ok\":true}");
@@ -324,6 +325,35 @@ public class LauncherCtlCliScriptTest {
         assertTrue(body, body.contains("\"command\":[\"htop\",\"-d\",\"5\",\"--title\",\"x\"]"));
         assertTrue(body, body.contains("\"size\":\"0.3\"") || body.contains("\"size\":0.3"));
         assertFalse(body, body.contains("\"title\""));
+    }
+
+    /** What is to be typed, copied or shown arrives as it was written, dashes and all. */
+    @Test
+    public void aTextKeepsItsOwnDashes() throws Exception {
+        String[][] calls = {
+            {"df -h", "pane", "write", "p1", "--enter", "df", "-h"},
+            {"git checkout -- f", "pane", "write", "p1", "git", "checkout", "--", "f"},
+            {"git --help", "pane", "write", "p1", "git", "--help", "--enter"},
+            {"--version -n", "pane", "write", "p1", "--", "--version", "-n"},
+            {"- milk", "pane", "write", "p1", "- milk"},
+            {"- milk", "clipboard", "copy", "- milk"},
+            {"-rf -- x", "clipboard", "copy", "-rf", "--", "x"},
+            {"-n", "clipboard", "copy", "--", "-n"},
+            {"a -- b -h", "toast", "--short", "a", "--", "b", "-h"},
+            {"built in -v mode", "notify", "--title", "T", "built", "in", "-v", "mode"},
+            {"built", "notify", "built", "--title", "T"},
+            {"maps -x", "launch", "maps", "-x"},
+        };
+        for (String[] call : calls) {
+            server.answer(200, "application/json", "{\"ok\":true}");
+            Run run = run(null, Arrays.copyOfRange(call, 1, call.length));
+            assertEquals(Arrays.toString(call) + run.err, 0, run.code);
+            Request request = server.requests.poll();
+            assertNotNull(Arrays.toString(call), request);
+            assertTrue(Arrays.toString(call) + " " + request.body, request.body.contains("\"" + call[0] + "\""));
+            assertEquals(Arrays.toString(call), Arrays.asList(call).contains("--enter"), request.body.contains("\"enter\":true"));
+            assertEquals(Arrays.toString(call), Arrays.asList(call).contains("--title"), request.body.contains("\"title\":\"T\""));
+        }
     }
 
     @Test
@@ -460,6 +490,17 @@ public class LauncherCtlCliScriptTest {
         Request request = server.requests.poll();
         assertEquals("POST /v1/clipboard", request.line);
         assertEquals("{\"text\":\"" + text.toString().replace("\n", "\\n") + "\"}", request.body);
+    }
+
+    /** A newline typed into a pane is Enter: only --enter presses that at the end. */
+    @Test
+    public void aLineFromStdinIsTypedWithoutItsEnd() throws Exception {
+        File input = new File(work, "line.txt");
+        Files.write(input.toPath(), "cd x\nmake test\n".getBytes(StandardCharsets.UTF_8));
+        server.answer(200, "application/json", "{\"ok\":true}");
+        Run result = runReading(input, null, "pane", "write", "p1");
+        assertEquals(result.err, 0, result.code);
+        assertEquals("{\"text\":\"cd x\\nmake test\"}", server.requests.poll().body);
     }
 
     @Test

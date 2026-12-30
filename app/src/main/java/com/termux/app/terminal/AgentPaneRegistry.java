@@ -71,14 +71,21 @@ public final class AgentPaneRegistry {
     }
 
     /**
-     * Remember that {@code caller} opened the pane {@code handle} by another way than the API: what it
-     * opens next goes to the same Workspace. The API may not drive the pane for it.
+     * Remember that {@code caller} opened the shell {@code handle} by another way than the API: what it
+     * opens next goes to the same Workspace, and while no pane shows that shell, what is opened from it is
+     * the caller's. The API may not drive the shell for it.
      */
     public synchronized void note(@NonNull String caller, @NonNull String handle) {
         opened.remove(handle);
         opened.put(handle, caller);
         // Shells that ended are left out by whoever asks; what is kept of them stays small.
         if (opened.size() > MAX_NOTED) opened.remove(opened.keySet().iterator().next());
+    }
+
+    /** Who opened the shell {@code handle}, or null when nobody said. */
+    @Nullable
+    synchronized String openerOf(@NonNull String handle) {
+        return opened.get(handle);
     }
 
     /** The panes {@code caller} opened, the last one last, closed ones among them. */

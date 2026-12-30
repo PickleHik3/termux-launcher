@@ -158,6 +158,22 @@ public class TerminalActionDispatcherOpenRoutesTest {
         assertEquals("none of its panes is left", 4, open("caller", "assistant-7").getInt("workspace"));
     }
 
+    @Test public void paneOpen_takesNobodyToWhatAProgramWithoutAPaneOpens() throws JSONException {
+        TerminalSession pane = host.addShell("agent");
+        open("caller", pane.mHandle);
+        assertTrue(host.lastRequest.focus);
+        open("caller", "assistant-7");
+        assertFalse(host.lastRequest.focus);
+        open("caller", "assistant-7", "focus", true);
+        assertTrue("it says so", host.lastRequest.focus);
+        // The Assistant's own terminal: a shell no pane shows, which speaks for its chat.
+        AgentPaneRegistry.getInstance().note("assistant-7", "its-own-shell");
+        int workspace = open("caller", "its-own-shell").getInt("workspace");
+        assertFalse(host.lastRequest.focus);
+        assertEquals("the chat's own", workspace, open("caller", "assistant-7").getInt("workspace"));
+        assertFalse(host.lastRequest.newWorkspace);
+    }
+
     @Test public void paneOpen_joinsTheWorkspaceTheAssistantMade() throws JSONException {
         TerminalSession placed = host.addShell("server");
         host.workspaces.add("work");

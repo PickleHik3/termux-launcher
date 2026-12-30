@@ -378,6 +378,12 @@ public final class Windows {
             return -1;
         }
 
+        /** Whether the window holding {@code id} is one of those a view of {@code metrics} shows. */
+        public boolean shows(long id, @NonNull Metrics metrics) {
+            int window = windowOf(id);
+            return window >= first && window < first + metrics.shown();
+        }
+
         /** The panes of the window holding {@code id}, itself among them; none when no window holds it. */
         public List<Long> panesWith(long id) {
             List<Long> ids = new ArrayList<>();

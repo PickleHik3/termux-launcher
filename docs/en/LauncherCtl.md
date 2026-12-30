@@ -155,7 +155,9 @@ its window. A pane's record has its `id`, `number`, `kind` (`shell`, `linux_app`
 **`resize`** gives a pane a part of the room it shares with its neighbour, or a width or height in cells. A
 pane that stands alone in that direction answers `no_split`.
 
-**`write`** types into the pane, and `--enter` presses Enter after the text. At most 16 KiB per call.
+**`write`** types into the pane, and `--enter` presses Enter after the text. Every other word after the id is typed
+as it stands, dashes and all; a text that starts with a dash goes after `--`. From stdin the newlines at the
+end are left out. At most 16 KiB per call.
 
 **`read`** prints the pane's last lines, 60 by default and 500 at most, as `text` in JSON. With `--text` it
 prints just the lines.

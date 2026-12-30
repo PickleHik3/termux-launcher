@@ -178,8 +178,9 @@ resize gives a pane a part of the room it shares with its neighbour, or a width 
 cells. It answers no_split when the pane stands alone in that direction.
 
 write, read, wait and close work only on a pane launcherctl opened (not_owned otherwise).
-  write  types TEXT, or what comes in on stdin; --enter presses Enter after it. With --enter
-         and no text it presses Enter.
+  write  types TEXT, or what comes in on stdin without the newlines at its end; --enter presses
+         Enter after it, or alone without a text. Every other word after ID is typed as it
+         stands, dashes and all; a text that starts with a dash goes after --.
   read   the last N lines, 60 by default and 500 at most, as .text; --text prints just them.
   wait   until one of the last N lines contains TEXT or matches RE (Java syntax); lines already
          there count, so match on something the command does not print early. It answers the
@@ -500,16 +501,20 @@ mistake() {
   exit 2
 }
 
+nl='
+'
+tab=$(printf '\t')
 # args SPEC FUNCTION WORDS...: reads the options SPEC names out of WORDS, wherever they stand, and
 # calls FUNCTION with the rest. An option is in $opt_NAME (- becomes _): its value where SPEC has
 # NAME=, else true; empty when it was not given. -- ends the options, and so does the first plain
-# word when SPEC has + (a command with options of its own follows).
+# word when SPEC has + (a command with options of its own follows). With ~ a text follows: from its
+# first word on only SPEC's own --options are read, and every other word is the text's.
 args() {
   spec=" $1 "
   run="$2"
   shift 2
   for name in $spec; do
-    [ "$name" = + ] || set_option "${name%=}" ''
+    case "$name" in [+~]) ;; *) set_option "${name%=}" '' ;; esac
   done
   left=$#
   options=true
@@ -520,13 +525,24 @@ args() {
     case "$options$word" in
       true--) options=false; continue ;;
       true-h|true--help) group_help "$GROUP"; exit 0 ;;
-      true-[!0-9]*) ;;
-      *)
-        set -- "$@" "$word"
-        case "$spec" in *" + "*) options=false ;; esac
-        continue
+      # A text in one word, as "- milk" is: no option has a space in its name.
+      true-*) case "${word%%=*}" in *[" $tab$nl"]*) plain=yes ;; -[0-9]*|-) plain=yes ;; *) plain= ;; esac ;;
+      text--*)
+        name="${word#--}"
+        name="${name%%=*}"
+        plain=yes
+        case "$name" in
+          ''|*[!a-z0-9_-]*) ;;
+          *) case "$spec" in *" $name "*|*" $name= "*) plain= ;; esac ;;
+        esac
         ;;
+      *) plain=yes ;;
     esac
+    if [ -n "$plain" ]; then
+      set -- "$@" "$word"
+      case "$spec" in *" + "*) options=false ;; *" ~ "*) if [ "$options" = true ]; then options=text; fi ;; esac
+      continue
+    fi
     name="${word#-}"
     # One dash takes one letter.
     case "$name" in -*) name="${name#-}" ;; ?|?=*) ;; *) name=' ' ;; esac
@@ -570,8 +586,6 @@ whole() { case "$2" in ''|*[!0-9]*) mistake "$1 is a whole number, not: $2" ;; e
 
 # ---- the launcher's local API ----
 
-nl='
-'
 LAUNCHERCTL_DIR="$HOME/.launcherctl"
 TOKEN_FILE="$LAUNCHERCTL_DIR/token"
 ENDPOINT_FILE="$LAUNCHERCTL_DIR/endpoint"
@@ -689,12 +703,9 @@ open_at() {
   shift
   [ -z "$opt_keep" ] || [ -z "$opt_close" ] || mistake "--keep or --close, not both"
   [ -z "$opt_focus" ] || [ -z "$opt_no_focus" ] || mistake "--focus or --no-focus, not both"
-  focus=true
-  # A program with no pane of its own, such as a chat, opens panes without taking the person there.
-  if [ -z "${TERMUX_LAUNCHER_PANE:-}" ] && [ -n "${LAUNCHERCTL_CALLER:-}" ]; then focus=false; fi
-  if [ -n "$opt_focus" ]; then focus=true; fi
-  if [ -n "$opt_no_focus" ]; then focus=false; fi
-  field focus "$focus"
+  # Without either the launcher knows: it takes nobody to what a program without a pane opens.
+  if [ -n "$opt_focus" ]; then field focus true; fi
+  if [ -n "$opt_no_focus" ]; then field focus false; fi
   if [ -n "$opt_keep" ]; then field keep true; fi
   if [ -n "$opt_close" ]; then field keep false; fi
   # It starts where this command runs, as a split in tmux does; the launcher's default is home.
@@ -768,13 +779,14 @@ pane_resize() {
   post "/v1/panes/$1/resize"
 }
 pane_write() {
-  count "$#" 1 9999 "an id is needed; launcherctl pane list shows them"
-  id="$1"
-  an_id "$id"
-  shift
   if [ -n "$opt_enter" ]; then field enter true; fi
-  if [ -n "$opt_enter" ] && [ "$#" -eq 0 ] && [ -t 0 ]; then field text '""'; else words text "$@"; fi
-  post "/v1/panes/$id/write"
+  if [ "$#" -eq 0 ]; then
+    # Without the newlines at its end, which would press Enter.
+    if [ ! -t 0 ]; then set -- "$(cat)"
+    elif [ -z "$opt_enter" ]; then mistake "text is needed"; fi
+  fi
+  field text "$(json "$*")"
+  post "/v1/panes/$ID/write"
 }
 pane_read() {
   count "$#" 1 1 "one id is needed; launcherctl pane list shows them"
@@ -1165,13 +1177,20 @@ case "$GROUP" in
     ;;
 esac
 case "$GROUP $SUB" in
-  'launch ') args '' launch "$@" ;;
+  'launch ') args '~' launch "$@" ;;
   'apps ') args 'json' apps "$@" ;;
   'linux-apps ') args 'json' linux_apps "$@" ;;
   'linux-app ') args '' linux_app "$@" ;;
   'pane open') args "$OPEN_OPTIONS direction= split= size= columns= rows=" pane_open "$@" ;;
   'pane resize') args 'size= columns= rows=' pane_resize "$@" ;;
-  'pane write') args 'enter' pane_write "$@" ;;
+  'pane write')
+    # The id comes first, so what follows it is options and then the text, dashes and all.
+    case "${1:-}" in -h|--help) group_help pane; exit 0 ;; esac
+    an_id "${1:-}"
+    ID="$1"
+    shift
+    args '~ enter' pane_write "$@"
+    ;;
   'pane read') args 'lines= text' pane_read "$@" ;;
   'pane wait') args 'match= regex= timeout= lines=' pane_wait "$@" ;;
   'pane '*) args '' pane "$@" ;;
@@ -1180,10 +1199,18 @@ case "$GROUP $SUB" in
   'workspace '*) args 'json' workspace "$@" ;;
   'agent session') agent_session "$@" ;;
   'agent '*) args 'agent= pane=' agent "$@" ;;
-  'notify ') args 'title= id= urgency= pane= close=' notify "$@" ;;
+  'notify ') args '~ title= id= urgency= pane= close=' notify "$@" ;;
   'progress ') args 'pane=' progress "$@" ;;
-  'toast ') args 'short s' toast "$@" ;;
+  'toast ') args '~ short s' toast "$@" ;;
   'vibrate ') args 'd= duration_ms= force f' vibrate "$@" ;;
+  'clipboard copy')
+    # It has no options: a text may start with a dash as it is.
+    case "${1:-}" in
+      -h|--help) group_help clipboard; exit 0 ;;
+      --) shift ;;
+    esac
+    clipboard "$@"
+    ;;
   'clipboard '*) args '' clipboard "$@" ;;
   'notifications ') args 'app= since= until= query= limit= json' notifications "$@" ;;
   'keyboard '*) args 'source= hold' keyboard "$@" ;;

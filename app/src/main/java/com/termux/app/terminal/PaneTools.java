@@ -111,10 +111,12 @@ final class PaneTools {
         PaneRequest request = window ? PaneRequest.window(command) : PaneRequest.pane(command);
         request.cwd = text(arguments, "cwd");
         request.title = text(arguments, "title");
-        request.focus = arguments.optBoolean("focus", true);
+        String caller = caller(desktop, arguments);
+        // Nobody is taken away by a program that no pane shows, unless it says so.
+        request.focus = arguments.optBoolean("focus", caller == null || find(desktop, caller) != null);
         request.stays = arguments.optBoolean("keep", request.stays);
         JSONObject refused = window ? null : split(request, arguments);
-        if (refused == null) refused = place(host, desktop, request, arguments);
+        if (refused == null) refused = place(host, desktop, request, arguments, caller);
         if (refused != null) return refused;
 
         TerminalSession opened = desktop.open(request);
@@ -126,7 +128,7 @@ final class PaneTools {
                 : "The launcher's terminal is not ready yet: try again in a moment");
         }
         AgentPaneRegistry.getInstance().register(opened.mHandle, arguments.optString("tag", "").trim(), command,
-            text(arguments, "caller"));
+            caller);
         JSONObject answer = ok().put("id", opened.mHandle);
         Found found = find(desktop, opened.mHandle);
         if (found == null) return answer;
@@ -184,9 +186,9 @@ final class PaneTools {
     /** Reads which pane and Workspace a new pane or window starts from; the refusal, or null. */
     @Nullable
     private static JSONObject place(@NonNull TerminalHost host, @NonNull TrmxPanes desktop,
-                                    @NonNull PaneRequest request, @NonNull JSONObject arguments) {
+                                    @NonNull PaneRequest request, @NonNull JSONObject arguments,
+                                    @Nullable String caller) {
         String from = text(arguments, "from");
-        String caller = text(arguments, "caller");
         if (from != null) {
             Found found = find(desktop, from);
             if (found == null) return paneNotFound(host, from);
@@ -213,6 +215,15 @@ final class PaneTools {
             else request.newWorkspace = true;
         }
         return null;
+    }
+
+    /** Who asks: a pane's id or a name; a shell that no pane shows, as a chat's own, asks for whoever opened it. */
+    @Nullable
+    private static String caller(@NonNull TrmxPanes desktop, @NonNull JSONObject arguments) {
+        String caller = text(arguments, "caller");
+        if (caller == null || find(desktop, caller) != null) return caller;
+        String opener = AgentPaneRegistry.getInstance().openerOf(caller);
+        return opener != null ? opener : caller;
     }
 
     /** The Workspace of the pane {@code caller} opened last that is still there, or null. */

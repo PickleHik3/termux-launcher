@@ -29,8 +29,9 @@ script now and then. The developer decided on 2026-12-30 to design them for the 
    moved on by the time an agent's call arrives, and its panes used to land wherever they were.
 5. **A program without a pane is a caller by name.** The Assistant's commands run in no terminal, so they carry
    `LAUNCHERCTL_CALLER=assistant-<chat>`. What it opens stands in one Workspace per chat, the one it set up itself
-   where there is one, and the user is not taken there unless `--focus` is given. The name places panes and grants
-   nothing: ownership is still by pane.
+   where there is one, and the user is not taken there unless `--focus` is given. The same holds in the Assistant's own
+   terminal while no pane shows it; the launcher knows whose it is. The name places panes and grants nothing: ownership
+   is still by pane.
 6. **What is asked for is done or refused.** No option is read and ignored. A mistake in the command line says what is
    wrong with the usage line, and exits 2 before anything is sent.
 7. **Ownership stays as it was**: typing into, reading, waiting on and closing need a pane the API opened. Resizing no

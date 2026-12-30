@@ -1261,6 +1261,18 @@ public class WindowsTest {
         assertTrue(zone.kind != TilingInput.Zone.Kind.EDGE);
     }
 
+    @Test public void aViewShowsAsManyWindowsAsFit() {
+        Windows.State state = Windows.newWindow(Windows.newWindow(open(2), 3), 4);
+        Windows.Metrics two = new Windows.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
+        state = Windows.sync(tiles(2, 3, 4), state, 3, two);
+        assertTrue(state.shows(3, two));
+        assertEquals("the window beside it, one way or the other", 2,
+            (state.shows(2, two) ? 1 : 0) + (state.shows(3, two) ? 1 : 0) + (state.shows(4, two) ? 1 : 0));
+        state = Windows.sync(tiles(2, 3, 4), state, 3, PHONE);
+        assertTrue(state.shows(3, PHONE));
+        assertFalse(state.shows(2, PHONE) || state.shows(4, PHONE) || state.shows(9, PHONE));
+    }
+
     @Test public void aRoomThatPassesTurnsNoWindow() {
         Windows.Metrics wide = new Windows.Metrics(410f, 400f, GAP, 1f, 0f, 0f);
         Windows.Metrics searching = new Windows.Metrics(410f, 460f, GAP, 1f, 0f, 0f);
