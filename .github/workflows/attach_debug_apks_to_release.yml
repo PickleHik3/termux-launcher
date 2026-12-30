@@ -27,8 +27,11 @@ on:
         type: boolean
         default: false
 
+# id-token and attestations: the build record at the end.
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 env:
   ZIG_VERSION: 0.17.0
@@ -41,7 +44,7 @@ jobs:
       natives: ${{ steps.plan.outputs.natives }}
     steps:
       - name: Clone repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           filter: blob:none
       - name: Work out what to build
@@ -91,13 +94,13 @@ jobs:
     steps:
       - name: Take the library built before from the same sources
         id: built
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: native/${{ matrix.lib }}
           key: release-${{ matrix.lib }}-${{ matrix.key }}
       - name: Clone repository
         if: steps.built.outputs.cache-hit != 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ matrix.commit }}
       - name: Setup Zig
@@ -143,7 +146,7 @@ jobs:
               bash terminal-emulator/ghostty/build-libghostty.sh "$PWD/native/ghostty" arm64-v8a x86_64 ;;
           esac
       - name: Hand it to the editions
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.lib }}-${{ matrix.key }}
           path: native/${{ matrix.lib }}
@@ -165,21 +168,21 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Clone repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ matrix.commit }}
       - name: Setup java 21 as required by gradle
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
       - name: Take the Wayland library
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: wayland-${{ matrix.wayland }}
           path: native/wayland
       - name: Take the Ghostty library
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: ghostty-${{ matrix.ghostty }}
           path: native/ghostty
@@ -296,9 +299,28 @@ jobs:
           [ "$PUSHED" = true ] || [ "$target" = "$COMMIT" ] || fail "the draft is for $target now, not $COMMIT"
           gh release upload "$TAG" "${apks[@]}" "${prefix}_sha256sums" --clobber
 
+      # GitHub signs who built the APKs and from what, which their signature cannot say: it is made with the
+      # public test key. Left to itself actions/attest names the commit the run was started on, the base branch's
+      # for every edition, so the record is written here, with the commit that was checked out. To check an APK:
+      #   gh attestation verify <file>.apk --repo PickleHik3/termux-launcher
+      - name: Write the build record
+        if: ${{ !inputs.dry_run }}
+        env:
+          TAG: ${{ matrix.tag }}
+          COMMIT: ${{ matrix.commit }}
+          WORKFLOW_COMMIT: ${{ github.workflow_sha }}
+        run: ./.github/scripts/build_record.sh > "$RUNNER_TEMP/build-record.json"
+      - name: Attest the APKs
+        if: ${{ !inputs.dry_run }}
+        uses: actions/attest@v4
+        with:
+          subject-path: app/build/outputs/apk/release/termux-app_v*.apk
+          predicate-type: https://slsa.dev/provenance/v1
+          predicate-path: ${{ runner.temp }}/build-record.json
+
       - name: Keep the APKs with this run
         if: inputs.dry_run
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.tag }}
           path: app/build/outputs/apk/release/termux-app_v*

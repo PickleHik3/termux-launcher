@@ -65,8 +65,9 @@
 # after the others: a user without an edition filter gets the Termux build. That publish also fires the
 # Discord post. Then the drop before is retired: its releases become drafts (kept with their APKs and tags,
 # for a bug report that names the build), and drafts beyond the newest KEEP_RETIRED drops are deleted, tag
-# kept. The public list shows one pre-release per edition. The edition branches themselves are never
-# pushed; their tags carry the commits.
+# kept. The public list shows one pre-release per edition. With immutable releases on in the repo's settings
+# GitHub refuses to make a published one a draft: those stay public instead, as many, and the public list
+# shows them. The edition branches themselves are never pushed; their tags carry the commits.
 #
 # --discard removes the edition worktrees and branches, the local tags, the drafts and their cut/ branches,
 # and puts pre back where the cut found it (recorded in git config when the cut starts, so a commit of
@@ -75,7 +76,7 @@
 set -euo pipefail
 
 REPO_SLUG="PickleHik3/termux-launcher"
-# Retired drops kept as drafts per edition; older drafts are deleted (their tags stay).
+# Retired drops kept per edition, as drafts or, once immutable, public; older ones are deleted (their tags stay).
 KEEP_RETIRED=2
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WT_DIR="$ROOT/.claude/worktrees"
@@ -218,21 +219,21 @@ $foreign"
     exit 0
 fi
 # --- out ----------------------------------------------------------------------------------------------
-# The drop before this one, per edition: every other published pre-release becomes a draft, and
-# drafts beyond the newest KEEP_RETIRED are deleted. A release that cannot be found is skipped;
+# The drop before this one, per edition: every other published pre-release becomes a draft, unless it is
+# immutable, and those beyond the newest KEEP_RETIRED are deleted. A release that cannot be found is skipped;
 # the tag is never touched. Read-only listing first, so a failing gh never half-retires. An
 # edition's first drop has none to retire.
 retire_previous() { # <edition> <this drop's tag>
     local re; re="$(tag_re_of "$1")"
-    gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isPrerelease \
-        --jq '.[] | select(.isPrerelease and (.isDraft|not)) | .tagName' \
+    gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isPrerelease,isImmutable \
+        --jq '.[] | select(.isPrerelease and (.isDraft or .isImmutable | not)) | .tagName' \
         | { grep -E "$re" | grep -vx "$2" || true; } | while read -r old; do
             gh release edit "$old" --repo "$REPO_SLUG" --draft >/dev/null && echo "retired $old to a draft"
         done
-    gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isPrerelease,createdAt \
-        --jq '[.[] | select(.isPrerelease and .isDraft)] | sort_by(.createdAt) | reverse | .[].tagName' \
-        | { grep -E "$re" || true; } | tail -n +"$((KEEP_RETIRED + 1))" | while read -r old; do
-            gh release delete "$old" --repo "$REPO_SLUG" --yes && echo "deleted draft $old (tag kept)"
+    gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isPrerelease,isImmutable,createdAt \
+        --jq '[.[] | select(.isPrerelease and (.isDraft or .isImmutable))] | sort_by(.createdAt) | reverse | .[].tagName' \
+        | { grep -E "$re" | grep -vx "$2" || true; } | tail -n +"$((KEEP_RETIRED + 1))" | while read -r old; do
+            gh release delete "$old" --repo "$REPO_SLUG" --yes && echo "deleted $old (tag kept)"
         done
 }
 put_out() {
