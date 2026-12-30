@@ -1281,6 +1281,8 @@ final class KittyGraphicsProtocol {
                 if (appends) store.releaseFrame(entry);
                 if (error == null && store.get(id) != entry) error = "ENOENT:image not found";
                 if (error == null) error = commitFrame(command, entry, frame, !appends);
+                // Counted all the same, as when it is refused on arrival.
+                if (appends && error != null) entry.lastFrameNumber++;
                 reply(command, error == null ? "OK" : error, error != null, false, id);
                 if (error == null) scheduleAnimationTick();
             }

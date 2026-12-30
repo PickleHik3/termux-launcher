@@ -204,6 +204,20 @@ public class KittyFrameBurstTest {
         assertArrayEquals(new int[] {RED, GREEN, RED, BLUE}, frame(3));
     }
 
+    /** Nor does one that found no room, as while another film holds all of it. */
+    @Test public void aFrameWithoutRoomKeepsItsNumber() {
+        fillQuotaBut(0);
+        send("a=T,f=32,s=3,v=1,q=2", RED, RED, RED);
+        send("a=f,f=32,s=1,v=1,x=1,c=1,q=1", GREEN);
+        runWorker();
+        assertEquals("\033_Gi=5;ENOSPC:frame store is full\033\\", mReplies.toString());
+        KittyImageStore.sharedFrameBudget().spend(-mTaken);
+        mTaken = 0;
+        send("a=f,f=32,s=1,v=1,x=2,c=2,q=2", BLUE);
+        runWorker();
+        assertArrayEquals(new int[] {RED, RED, BLUE}, frame(2));
+    }
+
     /** Playback set to start after the last frame starts there, not while the first still decode. */
     @Test public void controlsWaitForTheFramesBeforeThem() {
         send("a=T,f=32,s=2,v=1,q=2", RED, RED);
