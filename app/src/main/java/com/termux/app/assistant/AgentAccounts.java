@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.concurrent.Executor;
 
 /**
- * Whether the user is signed in with the coding agents, and the way to do it from the Assistant page (ADR 0092). One way for all:
+ * Whether the user is signed in with the coding agents, and the way to do it from the Assistant page (ADR 0094). One way for all:
  * the agent's own command runs in a terminal nobody sees, its page opens in the user's browser, and the browser tells the
  * command. A code the page shows instead is handed to the command once. What the agent keeps of it is not read here.
  */

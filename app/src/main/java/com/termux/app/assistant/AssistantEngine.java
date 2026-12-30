@@ -1907,7 +1907,7 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** A chat the user has with a coding agent themselves (ADR 0092): it is answered as those are that the Assistant gives work to. */
+    /** A chat the user has with a coding agent themselves (ADR 0094): it is answered as those are that the Assistant gives work to. */
     @Override
     public long beginWith(@NonNull com.termux.app.assistant.link.CodingAgent kind, @Nullable String folder) {
         String works = folder == null ? null : folderAt(folder);

@@ -289,7 +289,7 @@ public class OtherAgentsTest {
         assertTrue(sent.get(sent.size() - 1) + "", String.join("\n", sent.get(sent.size() - 1)).contains("agent writer (Claude Code) is done. It said:]\nI was told"));
     }
 
-    /** ADR 0092: no model of the Assistant's has a part in it. */
+    /** ADR 0094: no model of the Assistant's has a part in it. */
     @Test
     public void theUserTalksWithAnAgentThemselves() throws Exception {
         engine.setModelReady(false);

@@ -5,7 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.link.CodingAgent;
 
-/** A coding agent that works in a chat of its own (ADR 0091), as the store has it; or that the user talks with themselves (ADR 0092). */
+/** A coding agent that works in a chat of its own (ADR 0091), as the store has it; or that the user talks with themselves (ADR 0094). */
 final class StartedAgent {
     final long chatId;
     @NonNull final CodingAgent kind;

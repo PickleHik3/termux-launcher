@@ -225,7 +225,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 window::servingWindowTokens, io, main::post, System::currentTimeMillis);
         this.conversation.setObserver(this);
         agentSettings = new OtherAgentSettings(app);
-        this.conversation.setNext(agentSettings.picked());
         accounts = AgentAccounts.getInstance(app);
         offers = new AssistantOffersController(app, chatView.composer()::setOffer, prefs(), io, new AssistantOffersController.Host() {
             @Override public void sortNow() { CategorySortNow.start(context); }
@@ -850,6 +849,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private void updateFace(@NonNull Conversation.Snapshot snap) {
         AssistantModelStatus.Snapshot model = snapshot;
         AssistantModelStatus.Kind kind = model == null ? null : model.defaultModel.state.kind;
+        // An agent brings its own model, which is online; it can say nothing before the user is signed in.
+        if (snap.agent != null) kind = isSignedOut(snap.agent.kind) ? AssistantModelStatus.Kind.NONE : AssistantModelStatus.Kind.REMOTE_READY;
         trackBot(kind, snap);
         boolean onPhone = kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
             || kind == AssistantModelStatus.Kind.DOWNLOADED;
@@ -1750,8 +1751,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private void updateChip() {
         StartedAgent agent = conversation.snapshot().agent;
         if (agent != null) {
-            chatView.composer().setModel(agent.kind.title, PageDock.Model.READY, com.termux.app.page.ModelMark.NO_RING);
-            if (dock != null) dock.setModel(agent.kind.title, PageDock.Model.READY, com.termux.app.page.ModelMark.NO_RING);
+            PageDock.Model its = isSignedOut(agent.kind) ? PageDock.Model.IDLE : PageDock.Model.READY;
+            chatView.composer().setModel(agent.kind.title, its, com.termux.app.page.ModelMark.NO_RING);
+            if (dock != null) dock.setModel(agent.kind.title, its, com.termux.app.page.ModelMark.NO_RING);
             return;
         }
         AssistantModelStatus.Snapshot snap = snapshot;
@@ -1789,7 +1791,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         CodingAgent agent = answers.kind;
         AgentAccounts.SignIn now = accounts.signIn(agent);
         if (now == null) {
-            return !Boolean.FALSE.equals(accounts.signedIn(agent)) ? null
+            return !isSignedOut(agent) ? null
                 : new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_signed_out, agent.title), "", -1, false, null, null,
                     context.getString(R.string.assistant_agent_sign_in), () -> accounts.begin(agent), true);
         }
@@ -1807,6 +1809,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 return new AssistantNoticeView.Content(context.getString(R.string.assistant_agent_sign_in_failed), now.why, -1, true, null, null,
                     context.getString(R.string.assistant_try_again), () -> accounts.begin(agent), false).closes(accounts::cancel);
         }
+    }
+
+    private boolean isSignedOut(@NonNull CodingAgent agent) {
+        return Boolean.FALSE.equals(accounts.signedIn(agent));
     }
 
     private void onAccounts() {
