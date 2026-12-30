@@ -1643,8 +1643,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 return true;
             default:
                 if (screen.fieldFocused()) hideKeyboard();
-                if (backTo == 0L) return false;
-                openChat(backTo);
+                // The page may have been built anew since, as for another theme: an agent's chat knows who started it.
+                StartedAgent agent = conversation.snapshot().agent;
+                long to = backTo != 0L || agent == null ? backTo : agent.parent;
+                if (to <= 0L) return false;
+                openChat(to);
                 return true;
         }
     }
