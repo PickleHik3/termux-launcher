@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -550,21 +551,22 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         if (host != null) host.hideShell(shell, slot);
     }
 
-    /** How long a new shell gets to come to its prompt, and how often it is looked at. */
+    /** How long a new shell gets to come to its prompt. */
     private static final long FRESH_PROMPT_MS = 5_000L;
+    /** Those that take several lines pasted as one piece and run none of them. */
+    private static final Set<String> PASTES_WHOLE = new java.util.HashSet<>(java.util.Arrays.asList("bash", "zsh", "fish"));
 
     /**
      * Types {@code command} in the user's terminal they looked at last, or in a new one when a program runs in that or
      * there is none, and goes there. Enter is theirs to press: {@code instead} runs where that cannot be kept, as with
-     * several lines for a shell that takes each as entered, and where there is no terminal. Main thread.
+     * several lines for a shell that takes each as entered, and where there is no shell to type for. Main thread.
      */
     void typeAtPrompt(@NonNull String command, @NonNull Runnable instead) {
         if (command.trim().isEmpty()) return;
         Host host = hostRef.get();
         List<OpenTerminal> open = host == null ? new ArrayList<>() : host.openTerminals();
         TerminalSession last = open.isEmpty() ? null : open.get(0).shell;
-        Integer front = last == null ? null : host.inFront(last);
-        boolean waits = front != null && front == last.getPid();
+        boolean waits = last != null && shellInFront(host, last) != null;
         TerminalSession shell = waits ? last : host == null || !host.shellsReady() ? null : host.createShell(false, null, null, null);
         if (shell == null || !host.openInWorkspace(shell)) {
             // One nobody can go to is not left running.
@@ -572,20 +574,31 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             instead.run();
             return;
         }
-        type(shell, command, instead, waits ? 0L : FRESH_PROMPT_MS);
+        type(host, shell, command, instead, waits ? 0L : FRESH_PROMPT_MS);
     }
 
-    /** A shell says that it takes a paste as one piece when it stands at its prompt. */
-    private void type(@NonNull TerminalSession shell, @NonNull String command, @NonNull Runnable instead, long left) {
+    /**
+     * A shell says that it takes a paste as one piece when it stands at its prompt. So do programs, tmux in a start-up
+     * file for one, which hand the lines on one by one: who is in front is looked at each time, and last just before it.
+     */
+    private void type(@NonNull Host host, @NonNull TerminalSession shell, @NonNull String command, @NonNull Runnable instead, long left) {
         com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
-        boolean ready = emulator != null && emulator.isBracketedPasteMode();
-        if (!ready && left > 0L && shell.isRunning()) {
-            main.postDelayed(() -> type(shell, command, instead, left - LOOK_MS), LOOK_MS);
-        } else if (emulator == null || !shell.isRunning() || !ready && command.indexOf('\n') >= 0) {
+        String front = emulator == null || !shell.isRunning() ? null : shellInFront(host, shell);
+        boolean whole = front != null && emulator.isBracketedPasteMode();
+        if (!whole && left > 0L && shell.isRunning()) {
+            main.postDelayed(() -> type(host, shell, command, instead, left - LOOK_MS), LOOK_MS);
+        } else if (front == null || command.indexOf('\n') >= 0 && !(whole && PASTES_WHOLE.contains(front))) {
             instead.run();
         } else {
             emulator.paste(command);
         }
+    }
+
+    /** The name of the shell that is in front in {@code shell}'s terminal; null while a program is, or when that cannot be read. */
+    @Nullable
+    private static String shellInFront(@NonNull Host host, @NonNull TerminalSession shell) {
+        Integer front = host.inFront(shell);
+        return front == null ? null : host.shellAt(front);
     }
 
     /** Takes the chat's shell to a Workspace. Main thread. */

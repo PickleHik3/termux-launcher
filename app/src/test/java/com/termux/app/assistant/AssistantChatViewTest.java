@@ -122,6 +122,10 @@ public class AssistantChatViewTest {
         assertTrue(block != row);
         AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro more\n\n- one\n- two\n```sh\nls -l\ncd ..\npwd"), palette, false, actions);
         assertTrue(block == column.getChildAt(3));
+        assertEquals("half a command is not typed", View.INVISIBLE, AssistantMarkdownViews.terminalButton(block).getVisibility());
+        AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro more\n\n- one\n- two\n```sh\nls -l\ncd ..\npwd\n```"), palette, false, actions);
+        assertTrue(block == column.getChildAt(3));
+        assertEquals(View.VISIBLE, AssistantMarkdownViews.terminalButton(block).getVisibility());
         AssistantMarkdownViews.terminalButton(block).performClick();
         assertEquals("type ls -l\ncd ..\npwd", did.get(2));
         // What is no shell's goes to no terminal.

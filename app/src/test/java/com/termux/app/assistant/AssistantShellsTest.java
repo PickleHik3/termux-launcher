@@ -223,7 +223,7 @@ public class AssistantShellsTest {
             return ((Bash) shell).inFront ? 99 : ((Bash) shell).self;
         }
 
-        @Nullable @Override public String shellAt(int pid) { return pid == 99 ? null : bash.fish ? "fish" : "bash"; }
+        @Nullable @Override public String shellAt(int pid) { return pid == 99 ? null : shellName != null ? shellName : bash != null && bash.fish ? "fish" : "bash"; }
 
         @NonNull @Override public List<OpenTerminal> openTerminals() { return open; }
 
@@ -253,6 +253,8 @@ public class AssistantShellsTest {
     private final List<String> placed = new ArrayList<>(), beside = new ArrayList<>();
     /** The user's terminals. */
     private final List<OpenTerminal> open = new ArrayList<>();
+    /** What every shell at its prompt is called; null for what {@link #bash} is. */
+    @Nullable private String shellName;
     /** Whether a shell can be gone to in a Workspace, and those gone to. */
     private boolean opens;
     private final List<TerminalSession> wentTo = new ArrayList<>();
@@ -1219,6 +1221,44 @@ public class AssistantShellsTest {
         room = 0;
         assertEquals("no terminal to be had", "copied", typeAtPrompt("ls"));
         assertEquals("nothing to type", "typed", typeAtPrompt(" \n"));
+    }
+
+    /** tmux in a start-up file takes a paste as one piece itself, and hands its lines on one by one. */
+    @Test
+    public void aProgramThatTakesPastesIsNoPrompt() {
+        Bash fresh = new Bash(true, 0);
+        fresh.print(PASTES_WHOLE);
+        fresh.inFront = true;
+        next.add(fresh);
+        assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
+        assertEquals("", fresh.line.toString());
+        assertEquals("nor is one line typed into it", "copied", typeAtPromptOf(fresh, "ls"));
+        assertEquals("", fresh.line.toString());
+        assertTrue(fresh.ran.isEmpty());
+    }
+
+    private String typeAtPromptOf(Bash shell, String command) {
+        next.clear();
+        next.add(shell);
+        return typeAtPrompt(command);
+    }
+
+    /** What a dropped connection left on does not make a shell take several lines as one piece. */
+    @Test
+    public void severalLinesGoOnlyToAShellThatIsKnownToTakeThem() {
+        Bash dash = new Bash(true, 0);
+        dash.print(PASTES_WHOLE);
+        shellName = "dash";
+        open.add(new OpenTerminal(dash, "dash", 1, null));
+        assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
+        assertEquals("", dash.line.toString());
+        assertEquals("typed", typeAtPrompt("ls"));
+        assertTrue(dash.ran.isEmpty());
+        Bash zsh = new Bash(true, 0);
+        zsh.print(PASTES_WHOLE);
+        shellName = "zsh";
+        open.set(0, new OpenTerminal(zsh, "zsh", 1, null));
+        assertEquals("typed", typeAtPrompt("cd x\nrm -r y"));
     }
 
     @Test

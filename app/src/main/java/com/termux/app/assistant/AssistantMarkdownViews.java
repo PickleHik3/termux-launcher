@@ -84,13 +84,22 @@ final class AssistantMarkdownViews {
                 column.addView(made, i, room);
                 existing = made;
             }
-            int gap = i == 0 ? 0 : AssistantUi.dp(context,
+            // A table that comes first or last goes to the bubble's own edge.
+            boolean table = block.kind == AssistantMarkdown.Kind.TABLE, ends = i == blocks.size() - 1;
+            int gap = i == 0 ? table ? -column.getPaddingTop() : 0 : AssistantUi.dp(context,
                 block.kind == AssistantMarkdown.Kind.LIST_ITEM
                     && blocks.get(i - 1).kind == AssistantMarkdown.Kind.LIST_ITEM ? GAP_ITEM_DP : GAP_BLOCK_DP);
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) existing.getLayoutParams();
-            if (params.topMargin != gap) {
+            int under = table && ends ? -column.getPaddingBottom() : 0;
+            if (params.topMargin != gap || params.bottomMargin != under) {
                 params.topMargin = gap;
+                params.bottomMargin = under;
                 existing.setLayoutParams(params);
+            }
+            if (existing instanceof AssistantTableView) {
+                ((AssistantTableView) existing).show(block.rows(), i == 0, ends,
+                    quiet ? palette.onSurfaceVariant : palette.onSurface, palette.outlineVariant, style);
+                continue;
             }
             update(existing, block, palette, quiet ? palette.onSurfaceVariant : palette.onSurface, style, code);
         }
@@ -169,9 +178,6 @@ final class AssistantMarkdownViews {
                                @NonNull AssistantUi.Palette p, int color, @NonNull AssistantMarkdown.Style style,
                                @NonNull CodeActions code) {
         switch (block.kind) {
-            case TABLE:
-                ((AssistantTableView) view).show(block.rows(), color, p.outlineVariant, style);
-                break;
             case RULE:
                 view.setBackgroundColor(p.outlineVariant);
                 break;
@@ -323,7 +329,7 @@ final class AssistantMarkdownViews {
         int side = AssistantUi.dp(context, CODE_ICON_DP);
         if (shell) {
             state.terminal = AssistantUi.iconButton(context, R.drawable.ic_ms_terminal, R.string.assistant_code_to_terminal,
-                p.onSurfaceVariant, 20f, CODE_ICON_DP);
+                p.primary, 20f, CODE_ICON_DP);
             state.terminal.setOnClickListener(v -> state.actions.toTerminal(AssistantCommand.typed(state.said)));
             row.addView(state.terminal, new LinearLayout.LayoutParams(side, side));
         }
@@ -353,7 +359,11 @@ final class AssistantMarkdownViews {
             state.lang.setTextColor(p.onSurfaceVariant);
             AssistantUi.setText(state.lang, block.lang.isEmpty() ? context.getString(R.string.assistant_code) : block.lang);
         }
-        if (state.terminal != null) AssistantUi.tint(state.terminal, p.onSurfaceVariant);
+        if (state.terminal != null) {
+            AssistantUi.tint(state.terminal, p.primary);
+            // The start of a command can be another command: it is typed once all of it is there.
+            state.terminal.setVisibility(block.open ? View.INVISIBLE : View.VISIBLE);
+        }
         AssistantUi.tint(state.copy, p.onSurfaceVariant);
         state.code.setTextColor(p.onSurface);
         AssistantCodeInk ink = AssistantCodeInk.on(p.surfaceHighest, p.onSurfaceVariant);

@@ -38,11 +38,18 @@ final class AssistantCodeInk {
         this.removed = removed;
     }
 
-    /** The terminal's colours as they read on {@code ground}; {@code quiet} for comments. */
+    /** What {@link #on} gave last, and for what: it is asked with every word of an answer, and moving a colour takes a search. */
+    @Nullable private static AssistantCodeInk last;
+    @Nullable private static int[] lastFor;
+
+    /** The terminal's colours as they read on {@code ground}; {@code quiet} for comments. Main thread. */
     @NonNull
     static AssistantCodeInk on(int ground, int quiet) {
         int[] colors = TerminalColors.COLOR_SCHEME.mDefaultColors;
-        return new AssistantCodeInk(quiet, readable(colors[2], ground), readable(colors[3], ground), readable(colors[5], ground),
+        int[] now = {ground, quiet, colors[1], colors[2], colors[3], colors[4], colors[5], colors[6]};
+        if (last != null && Arrays.equals(now, lastFor)) return last;
+        lastFor = now;
+        return last = new AssistantCodeInk(quiet, readable(colors[2], ground), readable(colors[3], ground), readable(colors[5], ground),
             readable(colors[4], ground), readable(colors[6], ground), readable(colors[1], ground));
     }
 

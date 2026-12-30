@@ -59,6 +59,8 @@ public class AssistantMarkdownTest {
         assertEquals(2, blocks.size());
         assertEquals(AssistantMarkdown.Kind.CODE, blocks.get(1).kind);
         assertEquals("print('hi')\nfor x", blocks.get(1).text);
+        assertTrue("more may come", blocks.get(1).open);
+        assertTrue(!AssistantMarkdown.parse("```sh\nls\n```").get(0).open);
         // A fence just opened, nothing in it yet.
         List<AssistantMarkdown.Block> opened = AssistantMarkdown.parse("```");
         assertEquals(1, opened.size());

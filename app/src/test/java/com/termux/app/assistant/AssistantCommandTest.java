@@ -29,4 +29,17 @@ public class AssistantCommandTest {
         String text = "cat > a <<'E'\n# head\n\nx\nE";
         assertEquals(text, AssistantCommand.typed(text));
     }
+
+    /** Found in review: a commit message lost the empty line between its subject and its body. */
+    @Test
+    public void whatACommandGoesOnInStaysAsItIs() {
+        String message = "git commit -m \"Title\n\n# Part\nBody\"";
+        assertEquals(message + "\nls", AssistantCommand.typed(message + "\n\n# then\nls"));
+        assertEquals("docker run \\\n    -v a:b image\nls",
+            AssistantCommand.typed("$ docker run \\\n    -v a:b image\nit runs\n$ ls\na.txt"));
+        assertEquals("cat <<-'E' > a\n\n# x\nE\nls", AssistantCommand.typed("$ cat <<-'E' > a\n\n# x\nE\nout\n$ ls"));
+        assertEquals("cat <<< a\nls", AssistantCommand.typed("cat <<< a\n\nls"));
+        assertEquals("echo a # it's\nls", AssistantCommand.typed("echo a # it's\n\nls"));
+        assertEquals("echo \\\"\nls", AssistantCommand.typed("echo \\\"\n\nls"));
+    }
 }

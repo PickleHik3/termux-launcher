@@ -126,14 +126,20 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
         List<OpenTerminal> open = new ArrayList<>();
         TilingDesktop desktop = host.desktop();
         if (desktop == null) return open;
-        long last = desktop.focusedPaneId();
+        // The page stands beside Home, where no pane of a Workspace has the focus.
+        long last = desktop.lastFocusedPaneId();
+        Place lastPlace = desktop.placeOfPane(last);
+        int beside = 0;
         for (TilingPane pane : desktop.panes()) {
             TerminalSession shell = desktop.paneShell(pane.id());
             String name = shell == null || !shell.isRunning() ? null : desktop.paneName(pane.id());
             Place place = name == null ? null : desktop.placeOfPane(pane.id());
             if (place == null) continue;
             int workspace = place.isHome() ? 0 : place.workspaceNumber();
-            open.add(pane.id() == last ? 0 : open.size(), new OpenTerminal(shell, name,
+            // What is beside the last one comes next: that one may be no terminal.
+            int at = pane.id() == last ? 0 : place.equals(lastPlace) ? beside : open.size();
+            if (pane.id() == last || place.equals(lastPlace)) beside++;
+            open.add(at, new OpenTerminal(shell, name,
                 workspace == 0 ? 0 : desktop.shownNumber(workspace), workspace == 0 ? null : desktop.workspaceName(workspace)));
         }
         return open;

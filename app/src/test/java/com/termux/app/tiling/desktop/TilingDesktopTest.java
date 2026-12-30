@@ -9201,6 +9201,57 @@ public class TilingDesktopTest {
         assertEquals(Place.workspace(1), desktop.stack().current());
     }
 
+    /** The Assistant's page stands beside Home: a command it types goes where the user worked, not to the first terminal. */
+    @Test public void thePaneWorkedInLastIsKnownFromHome() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        TilingDesktop desktop = start();
+        // A Float of Home that keeps its focus there while the user works elsewhere.
+        desktop.newFloatHere();
+        idle();
+        long onHome = desktop.stack().focusedPaneId();
+        assertTrue(desktop.stack().placeOf(onHome).isHome());
+        assertEquals(onHome, desktop.lastFocusedPaneId());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.frontFocusedPaneId();
+        startWorkspace(desktop);
+        idle();
+        long second = desktop.frontFocusedPaneId();
+        assertEquals(second, desktop.lastFocusedPaneId());
+        assertEquals(desktop.paneShell(second), firstOffered(desktop));
+        desktop.goTo(Place.home(0));
+        idle();
+        assertEquals("from the Workspace left last", second, desktop.lastFocusedPaneId());
+        assertEquals(desktop.paneShell(second), firstOffered(desktop));
+        assertTrue(desktop.focusPane(first));
+        desktop.goTo(Place.home(0));
+        idle();
+        assertEquals(first, desktop.lastFocusedPaneId());
+        assertEquals(desktop.paneShell(first), firstOffered(desktop));
+        assertTrue(desktop.focusPane(onHome));
+        idle();
+        assertEquals("the Float, used since", onHome, desktop.lastFocusedPaneId());
+        assertEquals(desktop.paneShell(onHome), firstOffered(desktop));
+        assertTrue(desktop.focusPane(second));
+        desktop.goTo(Place.home(0));
+        idle();
+        assertEquals("the Workspace again", second, desktop.lastFocusedPaneId());
+        assertTrue(desktop.focusPane(first));
+        assertTrue(desktop.focusPane(onHome));
+        idle();
+        assertEquals("the Float, straight from a Workspace", onHome, desktop.lastFocusedPaneId());
+    }
+
+    /** The first of the terminals the Assistant is told of: the one its commands are typed in. */
+    private static TerminalSession firstOffered(TilingDesktop desktop) {
+        com.termux.app.assistant.AssistantShellRoom.Host room = (com.termux.app.assistant.AssistantShellRoom.Host)
+            java.lang.reflect.Proxy.newProxyInstance(TilingDesktopTest.class.getClassLoader(),
+                new Class<?>[]{com.termux.app.assistant.AssistantShellRoom.Host.class},
+                (proxy, method, args) -> method.getName().equals("desktop") ? desktop : null);
+        return new com.termux.app.assistant.AssistantShellRoom(null, room).openTerminals().get(0).shell;
+    }
+
     @Test public void moveWorkspaceFromHomeKeepsTheRememberedWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

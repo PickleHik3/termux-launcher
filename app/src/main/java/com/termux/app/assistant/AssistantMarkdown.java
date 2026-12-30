@@ -42,7 +42,15 @@ public final class AssistantMarkdown {
         /** The bullet or number of a list item. */
         @NonNull public final String marker;
 
+        /** Code whose fence has not closed: more of it may come. */
+        public final boolean open;
+
         Block(@NonNull Kind kind, @NonNull String text, @NonNull String lang, int level, @NonNull String marker) {
+            this(kind, text, lang, level, marker, false);
+        }
+
+        Block(@NonNull Kind kind, @NonNull String text, @NonNull String lang, int level, @NonNull String marker, boolean open) {
+            this.open = open;
             this.kind = kind;
             this.text = text;
             this.lang = lang;
@@ -73,7 +81,7 @@ public final class AssistantMarkdown {
             if (!(o instanceof Block)) return false;
             Block b = (Block) o;
             return kind == b.kind && text.equals(b.text) && lang.equals(b.lang) && level == b.level
-                && marker.equals(b.marker);
+                && marker.equals(b.marker) && open == b.open;
         }
 
         @Override
@@ -130,8 +138,9 @@ public final class AssistantMarkdown {
                     i++;
                 }
                 // i is on the closing fence, or past the end for a fence still open.
+                boolean open = i >= lines.length;
                 i++;
-                blocks.add(new Block(Kind.CODE, code.toString(), lang, 0, ""));
+                blocks.add(new Block(Kind.CODE, code.toString(), lang, 0, "", open));
                 continue;
             }
             if (trimmed.isEmpty()) {

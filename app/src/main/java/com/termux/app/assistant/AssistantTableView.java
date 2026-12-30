@@ -15,14 +15,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A table of an answer, from one side of its bubble to the other: lines between the rows, the head in medium. Its
+ * A table of an answer, from one side of its bubble to the other: lines between the rows and beside the first column, which
+ * is in medium as the head is. Its
  * columns share the bubble's width while the longest word of each has room, and it scrolls sideways when they don't.
  */
 final class AssistantTableView extends HorizontalScrollView {
 
-    private static final int SIDE_DP = 14, OVER_DP = 8;
+    private static final int SIDE_DP = 14, BETWEEN_DP = 12, OVER_DP = 8;
     /** The widest a column gets when they do not all fit. */
-    private static final int WIDEST_DP = 176;
+    private static final int WIDEST_DP = 140;
 
     private final Grid grid;
     private List<List<String>> shown = new ArrayList<>();
@@ -38,8 +39,15 @@ final class AssistantTableView extends HorizontalScrollView {
         addView(grid, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    /** Shows {@code rows}, the head first; the cells that stand are kept, as rows come one by one. */
-    void show(@NonNull List<List<String>> rows, int ink, int line, @NonNull AssistantMarkdown.Style style) {
+    /**
+     * Shows {@code rows}, the head first; the cells that stand are kept, as rows come one by one.
+     *
+     * @param starts nothing comes over it, so no line parts it from that
+     * @param ends   nor under it
+     */
+    void show(@NonNull List<List<String>> rows, boolean starts, boolean ends, int ink, int line, @NonNull AssistantMarkdown.Style style) {
+        grid.starts = starts;
+        grid.ends = ends;
         int columns = rows.isEmpty() ? 0 : rows.get(0).size();
         grid.lines.setColor(line);
         if (ink != shownColor || columns != grid.columns) {
@@ -55,7 +63,7 @@ final class AssistantTableView extends HorizontalScrollView {
                 TextView cell = (TextView) grid.getChildAt(at);
                 if (cell == null) {
                     cell = AssistantUi.text(getContext());
-                    if (r == 0) AssistantUi.labelSmall(cell, ink);
+                    if (r == 0 || c == 0) AssistantUi.labelSmall(cell, ink);
                     else AssistantUi.bodySmall(cell, ink);
                     cell.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
                     grid.addView(cell);
@@ -83,6 +91,7 @@ final class AssistantTableView extends HorizontalScrollView {
     private static final class Grid extends ViewGroup {
         final Paint lines = new Paint();
         int columns, room;
+        boolean starts, ends;
         /** Of each column, of each row, and how far down each row's words stand: one of code alone is lower than one of words. */
         private int[] widths = new int[0], heights = new int[0], baselines = new int[0];
 
@@ -94,7 +103,7 @@ final class AssistantTableView extends HorizontalScrollView {
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int side = AssistantUi.dp(this, SIDE_DP), between = side / 2, over = AssistantUi.dp(this, OVER_DP);
+            int side = AssistantUi.dp(this, SIDE_DP), between = AssistantUi.dp(this, BETWEEN_DP), over = AssistantUi.dp(this, OVER_DP);
             int count = getChildCount(), rows = columns == 0 ? 0 : count / columns;
             int[] whole = new int[columns], least = new int[columns];
             for (int i = 0; i < count; i++) {
@@ -151,10 +160,17 @@ final class AssistantTableView extends HorizontalScrollView {
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
             int y = 0;
-            for (int row = 0; row + 1 < heights.length; row++) {
+            // Half of a line at the very edge would be cut away.
+            float half = lines.getStrokeWidth() / 2f;
+            if (!starts) canvas.drawLine(0, half, getWidth(), half, lines);
+            for (int row = 0; row < heights.length; row++) {
                 y += heights[row];
-                canvas.drawLine(0, y, getWidth(), y, lines);
+                if (row + 1 < heights.length) canvas.drawLine(0, y, getWidth(), y, lines);
+                else if (!ends) canvas.drawLine(0, y - half, getWidth(), y - half, lines);
             }
+            if (columns < 2) return;
+            float beside = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getWidth() - widths[0] : widths[0];
+            canvas.drawLine(beside, 0, beside, getHeight(), lines);
         }
     }
 

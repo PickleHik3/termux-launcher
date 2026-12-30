@@ -721,10 +721,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** The Workspace last in front (by number, as it stood then), 0 before any was; never the Display place. */
     private int mLastWorkspace;
+    /** A Float of Home took the focus since a Workspace was in front. */
+    private boolean mHomeFloatLast;
 
     private void noteLastWorkspace() {
         int front = currentLevel();
         if (front > 0 && front != mStack.displayPlaceNumber()) mLastWorkspace = front;
+        if (front > 0) mHomeFloatLast = false;
     }
 
     /** The Workspace last in front, or 0 when none has been; it may since have gone or renumbered. */
@@ -1047,6 +1050,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
+     * The pane the user worked in last: the focused one in front, or while Home or one of its pages is, the Float they
+     * used there since, else the focused one of the Workspace they came from; {@link TilingStack#NO_PANE} for none.
+     */
+    public long lastFocusedPaneId() {
+        long front = mStack.focusedPaneId();
+        if (front != TilingStack.NO_PANE && (isWorkspaceInFront() || mHomeFloatLast)) return front;
+        TilingWorkspace last = mStack.workspace(mLastWorkspace);
+        TilingPane focused = last == null ? null : last.focusedPane();
+        return focused == null ? front : focused.id();
+    }
+
+    /**
      * Focuses pane {@code paneId}, going to its place; a minimised pane is shown again (a tap
      * on its mark). False when there is no such pane.
      */
@@ -1066,6 +1081,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!mStack.focusPane(paneId)) return false;
         if (!before.equals(mStack.current())) placeChanged();
         else focusChanged();
+        // Come to from a Workspace as well.
+        if (mStack.current().isHome()) mHomeFloatLast = true;
         return true;
     }
 
@@ -4970,6 +4987,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     private void focusChanged() {
         mRenderAtRest = false;
+        if (mStack.current().isHome() && mStack.focusedPaneId() != TilingStack.NO_PANE) mHomeFloatLast = true;
         noteFocusForPictures();
         render();
         scheduleSave();
