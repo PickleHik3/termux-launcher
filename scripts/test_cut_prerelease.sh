@@ -7,7 +7,7 @@ SCRIPTS=$(cd "$(dirname "$0")" && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null CUT_POLL_SECONDS=0
-mkdir "$T/bin"; export PATH=$T/bin:$PATH AD=$T/bin/ad
+mkdir "$T/bin"; export PATH=$T/bin:$PATH AD=$T/bin/ad RELEASE_KEYSTORE=$T/no-key
 
 # GitHub: its state is $GH/state.json, every change is a line in $GH/calls. What a run comes to is in $GH/build
 # and $GH/suite; a line in $GH/refuse makes the call that holds it fail once; with $GH/immutable, what is published
@@ -88,7 +88,7 @@ setup() { # the working branch v2, pre and the three edition branches, all on or
     printf '#!/bin/sh\n[ ! -e "$GH/no-answer" ] || { rm "$GH/no-answer"; echo none; exit; }\ncat "$GH/suite-now" 2>/dev/null || echo none\n' > scripts/unit-tests-status.sh
     printf '#!/bin/sh\necho "driver $*" >> "$GH/phone"; [ "$1" != smoke ] || [ ! -e "$GH/phone-bad" ] || { echo "FAIL drawer opens"; exit 1; }\n' > scripts/app-driver.sh
     chmod +x scripts/*.sh; mkdir -p app/src docs/en project-docs .github/workflows
-    printf '.claude\napp/build/\n' > .gitignore; gradle com.termux 1.0.0; notes first
+    echo lineage > app/release-lineage.bin; printf '.claude\napp/build/\n' > .gitignore; gradle com.termux 1.0.0; notes first
     printf 'title\n\nabout\n\nend\n' > README.md; echo guide > docs/en/Guide.md; echo plain > app/src/Code.java; echo ci > .github/workflows/ci.yml
     git add -A; git commit -qm base; git remote add origin "$R.git"; git branch pre; git config claude.mainBranch v2
     local b id; for b in nix-edition:com.termux.launcher.nix io-vaj-package:io.vaj.tl trmx-edition:io.trmx.tl; do
@@ -116,9 +116,29 @@ first_drop() { # 1.1.0-pre.1 is out on every edition, and the notes are on to th
     notes second; git commit -qam "notes"; git push -q origin v2
 }
 
+case_the_switch_to_the_release_key() {
+    git rm -q app/release-lineage.bin; git commit -qm "no key"; git push -q origin v2; before=$(refs)
+    for m in "" --prepare --publish; do
+        # shellcheck disable=SC2086
+        o=$(cut $m 1.1.0-pre.1); is "no key, ${m:-trial}: exit" $? 1; has "no key, ${m:-trial}: asks the developer" "$o" "ask the developer"
+    done
+    is "no key: origin untouched" "$(refs)" "$before"; is "no key: nothing cut" "$(git tag -l)$(git config --get-regexp cutprerelease)" ""; is "no key: no work done" "$(cat "$GH/gradle" "$GH/calls" 2>/dev/null)" ""
+    hasnt "Nix is not asked about it" "$(cut --only nix 1.1.0-pre.1)" "ask the developer"; cut --discard 1.1.0-pre.1 > /dev/null
+    o=$(cut --test-key-ok 1.1.0-pre.1); is "on their word: exit" $? 0; has "on their word: said" "$o" "public test key once more"; has "on their word: the next command has it" "$o" " --test-key-ok "
+    # shellcheck disable=SC2046
+    o=$(cut --publish --test-key-ok $(code --edition-diff-ok "$o") $(code --installs-ok "$o") 1.1.0-pre.1); is "on their word: published" "$?$(out_now)" "0nix-v1.1.0-pre.1 trmx-v1.1.0-pre.1 v1.1.0-pre.1 vaj-v1.1.0-pre.1"
+    notes second; git commit -qam notes; git push -q origin v2; o=$(cut 1.1.0-pre.2); is "the word was for one drop: exit" $? 1
+    echo lineage > app/release-lineage.bin; notes third; git add -A; git commit -qm key; git push -q origin v2
+    o=$(cut 1.1.0-pre.2); is "first with the key, trial: exit" $? 0; has "first with the key: asks for its checks" "$o" "Obtainium"; k=$(code --key-ok "$o")
+    before=$(refs); o=$(cut --publish 1.1.0-pre.2); is "first with the key, unchecked: exit" $? 1; is "first with the key, unchecked: origin untouched" "$(refs)" "$before"
+    # shellcheck disable=SC2086
+    o=$(cut --publish $k 1.1.0-pre.2); is "first with the key, checked: exit" $? 0
+    notes fourth; git commit -qam notes; git push -q origin v2; o=$(cut 1.1.0-pre.3); is "the one after: exit" $? 0; hasnt "the one after: nothing more to check" "$o" "--key-ok"
+}
+
 case_the_phone_after_the_release_key() {
     printf '#!/bin/sh\necho "sign $*" >> "$GH/phone"; [ ! -e "$GH/sign-bad" ] || exit 1; echo signed >> "$1"\n' > scripts/sign-apk.sh; chmod +x scripts/sign-apk.sh
-    echo lineage > app/release-lineage.bin; git add -A; git commit -qm key; git push -q origin v2; first_drop
+    git add -A; git commit -qm sign; git push -q origin v2; first_drop
     phone() { grep -E "^(sign|driver update)" "$GH/phone" | sed "s#$PWD/##g" | tr '\n' ' '; }
     echo a > app/src/Code.java; git commit -qam a; git push -q origin v2; o=$(cut --publish 1.1.0-pre.2)
     is "no key here: Gradle's own build" "$(phone)" "driver update .claude/worktrees/pre/app/build/outputs/apk/staging/termux-app_apt-android-7-staging_arm64-v8a.apk "

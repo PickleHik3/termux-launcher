@@ -71,6 +71,9 @@ The key:         $DIR/release.jks
 Its certificate: $cert
 The lineage:     $LINEAGE (public)
 
+Do the rest in one sitting, and put no test build on a phone until step 4 is done: from step 2 to step 4 the
+Termux and Trmx releases stop at signing.
+
 1. Copy release.jks and the password to a place that is not this computer, now.
 2. Give GitHub both, in this repo and in each add-on's:
      for r in termux-launcher termux-api termux-styling termux-boot; do
