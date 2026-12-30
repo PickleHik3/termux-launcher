@@ -20,3 +20,7 @@ updates:
         versions: [">=6"]
       - dependency-name: "gradle/actions"
         versions: [">=6"]
+      # debug_build.yml stays at 6 while the Nix, VAJ and Trmx editions change the lines beside its uploads: 7
+      # there conflicts in all three at the next drop. This also holds back 8 for the steps that are at 7.
+      - dependency-name: "actions/upload-artifact"
+        versions: [">=7"]
