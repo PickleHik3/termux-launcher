@@ -614,7 +614,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
-    /** What you sent while an answer is written: an outline until its model has it, and an × that takes it back. */
+    /** What you sent while an answer is written: its colour is at the edge alone until its model has it, and an × that takes it back. */
     private static final class QueuedHolder extends Holder {
         private final TextView text;
         private final TextView when;

@@ -789,7 +789,10 @@ final class Conversation {
         if (!behind && runner.isGenerating(id) && runner.steer(id, text, images)) {
             if (id == chatId) {
                 // It is in the chat as soon as it left the field. What is being read now does not have it yet: read again.
-                queued = runner.queued(id);
+                // Behind those that are shown: one its model has just taken stands there until then.
+                List<AssistantEngine.Sent> next = new ArrayList<>(queued);
+                next.add(new AssistantEngine.Sent(text, images));
+                queued = next;
                 reload();
             }
             sent(text, images, true);

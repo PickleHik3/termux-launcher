@@ -88,6 +88,24 @@ public class ConversationTest {
         assertTrue(c.snapshot().steered.isEmpty());
     }
 
+    /** Its model takes the first just as the second is sent: until the first is read in its place, it is not gone. */
+    @Test public void aSecondOneTakesNoneAwayThatWaits() {
+        long a = chatWith("fix it", "");
+        runner.steers = true;
+        runner.answering(a, 2L);
+        c.attach();
+        c.open(a);
+        settle();
+        c.send("one");
+        settle();
+        runner.delivers();
+        c.send("two");
+        assertEquals(Arrays.asList("one", "two"), texts(c.snapshot().queued));
+        settle();
+        assertEquals(Collections.singletonList("two"), texts(c.snapshot().queued));
+        assertEquals("one", c.snapshot().steered.get(2L).get(0).text);
+    }
+
     @Test public void whatWaitsIsTakenBackOneByOneOrAll() {
         long a = chatWith("fix it", "");
         runner.steers = true;
