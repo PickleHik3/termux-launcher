@@ -312,9 +312,6 @@ public final class TerminalActionDispatcher {
             case TOOL_SHELL_PROGRESS:
             case TOOL_CLIPBOARD_WRITE:
             case TOOL_CLIPBOARD_READ:
-            case TOOL_DEVICE_RESTART:
-            case TOOL_DEVICE_RESTART_RECOVERY:
-            case TOOL_DEVICE_RESTART_BOOTLOADER:
                 return true;
             default:
                 return false;
@@ -536,23 +533,6 @@ public final class TerminalActionDispatcher {
                     return on == null
                         ? error(409, "not_applicable", "Nothing to do: Trackpad works in a Workspace")
                         : ok().put("mouseMode", on.booleanValue());
-                }
-                case TOOL_DEVICE_RESTART:
-                case TOOL_DEVICE_RESTART_RECOVERY:
-                case TOOL_DEVICE_RESTART_BOOTLOADER: {
-                    com.termux.privileged.PrivilegedBackendManager root =
-                        com.termux.privileged.PrivilegedBackendManager.getInstance();
-                    if (!root.isRootActive()) {
-                        return error(409, "root_unavailable",
-                            "Root access is not available, so the phone cannot be restarted");
-                    }
-                    // Not waited for: the restart takes the shell, and this process, down with it.
-                    root.executeCommand(TOOL_DEVICE_RESTART.equals(toolName)
-                        ? com.termux.privileged.RootSystemCommands.reboot()
-                        : TOOL_DEVICE_RESTART_RECOVERY.equals(toolName)
-                            ? com.termux.privileged.RootSystemCommands.rebootRecovery()
-                            : com.termux.privileged.RootSystemCommands.rebootBootloader());
-                    return ok();
                 }
                 case TOOL_PANE_TEXT_FIELD: {
                     // Any caller of any pane: it only moves the keyboard, and only for the pane

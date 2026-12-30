@@ -2885,6 +2885,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return true;
     }
 
+    /** The same, quietly, for a shell that has a name of its own: its pane is called {@code name}, null for none. */
+    public boolean adoptShell(@NonNull TerminalSession shell, @Nullable String name) {
+        if (!adoptShell(shell, false)) return false;
+        if (name == null) return true;
+        for (TilingPane pane : panes()) if (paneShell(pane.id()) == shell) mStack.renamePane(pane.id(), name);
+        scheduleSave();
+        refreshHeaders();
+        return true;
+    }
+
     /**
      * Gives {@code shell} the size of a terminal of the stack that already has one. True when it
      * has a size now.

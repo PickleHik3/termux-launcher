@@ -83,7 +83,7 @@ remote page points its own hostname at `127.0.0.1` so the browser treats the API
 ## Endpoint Reference
 <!-- asked: how do i see all available api routes | i cannot find a route to restart the launcher | api route list -->
 
-The complete route surface is below. Besides the On-device AI routes there are app launch, the command palette's actions, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
+The complete route surface is below. Besides the On-device AI routes there are app launch, the command palette's actions, the terminals by name, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
 
 ### Health and discovery
 <!-- asked: how do i test that the server is reachable | the health check endpoint returns an error | server health check -->
@@ -148,6 +148,45 @@ launcherctl launch com.example.maps
 launch route takes to open just that one: the package, or the app's stable id where several have the
 same package. `?query=` keeps the apps with every word of it in their name or package, and
 `?format=text` answers one line per app, `label TAB id`. 60 requests a minute.
+
+### Terminals by name
+<!-- asked: run a command through the api and get its exit code | terminals by name api | v1 terminals -->
+
+Commands in terminals that a program calls by a name of its own choice. `launcherctl run`, `start`, `status`,
+`read`, `wait`, `send`, `stop` and `show` are these routes.
+
+| Method | Path | Body | Purpose |
+| --- | --- | --- | --- |
+| GET | `/v1/terminals` | | The caller's terminals, and what the user looks at |
+| POST | `/v1/terminals/{name}/run` | `command`, `cwd`, `timeout_ms` | Run a command there and wait for it |
+| POST | `/v1/terminals/{name}/start` | `command`, `cwd` | The same without waiting |
+| POST | `/v1/terminals/{name}/wait` | `for`, `timeout_ms` | Wait until the command has ended, or printed a text |
+| POST | `/v1/terminals/{name}/read` | `lines` | What the last command printed |
+| POST | `/v1/terminals/{name}/send` | `text` or `key` | Type at the program that runs there |
+| POST | `/v1/terminals/{name}/stop` | | End it and close the terminal |
+| POST | `/v1/terminals/{name}/show` | | Bring the terminal in front, or the Workspace of that number or name |
+
+Every route takes a `caller`, in the body or the query: the id of the pane the program runs in, or a name of
+its own. Terminals belong to their caller, and no caller sees those of another. `command` is an argv array, or
+one string for the shell. `timeout_ms` is 60000 by default and at most 600000.
+
+The answer to `run`, `start` and `wait` has the command's `output`, its `state` (`ended`, `running`, `asks`,
+`closed`), and `exit` once it has ended, null when the shell gives none:
+
+```json
+{"ok": true, "name": "tests", "state": "ended", "output": "2 failed", "note": "exit 2 after 14 s",
+ "exit": 2, "seconds": 14.2}
+```
+
+With `"format": "text"` the answer is the output, then one last line: the exit code for the shell, a space and
+the note. Of the refusals, `busy` (409) says that a command still runs in that terminal, `no_such_terminal` (404)
+that the caller has none of that name, and `too_many_terminals` (409) that the launcher runs as many as it can.
+At most 12 of these requests are answered at once, those that wait included.
+
+`POST /v1/ask` is where `launcherctl` says what it is about to do when the Assistant runs it: its words, each
+with a NUL behind it, as the body, with `caller` and `cwd` in the query. It answers `{"ok": true}` when it may go
+on, once the user has agreed where the Assistant has to ask, and 403 `not_allowed` when not. For any other caller
+it answers at once.
 
 ### Workspaces, windows and panes
 <!-- asked: how do i open a new terminal pane from a script | i get activity not running when trying to use panes | terminal pane api -->
@@ -341,7 +380,7 @@ launcherctl pane close "$id"
 | POST | `/v1/actions/run` | Run one: `{"id": "workspace.go.2", "arguments": {}}` |
 
 Running an action does what picking it in the command palette does. 403 `needs_user` means the
-action is not open to scripts: closing, pasting, copying, sharing, dictation, a restart, and new panes
+action is not open to scripts: closing, pasting, copying, sharing, dictation, and new panes
 and windows, which the pane and window routes open; 404
 `no_action` means there is no such id, which includes the pane routes' own tools. An action that moves
 the screen answers 409 `activity_not_running` while the launcher is not on screen. Rate limits: 60 a
@@ -983,6 +1022,7 @@ Limits are per-route, not global, so heavy generation traffic does not starve un
 | `POST /v1/apps/launch` | 30 |
 | `GET /v1/apps` | 60 |
 | `POST /v1/auth/rotate` | 5 |
+| `GET /v1/terminals`, `POST /v1/ask`, and each verb of `POST /v1/terminals/{name}/…` | 240 each |
 | `GET /v1/workspaces`, `GET /v1/windows`, `GET /v1/panes`, `GET /v1/panes/{id}`, `POST /v1/panes/{id}/write`, `GET /v1/panes/{id}/text`, `POST /v1/panes/{id}/wait`, `POST /v1/panes/{id}/text-field` | 240 |
 | `POST /v1/panes`, `POST /v1/windows` | 30 |
 | `POST /v1/panes/{id}/focus`, `POST /v1/panes/{id}/resize`, `POST /v1/windows/{id}/focus`, `POST /v1/workspaces/{id}/focus` | 120 |

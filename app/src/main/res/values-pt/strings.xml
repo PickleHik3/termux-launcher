@@ -2131,9 +2131,6 @@
     <string name="tool_pane_new">Novo painel</string>
     <string name="tool_pane_focus_left">Focar painel à esquerda</string>
     <string name="tool_pane_focus_right">Focar painel à direita</string>
-    <string name="tool_device_restart">Reiniciar o celular</string>
-    <string name="tool_device_restart_recovery">Reiniciar no recovery</string>
-    <string name="tool_device_restart_bootloader">Reiniciar no bootloader</string>
     <string name="tool_pane_close_focused">Fechar painel</string>
     <string name="tool_wall_widgets">Ir para o Início</string>
     <string name="tool_wall_terminal">Ir para o Terminal</string>
@@ -2319,9 +2316,6 @@
     <string name="tool_pane_rename_prompt">Renomear painel…</string>
     <string name="tool_desc_pane_split">Divide o painel em foco em dois, pelo lado mais longo.</string>
     <string name="tool_desc_pane_new">Abre um novo painel ao lado do que está em foco.</string>
-    <string name="tool_desc_device_restart">Reinicia o celular agora.</string>
-    <string name="tool_desc_device_restart_recovery">Reinicia o celular no modo recovery.</string>
-    <string name="tool_desc_device_restart_bootloader">Reinicia o celular no bootloader.</string>
     <string name="tool_desc_pane_close_focused">Fecha o painel em foco e encerra o shell dele.</string>
     <string name="tool_desc_wall_widgets">Mostra as páginas do Início.</string>
     <string name="tool_desc_wall_terminal">Mostra o terminal.</string>
@@ -2524,7 +2518,6 @@
     <string name="session_browser_close_title">Fechar %1$s?</string>
     <string name="session_browser_close_unnamed">Fechar esta janela?</string>
     <string name="termux_window_close_running_message">Ainda há algo em execução nesta janela.</string>
-    <string name="palette_unavailable_no_root">Indisponível: o acesso root está desligado</string>
     <string name="palette_unavailable_no_selection">Indisponível: nenhum texto selecionado</string>
     <string name="palette_unavailable_no_session">Indisponível: nenhuma sessão ativa</string>
     <string name="palette_unavailable_no_in_app_keyboard">Indisponível: o teclado do app está desligado</string>

@@ -7,9 +7,11 @@ import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentLoop;
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.AgentTranscript;
+import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
+import com.termux.app.assistant.agent.tools.BashRisk;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.PlanTool;
 
@@ -60,6 +62,15 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     /** The call at hand works in a terminal, and does not only look. */
     private boolean types;
     private volatile boolean leftRunning;
+    /** The answers being made, by chat: what their commands have launcherctl do is asked about here. */
+    private static final Map<Long, AssistantAgentTurn> LIVE = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The calls that run, each with what it was let do. One that waits for the user's word is none of them. */
+    private final Map<String, Risk> runs = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The newest call. */
+    @NonNull private volatile String called = "";
+    private final Object oneAtATime = new Object();
+    private volatile boolean asksWithin;
+    @NonNull private Supplier<ApprovalMode> mode = () -> ApprovalMode.ASK;
     /** Where a yes to one extension's tool is kept, far below the other places. */
     private static final Map<String, Integer> EXTENSION_PLACES = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.concurrent.atomic.AtomicInteger NEXT_EXTENSION_PLACE =
@@ -76,6 +87,72 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         this.stopped = stopped;
         this.onChange = onChange;
         this.onStep = onStep;
+    }
+
+    /** Has launcherctl ask here for what a command of this answer has it do, until {@link #end}. */
+    @NonNull
+    AssistantAgentTurn answersFor(@NonNull Supplier<ApprovalMode> mode) {
+        this.mode = mode;
+        LIVE.put(chatId, this);
+        return this;
+    }
+
+    /** The answer {@code chatId} is making; null for none. */
+    @Nullable
+    static AssistantAgentTurn live(long chatId) {
+        return LIVE.get(chatId);
+    }
+
+    /** Whether a launcherctl of the running call waits for the user's word. */
+    boolean asksWithin() {
+        return asksWithin;
+    }
+
+    /** What the calls that run now were let do. */
+    @NonNull
+    Risk let() {
+        return runs.values().stream().max(java.util.Comparator.naturalOrder()).orElse(Risk.READ);
+    }
+
+    /**
+     * Whether launcherctl may do what {@code line}, its own words, says, for a command of this answer: why not, or
+     * null when it may. What the running call was let do covers what is no worse, and so does {@code had}, what the
+     * terminal it runs in was let do; for the rest the user is asked, as for any call, and this waits for them.
+     * {@code gone}: nobody waits for it any more.
+     */
+    @Nullable
+    String refuses(@NonNull String line, @Nullable String cwd, @NonNull Risk had, @NonNull BooleanSupplier gone) {
+        ToolContext here = context.get();
+        // Judged as the command it stands in was.
+        boolean inChatFolder = cwd != null && here.resolve(cwd).equals(here.resolve("."));
+        String sealed = BashTool.sealed(line, inChatFolder, here);
+        if (sealed != null) return sealed;
+        Risk risk = BashRisk.of(line, inChatFolder, here);
+        if (risk == Risk.NEVER) return LauncherctlCheck.NEVER;
+        String call = called;
+        if (risk.compareTo(let()) <= 0 || risk.compareTo(had) <= 0 || !mode.get().asks(risk)) return null;
+        if (runs.isEmpty()) return LauncherctlCheck.NOBODY;
+        boolean once = risk == Risk.ALWAYS || BashRisk.setsLauncher(line) || BashTool.savesLasting(line, inChatFolder, here);
+        int kept = once ? NEVER_KEPT : place("files") - (risk == Risk.DESTRUCTIVE ? LOSES : 0);
+        synchronized (oneAtATime) {
+            if (!once && approvals.isAllowed(chatId, kept)) return null;
+            BooleanSupplier over = () -> stopped.getAsBoolean() || gone.getAsBoolean() || !runs.containsKey(call);
+            int[] at = new int[1];
+            asksWithin = true;
+            try {
+                become(job -> {
+                    at[0] = job.steps.size();
+                    return job.with(line, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, saidChars, false);
+                });
+                approvals.open(messageId, at[0] + 1);
+                become(job -> job.lastAsks(once));
+                boolean yes = approvals.await(chatId, kept, messageId, over);
+                become(job -> job.became(at[0], yes ? AssistantJob.State.DONE : AssistantJob.State.REFUSED, null, ""));
+                return yes ? null : over.getAsBoolean() ? LauncherctlCheck.TOO_LATE : LauncherctlCheck.REFUSED;
+            } finally {
+                asksWithin = false;
+            }
+        }
     }
 
     /**
@@ -177,6 +254,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool ? AssistantJob.Kind.PROGRAM
             : tool instanceof PlanTool ? AssistantJob.Kind.PLAN : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
+        called = callId;
+        runs.put(callId, risk);
         String said = tool.summary(args, context.get());
         become(job -> {
             stepOf.put(callId, job.steps.size());
@@ -196,8 +275,10 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         if (kept != NEVER_KEPT && approvals.isAllowed(chatId, kept)) return true;
         // Opened before the card shows, so a quick tap finds it.
         approvals.open(messageId, job.steps.size());
+        runs.remove(called);
         become(job -> job.lastAsks(kept == NEVER_KEPT));
         boolean yes = approvals.await(chatId, kept, messageId, stopped);
+        if (yes) runs.put(called, risk);
         become(job -> job.lastBecame(yes ? AssistantJob.State.RUNNING : AssistantJob.State.REFUSED, null, ""));
         return yes;
     }
@@ -241,6 +322,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     @Override
     public void onResult(@NonNull String callId, @NonNull ToolResult result) {
+        runs.remove(callId);
         become(job -> ended(job, callId, result));
     }
 
@@ -256,6 +338,9 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.State state = stopped.getAsBoolean() || result.ran == ToolResult.Ran.UNSEEN ? AssistantJob.State.STOPPED
             : result.ran == ToolResult.Ran.NO ? AssistantJob.State.REFUSED : AssistantJob.State.DONE;
         boolean failed = result.error && result.ran == ToolResult.Ran.YES;
+        // "launcherctl start web": the user is offered the way there, as with the Assistant's own tools.
+        AssistantShells.Worked in = last.kind != AssistantJob.Kind.PROGRAM ? null : AssistantShells.shared().workedIn(chatId, last.startedMs);
+        if (in != null) job = job.worksIn(at, in.name, in.pane);
         return job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
             !shown ? "" : result.printed != null ? result.printed : result.text);
     }
@@ -267,6 +352,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
 
     /** The answer ended, however: nothing of it still asks or runs. */
     void end() {
+        LIVE.remove(chatId, this);
+        runs.clear();
         become(AssistantJob::ended);
     }
 

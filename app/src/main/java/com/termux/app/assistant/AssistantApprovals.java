@@ -68,7 +68,8 @@ public final class AssistantApprovals {
             Thread.currentThread().interrupt();
             return false;
         } finally {
-            asked.remove(messageId);
+            // A command of the same answer may have opened its own question since.
+            asked.remove(messageId, mine);
         }
     }
 

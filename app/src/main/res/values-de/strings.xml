@@ -2099,9 +2099,6 @@
     <string name="tool_pane_new">Neuer Bereich</string>
     <string name="tool_pane_focus_left">Bereich links fokussieren</string>
     <string name="tool_pane_focus_right">Bereich rechts fokussieren</string>
-    <string name="tool_device_restart">Handy neu starten</string>
-    <string name="tool_device_restart_recovery">In Recovery neu starten</string>
-    <string name="tool_device_restart_bootloader">In den Bootloader neu starten</string>
     <string name="tool_pane_close_focused">Bereich schließen</string>
     <string name="tool_wall_widgets">Zu Home</string>
     <string name="tool_wall_terminal">Zum Terminal</string>
@@ -2287,9 +2284,6 @@
     <string name="tool_pane_rename_prompt">Bereich umbenennen…</string>
     <string name="tool_desc_pane_split">Teilt den aktiven Bereich entlang seiner längeren Seite.</string>
     <string name="tool_desc_pane_new">Öffnet dort, wo du bist, einen neuen Bereich neben dem aktiven.</string>
-    <string name="tool_desc_device_restart">Startet das Handy jetzt neu.</string>
-    <string name="tool_desc_device_restart_recovery">Startet das Handy im Recovery-Modus neu.</string>
-    <string name="tool_desc_device_restart_bootloader">Startet das Handy in den Bootloader neu.</string>
     <string name="tool_desc_pane_close_focused">Schließt den aktiven Bereich und beendet seine Shell.</string>
     <string name="tool_desc_wall_widgets">Zeigt die Home-Seiten.</string>
     <string name="tool_desc_wall_terminal">Zeigt das Terminal.</string>
@@ -2489,7 +2483,6 @@
     <string name="session_browser_close_title">%1$s schließen?</string>
     <string name="session_browser_close_unnamed">Dieses Fenster schließen?</string>
     <string name="termux_window_close_running_message">In diesem Fenster läuft noch etwas.</string>
-    <string name="palette_unavailable_no_root">Nicht verfügbar: Root-Zugriff ist aus</string>
     <string name="palette_unavailable_no_selection">Nicht verfügbar: kein Text ausgewählt</string>
     <string name="palette_unavailable_no_session">Nicht verfügbar: keine aktive Sitzung</string>
     <string name="palette_unavailable_no_in_app_keyboard">Nicht verfügbar: Die Tastatur der App ist aus</string>

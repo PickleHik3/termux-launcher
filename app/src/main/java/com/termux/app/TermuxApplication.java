@@ -256,6 +256,7 @@ public class TermuxApplication extends Application {
         // Any revival of the main process (a package update brings it back as a service or
         // notification-listener host) binds the API; the activity's own call stays as a no-op
         // repeat. The start runs on the server's executor, not here.
+        com.termux.launcherctl.TerminalRoutes.answeredBy(com.termux.app.assistant.NamedTerminals::shared);
         if (LauncherCtlStartPolicy.startsAtApplicationStart(currentProcessName(context),
             context.getPackageName())) {
             LauncherCtlApiServer.getInstance().ensureStartedAsync(context);

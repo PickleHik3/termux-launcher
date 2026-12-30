@@ -44,7 +44,11 @@ public class LauncherCtlCliScriptTest {
 
     private static final String[] GROUPS = {"launch", "apps", "action", "workspace", "pane", "window", "agent", "notify", "progress",
         "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "motion-log", "look", "config", "layout", "volume", "toast",
-        "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media", "root"};
+        "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media", "root", "run", "start", "status", "read", "wait", "send", "stop",
+        "show", "settings"};
+    /** Those the first page names. */
+    private static final String[] FIRST = {"run", "start", "status", "read", "wait", "send", "stop", "show", "launch", "notify", "apps",
+        "settings", "clipboard", "battery", "volume", "torch"};
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
@@ -78,7 +82,10 @@ public class LauncherCtlCliScriptTest {
 
     @Test
     public void everyGroupHasHelpAndTheOverviewNamesThem() throws Exception {
-        Run overview = run(null, "--help");
+        Run first = run(null, "--help");
+        assertEquals(first.err, 0, first.code);
+        for (String group : FIRST) assertTrue(group, first.out.contains("\n  " + group) || first.out.contains(" | " + group));
+        Run overview = run(null, "--help", "all");
         assertEquals(overview.err, 0, overview.code);
         for (String group : GROUPS) {
             assertTrue(group, overview.out.contains(group));
@@ -436,6 +443,126 @@ public class LauncherCtlCliScriptTest {
     }
 
     @Test
+    public void aCommandRunInANamedTerminalGivesItsOutputItsCodeAndHowItEnded() throws Exception {
+        server.answer(200, "text/plain; charset=utf-8", "one\n\ntwo\n2 exit 2 after 14 s\n");
+        Run result = run("p7", "run", "tests", "--timeout", "5m", "--", "make", "a b", "--json");
+        assertEquals("one\n\ntwo\n", result.out);
+        assertEquals("exit 2 after 14 s\n", result.err);
+        assertEquals(2, result.code);
+        Request sent = server.requests.poll();
+        assertEquals("POST /v1/terminals/tests/run", decoded(sent.line));
+        assertEquals("{\"timeout_ms\":300000,\"cwd\":\"" + work.getCanonicalPath() + "\",\"command\":[\"make\",\"a b\",\"--json\"],"
+            + "\"caller\":\"p7\",\"format\":\"text\"}", sent.body);
+
+        // Nothing printed: the one line is how it ended.
+        server.answer(200, "text/plain; charset=utf-8", "0 exit 0 after 0.2 s\n");
+        Run quiet = run(null, "start", "web", "--cwd=/", "--", "true && true");
+        assertEquals("", quiet.out);
+        assertEquals("exit 0 after 0.2 s\n", quiet.err);
+        assertEquals(0, quiet.code);
+        assertEquals("{\"cwd\":\"/\",\"command\":[\"true && true\"],\"format\":\"text\"}", server.requests.poll().body);
+    }
+
+    @Test
+    public void whatLauncherctlCouldNotDoIsToldApartFromWhatTheCommandDid() throws Exception {
+        String[][] mistakes = {{"run"}, {"run", "tests"}, {"run", "make", "test"}, {"run", "tests", "--"}, {"run", "--", "make"},
+            {"run", "tests", "--bogus", "--", "make"}, {"run", "tests", "--timeout", "120000", "--", "make"},
+            {"run", "tests", "--timeout", "soon", "--", "make"}, {"run", "tests", "--cwd", "/no/such/folder", "--", "make"},
+            {"start", "web", "--timeout", "5", "--", "make"}, {"wait"}, {"wait", "web", "ready"}, {"wait", "web", "--timeout", "11m"}};
+        for (String[] mistake : mistakes) {
+            Run result = run(null, mistake);
+            assertEquals(Arrays.toString(mistake) + result.err, 125, result.code);
+            assertTrue(Arrays.toString(mistake) + result.err, result.err.contains("launcherctl"));
+        }
+        for (String[] mistake : new String[][] {{"read"}, {"send", "web"}, {"send", "web", "y", "--key", "enter"}, {"stop", "a", "b"},
+                {"show"}, {"status", "web"}, {"read", "web", "--lines", "few"}, {"settings", "find"}, {"settings", "drop", "x"}}) {
+            Run result = run(null, mistake);
+            assertEquals(Arrays.toString(mistake) + result.err, 2, result.code);
+        }
+        assertTrue(server.requests.toString(), server.requests.isEmpty());
+
+        server.answer(200, "text/plain; charset=utf-8", "125 web is busy\n");
+        Run busy = run(null, "run", "web", "--", "ls");
+        assertEquals(125, busy.code);
+        assertEquals("web is busy\n", busy.err);
+        server.answer(200, "text/plain; charset=utf-8", "125 You have no terminal called web\n");
+        assertEquals(1, run(null, "read", "web").code);
+        server.answer(403, "application/json", "{\"message\":\"It is \\\"off\\\"\",\"code\":\"x\"}");
+        assertEquals("launcherctl: It is \"off\"\n", run(null, "run", "web", "--", "ls").err);
+        server.answer(403, "application/json", "{\"ok\":false,\"error\":\"disabled\"}");
+        Run off = run(null, "run", "web", "--", "ls");
+        assertEquals(125, off.code);
+        assertEquals("", off.out);
+        assertTrue(off.err, off.err.contains("disabled"));
+        server.close();
+        assertEquals(125, run(null, "run", "web", "--", "ls").code);
+    }
+
+    @Test
+    public void theOtherVerbsSendTheNameAndWhatWasSaid() throws Exception {
+        caller = "assistant-4";
+        String[][] said = {
+            {"send web - yes please", "send", "{\"text\":\"- yes please\",", },
+            {"send web --key ctrl+c", "send", "{\"key\":\"ctrl+c\","},
+            {"read web --lines 200", "read", "{\"lines\":\"200\","},
+            {"wait web --for ready", "wait", "{\"for\":\"ready\",\"timeout_ms\":60000,"},
+            {"stop web", "stop", "{"},
+            {"show web", "show", "{"},
+        };
+        for (String[] each : said) {
+            server.answer(200, "text/plain; charset=utf-8", "0 fine\n");
+            Run result = run(null, each[0].split(" "));
+            assertEquals(each[0] + result.err, 0, result.code);
+            Request sent = server.requests.poll();
+            assertEquals("POST /v1/terminals/web/" + each[1], decoded(sent.line));
+            assertEquals(each[2] + "\"caller\":\"assistant-4\",\"format\":\"text\"}", sent.body);
+        }
+        server.answer(200, "text/plain; charset=utf-8", "In front: Home 1\nweb  running 12 min  npm run dev\n0 \n");
+        Run status = run(null, "status");
+        assertEquals("In front: Home 1\nweb  running 12 min  npm run dev\n", status.out);
+        assertEquals("GET /v1/terminals?caller=assistant-4&format=text", decoded(server.requests.poll().line));
+
+        server.answer(200, "text/plain; charset=utf-8", "theme.mode | Theme");
+        assertEquals("theme.mode | Theme\n", run(null, "settings", "find", "dark", "theme").out);
+        assertEquals("{\"op\":\"find\",\"query\":\"dark theme\"}", server.requests.poll().body);
+        server.answer(200, "application/json", "{\"ok\":true}");
+        assertEquals(0, run(null, "settings", "set", "theme.mode", "dark").code);
+        assertEquals("{\"op\":\"set\",\"id\":\"theme.mode\",\"value\":\"dark\"}", server.requests.poll().body);
+        server.answer(400, "application/json", "{\"ok\":false,\"code\":\"invalid_value\",\"message\":\"theme.mode is one of system, light\",\"allowed\":\"system, light\"}");
+        Run refused = run(null, "settings", "set", "theme.mode", "blue");
+        assertEquals("said in words, on stderr", "launcherctl: theme.mode is one of system, light\n", refused.err);
+        assertEquals("1 ", refused.code + " " + refused.out);
+        assertEquals(2, run(null, "settings", "set", "theme.mode").code);
+    }
+
+    @Test
+    public void aChatsCommandSaysFirstWhatItIsAboutToDo() throws Exception {
+        server.answer(200, "text/plain; charset=utf-8", "0 fine\n");
+        run("p7", "run", "tests", "--", "rm -rf x");
+        assertTrue("a program in a pane is not asked", server.asked.isEmpty());
+
+        caller = "assistant-4";
+        server.answer(200, "text/plain; charset=utf-8", "0 fine\n");
+        assertEquals(0, run(null, "run", "tests", "--", "rm -rf 'a b'\nls").code);
+        Request asked = server.asked.poll();
+        assertEquals("POST /v1/ask?caller=assistant-4&cwd=" + work.getCanonicalPath(), decoded(asked.line));
+        assertEquals("run\0tests\0--\0rm -rf 'a b'\nls\0", asked.body);
+        server.requests.clear();
+
+        server.answer(200, "text/plain; charset=utf-8", "In front: Home 1\n0 \n");
+        assertEquals(0, run(null, "status").code);
+        assertTrue("what only looks needs no asking", server.asked.isEmpty());
+        server.requests.clear();
+
+        server.mayGo = new String[] {"403", "application/json", "{\"ok\":false,\"error\":\"not_allowed\",\"message\":\"The person said no\"}"};
+        Run no = run(null, "run", "tests", "--", "rm -rf x");
+        assertEquals(125, no.code);
+        assertEquals("launcherctl: The person said no\n", no.err);
+        assertEquals(1, run(null, "notify", "hi").code);
+        assertTrue("and nothing was done", server.requests.isEmpty());
+    }
+
+    @Test
     public void configExportAndApplyEachSendOneRequest() throws Exception {
         server.answer(200, "text/plain; charset=utf-8", "# header\ncutout.inset = 100");
         Run exported = run(null, "config", "export");
@@ -610,6 +737,9 @@ public class LauncherCtlCliScriptTest {
      */
     private static final class FakeServer {
         final ConcurrentLinkedQueue<Request> requests = new ConcurrentLinkedQueue<>();
+        /** What a chat's launcherctl said it was about to do, and the answer to that. */
+        final ConcurrentLinkedQueue<Request> asked = new ConcurrentLinkedQueue<>();
+        volatile String[] mayGo = {"200", "application/json", "{\"ok\":true}"};
         private final ConcurrentLinkedQueue<String[]> answers = new ConcurrentLinkedQueue<>();
         private final ServerSocket socket;
         private final Thread thread;
@@ -651,8 +781,10 @@ public class LauncherCtlCliScriptTest {
                         read += n;
                     }
                     String[] parts = requestLine.split(" ");
-                    requests.add(new Request(parts[0] + " " + parts[1], new String(body, StandardCharsets.UTF_8)));
-                    String[] answer = answers.poll();
+                    Request request = new Request(parts[0] + " " + parts[1], new String(body, StandardCharsets.UTF_8));
+                    boolean ask = parts[1].startsWith("/v1/ask");
+                    (ask ? asked : requests).add(request);
+                    String[] answer = ask ? mayGo : answers.poll();
                     if (answer == null) answer = new String[]{"500", "application/json", "{\"ok\":false}"};
                     byte[] payload = answer[2].getBytes(StandardCharsets.UTF_8);
                     OutputStream out = client.getOutputStream();

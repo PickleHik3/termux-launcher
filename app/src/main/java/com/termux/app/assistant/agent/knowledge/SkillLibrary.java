@@ -29,13 +29,27 @@ final class SkillLibrary {
     private static final int MOST_ENTRIES = 2000;
     private static final Pattern NAME = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
 
+    /**
+     * A file's time moves in steps, some milliseconds on Linux and a whole second as Android before 14 tells it: a second
+     * change within one leaves it as the first did.
+     */
+    private static final long TIME_STEP_MS = 1_100;
+
     /** What a root held, and the times of all it was found by. */
     private static final class Scan {
         final Map<String, Long> seen = new LinkedHashMap<>();
+        /** Something had only just changed when it was looked at, so its time cannot tell of a change right after. */
+        boolean unsettled;
         final List<Skill> skills = new ArrayList<>();
         final List<String> diagnostics = new ArrayList<>();
 
+        void saw(File file) {
+            seen.put(file.getPath(), stamp(file));
+            unsettled |= Math.abs(System.currentTimeMillis() - file.lastModified()) < TIME_STEP_MS;
+        }
+
         boolean current() {
+            if (unsettled) return false;
             for (Map.Entry<String, Long> each : seen.entrySet()) {
                 if (stamp(new File(each.getKey())) != each.getValue()) return false;
             }
@@ -80,7 +94,7 @@ final class SkillLibrary {
     }
 
     private void scan(File dir, boolean ofProject, int deep, Scan scan, Set<String> visited, int[] left) {
-        scan.seen.put(dir.getPath(), stamp(dir));
+        scan.saw(dir);
         // A link may lead back to where it was come from.
         if (!dir.isDirectory() || !visited.add(TextFiles.canonical(dir))) return;
         File skill = new File(dir, "SKILL.md");
@@ -100,7 +114,7 @@ final class SkillLibrary {
 
     private void read(File file, boolean ofProject, Scan scan) {
         String path = file.getPath();
-        scan.seen.put(path, stamp(file));
+        scan.saw(file);
         if (file.length() > MOST_FILE_BYTES) {
             scan.diagnostics.add(path + ": not loaded, it is larger than " + MOST_FILE_BYTES / 1024 + " KB");
             return;

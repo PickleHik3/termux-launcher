@@ -491,22 +491,6 @@ public final class LauncherToolRegistry {
 
     public static final String TOOL_EXTRA_KEYS_EDIT = "extrakeys.edit";
     public static final String TOOL_MOUSE_TOGGLE = "mouse.toggle";
-    /** Root restarts, started from the palette; confirmed there, and never bound to a key by default. */
-    public static final String TOOL_DEVICE_RESTART = "device.restart";
-    public static final String TOOL_DEVICE_RESTART_RECOVERY = "device.restart_recovery";
-    public static final String TOOL_DEVICE_RESTART_BOOTLOADER = "device.restart_bootloader";
-
-    /**
-     * Tools only the command palette may start, because only its sheet asks first. Key bindings,
-     * extra keys and keyboard-layout keys call the dispatcher directly, so they refuse these.
-     */
-    private static final Set<String> PALETTE_ONLY_TOOLS = new HashSet<>(Arrays.asList(
-        TOOL_DEVICE_RESTART, TOOL_DEVICE_RESTART_RECOVERY, TOOL_DEVICE_RESTART_BOOTLOADER));
-
-    /** Whether {@code toolName} may be started from the palette alone, never from a key. */
-    public static boolean isPaletteOnly(@Nullable String toolName) {
-        return toolName != null && PALETTE_ONLY_TOOLS.contains(ToolAliases.canonical(toolName));
-    }
 
     public static final String TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD = "terminal.toggle_soft_keyboard";
     public static final String TOOL_KEYBOARD_CYCLE_LAYOUT = "keyboard.cycle_layout";
@@ -853,24 +837,6 @@ public final class LauncherToolRegistry {
             "Turn Trackpad on or off: one mouse pointer over every pane, moved by a finger. On the display, a touchpad takes the keyboard's place instead.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_KEYBOARD, R.string.tool_mouse_toggle, R.string.tool_desc_mouse_toggle, null);
-        addUi(map, TOOL_DEVICE_RESTART,
-            "Restart the phone, through root.",
-            schemaEmpty(),
-            ToolRisk.HIGH, true, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_device_restart, R.string.tool_desc_device_restart,
-            null, REQUIRES_ROOT);
-        addUi(map, TOOL_DEVICE_RESTART_RECOVERY,
-            "Restart the phone into recovery, through root.",
-            schemaEmpty(),
-            ToolRisk.HIGH, true, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_device_restart_recovery,
-            R.string.tool_desc_device_restart_recovery, null, REQUIRES_ROOT);
-        addUi(map, TOOL_DEVICE_RESTART_BOOTLOADER,
-            "Restart the phone into the bootloader, through root.",
-            schemaEmpty(),
-            ToolRisk.HIGH, true, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_device_restart_bootloader,
-            R.string.tool_desc_device_restart_bootloader, null, REQUIRES_ROOT);
 
         // Terminal view actions. These act on the focused shell or its view, so
         // they all require a current session.
@@ -1422,12 +1388,6 @@ public final class LauncherToolRegistry {
         R.string.tool_pane_send_7, R.string.tool_pane_send_8, R.string.tool_pane_send_9,
         R.string.tool_pane_send_10, R.string.tool_pane_send_11, R.string.tool_pane_send_12,
         R.string.tool_pane_send_13, R.string.tool_pane_send_14, R.string.tool_pane_send_15};
-
-    /** Actions that run a command as root. */
-    private static final AvailabilityPredicate REQUIRES_ROOT = context ->
-        com.termux.privileged.PrivilegedBackendManager.getInstance().isRootActive()
-            ? Availability.available()
-            : Availability.unavailable(R.string.palette_unavailable_no_root);
 
     /** Actions that operate on the current text selection. */
     private static final AvailabilityPredicate REQUIRES_SELECTION = context ->

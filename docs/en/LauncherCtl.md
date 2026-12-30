@@ -1,9 +1,9 @@
 # launcherctl
 <!-- asked: how do I control the launcher from a shell script | launcherctl command not found in my terminal | open apps from command line -->
 
-`launcherctl` drives the launcher from a shell: open apps, open and drive panes and windows, go to a
-Workspace, post notifications, use the clipboard, change settings, and reach a few phone functions
-(vibration, the torch, the battery, volume, the wallpaper). It is installed in `$PREFIX/bin` when the
+`launcherctl` drives the launcher from a shell: run commands in terminals of their own, open apps, open
+panes and windows, go to a Workspace, post notifications, use the clipboard, change settings, and reach a
+few phone functions (vibration, the torch, the battery, volume, the wallpaper). It is installed in `$PREFIX/bin` when the
 launcher starts, and works from any shell or script on the phone. Coding agents and the
 [Assistant](On_Device_AI.md#let-the-assistant-run-commands) use it to work in the launcher; you may never need more than
 `launcherctl launch`. For local AI models the companion command is `tai`; see
@@ -12,11 +12,13 @@ launcher starts, and works from any shell or script on the phone. Coding agents 
 ## How it works
 <!-- asked: how do I find my launcherctl endpoint and token | launcherctl gave me an error pane_not_found | check launcherctl help -->
 
-- `launcherctl --help` lists every command. `launcherctl <command> --help` (for example
+- `launcherctl --help` lists the commands to start with, and `launcherctl --help all` every one.
+  `launcherctl <command> --help` (for example
   `launcherctl pane --help`) says what one takes and what it answers. A command that needs more words,
   run without them, prints the same help and does nothing.
 - A command prints JSON, or lines of text where its help says so. It exits 0 when it worked, 1 when the
   launcher refused (the reason is in `code` and `message`), and 2 when the command line was wrong.
+- `run`, `start` and `wait` exit with the code of the command in the terminal instead: see [run](#run).
 - Text that starts with a dash goes after `--`.
 - It talks to the launcher's local server, using the address and token in `~/.launcherctl/endpoint`
   and `~/.launcherctl/token`. If they are missing, open the launcher once. The launcher has to be
@@ -27,7 +29,12 @@ launcher starts, and works from any shell or script on the phone. Coding agents 
 screenful of panes. A pane is one terminal or Linux app. A pane has an `id` and a short `number`, and
 the commands take either. A window's id is the number of its first pane.
 
-**What a script may touch.** `write`, `read`, `wait` and `close` work only on panes that were opened with
+**Terminals with a name.** `run`, `start`, `status`, `read`, `wait`, `send`, `stop` and `show` work with
+terminals you call by a name of your choice, such as `tests` or `web`. Each pane has names of its own, and so
+has each chat with the Assistant: none can reach the terminals of another. From a pane they open as a window
+beside its own, and you stay where you are. The Assistant's stay out of sight until you open them.
+
+**What a script may touch.** Of the panes, `write`, `read`, `wait` and `close` work only on panes that were opened with
 `launcherctl`: a script cannot type into your own terminals or read them. Looking, going to a pane and
 resizing one work on every pane. **Settings → Workspace → Windows & panes → Let programs and agents
 control panes** switches it all off.
@@ -35,6 +42,116 @@ control panes** switches it all off.
 **This pane.** Every terminal in the launcher has its pane's id in `$TERMUX_LAUNCHER_PANE`. `pane open` and
 `window open` start from it, and `agent`, `notify` and `progress` report for it unless `--pane ID` names
 another.
+
+## run
+<!-- asked: run a command and get its exit code | launcherctl exits with 124 | run tests in another terminal and wait for them | launcherctl run says busy -->
+
+```text
+launcherctl run NAME [--timeout TIME] [--cwd DIR] -- CMD [ARGS...]
+```
+
+Runs `CMD` in the terminal called `NAME` and waits for it. It prints what the command printed, says on
+stderr how it ended, and exits with the command's own code. The first `run` with a name opens the terminal, in
+the folder you are in or in `--cwd`. After that the terminal stays as the command left it, so `cd` and
+`export` hold for the next one. A command that ends its shell, as `exit` does, closes the terminal.
+
+One word after `--` is a line for the shell, with pipes and variables, so quote it. Several words are a program
+and its arguments, just as they stand.
+
+It waits for a minute, or for `--timeout`: `90`, `90s` or `5m`, and at most 10 minutes. Then the command goes
+on and `run` exits.
+
+| Exit code | What it means |
+| --- | --- |
+| The command's own | It has ended |
+| 124 | It still runs, or waits for an answer: go on with [`wait`](#wait), or answer with [`send`](#send) |
+| 125 | `launcherctl` could not run it, and says why. A terminal takes one command at a time, so a busy one refuses the next |
+
+```sh
+launcherctl run tests -- make test
+launcherctl run tests --timeout 5m -- 'cd app && make 2>&1 | tail -40'
+```
+
+## start
+<!-- asked: start a server and go on working | launcherctl start a long build in the background | keep a dev server running -->
+
+```text
+launcherctl start NAME [--cwd DIR] -- CMD [ARGS...]
+```
+
+The same as `run` without waiting, for a server, a watcher or a long build. It answers after a moment with
+what the command has printed so far. When the command has ended by then, `start` exits with its code.
+
+```sh
+launcherctl start web -- npm run dev
+launcherctl wait web --for 'ready in'
+```
+
+## status
+<!-- asked: which of my terminals still run | launcherctl status shows nothing | see what an agent started -->
+
+```text
+launcherctl status [--json]
+```
+
+Prints what you have in front of you, then one line for each terminal with a name: how it stands (`running
+12 min`, `waits for an answer`, `exit 2, 3 min ago`), its last command and, while that runs, the last line it
+printed.
+
+## read
+<!-- asked: read the output of a command again | see more lines of what a terminal printed -->
+
+```text
+launcherctl read NAME [--lines N]
+```
+
+Prints what the last command in the terminal printed: its last 60 lines, or `N`, at most 2000.
+
+## wait
+<!-- asked: wait until the server is ready | wait for a command to finish in a script | launcherctl wait for a text -->
+
+```text
+launcherctl wait NAME [--for TEXT] [--timeout TIME]
+```
+
+Waits until the command in the terminal has ended, and answers as `run` does. With `--for` it returns as soon
+as the command has printed `TEXT`, prints that line and exits 0, or 1 when the command ended without it.
+`--timeout` is as for `run`.
+
+## send
+<!-- asked: answer yes to a program from a script | send ctrl c to a terminal | type into a running program -->
+
+```text
+launcherctl send NAME TEXT
+launcherctl send NAME --key KEY
+```
+
+Types `TEXT` and Enter at the program that runs in the terminal, or presses one key: `ctrl+c`, `ctrl+d`,
+`enter`, `esc`, `up` or `down`. It prints what the program shows a moment later. When nothing runs there it types
+nothing.
+
+```sh
+launcherctl send tests y
+launcherctl send web --key ctrl+c
+```
+
+## stop
+<!-- asked: stop the server I started with launcherctl | close a terminal from a script -->
+
+```text
+launcherctl stop NAME
+```
+
+Ends what runs in the terminal and closes it.
+
+## show
+<!-- asked: open the terminal an agent works in | bring a workspace to the front from a script -->
+
+```text
+launcherctl show NAME
+```
+
+Brings the terminal in front, in a Workspace. `NAME` can also be the number or name of a Workspace.
 
 ## launch
 <!-- asked: how do I open whatsapp from the command line | launcherctl launch did not find my app | start an app -->
@@ -79,7 +196,7 @@ tabs: its id, its name in the palette, and `NAME=` for each value it takes. The 
 screen.
 
 A script may not run every action. Closing a pane, pasting, copying or sharing a terminal's text,
-dictation, restarting the phone and a few more are refused with `needs_user`: pick those in the
+dictation and a few more are refused with `needs_user`: pick those in the
 palette yourself. New panes and windows are refused too, since [`pane open`](#pane) and
 [`window open`](#window) do that and give the script a pane of its own.
 
@@ -415,6 +532,23 @@ Workspace `N`).
 ```sh
 launcherctl motion-log clear
 launcherctl motion-log dump > motion.txt
+```
+
+## settings
+<!-- asked: find a setting from the shell | which id does a setting have | change one setting from a script -->
+
+```text
+launcherctl settings find WORDS...
+launcherctl settings get ID
+launcherctl settings set ID VALUE
+```
+
+`find` prints the settings that match the words, one a line: the id, the name, the value it has and the values it
+takes. `get` and `set` are those of [config](#config), which also has all settings at once and as a file.
+
+```sh
+launcherctl settings find dark theme
+launcherctl settings set theme.mode dark
 ```
 
 ## config

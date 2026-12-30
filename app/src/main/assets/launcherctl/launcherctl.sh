@@ -5,11 +5,58 @@ set -eu
 
 overview() {
   cat <<'EOF'
-launcherctl - drive the launcher from a shell
+launcherctl - run commands in terminals of their own, and use the phone
 
 Usage:
   launcherctl COMMAND [ARGS...]
   launcherctl COMMAND --help      what it takes, and what it answers
+  launcherctl --help all          every command there is
+
+Terminals. NAME is one you choose, such as tests or web; the first run or start opens it, and it
+keeps its folder and variables. Nothing here takes the person away from what they look at:
+  run NAME -- CMD [ARGS...]       run CMD there and wait: its output, and its exit code
+  start NAME -- CMD [ARGS...]     the same without waiting, for a server or a long build
+  status                          your terminals, and what the person is looking at
+  read NAME                       what the last command there printed
+  wait NAME [--for TEXT]          until it ends, or prints TEXT
+  send NAME TEXT | --key ctrl+c   type at the program that runs there
+  stop NAME                       end it and close the terminal
+
+What the person sees. The first two take them there, so use them when they asked for it:
+  show NAME                       bring a terminal, or a Workspace, in front
+  launch APP                      open an app, by its name or package
+  notify [--title T] TEXT         a notification
+
+The phone and the launcher:
+  apps [QUERY]                    the installed apps
+  settings find|get|set           the launcher's settings
+  clipboard copy|paste            the clipboard
+  battery | volume | torch on|off
+
+Examples:
+  launcherctl run tests -- make test
+  launcherctl start web -- npm run dev
+  launcherctl wait web --for 'ready in'
+  launcherctl run tests -- 'cd app && ls | wc -l'
+
+run and wait exit with the command's own code, with 124 when it still runs or waits for an answer,
+and with 125 when launcherctl itself could not. The others exit 0 when it worked, 1 when the launcher
+refused and 2 when the command was wrong. Text that starts with a dash goes after --.
+For local AI models: tai --help
+EOF
+}
+
+overview_all() {
+  cat <<'EOF'
+launcherctl - every command; launcherctl --help has the ones to start with
+
+Usage:
+  launcherctl COMMAND [ARGS...]
+  launcherctl COMMAND --help      what it takes, and what it answers
+
+Terminals by name:
+  run NAME -- CMD | start NAME -- CMD | status | read NAME | wait NAME | send NAME TEXT
+  stop NAME | show NAME
 
 Apps:
   launch APP                      open an app, by its name or package
@@ -42,12 +89,12 @@ The phone:
 
 The launcher itself:
   action list | run ID            what the command palette does
-  config list | get ID | set ID VALUE | export | apply FILE      its settings
+  settings find WORDS | get ID | set ID VALUE       its settings
+  config list | get ID | set ID VALUE | export | apply FILE      the same, all at once or as a file
   look | layout                   the glass look; where things sit on a page
   x11 | dns | media | motion-log  the Linux display, DNS, media players, diagnostics
 
-Examples:
-  launcherctl launch whatsapp
+Examples of panes:
   id=$(launcherctl pane open --print-id --title tests)
   launcherctl pane write "$id" --enter 'make test'
   launcherctl pane wait "$id" --regex 'passed|failed' --timeout 120000
@@ -67,6 +114,135 @@ EOF
 # also what a mistake in that command prints.
 group_help() {
   case "$1" in
+    run) cat <<'EOF'
+launcherctl run - run a command in a terminal of yours, and wait for it
+
+Usage:
+  launcherctl run NAME [--timeout TIME] [--cwd DIR] -- CMD [ARGS...]
+
+CMD runs in the terminal called NAME, and run answers when it has ended: what it printed, and on
+stderr how it ended, as in: exit 2 after 14 s. It exits with CMD's own code.
+
+NAME is one you choose: up to 32 letters, digits, dots and dashes, with a letter among them. When
+you have no terminal of that name one opens, in this folder or in --cwd DIR. After that the
+terminal stays as CMD left it, folder and variables included, so cd and export hold for the next
+run. The line on stderr says so when it is in another folder than you are, or when the terminal had
+closed meanwhile and this is a new one.
+
+One word after -- is a line for the shell, with pipes, && and variables: quote it. Several words
+are a program and its arguments, just as they stand.
+
+It waits for a minute, or for --timeout TIME (90, 90s, 5m; 10m at most). What still runs then goes
+on: run exits 124, and launcherctl wait NAME waits for the rest. It also exits 124 when CMD waits
+for an answer: launcherctl send NAME TEXT gives it. 125 is launcherctl's own: nothing ran, with
+the reason on stderr. A terminal takes one command at a time; a second one needs another NAME.
+
+  launcherctl run tests -- make test
+  launcherctl run tests --timeout 5m -- 'cd app && ./gradlew test 2>&1 | tail -40'
+EOF
+      ;;
+    start) cat <<'EOF'
+launcherctl start - start a command in a terminal of yours, and go on
+
+Usage:
+  launcherctl start NAME [--cwd DIR] -- CMD [ARGS...]
+
+As launcherctl run, for what is there to go on: a server, a watcher, a long build. It answers
+after a moment, with what CMD has printed by then, and exits 0 when it runs. When CMD has ended by
+then, start says how and exits with its code.
+
+  launcherctl start web -- npm run dev
+  launcherctl wait web --for 'ready in'
+EOF
+      ;;
+    status) cat <<'EOF'
+launcherctl status - your terminals, and what the person looks at
+
+Usage:
+  launcherctl status [--json]
+
+The first line is what is in front of the person. Then one line for each terminal: its name, how
+it stands (running 12 min, waits for an answer, exit 2, 3 min ago), its last command and, while
+that runs, the last line it printed. --json adds the folder and the whole command.
+
+You see the terminals you opened, and those the person shared with you. Another agent has its own.
+EOF
+      ;;
+    read) cat <<'EOF'
+launcherctl read - what the last command in a terminal printed
+
+Usage:
+  launcherctl read NAME [--lines N]
+
+The last 60 lines of it, or N, up to 2000. It works while the command runs and after it.
+EOF
+      ;;
+    wait) cat <<'EOF'
+launcherctl wait - wait for what runs in a terminal
+
+Usage:
+  launcherctl wait NAME [--for TEXT] [--timeout TIME]
+
+Answers when the command there has ended, as launcherctl run does: its output, and its exit code
+as wait's own. With --for TEXT it answers as soon as the command has printed TEXT, with that line,
+and exits 0; 1 when it ended without. It waits for a minute, or for --timeout TIME (90, 90s, 5m;
+10m at most), then exits 124: wait again to go on.
+
+  launcherctl wait web --for 'Listening on'
+EOF
+      ;;
+    send) cat <<'EOF'
+launcherctl send - type at the program that runs in a terminal
+
+Usage:
+  launcherctl send NAME TEXT
+  launcherctl send NAME --key KEY
+
+TEXT is typed there, and Enter after it: an answer to a question, a line for a program that reads
+them. KEY is ctrl+c, ctrl+d, enter, esc, up or down. It answers with what the program shows a
+moment later. At a prompt nothing is typed: launcherctl run NAME -- CMD runs a command.
+
+  launcherctl send tests y
+  launcherctl send web --key ctrl+c
+EOF
+      ;;
+    stop) cat <<'EOF'
+launcherctl stop - end a terminal of yours
+
+Usage:
+  launcherctl stop NAME
+
+Ends what runs there and closes the terminal. Its output is gone with it. To end the command and
+keep the terminal: launcherctl send NAME --key ctrl+c
+EOF
+      ;;
+    show) cat <<'EOF'
+launcherctl show - bring something in front of the person
+
+Usage:
+  launcherctl show NAME
+
+NAME is one of your terminals, or a Workspace's number or name. It takes the person away from
+what they are doing, so only when they asked to see it.
+EOF
+      ;;
+    settings) cat <<'EOF'
+launcherctl settings - the launcher's settings
+
+Usage:
+  launcherctl settings find WORDS...
+  launcherctl settings get ID
+  launcherctl settings set ID VALUE
+
+find prints the settings those words are about, one a line: the id, its name, what it holds and
+what it allows. set works as its row in Settings does, at once while the launcher is open. A value
+outside the range is refused with the range, and nothing changes. All of them at once, or as a
+file: launcherctl config --help
+
+  launcherctl settings find dark theme
+  launcherctl settings set theme.mode dark
+EOF
+      ;;
     launch) cat <<'EOF'
 launcherctl launch - open an app
 
@@ -412,7 +588,7 @@ Usage:
 
 list prints one line per action, tab separated: its id, its name, and NAME= for each value it
 takes. run does what picking it does, so the launcher must be on the screen. Closing, pasting,
-copying, sharing, dictation and a restart answer needs_user: they are the person's.
+copying, sharing and dictation answer needs_user: they are the person's.
 
   launcherctl action run wall.widgets            # Home
   launcherctl action run app.open_app_drawer
@@ -498,8 +674,10 @@ mistake() {
     one=$(printf '%s\n' "$how" | grep -e "${line}[ |]" -e "$line\$" 2>/dev/null || true)
   fi
   printf '%s\n' "${one:-$how}" >&2
-  exit 2
+  exit "$MISTAKE"
 }
+# run, start and wait exit with a command's own code, which 2 may be.
+MISTAKE=2
 
 nl='
 '
@@ -671,6 +849,127 @@ linux_app() {
   [ -n "$2" ] || mistake "which app? launcherctl linux-apps lists their ids"
   text id "$2"
   post /v1/linux-apps/open
+}
+
+# ---- terminals by name ----
+
+# How long run and wait wait, and at most, in seconds: the launcher's own numbers.
+RUN_WAIT_S=@RUN_WAIT_S@
+RUN_WAIT_MOST_S=@RUN_WAIT_MOST_S@
+NAME=
+
+# a_name NAME: a mistake unless one stands where it belongs. Which names there are, the launcher says.
+a_name() {
+  case "${1:-}" in
+    -h|--help) group_help "$GROUP"; exit 0 ;;
+    ''|-*) mistake "a terminal's name comes first, such as tests" ;;
+  esac
+  NAME="$1"
+}
+# named VERB: asks for VERB with BODY. The answer is what a program printed and one line more, with
+# the exit code and how it stands: that line goes to stderr, without the code.
+named() {
+  # In a chat of the Assistant's the user may be asked something meanwhile, and that takes as long as it takes.
+  [ -z "${LAUNCHERCTL_CALLER:-}" ] || API_MAX_TIME=$((API_MAX_TIME + 3600))
+  text caller "${TERMUX_LAUNCHER_PANE:-${LAUNCHERCTL_CALLER:-}}"
+  text format text
+  answer=$(post "/v1/terminals/$(urlenc "$NAME")/$1") || {
+    refused "$answer"
+  }
+  last="${answer##*"$nl"}"
+  [ "$last" = "$answer" ] || printf '%s\n' "${answer%"$nl"*}"
+  code="${last%% *}"
+  case "$code" in ''|*[!0-9]*) echo "launcherctl: the launcher's answer makes no sense: $last" >&2; exit 125 ;; esac
+  [ -z "${last#* }" ] || printf '%s\n' "${last#* }" >&2
+  [ "$code" -ne 125 ] || refused ''
+  exit "$code"
+}
+# refused ANSWER: says why, in the words of an answer that is a refusal, and exits. Empty: it is said.
+# Of the commands that exit with a program's own code 125 is launcherctl's; of the others, 1.
+refused() {
+  why=$(printf '%s' "$1" | sed -n 's/^.*"message":"\(\([^"\\]\|\\.\)*\)".*$/\1/p' | sed 's/\\\(.\)/\1/g')
+  [ -z "$1" ] || printf 'launcherctl: %s\n' "${why:-$1}" >&2
+  case "$GROUP" in run|start|wait) exit 125 ;; *) exit 1 ;; esac
+}
+# timeout_of TIME: 90, 90s or 5m, as the request's timeout_ms; curl then has to outlast it.
+timeout_of() {
+  n="${1%[sm]}"
+  case "$n" in *[!0-9]*) n= ;; esac
+  # Without leading zeros, which a shell reads as octal.
+  while :; do case "$n" in 0?*) n="${n#0}" ;; *) break ;; esac; done
+  if [ -n "$n" ] && [ "${#n}" -le 5 ]; then
+    case "$1" in *m) n=$((n * 60)) ;; esac
+    [ "$n" -le "$RUN_WAIT_MOST_S" ] || n=
+  else n=; fi
+  [ -n "$n" ] || mistake "--timeout is in seconds, or as in 5m, and $((RUN_WAIT_MOST_S / 60))m at most"
+  field timeout_ms "${n}000"
+  API_MAX_TIME=$((n + 40))
+}
+# run and start: the options stand between the name and --, and what follows -- is the command's.
+named_run() {
+  a_name "$@"
+  shift
+  opt_timeout= opt_cwd= dashes=
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --) dashes=yes; shift; break ;;
+      -h|--help) group_help "$GROUP"; exit 0 ;;
+      --cwd|--timeout)
+        [ "$#" -gt 1 ] || mistake "$1 needs a value"
+        set_option "${1#--}" "$2"
+        shift 2
+        ;;
+      --cwd=*|--timeout=*) set_option "$(printf '%s' "${1%%=*}" | tr -d -)" "${1#*=}"; shift ;;
+      -*) mistake "unknown option $1 (the command goes after --)" ;;
+      *) mistake "-- goes before the command: launcherctl $GROUP $NAME -- $1" ;;
+    esac
+  done
+  [ -n "$dashes" ] && [ -n "$*" ] || mistake "which command? launcherctl $GROUP $NAME -- CMD"
+  API_MAX_TIME=40
+  if [ "$GROUP" = run ]; then timeout_of "${opt_timeout:-$RUN_WAIT_S}"
+  elif [ -n "$opt_timeout" ]; then mistake "start does not wait: launcherctl wait $NAME does"; fi
+  # Where this command runs, for a terminal that opens now.
+  case "$opt_cwd" in ''|/*) ;; *) opt_cwd="${PWD:-}/$opt_cwd" ;; esac
+  [ -z "$opt_cwd" ] || [ -d "$opt_cwd" ] || mistake "no such folder: $opt_cwd"
+  text cwd "${opt_cwd:-${PWD:-}}"
+  argv=
+  for word in "$@"; do argv="$argv${argv:+,}$(json "$word")"; done
+  field command "[$argv]"
+  named "$GROUP"
+}
+named_status() {
+  count "$#" 0 0 "it takes no words; launcherctl read NAME looks at one"
+  who="caller=$(urlenc "${TERMUX_LAUNCHER_PANE:-${LAUNCHERCTL_CALLER:-}}")"
+  if [ -n "$opt_json" ]; then api GET "/v1/terminals?$who"; return; fi
+  answer=$(api GET "/v1/terminals?$who&format=text") || { printf '%s\n' "$answer"; exit 1; }
+  printf '%s\n' "${answer%"$nl"*}"
+  last="${answer##*"$nl"}"
+  [ -z "${last#* }" ] || printf '%s\n' "${last#* }"
+}
+named_read() {
+  count "$#" 0 0 "one name is all it takes"
+  if [ -n "$opt_lines" ]; then whole --lines "$opt_lines"; text lines "$opt_lines"; fi
+  named read
+}
+named_wait() {
+  count "$#" 0 0 "one name is all it takes; the text to wait for goes after --for"
+  text for "$opt_for"
+  timeout_of "${opt_timeout:-$RUN_WAIT_S}"
+  named wait
+}
+named_send() {
+  if [ -n "$opt_key" ]; then
+    count "$#" 0 0 "a text or --key, not both"
+    text key "$opt_key"
+  else
+    count "$#" 1 999 "send what? a text, or --key ctrl+c"
+    field text "$(json "$*")"
+  fi
+  named send
+}
+named_only() {
+  count "$#" 0 0 "one name is all it takes"
+  named "$GROUP"
 }
 
 # ---- Workspaces, windows and panes ----
@@ -1055,6 +1354,21 @@ config() {
   esac
   post /v1/config
 }
+settings() {
+  case "$SUB" in
+    find)
+      count "$#" 1 999 "find what?"
+      text op find
+      text query "$*"
+      answer=$(post /v1/config) || refused "$answer"
+      ;;
+    get|set)
+      answer=$(config "$@") || { [ $? -eq 1 ] || exit 2; refused "$answer"; }
+      ;;
+    *) mistake "find, get or set" ;;
+  esac
+  printf '%s\n' "$answer"
+}
 look() {
   text op "$SUB"
   case "$SUB" in
@@ -1151,23 +1465,42 @@ dns() {
   esac
 }
 
+# ---- what a chat of the Assistant's asks for ----
+
+# may_go WORDS...: says what this is about to do, for a chat. What its command line did not show, a
+# script's or a variable's words, the launcher asks the person about there, and this waits for them.
+# What only looks needs no asking.
+may_go() {
+  [ -n "${LAUNCHERCTL_CALLER:-}" ] || return 0
+  case "$1" in status|read|wait|stop|apps|linux-apps|battery) return 0 ;; esac
+  API_MAX_TIME=3600
+  said=$(printf '%s\000' "$@" \
+    | api POST "/v1/ask?caller=$(urlenc "${TERMUX_LAUNCHER_PANE:-$LAUNCHERCTL_CALLER}")&cwd=$(urlenc "${PWD:-}")" -) \
+    || refused "$said"
+  API_MAX_TIME=15
+}
+
 # ---- which command ----
 
 GROUP="${1:-help}"
 [ "$#" -eq 0 ] || shift
 case "$GROUP" in
   -h|--help|help)
-    if [ "$#" -eq 0 ]; then overview; exit 0; fi
-    group_help "$1" || { echo "launcherctl: no such command: $1; launcherctl --help lists them" >&2; exit 2; }
+    case "$*" in
+      '') overview; exit 0 ;;
+      all) overview_all; exit 0 ;;
+    esac
+    group_help "$1" || { echo "launcherctl: no such command: $1; launcherctl --help all lists them" >&2; exit 2; }
     exit 0
     ;;
 esac
 case "${1:-}" in
   -h|--help) if group_help "$GROUP"; then exit 0; fi ;;
 esac
+may_go "$GROUP" "$@"
 # Those with commands of their own: the first word is one, and without it they explain themselves.
 case "$GROUP" in
-  workspace|window|pane|agent|clipboard|keyboard|wallpaper|root|action|config|look|layout|motion-log|x11|media)
+  workspace|window|pane|agent|clipboard|keyboard|wallpaper|root|action|config|settings|look|layout|motion-log|x11|media)
     if [ "$#" -eq 0 ]; then group_help "$GROUP" >&2; exit 2; fi
     SUB="$1"
     shift
@@ -1175,8 +1508,22 @@ case "$GROUP" in
   launch|progress|torch|linux-app)
     if [ "$#" -eq 0 ]; then group_help "$GROUP" >&2; exit 2; fi
     ;;
+  run|start|wait) MISTAKE=125 ;;
 esac
 case "$GROUP $SUB" in
+  'run '|'start ') named_run "$@" ;;
+  'status ') args 'json' named_status "$@" ;;
+  'read '|'wait '|'send '|'stop '|'show ')
+    # The name comes first, so what follows it is options and then the text, dashes and all.
+    a_name "$@"
+    shift
+    case "$GROUP" in
+      read) args 'lines=' named_read "$@" ;;
+      wait) args 'for= timeout=' named_wait "$@" ;;
+      send) args '~ key=' named_send "$@" ;;
+      *) args '' named_only "$@" ;;
+    esac
+    ;;
   'launch ') args '~' launch "$@" ;;
   'apps ') args 'json' apps "$@" ;;
   'linux-apps ') args 'json' linux_apps "$@" ;;
@@ -1224,6 +1571,7 @@ case "$GROUP $SUB" in
   'root '*) args '' root "$@" ;;
   'action '*) args 'json' action "$@" ;;
   'config '*) args 'json' config "$@" ;;
+  'settings '*) args '' settings "$@" ;;
   'look '*) args 'element= page= kind=' look "$@" ;;
   'layout '*) args '' layout "$@" ;;
   'motion-log '*) args '' motion_log "$@" ;;
@@ -1231,7 +1579,7 @@ case "$GROUP $SUB" in
   'dns ') args '' dns "$@" ;;
   'media '*) media "$@" ;;
   *)
-    echo "launcherctl: no such command: $GROUP; launcherctl --help lists them. For local AI models use tai." >&2
+    echo "launcherctl: no such command: $GROUP; launcherctl --help all lists them. For local AI models use tai." >&2
     exit 2
     ;;
 esac
