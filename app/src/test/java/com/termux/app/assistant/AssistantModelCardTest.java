@@ -68,6 +68,12 @@ public class AssistantModelCardTest {
         // Opened with the list known from before.
         open(menu, activity, page, online(all));
         assertTrue("the one in use is shown", shows(settled(menu), IN_USE + 1));
+
+        // It could not be fetched the last time: an empty one is as good as none.
+        open(menu, activity, page, online(Collections.emptyList()));
+        settled(menu);
+        menu.onOnline(online(all));
+        assertTrue("the one in use is shown", shows(settled(menu), IN_USE + 1));
     }
 
     private static void open(AssistantModelMenu menu, Activity activity, View page, AssistantModelMenu.Online online) {

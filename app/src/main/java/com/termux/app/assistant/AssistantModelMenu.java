@@ -242,7 +242,8 @@ final class AssistantModelMenu {
 
     void onOnline(@NonNull Online online) {
         // One that was there already stays where it is.
-        boolean first = this.online != null && this.online.all == null && list != null && !list.canScrollVertically(-1);
+        boolean known = this.online != null && this.online.all != null && !this.online.all.isEmpty();
+        boolean first = !known && list != null && !list.canScrollVertically(-1);
         this.online = online;
         remake();
         if (first) showChosen();
