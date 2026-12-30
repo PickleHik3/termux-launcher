@@ -105,7 +105,7 @@ follow the phone's language, ids do not. An action works on what the user has in
 your own panes use `pane` and `window`, which take an id.
 
 403 `needs_user`: not open to scripts. For a new pane or window use `pane open` or `window open`; for
-the rest (closing, pasting, copying or sharing the user's text, dictation, a restart) ask the user to
+the rest (closing, pasting, copying or sharing the user's text, dictation) ask the user to
 pick it in the palette, and do not look for another way. 404 `no_action`: no such id. 409 `activity_not_running`: the launcher is not on screen.
 
 ## Workspaces
