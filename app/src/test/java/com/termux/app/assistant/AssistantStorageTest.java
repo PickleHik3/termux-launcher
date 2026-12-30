@@ -132,6 +132,26 @@ public class AssistantStorageTest {
     }
 
     @Test
+    public void theSandboxIsCountedAndDeletedButNotFromUnderAChat() throws Exception {
+        assertEquals(0, storage.read().sandboxBytes);
+        file(home, ".assistant/sandbox/root/usr/bin/bash", 700);
+        File shut = file(home, ".assistant/sandbox/root/var/empty/x", 40).getParentFile();
+        assertTrue(shut.setWritable(false));
+        made(chat, "a", 10);
+        assertEquals(740, storage.read().sandboxBytes);
+        assertEquals(750, storage.read().bytes());
+        assertTrue(store.setInSandbox(chat, true));
+        AssistantStorage atWork = new AssistantStorage(store, home, pictures, id -> id == chat);
+        assertTrue(atWork.read().sandboxWorks);
+        atWork.deleteSandbox();
+        assertEquals(740, storage.read().sandboxBytes);
+        assertFalse(storage.read().sandboxWorks);
+        storage.deleteSandbox();
+        assertFalse(new File(home, ".assistant/sandbox").exists());
+        assertEquals("the chat's own files stay", 10, storage.read().bytes());
+    }
+
+    @Test
     public void aChatIsDeletedWithItsFilesOnlyWhenAsked() throws Exception {
         File stays = made(chat, "a.txt", 1);
         engine.deleteChat(chat, false);

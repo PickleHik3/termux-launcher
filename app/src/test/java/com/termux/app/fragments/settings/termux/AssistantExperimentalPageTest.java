@@ -72,6 +72,15 @@ public class AssistantExperimentalPageTest {
         assertEquals("1", String.valueOf(closed.getValue()));
     }
 
+    @Test
+    public void theSandboxStartsOffAndIsOfferedOnceItIsOn() {
+        SwitchPreferenceCompat sandbox = java.util.Objects.requireNonNull(open().findPreference("assistant_sandbox"));
+        assertFalse(sandbox.isChecked());
+        assertTrue(sandbox.callChangeListener(true));
+        assertTrue(new com.termux.app.assistant.AssistantSandbox(context).isOn());
+        assertTrue(open().<SwitchPreferenceCompat>findPreference("assistant_sandbox").isChecked());
+    }
+
     /** Someone who switched the tools of that process off gets it for this, and not those tools back. */
     @Test
     public void theHelpersOwnSwitchStaysAsItWas() {

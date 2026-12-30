@@ -111,6 +111,16 @@ final class Conversation {
             return false;
         }
 
+        /** Whether the chat's commands run in the sandbox. Off the main thread. */
+        default boolean inSandbox(long chatId) {
+            return false;
+        }
+
+        /** Puts the chat in the sandbox or takes it out; false when it cannot now. Off the main thread. */
+        default boolean setInSandbox(long chatId, boolean in) {
+            return false;
+        }
+
         /** What was steered into the chat's answers and reached their model, by answer. Off the main thread. */
         @NonNull default Map<Long, List<AssistantEngine.Steered>> steeredIn(long chatId) {
             return Collections.emptyMap();
@@ -247,6 +257,8 @@ final class Conversation {
         @NonNull List<AssistantEngine.Sent> queued = Collections.emptyList();
         /** The folder of the user's the chat works in; null for its own. */
         @Nullable String folder;
+        /** The chat's commands run in the sandbox. */
+        boolean sandbox;
         /** What was sent into an answer and is with its model, by answer. */
         @NonNull Map<Long, List<AssistantEngine.Steered>> steered = Collections.emptyMap();
         /** The message being written in this chat, or 0. */
@@ -377,6 +389,8 @@ final class Conversation {
     private List<AssistantEngine.Sent> queued = Collections.emptyList();
     /** The open chat's folder of the user's; for the chat to come, the one it is to have. */
     @Nullable private String folder;
+    /** The same for the sandbox. */
+    private boolean sandbox;
     private int cutIndex = -1;
     private String title = "";
     private List<String> pending = Collections.emptyList();
@@ -472,6 +486,7 @@ final class Conversation {
             now.ending = wroteId != 0L && now.staleStreaming() && messages.get(messages.size() - 1).id == wroteId;
         }
         now.folder = folder;
+        now.sandbox = sandbox;
         now.steered = steered;
         if (here) now.queued = queued;
         AssistantMessage waiting = firstWaiting(messages);
@@ -582,6 +597,7 @@ final class Conversation {
         steered = Collections.emptyMap();
         queued = Collections.emptyList();
         folder = null;
+        sandbox = false;
         cutIndex = -1;
         title = "";
         pending = Collections.emptyList();
@@ -615,6 +631,7 @@ final class Conversation {
             // The queue first: one that reaches the model between the two reads is then in its place, never in neither.
             List<AssistantEngine.Sent> waits = id > 0 ? runner.queued(id) : Collections.<AssistantEngine.Sent>emptyList();
             String works = id > 0 ? runner.folder(id) : null;
+            boolean boxed = id > 0 && runner.inSandbox(id);
             Map<Long, List<AssistantEngine.Steered>> asked = id > 0 ? runner.steeredIn(id)
                 : Collections.<Long, List<AssistantEngine.Steered>>emptyMap();
             List<AssistantMessage> loaded = id > 0 ? store.messages(id) : Collections.<AssistantMessage>emptyList();
@@ -640,7 +657,10 @@ final class Conversation {
                     messages = loaded;
                     steered = asked;
                     queued = waits;
-                    if (id > 0) folder = works;
+                    if (id > 0) {
+                        folder = works;
+                        sandbox = boxed;
+                    }
                     cutIndex = cutResult;
                     if (!writing) wroteId = 0L;
                     waitsChatId = named;
@@ -692,9 +712,11 @@ final class Conversation {
         }
         startedNew();
         final String works = folder;
+        final boolean boxed = sandbox;
         io.execute(() -> {
-            long id = store.createChat(clock.getAsLong());
-            // Before its first question: that one is answered there already.
+            long made = store.createChat(clock.getAsLong());
+            // Before its first question: that one is answered there already. Never outside the sandbox when it was to be in it.
+            final long id = made >= 0 && boxed && !runner.setInSandbox(made, true) ? -1L : made;
             boolean there = id >= 0 && works != null && runner.setFolder(id, works);
             main.execute(() -> {
                 if (id < 0) {
@@ -704,6 +726,7 @@ final class Conversation {
                 runner.chatBegun(id);
                 switchTo(id);
                 if (there) folder = works;
+                sandbox = boxed;
                 Observer o = observer;
                 if (!there && works != null && o != null) o.onFolderRefused();
                 dispatch(id, text, images);
@@ -721,6 +744,25 @@ final class Conversation {
         }
         io.execute(() -> {
             boolean set = runner.setFolder(id, path);
+            main.execute(() -> {
+                if (id != chatId) return;
+                Observer o = observer;
+                if (!set && o != null) o.onFolderRefused();
+                reload();
+            });
+        });
+    }
+
+    /** As {@link #setFolder}, for the sandbox. */
+    void setSandbox(boolean in) {
+        final long id = chatId;
+        if (id <= 0) {
+            sandbox = in;
+            changed(Change.THREAD);
+            return;
+        }
+        io.execute(() -> {
+            boolean set = runner.setInSandbox(id, in);
             main.execute(() -> {
                 if (id != chatId) return;
                 Observer o = observer;

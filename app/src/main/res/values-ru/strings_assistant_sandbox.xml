@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_sandbox_title">Песочница</string>
+    <string name="assistant_sandbox_line">Чаты могут работать в отдельной папке Linux.</string>
+    <string name="assistant_add_sandbox">Работать в песочнице</string>
+    <string name="assistant_add_sandbox_note">В отдельной папке Linux</string>
+    <string name="assistant_add_sandbox_missing">Ещё не настроена</string>
+    <string name="assistant_add_sandbox_coming">Настраивается</string>
+    <string name="assistant_add_terminal_sandbox">Не в песочнице</string>
+    <string name="assistant_sandbox_about">Команды этого чата выполняются в собственной папке Linux. Они видят папку этого чата и папку его проекта и больше ничего в вашей домашней папке. Всё, что они установят, остаётся там для всех чатов, работающих в песочнице.\n\nОна отдельная, но не защищённая: не рассчитывайте, что она остановит вредоносную программу.</string>
+    <string name="assistant_sandbox_set_up">Настроить</string>
+    <string name="assistant_sandbox_download">Загрузит Alpine Linux, около 8 МБ</string>
+    <string name="assistant_sandbox_off">Убрать этот чат из песочницы</string>
+    <string name="assistant_sandbox_works">В ней сейчас работает чат</string>
+    <string name="assistant_sandbox_delete_title">Удалить песочницу?</string>
+    <string name="assistant_sandbox_delete_body">Всё, что в ней установлено или сохранено, будет удалено (%1$s). Ваши проекты и файлы, созданные в чатах, останутся. Это нельзя отменить.</string>
+    <string name="assistant_storage_delete_data_body_sandbox">Чаты: %1$s\nКартинки: %2$s\nДлинный вывод: %3$s\nПесочница: %4$s\n\nЭто нельзя отменить.</string>
+</resources>

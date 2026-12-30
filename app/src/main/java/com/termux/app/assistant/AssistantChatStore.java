@@ -34,7 +34,7 @@ import java.util.Set;
 public final class AssistantChatStore implements Conversation.Store, ProjectTrust.Store {
     private static final String LOG_TAG = "AssistantChatStore";
     static final String DB_NAME = "assistant_chats.db";
-    static final int DB_VERSION = 9;
+    static final int DB_VERSION = 10;
     /** A row longer than this cannot be read: Android's cursor window holds 2 MB, and throws past it. */
     private static final int ROW_BYTES = 1_800_000;
     /** The most of what a chat's extensions kept that is read at once, the newest of it. */
@@ -93,7 +93,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             if (first) {
                 opened.execSQL("CREATE TABLE IF NOT EXISTS chats ("
                     + "id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL DEFAULT '', "
-                    + "created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL, folder TEXT)");
+                    + "created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL, folder TEXT, sandbox INTEGER)");
                 opened.execSQL("CREATE TABLE IF NOT EXISTS messages ("
                     + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                     + "chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, "
@@ -130,6 +130,9 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
                 }
                 if (opened.getVersion() < 9) {
                     addColumn(opened, "chats", "folder", "TEXT");
+                }
+                if (opened.getVersion() < 10) {
+                    addColumn(opened, "chats", "sandbox", "INTEGER");
                 }
                 opened.setVersion(DB_VERSION);
             }
@@ -546,6 +549,23 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return database.update("chats", values, "id = ?", new String[]{String.valueOf(chatId)}) > 0;
     }
 
+    /** Whether the chat's commands run in the separate Linux folder ({@link AssistantSandbox}). */
+    synchronized boolean inSandbox(long chatId) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return false;
+        try (Cursor c = database.rawQuery("SELECT sandbox FROM chats WHERE id = ?", new String[]{String.valueOf(chatId)})) {
+            return c.moveToFirst() && c.getInt(0) != 0;
+        }
+    }
+
+    synchronized boolean setInSandbox(long chatId, boolean in) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return false;
+        ContentValues values = new ContentValues();
+        values.put("sandbox", in ? 1 : null);
+        return database.update("chats", values, "id = ?", new String[]{String.valueOf(chatId)}) > 0;
+    }
+
     /** Sets the pictures a question was sent with, as JSON (null or empty clears them). */
     public synchronized boolean setImages(long messageId, @Nullable String imagesJson) {
         SQLiteDatabase database = getDb();
@@ -905,7 +925,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
     }
 
     /**
-     * A new chat with what chat {@code chatId} holds before message {@code beforeId}, its title, folder and
+     * A new chat with what chat {@code chatId} holds before message {@code beforeId}, its title, folder, sandbox and
      * agents' steps; {@code pictures}, told the new chat's id, gives the stored pictures of a message copies of that chat's. An answer that
      * waited or was being written is a stopped one there. Returns the new chat's id, or -1.
      */
@@ -919,6 +939,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             long copy = createChat(nowMs);
             if (copy < 0) return -1L;
             setFolder(copy, folder(chatId));
+            if (inSandbox(chatId)) setInSandbox(copy, true);
             List<ContentValues> messages = rows(database, "SELECT * FROM messages WHERE chat_id = ? AND id < ? ORDER BY id", chatId, beforeId);
             java.util.Map<Long, List<String>> steps = agentSteps(chatId);
             // It goes on with the prompt it had, and with what its extensions knew by then.

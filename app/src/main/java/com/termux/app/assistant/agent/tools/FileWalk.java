@@ -83,7 +83,8 @@ final class FileWalk {
 
     private void read(File folder) {
         File file = new File(folder, ".gitignore");
-        if (!file.isFile() || file.length() > IGNORE_MOST_BYTES) return;
+        // As git, which does not follow a link here.
+        if (!file.isFile() || java.nio.file.Files.isSymbolicLink(file.toPath()) || file.length() > IGNORE_MOST_BYTES) return;
         try (Lines lines = new Lines(file, 4096)) {
             for (String line; (line = lines.next()) != null; ) {
                 Rule rule = rule(folder.getPath(), line);

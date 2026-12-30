@@ -29,11 +29,11 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -185,7 +185,7 @@ public final class InstallRun {
         return thread;
     });
     @NonNull private final List<Listener> listeners = new ArrayList<>();
-    @NonNull private final ArrayDeque<InstallJob> queue = new ArrayDeque<>();
+    @NonNull private final ConcurrentLinkedDeque<InstallJob> queue = new ConcurrentLinkedDeque<>();
     /** Jobs that did not finish and were followed by another; {@link #recall} brings one back. */
     @NonNull private final List<Unfinished> unfinished = new ArrayList<>();
     /** What stood in line when Stop was pressed: Try again brings it back, anything else lets it go. */
@@ -197,7 +197,7 @@ public final class InstallRun {
     // Main thread state.
     /** Written on the main thread; read anywhere ({@link #busy}). */
     @NonNull private volatile State state = State.IDLE;
-    @Nullable private InstallJob job;
+    @Nullable private volatile InstallJob job;
     private long startedAtMs;
     @Nullable private Summary summary;
     private boolean notifyPending;
@@ -350,10 +350,10 @@ public final class InstallRun {
         return false;
     }
 
-    /** Whether a job of {@code kind} is running or waiting in line. */
-    @MainThread
+    /** Whether a job of {@code kind} is running or waiting in line. From any thread. */
     public boolean holdsKind(@NonNull InstallJob.Kind kind) {
-        if (state == State.RUNNING && job != null && job.kind == kind) return true;
+        InstallJob now = job;
+        if (state == State.RUNNING && now != null && now.kind == kind) return true;
         for (InstallJob queued : queue) if (queued.kind == kind) return true;
         return false;
     }

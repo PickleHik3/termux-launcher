@@ -159,6 +159,19 @@ final class ConversationFakes {
 
         @Nullable @Override public String folder(long chatId) { return folders.get(chatId); }
 
+        final java.util.Set<Long> inSandbox = new java.util.HashSet<>();
+        boolean sandboxRefused;
+
+        @Override public boolean inSandbox(long chatId) { return inSandbox.contains(chatId); }
+
+        @Override public boolean setInSandbox(long chatId, boolean in) {
+            calls.add("sandbox " + chatId + " " + in);
+            if (sandboxRefused) return false;
+            if (in) inSandbox.add(chatId);
+            else inSandbox.remove(chatId);
+            return true;
+        }
+
         @Override public boolean setFolder(long chatId, @Nullable String path) {
             if (refusesFolders) return false;
             calls.add("folder " + chatId + " " + path);

@@ -34,7 +34,9 @@ public final class InstallJob {
         /** The tools the first-launch flow's First time setup card asked for. */
         FIRST_SETUP(R.string.install_title_first_setup),
         /** What the Assistant's extensions run in, or a package of them; {@link #label} is its name. */
-        EXTENSION(R.string.install_title_desktop);
+        EXTENSION(R.string.install_title_desktop),
+        /** The Linux folder the Assistant's chats can work in. */
+        SANDBOX(R.string.assistant_sandbox_title);
 
         /** The screen's title; a desktop's takes its name as {@code %1$s}. */
         @StringRes public final int title;

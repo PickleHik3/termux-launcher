@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The separate Linux folder chats can work in: its switch, the Add card, its place on the Storage page. -->
+<resources>
+    <string name="assistant_sandbox_title">Sandbox</string>
+    <string name="assistant_sandbox_line">Chats can work in a separate Linux folder.</string>
+    <string name="assistant_add_sandbox">Work in a sandbox</string>
+    <string name="assistant_add_sandbox_note">In a separate Linux folder</string>
+    <string name="assistant_add_sandbox_missing">Not set up yet</string>
+    <string name="assistant_add_sandbox_coming">Being set up</string>
+    <string name="assistant_add_terminal_sandbox">Not in a sandbox</string>
+    <string name="assistant_sandbox_about">This chat’s commands run in a Linux folder of their own. They see this chat’s folder and its project folder, and nothing else in your home. What they install stays there, for every chat that works in the sandbox.\n\nIt is separate, not protected: don’t count on it to stop a harmful program.</string>
+    <string name="assistant_sandbox_set_up">Set it up</string>
+    <string name="assistant_sandbox_download">Downloads Alpine Linux, about 8 MB</string>
+    <string name="assistant_sandbox_off">Take this chat out of the sandbox</string>
+    <string name="assistant_sandbox_works">A chat is working in it</string>
+    <string name="assistant_sandbox_delete_title">Delete the sandbox?</string>
+    <string name="assistant_sandbox_delete_body">Everything installed or saved in it is deleted (%1$s). Your projects and the files made in chats stay. This can’t be undone.</string>
+    <string name="assistant_storage_delete_data_body_sandbox">Chats: %1$s\nPictures: %2$s\nLong output: %3$s\nSandbox: %4$s\n\nThis can’t be undone.</string>
+</resources>

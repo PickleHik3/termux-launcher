@@ -57,6 +57,10 @@ public final class GrepTool implements AgentTool {
         return name() + " " + args.optString("pattern") + (args.has("path") ? " " + args.optString("path") : "");
     }
 
+    @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return context.problemAt(args.optString("path"));
+    }
+
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         return Risk.READ;
     }
@@ -72,7 +76,7 @@ public final class GrepTool implements AgentTool {
             return ToolResult.error("Not a regular expression: " + e.getDescription() + ". Use literal for plain text.");
         }
         File root = context.resolve(args.optString("path", "."));
-        if (!root.exists()) return ToolResult.error("No such file or folder: " + root);
+        if (!root.exists()) return ToolResult.error("No such file or folder: " + context.nameOf(root));
         String glob = args.optString("glob", "");
         Search search = new Search(pattern, glob.isEmpty() ? null : Glob.of(glob, true), glob.contains("/"),
             Math.min(MATCHES_MOST, Math.max(1, Schema.integer(args, "limit", MATCHES))), context);
@@ -125,8 +129,9 @@ public final class GrepTool implements AgentTool {
             cutShort |= !whole;
         }
 
-        private void search(File file, String shown) {
+        private void search(File there, String shown) {
             visited++;
+            File file = context.linked(there);
             if (!file.isFile() || file.length() > FILE_MOST_BYTES) return;
             try {
                 if (Files.binary(file)) return;

@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
@@ -39,6 +40,10 @@ public final class FindTool implements AgentTool {
         return name() + " " + args.optString("pattern") + (args.has("path") ? " " + args.optString("path") : "");
     }
 
+    @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return context.problemAt(args.optString("path"));
+    }
+
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         return Risk.READ;
     }
@@ -54,7 +59,7 @@ public final class FindTool implements AgentTool {
         if (foldersOnly) asked = asked.substring(0, asked.length() - 1);
         if (asked.isEmpty()) return ToolResult.error("The pattern is empty.");
         File root = context.resolve(args.optString("path", "."));
-        if (!root.isDirectory()) return ToolResult.error("No such folder: " + root);
+        if (!root.isDirectory()) return ToolResult.error("No such folder: " + context.nameOf(root));
         Pattern pattern = Glob.of(asked, true);
         boolean onPath = asked.indexOf('/') >= 0;
         int limit = Math.min(FOUND_MOST, Math.max(1, Schema.integer(args, "limit", FOUND)));

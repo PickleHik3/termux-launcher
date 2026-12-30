@@ -43,7 +43,7 @@ final class Files {
                 out.getFD().sync();
             }
             if (executable) temp.setExecutable(true);
-            if (!temp.renameTo(file)) throw new IOException("Cannot write " + file);
+            if (!temp.renameTo(file)) throw new IOException("Cannot write " + file.getName());
         } finally {
             if (temp.exists()) temp.delete();
         }

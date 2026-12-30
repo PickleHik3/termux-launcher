@@ -23,6 +23,7 @@ import com.termux.app.assistant.agent.AgentSteer;
 import com.termux.app.assistant.agent.AgentTranscript;
 import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.app.assistant.agent.ToolContext;
+import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.extensions.AssistantExtensions;
 import com.termux.app.assistant.extensions.ExtensionAnswer;
 import com.termux.app.assistant.mood.MoodTag;
@@ -507,7 +508,7 @@ public final class AssistantEngine implements Conversation.Runner {
         }
         String name = nameOf(modelId);
         return AgentLoop.contextOf(transcript(chatId, store.messages(chatId), tells(true)), agent.system(chatId, name, moodLine(modelId), store.folder(chatId)),
-            agent.tools, agent.activated(chatId), agent.window(name), agent.compaction());
+            agent.tools(agent.inSandbox(chatId)), agent.activated(chatId), agent.window(name), agent.compaction());
     }
 
     /** Whether a summary of the notifications in the chat may be sent on. */
@@ -759,6 +760,12 @@ public final class AssistantEngine implements Conversation.Runner {
         if (shell != null) shell.endAllChats();
         AssistantExtensions extensions = this.extensions;
         if (extensions != null) extensions.allChatsDeleted();
+    }
+
+    /** Removes the sandbox with all that was installed and saved in it, unless a chat works in it. In line behind a deletion of chats. */
+    public void deleteSandbox() {
+        AssistantStorage storage = this.storage;
+        if (storage != null) controlExecutor.execute(() -> removeFiles(storage::deleteSandbox));
     }
 
     /** The id of the answer being written in the chat, or 0. */
@@ -1684,6 +1691,18 @@ public final class AssistantEngine implements Conversation.Runner {
         return store.folder(chatId);
     }
 
+    /** Whether the chat's commands run in the sandbox. Off the main thread. */
+    @Override
+    public boolean inSandbox(long chatId) {
+        return store.inSandbox(chatId);
+    }
+
+    /** Puts an idle chat in the sandbox or takes it out, from its next question on. False when it has an answer. Off the main thread. */
+    @Override
+    public boolean setInSandbox(long chatId, boolean in) {
+        return !isGenerating(chatId) && store.setInSandbox(chatId, in);
+    }
+
     /** The folders of the user's that chats work in, the one of the newest chat first. Off the main thread. */
     @NonNull
     public List<String> folders() {
@@ -2023,8 +2042,10 @@ public final class AssistantEngine implements Conversation.Runner {
         String name = nameOf(modelId);
         AgentTranscript transcript = transcript(g.chatId, stored, tells);
         g.untold = !tells;
+        boolean boxed = agent.inSandbox(g.chatId);
+        ToolRegistry tools = agent.tools(boxed);
         AssistantTerminal shell = terminal;
-        String shown = shell == null ? null : AssistantTerminalTools.shown(shell.shared(g.chatId), agent.window(name));
+        String shown = shell == null || boxed ? null : AssistantTerminalTools.shown(shell.shared(g.chatId), agent.window(name));
         if (shown != null) {
             // With this request only: the chat keeps no copy of the user's screen. Their terminal is in reach from the start.
             transcript.addUser(AssistantTerminalTools.SHARED + "\n\n" + shown);
@@ -2040,6 +2061,7 @@ public final class AssistantEngine implements Conversation.Runner {
             .keepingImagesIn(images == null ? null : new File(images, String.valueOf(g.chatId)));
         String project = store.folder(g.chatId);
         if (project != null) context = context.startingIn(new File(project));
+        if (boxed) context = agent.intoSandbox(context, project == null ? null : new File(project));
         context.asks = turn::asksWithin;
         made[0] = context;
         String system = agent.system(g.chatId, name, moodLine(modelId), project);
@@ -2074,15 +2096,15 @@ public final class AssistantEngine implements Conversation.Runner {
             String prompt = system;
             int window = agent.window(name);
             java.util.Set<String> activated = context.activated;
-            more = extensions.answer(g.chatId, g.messageId, new ExtensionAnswer.About(agent.tools, activated,
-                () -> nameOf(chosenModel.get()), window, () -> AgentLoop.contextOf(transcript, prompt, agent.tools, activated,
+            more = extensions.answer(g.chatId, g.messageId, new ExtensionAnswer.About(tools, activated,
+                () -> nameOf(chosenModel.get()), window, () -> AgentLoop.contextOf(transcript, prompt, tools, activated,
                     window, agent.compaction()), agent::takesImages), g.extensionsLoaded, () -> g.stopped);
         }
         AgentLoop.Outcome outcome;
         boolean aborted = true;
         try {
             if (more != null) system = more.start(lastUserText(withoutCards(stored, tells)), system);
-            outcome = new AgentLoop(watched, aside(g), agent.tools).run(
+            outcome = new AgentLoop(watched, aside(g), tools).run(
                 new AgentLoop.Request(chosenModel, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
                     agent.options()).steeredBy(() -> steered(g)).seeing(agent::takesImages),
                 transcript, context, turn, turn, more != null ? more : AgentHooks.NONE);

@@ -34,6 +34,8 @@ final class Ground {
     private static final int LINE_SHOWN = 120;
     /** {@code {a,~/b}} is two paths, and one of them lies outside. */
     private static final Pattern BRACES_OUT = Pattern.compile("\\{([^{}]*,)?(~|/|\\.\\.)");
+    /** What only the shell makes a name of. */
+    private static final Pattern SIGN = Pattern.compile("[*?\\[{$]");
 
     /** What is on the phone, for the guess to look at. Paths are whole, {@code ~/…}, or start at the chat's folder. */
     interface Look {
@@ -47,6 +49,11 @@ final class Ground {
 
         /** Whether it lies in the chat's own folder. */
         boolean own(@NonNull String path);
+
+        /** Whether the user's folder lies in this one, which is the chat's own else: so it can be in a sandbox. */
+        default boolean holdsProject(@NonNull String path) {
+            return false;
+        }
 
         /** What stands in it, or null when it is no text short enough to read through. */
         @Nullable String text(@NonNull String path);
@@ -256,7 +263,7 @@ final class Ground {
     /** The same for a program told to work in {@code folder}. */
     @NonNull
     Ground in(@NonNull String folder) {
-        return at(hole(folder) < 0 ? whole(folder) : null, sure, own(inside(folder)), closed);
+        return at(hole(folder) < 0 ? whole(folder) : null, sure, ownFolder(folder), closed);
     }
 
     /** The same with nobody reading the lines. */
@@ -502,14 +509,20 @@ final class Ground {
     @NonNull
     Risk fills(@NonNull String folder) {
         if (lasting(folder, true, null)) return hit(folder);
-        if (own(inside(folder))) return Risk.CHANGE;
+        if (ownFolder(folder)) return Risk.CHANGE;
+        if (look.holdsProject(whole(folder))) return Risk.OVERWRITE;
         boolean known = !away && hole(folder) < 0 && (folder.startsWith("/") || folder.startsWith("~") || at != null && sure);
         return known && !look.exists(whole(folder)) ? Risk.CHANGE : Risk.OVERWRITE;
     }
 
+    /** Whether all in {@code folder} is the chat's own. */
+    boolean ownFolder(@NonNull String folder) {
+        return own(inside(folder)) && !look.holdsProject(whole(folder));
+    }
+
     /** A path in {@code folder}. */
     @NonNull
-    static String inside(@NonNull String folder) {
+    private static String inside(@NonNull String folder) {
         return folder.equals(".") || folder.equals("./") ? "x" : folder + (folder.endsWith("/") ? "x" : "/x");
     }
 
@@ -542,7 +555,7 @@ final class Ground {
             }
 
             @Override public boolean exists(@NonNull String path) {
-                return context.resolve(path).exists();
+                return context.exists(context.resolve(path));
             }
 
             @Override public boolean folder(@NonNull String path) {
@@ -554,7 +567,14 @@ final class Ground {
             }
 
             @Override public boolean own(@NonNull String path) {
-                return !path.isEmpty() && context.inOwnDir(context.resolve(path));
+                Matcher sign = SIGN.matcher(path);
+                // What a sign stands for is in the folder before it.
+                String known = sign.find() && path.lastIndexOf('/', sign.start()) >= 0 ? path.substring(0, path.lastIndexOf('/', sign.start())) : path;
+                return !known.isEmpty() && context.inOwnDir(context.resolve(known));
+            }
+
+            @Override public boolean holdsProject(@NonNull String path) {
+                return context.holdsProject(context.resolve(path));
             }
 
             @Override public boolean reaches(@NonNull String path, boolean abroad) {

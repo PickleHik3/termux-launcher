@@ -12,6 +12,7 @@ import com.termux.app.assistant.agent.AgentCompaction;
 import com.termux.app.assistant.agent.AgentPrompt;
 import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.AgentWindow;
+import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.app.assistant.agent.knowledge.AgentMemory;
@@ -82,12 +83,14 @@ final class AssistantAgent {
     @NonNull private BooleanSupplier sees = () -> false;
     /** The deferred tools each chat has brought in; gone with the process, found again in a step. */
     private final Map<Long, Set<String>> activated = new ConcurrentHashMap<>();
-    /** What the prompt says besides the place: where the guide lies and how the launcher is driven. Null for nothing. */
-    @Nullable private Supplier<String> docs;
+    /** What the prompt says besides the place, told whether the chat is in the sandbox: where the guide lies and how the launcher is driven. Null for nothing. */
+    @Nullable private Function<Boolean, String> docs;
     /** Done before each answer, off the main thread: what the tools count on being there. */
     @Nullable private Runnable prepare;
     /** Skills, instructions, templates and memory; null for an agent with none of them. */
     @Nullable private AgentKnowledge knowledge;
+    @Nullable private AssistantSandbox sandbox;
+    @Nullable private ToolRegistry sandboxTools;
     /** Where each chat's memory is kept as its first answer had it. */
     @Nullable private AssistantChatStore chats;
 
@@ -119,6 +122,9 @@ final class AssistantAgent {
         AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats), new AgentMemory(home, chats::memoryOn));
         tools.add(new RememberTool(knowledge.memory()));
         tools.add(new PlanTool());
+        // What runs beside a chat's commands or on the phone would reach around the sandbox.
+        ToolRegistry inSandbox = tools.view(java.util.Collections.emptyList(), name -> true);
+        inSandbox.add(new ToolSearchTool(inSandbox));
         tools.add(new ToolSearchTool(tools));
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
         PhoneSettings phone = new PhoneSettings(app);
@@ -137,7 +143,8 @@ final class AssistantAgent {
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
             model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
             .asking(settings::compaction, settings::options).feeling(settings::moods).seeing(sees).knowing(knowledge, chats)
-            .with(() -> docs(guide), () -> {
+            .sandboxed(new AssistantSandbox(app), inSandbox)
+            .with(boxed -> docs(guide, boxed), () -> {
                 try {
                     AssistantGuideFiles.write(GuideIndex.load(app), guide, build);
                 } catch (java.io.IOException | org.json.JSONException e) {
@@ -171,23 +178,49 @@ final class AssistantAgent {
 
     /** What the prompt says of the launcher itself; as pi tells where its own documentation lies. */
     @NonNull
-    static String docs(@NonNull File guide) {
+    static String docs(@NonNull File guide, boolean sandbox) {
         return "<launcher>\n"
             + "The launcher's user guide, one file a topic (read it when the user asks about the launcher itself or how to do "
             + "something in it, and before you drive it): " + guide.getPath() + "\n"
             + "- Its settings: the launcher tool. Search first, then set.\n"
-            + "- Apps, more terminals of your own by name (a server, a build beside other work), notifications, the clipboard "
-            + "and the rest: the launcherctl command in bash (launcherctl --help).\n"
+            + (sandbox ? "" : "- Apps, more terminals of your own by name (a server, a build beside other work), notifications, the clipboard "
+            + "and the rest: the launcherctl command in bash (launcherctl --help).\n")
             + "- When you tell the user how to do something, name keys, buttons and menus as the guide does.\n"
             + "</launcher>";
     }
 
     /** {@code docs}: what the prompt says of the guide. {@code prepare}: run before each answer. */
     @NonNull
-    AssistantAgent with(@Nullable Supplier<String> docs, @Nullable Runnable prepare) {
+    AssistantAgent with(@Nullable Function<Boolean, String> docs, @Nullable Runnable prepare) {
         this.docs = docs;
         this.prepare = prepare;
         return this;
+    }
+
+    /** {@code tools}: what a chat in the sandbox has. */
+    @NonNull
+    AssistantAgent sandboxed(@NonNull AssistantSandbox sandbox, @NonNull ToolRegistry tools) {
+        this.sandbox = sandbox;
+        this.sandboxTools = tools;
+        return this;
+    }
+
+    /** Whether the chat's commands run in the sandbox. Reads the disk. */
+    boolean inSandbox(long chatId) {
+        return sandbox != null && chats != null && chats.inSandbox(chatId);
+    }
+
+    /** The tools of a chat, in the sandbox or not. */
+    @NonNull
+    ToolRegistry tools(boolean inSandbox) {
+        return inSandbox && sandboxTools != null ? sandboxTools : tools;
+    }
+
+    /** {@code context}, of the chat, in the sandbox. */
+    @NonNull
+    ToolContext intoSandbox(@NonNull ToolContext context, @Nullable File project) {
+        AssistantSandbox sandbox = this.sandbox;
+        return sandbox == null ? context : context.within(sandbox.forChat(context.ownDir, context.outputDir, project));
     }
 
     /** {@code compaction}: how a long chat is summed up. {@code options}: what a request carries of the user's. */
@@ -320,9 +353,10 @@ final class AssistantAgent {
      */
     @NonNull
     String system(long chatId, @Nullable String model, @Nullable String more, @Nullable String project) {
-        Supplier<String> docs = this.docs;
+        Function<Boolean, String> docs = this.docs;
+        boolean boxed = inSandbox(chatId);
         List<String> parts = new ArrayList<>();
-        if (docs != null) parts.add(docs.get());
+        if (docs != null) parts.add(docs.apply(boxed));
         if (project != null) {
             parts.add("<project>\nThe folder this chat works in is the user's own project: what is in it is theirs. What you make "
                 + "for yourself and is no part of it goes in " + folder(chatId) + ".\n</project>");
@@ -338,7 +372,8 @@ final class AssistantAgent {
         }
         parts.add(more);
         parts.removeIf(part -> part == null || part.isEmpty());
-        return AgentPrompt.build(ownPrompt.get(), place.place(works, model),
+        AgentPrompt.Place where = place.place(works, model);
+        return AgentPrompt.build(ownPrompt.get(), boxed ? where.inSandbox() : where,
             parts.isEmpty() ? null : String.join("\n\n", parts));
     }
 
