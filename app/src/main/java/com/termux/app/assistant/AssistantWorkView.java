@@ -570,7 +570,7 @@ final class AssistantWorkView extends LinearLayout {
         private final LinearLayout words;
         private final TextView end;
         private final ProgressBar runs;
-        private boolean opens, open;
+        private boolean opens;
         @StringRes private int does;
 
         Line(@NonNull Context context) {
@@ -650,7 +650,6 @@ final class AssistantWorkView extends LinearLayout {
          * @param does what a tap does, for who hears the page
          */
         void taps(@NonNull Runnable tap, boolean more, boolean open, @StringRes int does) {
-            this.open = open;
             this.does = does;
             opens = more || open;
             setOnClickListener(v -> tap.run());
