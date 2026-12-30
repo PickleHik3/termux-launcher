@@ -395,10 +395,15 @@ trap leave EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
-LINT_LOG="$WT_DIR/cut-lint.log"
+LINT_LOG="$WT_DIR/cut-lint.log" LINT_REPORT="$PRE_WT/app/build/reports/lint-results-debug.txt"
 if ! marked lint && { [ "$SUITE" != green ] || [ ${#EXTRA[@]} -gt 0 ]; }; then
     [ -e "$PRE_WT/local.properties" ] || [ ! -f "$ROOT/local.properties" ] || cp "$ROOT/local.properties" "$PRE_WT/"
-    (cd "$PRE_WT" && exec "${GRADLE_CMD[@]}" -q :app:lintDebug) > "$LINT_LOG" 2>&1 &
+    # Lint reads no native library, and in a new worktree the two take longer to build than it runs.
+    lint=(:app:lintDebug)
+    [ ! -d "$PRE_WT/wayland-host" ] || lint+=(-x :app:buildWaylandHost)
+    [ ! -d "$PRE_WT/terminal-emulator/ghostty" ] || lint+=(-x :terminal-emulator:buildGhostty)
+    rm -f "$LINT_REPORT"
+    (cd "$PRE_WT" && exec "${GRADLE_CMD[@]}" -q "${lint[@]}") > "$LINT_LOG" 2>&1 &
     LINT_PID=$!
 fi
 
@@ -448,9 +453,14 @@ echo "notes = $PRE_WT/$NOTES (same content on every edition)"
 if [ -n "$LINT_PID" ]; then
     if wait "$LINT_PID"; then LINT_PID=""; mark lint; echo "lint: clean"; else
         LINT_PID=""
-        errors="$(grep -hE ': Error: ' "$PRE_WT/app/build/reports/lint-results-debug.txt" 2>/dev/null | sed "s#$PRE_WT/##" | sort -u | head -10 || true)"
-        say "lint failed ($LINT_LOG):
-${errors:-$(tail -15 "$LINT_LOG")}"
+        errors="$(grep -hE ': Error: ' "$LINT_REPORT" 2>/dev/null | sed "s#$PRE_WT/##" | sort -u | head -10 || true)"
+        if [ -n "$errors" ]; then say "lint found errors ($LINT_LOG):
+$errors"
+        else
+            why="$(sed -n '/^\* What went wrong:/,/^\* Try:/{//!p}' "$LINT_LOG" | sed -n 1,8p)"
+            say "lint did not get to its end, which says nothing about the code ($LINT_LOG):
+${why:-$(tail -5 "$LINT_LOG")}"
+        fi
         STUCK+=(lint)
     fi
 fi

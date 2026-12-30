@@ -60,7 +60,8 @@ cat > "$T/bin/gradle-slot" <<'S'
 #!/usr/bin/env bash
 echo "$*" >> "$GH/gradle"
 case "$*" in
-    *lintDebug*) [ ! -e "$GH/lint-red" ] || { mkdir -p app/build/reports; echo "$PWD/app/A.java:3: Error: no such thing [Bad]" > app/build/reports/lint-results-debug.txt; exit 1; } ;;
+    *lintDebug*) [ ! -e "$GH/lint-stuck" ] || { printf '* What went wrong:\nTimeout waiting to lock\n\n* Try:\n> --scan\n' >&2; exit 1; }
+        [ ! -e "$GH/lint-red" ] || { mkdir -p app/build/reports; echo "$PWD/app/A.java:3: Error: no such thing [Bad]" > app/build/reports/lint-results-debug.txt; exit 1; } ;;
     *assembleStaging*) mkdir -p app/build/outputs/apk/staging; echo "$TERMUX_APP_VERSION_NAME" > app/build/outputs/apk/staging/termux-app_apt-android-7-staging_arm64-v8a.apk ;;
 esac
 S
@@ -155,6 +156,7 @@ case_conflicts_are_told_together() {
 case_lint() {
     first_drop; touch "$GH/lint-red"; before=$(refs)
     o=$(cut --publish 1.1.0-pre.2); is "red: exit" $? 1; is "red: origin untouched" "$(refs)" "$before"
+    touch "$GH/lint-stuck"; o=$(cut 1.1.0-pre.2); is "Gradle fails: exit" $? 1; has "Gradle fails: says why" "$o" "Timeout waiting to lock"; hasnt "Gradle fails: not the last report" "$o" "no such thing"; rm "$GH/lint-stuck"
     echo green > "$GH/suite-now"; o=$(cut 1.1.0-pre.2); is "CI had it green already: exit" $? 0
 }
 case_build_fails_then_goes_on() {
