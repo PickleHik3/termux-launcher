@@ -73,10 +73,11 @@ launcherctl run tests --timeout 5m -- 'cd app && make 2>&1 | tail -40'
 ```
 
 ## start
-<!-- asked: start a server and go on working | launcherctl start a long build in the background | keep a dev server running -->
+<!-- asked: start a server and go on working | launcherctl start a long build in the background | keep a dev server running | start another agent from claude code | launcherctl --agent codex -->
 
 ```text
 launcherctl start NAME [--cwd DIR] -- CMD [ARGS...]
+launcherctl start NAME --agent AGENT [--model MODEL] [--cwd DIR] -- TEXT
 ```
 
 The same as `run` without waiting, for a server, a watcher or a long build. It answers after a moment with
@@ -85,6 +86,16 @@ what the command has printed so far. When the command has ended by then, `start`
 ```sh
 launcherctl start web -- npm run dev
 launcherctl wait web --for 'ready in'
+```
+
+With `--agent` a coding agent works on TEXT: `claude`, `codex`, `opencode` or `pi`, when you have it installed and
+[**Other agents**](On_Device_AI.md#let-the-assistant-give-work-to-other-agents) is on. TEXT is all it knows of the job. It
+works in a chat on the Assistant page, where you see its steps and answer its questions. `wait NAME` waits until it is
+done and prints its last words, `send NAME TEXT` tells it more, `stop NAME` stops it and `show NAME` opens its chat.
+
+```sh
+launcherctl start tests --agent codex -- "Run the tests in app/ and fix what fails"
+launcherctl wait tests --timeout 10m
 ```
 
 ## status

@@ -1,0 +1,54 @@
+---
+status: accepted
+date: 2026-12-30
+---
+
+# The Assistant gives work to the coding agents that are installed
+
+Users have Claude Code, Codex, OpenCode or pi in Termux, each with an account and strengths of its own. An agent in a
+pane, and the Assistant, could only start another as a terminal program and read its screen: whether it was done, or
+waited for a yes, was a guess. t3code shows the other way: each of these agents has a mode without a window, in which it
+says what it does as messages and asks its client before each step.
+
+The developer chose on 2026-12-30: a started agent runs in the chat, with "Open in terminal"; its questions go to the
+user; two at once on phones with up to 6 GB, four above; behind a switch on the Experimental page.
+
+## Decision
+
+1. **A started agent has a chat of its own.** It is written to the chat database as any other, so its answer, its steps,
+   Stop, the inbox, the notices and the Storage page are the ones that are there. The chat that started it has one line for
+   it, which leads there, and it does not stand in the Chats list. One that a program in a pane started does, as nothing
+   else leads to it.
+2. **One link for each agent** (`assistant/link`): Claude Code's `stream-json`, `codex app-server`, OpenCode's `acp`, and
+   pi's `rpc` with a small extension that asks. A link knows its agent's messages and nothing of chats. What they said is
+   recorded from the real programs (`scripts/agent-links/record.py`), and the tests play it back.
+3. **Its steps are judged as the Assistant's are.** The same rules say what is asked, and "Ask before" holds for it too;
+   what never runs from a chat never runs from an agent. The question names the agent and goes to the user. Whoever started
+   it cannot answer it. The agent's own settings may allow more: the link has it ask all the same.
+4. **Four tools**: `agent_start`, `agent_status`, `agent_send`, `agent_stop`. An agent that was started this way gets none
+   of them, nor does a chat in the sandbox, which they would reach around.
+5. **An answer that gave work away is done when that work is.** It waits, at no cost, until one of its agents ends or the
+   user says something, and is told by a note from the launcher. Stop stops them with it. Once the answer is over, news of an
+   agent waits for the next question.
+6. **The second agent in one Git project works in a worktree** on a branch of its own, `agent/NAME-CHAT`. The first works in
+   the project itself, as the user expects of one agent.
+7. **The program ends two minutes after its last word** and is started again with its own name for the conversation. "Open
+   in terminal" ends it too, and runs the agent's own `--resume` there: two programs of one conversation would each go on
+   without the other.
+8. **`launcherctl start NAME --agent AGENT -- TEXT`** gives the same to a program in a pane. The verbs that take a
+   terminal's name take an agent's. What a pane started has its name for as long as the launcher runs; its chat stays.
+
+## Accounts
+
+The launcher starts the program the user installed, as they would. It never reads, asks for or passes on a sign-in: the
+agent does that itself, in a terminal. Anthropic's page on this (read 2026-12-30) allows an unmodified Claude Code in which
+each user signs in through Anthropic's own way, and rules out offering that sign-in or sending requests with it. It also
+says that a product that runs Claude Code needs its commercial terms, which is the developer's to settle. OpenAI's pages do
+not say whether another app may drive Codex with a ChatGPT sign-in. Names stand in plain text, without logos.
+
+## Limits
+
+- Only programs in `~/.local/bin` and `$PREFIX/bin` are found.
+- An agent sees what the launcher's own programs see. A key that is exported only in a shell's start-up file is not there.
+- OpenCode ends its turn when a step is refused.
+- A new version of an agent may change its messages. The versions that were recorded stand in `AgentLinkTest` and the guide.

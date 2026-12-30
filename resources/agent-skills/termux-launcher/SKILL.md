@@ -1,6 +1,6 @@
 ---
 name: termux-launcher
-description: Use inside Termux Launcher (TERM_PROGRAM=termux-launcher) to run commands in terminals of their own, show the user something beside the shell (a pane, an image, a web page), notify them, open an app or a place of the launcher, change its settings when asked, or answer how the launcher works and how to set it up.
+description: Use inside Termux Launcher (TERM_PROGRAM=termux-launcher) to run commands in terminals of their own, give work to another coding agent, show the user something beside the shell (a pane, an image, a web page), notify them, open an app or a place of the launcher, change its settings when asked, or answer how the launcher works and how to set it up.
 ---
 
 # Termux Launcher
@@ -30,6 +30,7 @@ leave arguments off to see what a command wants: `launcherctl pane open` alone o
 | --- | --- | --- |
 | Run something long, or apart from your own shell, and get its output and exit code | `launcherctl run tests -- make test` | `launcherctl.md`, *Running commands* |
 | Start a server or a long build and go on | `launcherctl start web -- npm run dev`, then `launcherctl wait web --for 'ready'` | the same |
+| Give a part of the work to another coding agent | `launcherctl start tests --agent codex -- "Run the tests and fix what fails"` | `launcherctl.md`, *Another agent* |
 | See what your terminals do, and what the user looks at | `launcherctl status` | the same |
 | Show something in a pane beside you | `id=$(launcherctl pane open --print-id --no-focus)` | `launcherctl.md`, *Showing something in a pane* |
 | Show an image | `sh "<skill dir>/show.sh" out.png` | `terminal.md` |

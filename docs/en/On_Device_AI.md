@@ -494,6 +494,36 @@ The Assistant itself and its sign-ins stay outside, and so do its [extensions](#
 they run is not in the sandbox. The chat cannot use your terminals or [your apps](#let-the-assistant-use-your-apps)
 meanwhile. [Storage](#see-and-free-the-room-the-assistant-takes) shows how large the sandbox is, and deletes it.
 
+## Let the Assistant give work to other agents
+<!-- asked: use claude code from the assistant | let the assistant run codex | several ai agents at once on the phone | assistant start opencode or pi | an agent asks for permission where do I answer | continue the assistant's claude code session in a terminal -->
+
+If you have Claude Code, Codex, OpenCode or pi in Termux, the Assistant can hand them parts of a job, go on with its own
+work, and use what they come back with. This is new and may not work well yet, so turn it on first in **Settings › AI ›
+Experimental › Other agents**. The page then lists the agents it found. Sign in to each one in a terminal first: the
+launcher starts it as you would, with its own account and model, and never sees the sign-in.
+
+It needs an [online model](#online-model). Then just ask, such as "have Codex write the tests while you fix the bug".
+
+- **Each agent has a chat of its own.** In the chat you asked in, it is one line that says whether it works or waits for
+  you. Tap the line to watch its steps or to tell it something yourself; Back brings you back.
+- **It asks you, not the Assistant.** The question names the agent, and **Ask before** holds for it as for the Assistant.
+- **Stop** ends the agents of that answer with it. Each can also be stopped in its own chat, and goes on when you send it
+  a message.
+- **Two in one Git project:** the first works in the project, the second in a copy with a branch of its own. The
+  Assistant can bring that branch into your project; ask it to.
+- **At most two work at once** on a phone with up to 6 GB of memory, and four on others. More wait their turn.
+- **Open in terminal**: tap the agent's name on the Dock, in its chat, to go on with the same conversation in the
+  agent's own window.
+
+An agent in one of your terminals can do the same with
+[`launcherctl start NAME --agent`](LauncherCtl.md#start). Agents that were started this way cannot start others, and a
+chat in the [sandbox](#let-a-chat-work-in-a-sandbox) cannot start any.
+
+**If one fails at once**, open its chat to see what it said. Most often it is not signed in, or its key is set only in a
+file that your shell reads, such as `~/.bashrc`: the launcher does not run a shell for it, so sign in with the agent's own
+command instead. This was made with Claude Code 2.1.358, Codex 0.180.0, OpenCode 1.19.4 and pi 1.12.0; a later version may
+need a newer launcher.
+
 ## Let the Assistant use your apps
 <!-- asked: can the assistant control my phone | let ai tap and type in other apps | phone control | experimental ai settings | why can the assistant not open my bank app | assistant hides stop button settings -->
 

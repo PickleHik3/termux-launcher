@@ -52,6 +52,25 @@ launcherctl run tests --timeout 5m -- 'cd app && ./gradlew test 2>&1 | tail -40'
 With no pane of your own (`TERMUX_LAUNCHER_PANE` is empty: a tool service, a cron job), set `LAUNCHERCTL_CALLER` to a
 name of your own first, the same for every call, or you will not find your terminals again.
 
+## Another agent
+
+```sh
+launcherctl start NAME --agent claude|codex|opencode|pi [--model MODEL] [--cwd DIR] -- TEXT
+launcherctl wait NAME [--timeout TIME]             # its last words; exits 0, 1 when it failed or was stopped, 124 while it works
+launcherctl send NAME TEXT                         # after the step it is at, or to go on once it is done
+launcherctl stop NAME                              # it keeps its name, and send lets it go on
+```
+
+- **When:** the user asks for another agent, or a part of the work stands on its own and takes many steps. Do small
+  things yourself: it uses the user's account with that service.
+- **TEXT is all it knows.** Say what to do, where, what you found out already, and what it should tell you at the end.
+- **It asks the user, not you.** `status` and `wait` say when it waits for them; don't try to answer for them.
+- **While another agent works in the same Git project** it gets a worktree on a branch of its own, and `start` names both. Nothing it does is in
+  the project until you merge that branch.
+- **`refused`** says why: the user has not switched on *Settings › AI › Experimental › Other agents*, or that agent is not
+  installed. An agent that was started this way cannot start another.
+- `show NAME` opens its chat, so only when the user asked to see it.
+
 ## Showing something in a pane
 
 A **Workspace** is a numbered screen, a row of windows. A **window** is one screenful of panes. A **pane** is one
