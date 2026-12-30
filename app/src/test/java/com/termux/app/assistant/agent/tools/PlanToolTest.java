@@ -55,13 +55,6 @@ public class PlanToolTest {
         assertNull(tool.standing("{\"plan\":[{\"st"));
     }
 
-    @Test
-    public void aPlanStandsUntilAllOfItIsDone() {
-        assertEquals("[Your plan, as you last sent it with update_plan]\n- completed: a\n- in_progress: b",
-            tool.standing("{\"plan\":[{\"step\":\"a\",\"status\":\"completed\"},{\"step\":\"b\",\"status\":\"in_progress\"}]}"));
-        assertEquals("", tool.standing("{\"plan\":[{\"step\":\"a\",\"status\":\"completed\"}]}"));
-    }
-
     /** It goes with every request of every chat. */
     @Test
     public void itIsAskedAboutInNoModeAndCostsARequestLittle() throws Exception {

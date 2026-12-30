@@ -2,7 +2,6 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -608,51 +607,116 @@ public class AssistantChatViewTest {
 
     /** Seen with thirty steps: the list opened on its last ones, with the one at hand far above. */
     @Test
-    public void anOpenChecklistTallerThanTheRoomIsReadFromItsTop() {
+    public void anOpenChecklistIsSeenFromItsTopAndStaysThereWhileTheWorkGoesOn() {
         for (int steps : new int[] {3, 40}) {
-            AssistantChatView chat = attached();
+            Work work = new Work(steps);
+            work.shows("Now.", false);
+            assertTrue(work.chat.atBottom());
+            tap(work.chat, work.line);
+            work.lay();
+            int top = work.listTop();
+            assertTrue(steps + " steps, at " + top, top >= AssistantChatView.readTopPx(work.chat.thread()) && top < work.h / 2);
+            assertEquals("a short one is seen whole", steps == 3, work.chat.atBottom());
+            if (steps == 3) continue;
+            // A program prints, the model says something, takes the next step, and says its last.
+            work.job = work.job.lastBecame(AssistantJob.State.RUNNING, null, "one\ntwo");
+            work.shows("Now.", false);
+            assertEquals(top, work.listTop());
+            work.shows("Now.\n\nThen the tests.", false);
+            assertEquals(top, work.listTop());
+            work.job = work.job.with("test", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 22, false);
+            // Two renders can come before one is laid out.
+            work.submit("Now.\n\nThen the tests.", false);
+            work.shows("Now.\n\nThen the tests.\n\nAll of it", false);
+            assertEquals(top, work.listTop());
+            work.shows("Now.\n\nThen the tests.\n\nAll of it is done.", true);
+            assertTrue("with the list gone, its last words are what there is to read", work.chat.atBottom());
+        }
+    }
+
+    /** The user's place in the list, or over it, is theirs. */
+    @Test
+    public void whatIsReadBesideAnOpenChecklistStaysWhereItIs() {
+        for (int scroll : new int[] {300, -300}) {
+            Work work = new Work(40);
+            work.shows("Now.", false);
+            tap(work.chat, work.line);
+            work.lay();
+            drag(work.chat.thread(), scroll);
+            work.lay();
+            View first = work.chat.thread().getChildAt(0);
+            int before = scroll > 0 ? work.listTop() : topOf(work.chat, first);
+            work.shows("Now.\n\nThen the tests.", false);
+            work.job = work.job.with("test", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 22, false);
+            work.shows("Now.\n\nThen the tests.", false);
+            assertEquals(before, scroll > 0 ? work.listTop() : topOf(work.chat, first));
+        }
+    }
+
+    /** A question that waits stands under the steps: the list is no last row then, and opens the same. */
+    @Test
+    public void aLongChecklistOverAQueuedQuestionOpensAtItsTop() {
+        Work work = new Work(40);
+        work.context.queued = java.util.Collections.singletonList(new AssistantEngine.Sent("and this?", java.util.Collections.emptyList()));
+        work.shows("Now.", false);
+        work.chat.followEnd();
+        work.lay();
+        tap(work.chat, work.line);
+        work.lay();
+        assertTrue(work.listTop() >= AssistantChatView.readTopPx(work.chat.thread()) && work.listTop() < work.h / 2);
+    }
+
+    /** An answer at work with a checklist, in a chat longer than its page. */
+    private static final class Work {
+        final AssistantChatView chat = attached();
+        final AssistantRows.Context context = new AssistantRows.Context();
+        final String line;
+        final int w, h;
+        AssistantJob job;
+
+        Work(int steps) {
             float d = chat.getResources().getDisplayMetrics().density;
-            int w = Math.round(360 * d), h = Math.round(640 * d);
+            w = Math.round(360 * d);
+            h = Math.round(640 * d);
             chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
-            StringBuilder list = new StringBuilder("1/" + steps + " Part 1");
+            line = "1/" + steps + " Part 1";
+            StringBuilder list = new StringBuilder(line);
             for (int i = 1; i <= steps; i++) list.append(i == 1 ? "\n●\tPart " : "\n○\tPart ").append(i);
-            AssistantRows.Context context = new AssistantRows.Context();
-            context.generatingId = 2;
-            context.job = ran(AssistantJob.NONE, AssistantJob.Kind.PLAN, list.toString(), AssistantJob.State.DONE, "")
+            job = ran(AssistantJob.NONE, AssistantJob.Kind.PLAN, list.toString(), AssistantJob.State.DONE, "")
                 .with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 4, false);
+        }
+
+        /** As the page does with each word and step. */
+        void submit(String text, boolean done) {
+            context.generatingId = done ? 0 : 2;
+            context.job = done ? AssistantJob.NONE : job;
             List<AssistantMessage> messages = new ArrayList<>();
             for (int i = 0; i < 20; i++) messages.add(user(10 + i, "and " + i));
-            messages.add(answer(2, "Now.", AssistantMessage.STATE_STREAMING, null));
-            chat.adapter().submit(AssistantRows.build(messages, -1, context));
-            layout(chat, w, h);
-            chat.followEnd();
-            layout(chat, w, h);
-            assertTrue(chat.atBottom());
-            String line = "1/" + steps + " Part 1";
-            for (int turn = 0; turn < 2; turn++) {
-                View tapped = tap(chat, line);
-                assertNotNull(tapped);
-                chat.followEnd();
+            messages.add(done ? new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, text, AssistantMessage.STATE_COMPLETE, null, 2,
+                null, null, null, null, null, null, null, job.toJson()) : answer(2, text, AssistantMessage.STATE_STREAMING, null));
+            boolean follow = chat.followsEnd();
+            chat.submit(AssistantRows.build(messages, -1, context));
+            if (follow) chat.followSoon();
+        }
+
+        void shows(String text, boolean done) {
+            submit(text, done);
+            lay();
+        }
+
+        void lay() {
+            for (int i = 0; i < 2; i++) {
                 layout(chat, w, h);
-                int top = topOf(chat, tapped);
-                assertTrue(steps + " steps, at " + top, top >= 0 && top < h);
-                assertEquals(steps == 3, chat.atBottom());
-                // What is written meanwhile does not take the reader away from it.
-                context.job = context.job.lastBecame(AssistantJob.State.RUNNING, null, "one\ntwo");
-                chat.adapter().submit(AssistantRows.build(messages, -1, context));
-                if (chat.followsEnd()) chat.followEnd();
-                layout(chat, w, h);
-                if (steps > 3) assertEquals(top, topOf(chat, tapped));
-                if (steps > 3 && turn == 0) {
-                    for (int i = 0; i < 40 && !chat.atBottom(); i++) drag(chat.thread(), 200);
-                    layout(chat, w, h);
-                    assertTrue("Scrolled by the user, it stays there", chat.atBottom());
-                }
-                tapped.performClick();
-                chat.followEnd();
-                layout(chat, w, h);
-                assertTrue("closed", chat.atBottom());
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
             }
+        }
+
+        /** Where the checklist's own line is, its steps under it. */
+        int listTop() {
+            for (TextView view : seen(chat.thread())) {
+                if (view.getText().toString().startsWith("1/")) return topOf(chat, view);
+            }
+            throw new AssertionError("no checklist in view");
         }
     }
 

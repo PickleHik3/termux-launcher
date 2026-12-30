@@ -115,11 +115,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     }
 
     /**
-     * Keeps the row with {@code key} where it is while what a line of it opens comes or goes; {@code newest}: it is
-     * the last one, and a thread that follows its end goes on with that.
+     * Keeps the row with {@code key} where it is while what a line of it opens comes or goes; {@code whole}: a thread
+     * at its end brings as much of it into view as there is room for.
      */
     interface InPlace {
-        void keep(@NonNull String key, @NonNull Runnable change, boolean newest);
+        void keep(@NonNull String key, @NonNull Runnable change, boolean whole);
     }
 
     private static final float USER_MAX_FRACTION = 0.84f;
@@ -176,20 +176,34 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
+    @NonNull
+    String keyAt(int position) {
+        return rows.get(position).key;
+    }
+
     /** Where the row with {@code key} is, or -1. */
     int positionOf(@NonNull String key) {
         for (int i = 0; i < rows.size(); i++) if (rows.get(i).key.equals(key)) return i;
         return -1;
     }
 
+    /** The row the open checklist of an answer at work stands in, or null. It is another one once the next steps begin. */
+    @Nullable
+    String openPlan() {
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            AssistantRows.Row row = rows.get(i);
+            if (row.plan != null) return expandedJobs.contains("p" + row.messageId) ? row.key : null;
+        }
+        return null;
+    }
+
     /**
      * What the thread ends with that is read from its top, as a mark of its own: a summary of the
-     * notifications, or the open checklist of the answer at work. Null for anything else.
+     * notifications. Null for anything else.
      */
     @Nullable
     String readAtEnd() {
         AssistantRows.Row last = rows.isEmpty() ? null : rows.get(rows.size() - 1);
-        if (last != null && last.plan != null && expandedJobs.contains("p" + last.messageId)) return "plan " + last.messageId;
         return last == null || !isSummary(last) ? null : "summary " + last.messageId;
     }
 
@@ -1290,7 +1304,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private void toggle(@NonNull String key) {
             if (row == null) return;
             if (!expanded.remove(key)) expanded.add(key);
-            inPlace.keep(row.key, () -> bind(row, palette), row.plan != null);
+            inPlace.keep(row.key, () -> bind(row, palette), row.plan != null && expanded.contains(key));
         }
 
         /** The steps under each other, each with a mark on the thin line where a {@link FoldLine} opened them. */
