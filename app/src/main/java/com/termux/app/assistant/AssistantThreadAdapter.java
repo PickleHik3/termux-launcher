@@ -1423,10 +1423,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             // Under a folded answer's line the steps are not folded once more.
             boolean folds = r.folds || !r.jobLive && !r.inFold && job.steps.size() >= AssistantRows.FOLDS_FROM;
             boolean unfolded = r.folds ? r.unfolded : folds && expanded.contains(r.key);
-            // The newest are enough to follow it by; all of them are there once it is done.
+            // The newest are enough to follow it by, beside the agents that are not done; all of them are there once it is done.
             int count = job.steps.size() - (asking ? 1 : 0), newest = count;
             for (int i = count - 1, works = 0; r.jobLive && i >= 0 && works < LIVE_STEPS; i--) {
-                if (job.steps.get(i).kind == AssistantJob.Kind.PLAN) continue;
+                if (job.steps.get(i).kind == AssistantJob.Kind.PLAN || r.work.containsKey(i)) continue;
                 works++;
                 newest = i;
             }
@@ -1437,7 +1437,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             for (int i = 0; i < count; i++) {
                 AssistantJob.Step step = job.steps.get(i);
                 boolean plan = step.kind == AssistantJob.Kind.PLAN;
-                boolean stands = r.jobLive ? !plan && (i >= newest || step.loses())
+                boolean stands = r.jobLive ? !plan && (i >= newest || step.loses() || r.work.containsKey(i))
                     : r.folds ? !unfolded && step.loses() : !folds || unfolded || step.loses();
                 if (!stands || plan && r.planElsewhere) continue;
                 if (steps.getChildCount() == shown) steps.addView(new StepView(context), under(context));
