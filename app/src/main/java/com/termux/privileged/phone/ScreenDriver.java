@@ -2,6 +2,7 @@ package com.termux.privileged.phone;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
+import android.annotation.SuppressLint;
 import android.app.UiAutomation;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -270,6 +271,7 @@ public final class ScreenDriver {
     }
 
     /** Hidden from apps, but not from a program started by the shell. Null when Android took it back at once. */
+    @SuppressLint("SoonBlockedPrivateApi") // Lint takes this for the app's own process.
     @Nullable
     private UiAutomation connectNow() throws ReflectiveOperationException {
         HandlerThread thread = new HandlerThread("phone-screen");
