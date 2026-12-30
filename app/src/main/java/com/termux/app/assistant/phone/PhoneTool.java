@@ -20,8 +20,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
@@ -154,15 +156,26 @@ public final class PhoneTool implements AgentTool {
         /** For the question. */
         @NonNull
         String what() {
-            String all = sees.isEmpty() ? says : says.isEmpty() ? sees : says + " · " + sees;
-            return all.isEmpty() ? "?" : all.length() > WHAT_MOST ? all.substring(0, WHAT_MOST) + "…" : all;
+            String all = sees.isEmpty() || says.isEmpty() ? cut(says + sees, WHAT_MOST) : cut(says, WHAT_MOST / 2) + " · " + cut(sees, WHAT_MOST / 2);
+            return all.isEmpty() ? "?" : all;
+        }
+
+        private static String cut(String text, int most) {
+            return text.length() > most ? text.substring(0, most) + "…" : text;
         }
     }
 
-    /** Whether one of the two is the other with a word more, as "Send button" is for "Send". */
+    /** Whether what the model {@code sees} is what the app {@code says}, or part of it, and no more. */
     private static boolean isNamed(@NonNull String says, @NonNull String sees) {
-        List<String> a = Arrays.asList(says.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")), b = Arrays.asList(sees.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+"));
-        return !says.isEmpty() && (sees.isEmpty() || a.containsAll(b) || b.containsAll(a));
+        Set<String> seen = words(sees);
+        return says.equals(sees) || !seen.isEmpty() && words(says).containsAll(seen);
+    }
+
+    @NonNull
+    private static Set<String> words(@NonNull String text) {
+        Set<String> out = new HashSet<>(Arrays.asList(text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")));
+        out.remove("");
+        return out;
     }
 
     @Nullable
@@ -308,10 +321,9 @@ public final class PhoneTool implements AgentTool {
             case HOLD:
                 Spot spot = screen == null ? null : spot(args, screen);
                 String what = spot == null ? "?" : spot.what();
-                return asked(action.equals(TAP) ? words.tap(what) : words.hold(what), args, context, app, screen == null ? "" : phone.rules.written(screen));
+                return asked(action.equals(TAP) ? words.tap(what) : words.hold(what), args, context, app, screen == null ? "" : phone.rules.written(screen, null));
             case ENTER:
-                // A form sends all its fields.
-                return asked(words.enter(), args, context, app, screen == null ? "" : phone.rules.written(screen));
+                return asked(words.enter(), args, context, app, screen == null ? "" : phone.rules.written(screen, screen.focused()));
             case TYPE:
                 return words.type(args.optString("text"));
             case SCROLL:

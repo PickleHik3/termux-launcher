@@ -147,6 +147,13 @@ final class ScreenPage {
         return row;
     }
 
+    /** Width and height of the picture that is kept of a screen of that size: its longer side at most {@code side}. */
+    @NonNull
+    static int[] small(int wide, int high, int side) {
+        float by = Math.min(1f, side / (float) Math.max(wide, high));
+        return new int[] {Math.round(wide * by), Math.round(high * by)};
+    }
+
     private static String counted(String words) {
         return words.replaceAll("\\d+", "0");
     }

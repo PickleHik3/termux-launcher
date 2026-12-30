@@ -112,9 +112,12 @@ public class PhoneRulesTest {
     @Test
     public void whatIsSentIsAllThatIsWrittenButNoBrowsersAddress() throws Exception {
         assertEquals("hello there", rules.written(screen("a", node("EditText", "e", "https://example.org/a/long/address", "hint", "Search or type URL"),
-            node("EditText", "ef", "hello there", "hint", "Your message"))));
+            node("EditText", "ef", "hello there", "hint", "Your message")), null));
         assertEquals("See you at five\nanna@example.org\nDinner", rules.written(screen("a", node("EditText", "e", "anna@example.org", "hint", "To"),
-            node("EditText", "e", "Dinner", "hint", "Subject"), node("EditText", "ef", "See you at five", "hint", "Compose"), node("EditText", "ep", "hunter2"))));
+            node("EditText", "e", "Dinner", "hint", "Subject"), node("EditText", "ef", "See you at five", "hint", "Compose"), node("EditText", "ep", "hunter2")), null));
+        PhoneScreen both = screen("a", node("EditText", "ef", "Hi there", "hint", "Search or send a message"));
+        assertEquals("", rules.written(both, null));
+        assertEquals("Enter is pressed in it", "Hi there", rules.written(both, both.focused()));
         assertEquals("a nameless button beside an address sends nothing", Effect.NONE,
             press(CHAT, Effect.NONE, node("View", "c", ""), node("EditText", "e", "example.org", "id", "url_bar")));
     }

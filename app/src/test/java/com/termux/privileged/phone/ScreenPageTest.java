@@ -1,5 +1,6 @@
 package com.termux.privileged.phone;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -144,5 +145,13 @@ public class ScreenPageTest {
         assertTrue(was.same(page("Anna", "Seen 12:02", "Call")));
         assertFalse(was.same(page("Ben", "Seen 12:01", "Call")));
         assertFalse(was.same(page("Anna", "Seen 12:01", "Call", "Block")));
+    }
+
+    /** Two pictures are of one screen when they come out the same size: most screens do not divide evenly. */
+    @Test
+    public void aSmallPictureHasOneSizeForOneScreen() {
+        assertArrayEquals(new int[] {573, 1280}, ScreenPage.small(1080, 2412, 1280));
+        assertArrayEquals(new int[] {1280, 573}, ScreenPage.small(2412, 1080, 1280));
+        assertArrayEquals(new int[] {720, 1280}, ScreenPage.small(720, 1280, 1280));
     }
 }

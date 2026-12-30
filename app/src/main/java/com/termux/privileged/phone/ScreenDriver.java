@@ -522,9 +522,10 @@ public final class ScreenDriver {
         long until = SystemClock.uptimeMillis() + PIECE_MOST_MS;
         while (true) {
             Bitmap is = theApps(ua, own);
-            if (is != null && is.getWidth() * (long) was.getHeight() == is.getHeight() * (long) was.getWidth()) {
+            Bitmap small = is == null ? null : small(is);
+            // Else the screen was turned.
+            if (small != null && small.getWidth() == was.getWidth() && small.getHeight() == was.getHeight()) {
                 float by = was.getWidth() / (float) is.getWidth();
-                Bitmap small = by == 1f ? is : Bitmap.createScaledBitmap(is, was.getWidth(), was.getHeight(), true);
                 if (off(was, small, Math.round(x * by), Math.round(y * by)) <= PIECE_OFF_MOST) return true;
             }
             if (SystemClock.uptimeMillis() > until) return false;
@@ -796,13 +797,18 @@ public final class ScreenDriver {
         return plain;
     }
 
+    @NonNull
+    private static Bitmap small(@NonNull Bitmap plain) {
+        int[] size = ScreenPage.small(plain.getWidth(), plain.getHeight(), PICTURE_SIDE);
+        return size[0] == plain.getWidth() ? plain : Bitmap.createScaledBitmap(plain, size[0], size[1], true);
+    }
+
     /** What the app shows as a JPEG. */
     @NonNull
     private byte[] picture(@NonNull UiAutomation ua, @NonNull JSONObject into, @NonNull String own) throws IOException, JSONException {
         Bitmap plain = theApps(ua, own);
         if (plain == null) throw new IOException("Android gave no picture");
-        float by = Math.min(1f, PICTURE_SIDE / (float) Math.max(plain.getWidth(), plain.getHeight()));
-        Bitmap small = by >= 1f ? plain : Bitmap.createScaledBitmap(plain, Math.round(plain.getWidth() * by), Math.round(plain.getHeight() * by), true);
+        Bitmap small = small(plain);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         small.compress(Bitmap.CompressFormat.JPEG, PICTURE_QUALITY, out);
         this.shot = small;

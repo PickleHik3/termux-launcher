@@ -402,8 +402,22 @@ public class PhoneToolTest {
         assertTrue(request.getBoolean("drawn"));
         answers.add(shows(CHAT, "", node("View", "c", "", "says", "Shop")).put("times", 1.0));
         tool.run(args("action", "picture"), context);
-        tool.run(args("action", "tap", "x", 5, "y", 7, "what", "The shop"), context);
+        tool.run(args("action", "tap", "x", 5, "y", 7, "what", "shop"), context);
         assertTrue("the element itself was meant", asked.get(asked.size() - 1).has("node"));
+        for (String inside : new String[] {"Buy in the shop", "+"}) {
+            answers.add(shows(CHAT, "", node("View", "c", "", "says", "Shop")).put("times", 1.0));
+            tool.run(args("action", "picture"), context);
+            tool.run(args("action", "tap", "x", 5, "y", 7, "what", inside), context);
+            assertFalse(inside, asked.get(asked.size() - 1).has("node"));
+        }
+    }
+
+    @Test
+    public void aLongTextOfTheAppsLeavesRoomForWhatTheModelSees() throws Exception {
+        answers.add(shows(CHAT, "", node("View", "c", new String(new char[40]).replace("\0", "offer "))).put("times", 1.0));
+        tool.run(args("action", "open", "app", "Chat"), context);
+        String asks = tool.summary(args("action", "tap", "x", 5, "y", 7, "what", "Buy"), context);
+        assertTrue(asks, asks.contains("… · Buy"));
     }
 
     @Test

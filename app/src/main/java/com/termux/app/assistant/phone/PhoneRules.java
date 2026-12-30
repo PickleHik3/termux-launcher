@@ -75,7 +75,7 @@ final class PhoneRules {
         String label = screen.label(node);
         Effect seen = named(node.type.contains("Button") ? label : shortened(label), node.id);
         // A button without a name beside something written may well be the one that sends it.
-        if (seen == Effect.NONE && label.isEmpty() && !written(screen).isEmpty()) seen = Effect.SENDS;
+        if (seen == Effect.NONE && label.isEmpty() && !written(screen, null).isEmpty()) seen = Effect.SENDS;
         if (seen == Effect.NONE && words.in(PhoneWords.Kind.YES, shortened(label))) seen = about(screen.allWords());
         if (seen == Effect.NONE && app.settings && (screen.switchOf(node) != null || node.type.contains("Button") || node.type.contains("SeekBar"))) {
             seen = Effect.SETS;
@@ -103,11 +103,14 @@ final class PhoneRules {
         return words.in(PhoneWords.Kind.SEARCH, field.hint + " " + field.says + " " + spaced(field.id));
     }
 
-    /** What a press on Send would send: all that is written, but not where something is looked up, as a browser's address. */
+    /**
+     * What a press on Send would send: all that is written, but not where something is looked up, as a browser's address.
+     * {@code in}: the field that Enter is pressed in, which counts in any case.
+     */
     @NonNull
-    String written(@NonNull PhoneScreen screen) {
+    String written(@NonNull PhoneScreen screen, @Nullable PhoneScreen.Node in) {
         StringBuilder out = new StringBuilder();
-        for (PhoneScreen.Node field : screen.filled()) if (!looksUp(field)) out.append(out.length() == 0 ? "" : "\n").append(field.text);
+        for (PhoneScreen.Node field : screen.filled()) if (field == in || !looksUp(field)) out.append(out.length() == 0 ? "" : "\n").append(field.text);
         return out.toString();
     }
 
