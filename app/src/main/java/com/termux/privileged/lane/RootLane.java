@@ -9,9 +9,11 @@ import android.util.Log;
 import android.view.MotionEvent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.privileged.ProcessOutputPump;
+import com.termux.privileged.phone.ScreenDriver;
 import com.termux.terminal.TerminalPty;
 
 import java.io.File;
@@ -74,8 +76,24 @@ final class RootLane extends IPrivilegedLane.Stub {
         return false;
     }
 
+    @Nullable private RootScreen screen;
+
+    @Override
+    public ParcelFileDescriptor phone(String request) {
+        synchronized (this) {
+            if (screen == null) screen = new RootScreen(context);
+        }
+        try {
+            return ScreenDriver.piped(screen.ask(request));
+        } catch (IOException e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+    }
+
     @Override
     public void destroy() {
+        RootScreen screen = this.screen;
+        if (screen != null) screen.close();
         List<Child> live;
         synchronized (children) {
             live = new ArrayList<>(children.values());
