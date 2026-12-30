@@ -91,6 +91,9 @@ final class AgentAccounts {
         @NonNull @WorkerThread File fresh() throws IOException;
 
         @MainThread void browse(@NonNull String link);
+
+        /** The user has just signed in with {@code agent}. */
+        @WorkerThread void signedIn(@NonNull CodingAgent agent);
     }
 
     interface Observer {
@@ -245,7 +248,10 @@ final class AgentAccounts {
                 }
                 int exit = follow(its, tells);
                 Boolean in = exit == 0 ? says(agent) : null;
-                over(exit == 0 && !Boolean.FALSE.equals(in), in, screen().last);
+                boolean done = exit == 0 && !Boolean.FALSE.equals(in);
+                // Before it is told: the user may try again at once.
+                if (done) phone.signedIn(agent);
+                over(done, in, screen().last);
             } catch (IOException e) {
                 over(false, null, String.valueOf(e.getMessage()));
             } catch (InterruptedException e) {

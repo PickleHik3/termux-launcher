@@ -289,6 +289,33 @@ public class OtherAgentsTest {
         assertTrue(sent.get(sent.size() - 1) + "", String.join("\n", sent.get(sent.size() - 1)).contains("agent writer (Claude Code) is done. It said:]\nI was told"));
     }
 
+    /** Codex reads its account when it starts, and a program stays for two minutes: "Try again" would fail again. */
+    @Test
+    public void aSignInReachesTheProgramsThatRunAlready() throws Exception {
+        long own = engine.beginWith(CodingAgent.CLAUDE, null), other = engine.beginWith(CodingAgent.CLAUDE, null);
+        assertTrue(engine.send(own, "fail signed-out"));
+        untilEnded(own);
+        assertTrue(engine.send(other, "hold gate"));
+        puppet.awaitHeld("gate");
+        engine.signedIn(CodingAgent.CODEX);
+        assertTrue(engine.send(own, "say Same"));
+        until("the same one answered", () -> puppet.told.size() == 3 && !engine.isGenerating(own));
+        assertEquals("another agent's sign-in ends none", 2, puppet.starts.size());
+
+        engine.signedIn(CodingAgent.CLAUDE);
+        assertTrue(engine.send(own, "say New"));
+        until("a new one answered", () -> puppet.told.size() == 4 && !engine.isGenerating(own));
+        assertEquals(3, puppet.starts.size());
+        assertTrue("it goes on with the conversation: " + puppet.starts, puppet.starts.get(2).contains(" session-"));
+        assertTrue("one at work is not cut", engine.isGenerating(other));
+        puppet.letGo("gate");
+        untilEnded(other);
+        assertEquals(AssistantMessage.STATE_COMPLETE, last(other).state);
+        assertTrue(engine.send(other, "say Later"));
+        until("the other's new one answered", () -> puppet.told.size() == 5 && !engine.isGenerating(other));
+        assertEquals("it ended after its turn", 4, puppet.starts.size());
+    }
+
     /** ADR 0094: no model of the Assistant's has a part in it. */
     @Test
     public void theUserTalksWithAnAgentThemselves() throws Exception {

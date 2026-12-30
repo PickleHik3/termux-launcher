@@ -31,10 +31,15 @@ settings) is as in t3code, its own.
    stand-in for `xdg-open`, or else read from what it prints, and opens in the user's browser. The browser tells the command by
    itself, as both are on this phone. Claude Code and pi also take a code; "Paste code" hands them what the user copied.
 6. **The launcher opens only pages of Anthropic and OpenAI there**, and never reads, keeps or logs a sign-in. The code goes
-   from the clipboard to the agent's command; what the command printed is forgotten with it.
+   from the clipboard to the agent's command; what the command printed is forgotten with it. What is copied has to look like
+   such a code (it ends in `#` and the long random word the page was opened with), as a user may have just copied a password.
 7. **Whether the user is signed in is the agent's to say.** Claude Code and Codex have a command for it, and only their plain
    "no" is shown as one. pi and OpenCode work with many services and have no such answer: their sign-in, with a ChatGPT account,
    stands in their card, and beside "Try again" after an answer that failed.
+8. **A sign-in ends the agent's programs that idle**, and those at work after their turn. Codex reads its account when it
+   starts, and the link keeps a program for two minutes: "Try again" would fail again.
+9. **No Fork in such a chat.** The copy would be the Assistant's, and send what was said with the agent to the service of its
+   model.
 
 ## Accounts
 

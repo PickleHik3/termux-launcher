@@ -1907,6 +1907,12 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
+    /** The user signed in with {@code agent}: from the next message on it answers with that account. Off the main thread. */
+    void signedIn(@NonNull com.termux.app.assistant.link.CodingAgent agent) {
+        AgentLinks links = this.links;
+        if (links != null) links.renew(agent);
+    }
+
     /** A chat the user has with a coding agent themselves (ADR 0094): it is answered as those are that the Assistant gives work to. */
     @Override
     public long beginWith(@NonNull com.termux.app.assistant.link.CodingAgent kind, @Nullable String folder) {

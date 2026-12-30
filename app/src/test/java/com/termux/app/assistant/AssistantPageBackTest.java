@@ -91,6 +91,21 @@ public class AssistantPageBackTest {
         view.controllerForTest().onHidden();
     }
 
+    @Test public void aModelPickedAfterAnAgentHasTheAssistantAnswerAgain() {
+        OtherAgentSettings agents = new OtherAgentSettings(androidx.test.core.app.ApplicationProvider.getApplicationContext());
+        agents.setOn(true);
+        AssistantPageView view = page();
+        view.controllerForTest().onShown();
+        view.controllerForTest().chooseAgent(com.termux.app.assistant.link.CodingAgent.CODEX);
+        assertEquals(com.termux.app.assistant.link.CodingAgent.CODEX, agents.picked());
+        assertTrue(says(view, "Codex"));
+        view.controllerForTest().chooseOnline("some-model");
+        assertEquals(null, agents.picked());
+        assertFalse(says(view, "Codex"));
+        view.controllerForTest().onHidden();
+        agents.setOn(false);
+    }
+
     private static boolean says(View view, String words) {
         if (view instanceof android.widget.TextView && words.contentEquals(((android.widget.TextView) view).getText())) return true;
         if (view.getContentDescription() != null && view.getContentDescription().toString().contains(words)) return true;

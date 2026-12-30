@@ -41,13 +41,14 @@ public class AgentAccountsTest {
         + "printf '\\033[1mvisit:\\033[0m\\nhttps://claude.ai/oauth/authorize?state=2\\nPaste code here if prompted > '\n"
         // A terminal shows the Enter key as a new line.
         + "read -r code; echo\n"
-        + "if [ \"$code\" = 'good#1' ]; then touch \"$ACCOUNT\"; echo Done; else echo \"Couldn't log in: That code wasn't accepted.\"; exit 1; fi;;\n"
+        + "if [ \"$code\" = 'good#0123456789abcdef_-XYZ' ]; then touch \"$ACCOUNT\"; echo Done; else echo \"Couldn't log in: That code wasn't accepted.\"; exit 1; fi;;\n"
         + "esac\n";
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
     private final ExecutorService main = Executors.newSingleThreadExecutor();
     private final List<String> browsed = new CopyOnWriteArrayList<>();
     private final List<Process> started = new CopyOnWriteArrayList<>();
+    private final List<CodingAgent> told = new CopyOnWriteArrayList<>();
     private boolean opens = true;
     private File account;
     private AgentAccounts accounts;
@@ -92,6 +93,8 @@ public class AgentAccountsTest {
             @NonNull @Override public File fresh() throws IOException { return folder.newFile(); }
 
             @Override public void browse(@NonNull String link) { browsed.add(link); }
+
+            @Override public void signedIn(@NonNull CodingAgent agent) { told.add(agent); }
         }, main);
     }
 
@@ -135,20 +138,22 @@ public class AgentAccountsTest {
         does(() -> accounts.begin(CodingAgent.CLAUDE));
         until("it takes a code", () -> now() != null && now().step == AgentAccounts.Step.IN_BROWSER && now().takesCode);
         assertEquals("the page that comes back by itself, not the printed one", Arrays.asList("https://claude.com/cai/oauth?state=1"), browsed);
-        does(() -> accounts.giveCode("good#1"));
+        does(() -> accounts.giveCode("good#0123456789abcdef_-XYZ"));
         until("signed in", () -> now() == null);
         assertTrue(onMain(() -> accounts.signedIn(CodingAgent.CLAUDE)));
         assertTrue(onMain(() -> accounts.signedOut().isEmpty()));
         assertEquals(1, browsed.size());
+        assertEquals("its running programs are to hear of it", Arrays.asList(CodingAgent.CLAUDE), told);
     }
 
     @Test
     public void aWrongCodeIsToldInItsOwnWords() throws Exception {
         does(() -> accounts.begin(CodingAgent.CLAUDE));
         until("it takes a code", () -> now().takesCode);
-        does(() -> accounts.giveCode("wrong#1"));
+        does(() -> accounts.giveCode("wrong#0123456789abcdef_-XYZ"));
         until("it failed", () -> now().step == AgentAccounts.Step.FAILED);
         assertEquals("Couldn't log in: That code wasn't accepted.", onMain(this::now).why);
+        assertTrue(told.isEmpty());
         does(accounts::cancel);
         assertNull(onMain(this::now));
     }
@@ -191,8 +196,13 @@ public class AgentAccountsTest {
         for (String other : new String[] {"https://claude.ai.example.org/", "http://claude.ai/", "https://claude.ai@example.org/", "file:///x", "https://notopenai.com/"}) {
             assertFalse(other, SignInScreen.isSignIn(other));
         }
-        assertEquals("ab#cd", SignInScreen.code(" ab#cd\n"));
-        assertNull(SignInScreen.code("two words"));
+        assertEquals("aB/c+d#0123456789abcdef", SignInScreen.code(" aB/c+d#0123456789abcdef\n"));
+        String back = "http://localhost:1455/auth/callback?code=ac_1&state=x";
+        assertEquals(back, SignInScreen.code(back));
+        // What else a user has copied, a password first of all, is not handed on.
+        for (String other : new String[] {"two words", "correcthorse", "Pa55#word!", "Tr0ub4dor#3xy", "https://claude.ai/login?code=1", "http://example.org:80/?code=1", "", "#"}) {
+            assertNull(other, SignInScreen.code(other));
+        }
         assertNull(SignInScreen.code(null));
         assertNull("a program that broke is not signed out", CodingAgent.CLAUDE.signedIn(1, "Segmentation fault"));
         assertEquals(Boolean.FALSE, CodingAgent.CODEX.signedIn(1, "Not logged in\n"));

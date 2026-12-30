@@ -40,6 +40,8 @@ final class AssistantChatActions {
 
         /** A coding agent answers in it, whose conversation there is no way back in. */
         boolean isAgents();
+        /** One the user holds with an agent: a copy would go on with the Assistant, and to its model's service. */
+        boolean isHeldWithAgent();
 
         /** The new chat {@code chatId} opens. */
         void open(long chatId);
@@ -86,7 +88,7 @@ final class AssistantChatActions {
             host.share(text);
         });
         list.row(R.drawable.ic_ms_description, context.getString(R.string.assistant_export), null, 0, this::export);
-        list.row(R.drawable.ic_assistant_fork, context.getString(R.string.assistant_fork), null, 0, () -> fork(messageId));
+        if (!host.isHeldWithAgent()) list.row(R.drawable.ic_assistant_fork, context.getString(R.string.assistant_fork), null, 0, () -> fork(messageId));
         card.show(list.view, AssistantPopupCard.Anchor.of(at), WIDTH_DP, context.getString(R.string.assistant_share), host.palette(), null);
     }
 

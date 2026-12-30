@@ -52,10 +52,14 @@ public final class SignInScreen {
         }
     }
 
-    /** What the user copied, as the code it is to be; null when it cannot be one. */
+    /**
+     * What the user copied, as the code it is to be: a code and, after a #, the long random word that the page was opened with, or the address the browser was sent
+     * back to. Null for anything else, such as the password they have just copied to sign in with.
+     */
     @Nullable
     public static String code(@Nullable CharSequence copied) {
         String said = copied == null ? "" : copied.toString().trim();
-        return said.matches("[\\x21-\\x7e]{4,2000}") ? said : null;
+        boolean back = said.matches("http://(?:localhost|127\\.0\\.0\\.1):[0-9]{1,5}/[\\x21-\\x7e]{1,3000}") && said.contains("code=");
+        return back || said.matches("[\\x21-\\x22\\x24-\\x7e]{4,2000}#[A-Za-z0-9_-]{16,2000}") ? said : null;
     }
 }

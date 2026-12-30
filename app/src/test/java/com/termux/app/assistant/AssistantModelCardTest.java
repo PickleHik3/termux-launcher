@@ -147,7 +147,11 @@ public class AssistantModelCardTest {
     }
 
     private static String name(View row) {
-        while (!(row instanceof android.widget.TextView)) row = ((android.view.ViewGroup) row).getChildAt(0);
+        while (!(row instanceof android.widget.TextView)) {
+            android.view.ViewGroup in = (android.view.ViewGroup) row;
+            // A heading's line stands before its name.
+            row = in.getChildAt(in.getChildAt(0) instanceof android.view.ViewGroup || in.getChildAt(0) instanceof android.widget.TextView ? 0 : 1);
+        }
         return ((android.widget.TextView) row).getText().toString();
     }
 

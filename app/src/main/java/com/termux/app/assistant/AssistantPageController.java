@@ -779,6 +779,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final class Chats implements AssistantChatActions.Host {
         @Override public long openChat() { return conversation.openChatId(); }
         @Override public boolean isAgents() { return conversation.snapshot().agent != null; }
+        @Override public boolean isHeldWithAgent() {
+            StartedAgent agent = conversation.snapshot().agent;
+            return agent != null && agent.usersOwn();
+        }
         @NonNull @Override public AssistantUi.Palette palette() { return palette; }
         @Override public void copy(@NonNull String text) { AssistantPageController.this.copy(text); }
         @Override public void share(@NonNull String text) { AssistantPageController.this.share(text); }

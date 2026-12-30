@@ -534,25 +534,39 @@ final class AssistantModelMenu {
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
-            return type == 1 ? new RecyclerView.ViewHolder(heading(parent.getContext())) { } : new Line(parent.getContext());
+            return type == 1 ? new RecyclerView.ViewHolder(new Heading(parent.getContext())) { } : new Line(parent.getContext());
         }
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             if (holder instanceof Line) ((Line) holder).show(rows.get(position));
-            else ((TextView) holder.itemView).setText(rows.get(position).name);
+            else ((Heading) holder.itemView).show(rows.get(position).name, position > 0);
         }
     }
 
-    @NonNull
-    private View heading(@NonNull Context c) {
-        TextView v = AssistantUi.text(c);
-        AssistantUi.type(v, 13f, 18f, true, palette.onSurfaceVariant);
-        int side = AssistantUi.dp(c, SIDE_DP);
-        v.setPadding(side, AssistantUi.dp(c, 16), side, AssistantUi.dp(c, 4));
-        ViewCompat.setAccessibilityHeading(v, true);
-        v.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return v;
+    /** The name over a group, under a line where another group stands before it. */
+    private final class Heading extends LinearLayout {
+        private final View line;
+        private final TextView name;
+
+        Heading(@NonNull Context c) {
+            super(c);
+            setOrientation(VERTICAL);
+            line = line(c);
+            addView(line);
+            name = AssistantUi.text(c);
+            AssistantUi.type(name, 13f, 18f, true, palette.onSurfaceVariant);
+            int side = AssistantUi.dp(c, SIDE_DP);
+            name.setPadding(side, AssistantUi.dp(c, 16), side, AssistantUi.dp(c, 4));
+            ViewCompat.setAccessibilityHeading(name, true);
+            addView(name);
+            setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        void show(@NonNull String words, boolean after) {
+            AssistantUi.setVisible(line, after);
+            name.setText(words);
+        }
     }
 
     /** The view of a model's row: its name, whether it is one of the phone's, a second line, and an icon at the end. */

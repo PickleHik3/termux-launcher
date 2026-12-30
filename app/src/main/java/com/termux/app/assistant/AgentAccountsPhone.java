@@ -131,6 +131,11 @@ final class AgentAccountsPhone implements AgentAccounts.Phone {
         }
     }
 
+    @Override
+    public void signedIn(@NonNull CodingAgent agent) {
+        AssistantEngine.getInstance(app).signedIn(agent);
+    }
+
     private static final class Terminal implements AgentAccounts.Terminal {
         private final ParcelFileDescriptor.AutoCloseInputStream out;
         private final OutputStream in;
