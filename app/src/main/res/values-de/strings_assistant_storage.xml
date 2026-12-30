@@ -14,7 +14,7 @@
     <string name="assistant_storage_keep_7">7 Tage nach der letzten Nutzung eines Chats</string>
     <string name="assistant_storage_keep_all">Bis ich sie lösche</string>
     <string name="assistant_storage_keep_note">Einmal am Tag, wenn das Handy lädt und nicht benutzt wird, werden ältere Ausgaben der Werkzeuge auf ihre ersten und letzten Zeilen gekürzt. Deine Fragen, die Antworten und deine Dateien bleiben. Lange Ausgaben gehen nach 7 Tagen oder über 100 MB.</string>
-    <string name="assistant_storage_keep_all_note">Von selbst wird nichts gelöscht.</string>
+    <string name="assistant_storage_keep_all_note">Von selbst wird nichts gelöscht, aber ein Chat behält nur seine 20 neuesten langen Ausgaben.</string>
     <string name="assistant_storage_delete_data">Alle Daten des Assistenten löschen</string>
     <string name="assistant_storage_delete_data_line">Einstellungen, Schlüssel, Gedächtnis und Skills bleiben.</string>
     <string name="assistant_storage_delete_data_title">Alle Daten des Assistenten löschen?</string>

@@ -121,6 +121,17 @@ public class AssistantStorageTest {
     }
 
     @Test
+    public void nothingGoesFromUnderAChatAtWork() throws Exception {
+        AssistantStorage busy = new AssistantStorage(store, home, pictures, id -> id == chat);
+        File file = made(chat, "report.md", 10), left = made(chat + 1, "old.md", 10);
+        // Its answer began while the question to delete stood open.
+        busy.delete(AssistantStorage.Kind.FILES, chat);
+        busy.delete(AssistantStorage.Kind.FILES, chat + 1);
+        assertTrue(file.exists());
+        assertFalse(left.exists());
+    }
+
+    @Test
     public void aChatIsDeletedWithItsFilesOnlyWhenAsked() throws Exception {
         File stays = made(chat, "a.txt", 1);
         engine.deleteChat(chat, false);

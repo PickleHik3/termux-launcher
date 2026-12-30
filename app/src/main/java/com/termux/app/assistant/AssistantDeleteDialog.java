@@ -28,6 +28,9 @@ public final class AssistantDeleteDialog {
     /** A folder with a whole project in it takes longer to count than anyone waits for a question. */
     private static final long COUNT_MS = 300L;
 
+    /** A second tap on the way to a question asks no second one. */
+    private static boolean counts;
+
     private AssistantDeleteDialog() {
     }
 
@@ -41,11 +44,14 @@ public final class AssistantDeleteDialog {
     public static void ask(@NonNull Context context, @NonNull CharSequence title, @NonNull CharSequence message,
                            @Nullable Collection<Long> chats, boolean ticked, @NonNull BooleanSupplier wanted,
                            @NonNull Consumer<Boolean> deletes) {
+        if (counts) return;
+        counts = true;
         AssistantStorage storage = AssistantEngine.getInstance(context).storage();
         Handler main = new Handler(Looper.getMainLooper());
         Thread count = new Thread(() -> {
             AssistantStorage.Tally files = storage.files(chats, COUNT_MS);
             main.post(() -> {
+                counts = false;
                 if (wanted.getAsBoolean()) show(context, title, message, files, chats == null, ticked, deletes);
             });
         }, "assistant-count");

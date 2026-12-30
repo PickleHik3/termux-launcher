@@ -499,6 +499,23 @@ public class ConversationTest {
         assertFalse(c.undoDelete(a));
     }
 
+    @Test public void aChatsFilesGoOnlyWhereTheUserTickedThem() {
+        long a = chatWith("one", "two");
+        long b = chatWith("x", "y");
+        long back = chatWith("stays", "here");
+        c.delete(Collections.singleton(a), true);
+        assertTrue("not before Undo is over", runner.gone.isEmpty());
+        // The next delete ends the first one's Undo, and has a tick of its own.
+        c.delete(Collections.singleton(b), false);
+        assertEquals(Collections.singletonList(a + " with files"), runner.gone);
+        c.delete(Collections.singleton(back), true);
+        assertTrue(c.undoDelete(back));
+        c.commitDelete();
+        settle();
+        assertEquals(java.util.Arrays.asList(a + " with files", String.valueOf(b)), runner.gone);
+        assertTrue(store.chats.containsKey(back));
+    }
+
     @Test public void theListsLeaveOutTheChatWaitingToBeDeleted() {
         long a = chatWith("one", "two");
         long b = chatWith("x", "y");

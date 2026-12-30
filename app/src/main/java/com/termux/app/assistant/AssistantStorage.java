@@ -189,15 +189,19 @@ public final class AssistantStorage {
         return tally;
     }
 
-    /** Removes what the chat has of {@code kind}, but never a chat itself: that is the engine's. */
+    /**
+     * Removes what the chat has of {@code kind}, but never a chat itself: that is the engine's. Of a chat at work
+     * nothing goes: its answer may have begun after the user was asked.
+     */
     public void delete(@NonNull Kind kind, long chatId) {
         File root = roots.get(kind);
-        if (root == null) return;
+        boolean there = store.chat(chatId) != null;
+        if (root == null || there && works.test(chatId)) return;
         String name = String.valueOf(chatId);
         // A command left running goes on, and keeps the file it writes.
         if (kind == Kind.OUTPUT) SavedOutput.trim(root, 0, Long.MAX_VALUE, each -> !each.equals(name));
         // Its terminal may stand in the folder of a chat that is still there.
-        else clear(new File(root, name), store.chat(chatId) != null);
+        else clear(new File(root, name), there);
     }
 
     /** Removes what was made in a chat that is being deleted. */

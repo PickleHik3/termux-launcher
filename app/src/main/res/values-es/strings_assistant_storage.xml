@@ -14,7 +14,7 @@
     <string name="assistant_storage_keep_7">7 días desde el último uso del chat</string>
     <string name="assistant_storage_keep_all">Hasta que yo la elimine</string>
     <string name="assistant_storage_keep_note">Una vez al día, con el teléfono cargando y sin usar, la salida antigua de las herramientas se reduce a sus primeras y últimas líneas. Tus preguntas, las respuestas y tus archivos se quedan. Las salidas largas se van a los 7 días, o al pasar de 100 MB.</string>
-    <string name="assistant_storage_keep_all_note">Nada se elimina solo.</string>
+    <string name="assistant_storage_keep_all_note">Nada se elimina solo, pero un chat solo guarda sus 20 salidas largas más recientes.</string>
     <string name="assistant_storage_delete_data">Eliminar todos los datos del Asistente</string>
     <string name="assistant_storage_delete_data_line">Los ajustes, las claves, la memoria y los skills se quedan.</string>
     <string name="assistant_storage_delete_data_title">¿Eliminar todos los datos del Asistente?</string>

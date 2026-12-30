@@ -14,7 +14,7 @@
     <string name="assistant_storage_keep_7">7 jours après la dernière utilisation du chat</string>
     <string name="assistant_storage_keep_all">Jusqu’à ce que je la supprime</string>
     <string name="assistant_storage_keep_note">Une fois par jour, quand le téléphone charge et n’est pas utilisé, l’ancienne sortie des outils est réduite à ses premières et dernières lignes. Vos questions, les réponses et vos fichiers restent. Les longues sorties partent après 7 jours, ou au-delà de 100 Mo.</string>
-    <string name="assistant_storage_keep_all_note">Rien n’est supprimé tout seul.</string>
+    <string name="assistant_storage_keep_all_note">Rien n’est supprimé tout seul, mais un chat ne garde que ses 20 dernières longues sorties.</string>
     <string name="assistant_storage_delete_data">Supprimer toutes les données de l’Assistant</string>
     <string name="assistant_storage_delete_data_line">Les paramètres, les clés, la mémoire et les skills restent.</string>
     <string name="assistant_storage_delete_data_title">Supprimer toutes les données de l’Assistant ?</string>

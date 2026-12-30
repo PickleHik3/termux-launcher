@@ -642,9 +642,11 @@ public final class AssistantEngine implements Conversation.Runner {
     public void deleteChat(long chatId, boolean files) {
         // First in line, as in deleteAllChats.
         controlExecutor.execute(() -> {
-            cards.forget(store.messages(chatId));
-            store.deleteChat(chatId);
-            store.compact();
+            onDisk(() -> {
+                cards.forget(store.messages(chatId));
+                store.deleteChat(chatId);
+                store.compact();
+            });
             notifyChats();
         });
         stop(chatId);
@@ -655,14 +657,26 @@ public final class AssistantEngine implements Conversation.Runner {
     public void chatDeleted(long chatId, boolean files) {
         approvals.forgetChat(chatId);
         AssistantStorage storage = this.storage;
-        if (files && storage != null) removeFiles(() -> storage.deleteFiles(chatId));
         AssistantAgent agent = this.agent;
-        if (agent != null) controlExecutor.execute(() -> agent.chatDeleted(chatId));
+        // In line behind what stops the chat's commands: one that still ran would write into what is being removed.
+        controlExecutor.execute(() -> {
+            if (agent != null) agent.chatDeleted(chatId);
+            if (files && storage != null) removeFiles(() -> storage.deleteFiles(chatId));
+        });
         deleteImages(chatId);
         AssistantExtensions extensions = this.extensions;
         if (extensions != null) extensions.chatDeleted(chatId);
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endChat(chatId);
+    }
+
+    /** This process is the home screen's: a phone with no room left keeps its chat, and the list still shows it. */
+    private static void onDisk(Runnable work) {
+        try {
+            work.run();
+        } catch (RuntimeException e) {
+            Log.w(LOG_TAG, "Could not delete: " + e.getMessage());
+        }
     }
 
     /** On a thread of its own: a project can be a hundred thousand files, and Stop waits for nobody. */
@@ -683,7 +697,7 @@ public final class AssistantEngine implements Conversation.Runner {
         // The chats first in line: a question that waits behind an answer stopped below finds none to be asked in.
         controlExecutor.execute(() -> {
             List<AssistantChat> gone = store.listChats(null);
-            store.deleteAllChats();
+            onDisk(store::deleteAllChats);
             // One that was begun meanwhile has no chat any more.
             for (long chat : generatingChats()) stop(chat);
             AssistantAgent agent = this.agent;
@@ -693,7 +707,8 @@ public final class AssistantEngine implements Conversation.Runner {
             AssistantStorage storage = this.storage;
             if (storage != null) {
                 clearGone(storage);
-                if (files) removeFiles(() -> storage.clearGone(AssistantStorage.Kind.FILES));
+                // Behind the stops above, as in chatDeleted.
+                if (files) controlExecutor.execute(() -> removeFiles(() -> storage.clearGone(AssistantStorage.Kind.FILES)));
             }
             notifyChats();
         });
@@ -1764,7 +1779,11 @@ public final class AssistantEngine implements Conversation.Runner {
         AssistantMessage to = store.message(toMessageId);
         if (to == null || to.chatId != chatId || !to.isUser()) return null;
         List<File> files = new java.util.ArrayList<>();
-        for (AgentImage image : AgentImage.read(to.images)) files.add(new File(image.path));
+        for (AgentImage image : AgentImage.read(to.images)) {
+            File file = new File(image.path);
+            // The user may have deleted the chat's pictures.
+            if (file.isFile()) files.add(file);
+        }
         // Nothing comes before the first question: a copy would be an empty chat in the list.
         if (store.messages(chatId).get(0).id == toMessageId) return new GoneBack(-1L, to.text, files);
         long copy = copy(chatId, toMessageId);

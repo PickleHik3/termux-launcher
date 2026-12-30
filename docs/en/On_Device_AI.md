@@ -414,7 +414,8 @@ which chats it comes from, the largest first, and tap a chat there to delete wha
 
 **Keep tool output** says how long the printed text stays after a chat was last used: 30 days, 7 days, or until you
 delete it. After that its first and last lines stay. Your questions, the answers and your files are never shortened.
-Long output goes after 7 days, or earlier when all of it passes 100 MB. The launcher does this once a day, while the
+Long output goes after 7 days, or earlier when all of it passes 100 MB. A chat keeps its 20 newest long outputs at most,
+whatever you choose here. The launcher does this once a day, while the
 phone charges and nobody uses it. If you had the Assistant before this page came, it keeps everything until you choose.
 
 **Delete all Assistant data** deletes all four kinds, and asks about the files with a tick of their own. Your settings,

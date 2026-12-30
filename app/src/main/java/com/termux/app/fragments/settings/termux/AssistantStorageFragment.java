@@ -103,6 +103,7 @@ public class AssistantStorageFragment extends MaterialPreferenceFragment {
         if (keep != null) keep.setOnPreferenceChangeListener((row, value) -> {
             int days = Integer.parseInt(String.valueOf(value));
             showKept(days);
+            picked = true;
             Context app = row.getContext().getApplicationContext();
             worker.execute(() -> AssistantEngine.getInstance(app).setKeepDays(days));
             return true;
@@ -141,6 +142,9 @@ public class AssistantStorageFragment extends MaterialPreferenceFragment {
         super.onDestroy();
     }
 
+    /** The user picked a time here: what is read of it is no news. */
+    private boolean picked;
+
     private void refresh() {
         Context context = getContext();
         if (context == null || worker.isShutdown()) return;
@@ -148,14 +152,18 @@ public class AssistantStorageFragment extends MaterialPreferenceFragment {
         worker.execute(() -> {
             AssistantEngine engine = AssistantEngine.getInstance(app);
             int days = engine.keepDays();
+            // Before the folders are gone through, which can take a while; a time picked by then is newer.
+            handler.post(() -> {
+                ListPreference keep = findPreference(KEY_KEEP);
+                if (!isAdded() || picked || keep == null) return;
+                keep.setValue(String.valueOf(days));
+                showKept(days);
+            });
             AssistantStorage.Kept read = engine.storage().read();
             handler.post(() -> {
                 if (!isAdded()) return;
                 kept = read;
                 show(read);
-                ListPreference keep = findPreference(KEY_KEEP);
-                if (keep != null) keep.setValue(String.valueOf(days));
-                showKept(days);
             });
         });
     }

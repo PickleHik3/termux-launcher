@@ -21,7 +21,7 @@ the chat goes, unless it is empty. The whole of a long output could grow to abou
 3. **What the tools printed is let go**: once a chat was not used for 30 days (or 7, as the user picks) each long result
    keeps its first and last lines. The calls stay, so the chat still says what was done and to which files.
 4. **Long outputs go after 7 days, and the oldest past 100 MB** for all chats together, never one that is still written
-   or belongs to a chat at work.
+   or belongs to a chat at work. The older limit of 20 for one chat holds with every choice, and the page says so.
 5. **An update deletes nothing.** The time is stored with the chats, as 30 days in a database that is made new. One that
    was there before has none, which means everything is kept until its user picks a time.
 6. **It happens once a day**, as an Android job that waits for the charger and a phone nobody uses, and not with Battery

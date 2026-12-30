@@ -896,9 +896,14 @@ final class Conversation {
         if (gone.isEmpty()) return;
         deleted = Collections.emptySet();
         io.execute(() -> {
-            for (long id : gone) {
-                AssistantCards.shared().forget(store.messages(id));
-                store.deleteChat(id);
+            try {
+                for (long id : gone) {
+                    AssistantCards.shared().forget(store.messages(id));
+                    store.deleteChat(id);
+                }
+            } catch (RuntimeException e) {
+                // A phone with no room left keeps the chat, and the list shows it again.
+                android.util.Log.w("Conversation", "Could not delete: " + e.getMessage());
             }
             runner.setAside(gone, false);
         });

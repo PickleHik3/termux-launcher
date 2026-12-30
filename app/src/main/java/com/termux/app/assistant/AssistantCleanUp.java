@@ -9,6 +9,7 @@ import android.content.Context;
 import android.os.Build;
 import android.os.PowerManager;
 import android.os.Process;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
@@ -47,8 +48,14 @@ public final class AssistantCleanUp extends JobService {
         stopped = false;
         Thread thread = new Thread(() -> {
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
-            AssistantEngine.getInstance(this).cleanUp(() -> stopped);
-            jobFinished(job, false);
+            try {
+                AssistantEngine.getInstance(this).cleanUp(() -> stopped);
+            } catch (RuntimeException e) {
+                // A phone with no room left cannot write: this process is the home screen's, and tomorrow will do.
+                Log.w("AssistantCleanUp", "Not done today: " + e.getMessage());
+            } finally {
+                jobFinished(job, false);
+            }
         }, "assistant-clean-up");
         thread.setDaemon(true);
         thread.start();
