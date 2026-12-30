@@ -82,6 +82,18 @@ final class AgentCopies {
         runner.run(copy.git, all, () -> SystemClock.uptimeMillis() > until);
     }
 
+    /** The project that {@code folder}, or one around it, is a copy of; null when it is none. */
+    @Nullable
+    @WorkerThread
+    static File projectOf(@NonNull File folder) {
+        for (File at = folder; at != null; at = at.getParentFile()) {
+            String note = line(new File(at, ".git"));
+            int its = note == null || !note.startsWith(NOTE) ? -1 : note.lastIndexOf("/.git/worktrees/");
+            if (its > NOTE.length()) return new File(note.substring(NOTE.length(), its));
+        }
+        return null;
+    }
+
     @Nullable
     private static String line(File file) {
         if (!file.isFile()) return null;

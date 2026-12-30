@@ -418,7 +418,9 @@ public class OtherAgentsTest {
         puppet.awaitHeld("first");
         assertEquals(src, agents.folder(first));
         assertNull(agents.branch(first));
-        StartedAgent second = agents.start(chat, "second", "claude", null, "write a.txt two", src, false, () -> false);
+        // A real model names the project by its path, which the agent would follow past its copy.
+        StartedAgent second = agents.start(chat, "second", "claude", null, "In " + project + ", not " + project + "-old, ~/app.py or /x" + project
+            + ".\nwrite ~/app/src/a.txt two", src, false, () -> false);
         untilEnded(second.chatId);
         assertEquals("agent/second-" + second.chatId, agents.branch(second));
         assertTrue(agents.folder(second).getPath(), agents.folder(second).getPath().endsWith("/" + second.chatId + "/app/src"));
@@ -479,6 +481,12 @@ public class OtherAgentsTest {
         argv.addAll(Arrays.asList(words));
         Process git = new ProcessBuilder(argv).directory(folder).redirectErrorStream(true).start();
         try (BufferedReader out = new BufferedReader(new InputStreamReader(git.getInputStream(), StandardCharsets.UTF_8))) {
+        File copy = agents.folder(second).getParentFile();
+        String told = "In " + copy + ", not " + project + "-old, ~/app.py or /x" + project + ".\nwrite " + copy + "/src/a.txt two";
+        assertEquals(told, puppet.told.get(1).substring(puppet.told.get(1).lastIndexOf("In ")));
+        agents.send(second, "write $HOME/app/b.txt three", false);
+        untilEnded(second.chatId);
+        assertEquals("three", text(new File(copy, "b.txt")));
             String said = out.lines().collect(Collectors.joining("\n"));
             return git.waitFor() == 0 ? null : said;
         } catch (InterruptedException e) {

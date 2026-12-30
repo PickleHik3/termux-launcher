@@ -172,8 +172,23 @@ final class OtherAgents {
             ofPanes.put(owner + " " + name, made.chatId);
         }
         else engine.startedBy(owner, made.chatId);
-        engine.send(made.chatId, task);
+        engine.send(made.chatId, inCopy(made, task));
         return made;
+    }
+
+    /**
+     * {@code said} to {@code its}, with its own copy where it names the project: whoever writes to it knows the project by
+     * its path, and would send it there, past the copy.
+     */
+    @NonNull
+    @WorkerThread
+    private String inCopy(@NonNull StartedAgent its, @NonNull String said) {
+        File own = agent.folder(its.chatId), folder = folder(its), project = folder.toPath().startsWith(own.toPath()) ? AgentCopies.projectOf(folder) : null;
+        if (project == null || project.equals(agent.home)) return said;
+        String path = project.getPath(), home = agent.home.getPath() + "/", names = java.util.regex.Pattern.quote(path);
+        if (path.startsWith(home)) names += "|(?:~|\\$HOME|\\$\\{HOME\\})/" + java.util.regex.Pattern.quote(path.substring(home.length()));
+        return java.util.regex.Pattern.compile("(?<![\\w/.~-])(?:" + names + ")(?![\\w-]|\\.\\w)").matcher(said)
+            .replaceAll(java.util.regex.Matcher.quoteReplacement(new File(own, project.getName()).getPath()));
     }
 
     static final String OFF = "The user has not switched this on: Settings, AI, Experimental, Other agents";
@@ -238,7 +253,8 @@ final class OtherAgents {
         if (!on()) throw new Refused(OFF);
         if (text.trim().isEmpty()) throw new Refused("Tell it what?");
         if (now) engine.stopAgent(to.chatId);
-        if (!engine.steer(to.chatId, text) && !engine.send(to.chatId, text)) throw new Refused(to.name + " did not take it: try again in a moment");
+        String its = inCopy(to, text);
+        if (!engine.steer(to.chatId, its) && !engine.send(to.chatId, its)) throw new Refused(to.name + " did not take it: try again in a moment");
         if (to.parent > 0L) engine.startedBy(to.parent, to.chatId);
     }
 
