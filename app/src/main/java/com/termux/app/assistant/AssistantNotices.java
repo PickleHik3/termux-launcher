@@ -16,7 +16,6 @@ import androidx.annotation.VisibleForTesting;
 import androidx.core.app.NotificationCompat;
 
 import com.termux.R;
-import com.termux.app.TermuxActivity;
 import com.termux.app.terminal.ShellNotifications;
 
 import java.util.ArrayList;
@@ -217,7 +216,9 @@ final class AssistantNotices implements AssistantInbox.Listener {
         /** {@code locked}: all that a locked screen shows of it, where the phone hides what is private. */
         @NonNull
         private NotificationCompat.Builder builder(String channel, long chatId, String title, String says, int locked) {
-            Intent open = TermuxActivity.newInstance(app).setAction(AssistantEntry.ACTION_OPEN_ASSISTANT).putExtra(AssistantEntry.EXTRA_CHAT, chatId);
+            // By name: the launcher's activity is not imported here, and the class keeps its name in every edition.
+            Intent open = new Intent().setClassName(app, "com.termux.app.TermuxActivity").setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .setAction(AssistantEntry.ACTION_OPEN_ASSISTANT).putExtra(AssistantEntry.EXTRA_CHAT, chatId);
             String name = title.isEmpty() ? app.getString(R.string.assistant_chat_title_new) : title;
             return new NotificationCompat.Builder(app, channel)
                 .setSmallIcon(R.drawable.ic_service_notification)
