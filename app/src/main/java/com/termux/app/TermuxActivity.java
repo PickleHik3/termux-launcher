@@ -25775,7 +25775,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_HINTS.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)) {
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_BODY_SWIPE.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
@@ -26201,7 +26202,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What the control bar's reading slot reads and asks through the activity (#428). */
-    /** Hands the bar its deck's apps per page, whether a swipe on it moves, and which way. */
+    /** Hands the bar its deck's apps per page and where a swipe moves: on it, a title bar or a terminal. */
     private void applyBarDeck() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setAppsPerPage(mPreferences.getTrmxBarAppsPerPage());
@@ -26215,6 +26216,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null) {
             mTilingDesktop.setTitleBarSwipes(mPreferences.isTrmxDockSwipeNavigates()
                 && mPreferences.isTrmxDockSwipeFollows());
+            mTilingDesktop.setTerminalSwipes(mPreferences.isTerminalBodySwipeEnabled());
         }
     }
 

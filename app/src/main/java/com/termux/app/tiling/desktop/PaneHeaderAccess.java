@@ -84,7 +84,8 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
             int k = id - CONTROL;
             header.controlBounds(k, mBounds);
             node.setClassName(android.widget.Button.class.getName());
-            node.setContentDescription(mHost.getResources().getString(controlName(header.control(k), header.maximised())));
+            node.setContentDescription(mHost.getResources().getString(PaneButtons.nameOf(header.control(k),
+                header.maximised(), Boolean.TRUE.equals(header.swipesToProgram()))));
             node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
         } else if (id == GRIP) {
             node.setContentDescription(mHost.getResources().getString(R.string.tiling_header_grip_description));
@@ -168,10 +169,6 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
         if (!header.listener().onPaneMove(pane, move)) return false;
         mHost.announceForAccessibility(move.done(mHost.getResources()));
         return true;
-    }
-
-    private static int controlName(@NonNull TilingTabStrip.Button button, boolean maximised) {
-        return PaneButtons.nameOf(button, maximised);
     }
 
     private static int kindName(@NonNull PaneKind kind) {

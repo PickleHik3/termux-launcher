@@ -248,4 +248,16 @@ public class TilingStackPaneMenuTest {
         assertTrue(back.pane(w[1]).isMaximised());
         assertFalse(back.pane(w[2]).isMinimised());
     }
+
+    @Test
+    public void whoGetsAPanesSwipesComesBackFromTheSavedForm() throws Exception {
+        TilingStack stack = TilingStack.empty(1);
+        long[] w = workspaceWith(stack, 2);
+        assertTrue(stack.setSwipesToProgram(w[0], true));
+
+        TilingStack back = TilingStack.fromJson(stack.toJson());
+
+        assertTrue(back.pane(w[0]).sendsSwipesToProgram());
+        assertFalse(back.pane(w[1]).sendsSwipesToProgram());
+    }
 }

@@ -8,12 +8,12 @@ import org.junit.Test;
 public class RowSwipePolicyTest {
 
     private static final float SLOP = 8f;
-    private static final long LONG_PRESS = 400L;
+    private static final long HOLD = 300L;
     private static final float COMMIT = 64f;
     private static final float FLING = 400f;
 
     private static RowSwipePolicy.Start start(float dx, float dy) {
-        return RowSwipePolicy.start(dx, dy, 50L, 1, SLOP, LONG_PRESS);
+        return RowSwipePolicy.start(dx, dy, 50L, 1, SLOP, HOLD);
     }
 
     @Test
@@ -39,14 +39,16 @@ public class RowSwipePolicyTest {
 
     @Test
     public void aSecondFingerIsAPinch() {
-        assertEquals(RowSwipePolicy.Start.YIELD, RowSwipePolicy.start(20f, 0f, 50L, 2, SLOP, LONG_PRESS));
-        assertEquals(RowSwipePolicy.Start.YIELD, RowSwipePolicy.start(0f, 0f, 50L, 2, SLOP, LONG_PRESS));
+        assertEquals(RowSwipePolicy.Start.YIELD, RowSwipePolicy.start(20f, 0f, 50L, 2, SLOP, HOLD));
+        assertEquals(RowSwipePolicy.Start.YIELD, RowSwipePolicy.start(0f, 0f, 50L, 2, SLOP, HOLD));
     }
 
     @Test
-    public void aStillFingerAtTheLongPressIsTheSelections() {
-        assertEquals(RowSwipePolicy.Start.YIELD, RowSwipePolicy.start(2f, 0f, LONG_PRESS, 1, SLOP, LONG_PRESS));
-        assertEquals(RowSwipePolicy.Start.WAIT, RowSwipePolicy.start(2f, 0f, LONG_PRESS - 1, 1, SLOP, LONG_PRESS));
+    public void aFingerThatHeldIsTheTerminals() {
+        assertEquals(RowSwipePolicy.Start.YIELD, RowSwipePolicy.start(2f, 0f, HOLD, 1, SLOP, HOLD));
+        assertEquals(RowSwipePolicy.Start.WAIT, RowSwipePolicy.start(2f, 0f, HOLD - 1, 1, SLOP, HOLD));
+        assertEquals("still until then, it sent no move before this one", RowSwipePolicy.Start.YIELD,
+            RowSwipePolicy.start(60f, 0f, HOLD + 200L, 1, SLOP, HOLD));
     }
 
     @Test
@@ -98,12 +100,12 @@ public class RowSwipePolicyTest {
     @Test
     public void aStillFingerUnderAMovingFrameDoesNotClaim() {
         // Screen deltas: the finger has not moved, whatever the frame under it did.
-        assertEquals(RowSwipePolicy.Start.WAIT, RowSwipePolicy.start(0f, 0f, 50L, 1, SLOP, LONG_PRESS));
+        assertEquals(RowSwipePolicy.Start.WAIT, RowSwipePolicy.start(0f, 0f, 50L, 1, SLOP, HOLD));
     }
 
     @Test
     public void aRealHorizontalDragOnTheScreenStillClaims() {
-        assertEquals(RowSwipePolicy.Start.CLAIM, RowSwipePolicy.start(-SLOP * 3f, 2f, 50L, 1, SLOP, LONG_PRESS));
+        assertEquals(RowSwipePolicy.Start.CLAIM, RowSwipePolicy.start(-SLOP * 3f, 2f, 50L, 1, SLOP, HOLD));
     }
 
     @Test

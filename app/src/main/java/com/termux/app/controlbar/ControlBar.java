@@ -290,6 +290,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
+        /** The pane's program keeps sideways swipes, or gives them back to the row. */
+        default void setSwipesToProgram(long paneId, boolean toProgram) {}
+
         /** Asks for the pane's name and gives it. */
         default void rename(long paneId) {}
 
@@ -313,7 +316,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public static PaneActions paneActionsOf(@NonNull TilingDesktop desktop) {
         return new PaneActions() {
             @Nullable @Override public PaneMenu.Subject menuOf(long paneId) {
-                return PaneMenu.subjectOf(desktop.snapshot(), paneId, desktop.paneTakesScale(paneId));
+                return PaneMenu.subjectOf(desktop.snapshot(), paneId, desktop.paneTakesScale(paneId),
+                    desktop.swipesToProgram(paneId) != null);
             }
             @Override public boolean toggleFloat(long paneId) {
                 return desktop.focusPane(paneId) && desktop.toggleFrontFloat();
@@ -344,6 +348,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @Override public boolean split(long paneId, boolean beside) {
                 return desktop.focusPane(paneId) && desktop.splitFocused(beside);
+            }
+            @Override public void setSwipesToProgram(long paneId, boolean toProgram) {
+                desktop.setSwipesToProgram(paneId, toProgram);
             }
             @Override public void rename(long paneId) {
                 desktop.renamePaneAsked(paneId);
@@ -5516,6 +5523,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 break;
             case SCALE:
                 actions.showScale(pane);
+                break;
+            case SWIPES_TO_PROGRAM:
+            case SWIPES_TO_WINDOWS:
+                actions.setSwipesToProgram(pane, action == PaneMenu.Action.SWIPES_TO_PROGRAM);
                 break;
             case MOVE:
                 if (row.place != null) actions.moveTo(pane, row.place);

@@ -13,9 +13,9 @@ import com.termux.app.terminal.TerminalBodySwipe;
  * finger has set off sideways enough to be the row's rather than the terminal's. {@link #release}
  * is asked as the claimed finger lifts: which way the row steps, or not at all. The terminal keeps
  * everything else: a tap, a vertical scroll (the angle), the long press and the selection it
- * starts (a still finger past the long-press time), a pinch (a second finger), and every drag while
- * the program tracks the mouse or asks for touch reports (the caller asks
- * {@link TerminalBodySwipe#yieldsSideways} as the finger lands and again at the claim).
+ * starts (a still finger past its hold time), a pinch (a second finger), a held finger's mouse
+ * drag, and every drag while the program asks for touch reports or its pane sends it the swipes (the
+ * caller asks {@link TerminalBodySwipe#yieldsSideways} as the finger lands and again at the claim).
  * A drag on a gap resizes and never reaches here, and Android's back gesture takes its own edge
  * before the pane sees it.
  */
@@ -37,11 +37,11 @@ public final class RowSwipePolicy {
 
     /** What a moving finger decides ({@link #start}). */
     public enum Start {
-        /** Still within the touch slop and before the long press: watch on. */
+        /** Still within the touch slop and before the hold: watch on. */
         WAIT,
         /** It set off sideways: the row takes the gesture and the terminal is sent a cancel. */
         CLAIM,
-        /** The terminal's: it set off up or down, a second finger came, or the long press is the terminal's. */
+        /** The terminal's: it set off up or down, a second finger came, or the finger held. */
         YIELD
     }
 
@@ -50,15 +50,14 @@ public final class RowSwipePolicy {
      * {@code dy}) px from where it landed, {@code heldMs} after it landed, with {@code pointers}
      * fingers down. Past the touch slop {@code slopPx} it claims when at least
      * {@link TerminalBodySwipe#SIDEWAYS_RATIO} times as far across as up or down (about 34 degrees
-     * off the horizontal at most); else it yields. A finger still in the slop at the long press
-     * ({@code longPressMs}) yields: the long press is the terminal's.
+     * off the horizontal at most); else it yields. A finger that had not left the slop by the
+     * terminal's hold ({@code holdMs}) yields: the hold is the terminal's, also when the finger
+     * leaves with no move before it and the terminal's own timer, on a busy thread, is late.
      */
     @NonNull
-    public static Start start(float dx, float dy, long heldMs, int pointers, float slopPx, long longPressMs) {
-        if (pointers > 1) return Start.YIELD;
-        if (dx * dx + dy * dy <= slopPx * slopPx) {
-            return heldMs >= longPressMs ? Start.YIELD : Start.WAIT;
-        }
+    public static Start start(float dx, float dy, long heldMs, int pointers, float slopPx, long holdMs) {
+        if (pointers > 1 || heldMs >= holdMs) return Start.YIELD;
+        if (dx * dx + dy * dy <= slopPx * slopPx) return Start.WAIT;
         return TerminalBodySwipe.isSideways(dx, dy) ? Start.CLAIM : Start.YIELD;
     }
 

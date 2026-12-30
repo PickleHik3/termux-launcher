@@ -11,6 +11,10 @@ Touch is tuned for full-screen programs, not only for a shell prompt.
 
 - **Drag scrolls.** Inside a program that tracks the mouse the drag becomes scroll-wheel events,
   so lists in `htop`, lazygit or vim scroll as expected.
+- **A sideways swipe changes window**, over these programs too. To scroll the program sideways
+  instead, tap the [pane pill](Panes_Windows_And_Sessions.md#the-titlebar-and-the-pane-pill) and
+  then its swipe button. To keep every sideways swipe in the terminal, turn off **Settings →
+  Gestures → Swipe on the terminal to switch windows**.
 - **Tap clicks** when the running program tracks the mouse.
 - **Hold for a moment, then drag** to hold the mouse button. A small haptic hands the finger to the
   program; lift and that cell is clicked, or drag and the button stays down (a second haptic marks

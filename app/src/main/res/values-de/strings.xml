@@ -1037,6 +1037,8 @@
     <string name="control_bar_place_next">Zum nächsten Ort</string>
     <string name="window_pinned">An jeden Workspace angeheftet</string>
     <string name="window_unpinned">Nicht mehr angeheftet</string>
+    <string name="window_swipes_to_program">Seitliches Wischen geht ans Programm</string>
+    <string name="window_swipes_to_windows">Seitliches Wischen wechselt das Fenster</string>
     <string name="window_moved_home">Zu Home verschoben</string>
     <string name="quick_reply">Schnellantwort</string>
     <string name="quick_reply_sent">Gesendet</string>
@@ -1070,6 +1072,9 @@
     <string name="window_card_split_below">Darunter teilen</string>
     <string name="window_card_pin_all">An alle anheften</string>
     <string name="window_card_pin_all_description">An jeden Workspace anheften</string>
+    <string name="window_card_swipes_to_program">Wischen ans Programm</string>
+    <string name="window_card_swipes_to_program_description">Seitliches Wischen ans Programm senden</string>
+    <string name="window_card_swipes_to_windows_description">Mit seitlichem Wischen das Fenster wechseln</string>
     <string name="window_card_send_to">Senden an</string>
     <string name="window_card_send_to_place">An %1$s senden</string>
     <string name="window_card_here">%1$s, das Fenster ist hier</string>

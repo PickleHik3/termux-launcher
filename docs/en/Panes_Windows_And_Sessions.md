@@ -70,8 +70,9 @@ With a keyboard, leader+arrow keys focus the pane that way; up and down go on to
 or below. Leader+`[` and leader+`]` go to the previous and next window, leader+`Home` and leader+`End`
 to the first and last pane.
 
-On a terminal you can also **swipe sideways across its text** to move one window. Linux apps, the
-Display and floating panes keep their own swipes.
+On a terminal you can also **swipe sideways across its text** to move one window, over a full-screen
+program too. Linux apps, the Display and floating panes keep their own swipes. To give a terminal's
+program the sideways swipes, tap the pane pill and then its swipe button.
 
 ## Size panes
 <!-- asked: how do I make a pane wider | my pane size keeps snapping back | resize pane -->
@@ -107,7 +108,10 @@ at the bottom): its name, or a tab group's tabs, on the left, and the **pane pil
 in the focus colour on the focused pane.
 
 - **Tap the pill** for four floating buttons: minimise, maximise, float and close. A Linux app that
-  has settings gets a settings button too.
+  has settings gets a settings button too. While a terminal's program reads the mouse and there is
+  another window to go to, a **swipe button** comes first: tap it and sideways swipes scroll the
+  program instead of changing window. It is lit while on, stays with the pane, and a second tap
+  turns it off.
 - **Press the pill, then drag** to carry the pane, a tab group whole.
 - **Swipe on the titlebar** to move the screen, as on the Dock: down goes back up to Home or the
   Workspace above, sideways goes to the next window.
@@ -122,6 +126,7 @@ Dock opens that window's card. A pane's card has:
 - its name, **Rename** and a round **Close** (Close asks first while a program is running);
 - **Tiled**, **Maximised**, **Floating** and **Full screen**, the pane's own state lit;
 - **Split beside**, **Split below**, **Minimise** and **Pin to all**;
+- **Send swipes to program**, the pill's swipe button, while the pill has it;
 - **Send to**: a chip per Workspace, Home, and New.
 
 ## Tabs

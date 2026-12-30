@@ -1055,6 +1055,8 @@
     <string name="control_bar_place_next">Ir al lugar siguiente</string>
     <string name="window_pinned">Fijada en todos los Workspaces</string>
     <string name="window_unpinned">Ya no está fijada</string>
+    <string name="window_swipes_to_program">Los deslizamientos laterales van al programa</string>
+    <string name="window_swipes_to_windows">Los deslizamientos laterales cambian de ventana</string>
     <string name="window_moved_home">Movida a Inicio</string>
     <string name="quick_reply">Respuesta rápida</string>
     <string name="quick_reply_sent">Enviado</string>
@@ -1088,6 +1090,9 @@
     <string name="window_card_split_below">Dividir debajo</string>
     <string name="window_card_pin_all">Fijar en todos</string>
     <string name="window_card_pin_all_description">Fijar en todos los Workspaces</string>
+    <string name="window_card_swipes_to_program">Enviar gestos al programa</string>
+    <string name="window_card_swipes_to_program_description">Enviar los deslizamientos laterales al programa</string>
+    <string name="window_card_swipes_to_windows_description">Usar los deslizamientos laterales para cambiar de ventana</string>
     <string name="window_card_send_to">Enviar a</string>
     <string name="window_card_send_to_place">Enviar a %1$s</string>
     <string name="window_card_here">%1$s, la ventana está aquí</string>

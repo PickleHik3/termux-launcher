@@ -2378,6 +2378,11 @@ public final class TerminalView extends View {
         return mHoldExempt;
     }
 
+    /** Whether a finger down now has held and is the program's mouse: its drag is nobody else's. */
+    public boolean isHoldingMouse() {
+        return mHoldGesture.isHeld();
+    }
+
     /**
      * A hold is offered to any finger on the terminal itself, whether or not a program is reading
      * the mouse - a plain shell's hold is text selection. A real pointer needs no hold, and a

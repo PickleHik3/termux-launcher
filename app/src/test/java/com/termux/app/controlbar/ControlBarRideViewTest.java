@@ -1007,7 +1007,7 @@ public class ControlBarRideViewTest {
 
     private final class FakeActions implements ControlBar.PaneActions {
         @Nullable @Override public PaneMenu.Subject menuOf(long paneId) {
-            return PaneMenu.subjectOf(stack, paneId, true);
+            return PaneMenu.subjectOf(stack, paneId, true, false);
         }
         @Override public boolean toggleFloat(long paneId) { calls.add("float " + paneId); return true; }
         @Override public boolean togglePin(long paneId) { calls.add("pin " + paneId); return true; }

@@ -84,7 +84,7 @@ public class PaneButtonsTest {
         TitleBar.Box pill = new TitleBar.Box(400f, 2f, 490f, 22f * density);
         TitleBar.Box box = TitleBar.buttons(500f, bar, pill, density, false, 4);
         PaneButtons buttons = new PaneButtons(owner);
-        buttons.show(box, pill, new TilingTabStrip.Button[] {TilingTabStrip.Button.CLOSE}, false, b -> { });
+        buttons.show(box, pill, new TilingTabStrip.Button[] {TilingTabStrip.Button.CLOSE}, false, false, b -> { }, null);
         assertTrue(buttons.holdsContent());
         java.lang.reflect.Field f = PaneButtons.class.getDeclaredField("mPopup");
         f.setAccessible(true);
@@ -146,8 +146,8 @@ public class PaneButtonsTest {
         TitleBar.Box box = TitleBar.closePill(100f, 300f, 500f, bar, density, false);
         PaneButtons buttons = new PaneButtons(owner);
         final int[] pressed = {0};
-        buttons.show(box, tab, new TilingTabStrip.Button[] {TilingTabStrip.Button.CLOSE_TAB}, false,
-            b -> pressed[0]++);
+        buttons.show(box, tab, new TilingTabStrip.Button[] {TilingTabStrip.Button.CLOSE_TAB}, false, false,
+            b -> pressed[0]++, null);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         assertTrue(buttons.isShowing());
         View slot = (View) popupOf(buttons).getContentView().getParent();
@@ -163,7 +163,7 @@ public class PaneButtonsTest {
         TitleBar.Box bar = new TitleBar.Box(0f, 0f, 500f, 24f * density);
         TitleBar.Box box = TitleBar.closePill(100f, 300f, 500f, bar, density, false);
         PaneButtons buttons = new PaneButtons(owner);
-        buttons.show(box, bar, new TilingTabStrip.Button[] {TilingTabStrip.Button.CLOSE_TAB}, false, b -> { });
+        buttons.show(box, bar, new TilingTabStrip.Button[] {TilingTabStrip.Button.CLOSE_TAB}, false, false, b -> { }, null);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         LayerPopupWindow popup = popupOf(buttons);
         org.junit.Assert.assertNull("only the rounded glass draws", popup.getBackground());
@@ -188,7 +188,7 @@ public class PaneButtonsTest {
         PaneButtons buttons = new PaneButtons(owner);
         buttons.show(box, pill, new TilingTabStrip.Button[] {TilingTabStrip.Button.MINIMISE,
             TilingTabStrip.Button.MAXIMISE, TilingTabStrip.Button.FLOAT, TilingTabStrip.Button.CLOSE},
-            false, b -> { });
+            false, false, b -> { }, null);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         View slot = (View) popupOf(buttons).getContentView().getParent();
         int[] at = new int[2];
@@ -202,6 +202,30 @@ public class PaneButtonsTest {
     }
 
     @Test
+    public void swipesIsLitWhileTheProgramGetsThemAndItsGlyphKeepsItsSize() throws Exception {
+        layered(100, 300);
+        float density = activity.getResources().getDisplayMetrics().density;
+        TitleBar.Box bar = new TitleBar.Box(0f, 0f, 500f, 24f * density);
+        TitleBar.Box pill = new TitleBar.Box(400f, 2f, 490f, 22f * density);
+        TitleBar.Box box = TitleBar.buttons(500f, bar, pill, density, false, 2);
+        PaneButtons buttons = new PaneButtons(owner);
+        for (boolean toProgram : new boolean[] {false, true}) {
+            buttons.show(box, pill, new TilingTabStrip.Button[] {TilingTabStrip.Button.SWIPES,
+                TilingTabStrip.Button.CLOSE}, false, toProgram, b -> { }, null);
+            java.lang.reflect.Field f = PaneButtons.class.getDeclaredField("mRow");
+            f.setAccessible(true);
+            ViewGroup row = (ViewGroup) f.get(buttons);
+            android.widget.ImageView swipes = (android.widget.ImageView) row.getChildAt(0);
+            android.widget.ImageView close = (android.widget.ImageView) row.getChildAt(1);
+            assertEquals("lit: " + toProgram, toProgram,
+                swipes.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+            assertEquals("its glyph is the size of the others", close.getPaddingLeft(), swipes.getPaddingLeft());
+            assertEquals(close.getPaddingTop(), swipes.getPaddingTop());
+            buttons.dismiss();
+        }
+    }
+
+    @Test
     public void growStartsFromTheBoxTheSlabReallyFills() throws Exception {
         layered(-300, 300);
         float density = activity.getResources().getDisplayMetrics().density;
@@ -211,7 +235,7 @@ public class PaneButtonsTest {
         PaneButtons buttons = new PaneButtons(owner);
         buttons.show(box, pill, new TilingTabStrip.Button[] {TilingTabStrip.Button.MINIMISE,
             TilingTabStrip.Button.MAXIMISE, TilingTabStrip.Button.FLOAT, TilingTabStrip.Button.CLOSE},
-            false, b -> { });
+            false, false, b -> { }, null);
         java.lang.reflect.Field f = PaneButtons.class.getDeclaredField("mGrow");
         f.setAccessible(true);
         float[] grow = (float[]) f.get(buttons);
@@ -236,7 +260,7 @@ public class PaneButtonsTest {
         TitleBar.Box bar = new TitleBar.Box(0f, 0f, 500f, 24f * density);
         TitleBar.Box box = TitleBar.closePill(100f, 300f, 500f, bar, density, false);
         PaneButtons buttons = new PaneButtons(plainOwner);
-        buttons.show(box, bar, new TilingTabStrip.Button[] {TilingTabStrip.Button.CLOSE_TAB}, false, b -> { });
+        buttons.show(box, bar, new TilingTabStrip.Button[] {TilingTabStrip.Button.CLOSE_TAB}, false, false, b -> { }, null);
         assertTrue(buttons.isShowing());
         buttons.dismiss();
         org.junit.Assert.assertFalse(buttons.isShowing());
@@ -250,9 +274,9 @@ public class PaneButtonsTest {
         org.junit.Assert.assertEquals(com.termux.R.drawable.ic_rl_edit,
             PaneButtons.glyphOf(TilingTabStrip.Button.RENAME));
         org.junit.Assert.assertEquals(com.termux.R.string.tiling_header_move,
-            PaneButtons.nameOf(TilingTabStrip.Button.MOVE, false));
+            PaneButtons.nameOf(TilingTabStrip.Button.MOVE, false, false));
         org.junit.Assert.assertEquals(com.termux.R.string.tiling_header_rename,
-            PaneButtons.nameOf(TilingTabStrip.Button.RENAME, false));
+            PaneButtons.nameOf(TilingTabStrip.Button.RENAME, false, false));
     }
 
     private static android.view.MotionEvent multi(int action, int index, float[] xs, int[] ids) {

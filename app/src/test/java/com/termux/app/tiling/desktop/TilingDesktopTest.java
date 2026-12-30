@@ -6868,6 +6868,105 @@ public class TilingDesktopTest {
         assertEquals("the release stepped to the next bay", 2L, desktop.frontFocusedPaneId());
     }
 
+    /** Pane {@code id}'s terminal runs a program that sent {@code modes}. */
+    private void runsProgram(TilingDesktop desktop, long id, String modes) {
+        com.termux.view.TerminalView terminal = host.panes.getViewForSession(host.live.get(desktop.handleOf(id)));
+        if (terminal.mRenderer == null) {
+            paneHost.textSizePx = 16;
+            paneHost.configurePaneView(terminal);
+            idle();
+        }
+        if (terminal.mEmulator == null) fill(terminal);
+        byte[] sent = modes.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        terminal.mEmulator.append(sent, sent.length);
+    }
+
+    @Test public void withNoWindowToGoToAProgramReadingTheMouseKeepsTheSwipe() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        runsProgram(desktop, 1, "\033[?1002h\033[?1006h");
+        assertFalse(desktop.terminalGivesSwipe(1));
+        org.junit.Assert.assertNull("nothing to choose", desktop.swipesToProgram(1));
+    }
+
+    @Test public void aSwipeOverAProgramReadingTheMouseChangesWindowUnlessItsPaneSendsItTheSwipes() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.focusPane(1);
+        idle();
+        org.junit.Assert.assertNull("a plain shell has nothing to choose", desktop.swipesToProgram(1));
+        runsProgram(desktop, 1, "\033[?1002h\033[?1006h");
+        assertEquals(false, desktop.swipesToProgram(1));
+        TilingDesktopView.PaneFrame body = frame(desktop, 1);
+        int[] at = inRoot(body);
+        float x = at[0] + body.getWidth() / 2f;
+        float y = at[1] + body.getHeight() / 2f;
+
+        desktop.onPaneButton(1, TilingTabStrip.Button.SWIPES, new android.graphics.Rect());
+        drag(x, y, -300f, 0f, 6, () -> {});
+        idle();
+        assertEquals("the pane's program keeps the swipe", 1L, desktop.frontFocusedPaneId());
+        assertEquals(true, desktop.swipesToProgram(1));
+        // Back at the prompt there is no program to send them to.
+        runsProgram(desktop, 1, "\033[?1002l");
+        assertTrue(desktop.terminalGivesSwipe(1));
+
+        desktop.setSwipesToProgram(1, false);
+        runsProgram(desktop, 1, "\033[?1002h\033[?5523h");
+        assertFalse("a program that reads fingers always keeps them", desktop.terminalGivesSwipe(1));
+        org.junit.Assert.assertNull(desktop.swipesToProgram(1));
+        runsProgram(desktop, 1, "\033[?5523l");
+        desktop.setTerminalSwipes(false);
+        assertFalse("Settings has the swipe off", desktop.terminalGivesSwipe(1));
+        org.junit.Assert.assertNull(desktop.swipesToProgram(1));
+        desktop.setTerminalSwipes(true);
+
+        // The test's shell has no emulator of its own, which the step's relayout would ask for.
+        drag(x, y, -300f, 0f, 6, () -> frame(desktop, 1).terminal().mEmulator = null);
+        idle();
+        assertEquals("the swipe went to the next window", 2L, desktop.frontFocusedPaneId());
+    }
+
+    @Test public void aFingerThatHeldFirstIsTheTerminalsAlsoWhenABusyThreadHasNotNoticedTheHold() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.focusPane(1);
+        idle();
+        TilingDesktopView.PaneFrame body = frame(desktop, 1);
+        int[] at = inRoot(body);
+        float x = at[0] + body.getWidth() / 2f;
+        float y = at[1] + body.getHeight() / 2f;
+
+        // Its first move comes past the hold time, before the terminal's own timer has run.
+        oneMove(x, y, 500L, 500L);
+        assertEquals("the hold's drag is the terminal's", 1L, desktop.frontFocusedPaneId());
+        // The same late move, with the batched one that shows the finger set off at once.
+        oneMove(x, y, 50L, 500L);
+        assertEquals("a swipe handled late still changes window", 2L, desktop.frontFocusedPaneId());
+    }
+
+    /** A finger that goes 300 px left in one event: 100 px by {@code firstMs}, the rest by {@code lastMs}. */
+    private void oneMove(float x, float y, long firstMs, long lastMs) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(now, now + firstMs,
+            android.view.MotionEvent.ACTION_MOVE, x - 100f, y, 0);
+        move.addBatch(now + lastMs, x - 300f, y, 1f, 1f, 0);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + lastMs + 16L,
+            android.view.MotionEvent.ACTION_UP, x - 300f, y, 0);
+        for (android.view.MotionEvent event : new android.view.MotionEvent[] {down, move, up}) {
+            root.dispatchTouchEvent(event);
+            event.recycle();
+        }
+        idle();
+    }
+
     @Test public void aSecondFingerAnywhereCancelsAHeldRowSwipeAndTheLiftStepsNothing() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

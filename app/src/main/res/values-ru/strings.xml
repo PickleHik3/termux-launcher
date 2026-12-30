@@ -1073,6 +1073,8 @@
     <string name="control_bar_place_next">Перейти к следующему месту</string>
     <string name="window_pinned">Закреплено во всех Workspace</string>
     <string name="window_unpinned">Откреплено</string>
+    <string name="window_swipes_to_program">Боковые свайпы идут программе</string>
+    <string name="window_swipes_to_windows">Боковой свайп меняет окно</string>
     <string name="window_moved_home">Перемещено на главный экран</string>
     <string name="quick_reply">Быстрый ответ</string>
     <string name="quick_reply_sent">Отправлено</string>
@@ -1106,6 +1108,9 @@
     <string name="window_card_split_below">Разделить снизу</string>
     <string name="window_card_pin_all">Закрепить везде</string>
     <string name="window_card_pin_all_description">Закрепить во всех Workspace</string>
+    <string name="window_card_swipes_to_program">Свайпы — программе</string>
+    <string name="window_card_swipes_to_program_description">Передавать боковые свайпы программе</string>
+    <string name="window_card_swipes_to_windows_description">Менять окно боковым свайпом</string>
     <string name="window_card_send_to">Отправить в</string>
     <string name="window_card_send_to_place">Отправить в %1$s</string>
     <string name="window_card_here">%1$s, окно здесь</string>

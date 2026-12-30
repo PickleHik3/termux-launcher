@@ -1140,6 +1140,8 @@
     <!-- What a screen reader is told once a mark's Pin to all ran. -->
     <string name="window_pinned">Pinned to every Workspace</string>
     <string name="window_unpinned">Unpinned</string>
+    <string name="window_swipes_to_program">Sideways swipes go to the program</string>
+    <string name="window_swipes_to_windows">Sideways swipes change window</string>
     <string name="window_moved_home">Moved to Home</string>
     <string name="quick_reply">Quick reply</string>
     <string name="quick_reply_sent">Sent</string>
@@ -1174,6 +1176,9 @@
     <string name="window_card_split_below">Split below</string>
     <string name="window_card_pin_all">Pin to all</string>
     <string name="window_card_pin_all_description">Pin to every Workspace</string>
+    <string name="window_card_swipes_to_program">Send swipes to program</string>
+    <string name="window_card_swipes_to_program_description">Send sideways swipes to the program</string>
+    <string name="window_card_swipes_to_windows_description">Use sideways swipes to change window</string>
     <string name="window_card_send_to">Send to</string>
     <string name="window_card_send_to_place">Send to %1$s</string>
     <string name="window_card_here">%1$s, the window is here</string>

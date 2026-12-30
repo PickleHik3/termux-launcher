@@ -40,10 +40,15 @@ users the keys were made for already know.
    clearly sideways swipe on a terminal tile's text moves the row one bay and focuses the window
    focused last in the bay that lands (`Bays.bayStep`, `RowSwipePolicy`); nothing past the
    first or last bay. The view rests on whole bays, so a bay is the whole step. The terminal keeps
-   the swipe while it selects or a program tracks the mouse; Linux app windows keep their own
+   the swipe while it selects, while a held finger is the program's mouse, or while a program asked
+   for touch reports; Linux app windows keep their own
    swipes and the border hold (retired by ADR 0073; the control bar's swipes move there). This
    reverses the 2026-11-27 rule that nothing on a window's body changes the place, for terminals
-   only: their text has no sideways use of its own.
+   only: their text has no sideways use of its own. Since 2026-12-30 a program that tracks the
+   mouse gives the swipe away too, as herdr does with a right-click: while it reads the mouse the
+   pane's pill has a swipe button, and its card **Send swipes to program**, which hands sideways
+   swipes back to that pane's program and is kept with the pane. With no window to go to, or with
+   Settings' Swipe on the terminal to switch windows off, the program keeps them.
 
 By hand nothing changes: dragging a window or a gap keeps ADR 0048 §3, and splits from the window
 card or leader+J still go down to the least pane.
