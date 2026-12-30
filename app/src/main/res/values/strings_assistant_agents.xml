@@ -2,7 +2,8 @@
 <!-- Work given to coding agents (ADR 0091): the switch, and the chat each of them has. -->
 <resources>
     <string name="assistant_agents_title">Other agents</string>
-    <string name="assistant_agents_line">The Assistant can give work to Claude Code, Codex, OpenCode and pi.</string>
+    <string name="assistant_agents_line">Chat with Claude Code, Codex, OpenCode or pi on the Assistant page, or let the Assistant give them work.</string>
+    <string name="assistant_agents_header">Agents</string>
     <string name="assistant_agents_installed">Installed</string>
     <string name="assistant_agents_none">None</string>
     <string name="assistant_agent_open">open its chat</string>
@@ -13,4 +14,15 @@
     <string name="assistant_agent_from">The chat that started it</string>
     <string name="assistant_error_agent">The agent ended with an error.</string>
     <string name="assistant_job_ask_agent">Give this work to another agent?</string>
+    <string name="assistant_agent_not_signed_in">Not signed in</string>
+    <string name="assistant_agent_signed_out">%s is not signed in</string>
+    <string name="assistant_agent_sign_in">Sign in</string>
+    <string name="assistant_agent_sign_in_starts">Opening the sign-in page…</string>
+    <string name="assistant_agent_sign_in_browser">Sign in to %s in your browser</string>
+    <string name="assistant_agent_sign_in_code">If the page shows a code, copy it and come back here.</string>
+    <string name="assistant_agent_paste_code">Paste code</string>
+    <string name="assistant_agent_no_code">Copy the code from the page first.</string>
+    <string name="assistant_agent_open_again">Open again</string>
+    <string name="assistant_agent_sign_in_failed">The sign-in did not finish</string>
+    <string name="assistant_agent_account">With your %s account</string>
 </resources>

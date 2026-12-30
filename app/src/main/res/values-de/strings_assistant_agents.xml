@@ -2,7 +2,8 @@
 <!-- Work given to coding agents (ADR 0091): the switch, and the chat each of them has. -->
 <resources>
     <string name="assistant_agents_title">Andere Agenten</string>
-    <string name="assistant_agents_line">Der Assistent kann Claude Code, Codex, OpenCode und pi Arbeit geben.</string>
+    <string name="assistant_agents_line">Chatte auf der Assistenten-Seite mit Claude Code, Codex, OpenCode oder pi, oder lass den Assistenten ihnen Arbeit geben.</string>
+    <string name="assistant_agents_header">Agenten</string>
     <string name="assistant_agents_installed">Installiert</string>
     <string name="assistant_agents_none">Keiner</string>
     <string name="assistant_agent_open">seinen Chat öffnen</string>
@@ -13,4 +14,15 @@
     <string name="assistant_agent_from">Der Chat, der ihn gestartet hat</string>
     <string name="assistant_error_agent">Der Agent hat mit einem Fehler aufgehört.</string>
     <string name="assistant_job_ask_agent">Diese Arbeit einem anderen Agenten geben?</string>
+    <string name="assistant_agent_not_signed_in">Nicht angemeldet</string>
+    <string name="assistant_agent_signed_out">%s ist nicht angemeldet</string>
+    <string name="assistant_agent_sign_in">Anmelden</string>
+    <string name="assistant_agent_sign_in_starts">Die Anmeldeseite wird geöffnet…</string>
+    <string name="assistant_agent_sign_in_browser">Melde dich im Browser bei %s an</string>
+    <string name="assistant_agent_sign_in_code">Zeigt die Seite einen Code, kopiere ihn und komm hierher zurück.</string>
+    <string name="assistant_agent_paste_code">Code einfügen</string>
+    <string name="assistant_agent_no_code">Kopiere zuerst den Code von der Seite.</string>
+    <string name="assistant_agent_open_again">Erneut öffnen</string>
+    <string name="assistant_agent_sign_in_failed">Die Anmeldung wurde nicht abgeschlossen</string>
+    <string name="assistant_agent_account">Mit deinem %s-Konto</string>
 </resources>

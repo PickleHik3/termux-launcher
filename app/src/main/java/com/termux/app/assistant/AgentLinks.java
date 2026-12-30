@@ -11,8 +11,12 @@ import com.termux.app.assistant.link.CodingAgent;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -44,6 +48,10 @@ final class AgentLinks {
     private final ScheduledExecutorService clock;
     private final Map<Long, AgentLink> links = new HashMap<>();
     private final Map<Long, ScheduledFuture<?>> ends = new HashMap<>();
+    /** Whose program each chat has. */
+    private final Map<Long, CodingAgent> kinds = new HashMap<>();
+    /** Those that end with the turn they are in. */
+    private final Set<AgentLink> outdated = new HashSet<>();
 
     AgentLinks(@NonNull Programs programs, @NonNull File own, @NonNull ScheduledExecutorService clock) {
         this.programs = programs;
@@ -77,6 +85,7 @@ final class AgentLinks {
             link = AgentLink.start(agent.kind, program, folder, agent.model, agent.session, own, programs.starter(agent.chatId), programs::end);
             synchronized (this) {
                 links.put(agent.chatId, link);
+                kinds.put(agent.chatId, agent.kind);
             }
         }
         AgentLink its = link;
@@ -88,10 +97,39 @@ final class AgentLinks {
             return its.turn(text, host);
         } finally {
             over.set(true);
+            boolean old;
             synchronized (this) {
-                if (links.get(agent.chatId) == its) ends.put(agent.chatId, clock.schedule(() -> close(agent.chatId, its), IDLE_MS, TimeUnit.MILLISECONDS));
+                old = outdated.remove(its);
+                if (links.get(agent.chatId) == its) {
+                    if (old) links.remove(agent.chatId);
+                    else ends.put(agent.chatId, clock.schedule(() -> close(agent.chatId, its), IDLE_MS, TimeUnit.MILLISECONDS));
+                }
+            }
+            if (old) its.close();
+        }
+    }
+
+    /**
+     * The user signed in with {@code agent}: a program of it that runs may know only that they were not (Codex reads the
+     * account when it starts). The next message starts a new one. One that is at work does that first.
+     */
+    @WorkerThread
+    void renew(@NonNull CodingAgent agent) {
+        List<AgentLink> idle = new ArrayList<>();
+        synchronized (this) {
+            for (Map.Entry<Long, AgentLink> each : new ArrayList<>(links.entrySet())) {
+                if (kinds.get(each.getKey()) != agent) continue;
+                ScheduledFuture<?> end = ends.remove(each.getKey());
+                if (end == null) {
+                    outdated.add(each.getValue());
+                    continue;
+                }
+                end.cancel(false);
+                links.remove(each.getKey());
+                idle.add(each.getValue());
             }
         }
+        for (AgentLink each : idle) each.close();
     }
 
     private void close(long chatId, @NonNull AgentLink link) {
