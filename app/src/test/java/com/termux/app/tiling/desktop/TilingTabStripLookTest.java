@@ -231,6 +231,30 @@ public class TilingTabStripLookTest {
         assertEquals(600, slot.right);
     }
 
+    @Test public void aTilesPillLeadsWithSwipesWhileItsProgramReadsTheMouse() {
+        Boolean[] toProgram = {null};
+        View host = new View(ApplicationProvider.getApplicationContext());
+        TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
+            @Override public void onTabPressed(long paneId) { }
+            @Override public void onTabHeld(long paneId, float rawX, float rawY) { }
+            @Override public void onGripHeld(long shownId, float rawX, float rawY) { }
+            @Override public void onButton(long shownId, @NonNull TilingTabStrip.Button button,
+                                           @NonNull Rect anchor) { }
+            @Override public void onTabMove(long paneId, int step) { }
+            @Override public void onTabDetach(long paneId) { }
+            @Override public Boolean swipesToProgram(long paneId) { return toProgram[0]; }
+        }, 0xFFFFFFFF, 0xFF3366CC);
+        host.layout(0, 0, 600, 200);
+        strip.set(tabs("vim"), 1, false);
+        assertEquals("nothing to choose", 4, strip.controlCount());
+        toProgram[0] = false;
+        assertEquals(5, strip.controlCount());
+        assertEquals(TilingTabStrip.Button.SWIPES, strip.control(0));
+        assertEquals("Close stays at the end", TilingTabStrip.Button.CLOSE, strip.control(4));
+        strip.setActions(true, false);
+        assertEquals("a Float keeps its own swipes", TilingTabStrip.Button.MINIMISE, strip.control(0));
+    }
+
     @Test public void aLinuxAppWindowsPillLeadsWithSettingsATerminalsDoesNot() {
         TilingTabStrip strip = laidOut(600);
         java.util.List<TilingTabStrip.Tab> app = new java.util.ArrayList<>();
@@ -539,7 +563,7 @@ public class TilingTabStripLookTest {
         assertEquals(java.util.Arrays.asList(TilingTabStrip.Button.MINIMISE, TilingTabStrip.Button.CLOSE),
             java.util.Arrays.asList(home));
         assertEquals("a Float says it goes back to tiles", com.termux.R.string.tiling_header_tile,
-            PaneButtons.nameOf(TilingTabStrip.Button.TILE, false));
+            PaneButtons.nameOf(TilingTabStrip.Button.TILE, false, false));
 
         TilingTabStrip strip = laidOut(600);
         strip.set(tabs("vim"), 1, false);

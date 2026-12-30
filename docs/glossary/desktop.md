@@ -156,7 +156,10 @@ A clearly sideways swipe on a terminal **pane**'s text in a **Workspace**: the r
 that way and the pane focused last in the window that lands takes focus (finger left, the window to the
 right). Clearly sideways means 1.5 times as far across as up or down at the touch slop; it steps on a lift past 64 dp or a flick of 400 dp/s the way it travelled. Nothing past
 the first or last window. The terminal keeps taps, the long press, vertical scrolls, pinches, and every
-drag while it is selecting text, or a program tracks the mouse or asked for touch reports.
+drag while it is selecting text, a held finger is the program's mouse, or a program asked for touch
+reports. A program that tracks the mouse gives the swipe away unless the pane's pill or card sends it
+the swipes (**Send swipes to program**, kept with the pane), or there is no window to go to. Settings'
+Swipe on the terminal to switch windows turns the row swipe off.
 Terminals only, and an extra: the **control bar** moves between windows over everything, and a
 Linux app's pane, the Display and a **Float** keep their own swipes. A screen reader gets Next window
 and Previous window on the terminal instead.

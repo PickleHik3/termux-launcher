@@ -125,6 +125,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return false;
         }
 
+        /** Whether tile {@code paneId}'s program gets its sideways swipes; null while there is nothing to choose. */
+        @Nullable
+        default Boolean swipesToProgram(long paneId) {
+            return null;
+        }
+
         /** A row swipe on tile {@code paneId} lifted: the row steps one window {@code step} (-1 left, 1 right). */
         default boolean onTerminalSwipe(long paneId, int step) { return false; }
 
@@ -4127,6 +4133,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             @Override
             public void onButton(long shownId, @NonNull TilingTabStrip.Button button, @NonNull Rect anchor) {
                 mListener.onPaneButton(shownId, button, anchor);
+            }
+
+            @Nullable
+            @Override
+            public Boolean swipesToProgram(long paneId) {
+                return mListener.swipesToProgram(paneId);
             }
 
             @Override
@@ -8232,11 +8244,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 case MotionEvent.ACTION_POINTER_DOWN: {
                     if (mSwipe != SWIPE_WATCHING) return false;
                     addScreenMovement(ev);
-                    RowSwipePolicy.Start start = RowSwipePolicy.start(ev.getRawX() - mSwipeDownRawX,
-                        ev.getRawY() - mSwipeDownRawY, ev.getEventTime() - mSwipeDownTime, ev.getPointerCount(),
-                        mTouchSlop, ViewConfiguration.getLongPressTimeout());
+                    RowSwipePolicy.Start start = swipeStart(ev);
                     if (start == RowSwipePolicy.Start.WAIT) return false;
-                    // Asked again at the claim: a selection or mouse tracking may have begun meanwhile.
+                    // Asked again at the claim: a selection, a hold or a program's touch reports may have begun meanwhile.
                     if (start == RowSwipePolicy.Start.YIELD || !mListener.terminalGivesSwipe(mPaneId)) {
                         mSwipe = SWIPE_IDLE;
                         return false;
@@ -8255,6 +8265,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     mSwipe = SWIPE_IDLE;
                     return false;
             }
+        }
+
+        /**
+         * What the finger has decided by now, its batched moves asked first: a busy thread gets a
+         * whole swipe as one move, whose own time would read as a hold.
+         */
+        @NonNull
+        private RowSwipePolicy.Start swipeStart(@NonNull MotionEvent ev) {
+            float toRawX = ev.getRawX() - ev.getX() - mSwipeDownRawX;
+            float toRawY = ev.getRawY() - ev.getY() - mSwipeDownRawY;
+            long holdMs = com.termux.view.HoldTiming.holdTimeoutMs();
+            for (int h = 0; h < ev.getHistorySize(); h++) {
+                RowSwipePolicy.Start start = RowSwipePolicy.start(ev.getHistoricalX(h) + toRawX,
+                    ev.getHistoricalY(h) + toRawY, ev.getHistoricalEventTime(h) - mSwipeDownTime,
+                    ev.getPointerCount(), mTouchSlop, holdMs);
+                if (start != RowSwipePolicy.Start.WAIT) return start;
+            }
+            return RowSwipePolicy.start(ev.getX() + toRawX, ev.getY() + toRawY,
+                ev.getEventTime() - mSwipeDownTime, ev.getPointerCount(), mTouchSlop, holdMs);
         }
 
         /** The claimed row swipe's events, to its lift; true while it has the gesture. */
@@ -8605,7 +8634,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     ACTION_RENAME, getResources().getString(R.string.tiling_header_rename)));
                 for (int k = 0; k < mBar.controlCount() && k < ACTION_CONTROL_MAX; k++) {
                     info.addAction(new androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                        ACTION_CONTROL_BASE + k, getResources().getString(PaneButtons.nameOf(mBar.control(k), false))));
+                        ACTION_CONTROL_BASE + k, getResources().getString(PaneButtons.nameOf(mBar.control(k), false, false))));
                 }
             }
 

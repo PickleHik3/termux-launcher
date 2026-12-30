@@ -50,19 +50,19 @@ public class PaneMenuTest {
         TilingStack stack = stack();
         long shell = stack.open(SHELL);
         stack.open(SHELL);
-        assertEquals(Collections.singletonList(State.TILED), lit(PaneMenu.subjectOf(stack, shell, false)));
+        assertEquals(Collections.singletonList(State.TILED), lit(PaneMenu.subjectOf(stack, shell, false, false)));
 
         stack.setMaximised(shell, true);
-        assertEquals(Collections.singletonList(State.MAXIMISED), lit(PaneMenu.subjectOf(stack, shell, false)));
+        assertEquals(Collections.singletonList(State.MAXIMISED), lit(PaneMenu.subjectOf(stack, shell, false, false)));
 
         stack.setFullScreen(shell, true);
         assertEquals("full screen wins over maximised", Collections.singletonList(State.FULL_SCREEN),
-            lit(PaneMenu.subjectOf(stack, shell, false)));
+            lit(PaneMenu.subjectOf(stack, shell, false, false)));
 
         stack.setFullScreen(shell, false);
         stack.setFloat(shell, true);
-        assertEquals(Collections.singletonList(State.FLOATING), lit(PaneMenu.subjectOf(stack, shell, false)));
-        assertEquals(State.FLOATING, PaneMenu.subjectOf(stack, shell, false).state);
+        assertEquals(Collections.singletonList(State.FLOATING), lit(PaneMenu.subjectOf(stack, shell, false, false)));
+        assertEquals(State.FLOATING, PaneMenu.subjectOf(stack, shell, false, false).state);
     }
 
     @Test
@@ -72,7 +72,7 @@ public class PaneMenuTest {
         stack.open(SHELL);
         stack.setMinimised(shell, true);
 
-        assertEquals(Collections.singletonList(State.TILED), lit(PaneMenu.subjectOf(stack, shell, false)));
+        assertEquals(Collections.singletonList(State.TILED), lit(PaneMenu.subjectOf(stack, shell, false, false)));
     }
 
     @Test
@@ -82,7 +82,7 @@ public class PaneMenuTest {
         stack.movePane(app, Place.home(0));
         assertTrue(stack.placeOf(app).isHome());
 
-        PaneMenu.Subject card = PaneMenu.subjectOf(stack, app, false);
+        PaneMenu.Subject card = PaneMenu.subjectOf(stack, app, false, false);
 
         assertEquals(Collections.singletonList(State.FLOATING), lit(card));
         for (PaneMenu.Row row : card.states)
@@ -130,7 +130,7 @@ public class PaneMenuTest {
         long shell = stack.open(SHELL);
         stack.open(SHELL);
 
-        PaneMenu.Subject card = PaneMenu.subjectOf(stack, shell, true);
+        PaneMenu.Subject card = PaneMenu.subjectOf(stack, shell, true, false);
 
         assertEquals(Arrays.asList(Action.SPLIT_BESIDE, Action.SPLIT_STACKED, Action.MINIMISE, Action.FLOAT_AND_PIN),
             actions(card.actions));
@@ -143,8 +143,28 @@ public class PaneMenuTest {
         long app = stack.open(APP);
         stack.open(SHELL);
 
-        assertEquals(Action.SCALE, PaneMenu.subjectOf(stack, app, true).actions.get(4).action);
-        assertFalse(actions(PaneMenu.subjectOf(stack, app, false).actions).contains(Action.SCALE));
+        assertEquals(Action.SCALE, PaneMenu.subjectOf(stack, app, true, false).actions.get(4).action);
+        assertFalse(actions(PaneMenu.subjectOf(stack, app, false, false).actions).contains(Action.SCALE));
+    }
+
+    @Test
+    public void aTerminalWhoseProgramReadsTheMouseSaysWhoGetsItsSwipes() {
+        TilingStack stack = stack();
+        long shell = stack.open(SHELL);
+        assertEquals("nothing to say without such a program", 4,
+            PaneMenu.subjectOf(stack, shell, false, false).actions.size());
+
+        PaneMenu.Subject off = PaneMenu.subjectOf(stack, shell, false, true);
+        assertEquals(Action.SWIPES_TO_PROGRAM, off.actions.get(4).action);
+        assertFalse(off.actions.get(4).lit);
+
+        assertTrue(stack.setSwipesToProgram(shell, true));
+        PaneMenu.Subject on = PaneMenu.subjectOf(stack, shell, false, true);
+        assertEquals(Action.SWIPES_TO_WINDOWS, on.actions.get(4).action);
+        assertTrue(on.actions.get(4).lit);
+        assertFalse("a card drawn before is drawn again", on.sameAs(off));
+
+        assertFalse("a Linux app keeps its own swipes", stack.setSwipesToProgram(stack.open(APP), true));
     }
 
     @Test
@@ -154,14 +174,14 @@ public class PaneMenuTest {
         stack.open(SHELL);
         stack.setFloat(app, true);
 
-        PaneMenu.Subject card = PaneMenu.subjectOf(stack, app, false);
+        PaneMenu.Subject card = PaneMenu.subjectOf(stack, app, false, false);
         assertFalse(card.actions.get(0).enabled);
         assertFalse(card.actions.get(1).enabled);
         assertEquals(Action.PIN, card.actions.get(3).action);
         assertFalse(card.actions.get(3).lit);
 
         stack.setPinned(app, true);
-        PaneMenu.Row pin = PaneMenu.subjectOf(stack, app, false).actions.get(3);
+        PaneMenu.Row pin = PaneMenu.subjectOf(stack, app, false, false).actions.get(3);
         assertEquals(Action.UNPIN, pin.action);
         assertTrue(pin.lit);
     }
@@ -173,7 +193,7 @@ public class PaneMenuTest {
         stack.open(SHELL);
         stack.setMinimised(app, true);
 
-        PaneMenu.Subject card = PaneMenu.subjectOf(stack, app, true);
+        PaneMenu.Subject card = PaneMenu.subjectOf(stack, app, true, false);
         assertEquals(Arrays.asList(Action.SPLIT_BESIDE, Action.SPLIT_STACKED, Action.RESTORE, Action.FLOAT_AND_PIN,
             Action.SCALE), actions(card.actions));
         List<Boolean> enabled = new ArrayList<>();
@@ -187,7 +207,7 @@ public class PaneMenuTest {
         long shell = stack.open(SHELL);
         stack.setFullScreen(shell, true);
 
-        PaneMenu.Subject card = PaneMenu.subjectOf(stack, shell, false);
+        PaneMenu.Subject card = PaneMenu.subjectOf(stack, shell, false, false);
         assertFalse(card.actions.get(0).enabled);
         assertFalse(card.actions.get(3).enabled);
         assertTrue(card.actions.get(2).enabled);
@@ -202,7 +222,7 @@ public class PaneMenuTest {
         stack.open(SHELL);
         stack.movePane(stack.open(SHELL), Place.workspace(2));
 
-        List<PaneMenu.Row> chips = PaneMenu.subjectOf(stack, a, false).sendTo;
+        List<PaneMenu.Row> chips = PaneMenu.subjectOf(stack, a, false, false).sendTo;
 
         assertEquals(4, chips.size());
         assertEquals(Place.workspace(1), chips.get(0).place);
@@ -222,7 +242,7 @@ public class PaneMenuTest {
         TilingStack stack = TilingStack.empty(0);
         long a = stack.open(SHELL);
 
-        List<PaneMenu.Row> chips = PaneMenu.subjectOf(stack, a, false).sendTo;
+        List<PaneMenu.Row> chips = PaneMenu.subjectOf(stack, a, false, false).sendTo;
         PaneMenu.Row last = chips.get(chips.size() - 1);
         assertTrue(last.newWorkspace);
         assertFalse(last.enabled);
@@ -235,7 +255,7 @@ public class PaneMenuTest {
         long a = stack.open(SHELL);
         stack.renameWorkspace(1, "Work");
 
-        assertEquals("Work", PaneMenu.subjectOf(stack, a, false).sendTo.get(0).name);
+        assertEquals("Work", PaneMenu.subjectOf(stack, a, false, false).sendTo.get(0).name);
     }
 
     // ---- what a screen reader offers ------------------------------------------------------------
@@ -246,7 +266,7 @@ public class PaneMenuTest {
         long a = stack.open(SHELL);
         stack.open(SHELL);
 
-        List<PaneMenu.Row> flat = PaneMenu.subjectOf(stack, a, false).flat();
+        List<PaneMenu.Row> flat = PaneMenu.subjectOf(stack, a, false, false).flat();
 
         List<String> words = new ArrayList<>();
         for (PaneMenu.Row row : flat) words.add(row.toString());
@@ -260,16 +280,16 @@ public class PaneMenuTest {
         TilingStack stack = stack();
         long a = stack.open(SHELL);
         long b = stack.open(SHELL);
-        PaneMenu.Subject before = PaneMenu.subjectOf(stack, a, false);
-        assertTrue(before.sameAs(PaneMenu.subjectOf(stack, a, false)));
+        PaneMenu.Subject before = PaneMenu.subjectOf(stack, a, false, false);
+        assertTrue(before.sameAs(PaneMenu.subjectOf(stack, a, false, false)));
 
         stack.movePane(b, Place.workspace(2));
-        assertFalse(before.sameAs(PaneMenu.subjectOf(stack, a, false)));
+        assertFalse(before.sameAs(PaneMenu.subjectOf(stack, a, false, false)));
     }
 
     @Test
     public void anUnknownPaneHasNoCard() {
-        assertNull(PaneMenu.subjectOf(stack(), 99L, false));
+        assertNull(PaneMenu.subjectOf(stack(), 99L, false, false));
     }
 
     @Test
@@ -279,7 +299,7 @@ public class PaneMenuTest {
         stack.addDisplayPlace(2);
         long app = stack.openInDisplayPlace(APP);
 
-        PaneMenu.Subject card = PaneMenu.subjectOf(stack, app, false);
+        PaneMenu.Subject card = PaneMenu.subjectOf(stack, app, false, false);
 
         for (PaneMenu.Row row : card.actions) {
             boolean refused = row.action == Action.SPLIT_BESIDE || row.action == Action.SPLIT_STACKED

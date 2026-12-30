@@ -3819,21 +3819,66 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * Whether tile {@code paneId} of the Workspace in front is a terminal that gives a sideways
      * drag away ({@link com.termux.app.terminal.TerminalBodySwipe#yieldsSideways}): no selection, no
-     * program tracking the mouse or asking for touch reports. A Linux app's
-     * pane, the Display and the Assistant keep their own swipes.
+     * held finger, no program asking for touch reports, and Settings has the swipe on. A program
+     * that reads the mouse gives it away while there is a window to go to and the pane does not
+     * send it the swipes ({@link #setSwipesToProgram}). A Linux app's pane, the Display and the
+     * Assistant keep their own swipes.
      */
     @Override
     public boolean terminalGivesSwipe(long paneId) {
-        if (mDestroyed || !isWorkspaceInFront()) return false;
+        if (mDestroyed || !isWorkspaceInFront() || !mTerminalSwipes) return false;
         TilingPane pane = mStack.pane(paneId);
-        if (pane == null || pane.kind() != PaneKind.SHELL || pane.isFloat()) return false;
-        TerminalPaneController panes = mHost.panes();
-        TerminalView view = panes == null ? null : panes.getViewForSession(shellOf(paneId));
+        TerminalView view = tileTerminal(pane);
         if (view == null) return false;
         com.termux.terminal.TerminalEmulator emulator = view.mEmulator;
+        boolean readsMouse = emulator != null && emulator.isMouseTrackingActive();
         return com.termux.app.terminal.TerminalBodySwipe.yieldsSideways(false, view.isSelectingText(),
-            emulator != null && emulator.isMouseTrackingActive(),
-            emulator != null && emulator.isTouchReportsMode());
+            view.isHoldingMouse(), emulator != null && emulator.isTouchReportsMode(),
+            readsMouse && (pane.sendsSwipesToProgram() || !rowStepsFrom(paneId)));
+    }
+
+    /** The view of a tile's terminal; null for a Float, another kind of pane, or one with no view. */
+    @Nullable
+    private TerminalView tileTerminal(@Nullable TilingPane pane) {
+        if (pane == null || pane.kind() != PaneKind.SHELL || pane.isFloat()) return null;
+        TerminalPaneController panes = mHost.panes();
+        return panes == null ? null : panes.getViewForSession(shellOf(pane.id()));
+    }
+
+    /** Whether a sideways swipe on tile {@code paneId} has somewhere to go, either way ({@link #stepWindow}). */
+    private boolean rowStepsFrom(long paneId) {
+        int level = currentLevel();
+        TilingWorkspace workspace = mStack.workspace(level);
+        Windows.State state = workspace == null ? null : mWindows.get(workspace);
+        return state != null && (Windows.windowStep(state, paneId, 1, mAxis, level) != Windows.NONE
+            || Windows.windowStep(state, paneId, -1, mAxis, level) != Windows.NONE);
+    }
+
+    /**
+     * Whether pane {@code paneId}'s program gets its sideways swipes, for the pill's button and the
+     * pane's card; null while there is nothing to choose. There is while a tile's terminal in the
+     * Workspace in front runs a program that reads the mouse, there is a window to go to and
+     * Settings has the swipe on. A program that asked for touch reports always keeps its swipes.
+     */
+    @Nullable
+    @Override
+    public Boolean swipesToProgram(long paneId) {
+        if (mDestroyed || !isWorkspaceInFront() || !mTerminalSwipes) return null;
+        TilingPane pane = mStack.pane(paneId);
+        TerminalView view = tileTerminal(pane);
+        com.termux.terminal.TerminalEmulator emulator = view == null ? null : view.mEmulator;
+        if (emulator == null || !emulator.isMouseTrackingActive() || emulator.isTouchReportsMode()
+            || !rowStepsFrom(paneId)) return null;
+        return pane.sendsSwipesToProgram();
+    }
+
+    /** Pane {@code paneId}'s program keeps sideways swipes, or gives them back to the row; a short notice says which. */
+    public boolean setSwipesToProgram(long paneId, boolean toProgram) {
+        if (mDestroyed || !mStack.setSwipesToProgram(paneId, toProgram)) return false;
+        scheduleSave();
+        AppNotice.readout(mView.getContext(), R.drawable.ic_ms_swipe, mView.getContext().getString(
+            toProgram ? R.string.window_swipes_to_program : R.string.window_swipes_to_windows));
+        return true;
     }
 
     @Override
@@ -4080,6 +4125,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 TilingPane pane = mStack.pane(paneId);
                 TilingPaneContent content = pane == null ? null : mHost.content(pane.kind());
                 if (content != null) content.openSettings(paneId, contentIdOf(pane));
+                break;
+            }
+            case SWIPES: {
+                Boolean toProgram = swipesToProgram(paneId);
+                if (toProgram != null) setSwipesToProgram(paneId, !toProgram);
                 break;
             }
             case MINIMISE:
@@ -4369,6 +4419,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** Whether a swipe on a title bar moves the screen, a drag there picking up only after a rest. */
     public void setTitleBarSwipes(boolean on) {
         mTitleBarSwipes = on;
+    }
+
+    private boolean mTerminalSwipes = true;
+
+    /** Settings' Swipe on the terminal to switch windows: off, every sideways swipe stays the terminal's. */
+    public void setTerminalSwipes(boolean on) {
+        mTerminalSwipes = on;
     }
 
     @Nullable

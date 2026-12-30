@@ -58,7 +58,7 @@ public class PaneMenuViewTest {
         TilingStack stack = threePanes();
 
         // No sheets layer here: the card fills its parts and stays off screen.
-        card.showBelow(new View(activity), new Rect(), PaneMenu.subjectOf(stack, 1, false), "Terminal 1");
+        card.showBelow(new View(activity), new Rect(), PaneMenu.subjectOf(stack, 1, false, false), "Terminal 1");
 
         assertEquals("Terminal 1", String.valueOf(card.title()));
         assertEquals("exactly one tile lit: the window's state",
@@ -75,7 +75,7 @@ public class PaneMenuViewTest {
         List<String> chosen = new ArrayList<>();
         PaneMenuView card = card(activity, chosen);
         TilingStack stack = threePanes();
-        card.showBelow(new View(activity), new Rect(), PaneMenu.subjectOf(stack, 1, false), "Terminal 1");
+        card.showBelow(new View(activity), new Rect(), PaneMenu.subjectOf(stack, 1, false, false), "Terminal 1");
 
         card.clickState(2);
         card.clickAction(0);
@@ -95,7 +95,7 @@ public class PaneMenuViewTest {
         TilingStack stack = threePanes();
         stack.setFloat(2, true);
 
-        card.showBelow(new View(activity), new Rect(), PaneMenu.subjectOf(stack, 2, true), "App");
+        card.showBelow(new View(activity), new Rect(), PaneMenu.subjectOf(stack, 2, true, false), "App");
 
         assertEquals(Arrays.asList("Tiled:false", "Maximised:false", "Floating:true", "Full screen:false"),
             card.stateTiles());
@@ -104,6 +104,19 @@ public class PaneMenuViewTest {
         assertEquals(Arrays.asList(false, false, true, true, true), card.actionsEnabled());
         card.clickAction(0);
         assertEquals("a quiet action takes no tap", new ArrayList<String>(), chosen);
+    }
+
+    @Test public void sendSwipesToProgramHasARowOfItsOwn() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        List<String> chosen = new ArrayList<>();
+        PaneMenuView card = card(activity, chosen);
+        TilingStack stack = threePanes();
+
+        card.showBelow(new View(activity), new Rect(), PaneMenu.subjectOf(stack, 1, false, true), "Terminal 1");
+
+        assertEquals("Send swipes to program", card.actionLabels().get(4));
+        card.clickAction(4);
+        assertEquals(Arrays.asList("SWIPES_TO_PROGRAM"), chosen);
     }
 
     @Test public void theCardStandsAboveTheWholeBarNeverOverIt() {
@@ -124,7 +137,7 @@ public class PaneMenuViewTest {
         layout(root);
 
         // The held mark's cell in the bar's top row.
-        assertTrue(card.show(bar, new Rect(40, 20, 120, 90), false, PaneMenu.subjectOf(stack, shell, false),
+        assertTrue(card.show(bar, new Rect(40, 20, 120, 90), false, PaneMenu.subjectOf(stack, shell, false, false),
             "Terminal"));
         layout(root);
 
@@ -156,7 +169,7 @@ public class PaneMenuViewTest {
             View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
         content.layout(0, 0, 480, 300);
 
-        assertTrue(card.show(bar, new Rect(0, 20, 60, 90), true, PaneMenu.subjectOf(stack, shell, false),
+        assertTrue(card.show(bar, new Rect(0, 20, 60, 90), true, PaneMenu.subjectOf(stack, shell, false, false),
             "Terminal"));
         assertEquals("the header carries Close, so it never goes", "Terminal", String.valueOf(card.title()));
     }

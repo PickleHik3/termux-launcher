@@ -1,6 +1,7 @@
 package com.termux.view;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -171,6 +172,29 @@ public class TerminalViewMousePixelsTest {
         assertEquals(renderer.mFontLineSpacing, mEmulator.getCellHeightPixels());
         assertTrue(pixelY >= 0);
         return (pixelX + 1) + ";" + (pixelY + 1);
+    }
+
+    @Test
+    public void aRealMousesPressOnAProgramThatReadsItIsTheProgramsToTheLift() {
+        long down = SystemClock.uptimeMillis();
+        mousePress(down, MotionEvent.ACTION_DOWN);
+        assertFalse("nobody reads the mouse", mView.isHoldingMouse());
+        mousePress(down, MotionEvent.ACTION_UP);
+
+        enter("\033[?1002h\033[?1006h");
+        mousePress(down, MotionEvent.ACTION_DOWN);
+        assertTrue(mView.isHoldingMouse());
+        mousePress(down, MotionEvent.ACTION_UP);
+        assertFalse(mView.isHoldingMouse());
+        dispatch(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, 50f, 50f, 0));
+        assertFalse("a finger has to hold first", mView.isHoldingMouse());
+    }
+
+    private void mousePress(long down, int action) {
+        MotionEvent event = MotionEvent.obtain(down, down, action, 50f, 50f, 0);
+        event.setSource(InputDevice.SOURCE_MOUSE);
+        mView.onTouchEvent(event);
+        event.recycle();
     }
 
     private void tap(float x, float y) {

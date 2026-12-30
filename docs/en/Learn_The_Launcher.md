@@ -102,8 +102,9 @@ More on the Dock:
 And two shortcuts away from it:
 
 - **The Home button** goes up to Home. Coming back from another app shows the place you left.
-- **Swipe sideways across a terminal's text** to move one window. A scroll, a text selection or a
-  program using the mouse keeps its own drag, and so does a Linux app. **Settings → Gestures → Swipe
+- **Swipe sideways across a terminal's text** to move one window, over a full-screen program too. A
+  scroll or a text selection keeps its own drag, and so does a Linux app. To give a program the swipe,
+  tap the pane pill at the end of the title bar, then its swipe button. **Settings → Gestures → Swipe
   on the terminal to switch windows** turns this off.
 
 ## Change how it looks: edit mode

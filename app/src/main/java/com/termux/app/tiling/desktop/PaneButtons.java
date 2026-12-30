@@ -41,6 +41,8 @@ final class PaneButtons {
     static final long IDLE_MS = 3000L;
     /** A button's glyph, in dp. */
     static final float GLYPH_DP = 16f;
+    /** How far a lit button's circle stands inside the pill's edge. */
+    static final float LIT_INSET_DP = 3f;
 
     /** What a button press asks for. */
     interface Press {
@@ -93,17 +95,12 @@ final class PaneButtons {
 
     /**
      * Shows {@code buttons} at {@code box} (the owner's coordinates, px), grown out of {@code from}
-     * (the pill's box) in one short ease; {@code maximised} names Maximise as Restore. A press goes
-     * to {@code press} after the buttons go.
+     * (the pill's box) in one short ease; {@code maximised} names Maximise as Restore, and
+     * {@code swipesToProgram} lights Swipes. A press goes to {@code press} after the buttons go; a
+     * Move button in {@code buttons} carries by {@code drag} (it does nothing when tapped).
      */
     void show(@NonNull TitleBar.Box box, @NonNull TitleBar.Box from, @NonNull TilingTabStrip.Button[] buttons,
-              boolean maximised, @NonNull Press press) {
-        show(box, from, buttons, maximised, press, null);
-    }
-
-    /** As above; a Move button in {@code buttons} carries by {@code drag} (it does nothing when tapped). */
-    void show(@NonNull TitleBar.Box box, @NonNull TitleBar.Box from, @NonNull TilingTabStrip.Button[] buttons,
-              boolean maximised, @NonNull Press press, @Nullable Drag drag) {
+              boolean maximised, boolean swipesToProgram, @NonNull Press press, @Nullable Drag drag) {
         dismiss();
         Context context = mOwner.getContext();
         float density = context.getResources().getDisplayMetrics().density;
@@ -139,12 +136,23 @@ final class PaneButtons {
             glyph.setImageResource(glyphOf(button));
             glyph.setImageTintList(ColorStateList.valueOf(ink));
             glyph.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            int pad = Math.max(0, Math.round((TitleBar.BUTTON_DP - GLYPH_DP) * density / 2f));
-            glyph.setPadding(pad, pad, pad, pad);
-            glyph.setContentDescription(context.getString(nameOf(button, maximised)));
+            glyph.setContentDescription(context.getString(nameOf(button, maximised, swipesToProgram)));
             glyph.setBackground(com.termux.app.chrome.surface.PhysicalSurfaceViews.rowStateLayer(context,
                 com.termux.app.chrome.surface.PhysicalSurfaceViews.spec(context,
                     com.termux.app.chrome.surface.PhysicalSurface.Level.RAISED)));
+            if (button == TilingTabStrip.Button.SWIPES && swipesToProgram) {
+                // On, it is lit as a card's parts are, clear of the pill's rim.
+                int accent = com.termux.app.wall.BorderGrabber.accent(context);
+                android.graphics.drawable.GradientDrawable lit = new android.graphics.drawable.GradientDrawable();
+                lit.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                lit.setColor(accent);
+                glyph.setBackground(new android.graphics.drawable.InsetDrawable(lit,
+                    Math.round(LIT_INSET_DP * density)));
+                glyph.setImageTintList(ColorStateList.valueOf(com.termux.app.controlbar.WindowPips.onAccent(accent)));
+            }
+            // After the background: an inset one brings its own padding.
+            int pad = Math.max(0, Math.round((TitleBar.BUTTON_DP - GLYPH_DP) * density / 2f));
+            glyph.setPadding(pad, pad, pad, pad);
             if (button == TilingTabStrip.Button.MOVE) {
                 MoveTouch move = new MoveTouch(drag, ViewConfiguration.get(context).getScaledTouchSlop());
                 mMove = move;
@@ -403,6 +411,7 @@ final class PaneButtons {
     static int glyphOf(@NonNull TilingTabStrip.Button button) {
         switch (button) {
             case SETTINGS: return R.drawable.ic_rl_settings;
+            case SWIPES: return R.drawable.ic_ms_swipe;
             case MINIMISE: return R.drawable.ic_rl_minimise;
             case MAXIMISE: return R.drawable.ic_rl_maximise;
             case FLOAT: return R.drawable.ic_rl_float_window;
@@ -416,9 +425,11 @@ final class PaneButtons {
     }
 
     @StringRes
-    static int nameOf(@NonNull TilingTabStrip.Button button, boolean maximised) {
+    static int nameOf(@NonNull TilingTabStrip.Button button, boolean maximised, boolean swipesToProgram) {
         switch (button) {
             case SETTINGS: return R.string.tiling_header_settings;
+            case SWIPES: return swipesToProgram ? R.string.window_card_swipes_to_windows_description
+                : R.string.window_card_swipes_to_program_description;
             case MINIMISE: return R.string.tiling_header_minimise;
             case MAXIMISE: return maximised ? R.string.tiling_header_restore : R.string.tiling_header_maximise;
             case FLOAT: return R.string.tiling_header_float;

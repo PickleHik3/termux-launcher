@@ -1055,6 +1055,8 @@
     <string name="control_bar_place_next">Aller à l’emplacement suivant</string>
     <string name="window_pinned">Épinglée à tous les Workspaces</string>
     <string name="window_unpinned">Désépinglée</string>
+    <string name="window_swipes_to_program">Les balayages latéraux vont au programme</string>
+    <string name="window_swipes_to_windows">Les balayages latéraux changent de fenêtre</string>
     <string name="window_moved_home">Déplacée vers l’accueil</string>
     <string name="quick_reply">Réponse rapide</string>
     <string name="quick_reply_sent">Envoyé</string>
@@ -1088,6 +1090,9 @@
     <string name="window_card_split_below">Diviser en dessous</string>
     <string name="window_card_pin_all">Épingler à tous</string>
     <string name="window_card_pin_all_description">Épingler à tous les Workspaces</string>
+    <string name="window_card_swipes_to_program">Gestes vers le programme</string>
+    <string name="window_card_swipes_to_program_description">Envoyer les balayages latéraux au programme</string>
+    <string name="window_card_swipes_to_windows_description">Changer de fenêtre par balayage latéral</string>
     <string name="window_card_send_to">Envoyer vers</string>
     <string name="window_card_send_to_place">Envoyer vers %1$s</string>
     <string name="window_card_here">%1$s, la fenêtre est ici</string>

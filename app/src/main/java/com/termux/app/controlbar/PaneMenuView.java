@@ -407,7 +407,7 @@ public final class PaneMenuView extends FrameLayout {
         return row;
     }
 
-    /** One row of actions; a short last row keeps its action at a column's width. */
+    /** One row of actions; a short last row keeps its action at a column's width, but Send swipes to program takes the row. */
     @NonNull
     private View actionRow(@NonNull List<PaneMenu.Row> parts) {
         LinearLayout row = new LinearLayout(getContext());
@@ -438,7 +438,10 @@ public final class PaneMenuView extends FrameLayout {
             action.setContentDescription(label(getContext(), part, true));
             action.setSelected(part.lit);
             act(action, part);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, px(PaneCardLayout.ACTION_DP), 1f);
+            boolean wide = part.action == PaneMenu.Action.SWIPES_TO_PROGRAM
+                || part.action == PaneMenu.Action.SWIPES_TO_WINDOWS;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, px(PaneCardLayout.ACTION_DP),
+                wide ? PaneCardLayout.ACTION_COLUMNS : 1f);
             if (i > 0) params.setMarginStart(px(PaneCardLayout.ACTION_GAP_DP));
             row.addView(action, params);
             mActionViews.add(action);
@@ -614,6 +617,8 @@ public final class PaneMenuView extends FrameLayout {
             case PIN:
             case UNPIN: return R.drawable.ic_ms_push_pin;
             case SCALE: return R.drawable.ic_ms_zoom_in;
+            case SWIPES_TO_PROGRAM:
+            case SWIPES_TO_WINDOWS: return R.drawable.ic_ms_swipe;
             default: return 0;
         }
     }
@@ -637,6 +642,12 @@ public final class PaneMenuView extends FrameLayout {
             case UNPIN:
                 return context.getString(flat ? R.string.window_card_pin_all_description : R.string.window_card_pin_all);
             case SCALE: return context.getString(R.string.window_menu_scale);
+            case SWIPES_TO_PROGRAM:
+            case SWIPES_TO_WINDOWS:
+                if (!flat) return context.getString(R.string.window_card_swipes_to_program);
+                return context.getString(row.action == PaneMenu.Action.SWIPES_TO_PROGRAM
+                    ? R.string.window_card_swipes_to_program_description
+                    : R.string.window_card_swipes_to_windows_description);
             case RENAME: return context.getString(R.string.window_menu_rename);
             case MOVE: {
                 String place = placeName(context, row);

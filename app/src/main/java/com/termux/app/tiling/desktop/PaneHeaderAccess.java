@@ -58,7 +58,7 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
         }
         for (int k = 0; k < header.controlCount(); k++) {
             header.controlBounds(k, mBounds);
-            if (mBounds.contains((int) x, (int) y)) return CONTROL + k;
+            if (mBounds.contains((int) x, (int) y)) return idOf(header.control(k));
         }
         return GRIP;
     }
@@ -69,7 +69,18 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
         if (header == null) return;
         for (int i = 0; i < header.tabCount(); i++) ids.add(i);
         ids.add(GRIP);
-        for (int k = 0; k < header.controlCount(); k++) ids.add(CONTROL + k);
+        for (int k = 0; k < header.controlCount(); k++) ids.add(idOf(header.control(k)));
+    }
+
+    /** A control's id is its button's own: the pill gains and loses one while a reader stands on another. */
+    private static int idOf(@NonNull TilingTabStrip.Button button) {
+        return CONTROL + button.ordinal();
+    }
+
+    /** Where control {@code id} stands on the pill now; -1 when it is gone. */
+    private static int controlOf(@NonNull TilingTabStrip header, int id) {
+        for (int k = 0; k < header.controlCount(); k++) if (idOf(header.control(k)) == id) return k;
+        return -1;
     }
 
     @Override
@@ -80,11 +91,12 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
             node.setBoundsInParent(new Rect(0, 0, 1, 1));
             return;
         }
-        if (id >= CONTROL) {
-            int k = id - CONTROL;
+        int k = controlOf(header, id);
+        if (k >= 0) {
             header.controlBounds(k, mBounds);
             node.setClassName(android.widget.Button.class.getName());
-            node.setContentDescription(mHost.getResources().getString(controlName(header.control(k), header.maximised())));
+            node.setContentDescription(mHost.getResources().getString(PaneButtons.nameOf(header.control(k),
+                header.maximised(), Boolean.TRUE.equals(header.swipesToProgram()))));
             node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
         } else if (id == GRIP) {
             node.setContentDescription(mHost.getResources().getString(R.string.tiling_header_grip_description));
@@ -122,7 +134,8 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
         if (header == null) return false;
         if (id >= CONTROL) {
             if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false;
-            int k = id - CONTROL;
+            int k = controlOf(header, id);
+            if (k < 0) return false;
             header.press(header.control(k), k);
             return true;
         }
@@ -168,10 +181,6 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
         if (!header.listener().onPaneMove(pane, move)) return false;
         mHost.announceForAccessibility(move.done(mHost.getResources()));
         return true;
-    }
-
-    private static int controlName(@NonNull TilingTabStrip.Button button, boolean maximised) {
-        return PaneButtons.nameOf(button, maximised);
     }
 
     private static int kindName(@NonNull PaneKind kind) {

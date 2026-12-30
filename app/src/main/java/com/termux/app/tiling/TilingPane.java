@@ -21,6 +21,8 @@ public final class TilingPane {
     boolean maximised;
     @Nullable FloatGeometry.Box floatBox;
     boolean fullScreen;
+    /** Its program keeps sideways swipes while it reads the mouse; else they page the row. */
+    boolean swipesToProgram;
     /** When it last came to the front among the Floats ({@link TilingStack#stacked}); 0 before it first did. */
     long raised;
     /** Its own colour ({@link PaneHues}), chosen once and kept with it; -1 until it is first asked. */
@@ -114,5 +116,13 @@ public final class TilingPane {
     /** Whether the pane takes the whole room of its Workspace (#426); kept with it and saved. */
     public boolean isFullScreen() {
         return fullScreen;
+    }
+
+    /**
+     * Whether a terminal's sideways swipes go to its program while that reads the mouse, instead of
+     * paging the row; kept with the pane and saved.
+     */
+    public boolean sendsSwipesToProgram() {
+        return swipesToProgram;
     }
 }

@@ -46,7 +46,7 @@ import java.util.Objects;
 final class TilingTabStrip {
 
     /** What the bar asks of its pane: the pill's buttons, a tab's Close, and Rename. */
-    enum Button { SETTINGS, MINIMISE, MAXIMISE, FLOAT, TILE, CLOSE, CLOSE_TAB, RENAME, MOVE }
+    enum Button { SETTINGS, SWIPES, MINIMISE, MAXIMISE, FLOAT, TILE, CLOSE, CLOSE_TAB, RENAME, MOVE }
 
     /** What a tap, a drag or a hold on the bar asks for. */
     interface Listener {
@@ -82,6 +82,15 @@ final class TilingTabStrip {
 
         /** A screen reader asked to take {@code paneId} out of its group into a pane of its own. */
         void onTabDetach(long paneId);
+
+        /**
+         * Whether {@code paneId}'s program gets its sideways swipes ({@link TilingDesktop#swipesToProgram});
+         * null while there is nothing to choose, and the pill then has no button for it.
+         */
+        @Nullable
+        default Boolean swipesToProgram(long paneId) {
+            return null;
+        }
 
         /** The moves a screen reader offers for {@code paneId} ({@link TilingDesktop#paneMoves}). */
         @NonNull
@@ -136,9 +145,11 @@ final class TilingTabStrip {
     private static final Button[] HOME_FLOAT_BUTTONS = {Button.MINIMISE, Button.CLOSE};
 
     /** The same, led by Settings, for a pane whose app has a settings page ({@link #hasSettings}). */
-    private static final Button[] PILL_SETTINGS_BUTTONS = withSettings(PILL_BUTTONS);
-    private static final Button[] FLOAT_SETTINGS_BUTTONS = withSettings(FLOAT_BUTTONS);
-    private static final Button[] HOME_FLOAT_SETTINGS_BUTTONS = withSettings(HOME_FLOAT_BUTTONS);
+    private static final Button[] PILL_SETTINGS_BUTTONS = led(Button.SETTINGS, PILL_BUTTONS);
+    private static final Button[] FLOAT_SETTINGS_BUTTONS = led(Button.SETTINGS, FLOAT_BUTTONS);
+    private static final Button[] HOME_FLOAT_SETTINGS_BUTTONS = led(Button.SETTINGS, HOME_FLOAT_BUTTONS);
+    /** A tile's, led by who gets its swipes, while its program reads the mouse ({@link Listener#swipesToProgram}). */
+    private static final Button[] PILL_SWIPES_BUTTONS = led(Button.SWIPES, PILL_BUTTONS);
 
     /** The buttons a pane's pill offers: only those that run ({@link TilingStack}'s rules). */
     @NonNull
@@ -160,9 +171,9 @@ final class TilingTabStrip {
     }
 
     @NonNull
-    private static Button[] withSettings(@NonNull Button[] buttons) {
+    private static Button[] led(@NonNull Button first, @NonNull Button[] buttons) {
         Button[] out = new Button[buttons.length + 1];
-        out[0] = Button.SETTINGS;
+        out[0] = first;
         System.arraycopy(buttons, 0, out, 1, buttons.length);
         return out;
     }
@@ -611,6 +622,18 @@ final class TilingTabStrip {
         if (actions == mActions) return false;
         mActions = actions;
         return true;
+    }
+
+    /** The pill's buttons as they stand now: a program that reads the mouse comes and goes under the bar. */
+    @NonNull
+    private Button[] actions() {
+        return mActions == PILL_BUTTONS && swipesToProgram() != null ? PILL_SWIPES_BUTTONS : mActions;
+    }
+
+    /** Whether the shown pane's program gets its sideways swipes; null while there is nothing to choose. */
+    @Nullable
+    Boolean swipesToProgram() {
+        return mTabs.isEmpty() ? null : mListener.swipesToProgram(mShown);
     }
 
     /** The pane is pinned: a pin mark follows its name; true when that changed. */
@@ -1698,12 +1721,13 @@ final class TilingTabStrip {
         ensureLaidOut();
         if (mTabs.isEmpty()) return;
         final long shown = mShown;
+        Button[] actions = actions();
         TitleBar.Box box = placed(TitleBar.buttons(mLaidWidth, mBar, mPill, mDensity, mAtBottom,
-            mActions.length));
-        buttons().show(box, mPill, mActions, mMaximised, button -> {
+            actions.length));
+        buttons().show(box, mPill, actions, mMaximised, Boolean.TRUE.equals(swipesToProgram()), button -> {
             mHost.invalidate();
             press(shown, button, mPill);
-        });
+        }, null);
         mHost.invalidate();
     }
 
@@ -1716,7 +1740,7 @@ final class TilingTabStrip {
         TitleBar.Box box = placed(TitleBar.tabControls(l, l + fit.widths[index], mLaidWidth, mBar, mDensity,
             mAtBottom, TAB_BUTTONS.length));
         final TitleBar.Box anchor = new TitleBar.Box(l, mBar.top, l + fit.widths[index], mBar.bottom);
-        buttons().show(box, anchor, TAB_BUTTONS, mMaximised,
+        buttons().show(box, anchor, TAB_BUTTONS, mMaximised, false,
             button -> press(pane, button == Button.CLOSE_TAB ? Button.CLOSE : button, anchor),
             new PaneButtons.Drag() {
                 @Override
@@ -1830,14 +1854,15 @@ final class TilingTabStrip {
         return mListener;
     }
 
-    /** The controls a screen reader finds on the pill: its buttons ({@link #actionsFor}). */
+    /** The controls a screen reader finds on the pill: its buttons ({@link #actions}). */
     int controlCount() {
-        return mActions.length;
+        return actions().length;
     }
 
     @NonNull
     Button control(int k) {
-        return mActions[Math.max(0, Math.min(mActions.length - 1, k))];
+        Button[] actions = actions();
+        return actions[Math.max(0, Math.min(actions.length - 1, k))];
     }
 
     /** Tab {@code i}'s target in the frame: a sole pane's name, or its tab clipped to the bar. */
@@ -1861,7 +1886,7 @@ final class TilingTabStrip {
     void controlBounds(int k, @NonNull Rect out) {
         ensureLaidOut();
         TitleBar.Box box = mPillTouch;
-        float slot = box.width() / mActions.length;
+        float slot = box.width() / actions().length;
         float left = box.left + k * slot;
         out.set(Math.round(left), Math.round(box.top), Math.round(left + slot), Math.round(box.bottom));
     }

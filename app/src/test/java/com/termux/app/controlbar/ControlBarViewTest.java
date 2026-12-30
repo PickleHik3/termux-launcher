@@ -1326,7 +1326,7 @@ public class ControlBarViewTest {
         com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.empty(1);
         stack.goTo(com.termux.app.tiling.Place.workspace(1));
         long shell = stack.open(com.termux.app.tiling.PaneSpec.shell(null));
-        markRows = PaneMenu.subjectOf(stack, shell, false).flat();
+        markRows = PaneMenu.subjectOf(stack, shell, false, false).flat();
         androidx.core.view.accessibility.AccessibilityNodeInfoCompat node =
             androidx.core.view.accessibility.AccessibilityNodeInfoCompat.obtain();
         view.populateMarkNodeForTest(1, node);

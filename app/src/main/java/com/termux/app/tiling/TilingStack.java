@@ -751,6 +751,14 @@ public final class TilingStack {
         return true;
     }
 
+    /** Sends a terminal's sideways swipes to its program, or back to the row; false for another kind of pane. */
+    public boolean setSwipesToProgram(long id, boolean toProgram) {
+        TilingPane pane = pane(id);
+        if (pane == null || pane.kind() != PaneKind.SHELL) return false;
+        pane.swipesToProgram = toProgram;
+        return true;
+    }
+
     /**
      * Where pane {@code id} stands as a Float, in dp in its room ({@link FloatGeometry}); kept
      * while it is a tile too. False when there is no such pane.
@@ -1713,6 +1721,7 @@ public final class TilingStack {
             if (pane.maximised) json.put("maximised", true);
             if (pane.floatBox != null) json.put("box", pane.floatBox.toJson());
             if (pane.fullScreen) json.put("fullScreen", true);
+            if (pane.swipesToProgram) json.put("swipesToProgram", true);
             if (pane.raised > 0) json.put("raised", pane.raised);
             if (pane.hue >= 0) json.put("hue", pane.hue);
             if (pane.program != null) json.put("program", pane.program.toJson());
@@ -1797,6 +1806,7 @@ public final class TilingStack {
             pane.maximised = !floating && !pane.minimised && json.optBoolean("maximised", false);
             pane.floatBox = FloatGeometry.Box.fromJson(json.optJSONArray("box"));
             pane.fullScreen = json.optBoolean("fullScreen", false);
+            pane.swipesToProgram = kind == PaneKind.SHELL && json.optBoolean("swipesToProgram", false);
             pane.raised = floating ? Math.max(0, json.optLong("raised", 0)) : 0;
             int hue = json.optInt("hue", -1);
             pane.hue = hue >= 0 && hue < PaneHues.COUNT ? hue : -1;

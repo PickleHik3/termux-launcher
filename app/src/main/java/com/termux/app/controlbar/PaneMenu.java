@@ -19,7 +19,8 @@ import java.util.Objects;
  * (with Rename and Close beside it) it holds three zones: the four states the pane can take, of
  * which exactly one is lit (Tiled, Maximised, Floating, Full screen); four actions (Split beside,
  * Split below, Minimise, Pin to all); and Send to, a chip per Workspace plus New, the one the
- * pane is in dimmed. A Linux app that takes a scale of its own keeps Scale as a fifth action.
+ * pane is in dimmed. A Linux app that takes a scale of its own keeps Scale as a fifth action, and a
+ * terminal whose program reads the mouse has Send swipes to program there.
  *
  * <p>Sizing a tile (a third, a half, two thirds) is left to the gaps' handles and the width keys;
  * tabbing and stacking to the pill's drag. Nothing here opens a list.
@@ -46,6 +47,8 @@ public final class PaneMenu {
         PIN, UNPIN,
         /** A Linux app's own scale. */
         SCALE,
+        /** A terminal's sideways swipes go to its program, and back to changing window. */
+        SWIPES_TO_PROGRAM, SWIPES_TO_WINDOWS,
         /** Names the pane: its tab, its card and its miniature say it. */
         RENAME,
         /** A Send to chip: the pane moves to {@link Row#place}. */
@@ -66,7 +69,7 @@ public final class PaneMenu {
         public final boolean newWorkspace;
         /** On a chip: the place the pane is in, dimmed. */
         public final boolean here;
-        /** Lit with the accent: the pane's state tile, or Pin to all while it is pinned. */
+        /** Lit with the accent: the pane's state tile, Pin to all while it is pinned, Send swipes to program while it does. */
         public final boolean lit;
         /** Whether a tap does anything; a part that cannot act is drawn quiet and takes no tap. */
         public final boolean enabled;
@@ -109,7 +112,7 @@ public final class PaneMenu {
         }
 
         @NonNull
-        static Row pin(@NonNull Action action, boolean lit, boolean enabled) {
+        static Row toggle(@NonNull Action action, boolean lit, boolean enabled) {
             return new Row(action, null, null, null, false, false, lit, enabled);
         }
 
@@ -155,7 +158,7 @@ public final class PaneMenu {
         @NonNull public final State state;
         /** The four state tiles, in {@link State} order, exactly one lit. */
         @NonNull public final List<Row> states;
-        /** Split beside, Split below, Minimise (Restore), Pin to all; Scale after them for a Linux app. */
+        /** Split beside, Split below, Minimise (Restore), Pin to all; after them Scale or Send swipes to program. */
         @NonNull public final List<Row> actions;
         /** Send to: a chip per Workspace (the pane's own dimmed), Home while it is elsewhere, New. */
         @NonNull public final List<Row> sendTo;
@@ -252,10 +255,11 @@ public final class PaneMenu {
 
     /**
      * The card of pane {@code paneId} in {@code stack}; {@code scales} whether its content takes
-     * a scale of its own. Null when the stack has no such pane.
+     * a scale of its own, {@code sharesSwipes} whether its program and the row both want a sideways
+     * swipe. Null when the stack has no such pane.
      */
     @Nullable
-    public static Subject subjectOf(@NonNull TilingStack stack, long paneId, boolean scales) {
+    public static Subject subjectOf(@NonNull TilingStack stack, long paneId, boolean scales, boolean sharesSwipes) {
         TilingPane pane = stack.pane(paneId);
         Place place = stack.placeOf(paneId);
         if (pane == null || place == null) return null;
@@ -282,10 +286,14 @@ public final class PaneMenu {
         actions.add(Row.of(Action.SPLIT_STACKED, tile));
         actions.add(minimised ? Row.of(Action.RESTORE) : Row.of(Action.MINIMISE, !inPlace));
         boolean pinnable = !minimised && !fullScreen && !inPlace && (floating || workspace != null);
-        actions.add(floating ? Row.pin(pane.isPinned() ? Action.UNPIN : Action.PIN, pane.isPinned(), pinnable)
-            : Row.pin(Action.FLOAT_AND_PIN, false, pinnable));
+        actions.add(floating ? Row.toggle(pane.isPinned() ? Action.UNPIN : Action.PIN, pane.isPinned(), pinnable)
+            : Row.toggle(Action.FLOAT_AND_PIN, false, pinnable));
         // A Linux app keeps its own scale (its DPI slider), as before the card.
         if (kind == PaneKind.LINUX_APP && scales) actions.add(Row.of(Action.SCALE, !minimised));
+        if (kind == PaneKind.SHELL && sharesSwipes) {
+            boolean toProgram = pane.sendsSwipesToProgram();
+            actions.add(Row.toggle(toProgram ? Action.SWIPES_TO_WINDOWS : Action.SWIPES_TO_PROGRAM, toProgram, true));
+        }
 
         return new Subject(paneId, kind, state, states, actions, sendTo(stack, place, workspace),
             minimised, floating, maximised, fullScreen);

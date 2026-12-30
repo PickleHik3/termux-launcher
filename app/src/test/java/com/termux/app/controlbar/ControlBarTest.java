@@ -167,10 +167,13 @@ public class ControlBarTest {
 
     private final class FakeActions implements ControlBar.PaneActions {
         @Nullable @Override public PaneMenu.Subject menuOf(long paneId) {
-            return PaneMenu.subjectOf(stack, paneId, true);
+            return PaneMenu.subjectOf(stack, paneId, true, false);
         }
         @Override public boolean toggleFloat(long paneId) { calls.add("float " + paneId); return true; }
         @Override public boolean togglePin(long paneId) { calls.add("pin " + paneId); return true; }
+        @Override public void setSwipesToProgram(long paneId, boolean toProgram) {
+            calls.add((toProgram ? "swipes to program " : "swipes to windows ") + paneId);
+        }
         @Override public boolean setFullScreen(long paneId, boolean fullScreen) {
             calls.add((fullScreen ? "full screen " : "leave full screen ") + paneId);
             return true;
@@ -213,7 +216,7 @@ public class ControlBarTest {
 
     @Test public void eachCardPartGoesToItsPanesAction() {
         long[] w = twoPanes();
-        PaneMenu.Subject menu = PaneMenu.subjectOf(stack, w[1], true);
+        PaneMenu.Subject menu = PaneMenu.subjectOf(stack, w[1], true, false);
         for (PaneMenu.Row row : menu.flat()) bar.onPaneMenuRow(w[1], row);
         // The fake stack does not change under the calls: each state tile steps from Tiled.
         assertEquals(Arrays.asList("rename 2", "maximise 2", "float 2", "full screen 2",
@@ -224,13 +227,13 @@ public class ControlBarTest {
     @Test public void aStateTileTakesTheStepsFromWhereThePaneStands() {
         long[] w = twoPanes();
         stack.setFloat(w[1], true);
-        bar.onPaneMenuRow(w[1], PaneMenu.subjectOf(stack, w[1], true).states.get(1));
+        bar.onPaneMenuRow(w[1], PaneMenu.subjectOf(stack, w[1], true, false).states.get(1));
         assertEquals("a Float tiles, then maximises", Arrays.asList("float 2", "maximise 2"), calls);
     }
 
     @Test public void theLitTileDoesNothing() {
         long[] w = twoPanes();
-        bar.onPaneMenuRow(w[1], PaneMenu.subjectOf(stack, w[1], true).states.get(0));
+        bar.onPaneMenuRow(w[1], PaneMenu.subjectOf(stack, w[1], true, false).states.get(0));
         assertEquals(Collections.emptyList(), calls);
     }
 
@@ -268,7 +271,7 @@ public class ControlBarTest {
 
     @Test public void aScreenReadersMarkActionsAreTheMenusFlatRows() {
         twoPanes();
-        assertEquals(PaneMenu.subjectOf(stack, 1, true).flat().size(), bar.markActions(0).size());
+        assertEquals(PaneMenu.subjectOf(stack, 1, true, false).flat().size(), bar.markActions(0).size());
         bar.onMarkAction(0, bar.markActions(0).get(0));
         assertEquals(Collections.singletonList("rename 1"), calls);
     }
@@ -283,13 +286,21 @@ public class ControlBarTest {
     @Test public void restoreFromTheMenuGoesToThePaneAsATapDoes() {
         long[] w = twoPanes();
         stack.setMinimised(w[1], true);
-        bar.onPaneMenuRow(w[1], PaneMenu.subjectOf(stack, w[1], true).actions.get(2));
+        bar.onPaneMenuRow(w[1], PaneMenu.subjectOf(stack, w[1], true, false).actions.get(2));
         assertEquals(Collections.singletonList("focus " + w[1]), calls);
+    }
+
+    @Test public void sendSwipesToProgramTurnsOnAndOffFromTheMenu() {
+        long[] w = twoPanes();
+        bar.onPaneMenuRow(w[0], PaneMenu.subjectOf(stack, w[0], true, true).actions.get(4));
+        stack.setSwipesToProgram(w[0], true);
+        bar.onPaneMenuRow(w[0], PaneMenu.subjectOf(stack, w[0], true, true).actions.get(4));
+        assertEquals(java.util.Arrays.asList("swipes to program " + w[0], "swipes to windows " + w[0]), calls);
     }
 
     @Test public void aMenuRowFromStaleRowsIsSpentAndTheRowsAreReadAgain() {
         long[] w = twoPanes();
-        PaneMenu.Subject shown = PaneMenu.subjectOf(stack, w[1], true);
+        PaneMenu.Subject shown = PaneMenu.subjectOf(stack, w[1], true, false);
         PaneMenu.Row move = shown.sendTo.get(1);
         // A Workspace comes under the card's numbers before the tap.
         stack.movePane(w[0], Place.workspace(2));
@@ -297,8 +308,8 @@ public class ControlBarTest {
 
         assertEquals(false, bar.chooseFromMenu(w[1], shown, move));
         assertEquals(Collections.emptyList(), calls);
-        assertEquals(true, bar.chooseFromMenu(w[1], PaneMenu.subjectOf(stack, w[1], true),
-            PaneMenu.subjectOf(stack, w[1], true).actions.get(0)));
+        assertEquals(true, bar.chooseFromMenu(w[1], PaneMenu.subjectOf(stack, w[1], true, false),
+            PaneMenu.subjectOf(stack, w[1], true, false).actions.get(0)));
     }
 
     private final class FakeHost implements ControlBar.Host {
