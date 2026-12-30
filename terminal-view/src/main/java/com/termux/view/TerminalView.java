@@ -3564,9 +3564,10 @@ public final class TerminalView extends View {
         if (flags == 0)
             return false;
         int unshifted = event.getUnicodeChar(0);
-        if ((unshifted & KeyCharacterMap.COMBINING_ACCENT) != 0 || layoutComposes(event)) {
+        if ((unshifted & KeyCharacterMap.COMBINING_ACCENT) != 0
+            || eventType != KittyKeyEncoder.EVENT_RELEASE && layoutComposes(event)) {
             // Composition happens in the legacy path, which owns mCombiningAccent and sends what it
-            // makes as text, press only: the protocol does not report the Alt Gr that made it.
+            // makes as text. A release is the protocol's: its key may have gone down before the accent.
             return false;
         }
         int modifiers = 0;

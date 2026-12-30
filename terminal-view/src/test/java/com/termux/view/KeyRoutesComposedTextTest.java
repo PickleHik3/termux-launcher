@@ -94,16 +94,16 @@ public class KeyRoutesComposedTextTest {
     @Test
     public void altGrTypesItsCharacterWhateverTheProgramAskedFor() {
         for (int flags = 0; flags <= ALL_FLAGS; flags++)
-            assertEquals("flags " + flags, "@", type(rig(flags), KeyEvent.KEYCODE_Q, ALT_GR));
+            pressOnly(rig(flags), KeyEvent.KEYCODE_Q, ALT_GR, flags, "@");
     }
 
     @Test
     public void aDeadKeyComposesWithTheNextKeyWhateverTheProgramAskedFor() {
         for (int flags = 0; flags <= ALL_FLAGS; flags++) {
             KeyRouteRig rig = rig(flags);
-            assertEquals("flags " + flags, "", type(rig, KeyEvent.KEYCODE_APOSTROPHE, ALT_GR));
+            pressOnly(rig, KeyEvent.KEYCODE_APOSTROPHE, ALT_GR, flags, "");
             pressOnly(rig, KeyEvent.KEYCODE_A, 0, flags, "á");
-            assertEquals("flags " + flags, "", type(rig, KeyEvent.KEYCODE_APOSTROPHE, ALT_GR));
+            pressOnly(rig, KeyEvent.KEYCODE_APOSTROPHE, ALT_GR, flags, "");
             pressOnly(rig, KeyEvent.KEYCODE_A, SHIFT, flags, "Á");
             assertEquals("flags " + flags, "", type(rig, KeyEvent.KEYCODE_GRAVE, 0));
             pressOnly(rig, KeyEvent.KEYCODE_A, 0, flags, "ã");
@@ -113,6 +113,16 @@ public class KeyRoutesComposedTextTest {
     private static void pressOnly(KeyRouteRig rig, int keyCode, int meta, int flags, String expected) {
         rig.view.onKeyDown(keyCode, KeyRouteRig.event(KeyEvent.ACTION_DOWN, keyCode, 0, meta));
         assertEquals("flags " + flags, utf8(expected), rig.drain());
+    }
+
+    @Test
+    public void aKeyLetGoWhileAnAccentWaitsIsStillReported() {
+        KeyRouteRig rig = rig(2 | 8);
+        rig.view.onKeyDown(KeyEvent.KEYCODE_A, KeyRouteRig.event(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A, 0, 0));
+        rig.drain();
+        type(rig, KeyEvent.KEYCODE_GRAVE, 0);
+        rig.view.onKeyUp(KeyEvent.KEYCODE_A, KeyRouteRig.event(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_A, 0, 0));
+        assertEquals("\033[97;1:3u", rig.drain());
     }
 
     @Test
