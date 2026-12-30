@@ -260,6 +260,7 @@ public class TermuxApplication extends Application {
         if (LauncherCtlStartPolicy.startsAtApplicationStart(currentProcessName(context),
             context.getPackageName())) {
             LauncherCtlApiServer.getInstance().ensureStartedAsync(context);
+            if (isTermuxFilesDirectoryAccessible) com.termux.app.assistant.LauncherSkill.start(context);
         }
         // terl.conf: one watch, and a check for a file changed while the app was not running.
         com.termux.app.settings.TrmxConfWatcher.start(context,

@@ -21,6 +21,11 @@
     <string name="assistant_skills_lede">Навык учит Ассистента одному виду работы. Это папка с файлом SKILL.md в ~/.agents/skills или ~/.assistant/skills.</string>
     <string name="assistant_skills_none">Навыки не найдены.</string>
     <string name="assistant_skills_problems">Проблемы</string>
+    <string name="assistant_skill_own">Лаунчер пишет этот навык для агентов-программистов и обновляет его вместе с собой. Если вы его измените, обновления его не тронут.</string>
+    <string name="assistant_skill_changed">Он был изменён, поэтому обновления его не трогают.</string>
+    <string name="assistant_skill_gone">Он был удалён, и сам лаунчер его больше не запишет.</string>
+    <string name="assistant_skill_put_back">Вернуть</string>
+    <string name="assistant_skill_put_back_line">«Вернуть» ставит на его место навык лаунчера, а изменения пропадут.</string>
     <string name="assistant_projects_lede">Если в папке есть свои инструкции или навыки, Ассистент спрашивает, использовать ли их. Здесь можно изменить ответ.</string>
     <string name="assistant_projects_none">О папках вас ещё не спрашивали.</string>
     <string name="assistant_projects_ask">Спросить снова</string>

@@ -2,7 +2,7 @@
 # show.sh <file> — draw an image in a pane of its own (never in this agent's own pane; that
 # would corrupt whatever TUI or output the agent's own shell is showing). Opens
 # `launcherctl pane open --no-focus -- kitten icat --hold <file>` and prints the pane id, the way
-# launcherctl's own JSON does. Usage: sh "<skill dir>/scripts/show.sh" out.png
+# launcherctl's own JSON does. Usage: sh "<skill dir>/show.sh" out.png
 set -eu
 
 file="${1:-}"

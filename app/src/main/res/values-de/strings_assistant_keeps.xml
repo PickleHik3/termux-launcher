@@ -21,6 +21,11 @@
     <string name="assistant_skills_lede">Ein Skill bringt dem Assistenten eine Art von Arbeit bei. Er ist ein Ordner mit einer SKILL.md in ~/.agents/skills oder ~/.assistant/skills.</string>
     <string name="assistant_skills_none">Keine Skills gefunden.</string>
     <string name="assistant_skills_problems">Probleme</string>
+    <string name="assistant_skill_own">Der Launcher schreibt diesen Skill für Coding-Agenten und erneuert ihn mit jedem Update. Wenn du ihn änderst, lassen Updates ihn in Ruhe.</string>
+    <string name="assistant_skill_changed">Er wurde geändert, deshalb lassen Updates ihn in Ruhe.</string>
+    <string name="assistant_skill_gone">Er wurde gelöscht, und der Launcher schreibt ihn nicht von selbst neu.</string>
+    <string name="assistant_skill_put_back">Wiederherstellen</string>
+    <string name="assistant_skill_put_back_line">Wiederherstellen ersetzt ihn durch den des Launchers, und die Änderungen gehen verloren.</string>
     <string name="assistant_projects_lede">Hat ein Ordner eigene Anweisungen oder Skills, fragt der Assistent, ob er sie verwenden soll. Hier änderst du deine Antwort.</string>
     <string name="assistant_projects_none">Du wurdest noch zu keinem Ordner gefragt.</string>
     <string name="assistant_projects_ask">Erneut fragen</string>
