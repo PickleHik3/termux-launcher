@@ -64,7 +64,7 @@ public class ScreenPageTest {
             }
             boolean holds = each.startsWith("[");
             String words = holds ? each.substring(1) : each;
-            int number = page.add(words + "\n", words.startsWith("#"), words.startsWith("~"));
+            int number = page.add(new ScreenPage.Element(words + "\n", words.startsWith("#"), words.startsWith("~"), false, 0, 0, 0, 0, 0));
             if (holds) open.push(number);
             else page.ended(number);
         }
@@ -82,12 +82,51 @@ public class ScreenPageTest {
     /** "Remove" says the same in every row. */
     @Test
     public void theRowAroundWhatWasAskedAboutHasToBeTheSame() {
-        ScreenPage was = page("Title", "[~list", "[row", "Anna, 3 min", "Remove", "]", "[row", "Ben", "Remove", "]", "]");
-        assertTrue(was.same(4, page("Other title", "[~list", "[row", "Anna, 4 min", "Remove", "]", "[row", "Cy", "Remove", "]", "]"), 4, true));
+        ScreenPage was = page("Title", "[~list", "[row", "Anna", "Remove", "]", "[row", "Ben", "Remove", "]", "]");
+        assertTrue(was.same(4, page("Other title", "[~list", "[row", "Anna", "Remove", "]", "[row", "Cy", "Remove", "]", "]"), 4, true));
         ScreenPage moved = page("Title", "[~list", "[row", "Ben", "Remove", "]", "[row", "Cy", "Remove", "]", "]");
         assertFalse(was.same(4, moved, 4, true));
         assertTrue("where nobody was asked, the button alone counts", was.same(4, moved, 4, false));
         assertTrue("found at another place", was.same(7, moved, 4, true));
+    }
+
+    /** A list that is moved fills the same row with another alarm. */
+    @Test
+    public void rowsThatDifferOnlyInFiguresAreNotTheSame() {
+        ScreenPage was = page("[~list", "[row", "07:00", "Delete", "]", "]"), is = page("[~list", "[row", "08:30", "Delete", "]", "]");
+        assertFalse(was.same(3, is, 3, true));
+        assertTrue(was.same(3, is, 3, false));
+    }
+
+    private static ScreenPage.Element at(String words, boolean presses, int window, int left, int top, int right, int bottom) {
+        return new ScreenPage.Element(words, false, false, presses, window, left, top, right, bottom);
+    }
+
+    @Test
+    public void whatAPressAtAPointIsForIsTheButtonAroundIt() {
+        ScreenPage page = new ScreenPage();
+        int all = page.add(at("", false, 0, 0, 0, 100, 100)), button = page.add(at("", true, 0, 0, 0, 100, 50)), text = page.add(at("Pay", false, 0, 10, 10, 40, 40));
+        page.ended(text);
+        page.ended(button);
+        int other = page.add(at("Total", false, 0, 0, 60, 100, 90));
+        page.ended(other);
+        page.ended(all);
+        assertEquals(button, page.at(20, 20));
+        assertEquals(button, page.at(90, 45));
+        assertEquals(other, page.at(5, 70));
+        assertEquals(all, page.at(5, 95));
+        assertEquals(-1, page.at(200, 5));
+    }
+
+    /** The small thing under a menu is not what is pressed. */
+    @Test
+    public void whatLiesUnderAnotherWindowIsNotAtThatPoint() {
+        ScreenPage page = new ScreenPage();
+        int menu = page.add(at("Delete", true, 0, 0, 0, 100, 50));
+        page.ended(menu);
+        int below = page.add(at("Hi", true, 1, 10, 10, 20, 20));
+        page.ended(below);
+        assertEquals(menu, page.at(15, 15));
     }
 
     /** What is written is what a press on Send sends. */

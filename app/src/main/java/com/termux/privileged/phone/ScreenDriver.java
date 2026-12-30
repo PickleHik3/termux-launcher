@@ -57,6 +57,9 @@ public final class ScreenDriver {
     private static final int PICTURE_SIDE = 1280, PICTURE_QUALITY = 70;
     /** The screen's edges belong to Android's own gestures. */
     private static final float EDGE = 0.12f;
+    /** How much of a picture is compared around a place, and how far its colours may be off, of 255. */
+    private static final int PIECE = 48, PIECE_OFF_MOST = 10;
+    private static final long PIECE_MOST_MS = 1_000L;
 
     /** Said when it is no longer there or something else; the caller looks again. */
     static final String CHANGED = "changed";
@@ -73,6 +76,8 @@ public final class ScreenDriver {
     private Look last = new Look();
     /** The last one's number. */
     private int look;
+    /** The picture that was taken at the last look; null for none. */
+    @Nullable private Bitmap shot;
     /** All that the last look showed. */
     private String shows = "";
     private boolean silent = true;
@@ -121,6 +126,7 @@ public final class ScreenDriver {
             String own = asked.optString("own");
             if (asked.optString("do").equals("end")) {
                 last = new Look();
+                shot = null;
                 disconnect();
                 return bytes(answer.put("ok", true), picture);
             }
@@ -172,6 +178,7 @@ public final class ScreenDriver {
                     problem = "unknown request";
             }
             if (problem != null) answer.put("problem", problem);
+            if (picture.length == 0) shot = null;
             if (!asked.optString("do").equals("look") || asked.optBoolean("settle")) settle(ua);
             // One that starts has nothing to read yet, and until then the launcher is still the one in front.
             boolean opens = problem == null && asked.optString("do").equals("open");
@@ -393,40 +400,47 @@ public final class ScreenDriver {
         out.app = front.owner;
         CharSequence title = titles.get(windows.indexOf(front));
         out.title = title == null ? "" : title.toString();
-        for (int i = 0; i < windows.size(); i++) if (ScreenPage.isRead(windows.get(i), front, own)) walk(roots.get(i), -1, 0, out);
+        for (int i = 0; i < windows.size(); i++) if (ScreenPage.isRead(windows.get(i), front, own)) walk(roots.get(i), i, -1, 0, out);
         return out;
     }
 
     private boolean saysNothing() {
-        for (AccessibilityNodeInfo node : last.nodes) {
+        return saysNothing(last.nodes);
+    }
+
+    private static boolean saysNothing(@NonNull List<AccessibilityNodeInfo> nodes) {
+        for (AccessibilityNodeInfo node : nodes) {
             if (node.getText() != null && node.getText().length() > 0 || node.getContentDescription() != null) return false;
         }
         return true;
     }
 
-    /** {@code under}: the number of the element it is part of that can be pressed, or -1. */
-    private static void walk(@NonNull AccessibilityNodeInfo node, int under, int depth, @NonNull Look into) throws JSONException {
+    /** {@code window}: its number, the topmost first. {@code under}: the number of the element it is part of that can be pressed, or -1. */
+    private static void walk(@NonNull AccessibilityNodeInfo node, int window, int under, int depth, @NonNull Look into) throws JSONException {
         if (into.nodes.size() >= NODES_MOST || depth > DEPTH_MOST) return;
         int number = -1;
+        boolean presses = node.isClickable() || node.isCheckable();
         if (node.isVisibleToUser()) {
-            number = into.page.add(node.getViewIdResourceName() + "|" + node.getText() + "|" + node.getContentDescription() + "\n",
-                node.isEditable(), node.isScrollable());
+            Rect at = new Rect();
+            node.getBoundsInScreen(at);
+            // A switch the user has turned meanwhile would be turned back.
+            String on = !node.isCheckable() ? "" : checked(node) ? "|on" : "|off";
+            number = into.page.add(new ScreenPage.Element(node.getViewIdResourceName() + "|" + node.getText() + "|" + node.getContentDescription() + on + "\n",
+                node.isEditable(), node.isScrollable(), presses, window, at.left, at.top, at.right, at.bottom));
             into.nodes.add(node);
-            into.list.put(written(node, under));
+            into.list.put(written(node, at, under).put("window", window));
         }
-        int inside = number >= 0 && (node.isClickable() || node.isCheckable()) ? number : under;
+        int inside = number >= 0 && presses ? number : under;
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo child = node.getChild(i);
-            if (child != null) walk(child, inside, depth + 1, into);
+            if (child != null) walk(child, window, inside, depth + 1, into);
         }
         if (number >= 0) into.page.ended(number);
     }
 
     @NonNull
-    private static JSONObject written(@NonNull AccessibilityNodeInfo node, int under) throws JSONException {
+    private static JSONObject written(@NonNull AccessibilityNodeInfo node, @NonNull Rect at, int under) throws JSONException {
         JSONObject out = new JSONObject();
-        Rect at = new Rect();
-        node.getBoundsInScreen(at);
         String type = node.getClassName() == null ? "" : node.getClassName().toString();
         out.put("type", type.substring(type.lastIndexOf('.') + 1));
         String id = node.getViewIdResourceName();
@@ -485,6 +499,58 @@ public final class ScreenDriver {
         return asked.optInt("look") == look && (!asked.optBoolean("exact") || last.page.same(seen(ua, own, null).page));
     }
 
+    /**
+     * Whether what stands at a point is what stood there at the last look, by its place in the app and its words. When the
+     * user said yes to it the whole screen counts, and where an app has no words for what it draws, the picture does.
+     */
+    private boolean isSameAt(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own, int x, int y) throws JSONException {
+        if (asked.optInt("look") != look) return false;
+        Look now = seen(ua, own, null);
+        boolean exact = asked.optBoolean("exact");
+        if (exact && !last.page.same(now.page)) return false;
+        int was = last.page.at(x, y), is = now.page.at(x, y);
+        if (was >= 0 && is >= 0) {
+            if (!last.nodes.get(was).equals(now.nodes.get(is)) || !last.page.same(was, now.page, is, exact)) return false;
+        } else if (was != is) {
+            return false;
+        }
+        if (!exact || was >= 0 && !saysNothing(last.nodes.subList(was, last.page.end(was)))) return true;
+        return !asked.optBoolean("theirs") && looksSame(ua, x, y);
+    }
+
+    /** Whether the piece of the screen around that point looks as in the last picture. The question over it may still be going away. */
+    private boolean looksSame(@NonNull UiAutomation ua, int x, int y) {
+        Bitmap was = shot;
+        if (was == null) return false;
+        long until = SystemClock.uptimeMillis() + PIECE_MOST_MS;
+        while (true) {
+            Bitmap is = ua.takeScreenshot();
+            if (is != null) {
+                float by = was.getWidth() / (float) is.getWidth();
+                Bitmap small = Bitmap.createScaledBitmap(is.copy(Bitmap.Config.ARGB_8888, false), was.getWidth(), was.getHeight(), true);
+                is.recycle();
+                if (off(was, small, Math.round(x * by), Math.round(y * by)) <= PIECE_OFF_MOST) return true;
+            }
+            if (SystemClock.uptimeMillis() > until) return false;
+            SystemClock.sleep(AGAIN_MS);
+        }
+    }
+
+    /** How far the colours of two pictures of one size are off around a point, on average. */
+    private static int off(@NonNull Bitmap was, @NonNull Bitmap is, int x, int y) {
+        int left = Math.max(0, x - PIECE / 2), top = Math.max(0, y - PIECE / 2);
+        int wide = Math.min(PIECE, was.getWidth() - left), high = Math.min(PIECE, was.getHeight() - top);
+        if (wide <= 0 || high <= 0) return 255;
+        int[] a = new int[wide * high], b = new int[wide * high];
+        was.getPixels(a, 0, wide, left, top, wide, high);
+        is.getPixels(b, 0, wide, left, top, wide, high);
+        long sum = 0L;
+        for (int i = 0; i < a.length; i++) {
+            for (int shift = 0; shift <= 16; shift += 8) sum += Math.abs((a[i] >> shift & 255) - (b[i] >> shift & 255));
+        }
+        return (int) (sum / (3L * a.length));
+    }
+
     /** Why no picture is taken: another app has a window of its own beside {@code asked}'s, or is there instead. Null when it is alone. */
     @Nullable
     private static String notAlone(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) {
@@ -518,7 +584,7 @@ public final class ScreenDriver {
         long held = hold ? 700L : 60L;
         if (asked.has("x")) {
             int x = asked.optInt("x"), y = asked.optInt("y");
-            if (!isSame(ua, asked, own) || !belongs(ua, asked, own, x, y)) return CHANGED;
+            if (!isSameAt(ua, asked, own, x, y) || !belongs(ua, asked, own, x, y)) return CHANGED;
             touch(ua, x, y, held);
             return null;
         }
@@ -566,9 +632,10 @@ public final class ScreenDriver {
     private String enter(@NonNull UiAutomation ua, @NonNull JSONObject asked, @NonNull String own) throws JSONException {
         AccessibilityNodeInfo node = asked.has("node") ? same(ua, asked, own) : null;
         if (asked.has("node") ? node == null : !isSame(ua, asked, own)) return CHANGED;
-        AccessibilityNodeInfo field = ua.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        // One of a web page knows itself that it has it; Android may name the page.
+        AccessibilityNodeInfo field = node != null ? node : ua.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if (field == null) return "no field has the focus";
-        if (node != null ? !node.equals(field) : !asked.optString("app").contentEquals(String.valueOf(field.getPackageName()))) return CHANGED;
+        if (node != null ? !node.isFocused() : !asked.optString("app").contentEquals(String.valueOf(field.getPackageName()))) return CHANGED;
         if (field.isPassword()) return "it is a password field";
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
             && field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())) return null;
@@ -590,7 +657,11 @@ public final class ScreenDriver {
         if (asked.has("node")) {
             moves = same(ua, asked, own);
             if (moves == null) return CHANGED;
-            while (moves != null && !(sideways ? aside(moves, right) != 0 : moves.isScrollable())) moves = moves.getParent();
+            // A slider only when it is the one that was named: that one was judged.
+            for (boolean named = true; moves != null; named = false) {
+                if (sideways ? aside(moves, right) != 0 && (named || !slides(moves)) : moves.isScrollable()) break;
+                moves = moves.getParent();
+            }
             if (moves == null) return "nothing there moves that way";
         } else {
             if (!isSame(ua, asked, own)) return CHANGED;
@@ -610,14 +681,20 @@ public final class ScreenDriver {
         return null;
     }
 
-    /** The largest that moves that way. */
+    /** Whether it sets a value and moves no page. */
+    private static boolean slides(@NonNull AccessibilityNodeInfo node) {
+        String type = String.valueOf(node.getClassName());
+        return node.getRangeInfo() != null || type.contains("SeekBar") || type.contains("Slider");
+    }
+
+    /** The largest page or list that moves that way. */
     @Nullable
     private static AccessibilityNodeInfo largest(@NonNull Look now, boolean sideways, boolean right) {
         AccessibilityNodeInfo best = null;
         long most = 0L;
         Rect at = new Rect();
         for (AccessibilityNodeInfo node : now.nodes) {
-            if (sideways ? aside(node, right) == 0 : !node.isScrollable()) continue;
+            if (sideways ? aside(node, right) == 0 || slides(node) : !node.isScrollable()) continue;
             node.getBoundsInScreen(at);
             long size = (long) at.width() * at.height();
             if (size <= most) continue;
@@ -709,7 +786,7 @@ public final class ScreenDriver {
 
     /** What the app shows as a JPEG; what it keeps from pictures is black in it, and so is what is not its own. */
     @NonNull
-    private static byte[] picture(@NonNull UiAutomation ua, @NonNull JSONObject into, @NonNull String own) throws IOException, JSONException {
+    private byte[] picture(@NonNull UiAutomation ua, @NonNull JSONObject into, @NonNull String own) throws IOException, JSONException {
         List<Rect> others = notTheApps(ua, own);
         Bitmap shot = ua.takeScreenshot();
         if (shot == null) throw new IOException("Android gave no picture");
@@ -724,6 +801,7 @@ public final class ScreenDriver {
         Bitmap small = by >= 1f ? plain : Bitmap.createScaledBitmap(plain, Math.round(plain.getWidth() * by), Math.round(plain.getHeight() * by), true);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         small.compress(Bitmap.CompressFormat.JPEG, PICTURE_QUALITY, out);
+        this.shot = small;
         into.put("wide", small.getWidth()).put("high", small.getHeight()).put("times", plain.getWidth() / (double) small.getWidth());
         return out.toByteArray();
     }

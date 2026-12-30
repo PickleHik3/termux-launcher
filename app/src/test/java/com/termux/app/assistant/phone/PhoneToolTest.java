@@ -393,6 +393,27 @@ public class PhoneToolTest {
         assertNull(tool.refusal(args("action", "back"), context));
     }
 
+    /** The user may be anywhere by then, also where Android hides the card. */
+    @Test
+    public void aPhoneTheUserTookIsNotKnownToShowTheCard() throws Exception {
+        open(node("Button", "c", "Photos"));
+        phone.touched(true, false);
+        assertFalse(phone.isSeen(1));
+        phone.goOn();
+        assertFalse("nothing was looked at since", phone.isSeen(1));
+        tool.run(args("action", "look"), context);
+        assertTrue(phone.isSeen(1));
+    }
+
+    /** A menu over the page: the small thing under it is not what the finger meets. */
+    @Test
+    public void aPlaceIsWhatTheTopmostWindowHasThere() throws Exception {
+        answers.add(shows(CHAT, "", node("Button", "c", "Delete", "window", 0), node("TextView", "", "Hi", "window", 1)
+            .put("at", PhoneFixtures.at(0, 0, 10, 10))).put("times", 1.0));
+        tool.run(args("action", "open", "app", "Chat"), context);
+        assertEquals(Risk.ALWAYS, tool.risk(args("action", "tap", "x", 5, "y", 5, "what", "Hi", "does", "nothing"), context));
+    }
+
     /** Only then is a question of it left to the card over the app alone. */
     @Test
     public void whatStandsOverTheAppsIsSeenWhereStopWas() throws Exception {

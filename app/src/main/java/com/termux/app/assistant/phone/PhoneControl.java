@@ -326,10 +326,10 @@ public final class PhoneControl {
         return chat == chatId && (state == State.WORKS || state == State.PAUSED);
     }
 
-    /** Whether what stands over the apps for that chat was on the screen when it was read last, and still may be. */
+    /** Whether what stands over the apps for that chat was on the screen when it was read last, and the user has not gone on since. */
     public synchronized boolean isSeen(long chatId) {
         PhoneScreen last = screen;
-        return works(chatId) && last != null && last.stop && blocked.get() == null;
+        return works(chatId) && !theirs && last != null && last.stop && blocked.get() == null;
     }
 
     /** Lets go of the screen; blocks a moment. */

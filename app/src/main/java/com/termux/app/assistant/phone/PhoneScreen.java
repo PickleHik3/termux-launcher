@@ -33,6 +33,8 @@ public final class PhoneScreen {
         final int left, top, right, bottom;
         /** The one it is part of that can be pressed; -1 for none. */
         final int in;
+        /** The number of its window, the topmost first. */
+        private final int window;
 
         private Node(int number, @NonNull JSONObject from) throws JSONException {
             this.number = number;
@@ -44,6 +46,7 @@ public final class PhoneScreen {
             state = clean(from.optString("state"));
             is = from.optString("is");
             in = from.optInt("in", -1);
+            window = from.optInt("window");
             JSONArray at = from.getJSONArray("at");
             left = at.getInt(0);
             top = at.getInt(1);
@@ -110,12 +113,15 @@ public final class PhoneScreen {
         return number >= 0 && number < nodes.size() ? nodes.get(number) : null;
     }
 
-    /** What stands at a point of the screen, the smallest there that can be pressed or says something. */
+    /** What stands at a point of the screen in the topmost window there, the smallest that can be pressed or says something. */
     @Nullable
     Node at(int x, int y) {
+        int window = Integer.MAX_VALUE;
+        for (Node node : nodes) if (node.covers(x, y)) window = Math.min(window, node.window);
         Node best = null;
         for (Node node : nodes) {
-            if (!node.covers(x, y) || !node.pressed() && !node.field() && !node.switches() && words(node).isEmpty()) continue;
+            if (node.window != window || !node.covers(x, y)) continue;
+            if (!node.pressed() && !node.field() && !node.switches() && words(node).isEmpty()) continue;
             if (best == null || node.size() <= best.size()) best = node;
         }
         return best == null || best.pressed() || best.in < 0 ? best : nodes.get(best.in);

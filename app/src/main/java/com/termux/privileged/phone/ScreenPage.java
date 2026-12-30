@@ -45,23 +45,42 @@ final class ScreenPage {
         return !window.system || window.active;
     }
 
-    private static final class Element {
-        final String words;
-        final boolean field, scrolls;
+    static final class Element {
+        /** All it says itself. */
+        @NonNull final String words;
+        /** Whether something is written in it, whether what is in it moves, and whether it can be pressed. */
+        final boolean field, scrolls, presses;
+        /** The number of its window, the topmost first, and where it stands. */
+        private final int window, left, top, right, bottom;
         /** The number of the first after it that is not inside it. */
-        int end;
+        private int end;
 
-        Element(String words, boolean field, boolean scrolls) {
+        Element(@NonNull String words, boolean field, boolean scrolls, boolean presses, int window, int left, int top, int right, int bottom) {
             this.words = words;
             this.field = field;
             this.scrolls = scrolls;
+            this.presses = presses;
+            this.window = window;
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+        }
+
+        private boolean covers(int x, int y) {
+            return x >= left && x < right && y >= top && y < bottom;
+        }
+
+        private long size() {
+            return (long) (right - left) * (bottom - top);
         }
     }
 
     private final List<Element> elements = new ArrayList<>();
-    /** One more element, until {@link #ended} the one that the next ones are inside of. {@code words}: all it says itself. */
-    int add(@NonNull String words, boolean field, boolean scrolls) {
-        elements.add(new Element(words, field, scrolls));
+
+    /** One more element, until {@link #ended} the one that the next ones are inside of. */
+    int add(@NonNull Element element) {
+        elements.add(element);
         return elements.size() - 1;
     }
 
@@ -69,15 +88,33 @@ final class ScreenPage {
         elements.get(number).end = elements.size();
     }
 
+    /** The number of the first after {@code number} that is not inside it. */
+    int end(int number) {
+        return elements.get(number).end;
+    }
+
+    /** What a press at that point is for: the smallest there in the topmost window, or what holds it and can be pressed. -1 for nothing. */
+    int at(int x, int y) {
+        int best = -1;
+        for (int i = 0; i < elements.size(); i++) {
+            Element each = elements.get(i);
+            if (!each.covers(x, y) || best >= 0 && each.window > elements.get(best).window) continue;
+            if (best < 0 || each.window < elements.get(best).window || each.size() <= elements.get(best).size()) best = i;
+        }
+        for (int i = best; i >= 0; i--) if (elements.get(i).presses && elements.get(i).end > best) return i;
+        return best;
+    }
+
     /**
      * Whether element {@code number} is {@code there} in {@code now}: it and what is inside it say the same, but for a
      * figure that goes on counting, as a clock's does. {@code asked}: the user said yes to it, so every figure counts,
-     * and so does the row it stands in and what is written in the fields, which is what a press on Send sends.
+     * and so does the row it stands in, as two may differ by a figure alone, and what is written in the fields, which is
+     * what a press on Send sends.
      */
     boolean same(int number, @NonNull ScreenPage now, int there, boolean asked) {
         String was = said(number), is = now.said(there);
         if (!asked) return counted(was).equals(counted(is));
-        return was.equals(is) && counted(said(row(number))).equals(counted(now.said(now.row(there)))) && fields().equals(now.fields());
+        return was.equals(is) && said(row(number)).equals(now.said(now.row(there))) && fields().equals(now.fields());
     }
 
     /** Whether all of it says the same, but for the figures outside of its fields. */

@@ -35,7 +35,7 @@ final class AssistantNotices implements AssistantInbox.Listener {
 
     /** The notifications themselves. Off the main thread. */
     interface Shade {
-        /** {@code again}: the user was told of it before, and it makes no sound. */
+        /** {@code quiet}: it makes no sound, as the user was told of it before or sees it over the app. */
         void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what, boolean quiet);
 
         void takeBackAsk(long chatId);
