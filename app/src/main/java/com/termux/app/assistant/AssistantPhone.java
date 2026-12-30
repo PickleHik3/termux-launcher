@@ -3,7 +3,6 @@ package com.termux.app.assistant;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.PixelFormat;
 import android.os.Bundle;
 import android.os.Handler;
@@ -233,9 +232,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
 
         @Override
         public void openChat() {
-            // By name: the launcher's activity is not imported here.
-            app.startActivity(new Intent().setClassName(app, "com.termux.app.TermuxActivity").setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .setAction(AssistantEntry.ACTION_OPEN_ASSISTANT).putExtra(AssistantEntry.EXTRA_CHAT, chat));
+            app.startActivity(AssistantEntry.chat(app, chat));
             control.seen();
         }
 

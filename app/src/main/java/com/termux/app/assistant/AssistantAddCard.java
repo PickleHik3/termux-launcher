@@ -25,9 +25,18 @@ final class AssistantAddCard {
     /** As many folders used before, or in a terminal, are offered. */
     private static final int FEW = 5;
 
+    enum Answers {
+        /** The Assistant, which can use all of it. */
+        ASSISTANT,
+        /** A model that can use none. */
+        PLAIN_MODEL,
+        /** A coding agent: it has its folder, and is given pictures. */
+        CODING_AGENT
+    }
+
     interface Host {
-        /** Whether the chat's model can use any of it. */
-        boolean isAgent();
+        /** Who answers in the chat. */
+        @NonNull Answers answers();
 
         /** The model's readable name. */
         @NonNull String modelName();
@@ -89,7 +98,12 @@ final class AssistantAddCard {
     void show(@NonNull Context c, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantUi.Palette p) {
         String title = c.getString(R.string.assistant_add_title);
         AssistantCardList list = new AssistantCardList(c, p).title(title);
-        if (!host.isAgent()) {
+        if (host.answers() == Answers.CODING_AGENT) {
+            list.row(R.drawable.ic_symbol_photo, c.getString(R.string.assistant_add_picture), null, 0, () -> {
+                card.dismiss();
+                host.addPicture();
+            });
+        } else if (host.answers() == Answers.PLAIN_MODEL) {
             list.note(c.getString(R.string.assistant_add_words_only, host.modelName()))
                 .row(R.drawable.ic_ms_auto_awesome, c.getString(R.string.assistant_choose_model), null, 0, () -> host.chooseModel(at));
         } else {

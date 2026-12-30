@@ -47,6 +47,8 @@ public final class AssistantMessage {
     public static final String ERROR_KEY_REFUSED = "key_refused";
     /** Anything else the online server refused, written {@code said@<its own words>}; {@link #serverWords} reads them back. */
     public static final String ERROR_SAID = "said";
+    /** The same of a coding agent that works in a chat of its own. */
+    public static final String ERROR_AGENT = "agent";
     /** The online server could not be reached. */
     public static final String ERROR_OFFLINE = "offline";
 
@@ -218,7 +220,8 @@ public final class AssistantMessage {
     /** What the server said, from its code; empty for any other code. */
     @NonNull
     public static String serverWords(@Nullable String code) {
-        return code != null && code.startsWith(ERROR_SAID + "@") ? code.substring(ERROR_SAID.length() + 1) : "";
+        for (String kind : new String[] {ERROR_SAID + "@", ERROR_AGENT + "@"}) if (code != null && code.startsWith(kind)) return code.substring(kind.length());
+        return "";
     }
 
     /** When a free limit lifts, in epoch ms, from its code; 0 when the code names no time. */

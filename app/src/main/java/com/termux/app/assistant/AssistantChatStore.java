@@ -233,7 +233,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
 
     /** Every chat, the agents' too, newest-updated first. */
     @NonNull
-    synchronized List<AssistantChat> allChats() {
+    @Override
+    public synchronized List<AssistantChat> allChats() {
         List<AssistantChat> out = new ArrayList<>();
         SQLiteDatabase database = getDb();
         if (database == null) return out;

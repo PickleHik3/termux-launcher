@@ -31,8 +31,15 @@ public final class AssistantStatus implements AssistantEngine.Listener {
         final long chatId, messageId;
         final int step;
         @NonNull final AssistantJob.Step what;
+        /** The coding agent that asks, as it is called; null for the Assistant. */
+        @Nullable final String agent;
 
         Asked(long chatId, long messageId, int step, @NonNull AssistantJob.Step what) {
+            this(chatId, messageId, step, what, null);
+        }
+
+        Asked(long chatId, long messageId, int step, @NonNull AssistantJob.Step what, @Nullable StartedAgent agent) {
+            this.agent = agent == null ? null : StartedAgent.title(agent.kind, agent.name);
             this.chatId = chatId;
             this.messageId = messageId;
             this.step = step;
@@ -182,7 +189,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
             Integer until = refused.get(message);
             if (until != null && steps > until) refused.remove(message);
             if (job != null && job.asks() && !(answered == message && answeredStep == steps)) {
-                Asked next = new Asked(id, message, steps, job.last());
+                Asked next = new Asked(id, message, steps, job.last(), runner.answering(id));
                 // One put off lets another chat's go first.
                 if (asked == null || shown != null && next.is(shown.messageId, shown.step)
                     || isPutOff(asked) && !isPutOff(next)) asked = next;

@@ -910,4 +910,29 @@ public class ConversationTest {
         settle();
         assertFalse("a process that died mid-answer leaves it so, and that is shown", c.snapshot().ending);
     }
+
+    // ------------------------------------------------------------------ an agent's chat
+
+    @Test public void anAgentsChatNeedsNoModelOfTheAssistants() {
+        long parent = chatWith("fix it", "On it."), child = chatWith("run the tests", "Done.");
+        runner.agents.put(child, new StartedAgent(child, com.termux.app.assistant.link.CodingAgent.CODEX, "tests", null, "s1", parent));
+        c.attach();
+        c.setModelReady(false);
+        c.open(child);
+        settle();
+        assertEquals("tests", c.snapshot().agent.name);
+        assertEquals("Chat " + parent, c.snapshot().startedIn);
+        c.send("once more");
+        settle();
+        assertEquals("it goes at once", "send " + child + " once more", runner.calls.get(runner.calls.size() - 1));
+        c.open(parent);
+        assertNull("nothing of it stands in the next chat while that is read", c.snapshot().agent);
+        settle();
+        assertNull(c.snapshot().agent);
+        assertNull(c.snapshot().startedIn);
+        c.send("and mine");
+        settle();
+        assertFalse("the Assistant's waits for its model", runner.calls.contains("send " + parent + " and mine"));
+    }
+
 }

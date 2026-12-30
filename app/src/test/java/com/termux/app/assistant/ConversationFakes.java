@@ -159,6 +159,13 @@ final class ConversationFakes {
 
         @Nullable @Override public String folder(long chatId) { return folders.get(chatId); }
 
+        /** The coding agents that answer in chats of their own. */
+        final Map<Long, StartedAgent> agents = new HashMap<>();
+
+        @Nullable @Override public StartedAgent agentOf(long chatId) { return agents.get(chatId); }
+
+        @Nullable @Override public StartedAgent answering(long chatId) { return isGenerating(chatId) ? agents.get(chatId) : null; }
+
         final java.util.Set<Long> inSandbox = new java.util.HashSet<>();
         boolean sandboxRefused;
 

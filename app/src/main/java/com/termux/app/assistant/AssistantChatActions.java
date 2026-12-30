@@ -38,6 +38,9 @@ final class AssistantChatActions {
 
         void share(@NonNull String text);
 
+        /** A coding agent answers in it, whose conversation there is no way back in. */
+        boolean isAgents();
+
         /** The new chat {@code chatId} opens. */
         void open(long chatId);
 
@@ -68,7 +71,7 @@ final class AssistantChatActions {
     /** The user holds a message of their own; one with no {@code messageId} is part of an answer, which there is no way back to. */
     void onMessage(@NonNull View at, long messageId, @NonNull String text) {
         AssistantCardList list = new AssistantCardList(context, host.palette());
-        if (messageId > 0L) list.row(R.drawable.ic_rl_undo, context.getString(R.string.assistant_go_back), null, 0, () -> goBack(messageId));
+        if (messageId > 0L && !host.isAgents()) list.row(R.drawable.ic_rl_undo, context.getString(R.string.assistant_go_back), null, 0, () -> goBack(messageId));
         list.row(R.drawable.ic_assistant_copy, context.getString(R.string.assistant_copy), null, 0, () -> {
             card.dismiss();
             host.copy(text);

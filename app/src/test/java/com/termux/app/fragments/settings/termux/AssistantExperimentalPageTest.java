@@ -81,6 +81,21 @@ public class AssistantExperimentalPageTest {
         assertTrue(open().<SwitchPreferenceCompat>findPreference("assistant_sandbox").isChecked());
     }
 
+    @Test
+    public void otherAgentsStartOffAndSayWhichThereAre() {
+        PreferenceFragmentCompat page = open();
+        SwitchPreferenceCompat agents = java.util.Objects.requireNonNull(page.findPreference("assistant_agents"));
+        assertFalse(agents.isChecked());
+        assertFalse(shown(page, "assistant_agents_installed"));
+        assertTrue(agents.callChangeListener(true));
+        assertTrue(new com.termux.app.assistant.OtherAgentSettings(context).isOn());
+        page = open();
+        assertTrue(page.<SwitchPreferenceCompat>findPreference("assistant_agents").isChecked());
+        assertTrue(shown(page, "assistant_agents_installed"));
+        SettingsValuePreference there = java.util.Objects.requireNonNull(page.findPreference("assistant_agents_installed"));
+        assertEquals("None", String.valueOf(there.getValue()));
+    }
+
     /** Someone who switched the tools of that process off gets it for this, and not those tools back. */
     @Test
     public void theHelpersOwnSwitchStaysAsItWas() {

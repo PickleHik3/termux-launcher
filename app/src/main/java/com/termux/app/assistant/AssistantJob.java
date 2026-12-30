@@ -104,6 +104,11 @@ public final class AssistantJob {
             return risk == Risk.DESTRUCTIVE;
         }
 
+        /** It did more than look. */
+        boolean changes() {
+            return risk != null && risk != Risk.READ;
+        }
+
         /** It ended and said that it failed. */
         public boolean failed() {
             return state == State.DONE && exitCode != null && exitCode != 0;

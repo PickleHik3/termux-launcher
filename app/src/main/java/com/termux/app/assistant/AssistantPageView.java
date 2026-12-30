@@ -120,6 +120,7 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void showIcon(@NonNull android.widget.ImageView view, @NonNull String packageName) { holder[0].showIcon(view, packageName); }
             @Override public void openSettingsSearch(@NonNull String query) { holder[0].openSettingsSearch(query); }
             @Override public void openChat(long chatId) { holder[0].openChat(chatId); }
+            @Override public void openAgent(long chatId) { holder[0].openAgent(chatId); }
             @Override public void stopChat(long chatId) { holder[0].stopChat(chatId); }
             @Override public void openChats() { holder[0].openChats(); }
             @Override public void openTerminal() { holder[0].openTerminal(); }

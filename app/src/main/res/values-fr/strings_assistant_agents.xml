@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Work given to coding agents (ADR 0091): the switch, and the chat each of them has. -->
+<resources>
+    <string name="assistant_agents_title">Autres agents</string>
+    <string name="assistant_agents_line">L’Assistant peut confier du travail à Claude Code, Codex, OpenCode et pi.</string>
+    <string name="assistant_agents_installed">Installés</string>
+    <string name="assistant_agents_none">Aucun</string>
+    <string name="assistant_agent_open">ouvrir son chat</string>
+    <string name="assistant_agent_terminal">Ouvrir dans un terminal</string>
+    <string name="assistant_agent_terminal_note">La conversation continue là-bas</string>
+    <string name="assistant_agent_terminal_later">Quand il aura fini ou sera arrêté</string>
+    <string name="assistant_agent_terminal_failed">Le terminal ne s’est pas ouvert. Réessayez.</string>
+    <string name="assistant_agent_from">Le chat qui l’a lancé</string>
+    <string name="assistant_error_agent">L’agent s’est terminé par une erreur.</string>
+    <string name="assistant_job_ask_agent">Confier ce travail à un autre agent ?</string>
+</resources>

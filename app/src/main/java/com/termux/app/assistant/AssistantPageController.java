@@ -444,7 +444,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (cards.anyApplied()) cards.refreshAll(registry());
         rc.cards = cards.all();
         AssistantModelStatus.Snapshot model = snapshot;
-        rc.offerE2b = model != null && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.NOT_DOWNLOADED
+        rc.offerE2b = snap.agent == null && model != null && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.NOT_DOWNLOADED
             && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.DOWNLOADING
             && !AssistantModelStatus.sameModel(model.defaultModel.modelId, AssistantModelStatus.MODEL_E2B);
         // The terminal first: it has its place among the rows.
@@ -458,7 +458,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.terminalAt = stage.at();
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
         rc.stillThere = (pane, name) -> AssistantShells.shared().stillThere(snap.chatId, pane, name);
-        rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
+        rc.modelName = snap.agent != null ? snap.agent.kind.title : model == null ? "" : modelName(model.defaultModel.modelId, false);
+        rc.work = snap.work;
         boolean follow = !staysPut && (forceFollow || chatView.followsEnd());
         // What they read further up while it wrote does not fold away under their eyes.
         if (written != 0L && writtenIn == snap.chatId && written != snap.generatingId && !follow && !staysPut) unfolded.add(written);
@@ -488,10 +489,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         meter.show(snap.chatId, model == null ? null : model.defaultModel.modelId);
         renderShares();
         renderExtras(snap);
-        projectAsk.folder(snap.folder);
+        // An agent asks about its project's files itself.
+        projectAsk.folder(snap.agent == null ? snap.folder : null);
         AssistantJob.Step asked = snap.generatingHere && snap.job != null && snap.job.asks() ? snap.job.last() : null;
         chatView.composer().setQuestion(asked == null ? null
-            : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked, rc.modelName));
+            : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked, rc.modelName,
+                snap.agent == null ? null : StartedAgent.title(snap.agent.kind, snap.agent.name)));
         if (asked != null) {
             chatView.setAsked(snap.generatingId, snap.job.steps.size() - 1);
             String question = snap.generatingId + "." + snap.job.steps.size();
@@ -612,7 +615,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void renderExtras(@NonNull Conversation.Snapshot snap) {
-        String folder = snap.folder;
+        // An agent keeps its folder, which its card tells.
+        String folder = snap.agent == null ? snap.folder : null;
         chatView.composer().setExtras(snap.sandbox, folder == null ? null : AssistantAddCard.shown(folder,
             new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH)), attached);
     }
@@ -709,7 +713,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** What the Add card asks of the page. */
     private final class Adds implements AssistantAddCard.Host {
-        @Override public boolean isAgent() { return engine.worksInTerminals(); }
+        @NonNull @Override public AssistantAddCard.Answers answers() {
+            return conversation.snapshot().agent != null ? AssistantAddCard.Answers.CODING_AGENT
+                : engine.worksInTerminals() ? AssistantAddCard.Answers.ASSISTANT : AssistantAddCard.Answers.PLAIN_MODEL;
+        }
         @NonNull @Override public String modelName() { return modelInUse(); }
         @Override public void chooseModel(@NonNull AssistantPopupCard.Anchor at) {
             popup.dismiss();
@@ -753,6 +760,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** What the cards at a message ask of the page. */
     private final class Chats implements AssistantChatActions.Host {
         @Override public long openChat() { return conversation.openChatId(); }
+        @Override public boolean isAgents() { return conversation.snapshot().agent != null; }
         @NonNull @Override public AssistantUi.Palette palette() { return palette; }
         @Override public void copy(@NonNull String text) { AssistantPageController.this.copy(text); }
         @Override public void share(@NonNull String text) { AssistantPageController.this.share(text); }
@@ -1267,7 +1275,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @NonNull
     private String errorBody(@NonNull AssistantRows.ErrorKind kind, @NonNull AssistantMessage failed, boolean offerE2b) {
-        if (kind == AssistantRows.ErrorKind.SAID) return AssistantMessage.serverWords(failed.errorCode == null ? "" : failed.errorCode);
+        if (kind == AssistantRows.ErrorKind.SAID || kind == AssistantRows.ErrorKind.AGENT) return AssistantMessage.serverWords(failed.errorCode == null ? "" : failed.errorCode);
         long now = System.currentTimeMillis();
         long liftsAt = kind == AssistantRows.ErrorKind.FREE_LIMIT && failed.errorCode != null ? AssistantMessage.freeLimitLiftsAt(failed.errorCode) : 0L;
         // A time today, else a date: a limit that lifts tomorrow does not read as later today.
@@ -1498,6 +1506,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         conversation.open(id);
     }
 
+    /** The chat Back goes to from the agent's it led to; 0 for none. */
+    private long backTo;
+
+    @Override
+    public void openAgent(long id) {
+        long from = conversation.openChatId();
+        openChat(id);
+        backTo = Math.max(0L, from);
+    }
+
     /** Goes to this chat, unless it is the one that is open; the Chats list is out of its way. */
     void showChat(long id) {
         if (screen.chatsOpen()) closeChats();
@@ -1506,6 +1524,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** The face is the open chat's: what it did or showed there stays behind. */
     private void leaveChat() {
+        backTo = 0L;
         bot.endSpeech();
         bot.setLook(null);
     }
@@ -1620,7 +1639,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 return true;
             default:
                 if (screen.fieldFocused()) hideKeyboard();
-                return false;
+                if (backTo == 0L) return false;
+                openChat(backTo);
+                return true;
         }
     }
 
@@ -1693,6 +1714,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** The model's name and how far on it is: in the Dock, and in the field while it stands there alone. */
     private void updateChip() {
+        StartedAgent agent = conversation.snapshot().agent;
+        if (agent != null) {
+            chatView.composer().setModel(agent.kind.title, PageDock.Model.READY, com.termux.app.page.ModelMark.NO_RING);
+            if (dock != null) dock.setModel(agent.kind.title, PageDock.Model.READY, com.termux.app.page.ModelMark.NO_RING);
+            return;
+        }
         AssistantModelStatus.Snapshot snap = snapshot;
         AssistantModelPresenter.Chip chip = snap == null ? AssistantModelPresenter.Chip.NO_MODEL : AssistantModelPresenter.chip(snap);
         PageDock.Model state = chip == AssistantModelPresenter.Chip.READY ? PageDock.Model.READY
@@ -1722,7 +1749,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Nullable
     private AssistantNoticeView.Content modelNotice() {
         AssistantModelStatus.Snapshot snap = snapshot;
-        if (snap == null) return null;
+        // An agent brings its own model.
+        if (snap == null || conversation.snapshot().agent != null) return null;
         AssistantModelStatus.Entry def = snap.defaultModel;
         AssistantModelPresenter.Failure failure = failures.get(def.modelId);
         if (failure == null) failure = AssistantModelPresenter.Failure.NONE;
@@ -1823,6 +1851,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void openModelMenu(@NonNull AssistantPopupCard.Anchor at) {
+        Conversation.Snapshot chat = conversation.snapshot();
+        if (chat.agent != null) {
+            agentCard(chat, chat.agent, at);
+            return;
+        }
         AssistantModelStatus.Snapshot snap = snapshot;
         if (snap == null || modelMenu.isShowing()) return;
         Context app = context.getApplicationContext();
@@ -1844,6 +1877,34 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 modelMenu.onOnline(online(now));
             });
         });
+    }
+
+    /** Who answers in an agent's chat, where, and where else the conversation can go on. */
+    private void agentCard(@NonNull Conversation.Snapshot chat, @NonNull StartedAgent agent, @NonNull AssistantPopupCard.Anchor at) {
+        String title = StartedAgent.title(agent.kind, agent.name);
+        AssistantCardList list = new AssistantCardList(context, palette).title(title);
+        if (chat.folder != null) {
+            list.note(AssistantAddCard.shown(chat.folder, new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH)));
+        }
+        // Before its first word its conversation has no name to go on by.
+        boolean ends = agent.session != null && !chat.generatingHere;
+        list.row(R.drawable.ic_ms_terminal, context.getString(R.string.assistant_agent_terminal),
+            context.getString(ends ? R.string.assistant_agent_terminal_note : R.string.assistant_agent_terminal_later), 0, !ends ? null : () -> {
+                popup.dismiss();
+                OtherAgents agents = engine.others();
+                boolean[] opened = new boolean[1];
+                away(() -> opened[0] = agents != null && agents.openInTerminal(agent), () -> {
+                    if (!opened[0]) AppNotice.show(context, context.getString(R.string.assistant_agent_terminal_failed));
+                });
+            });
+        if (chat.startedIn != null) {
+            list.row(R.drawable.ic_assistant_back, chat.startedIn.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chat.startedIn,
+                context.getString(R.string.assistant_agent_from), 0, () -> {
+                    popup.dismiss();
+                    openChat(agent.parent);
+                });
+        }
+        popup.show(list.view, at, LATER_DP, title, palette, null);
     }
 
     /** Beside {@link #io}: a service may take its time, and the chats are kept there. */

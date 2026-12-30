@@ -46,6 +46,8 @@ public class AssistantMessageErrorTest {
         assertEquals(plan, AssistantMessage.serverWords(AssistantMessage.remoteErrorFor("api_key_subscription_only", 429, 0L, plan)));
         assertEquals("Insufficient credits", AssistantMessage.serverWords(AssistantMessage.remoteErrorFor("402", 402, 0L, "Insufficient credits")));
         assertEquals("max_tokens is too large", AssistantMessage.serverWords(AssistantMessage.remoteErrorFor("invalid_request", 400, 0L, "max_tokens is too large")));
+        assertEquals("a coding agent's are its own", "Please sign in", AssistantMessage.serverWords(AssistantMessage.ERROR_AGENT + "@Please sign in"));
+        assertEquals(AssistantRows.ErrorKind.AGENT, AssistantRows.errorKind(AssistantMessage.ERROR_AGENT + "@Please sign in"));
         // Gemini's free limit speaks of quota too, and names when it lifts.
         assertEquals("free_limit@42", AssistantMessage.remoteErrorFor("RESOURCE_EXHAUSTED", 429, 42L, "You exceeded your current quota"));
         assertEquals(AssistantMessage.ERROR_OTHER, AssistantMessage.remoteErrorFor("remote_http_500", 500, 0L, "<html><body>Bad gateway"));

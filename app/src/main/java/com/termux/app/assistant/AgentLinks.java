@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -79,10 +80,14 @@ final class AgentLinks {
             }
         }
         AgentLink its = link;
-        stops.accept(its::interrupt);
+        AtomicBoolean over = new AtomicBoolean();
+        stops.accept(() -> {
+            if (!over.get()) its.interrupt();
+        });
         try {
             return its.turn(text, host);
         } finally {
+            over.set(true);
             synchronized (this) {
                 if (links.get(agent.chatId) == its) ends.put(agent.chatId, clock.schedule(() -> close(agent.chatId, its), IDLE_MS, TimeUnit.MILLISECONDS));
             }

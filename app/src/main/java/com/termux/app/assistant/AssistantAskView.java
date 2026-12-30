@@ -37,8 +37,15 @@ final class AssistantAskView extends LinearLayout {
         @NonNull final AssistantJob.Step what;
         /** The model that gets to see what an app shows. */
         @NonNull final String model;
+        /** The coding agent that asks; null for the Assistant. */
+        @Nullable final String agent;
 
         Question(long messageId, int step, @NonNull AssistantJob.Step what, @NonNull String model) {
+            this(messageId, step, what, model, null);
+        }
+
+        Question(long messageId, int step, @NonNull AssistantJob.Step what, @NonNull String model, @Nullable String agent) {
+            this.agent = agent;
             this.messageId = messageId;
             this.step = step;
             this.what = what;
@@ -152,10 +159,10 @@ final class AssistantAskView extends LinearLayout {
         Context c = getContext();
         AssistantJob.Step what = q.what;
         boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING, phone = what.kind == AssistantJob.Kind.PHONE;
-        AssistantUi.setVisible(place, !changes && what.kind != AssistantJob.Kind.PROGRAM && what.workspace != null);
-        place.setText(asks(what));
+        AssistantUi.setVisible(place, q.agent != null || !changes && what.kind != AssistantJob.Kind.PROGRAM && what.workspace != null);
+        place.setText(q.agent != null ? q.agent : asks(what));
         // A setting is named as Settings names it, not as something typed.
-        command.setTypeface(what.kind == AssistantJob.Kind.SETTING || phone ? Typeface.DEFAULT : Typeface.MONOSPACE);
+        command.setTypeface(what.kind == AssistantJob.Kind.SETTING || what.kind == AssistantJob.Kind.AGENT || phone ? Typeface.DEFAULT : Typeface.MONOSPACE);
         words(what, command);
         if (what.kind == AssistantJob.Kind.FILE && palette != null) command.setText(changed(command.getText()));
         if (phone) command.setText(android.text.TextUtils.concat(command.getText(), quiet("\n" + c.getString(R.string.assistant_phone_sent, q.model))));
@@ -175,6 +182,7 @@ final class AssistantAskView extends LinearLayout {
             : what.kind == AssistantJob.Kind.SETTING ? c.getString(R.string.assistant_job_ask_setting)
             : what.kind == AssistantJob.Kind.FILE ? c.getString(R.string.assistant_job_ask_file)
             : what.kind == AssistantJob.Kind.PROGRAM ? c.getString(R.string.assistant_job_ask_command)
+            : what.kind == AssistantJob.Kind.AGENT ? c.getString(R.string.assistant_job_ask_agent)
             : what.workspace == null ? c.getString(R.string.assistant_job_ask)
             : c.getString(what.builds() ? R.string.assistant_job_ask_build
                 : what.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, what.workspace);
@@ -190,7 +198,8 @@ final class AssistantAskView extends LinearLayout {
         mark.setImageResource(look.icon);
         mark.setColorFilter(look.ink);
         // The colour and the buttons are for the eye; this is the same for the ear.
-        String said = (marked ? getContext().getString(look.says) + ". " : "") + asks(what);
+        String said = (question != null && question.agent != null ? question.agent + ". " : "")
+            + (marked ? getContext().getString(look.says) + ". " : "") + asks(what);
         place.setContentDescription(said);
         command.setContentDescription(place.getVisibility() == VISIBLE ? null : said + " " + command.getText());
         if (what.loses()) AssistantUi.filledToLose(run, palette);

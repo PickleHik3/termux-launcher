@@ -244,6 +244,27 @@ final class OtherAgents {
         engine.stopAgent(its.chatId);
     }
 
+    /** Its conversation goes on in a terminal of its chat's, which comes in front. False when that did not open. */
+    @WorkerThread
+    boolean openInTerminal(@NonNull StartedAgent its) {
+        StartedAgent now = store.agentOf(its.chatId);
+        if (now == null || now.session == null || engine.isGenerating(its.chatId)) return false;
+        // Two programs of one conversation would each go on without the other.
+        links.close(its.chatId);
+        StringBuilder line = new StringBuilder();
+        for (String word : now.kind.resume(now.session)) line.append(line.length() == 0 ? "" : " ").append(com.termux.app.terminal.WorkspaceRestore.quoted(word));
+        NamedTerminals terminals = NamedTerminals.shared();
+        String caller = AssistantBash.caller(its.chatId);
+        try {
+            // It may be open there already, and is shown then.
+            terminals.run(caller, now.kind.program, line.toString(), folder(now).getPath(), 0L, true, () -> false);
+            com.termux.launcherctl.TerminalsByName.Answer shown = terminals.show(caller, now.kind.program);
+            return shown != null && shown.exit == 0;
+        } catch (org.json.JSONException e) {
+            return false;
+        }
+    }
+
     /** How it stands now. */
     @NonNull
     @WorkerThread
@@ -269,15 +290,15 @@ final class OtherAgents {
     }
 
     /**
-     * How it stands once it has ended or asks the user something, after {@code waitMs} at the latest. Who started it
-     * knows then how it ended, and is not told once more.
+     * How it stands once it has ended, after {@code waitMs} at the latest: what it asks goes to the user, and who started
+     * it waits on. That one knows then how it ended, and is not told once more.
      */
     @NonNull
     @WorkerThread
     Stands await(@NonNull StartedAgent its, long waitMs, @NonNull BooleanSupplier gone) {
         long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitMs);
         Stands stands = stands(its);
-        while ((stands.state == State.RUNNING || stands.state == State.WAITING) && System.nanoTime() < until && !gone.getAsBoolean()) {
+        while (stands.works() && System.nanoTime() < until && !gone.getAsBoolean()) {
             try {
                 Thread.sleep(LOOKS_MS);
             } catch (InterruptedException e) {

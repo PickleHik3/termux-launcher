@@ -1233,7 +1233,7 @@ public final class AssistantEngine implements Conversation.Runner {
             for (Waiting each : taken) {
                 if (!pictured(g, each)) continue;
                 g.delivering.add(each);
-                AssistantAgent expander = agent;
+                AssistantAgent expander = g.other == null ? agent : null;
                 String expanded = expander == null ? null : expander.expand(g.chatId, each.text);
                 out.add(new AgentSteer(expanded == null ? each.text : expanded, each.text, each.images));
             }
@@ -1837,7 +1837,8 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public boolean setFolder(long chatId, @Nullable String path) {
         AssistantAgent agent = this.agent;
-        if (isGenerating(chatId)) return false;
+        // An agent's conversation belongs to the folder it began in.
+        if (isGenerating(chatId) || store.agentOf(chatId) != null) return false;
         if (path == null || path.trim().isEmpty()) return store.setFolder(chatId, null);
         String said = path.trim();
         if (agent != null && (said.equals("~") || said.startsWith("~/"))) said = agent.home.getPath() + said.substring(1);
@@ -1866,7 +1867,22 @@ public final class AssistantEngine implements Conversation.Runner {
     /** Puts an idle chat in the sandbox or takes it out, from its next question on. False when it has an answer. Off the main thread. */
     @Override
     public boolean setInSandbox(long chatId, boolean in) {
-        return !isGenerating(chatId) && store.setInSandbox(chatId, in);
+        return !isGenerating(chatId) && store.agentOf(chatId) == null && store.setInSandbox(chatId, in);
+    }
+
+    @Nullable
+    @Override
+    public StartedAgent answering(long chatId) {
+        synchronized (lock) {
+            Generation g = runningIn(chatId);
+            return g == null ? null : g.other;
+        }
+    }
+
+    @Nullable
+    @Override
+    public StartedAgent agentOf(long chatId) {
+        return store.agentOf(chatId);
     }
 
     /** The folders of the user's that chats work in, the one of the newest chat first. Off the main thread. */
@@ -2429,7 +2445,7 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     private void failed(Generation g, @NonNull String why) {
-        finish(g, AssistantMessage.STATE_ERROR, why.isEmpty() ? AssistantMessage.ERROR_OTHER : AssistantMessage.said(why));
+        finish(g, AssistantMessage.STATE_ERROR, why.isEmpty() ? AssistantMessage.ERROR_OTHER : AssistantMessage.ERROR_AGENT + "@" + why);
     }
 
     /** An agent reads a picture as any file. */
