@@ -26,6 +26,8 @@ final class WebFake implements WebBrowser.Program {
     final Map<String, Runnable> does = new HashMap<>();
     final Set<String> passwords = new HashSet<>();
     final Map<String, String> names = new HashMap<>();
+    /** What a page wrote as an element's name, where the list has it without what nobody sees. */
+    final Map<String, String> raw = new HashMap<>();
     final Map<String, JSONArray> offers = new HashMap<>();
     /** Every command that did something, and every start of the program. */
     final List<String> done = new ArrayList<>(), started = new ArrayList<>();
@@ -54,9 +56,12 @@ final class WebFake implements WebBrowser.Program {
         return web;
     }
 
-    /** Writes {@code text} into a field of the page now, as the browser lists it then. */
+    /** Writes {@code text} into a field of the page now, as the browser lists it then: its lines as they are, and under them what is inside the field. */
     void write(String ref, String text) {
-        pages.put(url, pages.get(url).replaceFirst("(?m)^( *- [^\\n]*ref=" + ref + "\\])[^\\n]*$", "$1" + (text.isEmpty() ? "" : Matcher.quoteReplacement(": " + text))));
+        String page = pages.get(url);
+        Matcher old = Pattern.compile("(?m)^( *)(- [^\\n]*ref=" + ref + "\\])(?:: [\\s\\S]*?\\n\\1  - StaticText \"in it\")?$").matcher(page);
+        if (!old.find()) throw new AssertionError(ref);
+        pages.put(url, page.substring(0, old.end(2)) + (text.isEmpty() ? "" : ": " + text + "\n" + old.group(1) + "  - StaticText \"in it\"") + page.substring(old.end()));
     }
 
     @Nullable @Override public String missing() {
@@ -139,7 +144,7 @@ final class WebFake implements WebBrowser.Program {
                 JSONObject refs = new JSONObject();
                 for (String line : page.split("\n")) {
                     Matcher element = ELEMENT.matcher(line);
-                    if (element.find()) refs.put(element.group(3), new JSONObject().put("role", element.group(1)).put("name", element.group(2) == null ? "" : new JSONArray("[\"" + element.group(2) + "\"]").getString(0)));
+                    if (element.find()) refs.put(element.group(3), new JSONObject().put("role", element.group(1)).put("name", raw.containsKey(element.group(3)) ? raw.get(element.group(3)) : element.group(2) == null ? "" : new JSONArray("[\"" + element.group(2) + "\"]").getString(0)));
                 }
                 result.put("snapshot", page).put("refs", refs).put("origin", url);
                 break;

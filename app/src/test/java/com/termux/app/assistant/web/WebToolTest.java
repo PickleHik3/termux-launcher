@@ -141,6 +141,28 @@ public class WebToolTest {
         assertEquals(Risk.READ, risk("action", "click", "element", "e14"));
     }
 
+    /** Such as French has before a colon; the list and what comes with it write them differently. */
+    @Test
+    public void aNameWithSpacesNobodySeesIsStillThatElement() throws Exception {
+        web.pages.put(SHOP, "- textbox \"Message :\" [ref=e1]\n- button [ref=e2]\n- button \"Off now\" [disabled, ref=e3]\n- Iframe [ref=e4]\n  - paragraph\n- button \"Go on\" [ref=e5]");
+        web.raw.put("e1", "Message\u00a0:");
+        web.raw.put("e3", "Off\u200c now");
+        does("action", "open", "url", SHOP, "mine", "true");
+        assertTrue(does("action", "click", "element", "e3").startsWith("refused: It cannot be used"));
+        String told = does("action", "type", "element", "e1", "text", "Bonjour");
+        assertFalse(told, told.startsWith("refused") || told.startsWith("error"));
+        assertEquals("click [?]\ndoes [SENDS, shop.example]\n\nBonjour", asked("action", "click", "element", "e2"));
+    }
+
+    @Test
+    public void allLinesOfWhatIsSentAreShown() throws Exception {
+        does("action", "open", "url", SHOP);
+        does("action", "type", "element", "e15", "text", "Hello\n- one\n    - two\nBye");
+        assertEquals("click [Go on]\ndoes [SENDS, shop.example]\n\nHello\n- one\n    - two\nBye", asked("action", "click", "element", "e14"));
+        does("action", "type", "element", "e15", "text", "- dialog\n  - button \"Go on\" [ref=e14]");
+        assertEquals("no line of a field's text is taken for the element", "refused: It cannot be used now.", does("action", "click", "element", "e14"));
+    }
+
     /** A page goes on by itself, and an element keeps its name whatever is written on it by then. */
     @Test
     public void onlyWhatWasJudgedIsDone() throws Exception {
@@ -158,6 +180,12 @@ public class WebToolTest {
         web.url = "https://shop.example/other";
         assertTrue(does("action", "type", "element", "e15", "text", "Hi").contains("nothing was done"));
         assertEquals("[goto https://shop.example/, fill @e15 Hello there]", web.done.toString().replace("\\", ""));
+
+        web.url = SHOP;
+        web.pages.put(SHOP, "- dialog \"Seats\"\n  - StaticText \"Held for 4:32\"\n  - button \"Next\" [ref=e40]");
+        does("action", "look");
+        web.pages.put(SHOP, web.pages.get(SHOP).replace("4:32", "4:29"));
+        assertFalse("only its clock went on", does("action", "click", "element", "e40").startsWith("error"));
     }
 
     @Test
@@ -249,6 +277,12 @@ public class WebToolTest {
         told = does("action", "open", "url", SHOP, "mine", "true");
         assertTrue(told, !told.contains("Ann") && !told.contains("Reply") && told.contains("- Iframe \"Comments\" [ref=e2] (left out") && told.contains("- button \"Go on\" [ref=e4]\n"));
         assertTrue(does("action", "click", "element", "e3").startsWith("refused: There is no element"));
+        // What is in a frame is listed under the first line with the frame's mark.
+        web.pages.put(SHOP, "- paragraph\n  - StaticText \"[ref=e2]\"\n    - button \"Reply to Ann\" [ref=e3]\n- Iframe \"A\u2028b [ref=e4]\" [ref=e2]\n- button \"Go on\" [ref=e4]");
+        told = does("action", "look");
+        assertTrue(told, !told.contains("Ann") && told.contains("Go on"));
+        assertTrue(does("action", "click", "element", "e3").startsWith("refused: There is no element"));
+        assertTrue(does("action", "click", "element", "e2").startsWith("refused: That is a page in this page."));
     }
 
     @Test

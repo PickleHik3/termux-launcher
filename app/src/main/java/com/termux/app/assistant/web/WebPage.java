@@ -24,7 +24,7 @@ final class WebPage {
     static final String URL = "location.href", URL_AFTER = "window.location.href", TITLE = "document.title";
     /** The most of a page told at once. */
     static final int PART_CHARS = 12_000;
-    private static final int LABEL_MOST = 200, OFFERS_MOST = 30, OFFER_CHARS = 1500;
+    private static final int LABEL_MOST = 200, OFFERS_MOST = 30, OFFER_CHARS = 1500, VALUE_MOST = 20_000;
     private static final Pattern REF = Pattern.compile("[\\[ ]ref=(e\\d+)[,\\]]");
     /** Says only that the page listens for a tap there. */
     private static final Pattern NOISE = Pattern.compile(" \\[cursor:[^\\]]*\\]$");
@@ -53,7 +53,8 @@ final class WebPage {
 
         /** Whether {@code other} says the same of itself. What stands in a field may differ. */
         boolean says(@Nullable Node other) {
-            return other != null && role.equals(other.role) && label.equals(other.label) && dialog.equals(other.dialog);
+            // A clock may run in the dialog.
+            return other != null && role.equals(other.role) && label.equals(other.label) && dialog.replaceAll("\\d", "").equals(other.dialog.replaceAll("\\d", ""));
         }
 
         boolean field() {
@@ -110,26 +111,30 @@ final class WebPage {
 
     private void read(JSONObject seen, boolean frames) {
         String[] all = seen.optString("snapshot").split("\n");
-        Set<Integer> framed = frames ? Collections.emptySet() : framed(all);
         JSONObject refs = seen.optJSONObject("refs");
+        Set<Integer> framed = frames || refs == null ? Collections.emptySet() : framed(all, refs);
         Map<String, Integer> at = new HashMap<>();
+        // A page can write a line of its own into a field with several, but the true one stands there as well.
+        Set<String> twice = new HashSet<>(), inFrames = new HashSet<>();
         for (int i = 0; i < all.length; i++) {
             Matcher ref = REF.matcher(all[i]);
             while (ref.find()) {
                 JSONObject its = refs == null ? null : refs.optJSONObject(ref.group(1));
                 // A page can write such a mark into its own texts: the true one follows the element's role and name.
-                if (its != null && ref.start() >= start(all[i], its)) at.putIfAbsent(ref.group(1), i);
-                if (its != null) break;
+                if (its == null || ref.start() < start(all[i], its)) continue;
+                if (at.putIfAbsent(ref.group(1), i) != null) twice.add(ref.group(1));
+                if (framed.contains(i)) inFrames.add(ref.group(1));
+                break;
             }
         }
         for (Iterator<String> each = refs == null ? Collections.<String>emptyIterator() : refs.keys(); each.hasNext(); ) {
             String ref = each.next();
             JSONObject its = refs.optJSONObject(ref);
             Integer line = at.get(ref);
-            if (line == null ? !framed.isEmpty() : framed.contains(line)) continue;
-            String name = its.optString("name").trim();
+            if (line == null ? !framed.isEmpty() : inFrames.contains(ref)) continue;
+            String name = clean(its.optString("name")).trim();
             nodes.put(ref, new Node(ref, its.optString("role").toLowerCase(Locale.ROOT), name.isEmpty() && line != null ? cut(inside(all, line), LABEL_MOST) : name,
-                line != null && marks(all[line], its).contains("disabled"), line == null ? "" : dialog(all, line), line == null ? "" : value(all, line, its)));
+                line != null && marks(all[line], its).contains("disabled") || twice.contains(ref), line == null ? "" : dialog(all, line), line == null ? "" : value(all, line, its)));
         }
         for (int i = 0; i < all.length; i++) {
             if (framed.contains(i)) continue;
@@ -141,19 +146,28 @@ final class WebPage {
         }
     }
 
-    /** The lines of what stands in frames. */
-    private static Set<Integer> framed(String[] all) {
+    /** The lines of what stands in frames. It is put under the first line with the frame's mark, which may be one that the page wrote; so it is left out under each. */
+    private static Set<Integer> framed(String[] all, JSONObject refs) {
         Set<Integer> out = new HashSet<>();
-        for (int i = 0; i < all.length; i++) {
-            if (out.contains(i) || !all[i].trim().matches("- [Ii]frame\\b.*")) continue;
-            for (int in = i + 1; in < all.length && depth(all[in]) > depth(all[i]); in++) out.add(in);
+        for (Iterator<String> each = refs.keys(); each.hasNext(); ) {
+            String ref = each.next();
+            if (!refs.optJSONObject(ref).optString("role").equalsIgnoreCase("iframe")) continue;
+            for (int i = 0; i < all.length; i++) {
+                if (!all[i].contains("ref=" + ref + "]")) continue;
+                for (int in = i + 1; in < all.length && depth(all[in]) > depth(all[i]); in++) out.add(in);
+            }
         }
         return out;
     }
 
+    /** A name as the list has it, which is not how it is told beside the list: without what nobody sees, and with plain spaces. */
+    private static String clean(String name) {
+        return name.replace('\u00a0', ' ').replaceAll("[\\ufeff\\u200b-\\u200d\\u2060]", "");
+    }
+
     /** Where in {@code line} the marks of an element begin that has this role and name; past its end when it is another's. */
     private static int start(String line, JSONObject its) {
-        String head = "- " + its.optString("role") + (its.optString("name").isEmpty() ? "" : " " + JSONObject.quote(its.optString("name")).replace("\\/", "/"));
+        String name = clean(its.optString("name")), head = "- " + its.optString("role") + (its.optString("name").isEmpty() ? "" : " " + JSONObject.quote(name).replace("\\/", "/"));
         return line.trim().startsWith(head) ? line.length() - line.trim().length() + head.length() : line.length();
     }
 
@@ -166,7 +180,18 @@ final class WebPage {
     private static String value(String[] all, int at, JSONObject its) {
         String rest = all[at].substring(Math.min(all[at].length(), start(all[at], its) + marks(all[at], its).length()));
         // What is written in an editor stands in the lines below it.
-        return rest.startsWith(": ") ? rest.substring(2).trim() : inside(all, at);
+        return !rest.startsWith(": ") ? inside(all, at) : its.optString("role").equals("textbox") ? withItsLines(rest.substring(2), all, at).trim() : rest.substring(2).trim();
+    }
+
+    /** A text field's {@code first} line and those after it, which stand in the list as they are; what is inside the field comes after them. */
+    private static String withItsLines(String first, String[] all, int at) {
+        StringBuilder out = new StringBuilder(first);
+        String inside = all[at].substring(0, depth(all[at])) + "  - ";
+        for (int i = at + 1; i < all.length && out.length() < VALUE_MOST; i++) {
+            if (all[i].startsWith(inside)) return out.toString();
+            out.append('\n').append(all[i]);
+        }
+        return first;
     }
 
     private static boolean repeats(String above, String quoted) {
