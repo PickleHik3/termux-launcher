@@ -48,6 +48,8 @@ final class AssistantAskView extends LinearLayout {
         }
     }
 
+    /** Its ground stands in the field's, with the same round corner. */
+    private static final int GROUND_INSET_DP = 5, GROUND_RADIUS_DP = 20;
     /** The next question comes in the last one's place: taps meant for that one do nothing yet. */
     private static final long READ_MS = 700L;
 
@@ -130,6 +132,11 @@ final class AssistantAskView extends LinearLayout {
         return question != null;
     }
 
+    /** Whether it stands on the colour of its step. */
+    boolean hasGround() {
+        return getBackground() != null;
+    }
+
     private void fill(@NonNull Question q) {
         Context c = getContext();
         AssistantJob.Step what = q.what;
@@ -150,6 +157,34 @@ final class AssistantAskView extends LinearLayout {
         run.setText(changes ? R.string.assistant_job_change : R.string.assistant_job_run);
         refuse.setText(changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
         AssistantUi.setVisible(allow, !what.once);
+        dress(what);
+    }
+
+    /** In the colours the step has in the chat, where it goes from here, if it touches what the user has. */
+    private void dress(@NonNull AssistantJob.Step what) {
+        if (palette == null) return;
+        AssistantStepLook look = AssistantStepLook.of(what, palette);
+        boolean marked = look.says != 0;
+        setBackground(marked ? new android.graphics.drawable.InsetDrawable(
+            AssistantUi.fill(look.fill, AssistantUi.dp(this, GROUND_RADIUS_DP)), AssistantUi.dp(this, GROUND_INSET_DP)) : null);
+        android.graphics.drawable.Drawable icon = marked ? androidx.core.content.ContextCompat.getDrawable(getContext(), look.icon) : null;
+        if (icon != null) {
+            icon = icon.mutate();
+            icon.setTint(look.ink);
+            int size = AssistantUi.dp(this, 20);
+            icon.setBounds(0, 0, size, size);
+        }
+        heading.setCompoundDrawablesRelative(icon, null, null, null);
+        heading.setCompoundDrawablePadding(AssistantUi.dp(this, 8));
+        // The colour is for the eye; this is the same for the ear.
+        heading.setContentDescription(marked ? getContext().getString(look.says) + ". " + heading.getText() : null);
+        if (what.loses()) AssistantUi.filledToLose(run, palette);
+        else AssistantUi.filled(run, palette);
+        allow.setTextColor(marked ? palette.onSurface : palette.primary);
+        int quiet = marked ? androidx.core.graphics.ColorUtils.blendARGB(look.fill, palette.onSurface, .82f) : palette.onSurfaceVariant;
+        note.setTextColor(quiet);
+        noteBeside.setTextColor(quiet);
+        placeNote();
     }
 
     /** What a file loses and gets, in the two colours a terminal gives a change. */
@@ -207,7 +242,6 @@ final class AssistantAskView extends LinearLayout {
         AssistantUi.outline(allow, p);
         allow.setStrokeWidth(0);
         allow.setTextColor(p.primary);
-        AssistantUi.filled(run, p);
         if (question != null) fill(question);
     }
 

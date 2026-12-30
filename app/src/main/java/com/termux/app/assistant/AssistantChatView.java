@@ -84,7 +84,7 @@ final class AssistantChatView extends LinearLayout {
     /** Where the field stands while no Dock holds it. */
     private final Foot foot;
     private final AssistantChatFace face;
-    private final AssistantThreadRide ride;
+    private AssistantThreadRide ride;
     private final android.view.ViewTreeObserver.OnPreDrawListener frames = () -> {
         frame();
         return true;
@@ -156,6 +156,14 @@ final class AssistantChatView extends LinearLayout {
                 super.onLayoutCompleted(state);
                 placing = false;
                 held = null;
+            }
+
+            @Override
+            protected void calculateExtraLayoutSpace(@NonNull RecyclerView.State state, @NonNull int[] extra) {
+                super.calculateExtraLayoutSpace(state, extra);
+                if (ride == null || !ride.reaches()) return;
+                extra[0] = Math.max(extra[0], getHeight());
+                extra[1] = Math.max(extra[1], getHeight());
             }
         };
         layout.setStackFromEnd(true);

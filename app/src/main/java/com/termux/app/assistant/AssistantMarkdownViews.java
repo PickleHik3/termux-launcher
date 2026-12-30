@@ -80,6 +80,13 @@ final class AssistantMarkdownViews {
         while (column.getChildCount() > blocks.size()) column.removeViewAt(column.getChildCount() - 1);
     }
 
+    /** As wide as what it stands in, a text asks for no new layout while it keeps its height: its bubble would keep its width too. */
+    private static void say(@NonNull TextView text, @NonNull CharSequence words) {
+        boolean others = !words.toString().contentEquals(text.getText());
+        text.setText(words);
+        if (others) text.requestLayout();
+    }
+
     @NonNull
     private static View make(@NonNull Context context, @NonNull AssistantMarkdown.Block block,
                              @NonNull AssistantUi.Palette p, boolean quiet) {
@@ -130,7 +137,7 @@ final class AssistantMarkdownViews {
                 AssistantUi.setText(marker, block.marker);
                 TextView text = (TextView) row.getChildAt(1);
                 text.setTextColor(color);
-                text.setText(AssistantMarkdown.inline(block.text, style));
+                say(text, AssistantMarkdown.inline(block.text, style));
                 break;
             }
             case CODE:
@@ -139,7 +146,7 @@ final class AssistantMarkdownViews {
             default: {
                 TextView text = (TextView) view;
                 text.setTextColor(color);
-                text.setText(AssistantMarkdown.inline(block.text, style));
+                say(text, AssistantMarkdown.inline(block.text, style));
                 break;
             }
         }

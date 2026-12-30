@@ -276,6 +276,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void onShown() {
         if (shown) return;
         shown = true;
+        arrives = true;
         stopFaceTail();
         away.end();
         AssistantStatus.shared().setOnPage(true);
@@ -416,6 +417,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final java.util.Set<Long> unfolded = new java.util.HashSet<>();
     /** The answer that was being written at the last render, 0 for none, and the chat that was open then. */
     private long written, writtenIn;
+    /** The page just came: what it asks stood there already. */
+    private boolean arrives;
+    /** The question that was asked last. */
+    @Nullable private String ticked;
     /** The chat whose rows are shown. */
     private long rowsOf;
     /** What stands beside the face, as last shown. */
@@ -485,7 +490,14 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantJob.Step asked = snap.generatingHere && snap.job != null && snap.job.asks() ? snap.job.last() : null;
         chatView.composer().setQuestion(asked == null ? null
             : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked, rc.modelName));
-        if (asked != null) chatView.setAsked(snap.generatingId, snap.job.steps.size() - 1);
+        if (asked != null) {
+            chatView.setAsked(snap.generatingId, snap.job.steps.size() - 1);
+            String question = snap.generatingId + "." + snap.job.steps.size();
+            // Felt once, by who has the page before them.
+            if (!question.equals(ticked) && shown && !arrives && page.hasWindowFocus()) page.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
+            ticked = question;
+        }
+        arrives = false;
         makeRoomToAnswer(snap);
         updateChip();
         updateNotice();

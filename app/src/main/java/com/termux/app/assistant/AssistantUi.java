@@ -51,6 +51,8 @@ final class AssistantUi {
         int stepLook, stepMake;
         /** Under and on a step that touches what is the user's own, and one that loses something. */
         int stepOwn, stepOwnInk, stepLose, stepLoseInk;
+        /** On {@link #stepLoseInk}, where that fills a button. */
+        int onStepLose;
 
         @NonNull
         static Palette read(@NonNull View view) {
@@ -73,14 +75,26 @@ final class AssistantUi {
             p.onErrorContainer = role(view, com.google.android.material.R.attr.colorOnErrorContainer, 0xFFFFDAD6);
             p.success = ContextCompat.getColor(view.getContext(), R.color.termux_chip_done);
             boolean dark = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > .5;
-            p.bubble = dark ? androidx.core.graphics.ColorUtils.blendARGB(p.surfaceHigh, p.surfaceHighest, .5f) : role(view, com.google.android.material.R.attr.colorSurfaceContainerLowest, 0xFFFFFFFF);
-            p.stepLook = p.surfaceHigh;
-            p.stepMake = androidx.core.graphics.ColorUtils.blendARGB(p.stepLook, p.primaryContainer, dark ? .42f : .7f);
-            p.stepOwn = ContextCompat.getColor(view.getContext(), R.color.assistant_step_own);
-            p.stepOwnInk = ContextCompat.getColor(view.getContext(), R.color.assistant_step_own_ink);
-            p.stepLose = ContextCompat.getColor(view.getContext(), R.color.assistant_step_lose);
-            p.stepLoseInk = ContextCompat.getColor(view.getContext(), R.color.assistant_step_lose_ink);
+            p.grounds(dark);
+            if (!dark) p.bubble = role(view, com.google.android.material.R.attr.colorSurfaceContainerLowest, 0xFFFFFFFF);
             return p;
+        }
+
+        /** What the chat's bubbles and cards stand on, of the roles this has; {@code dark}: the words on them are pale. */
+        void grounds(boolean dark) {
+            bubble = androidx.core.graphics.ColorUtils.blendARGB(surfaceHigh, surfaceHighest, .5f);
+            stepLook = surfaceHigh;
+            stepMake = androidx.core.graphics.ColorUtils.blendARGB(stepLook, primaryContainer, dark ? .42f : .7f);
+            marks(dark);
+        }
+
+        /** Amber and red say the same whatever the theme's accent is, so they are no roles of it. */
+        void marks(boolean dark) {
+            stepOwn = dark ? 0xFF43351B : 0xFFFBE3B4;
+            stepOwnInk = dark ? 0xFFF5C36C : 0xFF6B4700;
+            stepLose = dark ? 0xFF4C272B : 0xFFFFDAD6;
+            stepLoseInk = dark ? 0xFFFFB4AB : 0xFF9C1C17;
+            onStepLose = dark ? 0xFF561E19 : 0xFFFFFFFF;
         }
 
         private static int role(View view, int attr, int fallback) {
@@ -259,6 +273,12 @@ final class AssistantUi {
 
     static void filled(@NonNull com.google.android.material.button.MaterialButton b, @NonNull Palette p) {
         dress(b, p.primary, p.onPrimary);
+        b.setStrokeWidth(0);
+    }
+
+    /** What it does cannot be taken back. */
+    static void filledToLose(@NonNull com.google.android.material.button.MaterialButton b, @NonNull Palette p) {
+        dress(b, p.stepLoseInk, p.onStepLose);
         b.setStrokeWidth(0);
     }
 

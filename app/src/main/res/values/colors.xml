@@ -21,12 +21,6 @@
     <!-- A window chip's "finished" dot. Material has no success role, and the busy accent
          cannot be it: done and running must not be the same colour. -->
     <color name="termux_chip_done">#1B6B3A</color>
-    <!-- A step of the Assistant that touches what is the user's own, and one that loses something: they mean the same whatever
-         the theme's accent is, so they are no roles of it. -->
-    <color name="assistant_step_own">#FBE3B4</color>
-    <color name="assistant_step_own_ink">#6B4700</color>
-    <color name="assistant_step_lose">#FFDAD6</color>
-    <color name="assistant_step_lose_ink">#9C1C17</color>
     <!--
       The Display place's accent: warm, where the theme's roles are cool. Now authored the way
       every other role in this file is — an on-light ink here, its on-dark twin in values-night —

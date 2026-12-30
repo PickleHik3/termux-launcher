@@ -45,23 +45,65 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         }
     }
 
-    /** A piece on its way: how far off it began, how much of its lower end was not there yet, and whether it is new. */
+    /**
+     * A piece on its way: how far off it is, how much of its lower end is not there yet, and whether it is new. Both go to
+     * nothing as a spring does that does not swing: sent on again while it moves, by the next words of an answer say, it
+     * keeps its speed.
+     */
     private static final class Ride {
+        /** Per ms. With this all but a hundredth of the way is done in {@link #MS}. */
+        private static final float PULL = .0275f;
         float off, cut;
+        private float offSpeed, cutSpeed;
         boolean fades, rises;
         /** When it set out, and when it was first there: being sent on again it does not begin to fade in anew. */
         long since, born;
 
-        float left(long time) {
-            return 1f - gone(since, time);
+        /** Goes on from {@code last} with the speed that has now. */
+        void takeSpeed(@NonNull Ride last, long time) {
+            float t = last.ran(time);
+            offSpeed = speed(last.off, last.offSpeed, t);
+            cutSpeed = speed(last.cut, last.cutSpeed, t);
+        }
+
+        float off(long time) {
+            return at(off, offSpeed, ran(time));
+        }
+
+        float cut(long time) {
+            return Math.max(0f, at(cut, cutSpeed, ran(time)));
+        }
+
+        boolean done(long time) {
+            return ran(time) >= MS * 1.2f;
         }
 
         float alpha(long time) {
-            return fades ? between(gone(born, time), FADES_FROM, FADES_TO) : rises ? between(gone(born, time), RISES_FROM, RISES_TO) : 1f;
+            float gone = AssistantChatFace.CURVE.getInterpolation(Math.min(1f, (time - born) / (MS * AssistantChatFace.pace())));
+            return fades ? between(gone, FADES_FROM, FADES_TO) : rises ? between(gone, RISES_FROM, RISES_TO) : 1f;
         }
 
-        private static float gone(long since, long time) {
-            return AssistantChatFace.CURVE.getInterpolation(Math.min(1f, (time - since) / (MS * AssistantChatFace.pace())));
+        private float ran(long time) {
+            return (time - since) / AssistantChatFace.pace();
+        }
+
+        private static float at(float from, float speed, float t) {
+            return (from + (speed + PULL * from) * t) * (float) Math.exp(-PULL * t);
+        }
+
+        private static float speed(float from, float speed, float t) {
+            return (speed - PULL * (speed + PULL * from) * t) * (float) Math.exp(-PULL * t);
+        }
+    }
+
+    /** A piece that is no more: what of it is still seen, in the picture of the thread as it was. */
+    private static final class Ghost {
+        final Rect at;
+        final int top;
+
+        Ghost(@NonNull Rect at) {
+            this.at = at;
+            top = at.top;
         }
     }
 
@@ -69,11 +111,12 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     private final Map<String, Seen> before = new HashMap<>();
     private final Map<String, Ride> rides = new HashMap<>();
     private final List<View> pieces = new ArrayList<>();
-    /** Where the pieces were that are no more. */
-    private final List<Rect> ghosts = new ArrayList<>();
+    private final List<Ghost> ghosts = new ArrayList<>();
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @Nullable private Bitmap picture;
     private long ghostsSince;
+    /** The last frame: what was seen before a change was seen then. */
+    private long shownAt;
     private boolean armed, rests = true, startsOver = true;
     private int height;
     /** A piece that comes out of the field once it is here: what it asked about. */
@@ -130,6 +173,11 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         }
     }
 
+    /** Whether what is laid out has to reach past the thread's ends: what goes out of it, or comes in, is seen on its way. */
+    boolean reaches() {
+        return armed || !rides.isEmpty();
+    }
+
     /** Everything is laid out, and about to be drawn. */
     void frame(long time) {
         if (armed) {
@@ -145,23 +193,40 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
             rides.clear();
             forgetPicture();
         }
+        shownAt = time;
         if (rides.isEmpty() && rests && picture == null) return;
         rests = rides.isEmpty();
         collect();
         for (View piece : pieces) {
             Ride ride = rides.get(nameOf(piece));
-            float left = ride == null ? 0f : ride.left(time);
-            show(piece, left == 0f ? 0f : ride.off * left, left == 0f ? 0 : Math.round(ride.cut * left),
-                ride == null ? 1f : ride.alpha(time));
+            if (ride != null && ride.done(time)) ride = null;
+            show(piece, ride == null ? 0f : ride.off(time), ride == null ? 0 : Math.round(ride.cut(time)), ride == null ? 1f : ride.alpha(time));
         }
-        rides.values().removeIf(ride -> time - ride.since >= MS * AssistantChatFace.pace());
+        rides.values().removeIf(ride -> ride.done(time));
         if (picture != null) {
             float alpha = 1f - (time - ghostsSince) / (FADE_OUT_MS * AssistantChatFace.pace());
-            if (alpha <= 0f) forgetPicture();
-            else paint.setAlpha(Math.round(255f * alpha));
+            if (alpha <= 0f) {
+                forgetPicture();
+            } else {
+                paint.setAlpha(Math.round(255f * alpha));
+                closeOver(time);
+            }
             thread.invalidate();
         }
         if (!rides.isEmpty() || picture != null || !rests) thread.postInvalidateOnAnimation();
+    }
+
+    /** What stood over a piece that is gone comes down over it, and wipes it away. */
+    private void closeOver(long time) {
+        for (Ghost ghost : ghosts) {
+            for (View piece : pieces) {
+                Ride ride = rides.get(nameOf(piece));
+                if (ride != null && ride.fades) continue;
+                float top = topOf(piece);
+                if (top + (ride == null ? 0f : ride.off) >= ghost.top) continue;
+                ghost.at.top = Math.max(ghost.at.top, Math.round(top + piece.getTranslationY()) + piece.getHeight());
+            }
+        }
     }
 
     private static float between(float at, float from, float to) {
@@ -205,9 +270,8 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
                 fades = true;
             }
             if (was != null && ride != null) {
-                float left = ride.left(time);
                 // Nothing changed for it: it goes on as it was.
-                if (Math.abs(ride.off * left - off) < 1f && Math.abs(ride.cut * left - cut) < 2f) continue;
+                if (Math.abs(ride.off(shownAt) - off) < 1f && Math.abs(ride.cut(shownAt) - cut) < 2f) continue;
                 float seen = ride.alpha(time);
                 fades = ride.fades && seen < 1f;
                 rise = ride.rises && seen < 1f;
@@ -227,6 +291,11 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
             next.fades = fades;
             next.rises = rise;
             next.since = time;
+            if (was != null && ride != null && !(fades && off == 0f)) {
+                // It moves on in this frame too: with words in every one it would never get anywhere else.
+                next.takeSpeed(ride, shownAt);
+                next.since = shownAt;
+            }
             next.born = was != null && ride != null ? ride.born : time;
             rides.put(name, next);
         }
@@ -234,7 +303,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         if (picture == null) return;
         for (Seen gone : before.values()) {
             Rect at = new Rect(0, Math.max(0, Math.round(gone.top)), picture.getWidth(), Math.min(picture.getHeight(), Math.round(gone.bottom)));
-            if (at.height() > 0) ghosts.add(at);
+            if (at.height() > 0) ghosts.add(new Ghost(at));
         }
         ghostsSince = time;
         if (ghosts.isEmpty()) forgetPicture();
@@ -256,7 +325,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     @Override
     public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
         if (picture == null) return;
-        for (Rect ghost : ghosts) canvas.drawBitmap(picture, ghost, ghost, paint);
+        for (Ghost ghost : ghosts) if (ghost.at.height() > 0) canvas.drawBitmap(picture, ghost.at, ghost.at, paint);
     }
 
     // ---- the pieces, from the top down

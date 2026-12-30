@@ -65,6 +65,7 @@ final class AssistantInk {
         p.errorContainer = BuiltinWidgetStyle.atTone(theme.errorContainer, DarkTones.CONTAINER_ACCENT);
         p.onErrorContainer = BuiltinWidgetStyle.atTone(theme.onErrorContainer, DarkTones.ON_CONTAINER_ACCENT);
         p.success = theme.success;
+        p.grounds(true);
         return p;
     }
 
@@ -91,6 +92,14 @@ final class AssistantInk {
         p.errorContainer = phosphor(dark.errorContainer, tint, keeps);
         p.onErrorContainer = phosphor(dark.onErrorContainer, tint, keeps);
         p.success = phosphor(dark.success, tint, keeps);
+        p.bubble = phosphor(dark.bubble, tint, keeps);
+        p.stepLook = phosphor(dark.stepLook, tint, keeps);
+        p.stepMake = phosphor(dark.stepMake, tint, keeps);
+        p.stepOwn = phosphor(dark.stepOwn, tint, keeps);
+        p.stepOwnInk = phosphor(dark.stepOwnInk, tint, keeps);
+        p.stepLose = phosphor(dark.stepLose, tint, keeps);
+        p.stepLoseInk = phosphor(dark.stepLoseInk, tint, keeps);
+        p.onStepLose = phosphor(dark.onStepLose, tint, keeps);
         if (tint[3] > 0f && !keeps) {
             p.primary = phosphor(dark.primary, tint, keeps);
             p.onPrimary = phosphor(dark.onPrimary, tint, keeps);
@@ -164,6 +173,9 @@ final class AssistantInk {
         p.errorContainer = p.secondaryContainer;
         p.onErrorContainer = ink;
         p.success = pale ? theme.success : BuiltinWidgetStyle.atTone(theme.success, 40);
+        p.bubble = p.stepLook = p.surface;
+        p.stepMake = p.primaryContainer;
+        p.marks(pale);
         return p;
     }
 

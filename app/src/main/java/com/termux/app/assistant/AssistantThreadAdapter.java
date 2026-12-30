@@ -1513,6 +1513,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
             StepLine(@NonNull Context context) {
                 super(context);
+                setBaselineAligned(false);
                 icon = new ImageView(context);
                 int size = AssistantUi.dp(context, CARD_ICON_DP);
                 LayoutParams ip = new LayoutParams(size, size);
@@ -1524,6 +1525,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 time = AssistantUi.text(context);
                 time.setTextSize(13f);
                 time.setFontFeatureSettings("tnum");
+                time.setIncludeFontPadding(false);
+                time.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 LayoutParams tp = own();
                 tp.setMarginStart(AssistantUi.dp(context, 12));
                 addView(time, tp);
@@ -1573,10 +1576,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 }
                 // The icon stands beside the first line, however large the words are.
                 int high = ((TextView) words.getChildAt(0)).getLineHeight();
-                int over = Math.max(AssistantUi.dp(context, 6), (AssistantUi.dp(context, HEIGHT_DP) - high) / 2);
+                int of = AssistantUi.dp(context, CARD_ICON_DP), first = Math.max(high, of);
+                int over = Math.max(AssistantUi.dp(context, 6), (AssistantUi.dp(context, HEIGHT_DP) - first) / 2);
                 setPaddingRelative(AssistantUi.dp(context, CARD_START_DP), over, AssistantUi.dp(context, WORDS_SIDE_DP), over);
-                icon.setTranslationY((high - AssistantUi.dp(context, CARD_ICON_DP)) / 2f);
-                runs.setTranslationY((high - AssistantUi.dp(context, 14)) / 2f);
+                words.setPadding(0, (first - high) / 2, 0, (first - high) / 2);
+                time.setMinHeight(first);
+                icon.setTranslationY((first - of) / 2f);
+                runs.setTranslationY((first - AssistantUi.dp(context, 14)) / 2f);
                 boolean timed = !live && step.tookMs >= LEAST_MS && (step.kind == AssistantJob.Kind.COMMAND || step.kind == AssistantJob.Kind.PROGRAM);
                 AssistantUi.setVisible(time, timed);
                 if (timed) {
