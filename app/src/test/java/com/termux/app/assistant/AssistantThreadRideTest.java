@@ -150,6 +150,39 @@ public class AssistantThreadRideTest {
         assertEquals(question - height, seenTop("u0"), 0f);
     }
 
+    /** Seen on an emulator: what was over the top as an answer grew stayed cut off, and scrolling back showed a hole. */
+    @Test
+    public void anAnswerTallerThanTheThreadIsWholeOnceItRests() {
+        answer(300);
+        frame(16);
+        answer(2 * H);
+        for (int i = 0; i < 30; i++) {
+            frame(16);
+            android.graphics.Rect clip = piece("a").getClipBounds();
+            assertTrue("nothing covers it", clip == null || clip.top == 0);
+        }
+        assertEquals(null, piece("a").getClipBounds());
+        assertTrue(seenTop("a") < 0f);
+    }
+
+    /** It stands at its place already; the piece over it is still on its way off. */
+    @Test
+    public void whatIsNewIsUncoveredAndNotSeenThroughWhatIsOverIt() {
+        ride.before(false);
+        names.add(1, AssistantThreadRide.OPENS);
+        heights.add(1, 200);
+        layOut();
+        frame(0);
+        assertEquals(1f, piece(AssistantThreadRide.OPENS).getAlpha(), 0f);
+        for (int i = 0; i < 25; i++) {
+            android.graphics.Rect clip = piece(AssistantThreadRide.OPENS).getClipBounds();
+            float from = seenTop(AssistantThreadRide.OPENS) + (clip == null ? 0 : clip.top);
+            assertEquals("it begins where the other ends", seenTop("u0") + 50, from, 1f);
+            frame(16);
+        }
+        assertEquals(null, piece(AssistantThreadRide.OPENS).getClipBounds());
+    }
+
     @Test
     public void anotherChatStandsWhereItIs() {
         ride.startOver();

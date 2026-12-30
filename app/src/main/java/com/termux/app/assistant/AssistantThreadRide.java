@@ -205,7 +205,8 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         if (rides.isEmpty() && rests && picture == null) return;
         rests = rides.isEmpty();
         collect();
-        float above = 0f;
+        // What is out of view over the top is covered by nothing.
+        float above = Float.NEGATIVE_INFINITY;
         for (View piece : pieces) {
             Ride ride = rides.get(nameOf(piece));
             if (ride != null && ride.done(time)) ride = null;
