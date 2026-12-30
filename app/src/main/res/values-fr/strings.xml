@@ -774,9 +774,11 @@
     <string name="app_drawer_category_review_title_fill">Déplacer des applis vers %1$s</string>
     <string name="app_drawer_category_review_title_resort">Où vont maintenant les applis</string>
     <string name="app_drawer_category_review_title_list">Déplacer les applis vers vos nouvelles catégories</string>
+    <string name="app_drawer_category_review_title_better">Déplacer les applis vers des catégories plus adaptées</string>
+    <string name="app_drawer_category_review_new">Nouveau</string>
+    <string name="app_drawer_category_review_from">De : %1$s</string>
+    <string name="app_drawer_category_review_move">Déplacer %1$d</string>
     <string name="app_drawer_category_review_check">À vérifier</string>
-    <string name="app_drawer_category_review_rest">Les autres</string>
-    <string name="app_drawer_category_review_apply">Déplacer</string>
     <string name="app_drawer_category_review_discard">Ne pas déplacer</string>
     <string name="app_drawer_category_review_later">Pas maintenant</string>
     <string name="app_drawer_category_review_failed">Impossible de déplacer les applis</string>
@@ -805,11 +807,6 @@
     <string name="app_drawer_category_unfinished_title">Impossible de classer vos applis</string>
     <string name="app_drawer_category_unfinished_body">Le classement s’est arrêté avant la fin.</string>
     <string name="app_drawer_category_unfinished_dismiss">Ignorer</string>
-    <string name="app_drawer_category_ai_title">Ajouter une catégorie IA ?</string>
-    <string name="app_drawer_category_offer_add">Ajouter</string>
-    <string name="app_drawer_category_offer_decline">Non merci</string>
-    <string name="app_drawer_category_add_title">Ajouter %1$s ?</string>
-    <string name="app_drawer_category_add_two_title">Ajouter %1$s et %2$s ?</string>
     <plurals name="app_drawer_category_new_notice">
         <item quantity="one">%1$d appli a sa place dans une nouvelle catégorie</item>
         <item quantity="many">%1$d applis ont leur place dans de nouvelles catégories</item>

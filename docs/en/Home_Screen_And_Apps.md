@@ -109,14 +109,16 @@ you. **Sort apps into categories** is for the rest, and offers these ways:
 
 Browsers, file managers, VPNs and other tools are in **Utilities**. **Devices & Home** holds headphone,
 watch, smart home, TV remote, printer and car apps, and **Personalisation** holds launchers, icon
-packs, wallpapers, widgets, themes and keyboards. If your drawer was set up before a category
-arrived, the row above the categories offers it, showing each app with where it is and where it
-would go. Apps you placed by hand stay where you put them.
+packs, wallpapers, widgets, themes and keyboards.
 
-A row above the categories also says when a model has better places for your apps: after you delete a
-category, fill one, or keep suggested categories. Tap **Review** to see each app with where it is
-and where it would go, untick any you want to keep, and tap **Move**. Moves that look wrong come first,
-under **Check these**, and only happen if you tick them. The row stays until you answer it. If a sort didn't finish, the row offers **Try again**.
+A row above the categories says when some of your apps have a better place: in a category that arrived
+after your drawer was set up, or where a model would put them after you delete a category, fill one, or
+keep suggested categories. Tap **Review** to see them all on one card, each app under the category it would
+go to, with where it is now. Categories you don't have yet are marked **New**. Untick any app you want to
+keep where it is, or a whole category at its heading, and tap **Move**. Moves that look wrong come first,
+under **Check these**, and only happen if you tick them. **Don't move** turns everything down, and a new
+category with no app ticked isn't offered again. The cross closes the card and keeps the row for later. Apps
+you placed by hand stay where you put them. If a sort didn't finish, the row offers **Try again**.
 
 ## The Terminal entry
 <!-- asked: how do I open the terminal from Home | the Terminal entry won't open | open terminal -->

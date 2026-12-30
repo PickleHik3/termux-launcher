@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.PluralsRes;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 
@@ -25,14 +26,18 @@ import com.termux.app.launcher.data.LauncherCategoryListStore;
 import com.termux.app.launcher.data.LauncherCategoryMoves;
 import com.termux.app.launcher.data.LauncherCategoryOverrideStore;
 import com.termux.app.launcher.data.LauncherCategoryPendingApps;
+import com.termux.app.launcher.data.LauncherCategoryProposal;
 import com.termux.app.launcher.data.LauncherCategoryReviewStore;
 import com.termux.app.launcher.data.LauncherCategorySortService;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.launcher.popup.ConfirmCard;
 import com.termux.app.notice.AppNotice;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -42,7 +47,7 @@ import java.util.function.Supplier;
  * The drawer's side of making categories your own: the app menu's Category picker (with New
  * category…), and the actions held from an open category's name (Rename, Fill with matching apps,
  * Delete). Each change goes through {@link LauncherCategoryEdits}; a model's answers come back as
- * moves to review ({@link AppDrawerCategoryMovesDialog}), never applied unseen.
+ * moves to review ({@link AppDrawerCategoryMovesCard}), never applied unseen.
  */
 final class AppDrawerCategoryEditing {
 
@@ -55,6 +60,9 @@ final class AppDrawerCategoryEditing {
     /** What the drawer lends the editing. */
     interface Host {
         @Nullable AppShelf shelf();
+
+        /** The view of the drawer its cards stand over. */
+        @NonNull View anchor();
 
         /** The drawer's catalogue as it stands. */
         @NonNull List<LauncherAppEntry> catalogue();
@@ -75,6 +83,8 @@ final class AppDrawerCategoryEditing {
     @NonNull private final LauncherCategoryOverrideStore overrides;
     @NonNull private final LauncherCategoryEdits edits;
     @NonNull private final Handler main = new Handler(Looper.getMainLooper());
+    @NonNull private final AppDrawerCategoryMovesCard card;
+    @NonNull private final ConfirmCard confirm;
 
     AppDrawerCategoryEditing(@NonNull Context context, @NonNull Host host,
                              @NonNull LauncherCategoryListStore list,
@@ -85,6 +95,8 @@ final class AppDrawerCategoryEditing {
         this.list = list;
         this.overrides = overrides;
         this.edits = edits;
+        card = new AppDrawerCategoryMovesCard(host.anchor());
+        confirm = new ConfirmCard(host.anchor());
     }
 
     /** The app menu's Category row: pick a category, go back to automatic, or make a new one. */
@@ -225,46 +237,54 @@ final class AppDrawerCategoryEditing {
     }
 
     /**
-     * Puts what waits for the person in the row above the categories: a sort at work, moves to
-     * review, a sort to ask again, or newer categories on offer. The row stays until it is answered.
+     * Puts what waits for the person in the row above the categories: a sort at work, apps with a better
+     * place (a model's moves and newer categories on offer, as one), or a sort to ask again. The row stays
+     * until it is answered.
      *
      * @return what the row says now
      */
     @NonNull
     AppDrawerCategoryNotice showNotice(@NonNull AppDrawerCategoryView view) {
-        LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(context);
-        LauncherCategoryMoves.Review review = store.pending();
-        LauncherCategoryAsk ask = store.asked();
-        LauncherCategoryPendingApps.Offer offered = offer != null && offer.stands(list.current()) ? offer : null;
-        int offeredApps = offered == null ? 0 : offered.moves.size();
+        LauncherCategoryAsk ask = new LauncherCategoryReviewStore(context).asked();
+        LauncherCategoryProposal proposal = proposed();
         AppDrawerCategoryNotice notice = AppDrawerCategoryNotice.of(LauncherCategorySortService.isProposing(),
-            LauncherCategorySortService.isRunning(), review != null, ask != null, offeredApps);
+            LauncherCategorySortService.isRunning(), proposal != null && proposal.review != null, ask != null,
+            proposal != null);
         Resources resources = context.getResources();
         switch (notice) {
             case SORTING:
                 view.setNotice(resources.getString(R.string.app_drawer_category_notice_sorting), null, null);
                 break;
             case REVIEW:
-                int moves = review == null ? 0 : review.moves.size();
-                view.setNotice(resources.getQuantityString(R.plurals.app_drawer_category_review_notice, moves, moves),
+            case CATEGORY_OFFER:
+                int apps = proposal.moves.size();
+                view.setNotice(resources.getQuantityString(noticeText(proposal), apps, apps),
                     resources.getString(R.string.app_drawer_category_notice_review), this::review);
                 break;
             case UNFINISHED:
                 view.setNotice(resources.getString(R.string.app_drawer_category_notice_unfinished),
                     resources.getString(R.string.app_drawer_category_notice_try_again), this::offerAgain);
                 break;
-            case CATEGORY_OFFER:
-                int text = offered.categories.contains(AppDrawerCategory.AI)
-                    ? R.plurals.app_drawer_category_ai_notice : R.plurals.app_drawer_category_new_notice;
-                LauncherCategoryPendingApps.Offer shown = offered;
-                view.setNotice(resources.getQuantityString(text, offeredApps, offeredApps),
-                    resources.getString(R.string.app_drawer_category_notice_review), () -> showOffer(shown));
-                break;
             default:
                 view.setNotice(null, null, null);
                 break;
         }
         return notice;
+    }
+
+    /** All that waits for the person's word on where apps go, as one question; null for nothing. */
+    @Nullable
+    LauncherCategoryProposal proposed() {
+        AppDrawerCategoryList current = list.current();
+        return LauncherCategoryProposal.of(new LauncherCategoryReviewStore(context).pending(),
+            offer != null && offer.stands(current) ? offer : null, current);
+    }
+
+    @PluralsRes
+    private static int noticeText(@NonNull LauncherCategoryProposal proposal) {
+        if (proposal.review != null) return R.plurals.app_drawer_category_review_notice;
+        return proposal.newCategories().equals(Collections.singletonList(AppDrawerCategory.AI))
+            ? R.plurals.app_drawer_category_ai_notice : R.plurals.app_drawer_category_new_notice;
     }
 
     /** The sort that did not finish, with its reason: ask it again, or let it go. */
@@ -274,13 +294,10 @@ final class AppDrawerCategoryEditing {
         if (ask == null) return;
         String why = ask.error == null || ask.error.trim().isEmpty()
             ? context.getString(R.string.app_drawer_category_unfinished_body) : ask.error;
-        new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.app_drawer_category_unfinished_title)
-            .setMessage(why)
-            .setPositiveButton(R.string.app_drawer_category_notice_try_again,
-                (d, which) -> CategorySortNow.propose(context, ask))
-            .setNegativeButton(R.string.app_drawer_category_unfinished_dismiss, (d, which) -> store.dropAsked(ask))
-            .show();
+        confirm.show(context.getString(R.string.app_drawer_category_unfinished_title), why,
+            context.getString(R.string.app_drawer_category_unfinished_dismiss), () -> store.dropAsked(ask),
+            context.getString(R.string.app_drawer_category_notice_try_again), null,
+            () -> CategorySortNow.propose(context, ask));
     }
 
     // ------------------------------------------------------------------ newer categories on offer
@@ -289,6 +306,28 @@ final class AppDrawerCategoryEditing {
     @Nullable private List<String> offerCheckedIds;
     /** What a phone from before some default is offered, each app from where it is now. */
     @Nullable private LauncherCategoryPendingApps.Offer offer;
+    /** {@link #offer} is being worked out. */
+    private boolean looking;
+    /** What waits until it is known. */
+    @NonNull private final List<Runnable> onceKnown = new ArrayList<>();
+
+    /**
+     * Runs {@code then} once what is on offer is known: now, or when the search under way ends. Anything that
+     * speaks of the categories waits for it, or the offer would come as a second question behind the first.
+     */
+    void whenOffersKnown(@NonNull Runnable then) {
+        if (looking) onceKnown.add(then);
+        else then.run();
+    }
+
+    private void offersKnown(@Nullable LauncherCategoryPendingApps.Offer found) {
+        offer = found;
+        looking = false;
+        host.noticeChanged();
+        List<Runnable> waiting = new ArrayList<>(onceKnown);
+        onceKnown.clear();
+        for (Runnable then : waiting) then.run();
+    }
 
     /** A category or a placement changed: which apps an offer would take is out of date. */
     void categoriesChanged() {
@@ -301,17 +340,20 @@ final class AppDrawerCategoryEditing {
      * apps are not the ones already looked at; the drawer hears when that is known.
      */
     void lookForOfferedApps() {
-        if (list.current().pending().isEmpty()) return;
+        if (list.current().pending().isEmpty()) {
+            if (looking || offer != null) offersKnown(null);
+            return;
+        }
         List<LauncherAppEntry> catalogue = new ArrayList<>(host.catalogue());
         // Keyed on the apps, not the catalogue list: the provider hands out a new one when any app is hidden.
         List<String> ids = new ArrayList<>(catalogue.size());
         for (LauncherAppEntry entry : catalogue) ids.add(entry.appRef.stableId());
-        // A sort or a review writes the file, from Settings too, and moves where the apps are now;
-        // answering one offer brings on the next.
+        // A sort or a review writes the file, from Settings too, and moves where the apps are now.
         java.io.File file = LauncherCategoryFile.defaultFile();
         ids.add(file.lastModified() + ":" + file.length() + ":" + LauncherCategoryListStore.version());
         if (ids.equals(offerCheckedIds)) return;
         offerCheckedIds = ids;
+        looking = true;
         Context app = context.getApplicationContext();
         IO.execute(() -> {
             LauncherCategoryPendingApps.Offer found;
@@ -322,48 +364,55 @@ final class AppDrawerCategoryEditing {
             }
             LauncherCategoryPendingApps.Offer result = found;
             main.post(() -> {
-                if (offerCheckedIds != ids) return;
-                offer = result;
+                if (offerCheckedIds == ids) offersKnown(result);
+            });
+        });
+    }
+
+    // ------------------------------------------------------------------ the one question
+
+    /** The ticks of a card that was left for later, by app and category: it opens again as it was. */
+    @NonNull private final Map<String, Boolean> leftTicks = new HashMap<>();
+
+    /** Asks about everything that waits, if anything does; the drawer has gone by itself otherwise. */
+    void review() {
+        whenOffersKnown(() -> {
+            LauncherCategoryProposal proposal = proposed();
+            if (proposal == null || !host.anchor().isShown()) return;
+            boolean[] ticked = AppDrawerCategoryMovesDialog.firstTicks(proposal.moves);
+            for (int i = 0; i < ticked.length; i++) {
+                Boolean left = leftTicks.get(tickKey(proposal.moves.get(i)));
+                if (left != null) ticked[i] = left;
+            }
+            card.show(list.current(), proposal, ticked, () -> {
+                for (int i = 0; i < ticked.length; i++) leftTicks.put(tickKey(proposal.moves.get(i)), ticked[i]);
+            }, () -> accept(proposal, ticked), () -> {
+                leftTicks.clear();
+                proposal.decline(context.getApplicationContext());
+                host.reclassify();
                 host.noticeChanged();
             });
         });
     }
 
-    /** Takes the offered categories or turns them down for good; each app is shown with where it is now. */
-    private void showOffer(@NonNull LauncherCategoryPendingApps.Offer shown) {
-        boolean[] ticked = AppDrawerCategoryMovesDialog.firstTicks(shown.moves);
-        AppDrawerCategoryList with = list.current();
-        for (AppDrawerCategory category : shown.categories) with = with.adopting(category.slug);
-        AlertDialog dialog = AppDrawerCategoryMovesDialog
-            .moves(context, with, offerTitle(shown.categories), shown.moves, ticked)
-            .setPositiveButton(R.string.app_drawer_category_offer_add, (d, which) -> accept(shown, ticked))
-            .setNegativeButton(R.string.app_drawer_category_offer_decline, (d, which) -> {
-                LauncherCategoryPendingApps.decline(context.getApplicationContext(), shown);
-                host.reclassify();
-                host.noticeChanged();
-            })
-            .setNeutralButton(R.string.app_drawer_category_review_later, null)
-            .show();
-        AppDrawerCategoryMovesDialog.keepWhole(dialog);
-    }
-
     @NonNull
-    private String offerTitle(@NonNull List<AppDrawerCategory> categories) {
-        if (categories.contains(AppDrawerCategory.AI))
-            return context.getString(R.string.app_drawer_category_ai_title);
-        Resources resources = context.getResources();
-        return categories.size() == 1
-            ? context.getString(R.string.app_drawer_category_add_title, categories.get(0).label(resources))
-            : context.getString(R.string.app_drawer_category_add_two_title,
-                categories.get(0).label(resources), categories.get(1).label(resources));
+    private static String tickKey(@NonNull LauncherCategoryMoves.Move move) {
+        return move.packageName + ">" + move.toSlug;
     }
 
-    private void accept(@NonNull LauncherCategoryPendingApps.Offer shown, @NonNull boolean[] ticked) {
+    /** The drawer is closing: its cards go with it, their questions kept. */
+    void dismissCards() {
+        card.dismiss();
+        confirm.dismiss();
+    }
+
+    private void accept(@NonNull LauncherCategoryProposal proposal, @NonNull boolean[] ticked) {
+        leftTicks.clear();
         Context app = context.getApplicationContext();
         IO.execute(() -> {
             boolean ok = true;
             try {
-                LauncherCategoryPendingApps.accept(app, shown, ticked);
+                proposal.accept(app, ticked);
             } catch (Exception e) {
                 ok = false;
             }
@@ -377,10 +426,5 @@ final class AppDrawerCategoryEditing {
                 host.noticeChanged();
             });
         });
-    }
-
-    /** Shows the moves waiting for review, if any. */
-    void review() {
-        AppDrawerCategoryMovesDialog.showPending(context, host::reclassify);
     }
 }
