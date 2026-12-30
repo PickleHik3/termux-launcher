@@ -179,6 +179,7 @@
     <string name="assistant_didnt_catch">Не расслышал</string>
     <string name="assistant_mic_title">Для диктовки нужен микрофон.</string>
     <string name="assistant_mic_body">Android спросит один раз. Звук остаётся на телефоне.</string>
+    <string name="assistant_mic_body_online">Android спросит один раз. Ваш голос отправляется в %1$s.</string>
     <string name="assistant_mic_allow">Разрешить микрофон</string>
     <string name="assistant_mic_off_title">Доступ к микрофону выключен.</string>
     <string name="assistant_mic_off_body">Включите его для Trmx Launcher в настройках приложения.</string>

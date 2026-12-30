@@ -177,6 +177,7 @@
     <string name="assistant_didnt_catch">Nicht verstanden</string>
     <string name="assistant_mic_title">Das Diktat braucht das Mikrofon.</string>
     <string name="assistant_mic_body">Android fragt einmal. Der Ton bleibt auf diesem Handy.</string>
+    <string name="assistant_mic_body_online">Android fragt einmal. Deine Stimme wird an %1$s gesendet.</string>
     <string name="assistant_mic_allow">Mikrofon erlauben</string>
     <string name="assistant_mic_off_title">Der Mikrofonzugriff ist aus.</string>
     <string name="assistant_mic_off_body">Schalte ihn für Trmx Launcher in den App-Einstellungen ein.</string>

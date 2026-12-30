@@ -178,6 +178,7 @@
     <string name="assistant_didnt_catch">No se entendió</string>
     <string name="assistant_mic_title">El dictado necesita el micrófono.</string>
     <string name="assistant_mic_body">Android pregunta una vez. El audio se queda en este teléfono.</string>
+    <string name="assistant_mic_body_online">Android pregunta una vez. Tu voz se envía a %1$s.</string>
     <string name="assistant_mic_allow">Permitir micrófono</string>
     <string name="assistant_mic_off_title">El acceso al micrófono está desactivado.</string>
     <string name="assistant_mic_off_body">Actívalo para Trmx Launcher en los ajustes de la app.</string>

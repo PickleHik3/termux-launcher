@@ -17535,7 +17535,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * until the panel's ✓ or Copy uses them. With no speech model it asks for one
      * ({@link #dictateWithoutModel}); any other way it cannot — no microphone permission, a runtime
      * refusal — falls back to the Android recognizer ({@link #launchVoiceTyping}) with a one-line
-     * notice, so the key always does something. A service the user picked that fails only says why.
+     * notice, so the key always does something. With a service the user picked, it only says why
+     * ({@link #dictationNotStarted}).
      *
      * @param fromKeyboard started from the in-app keyboard's voice key, which needs that keyboard
      *     up and stops the dictation when it goes down; the Dictate key needs neither
@@ -17584,9 +17585,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mVoiceSpeechWarming = true;
         if (!session.start()) {
             mVoiceSpeechWarming = false;
-            AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_input_fallback,
-                getString(R.string.voice_input_mic_unavailable)), false);
-            launchVoiceTyping(false);
+            dictationNotStarted(R.string.voice_input_mic_unavailable);
             return;
         }
         // Text still waiting in the panel is carried on from rather than lost; a pill that is
@@ -17706,6 +17705,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ? java.util.Locale.getDefault() : getResources().getConfiguration().getLocales().get(0);
     }
 
+    /**
+     * Says why no dictation started and opens Android's recognizer instead, but not when the user picked
+     * the service that takes their voice: it is then no one else's.
+     */
+    @androidx.annotation.VisibleForTesting
+    void dictationNotStarted(@androidx.annotation.StringRes int why) {
+        if (com.termux.ai.TaiRemoteSpeech.picked(this) != null) {
+            // Refused for good, Android asks no more: only the app's page in its settings turns it on.
+            if (why == R.string.voice_input_permission_denied
+                && !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(this,
+                    android.Manifest.permission.RECORD_AUDIO)) {
+                AppNotice.shell(this, getString(why), getString(R.string.assistant_open_settings),
+                    R.drawable.ic_rl_mic, false, this::openAppSettingsPage,
+                    com.termux.app.notice.AppNoticeHostView.HOLD_UNDO_MS);
+            } else {
+                AppNotice.show(this, R.drawable.ic_rl_mic, getString(why), true);
+            }
+            return;
+        }
+        AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_input_fallback, getString(why)), false);
+        launchVoiceTyping(false);
+    }
+
     private void requestVoiceInputMicrophone() {
         if (mVoiceMicrophonePromptShowing) return;
         if (!androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(this,
@@ -17715,16 +17737,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 REQUEST_CODE_VOICE_INPUT_MICROPHONE);
             return;
         }
+        com.termux.ai.TaiRemoteSpeech.Service online = com.termux.ai.TaiRemoteSpeech.picked(this);
         mVoiceMicrophonePromptShowing = true;
         new MaterialAlertDialogBuilder(this)
             .setTitle(R.string.voice_input_permission_title)
-            .setMessage(R.string.voice_input_permission_message)
+            .setMessage(online == null ? getString(R.string.voice_input_permission_message)
+                : getString(R.string.voice_input_permission_message_online, online.name))
             .setPositiveButton(R.string.voice_input_permission_allow, (dialog, which) ->
                 androidx.core.app.ActivityCompat.requestPermissions(this,
                     new String[] {android.Manifest.permission.RECORD_AUDIO},
                     REQUEST_CODE_VOICE_INPUT_MICROPHONE))
-            .setNegativeButton(R.string.voice_input_permission_dismiss, (dialog, which) ->
-                launchVoiceTyping(false))
+            .setNegativeButton(R.string.voice_input_permission_dismiss, (dialog, which) -> {
+                if (online == null) launchVoiceTyping(false);
+            })
             .setOnDismissListener(dialog -> mVoiceMicrophonePromptShowing = false)
             .show();
     }
@@ -18566,11 +18591,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (grantResults.length > 0
                 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 startOnDeviceVoiceInput(mVoiceMicrophoneAskedFromKeyboard);
-            } else {
-                // Refused: the system recognizer asks for the microphone itself.
-                AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_input_fallback,
-                    getString(R.string.voice_input_permission_denied)), false);
-                launchVoiceTyping(false);
+            } else if (grantResults.length > 0 || com.termux.ai.TaiRemoteSpeech.picked(this) == null) {
+                // Empty while an earlier question is still up: that one tells.
+                // The system recognizer asks for the microphone itself.
+                dictationNotStarted(R.string.voice_input_permission_denied);
             }
         }
     }

@@ -151,8 +151,15 @@ public final class AppNotice {
     public static void shell(@Nullable Context context, @Nullable CharSequence title,
                              @Nullable CharSequence sub, @DrawableRes int icon,
                              boolean attention, @Nullable Runnable onActivate) {
+        shell(context, title, sub, icon, attention, onActivate, AppNoticeHostView.HOLD_SHORT_MS);
+    }
+
+    /** As above, held for {@code holdMs}. */
+    public static void shell(@Nullable Context context, @Nullable CharSequence title,
+                             @Nullable CharSequence sub, @DrawableRes int icon,
+                             boolean attention, @Nullable Runnable onActivate, long holdMs) {
         raise(context, attention ? AppNoticeItem.Kind.WARNING : AppNoticeItem.Kind.INFO,
-            title, sub, null, icon, AppNoticeHostView.HOLD_SHORT_MS, onActivate, attention, null);
+            title, sub, null, icon, holdMs, onActivate, attention, null);
     }
 
     /**
