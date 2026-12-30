@@ -8,44 +8,71 @@ answer and **exits 1 on an HTTP error**, with the error code (e.g. `not_owned`,
 
 Full route tables, auth and rate limits: `docs/LauncherCtl_API.md`. This page is the exact CLI
 surface. The installed script
-has the last word: `launcherctl <group> --help` prints a group's usage and every flag, and a group
+has the last word: `launcherctl --help all` lists every command, `launcherctl <group> --help` prints a group's
+usage and every flag, and a group
 that needs a command, run bare, prints the same and exits 2 without acting. A mistake in the
 command line (a flag without its value, a malformed id) also exits 2, before anything is sent.
 
-## Working in panes and windows
+## Running commands
 
-A **Workspace** is a numbered screen, a row of windows. A **window** is one screenful of panes. A **pane** is
-one terminal or Linux app. To run something next to yourself and get its result:
-
-1. **Pane or window.** A pane shares your window, so the user sees your work beside you: a build, a test
-   run, a server, an image. A window is a whole screen, for a full-screen program (an editor, `tlstore`, a
-   TUI) or something that should not shrink your pane. On a phone, prefer a window over a third split. For
-   several things that belong together, `--workspace NAME` keeps them in one Workspace of that name.
-2. **It opens beside you.** A new pane splits the pane you run in, wherever the user is. `--direction` and
-   `--size` (or `--columns`, `--rows`) say how; without them it splits the longer side in half. With no room
-   left it gets a window of its own: the answer's `.windowId` and `.workspace` say where it went.
-3. **Leave the user where they are.** `--no-focus`, unless they asked to be taken there. It starts in your
-   directory unless `--cwd` says otherwise.
-4. **Take the id, not the JSON.** `id=$(launcherctl pane open --print-id ...)` prints the new pane's id and
-   nothing else. Never derive ids from list order or examples.
-5. **Run, wait, read.** `pane write "$id" --enter 'make test'` types the command and presses Enter.
-   `pane wait "$id" --regex 'passed|failed' --timeout 120000` returns when a line matches (output already
-   there counts). Then `pane read "$id" --lines 80 --text`. Pick a pattern that only the finished command
-   prints: a prompt like `$ ` may already be on screen. A `timeout` does not mean the command did not run:
-   read the pane before you send it again.
-6. **Clean up.** `pane close "$id"` when you are done.
+A command that ends soon and needs no terminal belongs in your own shell. For the rest, run it in a terminal you
+call by a name:
 
 ```sh
-id=$(launcherctl pane open --print-id --no-focus --title tests)
-launcherctl pane write "$id" --enter 'make test'
-launcherctl pane wait "$id" --regex '^(PASS|FAIL)' --timeout 180000
-launcherctl pane read "$id" --lines 60 --text
+launcherctl run NAME [--timeout TIME] [--cwd DIR] -- CMD [ARGS...]   # waits; exits with CMD's own code
+launcherctl start NAME [--cwd DIR] -- CMD [ARGS...]                  # does not wait
+launcherctl status [--json]                        # your terminals, and what the user looks at
+launcherctl read NAME [--lines N]                  # what its last command printed, 60 lines, at most 2000
+launcherctl wait NAME [--for TEXT] [--timeout TIME]
+launcherctl send NAME TEXT | --key ctrl+c          # also ctrl+d, enter, esc, up, down
+launcherctl stop NAME                              # ends it and closes the terminal
+launcherctl show NAME                              # takes the user there; also a Workspace's number or name
+```
+
+```sh
+launcherctl run tests -- make test                 # output on stdout, "exit 2 after 14 s" on stderr
+launcherctl start web -- npm run dev
+launcherctl wait web --for 'ready in' --timeout 2m
+launcherctl run tests --timeout 5m -- 'cd app && ./gradlew test 2>&1 | tail -40'
+```
+
+- **A name is yours.** The first `run` or `start` opens the terminal, later ones use it as the last command left
+  it, folder and variables included. Other agents have names of their own, and you cannot reach theirs or the user's.
+- **One word after `--` is a line for the shell**: quote it, pipes and all. Several words are a program and its
+  arguments, just as they stand.
+- **Exit codes.** `run` and `wait` exit with the command's own code. 124: it still runs, or waits for an answer;
+  `wait` again, or `send` the answer. Never run it a second time. 125: nothing ran, and stderr says why. `busy` means
+  that terminal still has a command: use another name.
+- **Waiting.** `run` and `wait` wait a minute, or `--timeout` (90, 90s, 5m; 10m at most). `wait --for` takes a plain
+  text, exits 0 with the line that has it, and 1 when the command ended without it.
+- **The user stays where they are.** From a pane, the terminal opens as a window beside yours. Only `show` and
+  `launch` take them somewhere, so use those when they asked to see it.
+- **Clean up.** `stop` what you no longer need.
+
+With no pane of your own (`TERMUX_LAUNCHER_PANE` is empty: a tool service, a cron job), set `LAUNCHERCTL_CALLER` to a
+name of your own first, the same for every call, or you will not find your terminals again.
+
+## Showing something in a pane
+
+A **Workspace** is a numbered screen, a row of windows. A **window** is one screenful of panes. A **pane** is one
+terminal or Linux app. Use `pane` and `window` when the place matters: an image beside your own pane, a
+full-screen program in its own window, several things in one Workspace.
+
+1. **Pane or window.** A pane shares your window, so the user sees it beside you. A window is a whole screen. On a
+   phone, prefer a window over a third split. `--workspace NAME` keeps things that belong together in one Workspace.
+2. **It opens beside you**, wherever the user is. `--direction` and `--size` (or `--columns`, `--rows`) say how. With
+   no room left it gets a window of its own: `.windowId` and `.workspace` in the answer say where.
+3. **Leave the user where they are**: `--no-focus`, unless they asked to be taken there.
+4. **Take the id, not the JSON**: `id=$(launcherctl pane open --print-id ...)`. Never derive ids from list order.
+5. **Clean up**: `pane close "$id"`.
+
+```sh
+id=$(launcherctl pane open --print-id --no-focus --direction down --size 0.4 --title chart)
+launcherctl pane write "$id" --enter 'kitten icat chart.png'
 launcherctl pane close "$id"
 ```
 
-Everything here works while the launcher is in the background. Without `TERMUX_LAUNCHER_PANE` (a tool
-service, a cron job) you have no pane: set `LAUNCHERCTL_CALLER` to a name of your own, and what you open
-goes to one new Workspace, without taking the user there.
+Everything here works while the launcher is in the background.
 
 ## Apps
 
@@ -271,9 +298,10 @@ keyboard is off. 240 requests/min each.
 Change these only when the user asks; they change the user's launcher at once.
 
 ```sh
+launcherctl settings find WORDS...        # the settings these words are about: id, name, value, what it takes
+launcherctl settings get ID
+launcherctl settings set ID VALUE         # e.g. settings set theme.mode dark
 launcherctl config list [--json]          # every setting with its value (--json: range, default)
-launcherctl config get ID
-launcherctl config set ID VALUE           # e.g. config set theme.mode dark
 launcherctl config export > setup.conf    # the setup as ID = VALUE lines
 launcherctl config apply setup.conf       # checks every line first; one bad line changes nothing
 launcherctl look get|set|reset PROPERTY [VALUE] [--element background]
@@ -281,7 +309,7 @@ launcherctl layout get <home|terminal|sizes>   # display = the Terminal's
 launcherctl layout set <kind> FILE
 ```
 
-- `config`: ids, values and defaults are in `docs/Settings_Reference.md`. A value outside a
+- `settings`: ids, values and defaults are in `docs/Settings_Reference.md`. A value outside a
   setting's range is refused with the range, and nothing changes.
 - The look edit mode sets is under `config`: `look` (the Look), `look.custom.*`, `look.corners`,
   `look.tint`, `look.film_grain`, `look.edge_width`, and the own values of the Dock
@@ -348,6 +376,7 @@ launcher's own media helper; do not call it.
 ## Manners
 
 - One or two panes, not a wall — open one to show something, close it when done.
+- A question another agent's command puts to the user is theirs to answer: do not `send` a yes for them.
 - Never `write` secrets into a pane; it's visible on screen.
 - Never relaunch the app with `am start -n com.termux/.app.TermuxActivity` — it creates a second
   instance that fights the running one. Use `launcherctl launch` or `pane focus` instead.

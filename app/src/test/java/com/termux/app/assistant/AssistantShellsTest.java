@@ -263,6 +263,11 @@ public class AssistantShellsTest {
         return named.run(caller, name, command, null, 20_000, start, () -> false);
     }
 
+    /** Why nothing was done; null when it was. */
+    private static String code(NamedTerminals.Answer answer) {
+        return answer.fields.has("error") ? answer.fields.optString("error") : null;
+    }
+
     /** {@code count} shells that say when a command ends, for the terminals that open next. */
     private void ready(int count) {
         ownBash = true;
@@ -283,14 +288,16 @@ public class AssistantShellsTest {
         assertEquals("ran ls", named.read("assistant-1", "tests", 0).text.trim());
         assertTrue("out of sight until it is shown", shells.owns(started.get(0)) && placed.isEmpty() && beside.isEmpty());
 
+        assertEquals("what its pane is called once it is shown", "tests", shells.nameOf(started.get(0)));
+
         // Another chat has names of its own.
-        assertEquals("no_such_terminal", named.read("assistant-2", "tests", 0).code);
-        assertEquals("no_such_terminal", named.stop("assistant-2", "tests").code);
+        assertEquals("no_such_terminal", code(named.read("assistant-2", "tests", 0)));
+        assertEquals("no_such_terminal", code(named.stop("assistant-2", "tests")));
         // What a script in that terminal asks, its chat asks.
         assertEquals("ran ls", named.read(started.get(0).mHandle, "tests", 0).text.trim());
 
         for (String wrong : new String[] {"12", "a b", "-x", "a/b", "abcdefghijklmnopqrstuvwxyz1234567"}) {
-            assertEquals(wrong, "bad_name", named("assistant-1", wrong, "ls", false).code);
+            assertEquals(wrong, "bad_name", code(named("assistant-1", wrong, "ls", false)));
         }
         shells.endChat(1);
         assertTrue("it goes with its chat", started.get(0).killed);
@@ -303,8 +310,15 @@ public class AssistantShellsTest {
         assertEquals(web.note, 0, web.exit);
         assertEquals("serving on 3000", web.text.trim());
         assertEquals("web is running", web.note);
+        // The step that ran it leads there.
+        AssistantShells.Worked in = shells.workedIn(1, System.currentTimeMillis() - 60_000L);
+        AssistantJob.Step step = AssistantJob.NONE.with("launcherctl start web", AssistantJob.State.RUNNING, null, 0, false)
+            .worksIn(0, in.name, in.pane).away();
+        assertEquals("web 1", step.workspace + " " + step.pane);
+        assertEquals("an earlier step does not", null, shells.workedIn(1, System.currentTimeMillis() + 1_000L));
+        assertEquals("another chat does not", null, shells.workedIn(2, 0L));
         NamedTerminals.Answer second = named("assistant-1", "web", "ls", false);
-        assertEquals("busy", second.code);
+        assertEquals("busy", code(second));
         assertEquals(NamedTerminals.REFUSED, second.exit);
         assertTrue(second.note, second.note.contains("serve 3000"));
 
@@ -315,13 +329,13 @@ public class AssistantShellsTest {
         String status = named.status("assistant-1", "Home 1").text;
         assertTrue(status, status.startsWith("In front: Home 1\nweb  running ") && status.contains("serve 3000  | serving on 3000"));
 
-        assertEquals(130, named.send("assistant-1", "web", null, "ctrl+c", () -> false).code == null
+        assertEquals(130, code(named.send("assistant-1", "web", null, "ctrl+c", () -> false)) == null
             ? named.await("assistant-1", "web", null, 5_000, () -> false).exit : -1);
-        assertEquals("not_running", named.send("assistant-1", "web", "ls", null, () -> false).code);
-        assertEquals("bad_request", named.send("assistant-1", "web", null, "f13", () -> false).code);
+        assertEquals("not_running", code(named.send("assistant-1", "web", "ls", null, () -> false)));
+        assertEquals("bad_request", code(named.send("assistant-1", "web", null, "f13", () -> false)));
         assertEquals(0, named.stop("assistant-1", "web").exit);
         assertTrue(started.get(0).killed);
-        assertEquals("no_such_terminal", named.read("assistant-1", "web", 0).code);
+        assertEquals("no_such_terminal", code(named.read("assistant-1", "web", 0)));
     }
 
     /** An agent must not read a failure as a success because the shell went with it. */
@@ -336,7 +350,7 @@ public class AssistantShellsTest {
         assertEquals("bye", named.await("assistant-1", "tests", "by", 1_000, () -> false).text.trim());
         assertEquals("not a success", 1, named.await("assistant-1", "tests", "passed", 1_000, () -> false).exit);
         assertEquals("bye", named.read("assistant-1", "tests", 0).text.trim());
-        assertEquals("another chat never had it", "no_such_terminal", named.await("assistant-2", "tests", null, 1_000, () -> false).code);
+        assertEquals("another chat never had it", "no_such_terminal", code(named.await("assistant-2", "tests", null, 1_000, () -> false)));
         assertEquals("and the name is free again", 0, named("assistant-1", "tests", "fail 0", false).exit);
         assertEquals("ran fail 0", named.read("assistant-1", "tests", 0).text.trim());
 

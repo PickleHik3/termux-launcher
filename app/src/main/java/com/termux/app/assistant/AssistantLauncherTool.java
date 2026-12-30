@@ -126,7 +126,7 @@ public final class AssistantLauncherTool implements AgentTool {
 
     /** The settings {@code query} is about, one a line with its id, what it holds and what it allows; "" for none. */
     @NonNull
-    public static String found(@NonNull SettingsRegistry settings, @NonNull String query) {
+    static String found(@NonNull SettingsRegistry settings, @NonNull String query) {
         AssistantSettingsTurn.Shortlist found = AssistantSettingsTurn.lookup(settings, query);
         StringBuilder out = new StringBuilder();
         for (AssistantSettingsTurn.Candidate each : found.offered) {

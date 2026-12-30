@@ -508,6 +508,13 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         return false;
     }
 
+    /** What the terminal {@code shell} is called; null for one without a name. Main thread. */
+    @Nullable
+    String nameOf(@NonNull TerminalSession shell) {
+        for (List<Shell> all : panes.values()) for (Shell each : all) if (each != null && each.session == shell) return each.name;
+        return null;
+    }
+
     /** The user took {@code shell} to a Workspace. Main thread. */
     public void onMovedOut(@NonNull TerminalSession shell) {
         for (Shell each : shells.values()) if (each.session == shell) each.moved = true;
@@ -545,6 +552,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         if (last != null) last.drop();
         List<Shell> named = panes.remove(chatId);
         endings.keySet().removeIf(key -> key.startsWith(chatId + " "));
+        workedIn.remove(chatId);
         Host host = hostRef.get();
         // What the user took to a Workspace is theirs, as the panes set up there are.
         if (named != null && host != null) {
@@ -755,6 +763,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             return true;
         });
         if (!Boolean.TRUE.equals(typed)) return Result.problem(cancelled.getAsBoolean() ? STOPPED : NOT_READY);
+        if (shell.name != null) workedIn.put(chatId, new Worked(shell.name, shell.number));
         AssistantCommandEnd end = new AssistantCommandEnd(before, now(), patient);
         long until = now() + timeoutMs;
         while (true) {
@@ -1087,12 +1096,32 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     // ------------------------------------------------------------------- terminals with a name
 
+    /** The terminal with a name that a command was last run in, by owner. */
+    private final Map<Long, Worked> workedIn = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static final class Worked {
+        @NonNull final String name;
+        final int pane;
+        private final long atMs = System.currentTimeMillis();
+
+        Worked(@NonNull String name, int pane) {
+            this.name = name;
+            this.pane = pane;
+        }
+    }
+
+    /** The terminal with a name that {@code chatId} ran something in since {@code sinceMs}, the last one; null for none. Any thread. */
+    @Nullable
+    Worked workedIn(long chatId, long sinceMs) {
+        Worked last = workedIn.get(chatId);
+        return last == null || last.atMs < sinceMs ? null : last;
+    }
+
     /** What {@link NamedTerminals} calls a chat's own terminal. */
     static final String OWN = "terminal";
 
     /** One of the terminals somebody works in, as it stood when looked at. */
     static final class Seen {
-        int pane;
         @NonNull String name = "";
         /** The last command run in it; null for none. */
         @Nullable String command;
@@ -1240,7 +1269,6 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         Seen seen = new Seen();
         AssistantCommandEnd.Look is = lookNow(shell);
         TerminalEmulator emulator = shell.session.getEmulator();
-        seen.pane = shell.number;
         seen.name = shell.name != null ? shell.name : shell.number == 0 ? OWN : String.valueOf(shell.number);
         seen.shared = shell.usersOwn();
         seen.placed = shell.moved;

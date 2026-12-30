@@ -3046,15 +3046,15 @@ public class LauncherCtlApiServer {
     /**
      * The {@code launcherctl} script (assets/launcherctl/launcherctl.sh) for this install: its shell, and
      * the limits of pane wait and of run and wait, {@link PaneWait}'s and
-     * {@link com.termux.app.assistant.NamedTerminals}' own numbers so the two never disagree.
+     * {@link TerminalsByName}' own numbers so the two never disagree.
      */
     @NonNull
     static String launcherctlCliScript(@NonNull String source, @NonNull String binPrefixDir) {
         return source.replace("@BIN@", binPrefixDir)
             .replace("@WAIT_DEFAULT_MS@", String.valueOf(PaneWait.DEFAULT_TIMEOUT_MS))
             .replace("@WAIT_MAX_MS@", String.valueOf(PaneWait.MAX_TIMEOUT_MS))
-            .replace("@RUN_WAIT_S@", String.valueOf(com.termux.app.assistant.NamedTerminals.WAIT_MS / 1000L))
-            .replace("@RUN_WAIT_MOST_S@", String.valueOf(com.termux.app.assistant.NamedTerminals.WAIT_MOST_MS / 1000L));
+            .replace("@RUN_WAIT_S@", String.valueOf(TerminalsByName.WAIT_MS / 1000L))
+            .replace("@RUN_WAIT_MOST_S@", String.valueOf(TerminalsByName.WAIT_MOST_MS / 1000L));
     }
 
     /**

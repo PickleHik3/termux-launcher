@@ -332,6 +332,9 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         AssistantJob.State state = stopped.getAsBoolean() || result.ran == ToolResult.Ran.UNSEEN ? AssistantJob.State.STOPPED
             : result.ran == ToolResult.Ran.NO ? AssistantJob.State.REFUSED : AssistantJob.State.DONE;
         boolean failed = result.error && result.ran == ToolResult.Ran.YES;
+        // "launcherctl start web": the user is offered the way there, as with the Assistant's own tools.
+        AssistantShells.Worked in = last.kind != AssistantJob.Kind.PROGRAM ? null : AssistantShells.shared().workedIn(chatId, last.startedMs);
+        if (in != null) job = job.worksIn(at, in.name, in.pane);
         return job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
             !shown ? "" : result.printed != null ? result.printed : result.text);
     }

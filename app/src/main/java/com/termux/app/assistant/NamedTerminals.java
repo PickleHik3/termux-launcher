@@ -1,7 +1,12 @@
 package com.termux.app.assistant;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
+import com.termux.launcherctl.TerminalsByName;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -25,41 +30,11 @@ import java.util.function.BooleanSupplier;
  * <p>A chat's stand out of sight until they are shown. A program in a pane gets a window beside its own.
  * Calls block, and are made off the main thread.
  */
-public final class NamedTerminals {
-
-    /** What a verb came to. */
-    public static final class Answer {
-        /** Why nothing was done, as a code; null when it was. */
-        @Nullable public final String code;
-        /** What a script's {@code launcherctl} exits with: a command's own code, 0, {@link #GOES_ON} or {@link #REFUSED}. */
-        public final int exit;
-        /** What a program printed; "" for nothing. */
-        @NonNull public final String text;
-        /** One line on how it stands, or why nothing was done. */
-        @NonNull public final String note;
-        /** The same as fields. */
-        @NonNull public final JSONObject fields;
-
-        private Answer(@Nullable String code, int exit, @NonNull String text, @NonNull String note, @NonNull JSONObject fields) {
-            this.code = code;
-            this.exit = exit;
-            this.text = text;
-            this.note = note;
-            this.fields = fields;
-        }
-
-        /** The text, and as the last line the exit code and the note. */
-        @NonNull
-        public String lines() {
-            return text + (text.isEmpty() || text.endsWith("\n") ? "" : "\n") + exit + " " + note + "\n";
-        }
-    }
+public final class NamedTerminals implements TerminalsByName {
 
     /** Exit codes that are launcherctl's own, as timeout(1) and docker run have them. */
     static final int GOES_ON = 124, REFUSED = 125;
 
-    /** How long {@code run} and {@code wait} wait when nobody says, and at most. */
-    public static final long WAIT_MS = 60_000L, WAIT_MOST_MS = 600_000L;
     /** What a program that is started gets to fail at once. */
     private static final long START_MS = 1_500L;
     /** Of a command's output, what an answer brings: the end, where the error is. */
@@ -87,11 +62,8 @@ public final class NamedTerminals {
 
     // ---- running ----
 
-    /**
-     * Runs {@code command} in the terminal {@code name}, opened in {@code cwd} when there is none, and waits for its
-     * end, a question or {@code waitMs}. {@code start}: does not wait, for what is there to go on.
-     */
     @NonNull
+    @Override
     public Answer run(@NonNull String caller, @NonNull String name, @NonNull String command, @Nullable String cwd,
                       long waitMs, boolean start, @NonNull BooleanSupplier gone) throws JSONException {
         if (command.trim().isEmpty()) return refused("bad_request", "Run what? launcherctl " + (start ? "start " : "run ") + name + " -- CMD");
@@ -133,8 +105,8 @@ public final class NamedTerminals {
         return start ? answer(name, "running", 0, printed, name + " is running" + in) : goesOn(name, seen, printed, in);
     }
 
-    /** Waits until what runs in {@code name} has ended, asks something, or printed {@code text}. */
     @NonNull
+    @Override
     public Answer await(@NonNull String caller, @NonNull String name, @Nullable String text, long waitMs,
                         @NonNull BooleanSupplier gone) throws JSONException {
         long owner = owner(caller);
@@ -166,8 +138,8 @@ public final class NamedTerminals {
 
     // ---- looking ----
 
-    /** What {@code name} printed last, its last {@code lines} lines. */
     @NonNull
+    @Override
     public Answer read(@NonNull String caller, @NonNull String name, int lines) throws JSONException {
         long owner = owner(caller);
         int pane = shells.paneCalled(owner, name);
@@ -181,8 +153,8 @@ public final class NamedTerminals {
         return answer(name, state(seen), 0, last(shells.printedBy(owner, pane, most), most, READ_CHARS), how(seen));
     }
 
-    /** Every terminal of {@code caller}'s, and {@code front}, what the person is looking at. */
     @NonNull
+    @Override
     public Answer status(@NonNull String caller, @NonNull String front) throws JSONException {
         List<AssistantShells.Seen> all = shells.seen(owner(caller));
         JSONArray terminals = new JSONArray();
@@ -199,14 +171,14 @@ public final class NamedTerminals {
             if (each.running && !each.says.isEmpty()) text.append("  | ").append(brief(each.says));
             text.append('\n');
         }
-        return new Answer(null, 0, text.toString(), all.isEmpty() ? "no terminals yet: launcherctl run NAME -- CMD opens one" : "",
+        return new Answer(0, text.toString(), all.isEmpty() ? "no terminals yet: launcherctl run NAME -- CMD opens one" : "",
             new JSONObject().put("ok", true).put("front", front).put("terminals", terminals));
     }
 
     // ---- acting on one ----
 
-    /** Types {@code text} and Enter at the program that runs in {@code name}, or presses {@code key}. */
     @NonNull
+    @Override
     public Answer send(@NonNull String caller, @NonNull String name, @Nullable String text, @Nullable String key,
                        @NonNull BooleanSupplier gone) throws JSONException {
         if (key != null && !KEYS.contains(key.toLowerCase(Locale.ROOT))) {
@@ -235,8 +207,8 @@ public final class NamedTerminals {
     /** What {@link #send} has a name for. */
     private static final List<String> KEYS = java.util.Arrays.asList("ctrl+c", "ctrl+d", "enter", "esc", "up", "down");
 
-    /** Ends what runs in {@code name} and closes it. */
     @NonNull
+    @Override
     public Answer stop(@NonNull String caller, @NonNull String name) throws JSONException {
         long owner = owner(caller);
         int pane = shells.paneCalled(owner, name);
@@ -249,8 +221,8 @@ public final class NamedTerminals {
         return answer(name, "stopped", 0, "", name + " stopped");
     }
 
-    /** Takes the person to {@code name}, in a Workspace; null when {@code caller} has no such terminal. */
     @Nullable
+    @Override
     public Answer show(@NonNull String caller, @NonNull String name) throws JSONException {
         long owner = owner(caller);
         int pane = shells.paneCalled(owner, name);
@@ -259,11 +231,26 @@ public final class NamedTerminals {
             : refused("not_ready", "It cannot be shown right now: try again in a moment");
     }
 
-    /** {@link #show} found no terminal called {@code name}, and a Workspace was looked for: {@code there}. */
     @NonNull
+    @Override
     public Answer wentTo(@NonNull String name, boolean there) throws JSONException {
         return there ? answer(name, "shown", 0, "", "Workspace " + name + " is in front")
             : refused("no_such_terminal", "There is no terminal of yours and no Workspace called " + name);
+    }
+
+    // ---- what else launcherctl asks of the Assistant ----
+
+    @Nullable
+    @Override
+    public String refusal(@NonNull Context app, @NonNull String caller, @NonNull List<String> words, @Nullable String cwd,
+                          @NonNull BooleanSupplier gone) {
+        return LauncherctlCheck.refusal(app, caller, words, cwd, gone);
+    }
+
+    @NonNull
+    @Override
+    public String settingsAbout(@NonNull SettingsRegistry settings, @NonNull String query) {
+        return AssistantLauncherTool.found(settings, query);
     }
 
     // ---- who asks ----
@@ -308,13 +295,13 @@ public final class NamedTerminals {
 
     @NonNull
     private static Answer refused(@NonNull String code, @NonNull String message) throws JSONException {
-        return new Answer(code, REFUSED, "", message, new JSONObject().put("ok", false).put("error", code).put("message", message)
+        return new Answer(REFUSED, "", message, new JSONObject().put("ok", false).put("error", code).put("message", message)
             .put("_statusCode", code.startsWith("bad_") ? 400 : code.startsWith("no_") ? 404 : 409));
     }
 
     @NonNull
     private static Answer answer(@NonNull String name, @NonNull String state, int exit, @NonNull String text, @NonNull String note) throws JSONException {
-        return new Answer(null, exit, text, note, new JSONObject().put("ok", true).put("name", name).put("state", state)
+        return new Answer(exit, text, note, new JSONObject().put("ok", true).put("name", name).put("state", state)
             .put("output", text).put("note", note));
     }
 

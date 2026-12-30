@@ -5,8 +5,6 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.assistant.LauncherctlCheck;
-import com.termux.app.assistant.NamedTerminals;
 import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.app.terminal.WorkspaceRestore;
 
@@ -20,25 +18,40 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
  * The terminals a program names, over HTTP ({@code /v1/terminals}), for {@code launcherctl run}, {@code start},
- * {@code status}, {@code read}, {@code send}, {@code wait}, {@code stop} and {@code show}: {@link NamedTerminals}
+ * {@code status}, {@code read}, {@code send}, {@code wait}, {@code stop} and {@code show}: {@link TerminalsByName}
  * with a caller and words from a request. Each may take as long as the program in the terminal does, so they
  * are answered on threads of their own.
  *
  * <p>With {@code "format":"text"} the answer is what a program printed, and one line more: the exit code for the
  * caller, a space, and how it stands.
  */
-final class TerminalRoutes {
+public final class TerminalRoutes {
 
     private static final String ROOT = "/v1/terminals";
-    /** Where launcherctl says what it is about to do for a chat of the Assistant's ({@link LauncherctlCheck}). */
+    /** Where launcherctl says what it is about to do for a chat of the Assistant's ({@link TerminalsByName#refusal}). */
     static final String ASK = "/v1/ask";
     /** How many may be answered at once, those that wait among them. */
     static final int MAX_CONCURRENT = 12;
 
+    /** Whoever keeps the terminals; null until the app has said. */
+    @Nullable private static volatile Supplier<TerminalsByName> answers;
+
     private TerminalRoutes() {}
+
+    /** The app says once, as it starts, who keeps the terminals; asked for at the first use. */
+    public static void answeredBy(@NonNull Supplier<TerminalsByName> terminals) {
+        answers = terminals;
+    }
+
+    /** Whoever keeps the terminals; it is there before the server is. */
+    @NonNull
+    static TerminalsByName terminals() {
+        return java.util.Objects.requireNonNull(answers, "TerminalRoutes.answeredBy was not called").get();
+    }
 
     static boolean handles(@NonNull String path) {
         return path.equals(ROOT) || path.startsWith(ROOT + "/");
@@ -74,7 +87,7 @@ final class TerminalRoutes {
         if (!TerminalActionDispatcher.getInstance().isAttached()) return new Reply(PaneRoutes.notRunning(), null);
         String caller = asked.optString("caller");
         String name = parts.length == 3 ? null : PaneRoutes.idFrom(path);
-        NamedTerminals.Answer answer = name == null ? NamedTerminals.shared().status(caller, front())
+        TerminalsByName.Answer answer = name == null ? terminals().status(caller, front())
             : verb(parts[4], caller, name, asked, gone);
         if (answer == null) return new Reply(PaneRoutes.error(404, "not_found", "Unknown endpoint: " + method + " " + path), null);
         return new Reply(answer.fields, text ? answer.lines() : null);
@@ -87,15 +100,15 @@ final class TerminalRoutes {
         List<String> words = new ArrayList<>(Arrays.asList((body == null ? "" : body).split("\0", -1)));
         words.remove(words.size() - 1);
         String caller = query.get("caller");
-        String refusal = LauncherctlCheck.refusal(context, caller == null ? "" : caller, words, query.get("cwd"), gone);
+        String refusal = terminals().refusal(context, caller == null ? "" : caller, words, query.get("cwd"), gone);
         return refusal == null ? new JSONObject().put("ok", true) : PaneRoutes.error(403, "not_allowed", refusal);
     }
 
     @Nullable
-    private static NamedTerminals.Answer verb(@NonNull String verb, @NonNull String caller, @NonNull String name, @NonNull JSONObject asked,
+    private static TerminalsByName.Answer verb(@NonNull String verb, @NonNull String caller, @NonNull String name, @NonNull JSONObject asked,
                                               @NonNull BooleanSupplier gone) throws JSONException {
-        NamedTerminals terminals = NamedTerminals.shared();
-        long wait = Math.max(0L, Math.min(NamedTerminals.WAIT_MOST_MS, asked.optLong("timeout_ms", NamedTerminals.WAIT_MS)));
+        TerminalsByName terminals = terminals();
+        long wait = Math.max(0L, Math.min(TerminalsByName.WAIT_MOST_MS, asked.optLong("timeout_ms", TerminalsByName.WAIT_MS)));
         switch (verb) {
             case "run":
             case "start":
@@ -105,7 +118,7 @@ final class TerminalRoutes {
             case "send": return terminals.send(caller, name, asked.has("text") ? asked.optString("text") : null, text(asked, "key"), gone);
             case "stop": return terminals.stop(caller, name);
             case "show": {
-                NamedTerminals.Answer shown = terminals.show(caller, name);
+                TerminalsByName.Answer shown = terminals.show(caller, name);
                 if (shown != null) return shown;
                 JSONObject went = PaneRoutes.runTool(TerminalActionDispatcher.TOOL_WORKSPACE_FOCUS, Collections.emptyMap(), null, "workspace", name);
                 return terminals.wentTo(name, went.optBoolean("ok"));

@@ -30,7 +30,7 @@ public final class LauncherctlCheck {
 
     /** Why {@code caller} may not have launcherctl do what {@code words} say; null when it may. Off the main thread: it may wait for the user. */
     @Nullable
-    public static String refusal(@NonNull Context app, @NonNull String caller, @NonNull List<String> words, @Nullable String cwd,
+    static String refusal(@NonNull Context app, @NonNull String caller, @NonNull List<String> words, @Nullable String cwd,
                                  @NonNull BooleanSupplier gone) {
         AssistantShells shells = AssistantShells.shared();
         if (caller.isEmpty() || shells.isPlaced(caller)) return null;

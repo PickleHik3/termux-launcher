@@ -77,7 +77,7 @@ public final class ConfigCommand {
             case "find": {
                 String query = request.optString("query", "").trim();
                 if (query.isEmpty()) return error("bad_request", "'query' is required", null);
-                String found = com.termux.app.assistant.AssistantLauncherTool.found(registry, query).trim();
+                String found = TerminalRoutes.terminals().settingsAbout(registry, query).trim();
                 return found.isEmpty() ? error("no_match", "No setting matches those words; launcherctl config list shows them all", null)
                     .put("_statusCode", 404) : ok().put(TEXT, found);
             }

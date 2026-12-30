@@ -188,7 +188,7 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
             if (window != null) panes.removeWindow(window);
             AssistantShells.shared().onMovedOut(shell);
             TilingDesktop desktop = host.desktop();
-            if (desktop == null || !desktop.adoptShell(shell, false)) return false;
+            if (desktop == null || !desktop.adoptShell(shell, AssistantShells.shared().nameOf(shell))) return false;
             host.panesChanged();
         }
         return host.goTo(shell);
