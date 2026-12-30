@@ -174,8 +174,10 @@ Both are preserved by the same paths: `setChar`, `copyInterval`, reflow inside
     derive it from. The shifted alternate is reported, and only when shift is held.
 
   `TerminalView.handleKittyKeyEvent` runs after the client's own bindings, so app shortcuts
-  keep winning, and before the legacy encoders. Dead keys fall through to the legacy path,
-  which owns `mCombiningAccent`. `onKeyUp` consults the encoder as well, since release events
+  keep winning, and before the legacy encoders. Text the layout composes (Alt Gr characters,
+  dead keys and the key after one) falls through to the legacy path, which owns
+  `mCombiningAccent` and sends it as plain text, also under all-keys reporting, where the protocol
+  would have a key event instead. `onKeyUp` consults the encoder as well, since release events
   exist only in this protocol.
 
 - **Slice 8 — key inspector (done).** `TerminalKeyInspector` is the in-app equivalent of kitty's
