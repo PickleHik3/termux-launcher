@@ -29,7 +29,7 @@ final class AssistantStepLook {
     static AssistantStepLook of(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p) {
         Risk risk = step.risk != null ? step.risk : step.kind == AssistantJob.Kind.LOOK ? Risk.READ : null;
         // These say by their own icon what kind of thing was touched.
-        boolean own = step.kind == AssistantJob.Kind.SETTING || step.kind == AssistantJob.Kind.PHONE || step.kind == AssistantJob.Kind.AGENT;
+        boolean own = step.kind == AssistantJob.Kind.SETTING || step.isAbroad() || step.kind == AssistantJob.Kind.AGENT;
         if (risk == null) return new AssistantStepLook(p.stepLook, p.onSurfaceVariant, icon(step.kind), 0);
         switch (risk) {
             case READ:
@@ -55,6 +55,7 @@ final class AssistantStepLook {
             case SETTING: return R.drawable.ic_ms_tune;
             case LOOK: return R.drawable.ic_ms_search;
             case PHONE: return R.drawable.ic_ms_touch_app;
+            case WEB: return R.drawable.ic_ms_public;
             case AGENT: return R.drawable.ic_ms_smart_toy;
             default: return R.drawable.ic_ms_terminal;
         }

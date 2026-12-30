@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_web_title">Navigateur web</string>
+    <string name="assistant_web_line">L’Assistant peut ouvrir et utiliser des pages web. Demande un téléchargement de 280 Mo.</string>
+    <string name="assistant_web_line_there">L’Assistant peut ouvrir et utiliser des pages web.</string>
+    <string name="assistant_web_install">Installer le navigateur</string>
+    <string name="assistant_web_install_line">Prend environ 1,5 Go sur le téléphone.</string>
+    <string name="assistant_web_update">Mettre à jour le navigateur</string>
+    <string name="assistant_web_sent">Ce que la page affiche est envoyé à %1$s.</string>
+    <string name="assistant_web_opened">Avec vos connexions dans terminal-browser. Dans ce chat, il peut ensuite lire et utiliser %1$s en votre nom.</string>
+    <string name="assistant_web_look">Regarder la page</string>
+    <string name="assistant_web_choose">Choisir « %1$s »</string>
+    <string name="assistant_web_answer">Répondre « %2$s » à « %1$s »</string>
+    <string name="assistant_web_use">Utiliser « %1$s »</string>
+    <string name="assistant_web_show">Vous montrer %1$s dans un panneau</string>
+    <string name="assistant_web_close">Fermer la page</string>
+    <string name="assistant_web_delete_title">Supprimer les données du navigateur ?</string>
+    <string name="assistant_web_delete_body">Le navigateur de l’Assistant est déconnecté partout et perd ses téléchargements et ce que les pages y ont gardé (%1$s). Vos navigateurs restent tels quels. C’est irréversible.</string>
+    <string name="assistant_storage_delete_data_web">Navigateur web : %1$s</string>
+    <string name="assistant_web_sends">Cela peut envoyer quelque chose sur %1$s.</string>
+    <string name="assistant_web_buys">Cela peut coûter de l’argent sur %1$s.</string>
+    <string name="assistant_web_deletes">Cela peut supprimer quelque chose sur %1$s.</string>
+    <string name="assistant_web_sets">Cela peut modifier un réglage sur %1$s.</string>
+</resources>

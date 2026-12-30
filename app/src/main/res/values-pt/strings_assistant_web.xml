@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_web_title">Navegador web</string>
+    <string name="assistant_web_line">O Assistente pode abrir e usar páginas da web. Precisa baixar 280 MB.</string>
+    <string name="assistant_web_line_there">O Assistente pode abrir e usar páginas da web.</string>
+    <string name="assistant_web_install">Instalar o navegador</string>
+    <string name="assistant_web_install_line">Ocupa cerca de 1,5 GB no celular.</string>
+    <string name="assistant_web_update">Atualizar o navegador</string>
+    <string name="assistant_web_sent">O que a página mostra é enviado para %1$s.</string>
+    <string name="assistant_web_opened">Com os seus logins no terminal-browser. Neste chat ele poderá ler e usar %1$s em seu nome.</string>
+    <string name="assistant_web_look">Olhar a página</string>
+    <string name="assistant_web_choose">Escolher “%1$s”</string>
+    <string name="assistant_web_answer">Responder “%2$s” a “%1$s”</string>
+    <string name="assistant_web_use">Usar “%1$s”</string>
+    <string name="assistant_web_show">Mostrar %1$s a você em um painel</string>
+    <string name="assistant_web_close">Fechar a página</string>
+    <string name="assistant_web_delete_title">Excluir os dados do navegador?</string>
+    <string name="assistant_web_delete_body">O navegador próprio do Assistente sai de todas as contas e perde os downloads dele e o que as páginas guardaram nele (%1$s). Os seus navegadores ficam como estão. Isso não pode ser desfeito.</string>
+    <string name="assistant_storage_delete_data_web">Navegador web: %1$s</string>
+    <string name="assistant_web_sends">Isto pode enviar algo em %1$s.</string>
+    <string name="assistant_web_buys">Isto pode custar dinheiro em %1$s.</string>
+    <string name="assistant_web_deletes">Isto pode excluir algo em %1$s.</string>
+    <string name="assistant_web_sets">Isto pode mudar uma configuração em %1$s.</string>
+</resources>

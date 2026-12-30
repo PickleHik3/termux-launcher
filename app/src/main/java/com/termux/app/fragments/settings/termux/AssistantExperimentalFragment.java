@@ -19,12 +19,16 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.assistant.AssistantSandbox;
+import com.termux.app.assistant.AssistantWeb;
 import com.termux.app.assistant.OtherAgentSettings;
 import com.termux.app.assistant.phone.PhoneSettings;
+import com.termux.app.assistant.web.WebSettings;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsValuePreference;
+import com.termux.app.install.InstallJob;
+import com.termux.app.install.InstallRun;
 import com.termux.privileged.PrivilegedPolicyStore;
 import com.termux.privileged.lane.PrivilegedLaneBinding;
 
@@ -38,7 +42,14 @@ import java.util.List;
 public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
     private static final String KEY_PHONE = "assistant_phone_control", KEY_LANE = "assistant_phone_lane",
         KEY_OVERLAY = "assistant_phone_overlay", KEY_CLOSED = "assistant_phone_closed", KEY_SANDBOX = "assistant_sandbox",
-        KEY_AGENTS = "assistant_agents", KEY_INSTALLED = "assistant_agents_installed";
+        KEY_AGENTS = "assistant_agents", KEY_INSTALLED = "assistant_agents_installed", KEY_WEB = "assistant_web", KEY_WEB_CATEGORY = "assistant_web_category", KEY_WEB_INSTALL = "assistant_web_install";
+
+    private boolean shownInstalling;
+    /** An install that began or ended shows at once; not every line it writes. */
+    private final InstallRun.Listener installs = () -> {
+        Context context = getContext();
+        if (context != null && installing(context) != shownInstalling) showWeb(new WebSettings(context).isOn());
+    };
 
     @Override
     protected boolean wantsSectionChips() {
@@ -70,6 +81,18 @@ public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
         SwitchPreferenceCompat sandbox = findPreference(KEY_SANDBOX);
         if (sandbox != null) sandbox.setOnPreferenceChangeListener((row, on) -> {
             new AssistantSandbox(row.getContext()).setOn(Boolean.TRUE.equals(on));
+            return true;
+        });
+        SwitchPreferenceCompat web = findPreference(KEY_WEB);
+        if (web != null) web.setOnPreferenceChangeListener((row, on) -> {
+            new WebSettings(row.getContext()).setOn(Boolean.TRUE.equals(on));
+            showWeb(Boolean.TRUE.equals(on));
+            return true;
+        });
+        Preference install = findPreference(KEY_WEB_INSTALL);
+        if (install != null) install.setOnPreferenceClickListener(row -> {
+            if (installing(row.getContext())) InstallRunFragment.open(requireActivity());
+            else InstallRunFragment.run(requireActivity(), AssistantWeb.install());
             return true;
         });
         opens(KEY_LANE, PrivilegedAccessPreferencesFragment.class, R.string.termux_privileged_access_preferences_title);
@@ -111,6 +134,37 @@ public class AssistantExperimentalFragment extends MaterialPreferenceFragment {
         SwitchPreferenceCompat agents = findPreference(KEY_AGENTS);
         if (agents != null) agents.setChecked(gives);
         showAgents(gives);
+        boolean browses = new WebSettings(activity).isOn();
+        SwitchPreferenceCompat web = findPreference(KEY_WEB);
+        if (web != null) web.setChecked(browses);
+        showWeb(browses);
+        InstallRun.get(activity).addListener(installs);
+    }
+
+    @Override
+    public void onPause() {
+        Context context = getContext();
+        if (context != null) InstallRun.get(context).removeListener(installs);
+        super.onPause();
+    }
+
+    private static boolean installing(@NonNull Context context) {
+        return InstallRun.get(context).holdsKind(InstallJob.Kind.BROWSER);
+    }
+
+    /** Where it can be had at all; and its download, once it is on and needs one. */
+    private void showWeb(boolean on) {
+        Context context = getContext();
+        if (context == null) return;
+        shownInstalling = installing(context);
+        boolean there = AssistantWeb.isInstalled(), ready = AssistantWeb.isReady() && !shownInstalling;
+        visible(KEY_WEB_CATEGORY, there || AssistantWeb.canInstall(context));
+        Preference web = findPreference(KEY_WEB), install = findPreference(KEY_WEB_INSTALL);
+        if (web != null) web.setSummary(there ? R.string.assistant_web_line_there : R.string.assistant_web_line);
+        visible(KEY_WEB_INSTALL, on && !ready);
+        if (install == null) return;
+        install.setTitle(shownInstalling ? R.string.settings_x11_desktop_installing : there ? R.string.assistant_web_update : R.string.assistant_web_install);
+        install.setSummary(shownInstalling || there ? null : getString(R.string.assistant_web_install_line));
     }
 
     /** Which of them there are to give work to, once it is on. */

@@ -36,7 +36,9 @@ public final class InstallJob {
         /** What the Assistant's extensions run in, or a package of them; {@link #label} is its name. */
         EXTENSION(R.string.install_title_desktop),
         /** The Linux folder the Assistant's chats can work in. */
-        SANDBOX(R.string.assistant_sandbox_title);
+        SANDBOX(R.string.assistant_sandbox_title),
+        /** The browser the Assistant opens pages in. */
+        BROWSER(R.string.assistant_web_title);
 
         /** The screen's title; a desktop's takes its name as {@code %1$s}. */
         @StringRes public final int title;

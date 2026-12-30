@@ -1,9 +1,9 @@
 # tlstore release the APK ships; bump with the block tlstore's scripts/release.sh prints.
-tag 2026.12.28
+tag 2026.12.30-2
 3a8c8b4b8e317ee3785361a7feedb4572c57c09c30962b9c72430e9c79640a30  tlstore
 6c1fbe334d72efda6b5dc86cf169d53f472700ec9a416622c9ed41e6eb708bd6  tlstore.minisig
-6f3870dbfb75bec681891e82448d761ba1c3cf5eda2535f6b0efd5bedc2ac1f5  catalog.tsv
-7eac90735850c17838bff5084e17475050495f313e607182fa1e83ced605b087  catalog.tsv.minisig
+ef3e7c27df0efe30f9472bcb0f3ebf0d99924cd75aef6af0f442d66a3b446a7d  catalog.tsv
+7ed222abc5b3e67de503b2da29c3e6a6049f1a0ba6febeadf218fb3a6f0b873d  catalog.tsv.minisig
 2c2fb76510fd6bc8eb7960043329a6a46f9fb99a1e7ae38a38f2c216faa2685a  trusted.pub
 937f14b03df7a17660d84257863e24328b58f9da99b197ba9b0d6ceaf1ae23b6  tlstore-ui-arm64-v8a
 550ae3368507ca0370fa9cfe8940c0587236f4d20b2e224d39de968a967a143d  tlstore-ui-x86_64

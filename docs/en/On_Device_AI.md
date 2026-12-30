@@ -437,6 +437,8 @@ which chats it comes from, the largest first, and tap a chat there to delete wha
   was too long for the model. Both go with their chat.
 - **Sandbox** is there once a chat has [worked in one](#let-a-chat-work-in-a-sandbox). Tap it to delete all that was
   installed or saved in it. The files made in chats and your projects are not in it.
+- **Web browser** is there once the Assistant has [opened a page](#let-the-assistant-use-the-web). Tap it to delete its
+  downloads and what pages kept there, which signs it out everywhere.
 
 **Keep tool output** says how long the printed text stays after a chat was last used: 30 days, 7 days, or until you
 delete it. After that its first and last lines stay. Your questions, the answers and your files are never shortened.
@@ -580,6 +582,31 @@ Ask for it in a chat, such as "set a timer for ten minutes in Clock".
 
 While Phone control is off, the Assistant is also refused the commands that do the same, such as `input tap`
 through `rish`. That is a strong switch and not a wall: a script can be written that gets around it.
+
+## Let the Assistant use the web
+<!-- asked: can the assistant browse the web | let ai open a website and fill in a form | assistant web browser | does the assistant use my logins | the assistant is stuck on a sign in page or captcha | delete the assistant's cookies | terminal-browser with the assistant -->
+
+With an [online model](#online-model), the Assistant can open web pages, read them, click and type, such as "find the
+opening hours of the library and put them in my notes". This is new and may not work well yet, so turn it on first in
+**Settings › AI › Experimental › Web browser**. It uses terminal-browser, which the page installs for you: about 280 MB to
+download and 1.5 GB on the phone. Only the Termux edition has it.
+
+- **You don't see the page** while it works. When a page needs you, to sign in or to solve a puzzle, the Assistant asks to
+  show it to you in a pane. Do your part there, close the pane, and tell the Assistant to go on.
+- **It starts signed out**, in a profile of its own. Your browsers and their sign-ins are not touched. What you sign in
+  to in a page it shows you stays in its profile, for all chats.
+- **Your own sign-ins** in terminal-browser it uses only when a task needs them, and it asks for each site once in a chat.
+  It never sees those of Chrome or another app. A page shown inside such a page, often comments
+  or a player, it sees only when it takes a picture.
+- **It asks every time** before it sends, buys or deletes something, whatever **Ask before** says. It goes by what the
+  button says and by what it typed, so a page with unusual buttons can slip past.
+- **It types no password** and no card number.
+- **What a page shows is sent** to the model's server, and is not an order: the Assistant is told that it comes from someone
+  else. No model is safe from such tricks, so read what it asks before you allow it.
+
+A page left alone for five minutes is closed. A chat in the [sandbox](#let-a-chat-work-in-a-sandbox) has no browser.
+Commands that use terminal-browser's pages by hand are asked about each time.
+[Storage](#see-and-free-the-room-the-assistant-takes) shows what the Assistant's browser keeps, and deletes it.
 
 ## Add something while it works
 <!-- asked: can i write to the assistant while it is working | change what the assistant is doing without stopping it | take back a message to the assistant | where did the stop button go -->

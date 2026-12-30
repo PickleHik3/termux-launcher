@@ -83,7 +83,7 @@ public class PhoneToolTest {
             }
             if (meanwhile != null) meanwhile.run();
             return new PhoneControl.Screens.Answer(answers.size() > 1 ? answers.remove() : answers.element(), new byte[0]);
-        }, apps, new PhoneRules(PhoneFixtures.words(), "com.termux"), "com.termux", () -> blocked, () -> closed);
+        }, apps, new PhoneRules(PhoneFixtures.acts(), "com.termux"), "com.termux", () -> blocked, () -> closed);
         tool = new PhoneTool(phone, new PhoneSaid(RuntimeEnvironment.getApplication()), () -> on, () -> false);
         context = context(1);
     }

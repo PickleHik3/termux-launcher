@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_web_title">Веб-браузер</string>
+    <string name="assistant_web_line">Ассистент может открывать веб-страницы и работать с ними. Нужно скачать 280 МБ.</string>
+    <string name="assistant_web_line_there">Ассистент может открывать веб-страницы и работать с ними.</string>
+    <string name="assistant_web_install">Установить браузер</string>
+    <string name="assistant_web_install_line">Занимает на телефоне около 1,5 ГБ.</string>
+    <string name="assistant_web_update">Обновить браузер</string>
+    <string name="assistant_web_sent">То, что показывает страница, отправляется в %1$s.</string>
+    <string name="assistant_web_opened">С вашими входами в terminal-browser. В этом чате он сможет читать %1$s и работать там от вашего имени.</string>
+    <string name="assistant_web_look">Посмотреть на страницу</string>
+    <string name="assistant_web_choose">Выбрать «%1$s»</string>
+    <string name="assistant_web_answer">Ответить «%2$s» на «%1$s»</string>
+    <string name="assistant_web_use">Использовать «%1$s»</string>
+    <string name="assistant_web_show">Показать вам %1$s на панели</string>
+    <string name="assistant_web_close">Закрыть страницу</string>
+    <string name="assistant_web_delete_title">Удалить данные браузера?</string>
+    <string name="assistant_web_delete_body">Собственный браузер Ассистента выйдет отовсюду и потеряет свои загрузки и то, что в нём сохранили страницы (%1$s). Ваши браузеры останутся как есть. Это нельзя отменить.</string>
+    <string name="assistant_storage_delete_data_web">Веб-браузер: %1$s</string>
+    <string name="assistant_web_sends">Это может что-то отправить (%1$s).</string>
+    <string name="assistant_web_buys">Это может стоить денег (%1$s).</string>
+    <string name="assistant_web_deletes">Это может что-то удалить (%1$s).</string>
+    <string name="assistant_web_sets">Это может изменить настройку (%1$s).</string>
+</resources>

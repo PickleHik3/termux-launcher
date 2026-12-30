@@ -1,4 +1,4 @@
-package com.termux.app.assistant.phone;
+package com.termux.app.assistant.act;
 
 import androidx.annotation.NonNull;
 
@@ -11,13 +11,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** The words of {@code assets/assistant/phone-words.txt}, and whether a text has one of them. */
-final class PhoneWords {
-    enum Kind { SEND, CALL, BUY, DELETE, SET, YES, SEARCH, CLOSED }
+/** The words of {@code assets/assistant/act-words.txt}, and whether a text has one of them. */
+public final class ActWords {
+    public enum Kind { SEND, CALL, BUY, DELETE, SET, YES, SEARCH, CLOSED }
 
     private final Map<Kind, List<String>> words = new EnumMap<>(Kind.class);
 
-    PhoneWords(@NonNull Reader from) throws IOException {
+    public ActWords(@NonNull Reader from) throws IOException {
         for (Kind kind : Kind.values()) words.put(kind, new ArrayList<>());
         try (BufferedReader in = new BufferedReader(from)) {
             for (String line; (line = in.readLine()) != null; ) {
@@ -32,7 +32,7 @@ final class PhoneWords {
     }
 
     /** Whether one of them stands in {@code text}: as a word of its own, or anywhere in a script that has no spaces. */
-    boolean in(@NonNull Kind kind, @NonNull String text) {
+    public boolean in(@NonNull Kind kind, @NonNull String text) {
         String in = text.toLowerCase(Locale.ROOT);
         for (String word : words.get(kind)) {
             for (int at = in.indexOf(word); at >= 0; at = in.indexOf(word, at + 1)) {

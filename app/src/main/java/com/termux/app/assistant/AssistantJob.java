@@ -38,6 +38,8 @@ public final class AssistantJob {
         AGENT,
         /** Something done in another app of the phone's: a line on what, and under it what the user is asked with. */
         PHONE,
+        /** Something done on a web page, told as {@link #PHONE} is. */
+        WEB,
         /** Something read or searched: it changes nothing and shows no output. */
         LOOK,
         /** The checklist of the work, as it stood then: a line on where it is, and one for each step. */
@@ -99,6 +101,11 @@ public final class AssistantJob {
             this.workspace = workspace;
             this.pane = pane;
             this.usersOwn = usersOwn;
+        }
+
+        /** Whether it is done where others wrote what is seen, and its own words say what it does. */
+        boolean isAbroad() {
+            return kind == Kind.PHONE || kind == Kind.WEB;
         }
 
         /** Whether it sets a Workspace up. */

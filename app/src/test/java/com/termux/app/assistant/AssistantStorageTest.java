@@ -132,6 +132,19 @@ public class AssistantStorageTest {
     }
 
     @Test
+    public void whatPagesKeepIsCountedAndItsBrowserDeletesIt() throws Exception {
+        assertEquals(0, storage.read().webBytes);
+        file(home, ".assistant/web/data/Cookies", 300);
+        assertEquals(300, storage.read().webBytes);
+        assertEquals("in the whole too", 300, storage.read().bytes());
+        storage.deleteWeb();
+        int[] deleted = {0};
+        storage.setWeb(() -> deleted[0]++);
+        storage.deleteWeb();
+        assertEquals(1, deleted[0]);
+    }
+
+    @Test
     public void theSandboxIsCountedAndDeletedButNotFromUnderAChat() throws Exception {
         assertEquals(0, storage.read().sandboxBytes);
         file(home, ".assistant/sandbox/root/usr/bin/bash", 700);
