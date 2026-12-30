@@ -1,25 +1,22 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://help.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
-
+# GitHub reads this file from the default branch, main, and only after "Dependabot version updates"
+# is enabled under Settings > Advanced Security: on a fork it is off until then.
+# Only the workflows' actions: the app's libraries are updated by hand.
 version: 2
-enable-beta-ecosystems: true
 updates:
-  - package-ecosystem: "gradle" # See documentation for possible values
-    directory: "/" # Location of package manifests
-    schedule:
-      interval: "daily"
-    commit-message:
-        # Prefix all commit messages with "Changed: "
-        prefix: "Changed"
-    rebase-strategy: "disabled"
-
   - package-ecosystem: "github-actions"
-    directory: "/" # Location of package manifests
+    directory: "/"
+    # Releases are cut from here, not from main.
+    target-branch: "v2-redesign"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
     commit-message:
-        # Prefix all commit messages with "Changed: "
-        prefix: "Changed"
-    rebase-strategy: "disabled"
+      prefix: "ci"
+    ignore:
+      # From v6 its caching is closed source, under Gradle's own terms of use.
+      - dependency-name: "gradle/actions/setup-gradle"
+        versions: [">=6"]
+      - dependency-name: "gradle/actions"
+        versions: [">=6"]
