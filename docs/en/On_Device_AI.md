@@ -511,6 +511,8 @@ It needs an [online model](#online-model). Then just ask, such as "have Codex wr
   a message.
 - **Two in one Git project:** the first works in the project, the second in a copy with a branch of its own. The
   Assistant can bring that branch into your project; ask it to.
+- **Deleting the chat you asked in** deletes its agents' chats too. If you also delete the files made there, the copies of
+  your project go; a branch with commits of its own stays in your project.
 - **At most two work at once** on a phone with up to 6 GB of memory, and four on others. More wait their turn.
 - **Open in terminal**: tap the agent's name on the Dock, in its chat, to go on with the same conversation in the
   agent's own window.
@@ -521,8 +523,8 @@ chat in the [sandbox](#let-a-chat-work-in-a-sandbox) cannot start any.
 
 **If one fails at once**, open its chat to see what it said. Most often it is not signed in, or its key is set only in a
 file that your shell reads, such as `~/.bashrc`: the launcher does not run a shell for it, so sign in with the agent's own
-command instead. This was made with Claude Code 2.1.358, Codex 0.180.0, OpenCode 1.19.4 and pi 1.12.0; a later version may
-need a newer launcher.
+command instead. This was made with Claude Code 2.1.358, Codex 0.180.0, OpenCode 2.7.0 and 1.19.4, and pi 1.12.0; a later
+version may need a newer launcher. An OpenCode newer than version 2 is not started until the launcher knows it.
 
 ## Let the Assistant use your apps
 <!-- asked: can the assistant control my phone | let ai tap and type in other apps | phone control | experimental ai settings | why can the assistant not open my bank app | assistant hides stop button settings -->

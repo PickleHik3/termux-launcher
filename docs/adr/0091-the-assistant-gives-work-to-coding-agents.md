@@ -31,12 +31,20 @@ user; two at once on phones with up to 6 GB, four above; behind a switch on the 
    user says something, and is told by a note from the launcher. Stop stops them with it. Once the answer is over, news of an
    agent waits for the next question.
 6. **The second agent in one Git project works in a worktree** on a branch of its own, `agent/NAME-CHAT`. The first works in
-   the project itself, as the user expects of one agent.
+   the project itself, as the user expects of one agent. When the user deletes a copy's files, the project is told, and a
+   branch without commits of its own goes too. The agent could have written the file that names the project, so no hook of
+   that project runs then.
 7. **The program ends two minutes after its last word** and is started again with its own name for the conversation. "Open
    in terminal" ends it too, and runs the agent's own `--resume` there: two programs of one conversation would each go on
    without the other.
 8. **`launcherctl start NAME --agent AGENT -- TEXT`** gives the same to a program in a pane. The verbs that take a
    terminal's name take an agent's. What a pane started has its name for as long as the launcher runs; its chat stays.
+
+9. **An agent's chat is part of the one that started it**: deleted with it, brought back by Undo with it, and its files are
+   in the count.
+10. **An agent works alone, and only while its answer runs.** Codex's own helpers and goals are switched off, OpenCode's
+    are refused, and Claude Code runs its helpers and commands inside its turn: what they did would otherwise be asked about
+    nowhere, or go on after Stop.
 
 ## Accounts
 
@@ -51,4 +59,6 @@ not say whether another app may drive Codex with a ChatGPT sign-in. Names stand 
 - Only programs in `~/.local/bin` and `$PREFIX/bin` are found.
 - An agent sees what the launcher's own programs see. A key that is exported only in a shell's start-up file is not there.
 - OpenCode ends its turn when a step is refused.
+- OpenCode asks only for what its settings say, and those changed from version 1 to 2. The link knows both, does not start
+  another version, and stops the answer when a file was changed that was not asked about.
 - A new version of an agent may change its messages. The versions that were recorded stand in `AgentLinkTest` and the guide.
