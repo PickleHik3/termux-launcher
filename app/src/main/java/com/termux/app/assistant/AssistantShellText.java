@@ -53,7 +53,7 @@ final class AssistantShellText {
 
     /** What the line {@code command} was typed on is known by. */
     @NonNull
-    static String start(@NonNull String command) {
+    private static String start(@NonNull String command) {
         String first = command.trim().split("\n")[0].trim();
         return first.length() > 24 ? first.substring(0, 24) : first;
     }

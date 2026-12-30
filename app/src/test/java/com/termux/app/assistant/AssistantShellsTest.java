@@ -425,6 +425,14 @@ public class AssistantShellsTest {
         assertTrue(tools.find(AssistantTerminalTools.TYPE).risk(words, context) != com.termux.app.assistant.agent.Risk.ALWAYS);
     }
 
+    @Test
+    public void aRootShellInAWorkspaceTheAssistantBuildsIsKnownAsWell() {
+        ready(2);
+        shells.build(1, "Phone", java.util.Arrays.asList("su", "ls"), () -> false);
+        assertTrue(shells.reaches(1, 1));
+        assertFalse(shells.reaches(1, 2));
+    }
+
     /** What a chat's command does is the chat's, wherever its terminal stands; what the user types there is theirs. */
     @Test
     public void aTerminalInAWorkspaceIsTheUsersOnceTheirOwnCommandRunsThere() throws Exception {
@@ -491,7 +499,7 @@ public class AssistantShellsTest {
         assertEquals("and goes on after it", 1_200, time.at(now + 100, false));
     }
 
-    /** Each row is read once while it runs, and none is missed: neither what rushed by nor what wraps. */
+    /** What rushed by, what wraps and what is drawn over is seen; what an earlier command said is none of this one's. */
     @Test
     public void aTextIsFoundInWhatAProgramPrintsAsItRuns() {
         TerminalEmulator screen = new Bash(true, 0L).getEmulator();
@@ -499,28 +507,56 @@ public class AssistantShellsTest {
             byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
             screen.append(bytes, bytes.length);
         };
+        String[] printed = {""};
         int[] whole = {0};
         java.util.function.Supplier<String> all = () -> {
             whole[0]++;
-            return "";
+            return printed[0];
         };
-        AssistantTextWatch watch = new AssistantTextWatch("ready on 3000");
-        print.accept("echo ready on 3000; serve\r\n");
-        assertFalse(watch.finds(screen, "echo ready on 3000; serve", false, all, 0));
-        print.accept("starting\r\n");
-        assertFalse("its own line is not what it printed", watch.finds(screen, "echo ready on 3000; serve", false, all, 100));
-        print.accept("0123456789012345678901234567890123456789012345678 ready on");
-        assertFalse(watch.finds(screen, "echo ready on 3000; serve", false, all, 200));
-        print.accept(" 3000\r\n");
-        assertTrue("over the edge of the screen", watch.finds(screen, "echo ready on 3000; serve", false, all, 300));
+        print.accept("$ make\r\nBUILD SUCCESSFUL\r\n$ make # not yet built 7\r\n");
+        AssistantTextWatch watch = new AssistantTextWatch("BUILD SUCCESSFUL");
+        assertFalse(watch.finds(screen, false, all, 1_000));
+        print.accept("compiling\r\n");
+        assertFalse(watch.finds(screen, false, all, 1_100));
+        assertFalse("the last build said that, and its line still stands there", watch.finds(screen, false, all, 1_600));
+        assertEquals("nothing new, nothing read", 2, whole[0]);
+        assertFalse(watch.finds(screen, false, all, 2_600));
+        assertEquals(2, whole[0]);
+        print.accept((printed[0] = "0123456789012345678901234567890123456789012345678 BUILD SUCC"));
+        assertFalse(watch.finds(screen, false, all, 3_000));
+        print.accept("ESSFUL\r\n");
+        printed[0] += "ESSFUL\n";
+        assertTrue("over the edge of the screen", watch.finds(screen, false, all, 3_600));
+
+        AssistantTextWatch drawn = new AssistantTextWatch("100%");
+        print.accept("downloading 99%\r\n[ctrl+c stops it]");
+        assertFalse(drawn.finds(screen, false, all, 4_000));
+        print.accept("\033[A\rdownloading 100%\033[B");
+        printed[0] = "downloading 100%";
+        assertTrue("above the line the cursor is in", drawn.finds(screen, false, all, 4_600));
 
         AssistantTextWatch late = new AssistantTextWatch("built 7");
-        assertFalse(late.finds(screen, "make", false, all, 400));
-        StringBuilder rush = new StringBuilder("built 7\r\n");
+        assertFalse(late.finds(screen, false, all, 5_000));
+        StringBuilder rush = new StringBuilder("\r\nbuilt 7\r\n");
         for (int i = 0; i < 1_500; i++) rush.append("line ").append(i).append("\r\n");
         print.accept(rush.toString());
-        assertTrue("gone by between two looks", late.finds(screen, "make", false, all, 500));
-        assertEquals("read whole at the first look alone", 2, whole[0]);
+        printed[0] = rush.toString();
+        assertFalse("not twice in half a second", late.finds(screen, false, all, 5_100));
+        assertTrue("gone by between two looks", late.finds(screen, false, all, 5_500));
+    }
+
+    /** The same through the command: the words of the build before do not end the wait for this one. */
+    @Test
+    public void aWaitIsNotEndedByWhatTheTerminalSaidBefore() throws Exception {
+        ready(1);
+        assertEquals("ran fail 0", named("assistant-1", "tests", "fail 0", false).text.trim());
+        named("assistant-1", "tests", "serve", true);
+        java.util.function.BooleanSupplier printsOn = () -> {
+            started.get(0).print("tick\r\n");
+            return false;
+        };
+        assertEquals(NamedTerminals.GOES_ON, named.await("assistant-1", "tests", "ran fail 0", 1_300, printsOn).exit);
+        assertEquals("tick", named.await("assistant-1", "tests", "tick", 5_000, printsOn).text.trim());
     }
 
     @Test

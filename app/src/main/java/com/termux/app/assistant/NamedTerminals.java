@@ -94,17 +94,18 @@ public final class NamedTerminals implements TerminalsByName {
                     + ": launcherctl wait " + name + ", stop it, or use another name");
             }
         }
-        AssistantTerminal.Result result = shells.run(owner, pane, command, start ? START_MS : waitMs, true, gone);
+        AssistantShells.Ran ran = shells.runCalled(owner, pane, command, start ? START_MS : waitMs, READ_LINES, gone);
+        AssistantTerminal.Result result = ran.result;
         // Whoever waited for it was stopped, by the user or by its time: what a chat runs stops with it.
         if (result.running && !start && owner > 0 && gone.getAsBoolean()) shells.interrupt(owner, pane);
-        AssistantShells.Seen seen = shells.seen(owner, pane);
+        AssistantShells.Seen seen = ran.seen;
         if (result.problem != null && !result.closed) return problem(name, result);
         if (result.closed || seen == null) {
             AssistantTerminal.Result ending = result.closed ? null : shells.goneWith(owner, name);
             return closed(name, ending == null ? result : ending);
         }
         String in = again ? "; " + name + " had closed, so this is a new one" : opened || cwd == null || same(cwd, seen.cwd) ? "" : ", in " + home(seen.cwd);
-        String printed = cut(shells.printedBy(owner, pane, READ_LINES), name);
+        String printed = cut(ran.printed, name);
         if (!result.running) return ended(name, seen, printed, start ? name + " ended at once: " : "", in);
         return start ? answer(name, "running", 0, printed, name + " is running" + in) : goesOn(name, seen, printed, in);
     }

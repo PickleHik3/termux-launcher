@@ -742,17 +742,39 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     @NonNull
     @Override
     public Result run(long chatId, int pane, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled) {
-        return run(chatId, pane, command, timeoutMs, false, cancelled);
+        return run(chatId, pane, command, timeoutMs, false, cancelled, result -> result);
     }
 
-    /** {@code patient}: a command that says nothing is waited for all the same ({@link AssistantCommandEnd}). */
+    /** What a command left in its terminal, read before another one can begin there. */
+    static final class Ran {
+        @NonNull final Result result;
+        /** Null when the terminal is gone. */
+        @Nullable final Seen seen;
+        @NonNull final String printed;
+
+        private Ran(@NonNull Result result, @Nullable Seen seen, @NonNull String printed) {
+            this.result = result;
+            this.seen = seen;
+            this.printed = printed;
+        }
+    }
+
+    /** {@link #run} for a terminal by name: a command that says nothing is waited for all the same. */
     @NonNull
-    Result run(long chatId, int pane, @NonNull String command, long timeoutMs, boolean patient, @NonNull BooleanSupplier cancelled) {
+    Ran runCalled(long owner, int pane, @NonNull String command, long timeoutMs, int lines, @NonNull BooleanSupplier cancelled) {
+        return run(owner, pane, command, timeoutMs, true, cancelled,
+            result -> new Ran(result, seen(owner, pane), result.problem == null ? printedBy(owner, pane, lines) : ""));
+    }
+
+    /** {@code patient}: see {@link AssistantCommandEnd}. {@code then} is done while the terminal is still this command's. */
+    @NonNull
+    private <T> T run(long chatId, int pane, @NonNull String command, long timeoutMs, boolean patient, @NonNull BooleanSupplier cancelled,
+                      @NonNull java.util.function.Function<Result, T> then) {
         waitForPrograms(chatId, pane, cancelled);
         Shell shell = pane == 0 ? open(chatId, cancelled) : onMain(() -> running(chatId, pane));
-        if (shell != null && !take(shell, cancelled)) return Result.problem(cancelled.getAsBoolean() ? STOPPED : BUSY);
+        if (shell != null && !take(shell, cancelled)) return then.apply(Result.problem(cancelled.getAsBoolean() ? STOPPED : BUSY));
         try {
-            return run(shell, chatId, pane, command, timeoutMs, patient, cancelled);
+            return then.apply(run(shell, chatId, pane, command, timeoutMs, patient, cancelled));
         } finally {
             if (shell != null) shell.taken.set(false);
         }
@@ -1433,8 +1455,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 if (shell == null) return Came.GONE;
                 AssistantCommandEnd.Look is = lookNow(shell);
                 TerminalEmulator emulator = shell.session.getEmulator();
-                if (watch != null && emulator != null && watch.finds(emulator, shell.command == null ? "" : shell.command, !is.busy(),
-                    () -> printed(shell, is), now())) return Came.SAID;
+                if (watch != null && emulator != null && watch.finds(emulator, !is.busy(), () -> printed(shell, is), now())) return Came.SAID;
                 if (!is.busy()) return Came.ENDED;
                 return AssistantCommandEnd.asks(is) && now() - Math.max(shell.standsSince, answered) >= AssistantCommandEnd.ASKS_MS ? Came.ASKS : Came.TIME;
             });
@@ -1581,6 +1602,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 String command = commands.get(i);
                 onMain(() -> {
                     if (cancelled.getAsBoolean()) return false;
+                    shell.typed(command);
                     shell.begins(command, before);
                     shell.going = before;
                     shell.session.getEmulator().paste(command);
