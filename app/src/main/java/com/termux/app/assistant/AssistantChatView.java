@@ -771,6 +771,7 @@ final class AssistantChatView extends LinearLayout {
         return starts == null || ends.getBottom() - starts.getTop() > readRoomPx(thread);
     }
 
+    @androidx.annotation.VisibleForTesting
     @NonNull AssistantThreadAdapter adapter() { return adapter; }
 
     @androidx.annotation.VisibleForTesting
