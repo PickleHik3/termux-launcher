@@ -139,6 +139,7 @@
     <string name="assistant_away_working">Trabalhando nisso</string>
     <string name="assistant_away_done">Ver a resposta</string>
     <string name="assistant_code">Código</string>
+    <string name="assistant_code_to_terminal">Digitar em um terminal</string>
     <string name="assistant_copied">Copiado</string>
     <string name="assistant_cutoff">As mensagens mais antigas estão fora do que o modelo consegue ver</string>
     <string name="assistant_jump_latest">Ir para a mais recente</string>

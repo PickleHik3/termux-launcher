@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -57,7 +58,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         void closeShell(@NonNull TerminalSession shell);
         /** The process group in front in the shell's terminal, its own pid for the shell; null when that cannot be read. */
         @Nullable Integer inFront(@NonNull TerminalSession shell);
-        /** The name of the shell that process {@code pid} is, with nothing given to run; null for a program. */
+        /** The name of the shell at its prompt that process {@code pid} is; null for a program, and while its start-up file runs one. */
         @Nullable String shellAt(int pid);
         /** The user's terminals, the one they looked at last first. */
         @NonNull List<OpenTerminal> openTerminals();
@@ -548,6 +549,61 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     public void hide(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) {
         Host host = hostRef.get();
         if (host != null) host.hideShell(shell, slot);
+    }
+
+    /** How long a new shell gets to come to its prompt. */
+    private static final long FRESH_PROMPT_MS = 5_000L;
+    /** Those that take several lines pasted as one piece and run none of them. */
+    private static final Set<String> PASTES_WHOLE = new java.util.HashSet<>(java.util.Arrays.asList("bash", "zsh", "fish"));
+
+    /**
+     * Types {@code command} in the user's terminal they looked at last, or in a new one when a program runs in that or
+     * there is none, and goes there. Enter is theirs to press: {@code instead} runs where that cannot be kept, as with
+     * several lines for a shell that takes each as entered, and where there is no shell to type for. Main thread.
+     */
+    void typeAtPrompt(@NonNull String command, @NonNull Runnable instead) {
+        if (command.trim().isEmpty()) return;
+        Host host = hostRef.get();
+        List<OpenTerminal> open = host == null ? new ArrayList<>() : host.openTerminals();
+        TerminalSession last = open.isEmpty() ? null : open.get(0).shell;
+        // One not seen since the launcher started has yet to start.
+        boolean starts = last != null && last.getEmulator() == null, there = starts || last != null && promptOf(host, last) != null;
+        TerminalSession shell = there ? last : host == null || !host.shellsReady() ? null : host.createShell(false, null, null, null);
+        if (shell == null || !host.openInWorkspace(shell)) {
+            // One nobody can go to is not left running.
+            if (shell != null && !there) host.killShell(shell);
+            instead.run();
+            return;
+        }
+        type(host, shell, command, instead, there && !starts ? 0L : FRESH_PROMPT_MS);
+    }
+
+    /**
+     * A shell says that it takes a paste as one piece when it stands at its prompt. So do programs, tmux in a start-up
+     * file for one, which hand the lines on one by one: it is looked at each time who is there, and last just before it.
+     */
+    private void type(@NonNull Host host, @NonNull TerminalSession shell, @NonNull String command, @NonNull Runnable instead, long left) {
+        com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
+        String name = promptOf(host, shell);
+        boolean whole = name != null && emulator.isBracketedPasteMode();
+        // What has taken the screen is there to stay.
+        boolean taken = emulator != null && emulator.isAlternateBufferActive();
+        if (!whole && !taken && left > 0L && shell.isRunning()) {
+            main.postDelayed(() -> type(host, shell, command, instead, left - LOOK_MS), LOOK_MS);
+        } else if (name == null || command.indexOf('\n') >= 0 && !(whole && PASTES_WHOLE.contains(name))) {
+            instead.run();
+        } else {
+            emulator.paste(command);
+        }
+    }
+
+    /** The name of the shell that stands at its prompt in {@code shell}'s terminal, null for none. No prompt is on a program's own screen. */
+    @Nullable
+    private static String promptOf(@NonNull Host host, @NonNull TerminalSession shell) {
+        com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
+        if (emulator == null || !shell.isRunning() || emulator.isAlternateBufferActive()) return null;
+        Integer front = host.inFront(shell);
+        return front == null ? null : host.shellAt(front);
     }
 
     /** Takes the chat's shell to a Workspace. Main thread. */

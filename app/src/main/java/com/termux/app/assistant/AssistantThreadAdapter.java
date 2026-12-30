@@ -39,6 +39,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     interface Actions {
         void copy(@NonNull String text);
 
+        /** Types {@code command} at the prompt of a terminal of the user's, and goes there; they press Enter. */
+        default void typeInTerminal(@NonNull String command) {
+        }
+
         /** The share button of the answer {@code messageId}, whose words are {@code text}, was tapped. */
         void share(@NonNull View at, long messageId, @NonNull String text);
 
@@ -693,7 +697,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final ImageButton share;
         private final ImageButton retry;
         private final TextView speed;
-        private final Actions actions;
+        private final AssistantMarkdownViews.CodeActions codeActions;
         private final Set<Long> expanded;
         /** What it thought, in a card of its own over the words: the line that opens it, and the thoughts. */
         private final LinearLayout thinkingCard;
@@ -705,7 +709,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         AnswerHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<Long> expanded) {
             super(new LinearLayout(context));
-            this.actions = actions;
+            codeActions = new AssistantMarkdownViews.CodeActions() {
+                @Override public void copy(@NonNull String code) { actions.copy(code); }
+                @Override public void toTerminal(@NonNull String command) { actions.typeInTerminal(command); }
+            };
             this.expanded = expanded;
             LinearLayout root = (LinearLayout) itemView;
             root.setOrientation(LinearLayout.VERTICAL);
@@ -862,8 +869,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             bindThinking(r, p);
             AssistantUi.setVisible(column, !r.text.isEmpty());
             if (!r.text.isEmpty()) {
-                AssistantMarkdownViews.bind(column, AssistantMarkdown.parse(r.text), p, r.inFold,
-                    code -> actions.copy(code));
+                AssistantMarkdownViews.bind(column, AssistantMarkdown.parse(r.text), p, r.inFold, codeActions);
                 ground(column, p.bubble, 0, BUBBLE_DP, r.starts && !r.hasThinking(), r.ends);
             }
             LinearLayout.LayoutParams under = (LinearLayout.LayoutParams) column.getLayoutParams();

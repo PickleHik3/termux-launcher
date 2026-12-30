@@ -140,6 +140,7 @@
     <string name="assistant_away_working">Работаю над этим</string>
     <string name="assistant_away_done">Посмотреть ответ</string>
     <string name="assistant_code">Код</string>
+    <string name="assistant_code_to_terminal">Ввести в терминале</string>
     <string name="assistant_copied">Скопировано</string>
     <string name="assistant_cutoff">Более старые сообщения модель уже не видит</string>
     <string name="assistant_jump_latest">К последнему</string>

@@ -1409,6 +1409,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     // -------------------------------------------------------------------- answer actions
 
     @Override
+    public void typeInTerminal(@NonNull String command) {
+        AssistantShells.shared().typeAtPrompt(command, () -> copy(command));
+    }
+
+    @Override
     public void copy(@NonNull String text) {
         ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard == null) return;
