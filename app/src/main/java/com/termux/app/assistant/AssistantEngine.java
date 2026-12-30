@@ -372,6 +372,7 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.serverAddress = online::baseUrl;
             sInstance.setTerminal(AssistantShells.shared(), AssistantApprovals.shared());
             AssistantShells.shared().setAtWork(sInstance::isGenerating);
+            AssistantWeb.getInstance(app).setAtWork(sInstance::isGenerating);
             sInstance.setAgent(AssistantAgent.forApp(app, () -> deviceRegistry(app), AssistantCards.shared(),
                 AssistantShells.shared()));
             sInstance.setMeter(new UsageMeter(sInstance.usage(), new PriceFiles(app, new java.io.File(

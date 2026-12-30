@@ -30,7 +30,7 @@ final class WebFake implements WebBrowser.Program {
     /** Every command that did something, and every start of the program. */
     final List<String> done = new ArrayList<>(), started = new ArrayList<>();
     @Nullable String missing, dialog;
-    boolean dies, attached;
+    boolean dies, attached, atWork;
     /** Happens once, after a look has the address and before it has the list. */
     @Nullable Runnable between;
     String url = "about:blank";
@@ -61,6 +61,10 @@ final class WebFake implements WebBrowser.Program {
 
     @Nullable @Override public String missing() {
         return missing;
+    }
+
+    @Override public boolean isAtWork(long chatId) {
+        return atWork;
     }
 
     @Override public boolean show(long chatId, boolean mine, @NonNull String id) {

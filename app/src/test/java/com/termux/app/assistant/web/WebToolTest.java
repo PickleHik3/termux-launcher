@@ -339,6 +339,20 @@ public class WebToolTest {
     }
 
     @Test
+    public void aPageStaysOpenWhileItsChatWaitsForTheUser() throws Exception {
+        does("action", "open", "url", SHOP);
+        web.atWork = true;
+        now.addAndGet(6 * 60_000L);
+        browser.closeIdle();
+        assertNotNull(browser.tab(1));
+        assertEquals("the browser counts for itself", "action --browser 77-1 -- tab list", web.started.get(web.started.size() - 1));
+        web.atWork = false;
+        now.addAndGet(6 * 60_000L);
+        browser.closeIdle();
+        assertNull(browser.tab(1));
+    }
+
+    @Test
     public void aBrowserAndroidEndedIsOpenedAnew() throws Exception {
         does("action", "open", "url", SHOP);
         web.dies = true;

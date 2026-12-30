@@ -15,7 +15,8 @@ developer chose on 2026-12-30 to connect it, behind a switch on the Experimental
    changed. The browser's own program is started for each step, with its commands on standard input: what is typed is in no
    command line. A start takes about 1 s on the hub phone.
 2. **Each chat has a page of its own**, named by its id in every command, so nothing is ever done in a browser the user has
-   open. It closes after five idle minutes, unless it stands in a pane, and with its chat. The browser's list of tabs holds
+   open. It closes after five idle minutes, unless it stands in a pane or its chat still writes or waits for an answer to a
+   question, and with its chat. The browser's list of tabs holds
    those of every browser of the profile, and its program has gone over to a tab that opened elsewhere: so the last thing
    asked in each step is which tab it was in, and a page that isn't the chat's is thrown away unread. So is a look that has
    one site's address before the list and another's after it.

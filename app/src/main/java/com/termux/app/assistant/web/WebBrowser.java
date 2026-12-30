@@ -39,6 +39,9 @@ public final class WebBrowser {
          */
         @NonNull Ran run(boolean mine, @NonNull List<String> words, @Nullable String in, @NonNull BooleanSupplier cancelled) throws IOException;
 
+        /** Whether the chat still writes its answer, or waits for the user in it. */
+        boolean isAtWork(long chatId);
+
         /** Opens the hidden browser {@code id} in a terminal pane of the chat's; false when that did not open. */
         boolean show(long chatId, boolean mine, @NonNull String id);
     }
@@ -401,7 +404,8 @@ public final class WebBrowser {
         }
         for (Map.Entry<Long, Tab> each : idle.entrySet()) {
             Tab tab = each.getValue();
-            if (tab.shown && isSeen(tab)) {
+            // A form that is filled in waits as long as the question about it does.
+            if (program.isAtWork(each.getKey()) && staysOpen(tab) || tab.shown && isSeen(tab)) {
                 tab.usedMs = clock.getAsLong();
                 continue;
             }
@@ -415,6 +419,15 @@ public final class WebBrowser {
             if (!tabs.isEmpty() || closer == null) return;
             closer.shutdown();
             closer = null;
+        }
+    }
+
+    /** Uses the browser, which closes by itself else; false when it is gone. */
+    private boolean staysOpen(Tab tab) {
+        try {
+            return program.run(tab.mine, Arrays.asList("action", "--browser", tab.id, "--", "tab", "list"), null, () -> false).exit == 0;
+        } catch (IOException e) {
+            return false;
         }
     }
 

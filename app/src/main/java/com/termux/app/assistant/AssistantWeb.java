@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongPredicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -63,6 +64,7 @@ public final class AssistantWeb implements WebBrowser.Program {
     private final File home;
     private final WebSettings settings;
     private final WebBrowser browser = new WebBrowser(this);
+    @NonNull private volatile LongPredicate atWork = chatId -> false;
 
     private AssistantWeb(@NonNull Context app) {
         this.app = app;
@@ -80,6 +82,16 @@ public final class AssistantWeb implements WebBrowser.Program {
     @NonNull
     WebTool tool(@NonNull BooleanSupplier sees) {
         return new WebTool(browser, Acts.of(app), new Said(app), settings::isOn, sees);
+    }
+
+    /** Tells which chats still write their answer: their pages stay open. */
+    void setAtWork(@NonNull LongPredicate atWork) {
+        this.atWork = atWork;
+    }
+
+    @Override
+    public boolean isAtWork(long chatId) {
+        return atWork.test(chatId);
     }
 
     /** The Assistant's own profile: its sign-ins, and what pages keep. */
