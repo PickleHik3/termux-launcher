@@ -8,6 +8,7 @@ import android.util.Log;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
 
 import com.termux.ai.FeatureRequest;
 import com.termux.ai.TaiCallerRequests;
@@ -47,7 +48,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
@@ -191,6 +195,9 @@ public final class AssistantEngine implements Conversation.Runner {
     private final java.util.Set<Long> aside = new java.util.HashSet<>();
     private volatile boolean modelReady = true;
     @Nullable private volatile File images;
+    @Nullable private volatile AssistantStorage storage;
+    /** Told how many days old output is kept, when that may be news: the daily clean-up is planned by it. */
+    @NonNull private volatile IntConsumer daily = keepDays -> { };
 
     /** Where the running answer is, from the request's events. */
     public enum AnswerPhase { NONE, WAITING, LOADING, STARTED }
@@ -347,11 +354,62 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setMeter(new UsageMeter(sInstance.usage(), new PriceFiles(app, new java.io.File(
                 com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/prices.json")), System::currentTimeMillis));
             sInstance.setMissed(new AssistantMissedSource(app));
-            sInstance.setImages(new File(app.getFilesDir(), "assistant/images"));
+            File images = new File(app.getFilesDir(), "assistant/images");
+            sInstance.setImages(images);
+            sInstance.setStorage(new AssistantStorage(sInstance.store, new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH),
+                images, sInstance::works), keepDays -> AssistantCleanUp.plan(app, keepDays));
             sInstance.setExtensions(AssistantExtensions.forApp(app, sInstance.store, sInstance.extensionsApp()));
             for (Listener watcher : WATCHERS) sInstance.addListener(watcher);
         }
         return sInstance;
+    }
+
+    void setStorage(@NonNull AssistantStorage storage, @NonNull IntConsumer daily) {
+        this.storage = storage;
+        this.daily = daily;
+    }
+
+    /** What the Assistant keeps on the phone, to show and remove. */
+    @NonNull
+    public AssistantStorage storage() {
+        return java.util.Objects.requireNonNull(storage);
+    }
+
+    /** How many days what the tools printed is kept in a chat after its last use; 0 for as long as the chat. */
+    public int keepDays() {
+        return store.keepDays();
+    }
+
+    public void setKeepDays(int days) {
+        store.setKeepDays(days);
+        daily.accept(days);
+    }
+
+    /**
+     * Lets go what the user does not keep any longer: the oldest of the long outputs, in chats not used for that many
+     * days all but the ends of what the tools printed, and what a deleted chat left behind. Between two chats it ends
+     * when {@code stopped}.
+     */
+    @WorkerThread
+    void cleanUp(@NonNull BooleanSupplier stopped) {
+        int days = store.keepDays();
+        AssistantStorage storage = this.storage;
+        AssistantAgent agent = this.agent;
+        if (days == 0 || storage == null) return;
+        long now = clock.getAsLong(), before = now - TimeUnit.DAYS.toMillis(days);
+        if (agent != null) agent.trimOutputs(this::works, now);
+        clearGone(storage);
+        for (long chat : store.longSteps(before, AgentTranscript.LONG_RESULT_CHARS)) {
+            if (stopped.getAsBoolean()) return;
+            if (!works(chat)) store.rewriteSteps(chat, before, AgentTranscript::shortened);
+        }
+        store.compact();
+    }
+
+    /** What goes with a chat, of chats that are no more: the app may have ended before it was all removed. */
+    private static void clearGone(AssistantStorage storage) {
+        storage.clearGone(AssistantStorage.Kind.PICTURES);
+        storage.clearGone(AssistantStorage.Kind.OUTPUT);
     }
 
     void setExtensions(@Nullable AssistantExtensions extensions) {
@@ -572,11 +630,31 @@ public final class AssistantEngine implements Conversation.Runner {
         approvals.forget(chatId, pane);
     }
 
+    /** Deletes a chat for good, with its answer being written; {@code files}: and what was made in it. Main thread. */
+    public void deleteChat(long chatId, boolean files) {
+        // First in line, as in deleteAllChats.
+        controlExecutor.execute(() -> {
+            onDisk(() -> {
+                cards.forget(store.messages(chatId));
+                store.deleteChat(chatId);
+                store.compact();
+            });
+            notifyChats();
+        });
+        stop(chatId);
+        chatDeleted(chatId, files);
+    }
+
     @Override
-    public void chatDeleted(long chatId) {
+    public void chatDeleted(long chatId, boolean files) {
         approvals.forgetChat(chatId);
+        AssistantStorage storage = this.storage;
         AssistantAgent agent = this.agent;
-        if (agent != null) controlExecutor.execute(() -> agent.chatDeleted(chatId));
+        // In line behind what stops the chat's commands: one that still ran would write into what is being removed.
+        controlExecutor.execute(() -> {
+            if (agent != null) agent.chatDeleted(chatId);
+            if (files && storage != null) removeFiles(() -> storage.deleteFiles(chatId));
+        });
         deleteImages(chatId);
         AssistantExtensions extensions = this.extensions;
         if (extensions != null) extensions.chatDeleted(chatId);
@@ -584,20 +662,66 @@ public final class AssistantEngine implements Conversation.Runner {
         if (shell != null) shell.endChat(chatId);
     }
 
+    /** This process is the home screen's: a phone with no room left keeps its chat, and the list still shows it. */
+    private static void onDisk(Runnable work) {
+        try {
+            work.run();
+        } catch (RuntimeException e) {
+            Log.w(LOG_TAG, "Could not delete: " + e.getMessage());
+        }
+    }
+
     /**
-     * Deletes every chat, with the answer being written, what it runs and what was allowed. Main thread; the
-     * disk is worked on later.
+     * Until no stopped answer's thread is left, 5 s at most: it goes on until its command is dead. What a command left
+     * in the background still writes stays, and can be deleted.
      */
-    public void deleteAllChats() {
+    private void awaitStopped() {
+        long until = android.os.SystemClock.uptimeMillis() + 5_000L;
+        synchronized (lock) {
+            while (!running.keySet().containsAll(lines.keySet())) {
+                long left = until - android.os.SystemClock.uptimeMillis();
+                if (left <= 0L) return;
+                try {
+                    lock.wait(left);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /** On a thread of its own: a project can be a hundred thousand files, and Stop waits for nobody. */
+    private void removeFiles(Runnable work) {
+        Thread thread = daemon(() -> {
+            awaitStopped();
+            work.run();
+            notifyChats();
+        }, "assistant-files");
+        thread.setPriority(Thread.MIN_PRIORITY);
+        thread.start();
+    }
+
+    /**
+     * Deletes every chat, with the answer being written, what it runs and what was allowed; {@code files}: and what was
+     * made in the chats, those deleted before too. Main thread; the disk is worked on later.
+     */
+    public void deleteAllChats(boolean files) {
         // The chats first in line: a question that waits behind an answer stopped below finds none to be asked in.
         controlExecutor.execute(() -> {
             List<AssistantChat> gone = store.listChats(null);
-            store.deleteAllChats();
+            onDisk(store::deleteAllChats);
             // One that was begun meanwhile has no chat any more.
             for (long chat : generatingChats()) stop(chat);
             AssistantAgent agent = this.agent;
             if (agent != null) for (AssistantChat chat : gone) agent.chatDeleted(chat.id);
             for (AssistantChat chat : gone) deleteImages(chat.id);
+            store.compact();
+            AssistantStorage storage = this.storage;
+            if (storage != null) {
+                clearGone(storage);
+                // Behind the stops above, as in chatDeleted.
+                if (files) controlExecutor.execute(() -> removeFiles(() -> storage.clearGone(AssistantStorage.Kind.FILES)));
+            }
             notifyChats();
         });
         for (long chat : generatingChats()) stop(chat);
@@ -1279,7 +1403,10 @@ public final class AssistantEngine implements Conversation.Runner {
                 }
                 synchronized (lock) {
                     next = lines.get(g.chatId).poll();
-                    if (next == null) lines.remove(g.chatId);
+                    if (next == null) {
+                        lines.remove(g.chatId);
+                        lock.notifyAll();
+                    }
                 }
             }
         });
@@ -1570,7 +1697,11 @@ public final class AssistantEngine implements Conversation.Runner {
         AssistantMessage to = store.message(toMessageId);
         if (to == null || to.chatId != chatId || !to.isUser()) return null;
         List<File> files = new java.util.ArrayList<>();
-        for (AgentImage image : AgentImage.read(to.images)) files.add(new File(image.path));
+        for (AgentImage image : AgentImage.read(to.images)) {
+            File file = new File(image.path);
+            // The user may have deleted the chat's pictures.
+            if (file.isFile()) files.add(file);
+        }
         // Nothing comes before the first question: a copy would be an empty chat in the list.
         if (store.messages(chatId).get(0).id == toMessageId) return new GoneBack(-1L, to.text, files);
         long copy = copy(chatId, toMessageId);
@@ -2583,7 +2714,10 @@ public final class AssistantEngine implements Conversation.Runner {
             running.remove(g.chatId, g);
         }
         AssistantAgent agent = this.agent;
-        if (agent != null && g.agent != null) controlExecutor.execute(() -> agent.trimOutputs(this::works, clock.getAsLong()));
+        if (agent != null && g.agent != null) controlExecutor.execute(() -> {
+            agent.trimOutputs(this::works, clock.getAsLong());
+            daily.accept(store.keepDays());
+        });
     }
 
     /** Whether the chat has an answer, one that was stopped and has not ended yet too. */

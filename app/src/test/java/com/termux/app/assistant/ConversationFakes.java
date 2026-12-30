@@ -95,6 +95,12 @@ final class ConversationFakes {
         boolean ready = true;
         /** What {@link #calls} held when stop was asked, to show what came before it. */
         List<String> beforeStop;
+        /** The chats deleted for good, each with whether its files went too. */
+        final List<String> gone = new ArrayList<>();
+
+        @Override public void chatDeleted(long chatId, boolean files) {
+            gone.add(chatId + (files ? " with files" : ""));
+        }
 
         void answering(long chat, long message) {
             generating = true;

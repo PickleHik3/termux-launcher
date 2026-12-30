@@ -61,12 +61,12 @@ public class AssistantOffMainTest extends AgentHarness {
         assertTrue(folder.isDirectory() || folder.mkdirs());
         AssistantEngine other = queued();
 
-        other.chatDeleted(chat);
+        other.chatDeleted(chat, false);
         assertTrue(folder.exists());
         runAll();
         assertFalse(folder.exists());
 
-        other.deleteAllChats();
+        other.deleteAllChats(false);
         assertEquals(1, store.listChats(null).size());
         runAll();
         assertEquals(Collections.emptyList(), store.listChats(null));

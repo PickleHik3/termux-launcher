@@ -22,7 +22,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.app.ActivityCompat;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 import com.termux.R;
@@ -1499,20 +1498,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void onDelete(@NonNull List<Long> ids, @NonNull String title) {
         int count = ids.size();
-        new MaterialAlertDialogBuilder(context)
-            .setTitle(count == 1 ? context.getString(R.string.assistant_delete_title)
-                : context.getResources().getQuantityString(R.plurals.assistant_delete_chats_title, count, count))
-            .setMessage(count == 1 ? context.getString(R.string.assistant_delete_body, title)
-                : context.getString(R.string.assistant_delete_chats_body))
-            .setNegativeButton(R.string.assistant_cancel, null)
-            .setPositiveButton(R.string.assistant_delete, (d, w) -> deferDelete(ids))
-            .show();
+        AssistantDeleteDialog.ask(context, count == 1 ? context.getString(R.string.assistant_delete_title)
+                : context.getResources().getQuantityString(R.plurals.assistant_delete_chats_title, count, count),
+            count == 1 ? context.getString(R.string.assistant_delete_body, title) : context.getString(R.string.assistant_delete_chats_body),
+            ids, false, () -> screen.chatsOpen() || screen.historyOpen(), files -> deferDelete(ids, files));
     }
 
     /** The chats leave the list at once and are removed from storage once their notice, and Undo with it, is over. */
-    private void deferDelete(@NonNull List<Long> ids) {
+    private void deferDelete(@NonNull List<Long> ids, boolean files) {
         chatsView.stopSelecting();
-        conversation.delete(ids);
+        conversation.delete(ids, files);
         long id = ids.get(0);
         deletedId = id;
         undoDelete = () -> conversation.undoDelete(id);

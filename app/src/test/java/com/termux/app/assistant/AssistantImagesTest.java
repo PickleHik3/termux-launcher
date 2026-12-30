@@ -95,7 +95,7 @@ public class AssistantImagesTest extends AgentHarness {
         assertFalse(bodies.get(2).toString().contains("base64"));
         assertTrue(messages(2).getJSONObject(3).getString("content").endsWith("(image not shown: this model takes no images)"));
 
-        engine.chatDeleted(chat);
+        engine.chatDeleted(chat, false);
         assertFalse(new File(pictures, String.valueOf(chat)).exists());
     }
 
@@ -146,7 +146,7 @@ public class AssistantImagesTest extends AgentHarness {
         engine.send(chat, "both?");
         assertEquals("image_url", messages(2).getJSONObject(3).getJSONArray("content").getJSONObject(1).getString("type"));
 
-        engine.deleteAllChats();
+        engine.deleteAllChats(false);
         assertFalse(new File(pictures, String.valueOf(chat)).exists());
     }
 

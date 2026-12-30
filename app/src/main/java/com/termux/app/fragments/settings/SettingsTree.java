@@ -213,6 +213,9 @@ public final class SettingsTree {
         page(assistant, PAGES + "AssistantSkillsFragment", R.string.assistant_skills_title, 0);
         page(assistant, PAGES + "AssistantProjectsFragment", R.string.assistant_projects_title, 0);
         page(assistant, PAGES + "AssistantExtensionsFragment", R.string.assistant_extensions_title, 0);
+        String assistantStorage = PAGES + "AssistantStorageFragment";
+        page(assistant, assistantStorage, R.string.assistant_storage_title, R.xml.assistant_storage_preferences);
+        page(assistantStorage, PAGES + "AssistantStorageListFragment", R.string.assistant_storage_files, 0);
         String aiAdvanced = PAGES + "TaiAdvancedPreferencesFragment";
         page(ai, aiAdvanced, R.string.termux_ai_zone_advanced_title, R.xml.tai_advanced_preferences);
         page(aiAdvanced, PAGES + "TaiApiPreferencesFragment", R.string.termux_ai_local_api_title,
@@ -488,7 +491,9 @@ public final class SettingsTree {
                     case "tai_memory_limits": case "tai_share_diagnostics": case "tai_runtime_logs":
                     case "tai_benchmark": case "tai_local_api":
                         return "TaiAdvancedPreferencesFragment";
-                    case "tai_assistant_category": case "tai_delete_all_chats": case "assistant_ask_before":
+                    case "tai_delete_all_chats":
+                        return "AssistantStorageFragment";
+                    case "tai_assistant_category": case "assistant_ask_before":
                     case "assistant_instructions_row": case "assistant_moods": case "assistant_temperature_row":
                     case "assistant_thinking": case "assistant_context_window": case "assistant_summarise":
                     case "assistant_summarise_at":

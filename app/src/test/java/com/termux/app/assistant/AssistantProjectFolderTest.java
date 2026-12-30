@@ -119,6 +119,6 @@ public class AssistantProjectFolderTest extends AgentHarness {
 
         assertTrue(sent(1).get(2).contains("is not there"));
         assertFalse(project.exists());
-        engine.chatDeleted(chat);
+        engine.chatDeleted(chat, false);
     }
 }

@@ -41,6 +41,8 @@ public class SettingsRegistryScreensTest {
             "app/fragments/settings/termux/NotificationsPreferencesFragment.java");
         MIGRATED.put("assistant_preferences.xml",
             "app/fragments/settings/termux/AssistantPreferencesFragment.java");
+        MIGRATED.put("assistant_storage_preferences.xml",
+            "app/fragments/settings/termux/AssistantStorageFragment.java");
     }
 
     /** Screens still on their old data store. It only shrinks. */

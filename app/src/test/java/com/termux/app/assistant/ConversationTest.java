@@ -266,7 +266,7 @@ public class ConversationTest {
 
     @Test public void deletingTheOpenChatLeavesNothingOfIt() {
         withOpenChatAndAQuestionJustSent(chatWith("one", "two"));
-        c.delete(Collections.singleton(c.openChatId()));
+        c.delete(Collections.singleton(c.openChatId()), false);
         assertNothingLeftOver();
         assertEquals(-1L, memory.saved);
     }
@@ -476,7 +476,7 @@ public class ConversationTest {
         long a = chatWith("one", "two");
         c.open(a);
         settle();
-        c.delete(Collections.singleton(a));
+        c.delete(Collections.singleton(a), false);
         assertEquals(-1L, c.openChatId());
         assertTrue(c.undoDelete(a));
         settle();
@@ -490,7 +490,7 @@ public class ConversationTest {
         long b = chatWith("x", "y");
         c.open(b);
         settle();
-        c.delete(Collections.singleton(a));
+        c.delete(Collections.singleton(a), false);
         settle();
         assertTrue(store.chats.containsKey(a));
         c.commitDelete();
@@ -499,10 +499,27 @@ public class ConversationTest {
         assertFalse(c.undoDelete(a));
     }
 
+    @Test public void aChatsFilesGoOnlyWhereTheUserTickedThem() {
+        long a = chatWith("one", "two");
+        long b = chatWith("x", "y");
+        long back = chatWith("stays", "here");
+        c.delete(Collections.singleton(a), true);
+        assertTrue("not before Undo is over", runner.gone.isEmpty());
+        // The next delete ends the first one's Undo, and has a tick of its own.
+        c.delete(Collections.singleton(b), false);
+        assertEquals(Collections.singletonList(a + " with files"), runner.gone);
+        c.delete(Collections.singleton(back), true);
+        assertTrue(c.undoDelete(back));
+        c.commitDelete();
+        settle();
+        assertEquals(java.util.Arrays.asList(a + " with files", String.valueOf(b)), runner.gone);
+        assertTrue(store.chats.containsKey(back));
+    }
+
     @Test public void theListsLeaveOutTheChatWaitingToBeDeleted() {
         long a = chatWith("one", "two");
         long b = chatWith("x", "y");
-        c.delete(Collections.singleton(a));
+        c.delete(Collections.singleton(a), false);
         c.loadChats("", false);
         c.loadRecent();
         settle();
@@ -578,7 +595,7 @@ public class ConversationTest {
         c.open(past.get(1));
         settle();
         runner.answering(past.get(2), 55);
-        c.delete(past);
+        c.delete(past, false);
         assertEquals("the open chat was one of them", -1L, c.openChatId());
         assertTrue("and one was being answered", runner.calls.contains("stop " + past.get(2)));
         load("", false);
@@ -591,7 +608,7 @@ public class ConversationTest {
         assertEquals((long) past.get(1), c.openChatId());
         load("", true);
         assertEquals(past, listed());
-        c.delete(past);
+        c.delete(past, false);
         c.commitDelete();
         settle();
         assertEquals(15, store.chats.size());
@@ -626,7 +643,7 @@ public class ConversationTest {
                     if (waiting.isEmpty()) waiting.add(left.get(0));
                     left = new ArrayList<>(before);
                     left.removeAll(waiting);
-                    c.delete(waiting);
+                    c.delete(waiting, false);
                     if (waiting.contains(open)) open = -1L;
                 } else if (kind <= 3 && !waiting.isEmpty()) {
                     assertTrue(at, c.undoDelete(waiting.get(0)));
@@ -657,7 +674,7 @@ public class ConversationTest {
         c.open(a);
         settle();
         runner.answering(a, 55);
-        c.delete(Collections.singleton(a));
+        c.delete(Collections.singleton(a), false);
         assertTrue(runner.calls.contains("stop " + a));
         assertTrue("a tag racing the stop is dropped", c.wasStopped(55));
     }
@@ -668,7 +685,7 @@ public class ConversationTest {
         c.open(a);
         settle();
         runner.answering(a, 55);
-        c.delete(Collections.singleton(b));
+        c.delete(Collections.singleton(b), false);
         assertFalse(runner.calls.toString().contains("stop"));
     }
 
@@ -681,7 +698,7 @@ public class ConversationTest {
             long a = chatWith("one", "two");
             c.open(a);
             settle();
-            c.delete(Collections.singleton(a));
+            c.delete(Collections.singleton(a), false);
             begins.run();
             settle();
             long now = c.openChatId();
@@ -700,7 +717,7 @@ public class ConversationTest {
         long b = chatWith("x", "y");
         c.open(b);
         settle();
-        c.delete(Collections.singleton(a));
+        c.delete(Collections.singleton(a), false);
         c.send("more");
         assertTrue(c.undoDelete(a));
         assertEquals(b, c.openChatId());
