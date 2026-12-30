@@ -454,7 +454,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.missed = snap.missed;
         rc.waits = snap.waits;
         rc.waitsTitle = snap.waitsTitle;
-        rc.terminalTakes = stage.takes(snap.generatingId);
+        rc.terminalTakes = stage.takes();
         rc.terminalShows = stage.canShow(snap.generatingId);
         rc.terminalAt = stage.at();
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;

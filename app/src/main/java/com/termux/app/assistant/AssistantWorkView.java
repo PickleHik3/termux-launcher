@@ -75,6 +75,9 @@ final class AssistantWorkView extends LinearLayout {
             @Override public void toTerminal(@NonNull String command) { actions.typeInTerminal(command); }
         };
         setOrientation(VERTICAL);
+        // While it rolls, its lines are lower than its new end.
+        setClipChildren(false);
+        setClipToPadding(false);
         title = new Title(context);
         title.setOnClickListener(v -> {
             if (row != null) actions.unfold(row, row.hides());
@@ -174,6 +177,11 @@ final class AssistantWorkView extends LinearLayout {
         if (!alone) java.util.Arrays.fill(top, 4, 8, 0f);
         title.setBackground(AssistantThreadAdapter.pressed(this, top));
         if (r.opensUnder) ground.accept(fill);
+    }
+
+    /** Whether its lines go to their new places by themselves, those that are gone included: its ground has to reach as far as they do. */
+    boolean rolls() {
+        return lines.rolls;
     }
 
     /** Opens or closes what has {@code key} in {@code open}, and the card with it. */
@@ -300,6 +308,13 @@ final class AssistantWorkView extends LinearLayout {
                     getOverlay().remove(view);
                     still(view);
                 });
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            // One that leaves goes in under the title.
+            setClipBounds(new android.graphics.Rect(0, 0, w, h + w));
         }
 
         @Override

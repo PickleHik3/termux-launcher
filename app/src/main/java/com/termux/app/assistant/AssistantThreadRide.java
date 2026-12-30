@@ -53,6 +53,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     private static final class Ride {
         /** Per ms. With this all but a hundredth of the way is done in {@link #MS}. */
         private static final float PULL = .0275f;
+        /** How far from its place it is drawn, and how much of its lower end is not; below 0 for as much more than it has. */
         float off, cut;
         private float offSpeed, cutSpeed;
         boolean fades, rises;
@@ -71,7 +72,8 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         }
 
         float cut(long time) {
-            return Math.max(0f, at(cut, cutSpeed, ran(time)));
+            float now = at(cut, cutSpeed, ran(time));
+            return cut < 0f ? Math.min(0f, now) : Math.max(0f, now);
         }
 
         boolean done(long time) {
@@ -312,10 +314,12 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
             if (was != null) {
                 over = false;
                 off = was.top - top;
-                cut = Math.max(0f, top + off + piece.getHeight() - was.bottom);
-                // It closed: what stood at its lower end goes as a piece does that is gone.
-                float left = was.bottom - was.top - piece.getHeight();
-                if (picture != null && left >= 1f) leftOver.add(new Seen(was.bottom - left, was.bottom));
+                cut = top + off + piece.getHeight() - was.bottom;
+                if (cut < 0f && !(piece instanceof AssistantWorkView && ((AssistantWorkView) piece).rolls())) {
+                    // It closed: what stood at its lower end goes as a piece does that is gone.
+                    if (picture != null && cut <= -1f) leftOver.add(new Seen(was.bottom + cut, was.bottom));
+                    cut = 0f;
+                }
             } else if (over) {
                 off = above;
             } else if (name.startsWith("u")) {
@@ -341,7 +345,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
                     cut = 0f;
                 }
             }
-            if (Math.abs(off) < 1f && cut < 1f && !fades) {
+            if (Math.abs(off) < 1f && Math.abs(cut) < 1f && !fades) {
                 rides.remove(name);
                 continue;
             }
