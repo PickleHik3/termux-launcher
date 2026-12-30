@@ -457,10 +457,22 @@ public class AssistantChatViewTest {
     }
 
     private static AssistantChatView worked(AssistantJob job, AssistantRows.Context context) {
-        AssistantChatView chat = attached();
-        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
-            "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson())),
-            -1, context));
+        List<AssistantMessage> messages = Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
+            "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson()));
+        AssistantChatView[] made = new AssistantChatView[1];
+        Context themed = themed();
+        context.opened = new java.util.HashMap<>();
+        AssistantChatView chat = made[0] = new AssistantChatView(themed, AssistantUi.Palette.read(new View(themed)), new AssistantThreadAdapter.Actions() {
+            @Override public void copy(@NonNull String text) { }
+            @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
+            @Override public void retry(long messageId) { }
+            @Override public void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
+                context.opened.put(row.key, unfold);
+                made[0].adapter().submit(AssistantRows.build(messages, -1, context));
+            }
+        });
+        org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(chat);
+        chat.adapter().submit(AssistantRows.build(messages, -1, context));
         float d = chat.getResources().getDisplayMetrics().density;
         layout(chat, Math.round(360 * d), Math.round(700 * d));
         return chat;
@@ -490,31 +502,63 @@ public class AssistantChatViewTest {
         chat.adapter().submit(AssistantRows.build(messages, -1, rc));
         float d = chat.getResources().getDisplayMetrics().density;
         layout(chat, Math.round(360 * d), Math.round(700 * d));
-        assertEquals("build it | Now. | two | three | four", said(chat, null));
-        assertEquals("build it | Now. | two | three | four", said(chat, "two"));
+        String titled = "build it | Running 4 commands | two | three | four";
+        assertEquals(titled, said(chat, null));
+        assertEquals("one that ended opens in its place", "build it | Running 4 commands | two | printed | three | four", said(chat, "two"));
+        assertEquals(titled, said(chat, "two"));
+        assertEquals(0, opened[0]);
+        assertEquals(titled, said(chat, "four"));
         assertEquals(1, opened[0]);
-        // No terminal takes it: the chat shows what it prints, and a tap does nothing.
+        // No terminal takes it: the chat shows the newest line of what it prints.
         rc.terminalTakes = rc.terminalShows = false;
         chat.adapter().submit(AssistantRows.build(messages, -1, rc));
         layout(chat, Math.round(360 * d), Math.round(700 * d));
-        assertEquals("build it | Now. | two | three | four | printing", said(chat, null));
+        assertEquals(titled + " | printing", said(chat, null));
     }
 
     private static AssistantJob ran(AssistantJob job, AssistantJob.Kind kind, String command, AssistantJob.State state, String printed) {
         return job.with(command, AssistantJob.State.RUNNING, null, 0, false, kind, 4, false).lastBecame(state, state == AssistantJob.State.DONE ? 0 : null, printed);
     }
 
+    /** One step before a word was said, which is all of its card. */
+    private static AssistantJob alone(AssistantJob.Kind kind, String command, AssistantJob.State state, String printed) {
+        return AssistantJob.NONE.with(command, AssistantJob.State.RUNNING, null, 0, false, kind, 0, false)
+            .lastBecame(state, state == AssistantJob.State.DONE ? 0 : null, printed);
+    }
+
+    /** Its remark, its steps and what they printed, each a tap further in. */
     @Test
-    public void eachStepIsALineThatOpensToAllOfItAndWhatItPrinted() {
+    public void aFinishedAnswersWorkIsItsTitleThatOpensToEachStep() {
         AssistantJob job = ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "cat <<E\nmore\nE", AssistantJob.State.DONE, "more");
         job = ran(job, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.REFUSED, "");
         AssistantChatView chat = worked(job);
+        assertEquals("build it | Ran cat <<E … | Done.", said(chat, null));
         // One that was refused says so at once: its line would read as if it had run.
-        String closed = "build it | Now. | cat <<E | make | Not run | Done.";
-        assertEquals(closed, said(chat, null));
-        assertEquals("build it | Now. | cat <<E\nmore\nE | more | make | Not run | Done.", said(chat, "cat <<E"));
+        String open = "build it | Ran cat <<E … | Now. | cat <<E … | make | Not run | Done.";
+        assertEquals(open, said(chat, "Ran cat <<E …"));
+        assertEquals("build it | Ran cat <<E … | Now. | cat <<E\nmore\nE | more | make | Not run | Done.", said(chat, "cat <<E …"));
         assertEquals("nothing more to see", said(chat, null), said(chat, "make"));
-        assertEquals(closed, said(chat, "cat <<E\nmore\nE"));
+        assertEquals(open, said(chat, "cat <<E\nmore\nE"));
+        assertEquals("build it | Ran cat <<E … | Done.", said(chat, "Ran cat <<E …"));
+    }
+
+    @Test
+    public void aStepThatFailedSaysItsCodeAndTheTitleHowManyDid() {
+        AssistantJob job = ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "ls", AssistantJob.State.DONE, "");
+        job = job.with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 4, false).lastBecame(AssistantJob.State.DONE, 127, "no make");
+        AssistantChatView chat = worked(job);
+        assertEquals("build it | Ran 2 commands | 1 failed | Done.", said(chat, null));
+        assertEquals("build it | Ran 2 commands | 1 failed | Now. | ls | make | code 127 | Done.", said(chat, "Ran 2 commands"));
+    }
+
+    /** What a change did is its lines: how many at once, and which once it is opened. */
+    @Test
+    public void aChangeSaysHowManyLinesItTouchedAndOpensToThem() {
+        AssistantJob job = ran(AssistantJob.NONE, AssistantJob.Kind.FILE, "edit site/app.js\n- old\n+ new\n+ more", AssistantJob.State.DONE, "").lastCounts(2, 1);
+        AssistantChatView chat = worked(ran(job, AssistantJob.Kind.LOOK, "ls", AssistantJob.State.DONE, ""));
+        assertEquals("build it | Changed app.js | Done.", said(chat, null));
+        assertEquals("build it | Changed app.js | Now. | edit site/app.js | +2 −1 | ls | Done.", said(chat, "Changed app.js"));
+        assertEquals("build it | Changed app.js | Now. | edit site/app.js | +2 −1 | - old\n+ new\n+ more | ls | Done.", said(chat, "edit site/app.js"));
     }
 
     /** Seen on a phone: over a bright wallpaper a card that is an edge alone cannot be read. */
@@ -522,6 +566,7 @@ public class AssistantChatViewTest {
     public void whatIsAnEdgeStandsOnSolidGroundToo() {
         AssistantRows.Context context = new AssistantRows.Context();
         AssistantChatView chat = worked(ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "rm -r x", AssistantJob.State.REFUSED, ""), context);
+        said(chat, chat.getContext().getString(com.termux.R.string.assistant_job_refused));
         ArrayList<View> found = new ArrayList<>();
         chat.thread().findViewsWithText(found, "rm -r x", View.FIND_VIEWS_WITH_TEXT);
         View card = found.get(0);
@@ -544,9 +589,13 @@ public class AssistantChatViewTest {
         context.terminalOpens = true;
         for (AssistantJob.State state : new AssistantJob.State[] {AssistantJob.State.DONE, AssistantJob.State.REFUSED}) {
             for (AssistantJob.Kind kind : new AssistantJob.Kind[] {AssistantJob.Kind.PROGRAM, AssistantJob.Kind.LOOK}) {
-                AssistantChatView chat = worked(ran(AssistantJob.NONE, kind, "mkdir x", state, ""), context);
+                AssistantChatView chat = worked(alone(kind, "mkdir x", state, ""), context);
                 assertFalse(said(chat, null).contains("Open in Workspace"));
                 assertTrue(state + " " + kind, said(chat, "mkdir x").contains("Open in Workspace"));
+                // With a remark over it, it has a title, and that opens to it.
+                chat = worked(ran(AssistantJob.NONE, kind, "mkdir x", state, ""), context);
+                assertFalse(said(chat, null).contains("Open in Workspace"));
+                assertTrue(state + " " + kind, said(chat, seen(chat.thread()).get(1).getText().toString()).contains("Open in Workspace"));
             }
         }
     }
@@ -555,7 +604,7 @@ public class AssistantChatViewTest {
     public void aTappedLineKeepsTheFocusAndTheThreadStaysThoughMoreIsWritten() {
         AssistantChatView chat = longChat(new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Now.\n\nDone.",
             AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null,
-            ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive").toJson()));
+            alone(AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive").toJson()));
         int top = topOf(chat, "make");
         chat.followEnd();
         View line = tap(chat, "make");
@@ -605,18 +654,8 @@ public class AssistantChatViewTest {
     }
 
     @Test
-    public void manyStepsInOnePlaceAreOneLineThatOpensToThem() {
-        AssistantJob job = AssistantJob.NONE;
-        for (String file : new String[] {"a", "b", "c"}) job = ran(job, AssistantJob.Kind.LOOK, "read " + file, AssistantJob.State.DONE, "");
-        AssistantChatView chat = worked(job);
-        assertEquals("build it | Now. | 3 steps | Done.", said(chat, null));
-        assertEquals("build it | Now. | 3 steps | read a | read b | read c | Done.", said(chat, "3 steps"));
-        assertEquals("build it | Now. | 3 steps | Done.", said(chat, "3 steps"));
-    }
-
-    @Test
     public void whatAStepOpensComesUnderItAtTheEndOfTheThread() {
-        AssistantJob job = ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive");
+        AssistantJob job = alone(AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive");
         opensUnderItself("make", new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Now.\n\nDone.", AssistantMessage.STATE_COMPLETE,
             null, 2, null, null, null, null, null, null, null, job.toJson()));
     }
@@ -662,9 +701,9 @@ public class AssistantChatViewTest {
         return chat;
     }
 
-    /** The rows Show brings come under the tapped line, which is the one the user looks at. */
+    /** What a title opens comes under it, which is what the user looks at. */
     @Test
-    public void whatShowOpensComesUnderTheTappedLine() {
+    public void whatATitleOpensComesUnderIt() {
         AssistantChatView chat = attached();
         float d = chat.getResources().getDisplayMetrics().density;
         int w = Math.round(360 * d), h = Math.round(420 * d);
@@ -682,33 +721,34 @@ public class AssistantChatViewTest {
         View line = chat.thread().getLayoutManager().findViewByPosition(1);
         int top = line.getTop();
         for (boolean open : new boolean[] {true, false}) {
-            context.unfolded = open ? java.util.Collections.singleton(2L) : java.util.Collections.emptySet();
-            chat.keepInPlace("w2", () -> chat.adapter().submit(AssistantRows.build(messages, -1, context)));
+            context.opened = java.util.Collections.singletonMap("j2", open);
+            chat.keepInPlace("j2", () -> chat.adapter().submit(AssistantRows.build(messages, -1, context)));
             layout(chat, w, h);
-            assertEquals(open ? 27 : 3, chat.adapter().getItemCount());
-            assertEquals(top, chat.thread().getLayoutManager().findViewByPosition(1).getTop());
+            View card = chat.thread().getLayoutManager().findViewByPosition(1);
+            assertEquals(open, card.getHeight() > 300 * d);
+            assertEquals(top, card.getTop());
         }
     }
 
-    /** The marks on a fold are colours: what they tell of is said too. */
+    /** A title's colour tells of it: that is said too. */
     @Test
-    public void aFoldSaysThatItTouchedSomethingOfTheUsers() {
-        for (Risk risk : new Risk[] {Risk.OVERWRITE, Risk.READ}) {
+    public void aTitleSaysThatTheWorkTouchedSomethingOfTheUsers() {
+        for (Risk risk : new Risk[] {Risk.OVERWRITE, Risk.CHANGE}) {
             AssistantChatView chat = attached();
             float d = chat.getResources().getDisplayMetrics().density;
             AssistantJob job = AssistantJob.NONE;
             for (int i = 0; i < 5; i++) {
-                job = job.with("edit", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PROGRAM, i == 2 ? risk : Risk.READ, 4, false);
+                job = job.with("edit", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PROGRAM, i == 2 ? risk : Risk.CHANGE, 4, false);
             }
             chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "tidy"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
                 "So.\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson())), -1, new AssistantRows.Context()));
             layout(chat, Math.round(360 * d), Math.round(700 * d));
-            String steps = chat.getResources().getQuantityString(com.termux.R.plurals.assistant_job_steps, 5, 5);
+            String steps = chat.getResources().getQuantityString(com.termux.R.plurals.assistant_work_commands, 5, 5);
             ArrayList<View> found = new ArrayList<>();
             chat.thread().findViewsWithText(found, steps, View.FIND_VIEWS_WITH_TEXT);
             assertEquals(1, found.size());
             CharSequence said = found.get(0).getContentDescription();
-            assertEquals(risk == Risk.READ ? null : steps + ". " + chat.getContext().getString(com.termux.R.string.assistant_step_own), said == null ? null : said.toString());
+            assertEquals(risk == Risk.CHANGE ? null : steps + ". " + chat.getContext().getString(com.termux.R.string.assistant_step_own), said == null ? null : said.toString());
         }
     }
 

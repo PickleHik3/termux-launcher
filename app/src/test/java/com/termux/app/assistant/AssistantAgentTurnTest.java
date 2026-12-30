@@ -44,13 +44,12 @@ public class AssistantAgentTurnTest {
     }
 
     @Test
-    public void theChecklistIsAStepOfItsOwnKindAndIsNotCountedBesideWork() throws Exception {
+    public void theChecklistIsAStepOfItsOwnKind() throws Exception {
         File dir = new File(System.getProperty("java.io.tmpdir"));
         ToolContext context = new ToolContext(1, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
         AssistantAgentTurn turn = new AssistantAgentTurn(new AssistantApprovals(), 1, 2, () -> false, job -> { }, () -> 0, () -> { }, () -> context);
         turn.onCall("a", new PlanTool(), new JSONObject("{\"plan\":[{\"step\":\"Look\",\"status\":\"in_progress\"}]}"), Risk.READ);
         turn.onResult("a", ToolResult.ok("Plan updated."));
-        assertEquals(1, turn.job().counted());
         turn.onCall("b", new LsTool(), new JSONObject(), Risk.READ);
         turn.onResult("b", ToolResult.ok("done"));
         turn.onCall("c", new LsTool(), new JSONObject(), Risk.READ);
@@ -59,7 +58,7 @@ public class AssistantAgentTurnTest {
         assertEquals("1/1 Look\n●\tLook", kept.plan().command);
         assertEquals(AssistantJob.State.DONE, kept.plan().state);
         assertEquals("", kept.plan().output);
-        assertEquals(2, kept.counted());
+        assertEquals(3, kept.steps.size());
     }
 
     @Test
