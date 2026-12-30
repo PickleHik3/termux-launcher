@@ -3174,6 +3174,28 @@ public final class TerminalView extends View {
         return true;
     }
 
+    /**
+     * Whether the keyboard layout composes this key's text: Alt Gr made the character (@ on a German
+     * layout), it is a dead key, or a dead key waits for it. With Ctrl, left Alt or Meta held too it
+     * is a chord, and not text.
+     */
+    private boolean layoutComposes(KeyEvent event) {
+        final int meta = event.getMetaState();
+        if ((meta & (KeyEvent.META_CTRL_MASK | KeyEvent.META_ALT_LEFT_ON | KeyEvent.META_META_MASK)) != 0)
+            return false;
+        // An Alt that does not say which it is counts as the left one, as in the legacy path.
+        final boolean altGr = (meta & KeyEvent.META_ALT_RIGHT_ON) != 0;
+        if (!altGr && (meta & KeyEvent.META_ALT_ON) != 0)
+            return false;
+        final int typed = event.getUnicodeChar(meta);
+        if ((typed & KeyCharacterMap.COMBINING_ACCENT) != 0)
+            return true;
+        if (libraryCodePoint(typed) == 0)
+            return false;
+        return mCombiningAccent != 0
+            || altGr && typed != event.getUnicodeChar(meta & ~(KeyEvent.META_ALT_ON | KeyEvent.META_ALT_RIGHT_ON));
+    }
+
     /** {@code cp} as the library takes key text: nothing for 0, a C0 control or DEL. */
     private static int libraryCodePoint(int cp) {
         return cp < 0x20 || cp == 0x7f ? 0 : cp;
@@ -3542,8 +3564,9 @@ public final class TerminalView extends View {
         if (flags == 0)
             return false;
         int unshifted = event.getUnicodeChar(0);
-        if ((unshifted & KeyCharacterMap.COMBINING_ACCENT) != 0) {
-            // A dead key. Composition happens in the legacy path, which owns mCombiningAccent.
+        if ((unshifted & KeyCharacterMap.COMBINING_ACCENT) != 0 || layoutComposes(event)) {
+            // Composition happens in the legacy path, which owns mCombiningAccent and sends what it
+            // makes as text, press only: the protocol does not report the Alt Gr that made it.
             return false;
         }
         int modifiers = 0;
