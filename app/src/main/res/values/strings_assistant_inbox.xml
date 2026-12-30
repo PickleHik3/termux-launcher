@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What waits for the user: the first rows of the Chats list, and the Assistant’s notifications. -->
+    <!-- What waits for the user, over the Chats list -->
+    <string name="assistant_group_needs">Needs you</string>
+    <string name="assistant_group_finished">Finished</string>
+    <!-- %1$s: a command, as it would be typed -->
+    <string name="assistant_inbox_runs">Wants to run %1$s</string>
+    <!-- %1$s: a file or a setting -->
+    <string name="assistant_inbox_changes">Wants to change %1$s</string>
+    <string name="assistant_inbox_builds">Wants to set up the Workspace “%1$s”</string>
+    <string name="assistant_inbox_failed">Failed</string>
+    <!-- An answer the launcher did not finish -->
+    <string name="assistant_inbox_stopped">Stopped when the launcher restarted</string>
+    <!-- Where the terminal of a waiting agent stands, after its name -->
+    <string name="assistant_inbox_on_home">Home</string>
+    <string name="assistant_inbox_workspace">Workspace %1$d</string>
+    <string name="assistant_inbox_later">Later</string>
+    <string name="assistant_inbox_remove">Remove from the list</string>
+    <string name="assistant_inbox_removed">Removed from the list</string>
+    <string name="assistant_inbox_hour">In an hour</string>
+    <string name="assistant_inbox_tonight">This evening</string>
+    <string name="assistant_inbox_tomorrow">Tomorrow</string>
+    <string name="assistant_inbox_delete">Delete chat</string>
+    <!-- On a locked screen, in place of the question -->
+    <string name="assistant_notice_asks">Has a question for you</string>
+    <!-- The Assistant’s two kinds of notifications, in Android’s settings -->
+    <string name="assistant_notice_channel_asks">Questions</string>
+    <string name="assistant_notice_channel_work">At work</string>
+    <plurals name="assistant_notice_works">
+        <item quantity="one">%d chat at work</item>
+        <item quantity="other">%d chats at work</item>
+    </plurals>
+    <plurals name="assistant_notice_ended">
+        <item quantity="one">%d chat finished</item>
+        <item quantity="other">%d chats finished</item>
+    </plurals>
+    <!-- The Chats button of the Dock, as a screen reader says it -->
+    <plurals name="assistant_chats_button_asks">
+        <item quantity="one">Chats. %d is waiting for your answer</item>
+        <item quantity="other">Chats. %d are waiting for your answer</item>
+    </plurals>
+</resources>

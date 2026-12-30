@@ -153,6 +153,37 @@ public class AssistantChatStoreTest {
     }
 
     @Test
+    public void howAChatEndedIsKeptOnceAndGoesWithTheChat() {
+        long chat = store.createChat(1), other = store.createChat(2);
+        store.addEnd(new AssistantChatStore.End(chat, AssistantMessage.STATE_COMPLETE, 10, 0));
+        store.addEnd(new AssistantChatStore.End(chat, AssistantMessage.STATE_ERROR, 20, 90));
+        store.addEnd(new AssistantChatStore.End(other, AssistantMessage.STATE_COMPLETE, 30, 0));
+        store.addEnd(new AssistantChatStore.End(999, AssistantMessage.STATE_COMPLETE, 40, 0));
+        // An undo writes over nothing.
+        store.restoreEnd(new AssistantChatStore.End(chat, AssistantMessage.STATE_COMPLETE, 10, 0));
+        assertEquals("a chat that is gone gets none", 2, store.ends().size());
+        AssistantChatStore.End last = store.ends().get(1);
+        assertEquals(chat + " error 20 90", last.chatId + " " + last.state + " " + last.endedMs + " " + last.laterMs);
+        store.removeEnd(other);
+        store.deleteChat(chat);
+        assertTrue(store.ends().isEmpty());
+    }
+
+    @Test
+    public void anAnswerTheLauncherDidNotFinishWaitsForTheUserAfterwards() {
+        long chat = store.createChat(1);
+        store.appendMessage(chat, AssistantMessage.ROLE_ASSISTANT, "half an ans", AssistantMessage.STATE_STREAMING, 2);
+        store.close();
+        store = new AssistantChatStore(file);
+        assertEquals(1, store.ends().size());
+        assertEquals(AssistantMessage.STATE_STOPPED, store.ends().get(0).state);
+        store.removeEnd(chat);
+        store.close();
+        store = new AssistantChatStore(file);
+        assertTrue("told once", store.ends().isEmpty());
+    }
+
+    @Test
     public void streamingMessageBecomesStoppedWhenReopened() {
         long chat = store.createChat(1);
         long id = store.appendMessage(chat, AssistantMessage.ROLE_ASSISTANT, "half an ans", AssistantMessage.STATE_STREAMING, 2);

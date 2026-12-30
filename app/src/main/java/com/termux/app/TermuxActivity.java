@@ -2852,6 +2852,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Back in front: the Trmx pane in focus is seen, and what it wanted acknowledged (#488).
         scheduleTrmxMarks();
         if (mShellWatch != null) mShellWatch.start();
+        com.termux.app.assistant.AssistantInbox.shared().setInFront(true);
         if (mPractice != null || com.termux.app.setup.practice.PracticeCoach.isOn()) practice().setInFront(true);
         mHomePress.onResume();
         askForRefusedWallpaper();
@@ -2942,6 +2943,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Activity; they answer 409 activity_not_running while nothing is attached.
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().attach(terminalHost());
         com.termux.app.assistant.AssistantShells.shared().attach(mAssistantShells);
+        com.termux.app.assistant.AssistantInbox.shared().setPanes(mAssistantShells);
         // The last insets snapshot can be from mid-transition out of the previous app (IME still
         // up, nav bars reported hidden) and there is no later dispatch to correct it — a stale
         // lift here renders the dock and keyboard in the top third of the screen. Drop it and
@@ -6038,6 +6040,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void show(@NonNull com.termux.app.controlbar.DockAssistant now) {
                 if (mControlBar != null) mControlBar.setAssistant(now);
             }
+            @Override public void waiting(int waiting) {
+                if (mControlBar != null) mControlBar.setChatsWait(waiting);
+            }
             @Override public boolean isPageInFront() {
                 // The wall stays on the page under a Workspace.
                 return mPaneWallController != null
@@ -6060,10 +6065,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (intent == null || !com.termux.app.assistant.AssistantEntry.ACTION_OPEN_ASSISTANT
             .equals(intent.getAction())) return;
         intent.setAction(null);
+        long chat = intent.getLongExtra(com.termux.app.assistant.AssistantEntry.EXTRA_CHAT, 0L);
+        intent.removeExtra(com.termux.app.assistant.AssistantEntry.EXTRA_CHAT);
+        Runnable open = () -> {
+            openAssistant();
+            View page = mPaneWallController == null ? null : mPaneWallController.assistantView();
+            if (chat != 0L && page instanceof com.termux.app.assistant.AssistantPageView)
+                ((com.termux.app.assistant.AssistantPageView) page).showChat(chat);
+        };
         // A cold start delivers the intent before the wall is laid out.
         View root = findViewById(R.id.activity_termux_root_view);
-        if (root != null) root.post(this::openAssistant);
-        else openAssistant();
+        if (root != null) root.post(open);
+        else open.run();
     }
 
     /** The id of the Assistant page, or -1 while the wall has none. */
@@ -9375,6 +9388,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         azEngine().stopAzEdgePagingLoop();
         azEngine().cancelAzOverflowRefresh();
         if (mShellWatch != null) mShellWatch.stop();
+        com.termux.app.assistant.AssistantInbox.shared().setInFront(false);
         if (mStatsController != null) mStatsController.stop();
         if (mIsInvalidState)
             return;
@@ -9648,6 +9662,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPaneController != null) mPaneController.setGeometryScheduler(null);
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().detach(terminalHost());
         com.termux.app.assistant.AssistantShells.shared().detach(mAssistantShells);
+        com.termux.app.assistant.AssistantInbox.shared().dropPanes(mAssistantShells);
         if (mAssistantDock != null) mAssistantDock.stop();
         mTerminalFrameMetricsMonitor.stop();
         mManagedWallpaperSource.clear();
@@ -23607,6 +23622,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new com.termux.app.terminal.shellwatch.ShellWatch.Listener() {
                 @Override public void marksChanged() {
                     if (mTilingDesktop != null) mTilingDesktop.refreshMarks();
+                    com.termux.app.assistant.AssistantInbox.shared().panesChanged();
                 }
 
                 @Override public void shellsChanged() {
@@ -24766,6 +24782,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void panesChanged() { rebuildDrawerSessions(); }
         @Override public boolean goTo(@NonNull TerminalSession shell) { return terminalHost().goToShell(shell); }
         @Override public com.termux.app.wall.AiPagePlace page() { return aiPagePlace(); }
+        @Override public com.termux.app.terminal.shellwatch.ShellWatch.Waiting waiting(int pid) {
+            return mShellWatch == null ? null : mShellWatch.waiting(pid);
+        }
     });
 
     // ---- The tiling desktop (#418) ------------------------------------------

@@ -28,6 +28,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -63,6 +64,9 @@ final class AssistantChatsView extends FrameLayout {
         void onHistory();
 
         void onQuery(@NonNull String query);
+
+        /** What the rows that wait for the user do. */
+        @NonNull AssistantInboxRow.Actions inbox();
     }
 
     /** What the list shows; built off the main thread. */
@@ -193,6 +197,7 @@ final class AssistantChatsView extends FrameLayout {
         list.setItemAnimator(null);
         list.setClipToPadding(false);
         list.setPadding(0, 0, 0, AssistantUi.dp(context, 8));
+        new ItemTouchHelper(new Aside()).attachToRecyclerView(list);
         body.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         empty = new LinearLayout(context);
@@ -416,7 +421,7 @@ final class AssistantChatsView extends FrameLayout {
 
         @Override public int getItemViewType(int position) {
             AssistantChatGroups.Item item = items.get(position);
-            return item.header != null ? 0 : item.chat != null ? 1 : 2;
+            return item.header != null ? 0 : item.chat != null ? 1 : item.waits != null ? 3 : 2;
         }
 
         @NonNull @Override
@@ -431,7 +436,7 @@ final class AssistantChatsView extends FrameLayout {
                 header.setLayoutParams(lp);
                 return new RecyclerView.ViewHolder(header) { };
             }
-            return viewType == 1 ? new RowHolder(context) : new HistoryHolder(context);
+            return viewType == 1 ? new RowHolder(context) : viewType == 3 ? new InboxHolder(context) : new HistoryHolder(context);
         }
 
         @Override
@@ -443,9 +448,59 @@ final class AssistantChatsView extends FrameLayout {
                 header.setText(item.header.label);
             } else if (item.chat != null && holder instanceof RowHolder) {
                 ((RowHolder) holder).bind(item.chat);
+            } else if (item.waits != null && holder instanceof InboxHolder) {
+                ((InboxHolder) holder).bind(item.waits);
             } else if (holder instanceof HistoryHolder) {
                 ((HistoryHolder) holder).bind(item.older);
             }
+        }
+    }
+
+    /** One that waits for the user. */
+    private final class InboxHolder extends RecyclerView.ViewHolder {
+        InboxHolder(@NonNull Context context) {
+            super(new AssistantInboxRow(context, java.util.Objects.requireNonNull(listener).inbox()));
+            itemView.setLayoutParams(rowParams(context));
+        }
+
+        void bind(@NonNull AssistantInboxRow.Shown shown) {
+            ((AssistantInboxRow) itemView).bind(shown, AssistantChatGroups.timeLabel(shown.row.sinceMs, System.currentTimeMillis(),
+                TimeZone.getDefault(), Locale.getDefault(), android.text.format.DateFormat.is24HourFormat(getContext())), palette);
+            // It leads away from what is being selected.
+            itemView.setEnabled(!isSelecting());
+            itemView.setAlpha(isSelecting() ? 0.38f : 1f);
+            itemView.setTranslationX(0f);
+        }
+    }
+
+    /** A row that waits goes off the list to either side. */
+    private final class Aside extends ItemTouchHelper.SimpleCallback {
+        Aside() {
+            super(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT);
+        }
+
+        @Override public int getSwipeDirs(@NonNull RecyclerView in, @NonNull RecyclerView.ViewHolder holder) {
+            return holder instanceof InboxHolder && !isSelecting() ? super.getSwipeDirs(in, holder) : 0;
+        }
+
+        @Override public boolean onMove(@NonNull RecyclerView in, @NonNull RecyclerView.ViewHolder moved, @NonNull RecyclerView.ViewHolder over) {
+            return false;
+        }
+
+        @Override public void onSwiped(@NonNull RecyclerView.ViewHolder holder, int direction) {
+            AssistantInbox.Row row = ((AssistantInboxRow) holder.itemView).row();
+            if (row != null && listener != null) listener.inbox().remove(row);
+        }
+
+        @Override public void onChildDraw(@NonNull android.graphics.Canvas canvas, @NonNull RecyclerView in, @NonNull RecyclerView.ViewHolder holder,
+                                          float dx, float dy, int state, boolean held) {
+            super.onChildDraw(canvas, in, holder, dx, dy, state, held);
+            holder.itemView.setAlpha(1f - Math.min(1f, Math.abs(dx) / Math.max(1, holder.itemView.getWidth())));
+        }
+
+        @Override public void clearView(@NonNull RecyclerView in, @NonNull RecyclerView.ViewHolder holder) {
+            super.clearView(in, holder);
+            holder.itemView.setAlpha(isSelecting() ? 0.38f : 1f);
         }
     }
 

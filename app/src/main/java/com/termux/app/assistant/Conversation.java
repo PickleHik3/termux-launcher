@@ -56,6 +56,11 @@ final class Conversation {
         @Nullable AssistantMessage message(long messageId);
 
         void deleteChat(long chatId);
+
+        /** How chats ended that their user has not looked at since, the newest first. */
+        @NonNull default List<AssistantChatStore.End> ends() {
+            return Collections.emptyList();
+        }
     }
 
     /** What answers the questions. {@link AssistantEngine} is the production adapter. */
@@ -260,8 +265,6 @@ final class Conversation {
         /** What this chat's waiting questions wait for, and the title of the chat it names; null when none waits. */
         @Nullable Waits waits;
         @NonNull String waitsTitle = "";
-        /** Another chat waits for the user's word. */
-        boolean asksElsewhere;
         /** The answer has just ended and the store is being read for how: what is on screen stands till then. */
         boolean ending;
 
@@ -325,9 +328,15 @@ final class Conversation {
         @NonNull final String query;
         /** The older chats, not the newest. */
         final boolean history;
+        /** For what waits for the user: how chats ended, and every chat by its id. Empty in a search and on History. */
+        @NonNull final List<AssistantChatStore.End> ends;
+        @NonNull final Map<Long, AssistantChat> chats;
 
         ChatList(@NonNull List<AssistantChatGroups.Item> items, @NonNull Map<Long, Preview> previews,
-                 boolean anyChats, @NonNull String query, boolean history) {
+                 boolean anyChats, @NonNull String query, boolean history,
+                 @NonNull List<AssistantChatStore.End> ends, @NonNull Map<Long, AssistantChat> chats) {
+            this.ends = ends;
+            this.chats = chats;
             this.history = history;
             this.items = items;
             this.previews = previews;
@@ -469,9 +478,6 @@ final class Conversation {
         if (waiting != null) {
             now.waits = here && waiting.id != writing ? new Waits(Waits.What.THIS_ANSWER, -1L) : runner.waits(waiting.id);
             if (now.waits.chatId == waitsChatId) now.waitsTitle = waitsTitle;
-        }
-        for (Map.Entry<Long, Work> each : work().entrySet()) {
-            now.asksElsewhere |= each.getKey() != chatId && each.getValue() == Work.ASKS;
         }
         return now;
     }
@@ -947,7 +953,10 @@ final class Conversation {
         io.execute(() -> {
             List<AssistantChat> chats = without(gone, store.listChats(query.isEmpty() ? null : query));
             List<AssistantChat> newest = newest(AssistantChatGroups.NEWEST, gone);
-            boolean any = !newest.isEmpty();
+            boolean any = !newest.isEmpty(), whole = !history && query.isEmpty();
+            Map<Long, AssistantChat> byId = new HashMap<>();
+            if (whole) for (AssistantChat chat : chats) byId.put(chat.id, chat);
+            List<AssistantChatStore.End> ends = whole ? store.ends() : Collections.emptyList();
             int older = 0;
             if (history) {
                 Set<Long> listed = new HashSet<>();
@@ -968,7 +977,9 @@ final class Conversation {
                 for (AssistantChat chat : chats) items.add(new AssistantChatGroups.Item(null, chat));
             }
             if (older > 0) items.add(new AssistantChatGroups.Item(older));
-            ChatList list = new ChatList(items, previews, any, query, history);
+            // A line on what an older one said, whose row stands with the newest now.
+            for (AssistantChatStore.End end : ends) if (byId.containsKey(end.chatId)) previews.computeIfAbsent(end.chatId, id -> previewOf(id, query));
+            ChatList list = new ChatList(items, previews, any, query, history, ends, byId);
             main.execute(() -> {
                 Observer o = observer;
                 if (o != null) o.onChatList(list);

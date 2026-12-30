@@ -11,6 +11,9 @@ pane.
   accent while the agent works, the warm attention colour when it is waiting for you, and the muted
   label colour when it is idle. Screen readers get one extra sentence after the window name.
 
+- **The Assistant's Chats list**: an agent that needs you, or that finished while you looked elsewhere, has a row at the
+  top. Tap it to go to its pane. See [See what waits for you](On_Device_AI.md#see-what-waits-for-you).
+
 The three states:
 
 | State | Word | Means |

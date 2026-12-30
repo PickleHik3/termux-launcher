@@ -24,7 +24,6 @@ public final class PageDockLink implements PageDock {
     /** No button of the Dock is under it. */
     private boolean alone;
     @NonNull private DockModel model = DockModel.UNKNOWN;
-    private boolean chatsWait;
     /** The bar's, 0 before it had any. */
     private int ink;
     private int accent;
@@ -43,7 +42,6 @@ public final class PageDockLink implements PageDock {
             if (seat != null) seat.wear(ink, accent);
         });
         bar.setDockModel(model);
-        bar.setChatsWait(chatsWait);
         sync();
     }
 
@@ -127,12 +125,6 @@ public final class PageDockLink implements PageDock {
     public void setModel(@NonNull String name, @NonNull Model state, int percent) {
         model = new DockModel(name, state, percent);
         if (bar != null) bar.setDockModel(model);
-    }
-
-    @Override
-    public void setChatsWait(boolean wait) {
-        chatsWait = wait;
-        if (bar != null) bar.setChatsWait(wait);
     }
 
     @Override

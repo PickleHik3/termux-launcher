@@ -359,6 +359,35 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setStorage(new AssistantStorage(sInstance.store, new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH),
                 images, sInstance::works), keepDays -> AssistantCleanUp.plan(app, keepDays));
             sInstance.setExtensions(AssistantExtensions.forApp(app, sInstance.store, sInstance.extensionsApp()));
+            AssistantChatStore store = sInstance.store;
+            AssistantInbox.shared().setEnds(new AssistantInbox.Ends() {
+                @Override public void add(@NonNull AssistantChatStore.End end, @NonNull Runnable written) {
+                    control.execute(() -> {
+                        onDisk(() -> store.addEnd(end));
+                        main.post(written);
+                    });
+                }
+
+                @Override public void restore(@NonNull AssistantChatStore.End end, @NonNull Runnable written) {
+                    control.execute(() -> {
+                        onDisk(() -> store.restoreEnd(end));
+                        main.post(written);
+                    });
+                }
+
+                @Override public void remove(long chatId, @NonNull Runnable written) {
+                    control.execute(() -> {
+                        onDisk(() -> store.removeEnd(chatId));
+                        main.post(written);
+                    });
+                }
+            });
+            sInstance.addListener(AssistantInbox.shared());
+            main.post(() -> AssistantInbox.shared().addListener(new AssistantNotices(AssistantInbox.shared(), new AssistantNotices.Phone(app), control,
+                chat -> {
+                    AssistantChat its = store.chat(chat);
+                    return its == null ? null : its.title;
+                })));
             for (Listener watcher : WATCHERS) sInstance.addListener(watcher);
         }
         return sInstance;
@@ -662,12 +691,12 @@ public final class AssistantEngine implements Conversation.Runner {
         if (shell != null) shell.endChat(chatId);
     }
 
-    /** This process is the home screen's: a phone with no room left keeps its chat, and the list still shows it. */
+    /** This process is the home screen's: a phone with no room left keeps what it had, and the list still shows it. */
     private static void onDisk(Runnable work) {
         try {
             work.run();
         } catch (RuntimeException e) {
-            Log.w(LOG_TAG, "Could not delete: " + e.getMessage());
+            Log.w(LOG_TAG, "Could not be stored: " + e.getMessage());
         }
     }
 

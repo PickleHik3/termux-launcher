@@ -11,6 +11,7 @@ import com.termux.app.terminal.HostedOwner;
 import com.termux.app.terminal.PaneRequest;
 import com.termux.app.terminal.ShellForeground;
 import com.termux.app.terminal.TerminalPaneController;
+import com.termux.app.terminal.shellwatch.ShellWatch;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
@@ -21,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** The Assistant's shells on this window: started and ended in the service, drawn in the AI page, taken to a Workspace. */
-public final class AssistantShellRoom implements AssistantShells.Host {
+public final class AssistantShellRoom implements AssistantShells.Host, AssistantInbox.Panes {
 
     /** What only the activity can do with a shell. */
     public interface Host {
@@ -36,6 +37,8 @@ public final class AssistantShellRoom implements AssistantShells.Host {
         void panesChanged();
         boolean goTo(@NonNull TerminalSession shell);
         @NonNull AiPagePlace page();
+        /** What the agent in the shell {@code pid} waits with; null for none, for one at work and one looked at since. */
+        @Nullable ShellWatch.Waiting waiting(int pid);
     }
 
     /** The size a shell starts at with no terminal to borrow one from; the first view to show it sets its own. */
@@ -134,6 +137,23 @@ public final class AssistantShellRoom implements AssistantShells.Host {
                 workspace == 0 ? 0 : desktop.shownNumber(workspace), workspace == 0 ? null : desktop.workspaceName(workspace)));
         }
         return open;
+    }
+
+    /** The agents in the user's terminals that ask or are done. */
+    @Override @NonNull
+    public List<AssistantInbox.Pane> waiting() {
+        List<AssistantInbox.Pane> waiting = new ArrayList<>();
+        for (OpenTerminal open : openTerminals()) {
+            ShellWatch.Waiting news = host.waiting(open.shell.getPid());
+            if (news != null) waiting.add(new AssistantInbox.Pane(open.shell.getPid(), news.agent, open.name, open.workspace, open.workspaceName, news.asks));
+        }
+        return waiting;
+    }
+
+    @Override
+    public boolean goTo(int pid) {
+        for (OpenTerminal open : openTerminals()) if (open.shell.getPid() == pid) return host.goTo(open.shell);
+        return false;
     }
 
     @Override
