@@ -5,6 +5,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.terminal.WcWidth;
 
 import java.util.Locale;
@@ -82,11 +83,12 @@ final class TerminalStep {
         return out.toString();
     }
 
-    /** How it ended: {@code exit}, or null when it was cut short. */
+    /** How it ended: {@code exit}, or null when it was cut short; one that goes on out of sight has not. */
     @NonNull
     static String foot(@Nullable Integer exit, long ms) {
         String time = time(ms);
         if (exit == null) return "\033[33m■ " + time + PLAIN;
+        if (exit == BashTool.Shown.GOES_ON) return "\033[33m… " + time + PLAIN;
         return exit == 0 ? "\033[32m✓ " + time + PLAIN : "\033[31m✕ exit " + exit + " · " + time + PLAIN;
     }
 

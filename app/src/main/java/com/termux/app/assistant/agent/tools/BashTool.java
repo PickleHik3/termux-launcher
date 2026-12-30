@@ -2,12 +2,14 @@ package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolOutput;
 import com.termux.app.assistant.agent.ToolResult;
+import com.termux.shared.shell.ShellUtils;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -60,10 +62,13 @@ public final class BashTool implements AgentTool {
 
     /** One command there. */
     public interface Shown {
+        /** In an exit code's place: the command is no longer shown there, and still runs. */
+        int GOES_ON = Integer.MIN_VALUE;
+
         /** What it prints, as it comes, colours included. Never waits. */
         void print(@NonNull String piece);
 
-        /** It has ended with {@code exit}; null when the user or its time cut it short. */
+        /** It has ended with {@code exit}; null when the user or its time cut it short, {@link #GOES_ON} when it has not. */
         void end(@Nullable Integer exit);
     }
 
@@ -87,11 +92,21 @@ public final class BashTool implements AgentTool {
     /** What is said of the cut stays within the most a result may be, or the loop would cut it again. */
     private static final int TAIL_CHARS = ToolOutput.MOST_CHARS - HEAD_CHARS - 1000;
 
+    /** A command that prints nothing for this long goes on without its call: the model is told, and decides. */
+    private static final long QUIET_MS = TimeUnit.MINUTES.toMillis(10);
+
     @NonNull private final Starter starter;
     @NonNull private final Screen screen;
+    private final long quietMs;
 
     /** {@code screen}: null for nobody watching. */
     public BashTool(@NonNull Starter starter, @Nullable Screen screen) {
+        this(starter, screen, QUIET_MS);
+    }
+
+    @VisibleForTesting
+    BashTool(@NonNull Starter starter, @Nullable Screen screen, long quietMs) {
+        this.quietMs = quietMs;
         this.starter = starter;
         this.screen = screen != null ? screen : (chatId, command) -> NOWHERE;
     }
@@ -229,6 +244,7 @@ public final class BashTool implements AgentTool {
         while (!waitFor(process, shown)) {
             if (context.cancelled.getAsBoolean()) ended = "[stopped by the user]";
             else if (timeout > 0 && System.nanoTime() - started >= TimeUnit.SECONDS.toNanos(timeout)) ended = "[stopped: still running after " + timeout + " s]";
+            else if (timeout <= 0 && kept.quietFor() >= quietMs) return leave(process, reader, kept, shown, context);
             if (ended != null) {
                 starter.end(process);
                 break;
@@ -247,6 +263,38 @@ public final class BashTool implements AgentTool {
         if (code == 0) return ToolResult.ok(printed.isEmpty() ? "(no output)" : printed).exited(0).ran(ToolResult.Ran.YES, printed);
         return ToolResult.error(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + "[exit code " + code + "]")
             .exited(code).ran(ToolResult.Ran.YES, printed);
+    }
+
+    /**
+     * A command nothing was heard of for long goes on by itself, and what it prints is saved. Stop still ends it while
+     * the same answer goes on, and so does deleting its chat.
+     */
+    private ToolResult leave(Process process, Thread reader, Kept kept, Shown shown, ToolContext context) {
+        String saved = kept.goOn();
+        shown.end(Shown.GOES_ON);
+        String printed = kept.text();
+        Thread watch = new Thread(() -> {
+            try {
+                while (!process.waitFor(5, TimeUnit.SECONDS)) {
+                    if (!context.cancelled.getAsBoolean() && !kept.whole.isCleared()) continue;
+                    starter.end(process);
+                    break;
+                }
+                // Its last words.
+                reader.join(2000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                kept.close();
+            }
+        }, "assistant-bash-left");
+        watch.setDaemon(true);
+        watch.start();
+        int pid = ShellUtils.getPid(process);
+        String said = "[still running, and it has printed nothing for " + Math.max(1, TimeUnit.MILLISECONDS.toMinutes(quietMs))
+            + " min, so it goes on in the background" + (pid > 1 ? " as process " + pid + "; kill -- -" + pid + " ends it" : "")
+            + (saved == null ? "" : "; what it prints is saved in " + saved) + "]";
+        return ToolResult.ok(printed + (printed.isEmpty() || printed.endsWith("\n") ? "" : "\n") + said).ran(ToolResult.Ran.YES, printed);
     }
 
     private static boolean waitFor(Process process, Shown shown) throws InterruptedException {
@@ -281,7 +329,10 @@ public final class BashTool implements AgentTool {
         private final StringBuilder tail = new StringBuilder();
         private final SavedOutput whole;
         private long dropped;
+        /** All of it is being saved, cut or not. */
+        private boolean saving;
         private boolean over;
+        private long lastNanos = System.nanoTime();
 
         Kept(SavedOutput whole) {
             this.whole = whole;
@@ -298,8 +349,26 @@ public final class BashTool implements AgentTool {
             if (!over) progress.accept(words);
         }
 
+        /** How long nothing was printed, ms. */
+        synchronized long quietFor() {
+            return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - lastNanos);
+        }
+
+        /** The call ends and the program does not: from here on its output goes to the file alone. Gives the file. */
+        @Nullable
+        synchronized String goOn() {
+            over = true;
+            if (!saving) {
+                saving = true;
+                whole.begin(head.toString() + tail);
+            }
+            whole.leave();
+            return whole.path();
+        }
+
         synchronized void add(String piece) {
-            if (dropped > 0) whole.add(piece);
+            lastNanos = System.nanoTime();
+            if (saving) whole.add(piece);
             int room = HEAD_CHARS - head.length();
             if (room > 0) {
                 int take = Math.min(room, piece.length());
@@ -310,7 +379,10 @@ public final class BashTool implements AgentTool {
             tail.append(piece);
             int over = tail.length() - TAIL_CHARS;
             if (over > 0) {
-                if (dropped == 0) whole.begin(head.toString() + tail);
+                if (!saving) {
+                    saving = true;
+                    whole.begin(head.toString() + tail);
+                }
                 tail.delete(0, over);
                 dropped += over;
             }
