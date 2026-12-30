@@ -261,7 +261,15 @@ jobs:
           EDITION: ${{ matrix.edition }}
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-        run: scripts/sign-apk.sh --edition "$EDITION" app/build/outputs/apk/release/termux-app_v*.apk
+        run: |
+          # This is the checkout of the release's own commit, which may be older than the script.
+          if [ ! -e scripts/sign-apk.sh ]; then
+            case "$EDITION" in
+              termux|trmx) [ -z "$RELEASE_KEYSTORE_BASE64" ] || { echo "::error::this commit is from before the release key; its APKs would be refused over a newer release"; exit 1; } ;;
+            esac
+            echo "this commit is from before scripts/sign-apk.sh: its APKs keep the test key"; exit 0
+          fi
+          scripts/sign-apk.sh --edition "$EDITION" app/build/outputs/apk/release/termux-app_v*.apk
 
       - name: Attach the APKs to the release
         env:

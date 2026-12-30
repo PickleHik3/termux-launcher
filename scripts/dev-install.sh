@@ -9,8 +9,8 @@
 # BUILD_TYPE=release is for a drop
 # candidate on pong, a day before a pre-release cut: release builds have no ABI splits and come out
 # unsigned without the CI's TERMUX_RELEASE_* variables, so this takes the universal APK,
-# keeps only arm64-v8a's native libs, drops the bootstraps and signs it with the same test
-# key every build uses. Staging and release are built here, versioned
+# keeps only arm64-v8a's native libs, drops the bootstraps and signs it as every
+# build is: with the test key, and the release key over it where that is on this machine (ADR 0088). Staging and release are built here, versioned
 # <versionName>+dev.<sha> (".dirty" with uncommitted changes) so About tells them apart;
 # TERMUX_APP_VERSION_NAME overrides the version, NO_BUILD=1 installs the last build as is.
 #

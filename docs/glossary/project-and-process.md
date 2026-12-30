@@ -107,7 +107,8 @@ _Avoid_: managers, helpers
 
 **Staging build**:
 `assembleStaging`: the release build's R8 shrinking and keep rules, but debuggable (so `run-as`
-works) and signed with the published test key. Nightlies and phones get this build. A debug build
+works) and signed with the published test key, with the release key over it where a script or nightly has that key.
+Nightlies and phones get this build. A debug build
 skips R8, so it cannot show a hole in the keep rules.
 _Avoid_: release build (that is the published, non-debuggable type), debug build
 

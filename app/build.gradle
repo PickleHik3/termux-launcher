@@ -134,8 +134,8 @@ android {
 
         // What goes on a test phone and into nightlies: the release build's R8 shrinking and keep
         // rules, so a hole in them shows up before a tag (1.0.0 shipped one that no debug build
-        // could show), but debuggable for `run-as`, and signed with the published test key so it
-        // installs over a release and pairs with the companion apps.
+        // could show), but debuggable for `run-as`, and signed with the published test key, which
+        // pairs it with the companion apps. The install scripts put the release key over it (ADR 0088).
         staging {
             initWith release
             debuggable true

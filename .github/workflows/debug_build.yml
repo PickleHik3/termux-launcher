@@ -183,6 +183,8 @@ jobs:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
         run: |
+          # A fork has no such key; its nightlies are for its own testers.
+          [ -n "$RELEASE_KEYSTORE_BASE64" ] || { echo "no release key in this repository: the APKs keep the test key"; exit 0; }
           scripts/sign-apk.sh --edition "$EDITION" "$APK_DIR_PATH/$APK_BASENAME_PREFIX"_*.apk
           cd "$APK_DIR_PATH"
           sha256sum "$APK_BASENAME_PREFIX"_{universal,arm64-v8a,armeabi-v7a,x86_64}.apk > "${APK_BASENAME_PREFIX}_sha256sums"

@@ -67,5 +67,5 @@ later pre-release and the stable.
   that has it.
 - Upstream's GitHub add-ons, which carry the test key, can't be added there any more either.
 - A release from before the switch can't be put back there over one from after it.
-- A build for a test phone goes over a release only when the release key is on the machine that builds it
+- A build for a test phone goes over a release only when the release key and its password are on the machine that builds it
   (`scripts/dev-install.sh`, `scripts/pong-install.sh`).

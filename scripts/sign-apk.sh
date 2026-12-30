@@ -71,14 +71,15 @@ release_cert="${chain[-1]}"
 
 check() {
   local apk="$1" signers trust
-  # One line per range of Android versions: "FROM|TO|certificate". apksigner writes 34 as "after 33".
-  signers="$("$APKSIGNER" verify --print-certs "$apk" | sed -n 's/^Signer (minSdkVersion=\(.*\), maxSdkVersion=\([0-9]*\)) certificate SHA-256 digest: /\1|\2|/p')"
+  # One line per range of Android versions: "FROM|TO|certificate". Build-tools 35 write 34 as "after 33",
+  # and 37 put "V3.1 Signer: (" where older ones have "Signer (".
+  signers="$("$APKSIGNER" verify --print-certs "$apk" | sed -nE 's/^(V[0-9.]+ )?Signer:? \(minSdkVersion=(.*), maxSdkVersion=([0-9]*)\) certificate SHA-256 digest: /\2|\3|/p')"
   grep -qxE "($((FIRST_SDK - 1)) \(dev release=true\)|$FIRST_SDK)\|2147483647\|$release_cert" <<<"$signers" ||
     die "$apk is not signed with the release key from Android 14 on"
   [ "$(wc -l <<<"$signers")" = 2 ] && grep -qxE "[0-9]+\|$((FIRST_SDK - 1))\|$TEST_CERT" <<<"$signers" ||
     die "$apk does not carry the test key for Android 9 to 13"
-  signers="$("$APKSIGNER" verify --print-certs --min-sdk-version 26 --max-sdk-version 27 "$apk")"
-  grep -qxF "Signer #1 certificate SHA-256 digest: $TEST_CERT" <<<"$signers" ||
+  signers="$("$APKSIGNER" verify --print-certs --min-sdk-version 26 --max-sdk-version 27 "$apk" | sed -n 's/^.*Signer.* certificate SHA-256 digest: //p')"
+  [ "$signers" = "$TEST_CERT" ] ||
     die "$apk does not carry the test key for Android 8"
   [ "$(certs "$apk" 2>/dev/null)" = "$(printf '%s\n' "${chain[@]}")" ] ||
     die "$apk carries no lineage: installs of earlier releases would refuse it"

@@ -39,10 +39,14 @@ keytool -genkeypair -keystore "$DIR/release.jks" -storetype PKCS12 -alias releas
 # The test key hands over installed apps and nothing else: anyone has it, so it may not join the
 # launcher's user id (its files) or take an app back. Permission stays on, or Android 16 refuses an
 # app that defines a permission of its own. Every app in one shared user needs the same settings.
-"$APKSIGNER" rotate --out "$LINEAGE" \
+if ! "$APKSIGNER" rotate --out "$LINEAGE" \
   --old-signer --ks "$ROOT/app/testkey_untrusted.jks" --ks-key-alias alias --ks-pass pass:xrj45yWGLbsO7W0v \
   --set-installed-data true --set-shared-uid false --set-permission true --set-rollback false --set-auth false \
   --new-signer --ks "$DIR/release.jks" --ks-key-alias release --ks-pass env:RELEASE_KEYSTORE_PASSWORD
+then
+  # Nothing was signed with this key yet, so it can go, and the next run starts clean.
+  rm -f "$DIR/release.jks" "$LINEAGE"; die "apksigner made no lineage; the new key is deleted again, run this once more"
+fi
 chmod 644 "$LINEAGE"
 
 cert="$("$APKSIGNER" lineage --in "$LINEAGE" --print-certs | sed -n 's/^Signer #2 in lineage certificate SHA-256 digest: //p')"
@@ -73,5 +77,8 @@ The lineage:     $LINEAGE (public)
        base64 -w0 "$DIR/release.jks" | gh secret set RELEASE_KEYSTORE_BASE64 -R PickleHik3/\$r
        gh secret set RELEASE_KEYSTORE_PASSWORD -R PickleHik3/\$r
      done
-3. Commit app/release-lineage.bin and SECURITY.md.
+3. For builds from this computer to go over a release on a phone, leave release.jks where it is and put the
+   password in a file "password" beside it (chmod 600). Otherwise move release.jks away from here:
+   dev-install.sh and pong-install.sh stop when they find the key without its password.
+4. Commit app/release-lineage.bin and SECURITY.md.
 TEXT
