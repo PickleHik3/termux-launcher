@@ -150,4 +150,15 @@ public class RootLaneCommandsTest {
         assertFalse(RootLaneCommands.groupProbeOk(""));
         assertFalse(RootLaneCommands.groupProbeOk(null));
     }
+
+    /** The launcher's own program for the phone's screen: the shell's rights, never root's. */
+    @Test
+    public void aProgramOfTheLaunchersRunsAsTheShellAndItsPathIsQuoted() {
+        String[] argv = RootLaneCommands.programArgv("/data/app/it's/base.apk", "com.termux.privileged.phone.ScreenMain");
+        assertEquals(3, argv.length);
+        assertEquals("/system/bin/sh", argv[0]);
+        String unquoted = argv[2].replace("'\\''", "\u0001").replace("'", "").replace('\u0001', '\'');
+        assertTrue(argv[2], unquoted.startsWith("exec su 2000 -c CLASSPATH="));
+        assertTrue(argv[2], unquoted.contains(" exec app_process /system/bin com.termux.privileged.phone.ScreenMain"));
+    }
 }

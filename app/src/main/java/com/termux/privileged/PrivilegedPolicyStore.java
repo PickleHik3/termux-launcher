@@ -20,6 +20,7 @@ public final class PrivilegedPolicyStore {
     public static final String KEY_ALLOW_SHELL_FALLBACK = "priv_allow_shell_fallback";
     /** The privileged lane: catalog tools marked {@code priv=shizuku} may run as shell (see {@code com.termux.privileged.lane}). */
     public static final String KEY_LANE_ENABLED = "priv_lane_enabled";
+    private static final String KEY_LANE_NEEDED = "priv_lane_needed";
 
     private PrivilegedPolicyStore() {
     }
@@ -27,6 +28,16 @@ public final class PrivilegedPolicyStore {
     /** True when the master switch and the lane's own switch are both on; the lane refuses every request otherwise. */
     public static boolean isLaneEnabled(Context context) {
         return isMasterEnabled(context) && isLaneSwitchOn(context);
+    }
+
+    /** Whether the lane's process may run: for the catalogue's tools, or for what else said it needs it. */
+    public static boolean isLaneWanted(Context context) {
+        return isMasterEnabled(context) && (isLaneSwitchOn(context) || getPrefs(context).getBoolean(KEY_LANE_NEEDED, false));
+    }
+
+    /** The Assistant's Phone control, which has a switch of its own, needs the process or no longer does. */
+    public static void setLaneNeeded(Context context, boolean needed) {
+        getPrefs(context).edit().putBoolean(KEY_LANE_NEEDED, needed).apply();
     }
 
     /** The lane's own switch alone, for the settings row, which shows it even while the master switch is off. */

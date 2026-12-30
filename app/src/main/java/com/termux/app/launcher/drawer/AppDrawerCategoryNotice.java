@@ -8,11 +8,11 @@ enum AppDrawerCategoryNotice {
     NONE,
     /** A model is finding moves. */
     SORTING,
-    /** Moves wait to be reviewed. */
+    /** A model's moves wait to be reviewed, with any newer defaults on offer. */
     REVIEW,
     /** The model was asked and nothing came back: it can be asked again. */
     UNFINISHED,
-    /** The phone lacks a newer default and has apps for it. */
+    /** The phone lacks newer defaults and has apps for them. */
     CATEGORY_OFFER;
 
     /**
@@ -20,13 +20,13 @@ enum AppDrawerCategoryNotice {
      * @param sorting any sort is running, that one or another
      * @param review moves wait
      * @param asked a question has no answer yet
-     * @param offeredApps how many apps the categories on offer would take; 0 when none is
+     * @param offer any app has a better place
      */
     static AppDrawerCategoryNotice of(boolean proposing, boolean sorting, boolean review, boolean asked,
-                                      int offeredApps) {
+                                      boolean offer) {
         if (proposing) return SORTING;
         if (review) return REVIEW;
         if (asked && !sorting) return UNFINISHED;
-        return offeredApps > 0 ? CATEGORY_OFFER : NONE;
+        return offer ? CATEGORY_OFFER : NONE;
     }
 }

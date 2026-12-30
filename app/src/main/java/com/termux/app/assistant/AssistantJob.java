@@ -32,6 +32,8 @@ public final class AssistantJob {
         FILE,
         /** A change to a launcher setting. */
         SETTING,
+        /** Something done in another app of the phone's: a line on what, and under it what the user is asked with. */
+        PHONE,
         /** Something read or searched: it changes nothing and shows no output. */
         LOOK,
         /** The checklist of the work, as it stood then: a line on where it is, and one for each step. */
@@ -61,7 +63,7 @@ public final class AssistantJob {
         /** The model wants the user to watch it: the terminal opens for it. Not kept. */
         final boolean shown;
         /** When it began to run, by the clock; not kept. How long it ran, ms; -1 while it does and where nobody said. */
-        private final long startedMs;
+        final long startedMs;
         public final long tookMs;
 
         private Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
@@ -239,6 +241,16 @@ public final class AssistantJob {
         boolean timed = started >= 0L && step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
         next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.at,
             step.shown, started, timed ? Math.max(0L, now - started) : -1L));
+        return new AssistantJob(next);
+    }
+
+    /** Step {@code index} turned out to work in the terminal {@code pane}, called {@code workspace}: a program opened it. */
+    @NonNull
+    AssistantJob worksIn(int index, @NonNull String workspace, int pane) {
+        List<Step> next = new ArrayList<>(steps);
+        Step step = next.get(index);
+        next.set(index, new Step(step.command, step.state, step.exitCode, step.output, workspace, pane, step.usersOwn, step.once,
+            step.kind, step.at, step.shown, step.startedMs, step.tookMs));
         return new AssistantJob(next);
     }
 

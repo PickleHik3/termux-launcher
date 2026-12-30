@@ -115,6 +115,13 @@ public class LauncherCtlApiServer {
             thread.setDaemon(true);
             return thread;
         });
+    /** The same for {@code /v1/terminals}: a command run there is answered when it has ended. */
+    private final ThreadPoolExecutor terminalExecutor = new ThreadPoolExecutor(
+        0, TerminalRoutes.MAX_CONCURRENT, 30L, TimeUnit.SECONDS, new SynchronousQueue<>(), runnable -> {
+            Thread thread = new Thread(runnable, "launcherctl-terminal");
+            thread.setDaemon(true);
+            return thread;
+        });
     private final SecureRandom random = new SecureRandom();
     private final Map<String, SimpleRateLimiter> rateLimiters = new HashMap<>();
 
@@ -307,6 +314,7 @@ public class LauncherCtlApiServer {
         clientExecutor.shutdownNow();
         controlExecutor.shutdownNow();
         paneWaitExecutor.shutdownNow();
+        terminalExecutor.shutdownNow();
     }
 
     /** Closes the socket and ends the accept loop; the executors stay up for a restart. */
@@ -472,7 +480,18 @@ public class LauncherCtlApiServer {
             }
 
             if (PaneRoutes.isWait(request.method, request.path)) {
-                handedOff = startPaneWait(context, socket, output, request, origin);
+                handedOff = handOff(paneWaitExecutor, PaneWait.MAX_CONCURRENT, "too_many_waits", socket, output, origin,
+                    () -> launcherResponse(PaneRoutes.wait(context, request.path, request.body)));
+                return;
+            }
+            if (("POST " + TerminalRoutes.ASK).equals(route)) {
+                handedOff = handOff(terminalExecutor, TerminalRoutes.MAX_CONCURRENT, "too_many_waits", socket, output, origin,
+                    () -> launcherResponse(TerminalRoutes.ask(context, queryParameters(request.query), request.body, new HungUp(socket))));
+                return;
+            }
+            if (TerminalRoutes.handles(request.path)) {
+                handedOff = handOff(terminalExecutor, TerminalRoutes.MAX_CONCURRENT, "too_many_waits", socket, output, origin,
+                    () -> terminalResponse(context, request, new HungUp(socket)));
                 return;
             }
 
@@ -492,30 +511,70 @@ public class LauncherCtlApiServer {
         }
     }
 
+    /** What a request that may take minutes comes to. */
+    private interface SlowAnswer {
+        @NonNull HttpResponse get() throws Exception;
+    }
+
     /**
-     * Hands {@code POST /v1/panes/{id}/wait} to {@link #paneWaitExecutor}, whose thread answers it
-     * and closes the socket; true when it took the request. When every wait thread is busy the
-     * caller is told so with 429 right here, and false leaves the socket to this thread.
+     * Hands a request that may take minutes to {@code executor}, whose thread answers it and closes the
+     * socket; true when it took it. When all {@code most} of its threads are busy the caller is told so
+     * with 429 right here, and false leaves the socket to this thread.
      */
-    private boolean startPaneWait(Context context, Socket socket, OutputStream output,
-                                  HttpRequest request, String origin) throws IOException, JSONException {
+    private boolean handOff(ThreadPoolExecutor executor, int most, String code, Socket socket, OutputStream output,
+                            String origin, SlowAnswer answer) throws IOException, JSONException {
         try {
-            paneWaitExecutor.execute(() -> {
+            executor.execute(() -> {
                 try {
-                    writeResponse(output, launcherResponse(PaneRoutes.wait(context, request.path, request.body)), origin);
+                    writeResponse(output, answer.get(), origin);
                 } catch (Exception e) {
-                    Logger.logErrorExtended(LOG_TAG, "Pane wait failed: " + e.getMessage());
+                    Logger.logErrorExtended(LOG_TAG, "A waiting request failed: " + e.getMessage());
                 } finally {
                     closeQuietly(socket);
                 }
             });
             return true;
         } catch (RejectedExecutionException busy) {
-            JSONObject error = jsonError("too_many_waits", PaneWait.MAX_CONCURRENT
+            JSONObject error = jsonError(code, most
                 + " waits are already running; retry when one of them has answered");
             error.put("_statusCode", 429);
             writeResponse(output, jsonResponse(error), origin);
             return false;
+        }
+    }
+
+    private HttpResponse terminalResponse(Context context, HttpRequest request, HungUp gone) throws JSONException {
+        JSONObject refusal = PaneRoutes.switchedOff(context);
+        if (refusal != null) return launcherResponse(refusal);
+        TerminalRoutes.Reply reply = TerminalRoutes.run(request.method, request.path, queryParameters(request.query), request.body, gone);
+        return reply.text == null ? launcherResponse(reply.fields) : plainText(reply.text);
+    }
+
+    /** Whether the program that asked has hung up: it was stopped, or did not want to wait any longer. */
+    private static final class HungUp implements java.util.function.BooleanSupplier {
+        private static final long LOOK_MS = 500L;
+        private final Socket socket;
+        private volatile boolean gone;
+        private long lookedMs = System.nanoTime() / 1_000_000L;
+
+        HungUp(Socket socket) {
+            this.socket = socket;
+        }
+
+        /** From the main thread, which may not touch the network, it says what was seen last. */
+        @Override public boolean getAsBoolean() {
+            long now = System.nanoTime() / 1_000_000L;
+            if (gone || now - lookedMs < LOOK_MS || android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return gone;
+            lookedMs = now;
+            try {
+                socket.setSoTimeout(1);
+                gone = socket.getInputStream().read() < 0;
+            } catch (java.net.SocketTimeoutException stillThere) {
+                return false;
+            } catch (IOException e) {
+                gone = true;
+            }
+            return gone;
         }
     }
 
@@ -1574,7 +1633,8 @@ public class LauncherCtlApiServer {
     }
 
     private SimpleRateLimiter rateLimiterFor(HttpRequest request) {
-        return rateLimiters.get(PaneRoutes.rateLimitKey(request.method, request.path));
+        return rateLimiters.get(TerminalRoutes.handles(request.path) ? TerminalRoutes.rateLimitKey(request.method, request.path)
+            : PaneRoutes.rateLimitKey(request.method, request.path));
     }
 
     private static HttpResponse withRateLimitHeaders(HttpResponse response, SimpleRateLimiter limiter, long retryAfterSeconds) {
@@ -1846,6 +1906,11 @@ public class LauncherCtlApiServer {
         rateLimiters.put("GET:/v1/workspaces", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("POST:/v1/workspaces/*/focus", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/workspaces/*/name", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:" + TerminalRoutes.ASK, new SimpleRateLimiter(240, 60_000));
+        rateLimiters.put("GET:/v1/terminals", new SimpleRateLimiter(240, 60_000));
+        for (String verb : new String[] {"run", "start", "read", "send", "wait", "stop", "show"}) {
+            rateLimiters.put("POST:/v1/terminals/*/" + verb, new SimpleRateLimiter(240, 60_000));
+        }
         rateLimiters.put("GET:/v1/panes", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("GET:/v1/windows", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("POST:/v1/panes", new SimpleRateLimiter(30, 60_000));
@@ -2980,13 +3045,16 @@ public class LauncherCtlApiServer {
 
     /**
      * The {@code launcherctl} script (assets/launcherctl/launcherctl.sh) for this install: its shell, and
-     * pane wait's limits, {@link PaneWait}'s own numbers so the two never disagree.
+     * the limits of pane wait and of run and wait, {@link PaneWait}'s and
+     * {@link TerminalsByName}' own numbers so the two never disagree.
      */
     @NonNull
     static String launcherctlCliScript(@NonNull String source, @NonNull String binPrefixDir) {
         return source.replace("@BIN@", binPrefixDir)
             .replace("@WAIT_DEFAULT_MS@", String.valueOf(PaneWait.DEFAULT_TIMEOUT_MS))
-            .replace("@WAIT_MAX_MS@", String.valueOf(PaneWait.MAX_TIMEOUT_MS));
+            .replace("@WAIT_MAX_MS@", String.valueOf(PaneWait.MAX_TIMEOUT_MS))
+            .replace("@RUN_WAIT_S@", String.valueOf(TerminalsByName.WAIT_MS / 1000L))
+            .replace("@RUN_WAIT_MOST_S@", String.valueOf(TerminalsByName.WAIT_MOST_MS / 1000L));
     }
 
     /**

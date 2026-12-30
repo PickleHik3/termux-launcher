@@ -1,0 +1,83 @@
+Ours, for kitten: the size a program names for an image file (kitty graphics, S=) may be larger than
+the file. kitten icat asks whether the terminal takes files with S set to the length of the file's
+path, for a file of three bytes. Ghostty refused that, so on Android, which has no shared memory
+either, kitten sent every picture through the pty. kitty reads to the end of the file (read_img_file
+in kitty/graphics.c) and refuses an image only when bytes are missing; so does this.
+Upstream's main still refuses it on 2026-12-30. Drop this file when it no longer does, or when kitten
+sends the file's own size.
+
+diff --git i/src/terminal/kitty/graphics_image.zig w/src/terminal/kitty/graphics_image.zig
+index ec09379..968d29a 100644
+--- i/src/terminal/kitty/graphics_image.zig
++++ w/src/terminal/kitty/graphics_image.zig
+@@ -439,22 +439,21 @@ pub const LoadingImage = struct {
+         var managed: std.ArrayList(u8) = .empty;
+         errdefer managed.deinit(alloc);
+         if (t.size > 0) {
+-            // S is the exact number of bytes to read, not a maximum:
+-            // https://sw.kovidgoyal.net/kitty/graphics-protocol/#local-client
++            // S is the number of bytes to read. Like kitty, stop at the end
++            // of a shorter file and let complete() judge whether the image
++            // is whole: kitten asks if files work with an S that is larger
++            // than the file it names, and sends every image through the
++            // pty when the answer is no.
+             const size = std.math.cast(usize, t.size) orelse
+                 return error.InvalidData;
+             if (size > max_size) return error.InvalidData;
+             if (size > self.storage_limit) return error.OutOfMemory;
+ 
+-            // Read exact size
+-            const data = reader.readAlloc(alloc, size) catch |err| {
++            managed = try .initCapacity(alloc, size);
++            managed.items.len = reader.readSliceShort(managed.allocatedSlice()[0..size]) catch |err| {
+                 log.warn("failed to read image file: {}", .{err});
+-                return switch (err) {
+-                    error.OutOfMemory => error.OutOfMemory,
+-                    else => error.InvalidData,
+-                };
++                return error.InvalidData;
+             };
+-            managed = .fromOwnedSlice(data);
+         } else {
+             const limit = @min(max_size, self.storage_limit);
+             const data = reader.allocRemaining(alloc, .limited(limit)) catch |err| switch (err) {
+@@ -1684,6 +1683,8 @@ test "image load: regular file size reads exactly requested bytes" {
+         .{ .size = 3, .offset = 0, .expected = .{ 1, 2, 3 } },
+         .{ .size = 3, .offset = 3, .expected = .{ 4, 5, 6 } },
+         .{ .size = 0, .offset = 3, .expected = .{ 4, 5, 6 } },
++        // Larger than what is left of the file.
++        .{ .size = 70, .offset = 3, .expected = .{ 4, 5, 6 } },
+     };
+     for (cases) |case| {
+         var cmd: command.Command = .{
+@@ -1703,7 +1704,7 @@ test "image load: regular file size reads exactly requested bytes" {
+         var limits: LoadingImage.Limits = .direct;
+         limits.file = true;
+         try testing.expectError(error.OutOfMemory, LoadingImage.init(io, alloc, &cmd, limits, 2));
+-        var loading = try LoadingImage.init(io, alloc, &cmd, limits, 3);
++        var loading = try LoadingImage.init(io, alloc, &cmd, limits, @max(3, case.size));
+         defer loading.deinit(alloc);
+         var img = try loading.complete(alloc);
+         defer img.deinit(alloc);
+@@ -1743,14 +1744,13 @@ test "image load: regular file size rejects short data" {
+     };
+     defer cmd.deinit(alloc);
+ 
+-    try testing.expectError(
+-        error.InvalidData,
+-        LoadingImage.init(io, alloc, &cmd, .{
+-            .file = true,
+-            .temporary_file = .disabled,
+-            .shared_memory = false,
+-        }, unlimited),
+-    );
++    var loading = try LoadingImage.init(io, alloc, &cmd, .{
++        .file = true,
++        .temporary_file = .disabled,
++        .shared_memory = false,
++    }, unlimited);
++    defer loading.deinit(alloc);
++    try testing.expectError(error.InvalidData, loading.complete(alloc));
+ }
+ 
+ test "image load: rgb, not compressed, relative regular file" {

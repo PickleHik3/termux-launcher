@@ -774,9 +774,11 @@
     <string name="app_drawer_category_review_title_fill">Mover apps a %1$s</string>
     <string name="app_drawer_category_review_title_resort">Dónde van las apps ahora</string>
     <string name="app_drawer_category_review_title_list">Mover apps a tus nuevas categorías</string>
+    <string name="app_drawer_category_review_title_better">Mover apps a categorías mejores</string>
+    <string name="app_drawer_category_review_new">Nueva</string>
+    <string name="app_drawer_category_review_from">De %1$s</string>
+    <string name="app_drawer_category_review_move">Mover %1$d</string>
     <string name="app_drawer_category_review_check">Revisa estas</string>
-    <string name="app_drawer_category_review_rest">El resto</string>
-    <string name="app_drawer_category_review_apply">Mover</string>
     <string name="app_drawer_category_review_discard">No mover</string>
     <string name="app_drawer_category_review_later">Ahora no</string>
     <string name="app_drawer_category_review_failed">No se pudieron mover las apps</string>
@@ -805,11 +807,6 @@
     <string name="app_drawer_category_unfinished_title">No se pudieron ordenar tus apps</string>
     <string name="app_drawer_category_unfinished_body">La ordenación se detuvo antes de terminar.</string>
     <string name="app_drawer_category_unfinished_dismiss">Descartar</string>
-    <string name="app_drawer_category_ai_title">¿Añadir una categoría IA?</string>
-    <string name="app_drawer_category_offer_add">Añadir</string>
-    <string name="app_drawer_category_offer_decline">No, gracias</string>
-    <string name="app_drawer_category_add_title">¿Añadir %1$s?</string>
-    <string name="app_drawer_category_add_two_title">¿Añadir %1$s y %2$s?</string>
     <plurals name="app_drawer_category_new_notice">
         <item quantity="one">%1$d app encaja en una categoría nueva</item>
         <item quantity="many">%1$d apps encajan en categorías nuevas</item>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_experimental_title">Experimental</string>
+    <string name="assistant_experimental_note">Son funciones nuevas y puede que aún no vayan bien.</string>
+    <string name="assistant_phone_title">Control del teléfono</string>
+    <string name="assistant_phone_line">El Asistente puede ver la pantalla, tocar y escribir en tus apps. Necesita Shizuku o root.</string>
+    <string name="assistant_phone_lane">Shizuku y root</string>
+    <string name="assistant_phone_lane_line">Sin preparar. El control del teléfono necesita uno de los dos.</string>
+    <string name="assistant_phone_overlay">Mostrar sobre otras apps</string>
+    <string name="assistant_phone_overlay_line">Aún sin permiso. El botón Detener lo necesita.</string>
+    <string name="assistant_phone_closed">Apps que no puede usar</string>
+    <string name="assistant_phone_closed_none">Ninguna añadida</string>
+    <string name="assistant_phone_never">Nunca se abren</string>
+    <string name="assistant_phone_closed_note">Nunca abre apps de dinero o contraseñas, aunque no estén en esta lista.</string>
+    <string name="assistant_phone_ask">¿Dejar que el Asistente haga esto?</string>
+    <string name="assistant_phone_allow">Permitir</string>
+    <string name="assistant_phone_refuse">No permitir</string>
+    <string name="assistant_phone_sent">Lo que muestra la app se envía a %1$s.</string>
+    <string name="assistant_inbox_phone">Pregunta: %1$s</string>
+    <string name="assistant_phone_look">Mirar la pantalla</string>
+    <string name="assistant_phone_picture">Hacer una captura de %1$s</string>
+    <string name="assistant_phone_open">Abrir %1$s</string>
+    <string name="assistant_phone_opened">En este chat podrá ver, tocar y escribir ahí sin volver a preguntar.</string>
+    <string name="assistant_phone_tap">Tocar “%1$s”</string>
+    <string name="assistant_phone_hold">Mantener pulsado “%1$s”</string>
+    <string name="assistant_phone_type">Escribir “%1$s”</string>
+    <string name="assistant_phone_enter">Pulsar Intro</string>
+    <string name="assistant_phone_scroll">Desplazar</string>
+    <string name="assistant_phone_back">Volver atrás</string>
+    <string name="assistant_phone_wait">Esperar un momento</string>
+    <string name="assistant_phone_sends">Esto puede enviar algo en %1$s.</string>
+    <string name="assistant_phone_calls">Esto puede iniciar una llamada en %1$s.</string>
+    <string name="assistant_phone_buys">Esto puede costar dinero en %1$s.</string>
+    <string name="assistant_phone_deletes">Esto puede eliminar algo en %1$s.</string>
+    <string name="assistant_phone_sets">Esto puede cambiar un ajuste en %1$s.</string>
+    <string name="assistant_phone_go_on">Continuar</string>
+    <string name="assistant_phone_open_chat">Abrir el chat</string>
+</resources>

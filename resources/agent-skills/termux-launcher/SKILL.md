@@ -1,6 +1,6 @@
 ---
 name: termux-launcher
-description: Use when running as a coding agent (Claude Code, Codex, OpenCode, pi or any agent) inside Termux Launcher (TERM_PROGRAM=termux-launcher) and you want to run or show something in a pane or window and wait on its output, notify the user, set your working/blocked/idle status, open an app or a browser on the display, move around the launcher (Home, a Workspace, the app drawer, Overview, Settings) or run most command palette actions, use terminal graphics/text features like kitty images or sized text, use terminal-browser to show or drive a web page beside the user, or change the launcher's settings, look, layout or wallpaper when the user asks. Also use when the user asks for help setting up or configuring Termux Launcher, or asks how something in the launcher works: settings, keyboard, panes, widgets, on-device AI, tlstore, Shizuku, X11, or the Nix or VAJ edition.
+description: Use when running as a coding agent (Claude Code, Codex, OpenCode, pi or any agent) inside Termux Launcher (TERM_PROGRAM=termux-launcher) and you want to run a command in a terminal of its own and get its output and exit code, start a server or a long build, show something in a pane or window, notify the user, set your working/blocked/idle status, open an app or a browser on the display, move around the launcher (Home, a Workspace, the app drawer, Overview, Settings) or run most command palette actions, use terminal graphics/text features like kitty images or sized text, use terminal-browser to show or drive a web page beside the user, or change the launcher's settings, look, layout or wallpaper when the user asks. Also use when the user asks for help setting up or configuring Termux Launcher, or asks how something in the launcher works: settings, keyboard, panes, widgets, on-device AI, tlstore, Shizuku, X11, or the Nix or VAJ edition.
 ---
 
 # Termux Launcher
@@ -27,21 +27,24 @@ the launcher rewrites it on every start, so it always matches the launcher you a
 Start with:
 
 ```sh
-launcherctl --help          # every command, one line each, and the groups
-launcherctl pane --help     # one group: usage, every flag, what it does
+launcherctl --help          # the commands to start with
+launcherctl --help all      # every command
+launcherctl run --help      # one of them: usage, every flag, what it does
 ```
 
-Any group takes `--help`: `launch`, `apps`, `action`, `workspace`, `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`,
+Any group takes `--help`: `run`, `start`, `status`, `read`, `wait`, `send`, `stop`, `show`, `settings`, `launch`, `apps`, `action`, `workspace`, `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`,
 `notifications`, `keyboard`, `vibrate`, `torch`, `battery`, `motion-log`, `look`, `config`,
 `layout`, `volume`, `toast`, `wallpaper`, `x11`, `linux-apps`, `linux-app`, `dns`, `media`, `root`.
 A group that needs a command, run bare, prints its help and exits 2 without acting. Do not probe a
 command by leaving arguments off: `launcherctl pane open` with nothing else is valid and opens a
 pane. Output is JSON, or lines where the help says so; a refusal prints its `code` and `message` and
-exits 1, a command-line mistake exits 2.
+exits 1, a command-line mistake exits 2. `run`, `start` and `wait` exit with the code of your command
+instead, 124 while it still runs and 125 when nothing ran.
 
 ## Three rules
 
-1. **You own only what you open.** `launcherctl pane` `write`, `read`, `wait` and `close` work only on
+1. **You own only what you open.** Your named terminals are yours alone, and other agents' are theirs.
+   `launcherctl pane` `write`, `read`, `wait` and `close` work only on
    panes opened with `launcherctl` — every other pane, including the user's own shells, answers 403
    `not_owned`. `current`, `get`, `list`, `focus` and `resize` work on anything.
 2. **Draw in your own pane, never in the one you're running in.** Anything that puts pixels or
@@ -57,7 +60,10 @@ exits 1, a command-line mistake exits 2.
 
 | You want to... | Read | Or just run |
 | --- | --- | --- |
-| Run a command in a pane of your own and wait for its output | `launcherctl.md` → *Working in panes and windows* | `id=$(launcherctl pane open --print-id --no-focus)` |
+| Run a command in a terminal of its own and get its output and exit code | `launcherctl.md` → *Running commands* | `launcherctl run tests -- make test` |
+| Start a server or a long build and go on | `launcherctl.md` → *Running commands* | `launcherctl start web -- npm run dev`, then `launcherctl wait web --for 'ready'` |
+| See what your terminals do, and what the user looks at | `launcherctl.md` → *Running commands* | `launcherctl status` |
+| Show something in a pane beside you | `launcherctl.md` → *Showing something in a pane* | `id=$(launcherctl pane open --print-id --no-focus)` |
 | Know where you are (your window, your pane's size) | `launcherctl.md` | `launcherctl pane current` |
 | Open/drive a pane or window, launch an app, report agent status, show/hide keyboard | `launcherctl.md` | `launcherctl <group> --help` |
 | Find an app's id | `launcherctl.md` | `launcherctl apps mail` |
@@ -69,7 +75,7 @@ exits 1, a command-line mistake exits 2.
 | Show an image | `terminal.md` | `sh "<skill dir>/scripts/show.sh" out.png` |
 | Use kitty graphics/text-sizing/links directly | `terminal.md` | — |
 | Open a Linux app on the display | `display.md` | `launcherctl linux-apps`, then `launcherctl linux-app open ID` |
-| Change a setting, the glass look or a layout (only when asked) | `launcherctl.md` → *Settings, the look and layouts* | `launcherctl config set ID VALUE` |
+| Change a setting, the glass look or a layout (only when asked) | `launcherctl.md` → *Settings, the look and layouts* | `launcherctl settings find WORDS`, then `launcherctl settings set ID VALUE` |
 | Set the wallpaper (only when asked) | `launcherctl.md` | `launcherctl wallpaper set FILE` |
 | Show or drive a web page beside the user | *terminal-browser* below | `terminal-browser --help` |
 | Answer how the launcher works or how to set it up | `help.md` | — |
@@ -95,12 +101,12 @@ places it beside you when `launcherctl pane list` lists `placement` under `"feat
 is in its own skill, which its first run links into `~/.claude/skills`, `~/.codex/skills` and
 `~/.agents/skills`; after a fresh install, run `terminal-browser` once so the skill is there.
 
-## Panes in one breath
+## Terminals in one breath
 
-Look at yourself first (`launcherctl pane current`), keep the user's focus (`--no-focus`), take
-the id with `--print-id`, then `pane write --enter`, `pane wait`, `pane read`, and `pane close` when
-done. A new pane opens beside yours; `--direction` and `--size` say on which side and how big.
-The workflow, with the reasons, is in `launcherctl.md`.
+`launcherctl run NAME -- CMD` runs it, waits and gives you the output and the exit code; `start` does not wait;
+`wait`, `read`, `send` and `stop` go on from there, and `status` lists them. The user is not taken anywhere. For a place on
+the screen, such as an image beside you, open a pane (`--no-focus`, `--print-id`) and close it when done. The
+workflow, with the reasons, is in `launcherctl.md`.
 
 `notify`, `progress` and `clipboard` work from any process — no terminal, no tty, no
 `TERMUX_LAUNCHER_PANE` needed (they fall back to the current pane). They are the same code the

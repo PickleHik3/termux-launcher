@@ -827,9 +827,15 @@
     <string name="app_drawer_category_review_title_fill">Move apps into %1$s</string>
     <string name="app_drawer_category_review_title_resort">Where the apps go now</string>
     <string name="app_drawer_category_review_title_list">Move apps to your new categories</string>
+    <string name="app_drawer_category_review_title_better">Move apps to better categories</string>
+    <!-- A tag beside a category the phone does not have yet. -->
+    <string name="app_drawer_category_review_new">New</string>
+    <!-- Under an app: the category it is in now. -->
+    <string name="app_drawer_category_review_from">From %1$s</string>
+    <string name="app_drawer_category_review_from_to" translatable="false">%1$s → %2$s</string>
+    <!-- A button; the number of apps ticked. -->
+    <string name="app_drawer_category_review_move">Move %1$d</string>
     <string name="app_drawer_category_review_check">Check these</string>
-    <string name="app_drawer_category_review_rest">The rest</string>
-    <string name="app_drawer_category_review_apply">Move</string>
     <string name="app_drawer_category_review_discard">Don\'t move</string>
     <string name="app_drawer_category_review_later">Not now</string>
     <string name="app_drawer_category_review_failed">Couldn\'t move the apps</string>
@@ -855,11 +861,6 @@
     <string name="app_drawer_category_unfinished_title">Couldn\'t sort your apps</string>
     <string name="app_drawer_category_unfinished_body">The sort stopped before it finished.</string>
     <string name="app_drawer_category_unfinished_dismiss">Dismiss</string>
-    <string name="app_drawer_category_ai_title">Add an AI category?</string>
-    <string name="app_drawer_category_offer_add">Add</string>
-    <string name="app_drawer_category_offer_decline">No thanks</string>
-    <string name="app_drawer_category_add_title">Add %1$s?</string>
-    <string name="app_drawer_category_add_two_title">Add %1$s and %2$s?</string>
     <plurals name="app_drawer_category_new_notice">
         <item quantity="one">%1$d app fits a new category</item>
         <item quantity="other">%1$d apps fit new categories</item>

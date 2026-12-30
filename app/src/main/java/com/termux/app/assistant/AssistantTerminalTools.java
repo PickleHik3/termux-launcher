@@ -10,6 +10,7 @@ import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.ToolResult;
 import com.termux.app.assistant.agent.tools.BashRisk;
 import com.termux.app.assistant.agent.tools.BashTool;
+import com.termux.app.assistant.agent.tools.ScreenCommands;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -33,7 +34,7 @@ final class AssistantTerminalTools {
 
     /** How long a call waits for a command; one still running then is reported as running. */
     static final long COMMAND_WAIT_MS = 60_000L;
-    /** The same in a pane of a Workspace: what is started there is there to stay. */
+    /** The same in a pane of a Workspace, and for a look at a terminal with a name: what is started there is there to stay. */
     private static final long PANE_WAIT_MS = 5_000L;
     /** The same for a look at a program that still runs, so a long one takes few of the answer's steps. */
     private static final long READ_WAIT_MS = 30_000L;
@@ -49,8 +50,11 @@ final class AssistantTerminalTools {
 
     private static final String WORDS = "interactive tty prompt password ssh repl editor server watch long running keeps "
         + "running dashboard panes side by side workspace shared terminal screen";
-    private static final String PANE = "a pane of a Workspace you set up, or a terminal the user shares, by its number; "
-        + "left out: your own terminal";
+    private static final String PANE = "a pane of a Workspace you set up, or a terminal the user shares, by its number";
+    private static final String CALLED = "a terminal of your own by a name you choose, such as tests or web, the same that launcherctl "
+        + "uses; without it or pane: your first one";
+    /** What a command gets to fail at once that is not to be waited for. */
+    private static final long START_WAIT_MS = 1_500L;
 
     /** Said with the question while the user shares a terminal; what it shows follows. */
     static final String SHARED_LOOK = "The user shares a terminal of theirs with you. What it shows now is below: answer from that. It is "
@@ -78,8 +82,6 @@ final class AssistantTerminalTools {
 
     /** A tool of this class: the page is told where each call works. */
     abstract static class Tool implements AgentTool {
-        /** The terminals with a shell of adb's or root's open in them; it ends with the process, as they do. */
-        private static final java.util.Set<String> REACHING = java.util.concurrent.ConcurrentHashMap.newKeySet();
         @NonNull final AssistantTerminal terminal;
 
         Tool(@NonNull AssistantTerminal terminal) {
@@ -100,37 +102,35 @@ final class AssistantTerminalTools {
 
         @NonNull
         Place place(@NonNull JSONObject args, @NonNull ToolContext context) {
-            int pane = pane(args);
+            int pane = pane(args, context);
+            if (pane < 0) return new Place(called(args), terminal.paneNext(context.chatId), false);
             return new Place(pane == 0 ? null : terminal.workspaceOf(context.chatId, pane), pane,
                 pane != 0 && terminal.isShared(context.chatId, pane));
         }
 
-        static int pane(@NonNull JSONObject args) {
-            return Math.max(0, args.optInt("pane", 0));
+        /** The pane a call names, by number or by name: 0 for the chat's first, -1 for a name that has none yet. */
+        int pane(@NonNull JSONObject args, @NonNull ToolContext context) {
+            String called = called(args);
+            return called.isEmpty() ? Math.max(0, args.optInt("pane", 0)) : terminal.paneCalled(context.chatId, called);
+        }
+
+        @NonNull
+        static String called(@NonNull JSONObject args) {
+            return args.isNull("name") ? "" : args.optString("name").trim();
         }
 
         /** Typing in a terminal of the user's asks every time; elsewhere what the words would do decides. */
         @NonNull
         Risk typed(@NonNull String text, @NonNull JSONObject args, @NonNull ToolContext context) {
-            int pane = pane(args);
+            int pane = pane(args, context);
             Risk risk = judged(text, args, context);
-            return pane != 0 && terminal.isShared(context.chatId, pane) && risk != Risk.NEVER ? Risk.ALWAYS : risk;
+            return pane > 0 && terminal.isShared(context.chatId, pane) && risk != Risk.NEVER ? Risk.ALWAYS : risk;
         }
 
         /** What the words would do, whoever's terminal it is. */
         @NonNull
         private Risk judged(@NonNull String text, @NonNull JSONObject args, @NonNull ToolContext context) {
-            return BashRisk.typed(text, REACHING.contains(where(pane(args), context)), context);
-        }
-
-        private static String where(int pane, ToolContext context) {
-            return context.chatId + ":" + pane;
-        }
-
-        /** What was typed may have opened a shell that reaches past the app, or left it. */
-        void typedInto(@NonNull String text, @NonNull JSONObject args, @NonNull ToolContext context) {
-            if (BashRisk.opensReaching(text)) REACHING.add(where(pane(args), context));
-            else if (text.trim().matches("(?i)exit|logout|ctrl\\+d")) REACHING.remove(where(pane(args), context));
+            return BashRisk.typed(text, terminal.reaches(context.chatId, pane(args, context)), context);
         }
 
         /** What is typed, for {@link #asksEachTime}; empty where nothing is. */
@@ -153,7 +153,11 @@ final class AssistantTerminalTools {
 
         @Nullable
         private String where(@NonNull JSONObject args, @NonNull ToolContext context) {
-            int pane = pane(args);
+            int pane = pane(args, context);
+            if (pane < 0) {
+                return RUN.equals(name()) ? NamedTerminals.wrongName(called(args))
+                    : "You have no terminal called " + called(args) + ". " + RUN + " with that name opens one.";
+            }
             return pane == 0 || terminal.workspaceOf(context.chatId, pane) != null ? null
                 : "Pane " + pane + " is not there: the user may have closed it. Nothing ran.";
         }
@@ -161,10 +165,12 @@ final class AssistantTerminalTools {
         /** The same for {@code text} typed there. */
         @Nullable
         String refusal(@NonNull String text, boolean keys, @NonNull JSONObject args, @NonNull ToolContext context) {
-            int pane = pane(args);
+            int pane = pane(args, context);
             String gone = where(args, context);
             if (gone != null) return gone;
             if (text.isEmpty()) return "Nothing to run: it was empty.";
+            String screen = ScreenCommands.refusal(text, terminal.reaches(context.chatId, pane));
+            if (screen != null) return screen;
             String sealed = BashTool.sealed(text, false, context);
             if (sealed != null) return sealed;
             if (terminal.isShared(context.chatId, pane) && mayCallUpHistory(text)
@@ -210,7 +216,8 @@ final class AssistantTerminalTools {
 
             @NonNull @Override public JSONObject parameters() throws JSONException {
                 JSONObject schema = schema("command", "string", "the command line", true);
-                schema.getJSONObject("properties").put(BashTool.SHOW, new JSONObject().put("type", "boolean").put("description", BashTool.SHOW_SAYS));
+                schema.getJSONObject("properties").put("wait", new JSONObject().put("type", "boolean").put("description",
+                    "false for what is there to go on, such as a server: returns at once")).put(BashTool.SHOW, new JSONObject().put("type", "boolean").put("description", BashTool.SHOW_SAYS));
                 return schema;
             }
 
@@ -219,7 +226,7 @@ final class AssistantTerminalTools {
             }
 
             @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
-                return typed(args.optString("command"), args, context);
+                return typed(command(args), args, context);
             }
 
             @NonNull @Override String typed(@NonNull JSONObject args) {
@@ -235,11 +242,12 @@ final class AssistantTerminalTools {
             }
 
             @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
-                int pane = pane(args);
-                boolean own = pane == 0 || terminal.isShared(context.chatId, pane);
-                typedInto(command(args), args, context);
-                return told(terminal.run(context.chatId, pane, command(args),
-                    own ? COMMAND_WAIT_MS : PANE_WAIT_MS, context.cancelled), context);
+                int pane = pane(args, context);
+                boolean own = pane <= 0 || !called(args).isEmpty() || terminal.isShared(context.chatId, pane);
+                if (pane < 0) pane = terminal.openCalled(context.chatId, called(args), context.cancelled);
+                if (pane < 0) return ToolResult.error("No terminal could be opened, and nothing ran. Try again, or use bash.");
+                return told(terminal.run(context.chatId, pane, command(args), !args.optBoolean("wait", true) ? START_WAIT_MS
+                    : own ? COMMAND_WAIT_MS : PANE_WAIT_MS, context.cancelled), context);
             }
         });
         registry.add(new Tool(terminal) {
@@ -268,8 +276,8 @@ final class AssistantTerminalTools {
             }
 
             @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
-                typedInto(text(args), args, context);
-                return told(terminal.type(context.chatId, pane(args), keys(text(args)), context.cancelled), context);
+                int pane = pane(args, context);
+                return told(terminal.type(context.chatId, pane, keys(text(args)), context.cancelled), context);
             }
 
             @NonNull @Override String typed(@NonNull JSONObject args) {
@@ -298,7 +306,8 @@ final class AssistantTerminalTools {
             }
 
             @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
-                return READ + (pane(args) == 0 ? "" : " pane " + pane(args));
+                int pane = args.optInt("pane", 0);
+                return READ + (!called(args).isEmpty() ? " " + called(args) : pane <= 0 ? "" : " pane " + pane);
             }
 
             @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
@@ -307,7 +316,8 @@ final class AssistantTerminalTools {
 
             @NonNull @Override public ToolResult run(@NonNull JSONObject args, @NonNull ToolContext context) {
                 int lines = Math.max(1, Math.min(READ_LINES_MOST, args.optInt("lines", READ_LINES)));
-                return told(terminal.read(context.chatId, pane(args), lines, READ_WAIT_MS, context.cancelled), context);
+                return told(terminal.read(context.chatId, pane(args, context), lines,
+                    called(args).isEmpty() ? READ_WAIT_MS : PANE_WAIT_MS, context.cancelled), context);
             }
         });
         registry.add(new Tool(terminal) {
@@ -410,7 +420,7 @@ final class AssistantTerminalTools {
         }
         if (output.trim().isEmpty()) output = "(no output)";
         if (result.running) return output + "\n(still running)";
-        return result.exitCode == null ? output : output + "\n(exit code " + result.exitCode + ")";
+        return result.exitCode == null ? output : output + "\n(exit code " + result.exitCode + (result.closed ? ", and the terminal closed with it)" : ")");
     }
 
     /** What is typed for {@code text}: a named key's bytes, or the text and Enter. */
@@ -451,6 +461,7 @@ final class AssistantTerminalTools {
     private static JSONObject schema(String parameter, String type, String about, boolean needed) throws JSONException {
         JSONObject schema = new JSONObject().put("type", "object").put("properties", new JSONObject()
             .put(parameter, new JSONObject().put("type", type).put("description", about))
+            .put("name", new JSONObject().put("type", "string").put("description", CALLED))
             .put("pane", new JSONObject().put("type", "integer").put("description", PANE)));
         return needed ? schema.put("required", new JSONArray().put(parameter)) : schema;
     }

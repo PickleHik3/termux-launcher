@@ -102,6 +102,102 @@ public class AssistantAgentTurnTest {
         assertTrue(sent, sent.endsWith("They said hello.\n\n[Your plan]\n\nnext"));
     }
 
+    /** launcherctl says what it was really given: more than the running command was let do is asked about, on a step of its own. */
+    @Test
+    public void whatACommandHasLauncherctlDoIsAskedAboutWhenItGoesBeyondIt() throws Exception {
+        File dir = new File(System.getProperty("java.io.tmpdir"));
+        ToolContext context = new ToolContext(41, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
+        AssistantApprovals approvals = new AssistantApprovals();
+        AssistantApprovals.Answer[] word = {AssistantApprovals.Answer.RUN};
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        // Each question once, however often the job changes meanwhile.
+        java.util.Set<Integer> steps = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        AssistantAgentTurn[] made = new AssistantAgentTurn[1];
+        AssistantAgentTurn turn = made[0] = new AssistantAgentTurn(approvals, 41, 2, () -> false, job -> {
+            if (job.last() == null || job.last().state != AssistantJob.State.ASKING || !steps.add(job.steps.size())) return;
+            asked.add(job.last().command + (made[0].asksWithin() ? "" : " (not known to wait)"));
+            if (word[0] != null) approvals.answer(2, job.steps.size(), word[0]);
+        }, () -> 0, () -> { }, () -> context).answersFor(() -> com.termux.app.assistant.agent.ApprovalMode.AUTO);
+        assertEquals(turn, AssistantAgentTurn.live(41));
+
+        String deletes = "launcherctl run tests -- 'rm -rf /sdcard/x'";
+        assertEquals(LauncherctlCheck.NOBODY, turn.refuses(deletes, null, Risk.READ, () -> false));
+        assertEquals(null, turn.refuses("launcherctl notify hi", null, Risk.READ, () -> false));
+
+        com.termux.app.assistant.agent.tools.BashTool bash = new com.termux.app.assistant.agent.tools.BashTool((command, folder) -> null, null);
+        JSONObject script = new JSONObject().put("command", "sh a.sh");
+        turn.onCall("a", bash, script, Risk.CHANGE);
+        assertEquals(null, turn.refuses("launcherctl run tests -- make", null, Risk.READ, () -> false));
+        assertTrue(asked.toString(), asked.isEmpty());
+        assertEquals("a yes", null, turn.refuses(deletes, null, Risk.READ, () -> false));
+        word[0] = AssistantApprovals.Answer.REFUSE;
+        assertEquals(LauncherctlCheck.REFUSED, turn.refuses(deletes, null, Risk.READ, () -> false));
+        assertEquals(List.of(deletes, deletes), asked);
+        assertEquals("the call itself goes on", AssistantJob.State.RUNNING, turn.job().steps.get(0).state);
+        assertEquals(AssistantJob.State.DONE, turn.job().steps.get(1).state);
+        assertEquals(AssistantJob.State.REFUSED, turn.job().steps.get(2).state);
+        assertTrue(!turn.asksWithin());
+
+        // Nobody answers, and the command ends meanwhile.
+        word[0] = null;
+        String[] late = new String[1];
+        Thread waits = new Thread(() -> late[0] = turn.refuses(deletes, null, Risk.READ, () -> false));
+        waits.start();
+        for (long end = System.nanoTime() + 5_000_000_000L; asked.size() < 3 && System.nanoTime() < end; ) Thread.sleep(5);
+        turn.onResult("a", ToolResult.ok("done"));
+        waits.join(5_000);
+        assertEquals(LauncherctlCheck.TOO_LATE, late[0]);
+
+        // What its terminal's command was let do holds after the call that ran it.
+        assertEquals(null, turn.refuses(deletes, null, Risk.DESTRUCTIVE, () -> false));
+        assertEquals(LauncherctlCheck.NOBODY, turn.refuses(deletes, null, Risk.CHANGE, () -> false));
+
+        // What the user said yes to covers what is no worse; "for this chat" holds for the next command as well.
+        turn.onCall("b", bash, script, Risk.DESTRUCTIVE);
+        assertEquals(null, turn.refuses(deletes, null, Risk.READ, () -> false));
+        turn.onResult("b", ToolResult.ok("done"));
+        assertEquals(3, asked.size());
+        word[0] = AssistantApprovals.Answer.ALLOW_CHAT;
+        turn.onCall("c", bash, script, Risk.CHANGE);
+        assertEquals(null, turn.refuses(deletes, null, Risk.READ, () -> false));
+        assertEquals(null, turn.refuses(deletes, null, Risk.READ, () -> false));
+        assertEquals(4, asked.size());
+        word[0] = AssistantApprovals.Answer.REFUSE;
+        assertEquals("but not for the clipboard", LauncherctlCheck.REFUSED, turn.refuses("launcherctl clipboard paste", null, Risk.READ, () -> false));
+        assertEquals(LauncherctlCheck.NEVER, turn.refuses("launcherctl root reboot bootloader", null, Risk.READ, () -> false));
+        turn.end();
+        assertEquals(null, AssistantAgentTurn.live(41));
+    }
+
+    /** A command that ends with its question open takes no other question of the answer's along. */
+    @Test
+    public void aQuestionStandsWhenTheOneBeforeItIsGivenUp() throws Exception {
+        AssistantApprovals approvals = new AssistantApprovals();
+        java.util.concurrent.atomic.AtomicBoolean over = new java.util.concurrent.atomic.AtomicBoolean();
+        approvals.open(9, 1);
+        Thread first = new Thread(() -> approvals.await(41, -2, 9, over::get));
+        first.start();
+        while (first.getState() != Thread.State.TIMED_WAITING) Thread.sleep(1);
+        approvals.open(9, 2);
+        over.set(true);
+        first.join(5_000);
+        assertTrue("its buttons still work", approvals.answer(9, 2, AssistantApprovals.Answer.RUN));
+    }
+
+    /** Judged twice, a command that hides nothing comes out the same: else the user would be asked about it twice. */
+    @Test
+    public void theWordsOfAPlainCommandAreJudgedAsTheCommandWas() {
+        for (String command : new String[] {"run tests -- make test", "run t --timeout 5m -- 'cd app && rm -rf build'", "start web --cwd /x -- npm run dev",
+            "pane open --title x -- rm -rf build", "window open -- htop -d 5", "notify --title 'a b' \"it's done\"", "send web 'rm -rf ~/x'", "launch maps",
+            "config set theme.mode dark", "settings set assistant.ask_before never", "clipboard copy 'a\nb'", "wallpaper set a.jpg", "root lock", "show 2"}) {
+            com.termux.app.assistant.agent.tools.BashRiskWords words = new com.termux.app.assistant.agent.tools.BashRiskWords(command);
+            for (boolean inFolder : new boolean[] {true, false}) {
+                assertEquals(command, com.termux.app.assistant.agent.tools.BashRisk.of("launcherctl " + command, inFolder),
+                    com.termux.app.assistant.agent.tools.BashRisk.of(LauncherctlCheck.line(words.list), inFolder));
+            }
+        }
+    }
+
     private static AssistantMessage said(long id, String role, String text, String state) {
         return new AssistantMessage(id, 1, role, text, state, null, 0);
     }

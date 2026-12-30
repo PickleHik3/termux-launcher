@@ -2033,13 +2033,14 @@ public final class AssistantEngine implements Conversation.Runner {
         transcript.keepWith(message -> keepStep(g, message));
         ToolContext[] made = new ToolContext[1];
         AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
-            job -> onJob(g, job), () -> stepSaid(g), () -> forgetThought(g), () -> made[0]);
+            job -> onJob(g, job), () -> stepSaid(g), () -> forgetThought(g), () -> made[0]).answersFor(agent::mode);
         g.agent = turn;
         ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.outputs(g.chatId), agent.home, () -> g.stopped,
             turn::onProgress, agent.activated(g.chatId))
             .keepingImagesIn(images == null ? null : new File(images, String.valueOf(g.chatId)));
         String project = store.folder(g.chatId);
         if (project != null) context = context.startingIn(new File(project));
+        context.asks = turn::asksWithin;
         made[0] = context;
         String system = agent.system(g.chatId, name, moodLine(modelId), project);
         // Every request of the loop is this answer's: its events are read here as any answer's are.

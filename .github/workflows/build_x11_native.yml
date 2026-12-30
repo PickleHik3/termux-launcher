@@ -40,7 +40,7 @@ jobs:
         abi: [arm64-v8a, x86_64, armeabi-v7a, x86]
     steps:
       - name: Checkout termux-x11
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: termux/termux-x11
           ref: ${{ github.event.inputs.ref || env.TERMUX_X11_COMMIT }}
@@ -48,7 +48,7 @@ jobs:
           path: x11
 
       - name: Checkout this repo (for the patch set)
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           path: self
 
@@ -118,7 +118,7 @@ jobs:
           ANDROID_NDK: ${{ steps.ndk.outputs.ndk-path }}
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: x11-native-${{ matrix.abi }}
           path: out/libXlorie.so

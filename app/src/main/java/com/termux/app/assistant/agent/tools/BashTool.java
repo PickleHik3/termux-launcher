@@ -179,6 +179,8 @@ public final class BashTool implements AgentTool {
     /** Why a command that would change what no tool may is not run; null for any other. */
     @Nullable
     public static String sealed(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        String screen = ScreenCommands.refusal(command);
+        if (screen != null) return screen;
         return BashRisk.lasting(command, inChatFolder, context).sealed ? "Nothing ran. " + WriteTool.SEALED : null;
     }
 
@@ -239,9 +241,16 @@ public final class BashTool implements AgentTool {
         Thread reader = new Thread(() -> read(process.getInputStream(), kept, shown, context), "assistant-bash-output");
         reader.setDaemon(true);
         reader.start();
-        long started = System.nanoTime();
+        long started = System.nanoTime(), looked = started;
         String ended = null;
         while (!waitFor(process, shown)) {
+            long now = System.nanoTime();
+            if (context.asks.getAsBoolean()) {
+                // The user is asked about something in it: how long they take is no time of the command's.
+                started += now - looked;
+                kept.waits();
+            }
+            looked = now;
             if (context.cancelled.getAsBoolean()) ended = "[stopped by the user]";
             else if (timeout > 0 && System.nanoTime() - started >= TimeUnit.SECONDS.toNanos(timeout)) ended = "[stopped: still running after " + timeout + " s]";
             else if (timeout <= 0 && kept.quietFor() >= quietMs) return leave(process, reader, kept, shown, context);
@@ -347,6 +356,11 @@ public final class BashTool implements AgentTool {
         /** Shown while the call runs: after it, it would land on whatever step runs then. */
         synchronized void tell(Consumer<String> progress, String words) {
             if (!over) progress.accept(words);
+        }
+
+        /** It is not quiet of itself. */
+        synchronized void waits() {
+            lastNanos = System.nanoTime();
         }
 
         /** How long nothing was printed, ms. */

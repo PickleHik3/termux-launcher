@@ -32,10 +32,10 @@ jobs:
 
     steps:
       - name: Clone repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup java 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -50,7 +50,7 @@ jobs:
       - name: Install the Wayland host's build tools
         run: sudo apt-get install -y --no-install-recommends meson ninja-build bison
       - name: Cache the Wayland host build (cargo, cargo-ndk, libxkbcommon)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -62,7 +62,7 @@ jobs:
       - name: Install cargo-ndk
         run: command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       # Fetched and checked here, so that a refused download is this step's failure and not that of every test.
       - name: Download the Android jars for the tests

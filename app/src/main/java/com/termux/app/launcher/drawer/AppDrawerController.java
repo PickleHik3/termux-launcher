@@ -1289,27 +1289,34 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * or left the categories layout is dropped and asked again on the next open.
      */
     private void nudgeCategorizationIfPending() {
-        if (!presentsCategories()) return;
-        // The row above the categories is about something the person asked: nothing else beside it.
-        if (mCategoryNotice != AppDrawerCategoryNotice.NONE
-            && mCategoryNotice != AppDrawerCategoryNotice.CATEGORY_OFFER) return;
+        AppDrawerContentView content = mContent;
+        if (content == null || !presentsCategories()) return;
         Context context = mHost.context();
-        LauncherCategoryPendingApps.countWaitingAsync(context,
-            LauncherAppDataProvider.getInstance(context).getAllApps(), waiting -> {
-                if (waiting == LauncherCategoryPendingApps.NEVER_SORTED) mCategoryNudge.reset();
-                if (!mOpen || !presentsCategories()) return;
-                if (waiting == LauncherCategoryPendingApps.NEVER_SORTED || !mCategoryNudge.onDrawerOpened(waiting)) {
-                    AppDrawerContentView current = mContent;
-                    if (current != null && current.refreshCategoryNotice() == AppDrawerCategoryNotice.NONE)
+        // One question at a time: while the row above the categories asks something, nothing else does. What is
+        // on offer is looked up on the open, so the count waits for it.
+        content.whenCategoryOffersKnown(() -> {
+            if (!asksNothingOfCategories(content)) return;
+            LauncherCategoryPendingApps.countWaitingAsync(context,
+                LauncherAppDataProvider.getInstance(context).getAllApps(), waiting -> {
+                    if (waiting == LauncherCategoryPendingApps.NEVER_SORTED) mCategoryNudge.reset();
+                    if (!asksNothingOfCategories(content)) return;
+                    if (waiting == LauncherCategoryPendingApps.NEVER_SORTED || !mCategoryNudge.onDrawerOpened(waiting)) {
                         offerCategorySuggestions();
-                    return;
-                }
-                AppNotice.shell(context,
-                    context.getResources().getQuantityString(R.plurals.app_drawer_category_pending_notice,
-                        waiting, waiting),
-                    context.getString(R.string.app_drawer_category_pending_notice_hint), null, false,
-                    () -> CategorySortNow.start(context));
-            });
+                        return;
+                    }
+                    AppNotice.shell(context,
+                        context.getResources().getQuantityString(R.plurals.app_drawer_category_pending_notice,
+                            waiting, waiting),
+                        context.getString(R.string.app_drawer_category_pending_notice_hint), null, false,
+                        () -> CategorySortNow.start(context));
+                });
+        });
+    }
+
+    /** The drawer is still open on its categories, in {@code content}, with no row above them. */
+    private boolean asksNothingOfCategories(@NonNull AppDrawerContentView content) {
+        return mOpen && content == mContent && presentsCategories()
+            && content.refreshCategoryNotice() == AppDrawerCategoryNotice.NONE;
     }
 
     /**
@@ -1343,9 +1350,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         Context context = mHost.context();
         if (now == AppDrawerCategoryNotice.REVIEW) {
             if (content.getCategoryView().isOverview()) return;
-            com.termux.app.launcher.data.LauncherCategoryMoves.Review review =
-                new LauncherCategoryReviewStore(context).pending();
-            int count = review == null ? 0 : review.moves.size();
+            int count = content.proposedCategoryMoves();
             AppNotice.shell(context,
                 context.getResources().getQuantityString(R.plurals.app_drawer_category_review_notice, count, count),
                 context.getString(R.string.app_drawer_category_review_notice_hint), null, false, () -> {

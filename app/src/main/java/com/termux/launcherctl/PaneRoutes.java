@@ -201,12 +201,12 @@ final class PaneRoutes {
     }
 
     @NonNull
-    private static JSONObject notRunning() throws JSONException {
+    static JSONObject notRunning() throws JSONException {
         return error(409, "activity_not_running", "The launcher is not running right now: open it and try again");
     }
 
     @NonNull
-    private static JSONObject error(int status, @NonNull String code, @NonNull String message) throws JSONException {
+    static JSONObject error(int status, @NonNull String code, @NonNull String message) throws JSONException {
         return new JSONObject().put("ok", false).put("error", code).put("message", message).put("_statusCode", status);
     }
 

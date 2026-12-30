@@ -24,9 +24,11 @@ import com.termux.app.assistant.agent.tools.FindTool;
 import com.termux.app.assistant.agent.tools.GrepTool;
 import com.termux.app.assistant.agent.tools.LsTool;
 import com.termux.app.assistant.agent.tools.ReadTool;
+import com.termux.app.assistant.agent.tools.ScreenCommands;
 import com.termux.app.assistant.agent.tools.SavedOutput;
 import com.termux.app.assistant.agent.tools.ToolSearchTool;
 import com.termux.app.assistant.agent.tools.WriteTool;
+import com.termux.app.assistant.phone.PhoneSettings;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
@@ -119,6 +121,9 @@ final class AssistantAgent {
         tools.add(new PlanTool());
         tools.add(new ToolSearchTool(tools));
         if (terminal != null) AssistantTerminalTools.addTo(tools, terminal);
+        PhoneSettings phone = new PhoneSettings(app);
+        ScreenCommands.allowedBy(phone::isOn);
+        tools.add(AssistantPhone.getInstance(app).control.tool(app, sees));
         File guide = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/guide");
         String build = String.valueOf(app.getApplicationInfo().sourceDir) + " " + new File(app.getApplicationInfo().sourceDir).lastModified();
         String appName = AgentAnswers.appName(app);
@@ -171,7 +176,8 @@ final class AssistantAgent {
             + "The launcher's user guide, one file a topic (read it when the user asks about the launcher itself or how to do "
             + "something in it, and before you drive it): " + guide.getPath() + "\n"
             + "- Its settings: the launcher tool. Search first, then set.\n"
-            + "- Apps, panes, Workspaces, the clipboard and the rest: the launcherctl command in bash (launcherctl --help).\n"
+            + "- Apps, more terminals of your own by name (a server, a build beside other work), notifications, the clipboard "
+            + "and the rest: the launcherctl command in bash (launcherctl --help).\n"
             + "- When you tell the user how to do something, name keys, buttons and menus as the guide does.\n"
             + "</launcher>";
     }

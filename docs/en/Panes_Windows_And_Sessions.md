@@ -247,8 +247,11 @@ Workspaces are separate and stay as you saved them.
 
 Programs you run can open, switch and close panes of their own with `launcherctl`: beside or below the
 pane they run in, in a window of their own, or in another Workspace. A program can type into, read and
-close only the panes it opened, never yours. See [launcherctl](LauncherCtl.md).
+close only the panes it opened, never yours. A program can also run a command in a terminal it calls by a
+name, and get its output and exit code; that terminal opens as a window beside the program's. See
+[launcherctl](LauncherCtl.md).
 
 ```sh
+launcherctl run tests -- make test
 launcherctl pane open --no-focus -- htop
 ```

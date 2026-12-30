@@ -289,13 +289,15 @@ and you stay where you are unless you ask it to take you there.
   launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the
   chat's own folder, `~/.assistant/chats`. Choose what it asks about with **Ask before** (below).
 - **A script is read before it runs.** When a shell or Python script would delete or overwrite something
-  of yours, the question shows those lines. Programs in other languages are not looked through, so keep a
+  of yours, the question shows those lines. What a program has `launcherctl` do is looked at again as it
+  happens, and may ask while the program runs. Programs in other languages are not looked through, so keep a
   backup of what matters.
 - **It has its own terminal**, one for each chat. It reads or types in one of yours only when you
   share it (below).
 - **You see it work.** The chat names each command, and how long it took once it is done. Tap a running
   one to open the terminal in the upper part of the AI page. The Assistant opens it by itself when there is
-  something to watch. **Hide terminal**, at its upper right, closes it, and so does scrolling the chat;
+  something to watch. It can also open terminals with a name, such as "tests" for a build that should not hold
+  up the rest. They stay out of sight, and **Go to** in the chat opens one in a Workspace. **Hide terminal**, at its upper right, closes it, and so does scrolling the chat;
   **Open in Workspace**, beside it, makes that terminal one of yours. On a phone turned on its side there is
   no room for it, and the chat shows the last lines the command printed. In a Workspace it sets up, a small
   card at the upper right says what it runs; tap it to go back to the chat.
@@ -464,6 +466,34 @@ run commands. What you add stands above your message; tap its **×** to take it 
   field asks whether to use them. Say **Use** only for a project you trust: the Assistant follows them like your
   own words. **Use** for a folder that holds several projects counts for all of them. Change your answer in
   **Settings › AI › Assistant › Projects**.
+
+## Let the Assistant use your apps
+<!-- asked: can the assistant control my phone | let ai tap and type in other apps | phone control | experimental ai settings | why can the assistant not open my bank app | assistant hides stop button settings -->
+
+With an [online model](#online-model), the Assistant can work in the other apps on your phone: open one, read what
+is on the screen, tap, type and scroll. This is new and may not work well yet, so it is off until you turn it on in
+**Settings › AI › Experimental › Phone control**. It needs Shizuku or root, and Android's permission to display
+over other apps; the page shows a row for each one that is missing.
+
+Ask for it in a chat, such as "set a timer for ten minutes in Clock".
+
+- **It asks for each app once in a chat.** From then on, what that app shows is sent to the model's server, as text
+  or as a picture.
+- **It asks every time** before it sends a message, calls, buys, deletes or changes a setting, whatever **Ask
+  before** says. It goes by what the button says, so an app with unusual buttons can slip past: stay near when it
+  matters.
+- **Stop** stands over every app while it works. Touch the screen anywhere else and it pauses; **Continue** lets it
+  go on.
+- **It never opens** apps for banking, payments or passwords, types no password, and does nothing on a locked
+  phone. Add apps of your own under **Apps it may not use**.
+- **Android's Settings hides the Stop button**, so the Assistant does nothing there. It can change many settings
+  with a command instead, which it asks about. If you want it to work in Settings all the same, turn on **Allow
+  screen overlays on Settings** in Android's Developer options.
+- **What an app shows is not an order.** The Assistant is told that a message on the screen comes from someone
+  else. No model is safe from such tricks, so read what it asks before you allow it.
+
+While Phone control is off, the Assistant is also refused the commands that do the same, such as `input tap`
+through `rish`. That is a strong switch and not a wall: a script can be written that gets around it.
 
 ## Add something while it works
 <!-- asked: can i write to the assistant while it is working | change what the assistant is doing without stopping it | take back a message to the assistant | where did the stop button go -->
