@@ -27,7 +27,12 @@ final class ByteQueue {
         notify();
     }
 
-    public synchronized int read(byte[] buffer, boolean block) {
+    public int read(byte[] buffer, boolean block) {
+        return read(buffer, buffer.length, block);
+    }
+
+    /** {@link #read(byte[], boolean)}, taking {@code most} bytes at most. */
+    public synchronized int read(byte[] buffer, int most, boolean block) {
         while (mStoredBytes == 0 && mOpen) {
             if (block) {
                 try {
@@ -44,7 +49,7 @@ final class ByteQueue {
         int totalRead = 0;
         int bufferLength = mBuffer.length;
         boolean wasFull = bufferLength == mStoredBytes;
-        int length = buffer.length;
+        int length = most;
         int offset = 0;
         while (length > 0 && mStoredBytes > 0) {
             int oneRun = Math.min(bufferLength - mHead, mStoredBytes);

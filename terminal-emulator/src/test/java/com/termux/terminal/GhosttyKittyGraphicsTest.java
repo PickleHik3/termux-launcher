@@ -238,6 +238,47 @@ public class GhosttyKittyGraphicsTest extends TerminalTestCase {
         assertEquals("query OK " + queryOk + ", load OK " + loaded, loaded, queryOk);
     }
 
+    /**
+     * kitten 0.51 asks with S set to the length of the file's path, for a file of three bytes. A no
+     * sends every picture through the pty (ghostty/patches/0002-*.patch).
+     */
+    public void testKittensOwnQuestionAboutTempFilesIsAnsweredYes() throws Exception {
+        if (!ghostty(10, 4)) return;
+        mOutput.getOutputAndClear();
+        String path = tempFilePayload();
+        enterString(apc("a=q,i=1,s=1,v=1,f=32,t=t,S=" + Base64.getDecoder().decode(path).length, path));
+        assertEquals("\033_Gi=1;OK\033\\", mOutput.getOutputAndClear());
+    }
+
+    /** A picture with bytes missing is still refused, whatever size the program names. */
+    public void testAFileShorterThanItsPictureIsRefused() throws Exception {
+        if (!ghostty(10, 4)) return;
+        mOutput.getOutputAndClear();
+        enterString(apc("a=t,i=2,s=2,v=1,f=32,t=t,S=8", tempFilePayload()));
+        assertEquals("\033_Gi=2;EINVAL: invalid data\033\\", mOutput.getOutputAndClear());
+    }
+
+    /**
+     * The library's own delete reaches {@link KittyTempFiles}: the linker sends it there
+     * (--wrap=unlinkat in build-libghostty.sh), which a library that deletes some other way would
+     * slip past without a word.
+     */
+    public void testTheLibraryLeavesDeletingATempFileToTheOtherThread() throws Exception {
+        if (!ghostty(10, 4)) return;
+        List<Runnable> work = new ArrayList<>();
+        java.util.concurrent.Executor own = KittyTempFiles.deleter;
+        KittyTempFiles.deleter = work::add;
+        try {
+            String path = tempFilePayload();
+            enterString(apc("a=t,i=23,s=1,v=1,f=32,t=t,q=2", path));
+            assertFalse(new File(new String(Base64.getDecoder().decode(path), StandardCharsets.UTF_8)).exists());
+            assertEquals(1, work.size());
+        } finally {
+            KittyTempFiles.deleter = own;
+            for (Runnable delete : work) delete.run();
+        }
+    }
+
     // ---- transmit, place, pixels ----
 
     public void testATransmittedImageIsPlacedAtTheCursorWithItsPixels() {

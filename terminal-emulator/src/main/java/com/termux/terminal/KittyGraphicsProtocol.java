@@ -458,8 +458,7 @@ final class KittyGraphicsProtocol {
             error = "EBADF:cannot read transmission file";
         } finally {
             // Deleted whether or not it could be read: the client handed the file over.
-            if (deletable) //noinspection ResultOfMethodCallIgnored
-                file.delete();
+            if (deletable) KittyTempFiles.delete(file);
         }
         if (data == null) {
             reply(command, error, true, always);
