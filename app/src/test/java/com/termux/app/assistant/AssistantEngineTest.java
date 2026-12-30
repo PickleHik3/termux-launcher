@@ -733,7 +733,7 @@ public class AssistantEngineTest {
         engine.send(chat, "q");
         AssistantMessage m = last(chat);
         assertEquals("answer", m.text);
-        assertEquals("hm ok late", m.thinking);
+        assertEquals("what it thinks after its words is another paragraph", "hm ok\n\n late", m.thinking);
         assertEquals(Long.valueOf(3000), m.thinkingMs);
         // The first thinking delta is the first token.
         assertEquals(Long.valueOf(100), m.ttftMs);

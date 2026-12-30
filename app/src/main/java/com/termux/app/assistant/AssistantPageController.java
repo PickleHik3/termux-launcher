@@ -427,8 +427,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         page.postOnAnimation(renderRunnable);
     }
 
-    /** The ended answers whose work is shown whole; not saved, so a chat opens with each folded. */
+    /** The ended answers whose work stays open, and the cards the user opened or folded; not saved, so a chat opens with each folded. */
     private final java.util.Set<Long> unfolded = new java.util.HashSet<>();
+    private final java.util.Map<String, Boolean> opened = new java.util.HashMap<>();
     /** The answer that was being written at the last render, 0 for none, and the chat that was open then. */
     private long written, writtenIn;
     /** The page just came: what it asks stood there already. */
@@ -467,7 +468,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.missed = snap.missed;
         rc.waits = snap.waits;
         rc.waitsTitle = snap.waitsTitle;
-        rc.terminalTakes = stage.takes(snap.generatingId);
+        rc.terminalTakes = stage.takes();
         rc.terminalShows = stage.canShow(snap.generatingId);
         rc.terminalAt = stage.at();
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
@@ -482,6 +483,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         written = snap.generatingId;
         writtenIn = snap.chatId;
         rc.unfolded = unfolded;
+        rc.opened = opened;
         answerNotice = answerNotice(snap, rc.offerE2b);
         rc.status = answerSays = answerStatus(snap);
         rowsLeaveOut = rc.saidInField = saidInField();
@@ -512,7 +514,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked, rc.modelName,
                 snap.agent == null ? null : StartedAgent.title(snap.agent.kind, snap.agent.name)));
         if (asked != null) {
-            chatView.setAsked(snap.generatingId, snap.job.steps.size() - 1);
+            chatView.setAsked(snap.generatingId);
             String question = snap.generatingId + "." + snap.job.steps.size();
             // Felt once, by who has the page before them.
             if (ticked.add(question) && shown && !arrives && page.hasWindowFocus()) page.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
@@ -1381,9 +1383,17 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
+    public void swapEarlier(long messageId, int step) {
+        AssistantEngine.getInstance(context).swapEarlier(conversation.snapshot().chatId, messageId, step, (outcome, file) -> {
+            if (outcome == com.termux.app.assistant.agent.tools.EarlierFiles.Outcome.BACK) return;
+            AppNotice.show(context, context.getString(outcome == com.termux.app.assistant.agent.tools.EarlierFiles.Outcome.FAILED
+                ? R.string.assistant_work_not_put_back : R.string.assistant_work_changed_since, file.getName()));
+        });
+    }
+
+    @Override
     public void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
-        if (unfold) unfolded.add(row.messageId);
-        else unfolded.remove(row.messageId);
+        opened.put(row.key, unfold);
         staysPut = true;
         chatView.keepInPlace(row.key, this::render);
         staysPut = false;

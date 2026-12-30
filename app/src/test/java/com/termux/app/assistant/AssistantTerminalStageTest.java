@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -71,11 +72,11 @@ public class AssistantTerminalStageTest {
     public void itOpensWhenTheModelAsksForItAndNotOtherwise() {
         stage.render(1, 2, runs);
         assertEquals("closed, opens", seen(2));
-        assertTrue(stage.takes(2));
+        assertFalse("nobody sees there what it prints", stage.takes());
         stage.render(1, 2, runs.lastBecame(AssistantJob.State.DONE, 0, "ok").with("make test", AssistantJob.State.RUNNING, null, 0, false,
             AssistantJob.Kind.PROGRAM, -1, true));
         assertEquals("open", seen(2));
-        assertTrue(stage.takes(2));
+        assertTrue(stage.takes());
     }
 
     @Test

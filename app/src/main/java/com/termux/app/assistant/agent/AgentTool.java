@@ -48,6 +48,16 @@ public interface AgentTool {
         return path instanceof String ? name() + " " + path : name();
     }
 
+    /** The file this call writes over, before it is made; null for a tool that writes over none, and where there is none yet. */
+    @Nullable default java.io.File writesOver(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return null;
+    }
+
+    /** How many lines this call gives a file and how many it takes from it, before it is made; null for a tool that changes none. */
+    @Nullable default int[] linesChanged(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return null;
+    }
+
     /**
      * What a yes "for this chat" to one of its calls covers, by name: a yes to changing files is
      * none to changing settings.

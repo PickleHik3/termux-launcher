@@ -92,8 +92,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void goToWorkspace(int pane) {
         }
 
-        /** All that {@code row}'s answer did before its last words is shown under it, or folds again. */
+        /** All of the card of work {@code row} is shown, or it folds to its title. */
         default void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
+        }
+
+        /** The file step {@code step} of the answer changed goes back to what it was, or to what the step made of it when it is there already. */
+        default void swapEarlier(long messageId, int step) {
         }
 
         /** The chat's terminal opens in a Workspace. */
@@ -134,9 +138,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     private static final int ANSWER_INSET_DP = AssistantRail.TEXT_INSET_DP;
     /** Where the words beside an icon begin, on a line with no card, dp. */
     private static final int BESIDE_ICON_DP = AssistantRail.WORDS_DP;
-    /** The corners of a bubble, of a card's end, and of either where it stands close to the next of its answer, dp. */
+    /** The corners of a bubble and a card, and of either where it stands close to the next of its answer, dp. */
     static final int BUBBLE_DP = 20;
-    private static final int CARD_DP = 16, CLOSE_DP = 6;
+    private static final int CLOSE_DP = 6;
     /** Between what stands close together, dp. */
     private static final int CLOSE_GAP_DP = 3;
     /** Between an answer and what stands under it, the face at work or what can be done with it, dp: it ends where it was. */
@@ -150,8 +154,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     static final int FACE_ROOM_WIDE_DP = 52, FACE_ROOM_HIGH_DP = 44;
     /** The face's bubble stands this far within its row, over and under it, dp. */
     static final int FACE_GROUND_IN_DP = 2;
-    /** As many of a working answer's steps are shown. */
-    private static final int LIVE_STEPS = 3;
     /** An app's icon on a summary's card, dp. */
     static final int APP_ICON_DP = 28;
 
@@ -206,10 +208,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
-    /** The name of step {@code index} of an answer ({@link AssistantThreadRide#name}). */
+    /** Step {@code index} of an answer, from 0. */
     @NonNull
     static String pieceOf(long messageId, int index) {
         return "m" + messageId + "#" + index;
+    }
+
+    /** What the names of an answer's cards of work begin with ({@link AssistantThreadRide#name}). */
+    @NonNull
+    static String workOf(long messageId) {
+        return "w" + messageId + ".";
     }
 
     /** Whether some of what is shown goes away with {@code next}: a row, or the steps of one that is done. */
@@ -218,7 +226,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         for (AssistantRows.Row row : rows) {
             while (at < next.size() && !next.get(at).key.equals(row.key)) at++;
             if (at == next.size()) return true;
-            if (row.jobLive && !next.get(at).jobLive || row.unfolded && !next.get(at).unfolded) return true;
+            if (row.standing() > next.get(at).standing()) return true;
         }
         return false;
     }
@@ -305,9 +313,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             case UNSURE: return StatusHolder.unsure(context);
             case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
-            case JOB: return new JobHolder(context, actions, inPlace, expandedJobs, fill -> {
+            case JOB: return new JobHolder(new AssistantWorkView(context, actions, inPlace, expandedJobs, expandedThinking, fill -> {
                 if (terminal != null) terminal.setGround(fill);
-            });
+            }));
             case MISSED: return new MissedHolder(context, actions);
             case TERMINAL: return new TerminalHolder(context);
             case TAIL: return new TailHolder(context, inPlace, expandedJobs);
@@ -353,7 +361,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 terminal.setLayoutParams(lp);
             }
             terminal.setInk(p.onSurfaceVariant);
-            float[] radii = corners(terminal, CARD_DP, row.starts, row.ends);
+            float[] radii = corners(terminal, row.starts, row.ends, false);
             // Its command's row says what ground they stand on.
             if (row.goesOn) java.util.Arrays.fill(radii, 0, 4, 0f);
             else terminal.setGround(p.stepLook);
@@ -405,56 +413,36 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
-    /**
-     * Gives {@code view} a ground in {@code fill} with an edge in {@code edge} (0 for none): round at its end by
-     * {@code endDp}, and at its start by the bubble's corner where it begins or ends its answer.
-     */
-    private static void ground(@NonNull View view, int fill, int edge, int endDp, boolean starts, boolean ends) {
-        ground(view, fill, edge, corners(view, endDp, starts, ends));
-    }
-
-    private static void ground(@NonNull View view, int fill, int edge, @NonNull float[] radii) {
-        Context context = view.getContext();
+    static void ground(@NonNull View view, int fill, @NonNull float[] radii) {
         AssistantGround ground = view.getBackground() instanceof AssistantGround ? (AssistantGround) view.getBackground() : new AssistantGround();
-        ground.wear(fill, edge, AssistantUi.dp(context, 1.5f), radii);
+        ground.wear(fill, radii);
         if (view.getBackground() != ground) view.setBackground(ground);
     }
 
+    /** The corners of a bubble or a card, smaller where it stands close to another of its answer; {@code opens}: the terminal goes on from its lower end. */
     @NonNull
-    private static float[] corners(@NonNull View view, int endDp, boolean starts, boolean ends) {
-        Context context = view.getContext();
-        float end = AssistantUi.dp(context, endDp), top = AssistantUi.dp(context, starts ? BUBBLE_DP : CLOSE_DP),
-            bottom = AssistantUi.dp(context, ends ? BUBBLE_DP : CLOSE_DP);
+    static float[] corners(@NonNull View view, boolean starts, boolean ends, boolean opens) {
+        float top = AssistantUi.dp(view.getContext(), starts ? BUBBLE_DP : CLOSE_DP),
+            bottom = opens ? 0f : AssistantUi.dp(view.getContext(), ends ? BUBBLE_DP : CLOSE_DP);
         float[] radii = new float[8];
-        // The launcher's pages run left to right in every language.
-        setRadii(radii, top, end, end, bottom);
-        return radii;
-    }
-
-    /** A card's corners; {@code opens}: the terminal goes on from its lower end. */
-    @NonNull
-    private static float[] cardCorners(@NonNull View view, boolean starts, boolean ends, boolean opens) {
-        float[] radii = corners(view, CARD_DP, starts, ends);
-        if (opens) java.util.Arrays.fill(radii, 4, 8, 0f);
+        setRadii(radii, top, top, bottom, bottom);
         return radii;
     }
 
     /** Where a finger lights {@code view}, in its own corners. */
     @NonNull
-    private static android.graphics.drawable.Drawable pressed(@NonNull View view, @NonNull float[] radii) {
+    static android.graphics.drawable.Drawable pressed(@NonNull View view, @NonNull float[] radii) {
         GradientDrawable mask = AssistantUi.fill(android.graphics.Color.WHITE, 0f);
         mask.setCornerRadii(radii);
         return AssistantUi.ripple(view.getContext(), mask);
     }
 
     /**
-     * The line that folds a part of an answer: an arrow, a few quiet words and, for steps, a mark in the colour of
-     * each. What it opens stands under it.
+     * The line that folds a part of an answer: an arrow and a few quiet words. What it opens stands under it.
      */
     private static final class FoldLine extends LinearLayout {
         private final ImageView chevron;
         private final TextView label;
-        private final Marks marks;
         private boolean open;
 
         FoldLine(@NonNull Context context) {
@@ -471,21 +459,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             addView(chevron, cp);
             label = AssistantUi.text(context);
             addView(label, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            marks = new Marks(context);
-            LayoutParams mp = new LayoutParams(0, AssistantUi.dp(context, 6), 1f);
-            mp.setMarginStart(AssistantUi.dp(context, 12));
-            addView(marks, mp);
         }
 
-        /** {@code says}: what the marks' colours say, for the ear. */
-        void show(@NonNull String words, @Nullable String says, @NonNull int[] inks, boolean starts, boolean ends, boolean opens, @NonNull AssistantUi.Palette p) {
+        void show(@NonNull String words, boolean starts, boolean ends, @NonNull AssistantUi.Palette p) {
             AssistantUi.meta(label, p.onSurfaceVariant);
             chevron.setColorFilter(p.onSurfaceVariant);
             label.setText(words);
-            label.setContentDescription(says == null ? null : words + ". " + says);
-            marks.show(inks);
-            float[] radii = cardCorners(this, starts, ends, opens);
-            ground(this, p.stepLook, 0, radii);
+            float[] radii = corners(this, starts, ends, false);
+            ground(this, p.stepLook, radii);
             setForeground(pressed(this, radii));
         }
 
@@ -501,44 +482,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
-    private static final int[] NO_MARKS = new int[0];
-
-    /** A short bar for each folded step, in its colour, as many as there is room for. */
-    private static final class Marks extends View {
-        private static final int WIDE_DP = 12, GAP_DP = 3;
-        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private int[] inks = new int[0];
-
-        Marks(@NonNull Context context) {
-            super(context);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        }
-
-        void show(@NonNull int[] inks) {
-            if (java.util.Arrays.equals(this.inks, inks)) return;
-            this.inks = inks;
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(@NonNull android.graphics.Canvas canvas) {
-            int wide = AssistantUi.dp(getContext(), WIDE_DP), step = wide + AssistantUi.dp(getContext(), GAP_DP);
-            float round = getHeight() / 2f;
-            boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
-            for (int i = 0; i < inks.length && i * step + wide <= getWidth(); i++) {
-                int left = rtl ? getWidth() - i * step - wide : i * step;
-                paint.setColor(inks[i]);
-                canvas.drawRoundRect(left, 0, left + wide, getHeight(), round, round, paint);
-            }
-        }
-    }
-
     /** What a tap on {@code view} does, for who hears the page; nothing where a tap does nothing. */
-    private static void sayTap(@NonNull View view, @NonNull AccessibilityNodeInfo info, boolean open) {
+    static void sayTap(@NonNull View view, @NonNull AccessibilityNodeInfo info, boolean open) {
         sayTap(view, info, open ? R.string.assistant_job_hide : R.string.assistant_job_show);
     }
 
-    private static void sayTap(@NonNull View view, @NonNull AccessibilityNodeInfo info, @androidx.annotation.StringRes int what) {
+    static void sayTap(@NonNull View view, @NonNull AccessibilityNodeInfo info, @androidx.annotation.StringRes int what) {
         if (!view.isClickable()) return;
         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, view.getContext().getString(what)));
     }
@@ -799,8 +748,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 return;
             }
             boolean ends = r.ends && r.text.isEmpty();
-            ground(thinkingCard, p.stepLook, 0, CARD_DP, r.starts, ends);
-            thinkingHeader.show(thinkingLabel(thinkingHeader.getContext(), r), null, NO_MARKS, r.starts, ends, false, p);
+            ground(thinkingCard, p.stepLook, corners(thinkingCard, r.starts, ends, false));
+            thinkingHeader.show(thinkingLabel(thinkingHeader.getContext(), r), r.starts, ends, p);
             thinkingHeader.setBackground(null);
             AssistantUi.bodySmall(thinkingText, p.onSurfaceVariant);
             applyThinkingOpen(r);
@@ -828,14 +777,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 button.setTranslationX(px);
                 if (px != 0) button.animate().translationX(0f).setDuration(AssistantThreadRide.MS).setInterpolator(AssistantChatFace.CURVE);
             }
-        }
-
-        private static String thinkingLabel(@NonNull Context c, @NonNull AssistantRows.Row r) {
-            if (r.thinkingLive) return c.getString(R.string.assistant_thinking_live);
-            // The time was lost (the process died mid-thought).
-            if (r.thinkingMs < 0L) return c.getString(R.string.assistant_thought);
-            return c.getString(R.string.assistant_thought_for, AssistantSpeed.timeWithUnit(r.thinkingMs,
-                c.getString(R.string.assistant_speed_seconds)));
         }
 
         private void bindSpeed(@NonNull AssistantRows.Row r) {
@@ -869,8 +810,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             bindThinking(r, p);
             AssistantUi.setVisible(column, !r.text.isEmpty());
             if (!r.text.isEmpty()) {
-                AssistantMarkdownViews.bind(column, AssistantMarkdown.parse(r.text), p, r.inFold, codeActions);
-                ground(column, p.bubble, 0, BUBBLE_DP, r.starts && !r.hasThinking(), r.ends);
+                AssistantMarkdownViews.bind(column, AssistantMarkdown.parse(r.text), p, false, codeActions);
+                ground(column, p.bubble, corners(column, r.starts && !r.hasThinking(), r.ends, false));
             }
             LinearLayout.LayoutParams under = (LinearLayout.LayoutParams) column.getLayoutParams();
             int gap = r.hasThinking() ? AssistantUi.dp(itemView.getContext(), CLOSE_GAP_DP) : 0;
@@ -1341,430 +1282,38 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
-    // ------------------------------------------------------------------------------ terminal job
+    // ------------------------------------------------------------------------------ work
 
-    /**
-     * What an answer does, a card for each step in the colour of what it does: the newest of one at work, and
-     * afterwards all of them, each opening to all of it and what it printed. {@link AssistantRows#FOLDS_FROM} or
-     * more in a row are one line that opens to those; one that lost something stands under that line all the same.
-     * The step the user is asked about is no part of it: the field asks ({@link AssistantAskView}).
-     */
+    /** What an answer did, as one card ({@link AssistantWorkView}). */
     private static final class JobHolder extends Holder {
-        private final LinearLayout column;
-        private final LinearLayout steps;
-        private final FoldLine fold;
-        /** The way to where it worked. */
-        private final MaterialButton open;
-        /** Told the ground of its last card, which the terminal goes on from. */
-        private final java.util.function.IntConsumer under;
-        private final Actions actions;
-        private final InPlace inPlace;
-        private final Set<String> expanded;
-        private AssistantRows.Row row;
-        private AssistantUi.Palette palette;
+        private final AssistantWorkView card;
 
-        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<String> expanded,
-                  @NonNull java.util.function.IntConsumer under) {
-            super(new FrameLayout(context));
-            this.under = under;
-            this.actions = actions;
-            this.inPlace = inPlace;
-            this.expanded = expanded;
+        JobHolder(@NonNull AssistantWorkView card) {
+            super(new FrameLayout(card.getContext()));
+            this.card = card;
             ((ViewGroup) itemView).setClipChildren(false);
-            column = new LinearLayout(context);
-            column.setOrientation(LinearLayout.VERTICAL);
-            column.setClipChildren(false);
-            fold = new FoldLine(context);
-            fold.setOnClickListener(v -> {
-                if (row == null) return;
-                if (row.folds) actions.unfold(row, !row.unfolded);
-                else toggle(row.key);
-            });
-            column.addView(fold, wide());
-            steps = new LinearLayout(context);
-            steps.setOrientation(LinearLayout.VERTICAL);
-            steps.setClipChildren(false);
-            column.addView(steps, wide());
-            open = small(context);
-            open.setOnClickListener(v -> {
-                if (row != null && row.jobGoesTo != null) actions.goToWorkspace(row.jobGoesToPane);
-                else actions.openTerminal();
-            });
-            column.addView(open, own());
-            ((FrameLayout) itemView).addView(column, new FrameLayout.LayoutParams(
+            ((FrameLayout) itemView).addView(card, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            column.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        }
-
-        private static LinearLayout.LayoutParams wide() {
-            return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-
-        private static LinearLayout.LayoutParams own() {
-            return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-
-        /** A small filled button; what is touched is as tall as a finger. */
-        private static MaterialButton small(@NonNull Context context) {
-            MaterialButton b = AssistantUi.pill(context);
-            int inset = AssistantUi.dp(context, 5), side = AssistantUi.dp(context, 14);
-            b.setInsetTop(inset);
-            b.setInsetBottom(inset);
-            b.setPadding(side, 0, side, 0);
-            b.setTextSize(14f);
-            return b;
         }
 
         @Override
         void bind(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
-            row = r;
-            palette = p;
-            Context context = itemView.getContext();
-            AssistantJob job = r.job;
-            if (job == null || job.last() == null) return;
-            boolean asking = r.asks();
-            AssistantThreadRide.name(fold, "f" + r.piece);
-            AssistantThreadRide.name(open, "o" + r.piece);
-
-            // Under a folded answer's line the steps are not folded once more.
-            boolean folds = r.folds || !r.jobLive && !r.inFold && job.steps.size() >= AssistantRows.FOLDS_FROM;
-            boolean unfolded = r.folds ? r.unfolded : folds && expanded.contains(r.key);
-            // The newest are enough to follow it by, beside the agents that are not done; all of them are there once it is done.
-            int count = job.steps.size() - (asking ? 1 : 0), newest = count;
-            for (int i = count - 1, works = 0; r.jobLive && i >= 0 && works < LIVE_STEPS; i--) {
-                if (job.steps.get(i).kind == AssistantJob.Kind.PLAN || r.work.containsKey(i)) continue;
-                works++;
-                newest = i;
-            }
-            int shown = 0;
-            boolean looksIn = unfolded || r.inFold;
-            // The way to the terminal stands under the newest step: where it is not seen yet, that one opens to it, whatever it was.
-            boolean leads = r.jobOpens && r.jobGoesTo == null && !looksIn;
-            for (int i = 0; i < count; i++) {
-                AssistantJob.Step step = job.steps.get(i);
-                boolean plan = step.kind == AssistantJob.Kind.PLAN;
-                boolean stands = r.jobLive ? !plan && (i >= newest || step.loses() || r.work.containsKey(i))
-                    : r.folds ? !unfolded && step.loses() : !folds || unfolded || step.loses();
-                if (!stands || plan && r.planElsewhere) continue;
-                if (steps.getChildCount() == shown) steps.addView(new StepView(context), under(context));
-                StepView view = (StepView) steps.getChildAt(shown++);
-                AssistantThreadRide.name(view, pieceOf(r.messageId, r.jobStep - job.steps.size() + i));
-                boolean typed = step.kind == AssistantJob.Kind.COMMAND || step.kind == AssistantJob.Kind.PROGRAM;
-                boolean runs = r.jobLive && step.state == AssistantJob.State.RUNNING;
-                boolean shows = r.jobLive && typed && r.jobShows;
-                String key = r.key + "#" + i;
-                boolean isOpen = !r.jobLive && expanded.contains(key);
-                // An agent's line leads to its chat, and says what it does there now.
-                Conversation.Work work = r.work.get(i);
-                // One that was not started has none.
-                view.agent(work != null ? saysOf(work) : step.kind == AssistantJob.Kind.AGENT && step.failed() ? R.string.assistant_inbox_failed : 0, step.chat > 0L);
-                view.show(step, p, runs || work == Conversation.Work.WORKS, runs && !r.jobTaken, isOpen, leads && !r.jobLive && i == count - 1, shows,
-                    step.chat > 0L ? () -> actions.openAgent(step.chat) : r.jobLive ? shows ? actions::showTerminal : null : () -> toggle(key));
-                looksIn |= isOpen;
-            }
-            if (steps.getChildCount() > shown) steps.removeViews(shown, steps.getChildCount() - shown);
-            AssistantUi.setVisible(steps, shown > 0);
-
-            AssistantUi.setVisible(fold, folds);
-            if (folds) {
-                int[] inks = inks(job, p, !unfolded);
-                int told = inks.length == 0 ? job.counted() : inks.length;
-                fold.show(job.ran() == 0 ? context.getString(R.string.assistant_job_refused)
-                    : context.getResources().getQuantityString(R.plurals.assistant_job_steps, told, told), touched(job, p) ? context.getString(R.string.assistant_step_own) : null, inks, r.starts, r.ends && shown == 0, r.opensUnder && shown == 0, p);
-                fold.setOpen(unfolded);
-            }
-            for (int i = 0; i < shown; i++) {
-                ((StepView) steps.getChildAt(i)).stand(r.starts && !folds && i == 0, r.ends && i == shown - 1, r.opensUnder && i == shown - 1);
-                LinearLayout.LayoutParams at = (LinearLayout.LayoutParams) steps.getChildAt(i).getLayoutParams();
-                int gap = i == 0 && !folds ? 0 : AssistantUi.dp(context, CLOSE_GAP_DP);
-                if (at.topMargin == gap) continue;
-                at.topMargin = gap;
-                steps.getChildAt(i).setLayoutParams(at);
-            }
-
-            if (r.opensUnder) under.accept(shown == 0 ? p.stepLook : ((StepView) steps.getChildAt(shown - 1)).fill);
-
-            // An open terminal has it itself.
-            boolean opens = !asking && (r.jobGoesTo != null || r.jobOpens && !r.jobLive && !r.opensUnder && looksIn);
-            AssistantUi.setVisible(open, opens);
-            open.setText(r.jobGoesTo != null ? context.getString(R.string.assistant_job_go, r.jobGoesTo) : context.getString(R.string.assistant_job_open));
-            open.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.secondaryContainer));
-            open.setTextColor(p.onSecondaryContainer);
-        }
-
-        /** Whether a step in it touched something of the user's; one that lost something stands on its own and says so. */
-        private static boolean touched(@NonNull AssistantJob job, @NonNull AssistantUi.Palette p) {
-            for (AssistantJob.Step step : job.steps) if (AssistantStepLook.of(step, p).says == R.string.assistant_step_own) return true;
-            return false;
-        }
-
-        /** The colour of each step a fold tells of; {@code apart}: those that lost something stand on their own. */
-        @NonNull
-        private static int[] inks(@NonNull AssistantJob job, @NonNull AssistantUi.Palette p, boolean apart) {
-            int[] inks = new int[job.steps.size()];
-            int n = 0;
-            for (AssistantJob.Step step : job.steps) {
-                if (step.kind != AssistantJob.Kind.PLAN && !(apart && step.loses())) inks[n++] = AssistantStepLook.of(step, p).ink;
-            }
-            return java.util.Arrays.copyOf(inks, n);
-        }
-
-        /** Opens or closes what has {@code key} in this row. */
-        private void toggle(@NonNull String key) {
-            if (row == null) return;
-            if (!expanded.remove(key)) expanded.add(key);
-            inPlace.keep(row.key, () -> bind(row, palette), false);
-        }
-
-        private static LinearLayout.LayoutParams under(@NonNull Context context) {
-            LinearLayout.LayoutParams p = wide();
-            p.topMargin = AssistantUi.dp(context, CLOSE_GAP_DP);
-            return p;
-        }
-
-        /**
-         * One step, a card: its line, and under it what it printed and how it ended. Shown again it keeps its views,
-         * so a finger or the focus on the line stays there.
-         */
-        private static final class StepView extends LinearLayout {
-            private static final int OUTPUT_LINES = 12;
-            /** Of a program that still runs. */
-            private static final int LIVE_LINES = 4;
-            private final StepLine line;
-            private final TextView printed;
-            private final TextView state;
-            private AssistantStepLook look;
-            private boolean refused;
-            private int says;
-            private boolean leadsToChat;
-            /** What it stands on, which what opens under it goes on with. */
-            private int fill;
-
-            StepView(@NonNull Context context) {
-                super(context);
-                setOrientation(VERTICAL);
-                line = new StepLine(context);
-                addView(line, wide());
-                printed = AssistantUi.mono(context, 12f);
-                state = AssistantUi.text(context);
-                addView(printed, wide());
-                addView(state, wide());
-            }
-
-            /** What the agent the next {@link #show} is about does now, 0 for nothing; {@code there}: a tap goes to its chat. */
-            void agent(@StringRes int says, boolean there) {
-                this.says = says;
-                leadsToChat = there;
-            }
-
-            /**
-             * @param live it runs now
-             * @param bare what it prints is seen nowhere else: the end of that stands under it
-             * @param leads something else opens with it
-             * @param shows a tap opens the terminal, not the step
-             */
-            void show(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p, boolean live, boolean bare, boolean open,
-                      boolean leads, boolean shows, @Nullable Runnable tap) {
-                look = AssistantStepLook.of(step, p);
-                int in = AssistantUi.dp(getContext(), CARD_WORDS_DP), end = AssistantUi.dp(getContext(), WORDS_SIDE_DP),
-                    under = AssistantUi.dp(getContext(), 8);
-                printed.setPaddingRelative(in, 0, end, under);
-                state.setPaddingRelative(in, 0, end, under);
-                refused = step.state == AssistantJob.State.REFUSED;
-                fill = refused ? p.bubble : look.fill;
-                String output = refused ? "" : step.output.trim();
-                boolean longer = !step.builds() && step.command.trim().indexOf('\n') >= 0;
-                line.agent(says, leadsToChat);
-                line.show(step, look, p, live, open, leadsToChat || leads || longer || !output.isEmpty() || step.failed()
-                    || step.state == AssistantJob.State.STOPPED, shows, tap);
-                boolean prints = !output.isEmpty() && (open || bare && step.kind == AssistantJob.Kind.PROGRAM);
-                AssistantUi.setVisible(printed, prints);
-                if (prints) {
-                    String[] lines = output.split("\n");
-                    int from = Math.max(0, lines.length - (live ? LIVE_LINES : OUTPUT_LINES));
-                    printed.setTextColor(p.onSurfaceVariant);
-                    printed.setMaxLines(live ? LIVE_LINES : Integer.MAX_VALUE);
-                    printed.setEllipsize(live ? android.text.TextUtils.TruncateAt.END : null);
-                    printed.setText(String.join("\n", java.util.Arrays.asList(lines).subList(from, lines.length)));
-                }
-                // That one never ran is seen without opening it.
-                String said = refused ? getContext().getString(R.string.assistant_job_refused)
-                    : !open ? null : step.state == AssistantJob.State.STOPPED ? getContext().getString(R.string.assistant_stopped)
-                    : step.failed() ? getContext().getString(R.string.assistant_job_failed, step.exitCode) : null;
-                AssistantUi.setVisible(state, said != null);
-                if (said == null) return;
-                AssistantUi.meta(state, step.failed() ? p.error : p.onSurfaceVariant);
-                state.setText(said);
-            }
-
-            /** Where it stands in its answer. One that never ran has its colour at the edge alone, on a ground like the answer's. */
-            void stand(boolean starts, boolean ends, boolean opens) {
-                float[] radii = cardCorners(this, starts, ends, opens);
-                ground(this, fill,
-                    refused ? androidx.core.graphics.ColorUtils.setAlphaComponent(look.ink, 150) : 0, radii);
-                line.setBackground(pressed(this, radii));
-            }
-        }
-
-        /**
-         * What a step does as an icon, its first line, two while it runs, or all of it once open, and how long it took.
-         * Of one that touches what the user has there are more lines to read without opening it.
-         */
-        private static final class StepLine extends LinearLayout {
-            private static final int HEIGHT_DP = 40, TOLD_LINES = 6;
-            /** One that was done sooner says nothing of its time. */
-            private static final long LEAST_MS = 100L;
-            private final ImageView icon;
-            private final LinearLayout words;
-            private final TextView time;
-            /** It runs: turning where its time will be. */
-            private final android.widget.ProgressBar runs;
-            private boolean shows;
-            private boolean opens;
-            private boolean open;
-            private int says;
-            private boolean leadsToChat;
-
-            StepLine(@NonNull Context context) {
-                super(context);
-                setBaselineAligned(false);
-                icon = new ImageView(context);
-                int size = AssistantUi.dp(context, CARD_ICON_DP);
-                LayoutParams ip = new LayoutParams(size, size);
-                ip.setMarginEnd(AssistantUi.dp(context, CARD_AFTER_ICON_DP));
-                addView(icon, ip);
-                words = new LinearLayout(context);
-                words.setOrientation(VERTICAL);
-                addView(words, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-                time = AssistantUi.text(context);
-                time.setTextSize(13f);
-                time.setFontFeatureSettings("tnum");
-                time.setIncludeFontPadding(false);
-                time.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                LayoutParams tp = own();
-                tp.setMarginStart(AssistantUi.dp(context, 12));
-                addView(time, tp);
-                runs = new android.widget.ProgressBar(context);
-                runs.setIndeterminate(true);
-                runs.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                LayoutParams rp = new LayoutParams(AssistantUi.dp(context, 14), AssistantUi.dp(context, 14));
-                rp.setMarginStart(AssistantUi.dp(context, 12));
-                addView(runs, rp);
-            }
-
-            /** As {@link StepView#agent}. */
-            void agent(@StringRes int says, boolean there) {
-                this.says = says;
-                leadsToChat = there;
-            }
-
-            /**
-             * @param more there is more than its line shows, besides what may not fit
-             * @param shows the tap opens the terminal, which there is however little the line says
-             */
-            void show(@NonNull AssistantJob.Step step, @NonNull AssistantStepLook look, @NonNull AssistantUi.Palette p, boolean live, boolean open,
-                      boolean more, boolean shows, @Nullable Runnable toggle) {
-                Context context = getContext();
-                icon.setImageResource(look.icon);
-                icon.setColorFilter(look.ink);
-                icon.setImportantForAccessibility(look.says == 0 ? View.IMPORTANT_FOR_ACCESSIBILITY_NO : View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-                icon.setContentDescription(look.says == 0 ? null : context.getString(look.says));
-                AssistantUi.setVisible(runs, live);
-                runs.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(look.ink));
-                String command = step.command.trim();
-                // Each pane it sets up has its line; of anything else the first one names it.
-                boolean panes = step.builds() && !open, plan = step.kind == AssistantJob.Kind.PLAN, told = look.says != 0 && !panes;
-                String[] lines = command.split("\n", panes ? -1 : 2);
-                int count = panes ? lines.length : 1;
-                if (words.getChildCount() > count) words.removeViews(count, words.getChildCount() - count);
-                while (words.getChildCount() < count) {
-                    TextView line = AssistantUi.mono(context, 13f);
-                    // As much room over its letters as under them, or they stand high in the card.
-                    line.setIncludeFontPadding(false);
-                    words.addView(line, wide());
-                }
-                for (int i = 0; i < count; i++) {
-                    TextView line = (TextView) words.getChildAt(i);
-                    line.setTypeface(step.kind == AssistantJob.Kind.SETTING || step.kind == AssistantJob.Kind.PHONE || step.kind == AssistantJob.Kind.AGENT || plan ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
-                    line.setTextColor(p.onSurface);
-                    line.setMaxLines(open ? Integer.MAX_VALUE : told ? TOLD_LINES : live && !panes && !plan ? 2 : 1);
-                    line.setEllipsize(open ? null : android.text.TextUtils.TruncateAt.END);
-                    if (step.kind == AssistantJob.Kind.AGENT) agentLine(line, lines, says == 0 ? "" : context.getString(says),
-                        says == R.string.assistant_chat_asks ? p.primary : says == R.string.assistant_inbox_failed ? p.error : 0, p);
-                    else if (panes) line.setText((i + 1) + "  " + lines[i]);
-                    else if (plan && open) line.setText(checklist(context, command, p));
-                    else if (open || told || live && !plan) AssistantAskView.words(step, line);
-                    else line.setText(lines[0]);
-                }
-                // The icon stands beside the first line, however large the words are.
-                int high = ((TextView) words.getChildAt(0)).getLineHeight();
-                int of = AssistantUi.dp(context, CARD_ICON_DP), first = Math.max(high, of);
-                int over = Math.max(AssistantUi.dp(context, 6), (AssistantUi.dp(context, HEIGHT_DP) - first) / 2);
-                setPaddingRelative(AssistantUi.dp(context, CARD_START_DP), over, AssistantUi.dp(context, WORDS_SIDE_DP), over);
-                words.setPadding(0, (first - high) / 2, 0, (first - high) / 2);
-                time.setMinHeight(first);
-                icon.setTranslationY((first - of) / 2f);
-                runs.setTranslationY((first - AssistantUi.dp(context, 14)) / 2f);
-                boolean timed = !live && step.tookMs >= LEAST_MS && (step.kind == AssistantJob.Kind.COMMAND || step.kind == AssistantJob.Kind.PROGRAM);
-                AssistantUi.setVisible(time, timed);
-                if (timed) {
-                    time.setText(TerminalStep.time(step.tookMs));
-                    time.setTextColor(p.onSurfaceVariant);
-                }
-                this.open = open;
-                this.shows = shows;
-                opens = toggle != null && (more || open || shows);
-                setOnClickListener(toggle == null ? null : v -> toggle.run());
-                setClickable(opens);
-            }
-
-            @Override
-            public void onInitializeAccessibilityNodeInfo(@NonNull AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(info);
-                if (leadsToChat) sayTap(this, info, R.string.assistant_agent_open);
-                else if (shows) sayTap(this, info, R.string.assistant_job_show_terminal);
-                else sayTap(this, info, open);
-            }
-
-            @Override
-            protected void onLayout(boolean changed, int l, int t, int r, int b) {
-                super.onLayout(changed, l, t, r, b);
-                // A tap on a line that did not fit opens the rest of it.
-                if (hasOnClickListeners()) setClickable(opens || isCut());
-            }
-
-            /**
-             * Who it is, and under that what it does now, or else what it was given.
-             *
-             * @param marked the colour in which the list of chats marks what it says; 0 where that needs no look
-             */
-            private static void agentLine(@NonNull TextView line, @NonNull String[] lines, @NonNull String says, int marked,
-                                          @NonNull AssistantUi.Palette p) {
-                String under = !says.isEmpty() ? says : lines.length > 1 ? lines[1].trim().split("\n", 2)[0] : "";
-                line.setMaxLines(under.isEmpty() ? 1 : 2);
-                android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder(lines[0]);
-                if (!under.isEmpty()) {
-                    int from = out.append('\n').length();
-                    out.append(under).setSpan(new android.text.style.ForegroundColorSpan(marked != 0 ? marked : p.onSurfaceVariant), from, out.length(),
-                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    if (marked != 0) out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), from, out.length(),
-                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                }
-                line.setText(out);
-            }
-
-            private boolean isCut() {
-                for (int i = 0; i < words.getChildCount(); i++) {
-                    android.text.Layout text = ((TextView) words.getChildAt(i)).getLayout();
-                    if (text != null && text.getLineCount() > 0 && text.getEllipsisCount(text.getLineCount() - 1) > 0) return true;
-                }
-                return false;
-            }
+            AssistantThreadRide.name(card, workOf(r.messageId) + r.piece);
+            card.show(r, p);
         }
     }
 
+    /** That it thought, and for how long. */
+    static String thinkingLabel(@NonNull Context c, @NonNull AssistantRows.Row r) {
+        if (r.thinkingLive) return c.getString(R.string.assistant_thinking_live);
+        // The time was lost (the process died mid-thought).
+        if (r.thinkingMs < 0L) return c.getString(R.string.assistant_thought);
+        return c.getString(R.string.assistant_thought_for, AssistantSpeed.timeWithUnit(r.thinkingMs,
+            c.getString(R.string.assistant_speed_seconds)));
+    }
+
     @StringRes
-    private static int saysOf(@NonNull Conversation.Work work) {
+    static int saysOf(@NonNull Conversation.Work work) {
         switch (work) {
             case ASKS: return R.string.assistant_chat_asks;
             case WAITS: return R.string.assistant_chat_waits;
@@ -1848,7 +1397,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     }
 
     /** How far it is, without the step's name, which is in the list; then each step beside its mark, the one at hand brightest. */
-    private static CharSequence checklist(@NonNull Context context, @NonNull String plan, @NonNull AssistantUi.Palette p) {
+    static CharSequence checklist(@NonNull Context context, @NonNull String plan, @NonNull AssistantUi.Palette p) {
         android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder();
         int in = AssistantUi.dp(context, 22), whole = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
         for (String each : plan.split("\n")) {

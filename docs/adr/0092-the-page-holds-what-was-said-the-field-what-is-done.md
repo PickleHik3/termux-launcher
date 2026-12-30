@@ -19,7 +19,11 @@ it still does what 0090 says.
 2. **The face stands in the field**, "Soft": two upright rounded eyes and a small smile, and three dots for the mouth
    while it works. The field's line says the step and for how long. The large face on the empty page has the same shape.
 3. **What was done for an answer is one card.** Its title says what came of it, with how many steps failed; a running
-   command shows its newest line; a change has its colours and can be put back.
+   command shows its newest line; a change has its colours and can be put back. While it works the card shows its last
+   three steps, and every agent that is not done, whatever its place; at the end it folds to its title. Putting back
+   exchanges the file with a kept copy, so what stood there is kept in its turn and "Apply" brings it back, also what
+   the user wrote since. Kept are files the app's own agent changed, up to 512 KB each and 50 for a chat; a file it made
+   has nothing to go back to, and other agents write theirs by themselves.
 4. **Colour is for what is the user's.** Amber changed it, red lost it. Making something new is grey with a plus: blue was
    the user's own bubble, and most steps wore it.
 5. **An answer is read from its start.** The user's message stops at the top and the answer fills the page under it. The

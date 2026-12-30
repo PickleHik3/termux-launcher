@@ -39,6 +39,7 @@ import com.termux.app.assistant.usage.PriceFiles;
 import com.termux.app.assistant.usage.UsageLedger;
 import com.termux.app.assistant.usage.UsageMeter;
 
+import com.termux.app.assistant.agent.tools.EarlierFiles;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -204,6 +205,8 @@ public final class AssistantEngine implements Conversation.Runner {
     private final java.util.Set<Long> halted = new java.util.HashSet<>();
     private volatile boolean modelReady = true;
     @Nullable private volatile File images;
+    /** What files were before a chat changed them; null for nowhere. */
+    @Nullable private volatile EarlierFiles earlier;
     @Nullable private volatile AssistantStorage storage;
     /** Told how many days old output is kept, when that may be news: the daily clean-up is planned by it. */
     @NonNull private volatile IntConsumer daily = keepDays -> { };
@@ -250,12 +253,14 @@ public final class AssistantEngine implements Conversation.Runner {
         final StringBuilder released = new StringBuilder();
         /** The model's thinking, as streamed; guarded by the generation like {@link #text}. */
         final StringBuilder thinking = new StringBuilder();
-        /** First thinking delta and the first answer text after it (or the end); -1 until then. */
-        long thinkStartMs = -1L;
-        long thinkEndMs = -1L;
+        /** When the thinking at hand began and when its newest words came; -1 while it does not think. */
+        long thinkStartMs = -1L, thoughtAtMs = -1L;
+        /** How long it thought before that, without what it said and did between; -1 for not at all. */
+        long thoughtMs = -1L;
         long lastThinkPersistMs;
-        /** How long {@link #thinking} was as the request at hand was made. */
+        /** How long {@link #thinking} was as the request at hand was made, and {@link #thoughtMs}. */
         int thoughtBefore;
+        long thoughtMsBefore = -1L;
         /** The notifications may not go to this answer's model: a summary it makes is made without them. */
         boolean untold;
         @Nullable String errorCode;
@@ -379,8 +384,10 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setMissed(new AssistantMissedSource(app));
             File images = new File(app.getFilesDir(), "assistant/images");
             sInstance.setImages(images);
+            File earlier = new File(app.getFilesDir(), "assistant/earlier");
+            sInstance.setEarlier(new EarlierFiles(earlier));
             sInstance.setStorage(new AssistantStorage(sInstance.store, new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH),
-                images, sInstance::works), keepDays -> AssistantCleanUp.plan(app, keepDays));
+                images, earlier, sInstance::works), keepDays -> AssistantCleanUp.plan(app, keepDays));
             sInstance.giveWork(app);
             sInstance.setExtensions(AssistantExtensions.forApp(app, sInstance.store, sInstance.extensionsApp()));
             AssistantChatStore store = sInstance.store;
@@ -502,6 +509,7 @@ public final class AssistantEngine implements Conversation.Runner {
     private static void clearGone(AssistantStorage storage) {
         storage.clearGone(AssistantStorage.Kind.PICTURES);
         storage.clearGone(AssistantStorage.Kind.OUTPUT);
+        storage.clearGone(AssistantStorage.Kind.CHATS);
     }
 
     void setExtensions(@Nullable AssistantExtensions extensions) {
@@ -752,6 +760,7 @@ public final class AssistantEngine implements Conversation.Runner {
             if (agent != null) agent.chatDeleted(chatId);
             closeAgent(chatId);
             if (files && storage != null) removeFiles(() -> storage.deleteFiles(chatId));
+            if (storage != null) storage.clearGone(AssistantStorage.Kind.CHATS);
         });
         deleteImages(chatId);
         AssistantExtensions extensions = this.extensions;
@@ -998,6 +1007,33 @@ public final class AssistantEngine implements Conversation.Runner {
     /** Where chats keep their pictures, one folder each; null for no pictures. */
     void setImages(@Nullable File folder) {
         images = folder;
+    }
+
+    void setEarlier(@Nullable EarlierFiles files) {
+        earlier = files;
+    }
+
+    /**
+     * What step {@code step} of the ended answer {@code messageId} changed is as it was before, or as the step had left it
+     * when that is already so. {@code done} is told on the main thread how it went, with the file.
+     */
+    void swapEarlier(long chatId, long messageId, int step, @NonNull java.util.function.BiConsumer<EarlierFiles.Outcome, File> done) {
+        EarlierFiles files = earlier;
+        if (files == null) return;
+        controlExecutor.execute(() -> {
+            AssistantMessage message = store.message(messageId);
+            AssistantJob job = message == null ? AssistantJob.NONE : message.job();
+            AssistantJob.Earlier kept = step < job.steps.size() ? job.steps.get(step).earlier : null;
+            if (kept == null) return;
+            File file = new File(kept.path);
+            EarlierFiles.Outcome outcome = files.swap(chatId, kept.name, file, kept.left);
+            if (outcome != EarlierFiles.Outcome.FAILED) {
+                String left = EarlierFiles.mark(file);
+                onDisk(() -> store.setJob(messageId, job.earlier(step, new AssistantJob.Earlier(kept.path, kept.name, left, !kept.isBack)).toJson()));
+                notifyMessage(chatId, messageId);
+            }
+            notifier.execute(() -> done.accept(outcome, file));
+        });
     }
 
     /** A chat's pictures go with it. */
@@ -2024,8 +2060,20 @@ public final class AssistantEngine implements Conversation.Runner {
         File root = images;
         long copy = store.copyChat(chatId, beforeId, clock.getAsLong(), made -> json -> copiedImages(json, root, String.valueOf(made)));
         if (copy < 0) return -1L;
+        EarlierFiles files = earlier;
+        if (files != null) files.copy(chatId, copy, keptBy(store.messages(copy)));
         notifyChats();
         return copy;
+    }
+
+    /** The names under which what the steps of {@code messages} changed is kept as it was. */
+    @NonNull
+    private static List<String> keptBy(@NonNull List<AssistantMessage> messages) {
+        List<String> names = new java.util.ArrayList<>();
+        for (AssistantMessage message : messages) {
+            for (AssistantJob.Step step : message.job().steps) if (step.earlier != null) names.add(step.earlier.name);
+        }
+        return names;
     }
 
     /** Copies of the pictures {@code json} names in the folder {@code name}: a chat keeps its own, so either can go. */
@@ -2319,7 +2367,7 @@ public final class AssistantEngine implements Conversation.Runner {
         transcript.keepWith(message -> keepStep(g, message));
         ToolContext[] made = new ToolContext[1];
         AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
-            job -> onJob(g, job), () -> stepSaid(g), () -> forgetThought(g), () -> made[0]).answersFor(agent::mode);
+            job -> onJob(g, job), () -> stepSaid(g), () -> forgetThought(g), () -> made[0]).answersFor(agent::mode).keepsIn(earlier);
         g.agent = turn;
         ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.outputs(g.chatId), agent.home, () -> g.stopped,
             turn::onProgress, agent.activated(g.chatId))
@@ -2338,6 +2386,7 @@ public final class AssistantEngine implements Conversation.Runner {
             resetRound(g);
             synchronized (g) {
                 g.thoughtBefore = g.thinking.length();
+                g.thoughtMsBefore = g.thoughtMs;
             }
             g.errorCode = null;
             stopIfUnfit(g);
@@ -2471,6 +2520,7 @@ public final class AssistantEngine implements Conversation.Runner {
                 synchronized (g) {
                     begins = g.text.length() == 0;
                 }
+                endThinking(g, clock.getAsLong());
                 // After a step the answer stands at a new paragraph already.
                 appendDelta(g, begins && words.startsWith("\n\n") ? words.substring(2) : words);
             }
@@ -2538,6 +2588,8 @@ public final class AssistantEngine implements Conversation.Runner {
      * kept, so that a process that ends during the calls leaves the words they stand after. Gives their length.
      */
     private int stepSaid(Generation g) {
+        // From its last thought on it wrote the call, and what the call takes is no thinking either.
+        endThinking(g, g.thoughtAtMs);
         // What the filter held back belongs to these words.
         flushMoodTag(g);
         String said;
@@ -2672,6 +2724,7 @@ public final class AssistantEngine implements Conversation.Runner {
         g.agent = null;
         synchronized (g) {
             g.thoughtBefore = 0;
+            g.thoughtMsBefore = -1L;
         }
         forgetThought(g);
     }
@@ -2679,13 +2732,16 @@ public final class AssistantEngine implements Conversation.Runner {
     /** What the request at hand thought goes: it is sent again, and thinks it again. */
     private void forgetThought(Generation g) {
         String left;
+        Long ms;
         synchronized (g) {
             if (g.thinking.length() <= g.thoughtBefore) return;
             g.thinking.setLength(g.thoughtBefore);
-            if (g.thoughtBefore == 0) g.thinkStartMs = g.thinkEndMs = -1L;
+            g.thinkStartMs = -1L;
+            g.thoughtMs = g.thoughtMsBefore;
             left = g.thinking.toString();
+            ms = g.thoughtMs < 0L ? null : g.thoughtMs;
         }
-        store.setThinking(g.messageId, left, null);
+        store.setThinking(g.messageId, left, ms);
     }
 
     /**
@@ -3032,11 +3088,18 @@ public final class AssistantEngine implements Conversation.Runner {
     private void appendThinking(Generation g, String delta) {
         long now = clock.getAsLong();
         String snapshot = null;
+        Long ms;
         boolean notify;
         synchronized (g) {
             if (g.done) return;
-            if (g.thinkStartMs < 0L) g.thinkStartMs = now;
+            if (g.thinkStartMs < 0L) {
+                g.thinkStartMs = now;
+                // What it thinks after a step is another paragraph.
+                if (g.thinking.length() > 0) g.thinking.append("\n\n");
+            }
+            g.thoughtAtMs = now;
             g.thinking.append(delta);
+            ms = g.thoughtMs < 0L ? null : g.thoughtMs;
             if (now - g.lastThinkPersistMs >= PERSIST_INTERVAL_MS) {
                 g.lastThinkPersistMs = now;
                 snapshot = g.thinking.toString();
@@ -3044,21 +3107,27 @@ public final class AssistantEngine implements Conversation.Runner {
             notify = now - g.lastNotifyMs >= NOTIFY_INTERVAL_MS;
             if (notify) g.lastNotifyMs = now;
         }
-        if (snapshot != null) store.setThinking(g.messageId, snapshot, null);
+        if (snapshot != null) store.setThinking(g.messageId, snapshot, ms);
         if (notify || snapshot != null) notifyMessage(g.chatId, g.messageId);
     }
 
-    /** The first answer text after thinking ends it: saves the thinking with its time at once. */
+    /** The first text or step after thinking ends it, at {@code now}: saves the thinking with its time at once. */
     private void endThinking(Generation g, long now) {
         String snapshot;
         long ms;
         synchronized (g) {
-            if (g.done || g.thinkStartMs < 0L || g.thinkEndMs >= 0L) return;
-            g.thinkEndMs = now;
-            ms = now - g.thinkStartMs;
+            if (g.done || g.thinkStartMs < 0L) return;
+            ms = thought(g, now);
             snapshot = g.thinking.toString();
         }
         store.setThinking(g.messageId, snapshot, ms);
+    }
+
+    /** Counts the thinking at hand up to {@code now}, and gives how long it was with all before it. Called with {@code g} held. */
+    private static long thought(Generation g, long now) {
+        if (g.thinkStartMs >= 0L) g.thoughtMs = Math.max(0L, g.thoughtMs) + now - g.thinkStartMs;
+        g.thinkStartMs = -1L;
+        return g.thoughtMs;
     }
 
     /** All of the answer: what it said before its work, and what it says now. Called with {@code g} held. */
@@ -3092,10 +3161,9 @@ public final class AssistantEngine implements Conversation.Runner {
                 errorCode = null;
             }
             text = whole(g);
-            if (g.thinkStartMs >= 0L) {
-                if (g.thinkEndMs < 0L) g.thinkEndMs = now;
+            if (g.thinking.length() > 0) {
                 thinking = g.thinking.toString();
-                thinkingMs = g.thinkEndMs - g.thinkStartMs;
+                thinkingMs = thought(g, now);
             }
         }
         Long duration = null;

@@ -257,7 +257,7 @@ public class AssistantTerminalLoopTest {
         assertTrue(bodies.get(0).toString(), bodies.get(0).toString().contains("Sara"));
         assertEquals(1, bodies.size());
         assertEquals(AssistantMessage.STATE_STOPPED, answer.state);
-        assertEquals("What ran stays on its card", 1, AssistantJob.fromJson(answer.job).ran());
+        assertEquals("What ran stays on its card", 1, ran(AssistantJob.fromJson(answer.job)));
     }
 
     /** Such a model could not answer anything here before: every request offers it tools. */
@@ -287,7 +287,7 @@ public class AssistantTerminalLoopTest {
             .put("tai", new JSONObject().put(TaiRemoteClient.REMOTE, true).put("_statusCode", 404)));
         AssistantMessage answer = ask("fix the links", run("npm run links"), refused);
         assertEquals(AssistantMessage.STATE_ERROR, answer.state);
-        assertEquals(1, AssistantJob.fromJson(answer.job).ran());
+        assertEquals(1, ran(AssistantJob.fromJson(answer.job)));
         assertEquals(2, bodies.size());
         ask("go on", "Yes.");
         assertTrue(bodies.get(2).has("tools"));
@@ -307,7 +307,7 @@ public class AssistantTerminalLoopTest {
         assertTrue(job.steps.get(0).builds());
         assertEquals("Show", job.steps.get(1).workspace);
         assertEquals(1, job.steps.get(1).pane);
-        assertEquals("Each pane's command ran", 3, job.ran());
+        assertEquals("Each pane's command ran", 3, ran(job));
     }
 
     private String sent(int body) throws Exception {
@@ -435,7 +435,7 @@ public class AssistantTerminalLoopTest {
         AssistantMessage answer = ask("clean up", run("rm -r notes"), "I did not remove anything.");
         assertTrue(typed.isEmpty());
         assertTrue(lastToolResult(1).startsWith("The user did not allow this."));
-        assertEquals(0, AssistantJob.fromJson(answer.job).ran());
+        assertEquals(0, ran(AssistantJob.fromJson(answer.job)));
     }
 
     @Test
@@ -498,12 +498,21 @@ public class AssistantTerminalLoopTest {
         assertEquals(java.util.Collections.singletonList("echo a\tb \uD83D\uDC69\u200D\uD83D\uDCBB\npwd"), typed);
     }
 
+    /** The commands that ran, so not the ones refused or still asked about. */
+    private static int ran(AssistantJob job) {
+        int n = 0;
+        for (AssistantJob.Step step : job.steps) {
+            if (step.state != AssistantJob.State.REFUSED && step.state != AssistantJob.State.ASKING) n += step.builds() ? step.command.split("\n").length : 1;
+        }
+        return n;
+    }
+
     @Test
     public void aLineTheShellNeverRanIsNotCountedAsRun() throws Exception {
         approvalsForAll();
         result = AssistantTerminal.Result.problem("The command line was not finished.");
         AssistantJob job = AssistantJob.fromJson(ask("say it", run("echo 'open"), "It was open.").job);
-        assertEquals(0, job.ran());
+        assertEquals(0, ran(job));
         assertEquals("", job.last().output);
         assertTrue(lastToolResult(bodies.size() - 1).contains("not finished"));
     }
@@ -533,7 +542,7 @@ public class AssistantTerminalLoopTest {
     /** Stop waits for nobody, and a command takes its time to die: until then it writes. */
     @Test
     public void whatADeletedChatsCommandWritesAsItDiesIsRemovedToo() throws Exception {
-        engine.setStorage(new AssistantStorage(store, home, null, id -> engine.generatingChats().contains(id)), plan -> { });
+        engine.setStorage(new AssistantStorage(store, home, null, null, id -> engine.generatingChats().contains(id)), plan -> { });
         File made = new File(home, ".assistant/chats/" + chat);
         whileRunning = () -> {
             engine.deleteChat(chat, true);

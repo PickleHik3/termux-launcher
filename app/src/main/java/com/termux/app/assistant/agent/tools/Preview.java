@@ -8,7 +8,7 @@ final class Preview {
     static final int MOST_CHARS = 700;
     /** The most of what is saved for every later chat: the user reads all of it before it is. The card scrolls. */
     static final int LASTING_CHARS = 16_000;
-    private static final int MOST_LINES = 6;
+    private static final int MOST_LINES = 6, MOST_CHANGED = 12;
 
     private Preview() {
     }
@@ -23,6 +23,15 @@ final class Preview {
     @NonNull
     static String all(@NonNull String mark, @NonNull String text) {
         return lines(mark, text, Integer.MAX_VALUE);
+    }
+
+    /** What {@code now} changes about {@code old}, without the lines that stay. */
+    @NonNull
+    static String change(@NonNull String old, @NonNull String now) {
+        java.util.List<String> lines = LineDiff.of(old, now).lines;
+        if (lines.size() <= MOST_CHANGED) return String.join("\n", lines);
+        return String.join("\n", lines.subList(0, MOST_CHANGED)) + "\n" + lines.get(MOST_CHANGED).substring(0, 2)
+            + "… " + (lines.size() - MOST_CHANGED) + " more lines";
     }
 
     private static String lines(String mark, String text, int most) {

@@ -31,6 +31,10 @@ final class Files {
 
     /** Writes beside the file and moves it over, so a stopped write leaves the old file whole. */
     static void write(@NonNull File file, @NonNull String text) throws IOException {
+        write(file, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    static void write(@NonNull File file, @NonNull byte[] bytes) throws IOException {
         File parent = file.getParentFile();
         if (parent != null && !parent.isDirectory() && !parent.mkdirs() && !parent.isDirectory()) {
             throw new IOException("Cannot make the folder " + parent);
@@ -39,7 +43,7 @@ final class Files {
         boolean executable = file.canExecute();
         try {
             try (FileOutputStream out = new FileOutputStream(temp)) {
-                out.write(text.getBytes(StandardCharsets.UTF_8));
+                out.write(bytes);
                 out.getFD().sync();
             }
             if (executable) temp.setExecutable(true);
