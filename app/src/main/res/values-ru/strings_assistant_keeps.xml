@@ -9,7 +9,7 @@
     <string name="assistant_extensions_line">Программы, которые дают ему больше инструментов.</string>
     <string name="assistant_projects_title">Проекты</string>
     <string name="assistant_projects_line">Папки, чьим инструкциям он может следовать.</string>
-    <string name="assistant_keeps_not_saved">Не удалось сохранить</string>
+    <string name="assistant_keeps_failed">Не получилось</string>
     <string name="assistant_memory_switch">Запоминать обо мне</string>
     <string name="assistant_memory_switch_line">Ассистент хранит короткие факты и начинает с них каждый новый чат.</string>
     <string name="assistant_memory_facts">Факты</string>

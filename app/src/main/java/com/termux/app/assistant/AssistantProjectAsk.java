@@ -76,7 +76,8 @@ final class AssistantProjectAsk {
         else look();
     }
 
-    private void look() {
+    /** Looks at the folder again: a page may have changed what was said of it, or asked for the question again. */
+    void look() {
         String looked = folder;
         AgentKnowledge known = knowledge.get();
         if (looked == null || known == null) return;

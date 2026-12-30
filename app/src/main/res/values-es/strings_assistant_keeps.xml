@@ -9,7 +9,7 @@
     <string name="assistant_extensions_line">Programas que le dan más herramientas.</string>
     <string name="assistant_projects_title">Proyectos</string>
     <string name="assistant_projects_line">Carpetas cuyas instrucciones puede seguir.</string>
-    <string name="assistant_keeps_not_saved">No se pudo guardar</string>
+    <string name="assistant_keeps_failed">No ha funcionado</string>
     <string name="assistant_memory_switch">Recordar cosas sobre mí</string>
     <string name="assistant_memory_switch_line">El Asistente guarda datos breves y empieza cada chat nuevo con ellos.</string>
     <string name="assistant_memory_facts">Datos</string>

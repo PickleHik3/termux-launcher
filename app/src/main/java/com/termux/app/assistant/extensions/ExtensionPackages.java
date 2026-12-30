@@ -91,6 +91,8 @@ public final class ExtensionPackages {
     File folderOf(@NonNull String name) {
         String safe = name.replaceAll("[^A-Za-z0-9._-]+", "-");
         if (safe.length() > 40) safe = safe.substring(safe.length() - 40);
+        // No name that starts with a dot: those are no packages.
+        safe = safe.replaceFirst("^[._-]+", "");
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(name.getBytes(StandardCharsets.UTF_8));
             return new File(folder, safe + String.format(java.util.Locale.ROOT, "-%02x%02x%02x%02x", hash[0], hash[1], hash[2], hash[3]));
@@ -106,7 +108,7 @@ public final class ExtensionPackages {
     @NonNull
     public InstallJob job(@NonNull String source) throws IOException {
         String asked = source.trim();
-        File staging = new File(folder, ".staging");
+        File staging = new File(folder, ExtensionFiles.STAGING);
         Source taken = Source.of(asked, staging);
         return InstallJob.of(InstallJob.Kind.EXTENSION, command(taken, asked, staging, folderOf(taken.name)))
             .named(asked, taken.name);
@@ -123,11 +125,11 @@ public final class ExtensionPackages {
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
-        return "rm -rf " + from + " && mkdir -p " + quoted(target.getParent())
+        return "{ rm -rf " + from + " && mkdir -p " + quoted(target.getParent())
             + " && " + InstallScript.sayWhichIfFails(taken.fetch, "the package")
             // What the package itself calls that is taken out first: it could be a link to anywhere.
             + " && rm -rf " + said + " && printf '%s' " + quoted(json) + " > " + said
-            + " && rm -rf " + to + " && mv " + from + " " + to;
+            + " && rm -rf " + to + " && mv " + from + " " + to + "; } || { rm -rf " + from + "; false; }";
     }
 
     /** {@code path}: a package's {@link ExtensionInfo#path}. */

@@ -34,6 +34,8 @@ public final class FakeExtensionHost implements ExtensionHost, AssistantExtensio
     public String cannotStart;
     /** Thrown from {@code open}, as a fault of the app's own would be. */
     public RuntimeException fault;
+    /** What the host says did not load: {path, error}. */
+    public JSONArray errors = new JSONArray();
     /** Of every start, in order. */
     public final List<Listener> listeners = new ArrayList<>();
     private Listener listener;
@@ -98,7 +100,7 @@ public final class FakeExtensionHost implements ExtensionHost, AssistantExtensio
             if (fault != null) throw fault;
             say("type", "registry", "chat", asked.optLong("chat"), "tools", tools, "commands", commands,
                 "events", new JSONArray(events));
-            return object("errors", new JSONArray());
+            return object("errors", errors);
         }
         Handler handler = on.get(type);
         if (handler == null) return method.equals("event") && type.equals("tool_call")

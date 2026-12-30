@@ -32,7 +32,7 @@ import java.util.concurrent.Executors;
 abstract class AssistantKeepsFragment<T> extends MaterialPreferenceFragment {
     private static final String LOG_TAG = "AssistantKeepsFragment";
 
-    /** A change of what the page shows; what it throws is said as "couldn't be saved". */
+    /** A change of what the page shows; one that throws is said to have failed. */
     interface Change {
         @WorkerThread
         void run() throws IOException;
@@ -114,7 +114,7 @@ abstract class AssistantKeepsFragment<T> extends MaterialPreferenceFragment {
                 Context now = getContext();
                 PreferenceScreen screen = getPreferenceScreen();
                 if (now == null || screen == null || !isAdded()) return;
-                if (refused) AppNotice.show(now, R.string.assistant_keeps_not_saved, false);
+                if (refused) AppNotice.show(now, R.string.assistant_keeps_failed, false);
                 open(now, screen);
                 show(now, screen, read);
                 SettingsLayoutUtils.applyScreenLayout(this);

@@ -62,8 +62,10 @@ public class AssistantExtensionsFragment extends AssistantKeepsFragment<Assistan
 
     @Override
     public void onResume() {
-        super.onResume();
         Context context = getContext();
+        // Before the first read: an install that ends while it reads is then seen to have ended.
+        if (context != null) shownInstalling = installing(context);
+        super.onResume();
         if (context != null) InstallRun.get(context).addListener(installs);
     }
 
@@ -114,7 +116,10 @@ public class AssistantExtensionsFragment extends AssistantKeepsFragment<Assistan
                 : info.error != null ? getString(R.string.assistant_extension_error) : shown(info.path.getPath()));
             row.setValue(getString(info.enabled ? R.string.trmx_settings_on : R.string.trmx_settings_off), false);
             // One that is on with nothing to run it stops the Assistant's every command, so it can only be turned off.
-            row.setEnabled(info.enabled || found.setup == null);
+            boolean usable = info.enabled || found.setup == null;
+            row.setEnabled(usable);
+            // Nothing opens, so no chevron keeps its place at the end.
+            row.setSelectable(usable);
             row.setOnPreferenceClickListener(p -> {
                 ask(info);
                 return true;

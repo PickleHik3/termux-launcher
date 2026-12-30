@@ -10,7 +10,7 @@
     <string name="assistant_extensions_line">Programs that give it more tools.</string>
     <string name="assistant_projects_title">Projects</string>
     <string name="assistant_projects_line">Folders whose instructions it may follow.</string>
-    <string name="assistant_keeps_not_saved">That couldn’t be saved</string>
+    <string name="assistant_keeps_failed">That didn’t work</string>
     <string name="assistant_memory_switch">Remember things about me</string>
     <string name="assistant_memory_switch_line">The Assistant keeps short facts and starts every new chat with them.</string>
     <string name="assistant_memory_facts">Facts</string>

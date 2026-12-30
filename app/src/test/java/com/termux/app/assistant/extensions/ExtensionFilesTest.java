@@ -267,6 +267,11 @@ public class ExtensionFilesTest {
         File offline = write("home/offline", "");
         assertNotEquals(0, shell(temp.getRoot(), home, install));
         assertEquals(first, files().hash(files().find().get(0)));
+        File staging = new File(temp.getRoot(), ".assistant/extension-packages/" + ExtensionFiles.STAGING);
+        assertTrue("what was fetched of it is gone", !staging.exists());
+        // One cut off just before it was put in its place is no package yet.
+        write(".assistant/extension-packages/" + ExtensionFiles.STAGING + "/source.json", "{\"source\":\"npm:pi-tools@1\",\"root\":\"\"}");
+        assertEquals(1, files().find().size());
         assertTrue(offline.delete());
         assertEquals(0, shell(temp.getRoot(), home, install));
         assertEquals(1, files().find().size());

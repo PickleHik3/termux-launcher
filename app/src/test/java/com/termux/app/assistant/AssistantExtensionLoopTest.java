@@ -450,6 +450,23 @@ public class AssistantExtensionLoopTest extends ExtensionHarness {
         assertTrue(extensions.list().get(0).enabled);
     }
 
+    /** Of a folder the host names the file in it; code that is other code now has not failed. */
+    @Test
+    public void whatWasSaidOfCodeThatDidNotLoadGoesWithThatCode() throws Exception {
+        File code = write(".assistant/extensions/b/index.ts", "export default function ( {}\n");
+        File folder = code.getParentFile();
+        extensions.enable(folder);
+        host.errors.put(new JSONObject().put("path", code.getPath()).put("error", "ParseError"));
+        replies.add("Hi.");
+        engine.send(chat, "hi");
+        assertEquals("ParseError", extensions.list().get(0).error);
+        write(".assistant/extensions/b/index.ts", "export default function () {}\n");
+        assertTrue(extensions.list().get(0).changed);
+        assertNull(extensions.list().get(0).error);
+        extensions.enable(folder);
+        assertNull(extensions.list().get(0).error);
+    }
+
     @Test
     public void anIdleHostIsEnded() throws Exception {
         idle = 100;

@@ -9,7 +9,7 @@
     <string name="assistant_extensions_line">Des programmes qui lui donnent plus d’outils.</string>
     <string name="assistant_projects_title">Projets</string>
     <string name="assistant_projects_line">Les dossiers dont il peut suivre les instructions.</string>
-    <string name="assistant_keeps_not_saved">Impossible d’enregistrer</string>
+    <string name="assistant_keeps_failed">Cela n’a pas fonctionné</string>
     <string name="assistant_memory_switch">Retenir des choses sur moi</string>
     <string name="assistant_memory_switch_line">L’Assistant garde de courts faits et commence chaque nouveau chat avec eux.</string>
     <string name="assistant_memory_facts">Faits</string>
