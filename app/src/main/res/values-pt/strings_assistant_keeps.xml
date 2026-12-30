@@ -26,7 +26,7 @@
     <string name="assistant_projects_ask">Perguntar de novo</string>
     <string name="assistant_extensions_lede">Extensões feitas para o pi também funcionam aqui. Coloque-as em ~/.assistant/extensions ou adicione um pacote.</string>
     <string name="assistant_extensions_setup">Configurar extensões</string>
-    <string name="assistant_extensions_setup_line">Instala o Node.js e o pi, que as executam.</string>
+    <string name="assistant_extensions_setup_line">Instala o Node.js e o pi, que as executam. Ocupa até 400 MB.</string>
     <string name="assistant_extensions_none">Nenhuma extensão encontrada.</string>
     <string name="assistant_extensions_add">Adicionar um pacote</string>
     <string name="assistant_extensions_add_hint">npm:name ou git:github.com/owner/name</string>

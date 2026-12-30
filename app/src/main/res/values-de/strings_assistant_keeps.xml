@@ -26,7 +26,7 @@
     <string name="assistant_projects_ask">Erneut fragen</string>
     <string name="assistant_extensions_lede">Auch Erweiterungen für pi funktionieren hier. Lege sie in ~/.assistant/extensions ab oder füge ein Paket hinzu.</string>
     <string name="assistant_extensions_setup">Erweiterungen einrichten</string>
-    <string name="assistant_extensions_setup_line">Installiert Node.js und pi, in denen sie laufen.</string>
+    <string name="assistant_extensions_setup_line">Installiert Node.js und pi, in denen sie laufen. Belegt bis zu 400 MB.</string>
     <string name="assistant_extensions_none">Keine Erweiterungen gefunden.</string>
     <string name="assistant_extensions_add">Paket hinzufügen</string>
     <string name="assistant_extensions_add_hint">npm:name oder git:github.com/owner/name</string>

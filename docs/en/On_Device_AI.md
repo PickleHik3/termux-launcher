@@ -358,7 +358,7 @@ An extension is a program that gives the Assistant more tools and commands. Exte
 [pi](https://github.com/earendil-works/pi) work here, with an [online model](#online-model) that can use tools.
 Everything about them is in **Settings › AI › Assistant › Extensions**.
 
-1. Tap **Set up extensions** once. It installs Node.js and pi, which extensions run in.
+1. Tap **Set up extensions** once. It installs Node.js and pi, which extensions run in, and takes up to 400 MB.
 2. Put an extension in `~/.assistant/extensions`, or tap **Add a package** and type where it comes from, such as
    `npm:name` or `git:github.com/owner/name`. Extensions you already have for pi are listed too, and so are the
    MCP servers in `~/.assistant/mcp.json`.

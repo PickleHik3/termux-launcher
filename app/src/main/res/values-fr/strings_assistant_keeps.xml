@@ -26,7 +26,7 @@
     <string name="assistant_projects_ask">Redemander</string>
     <string name="assistant_extensions_lede">Les extensions conçues pour pi fonctionnent aussi ici. Placez-les dans ~/.assistant/extensions ou ajoutez un paquet.</string>
     <string name="assistant_extensions_setup">Configurer les extensions</string>
-    <string name="assistant_extensions_setup_line">Installe Node.js et pi, qui les exécutent.</string>
+    <string name="assistant_extensions_setup_line">Installe Node.js et pi, qui les exécutent. Occupe jusqu’à 400 Mo.</string>
     <string name="assistant_extensions_none">Aucune extension trouvée.</string>
     <string name="assistant_extensions_add">Ajouter un paquet</string>
     <string name="assistant_extensions_add_hint">npm:name ou git:github.com/owner/name</string>
