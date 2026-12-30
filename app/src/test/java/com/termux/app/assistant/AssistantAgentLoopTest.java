@@ -217,6 +217,29 @@ public class AssistantAgentLoopTest {
         assertFalse(heard.toString(), heard.contains("tag1"));
     }
 
+    /** Written each time it printed, a build of an hour would write to the phone's storage all the while. */
+    @Test
+    public void whatARunningCommandPrintsIsShownAtOnceAndWrittenNowAndThen() throws Exception {
+        List<String> shown = new ArrayList<>(), written = new ArrayList<>();
+        engine.addListener(new AssistantEngine.Listener() {
+            @Override public void onMessageChanged(long chatId, long messageId) {
+                AssistantJob live = engine.liveJob(messageId), kept = AssistantJob.fromJson(store.message(messageId).job);
+                if (live == null || live.isEmpty() || live.last().state != AssistantJob.State.RUNNING) return;
+                shown.add(live.last().output);
+                written.add(kept.isEmpty() ? "none" : kept.last().output);
+                if (live.last().output.endsWith("2\n")) clock.addAndGet(AssistantEngine.PERSIST_INTERVAL_MS);
+            }
+
+            @Override public void onChatsChanged() { }
+        });
+        replies.add(new String[] {"", "bash", "{\"command\":\"for i in 1 2 3; do echo $i; sleep .3; done\"}"});
+        replies.add("Done.");
+        engine.send(chat, "count");
+        assertEquals("[, 1\n, 1\n2\n, 1\n2\n3\n]", shown.toString());
+        assertEquals("[, , , 1\n2\n3\n]", written.toString());
+        assertEquals("1\n2\n3\n", AssistantJob.fromJson(answer().job).last().output);
+    }
+
     @Test
     public void itWorksInTheChatsFolderAndTheChatKeepsWhatItDid() throws Exception {
         replies.add(new String[] {"I'll write it.", "write", "{\"path\":\"hello.sh\",\"content\":\"echo hi from script\\n\"}"});

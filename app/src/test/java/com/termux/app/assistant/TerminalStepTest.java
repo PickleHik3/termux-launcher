@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.assistant.agent.tools.BashTool;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -58,5 +60,6 @@ public class TerminalStepTest {
         assertEquals("✓ 8.4 s", words(TerminalStep.foot(0, 8_400)));
         assertEquals("✕ exit 127 · 0.1 s", words(TerminalStep.foot(127, 96)));
         assertEquals("■ 2 min 5 s", words(TerminalStep.foot(null, 125_000)));
+        assertEquals("… 10 min", words(TerminalStep.foot(BashTool.Shown.GOES_ON, 600_000)));
     }
 }

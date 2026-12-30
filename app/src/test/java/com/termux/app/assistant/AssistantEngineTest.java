@@ -195,7 +195,7 @@ public class AssistantEngineTest {
     }
 
     @Test
-    public void persistsAtMostEveryQuarterSecondAndAtTheEnd() throws Exception {
+    public void persistsAtMostOnceASecondAndAtTheEnd() throws Exception {
         final long[] seen = new long[1];
         transport.script = (body, sink) -> {
             sink.onEvent(delta("a"));          // t=1000 -> first persist
@@ -204,7 +204,7 @@ public class AssistantEngineTest {
             long id = engineMessageId();
             seen[0] = id;
             assertEquals("a", store.message(id).text);
-            clock.addAndGet(200);
+            clock.addAndGet(AssistantEngine.PERSIST_INTERVAL_MS);
             sink.onEvent(delta("c"));          // past it: persisted
             assertEquals("abc", store.message(id).text);
             clock.addAndGet(10);
