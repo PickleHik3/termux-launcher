@@ -97,7 +97,7 @@ public class AssistantAskRenderTest {
         // As the page does: the field asks about the step, the thread does not.
         chat.composer().setGenerating(running);
         chat.composer().setQuestion(running && job.asks()
-            ? new AssistantAskView.Question(2, job.steps.size(), job.last(), "Fable 5.2") : null);
+            ? new AssistantAskView.Question(2, job.steps.size(), job.last()) : null);
         settle();
     }
 
@@ -130,6 +130,46 @@ public class AssistantAskRenderTest {
     @Test public void largeFont() throws Exception {
         card(String.format(PORTRAIT, "night"), 1.5f, "card-portrait-font150-dark");
         card(String.format(LANDSCAPE, "notnight"), 1.5f, "card-landscape-font150-light");
+    }
+
+    private static AssistantJob asks(String command, AssistantJob.Kind kind, com.termux.app.assistant.agent.Risk risk) {
+        return AssistantJob.NONE.with(command, AssistantJob.State.ASKING, null, 0, false, kind, risk, -1, false);
+    }
+
+    private static final String CHANGE = "write ~/notes/summary.md\n- all 4 lines of the file as it is\n+ # Notes\n+ - work\n+ - home";
+
+    /** What is asked most: one short command, a file's change, and what only looks. */
+    @Test public void shortQuestions() {
+        AssistantJob red = asks("rm -r ~/notes/home", AssistantJob.Kind.PROGRAM, com.termux.app.assistant.agent.Risk.DESTRUCTIVE);
+        AssistantJob amber = asks(CHANGE, AssistantJob.Kind.FILE, com.termux.app.assistant.agent.Risk.OVERWRITE);
+        AssistantJob plain = asks("curl -s https://example.org/list", AssistantJob.Kind.PROGRAM, null);
+        String dark = String.format(PORTRAIT, "night"), light = String.format(PORTRAIT, "notnight");
+        shoot(dark, 1f, red, true);
+        capture("short-red-dark");
+        show(light, 1f, red, true);
+        capture("short-red-light");
+        show(dark, 1f, amber, true);
+        capture("short-amber-dark");
+        show(light, 1f, amber, true);
+        capture("short-amber-light");
+        show(dark, 1f, plain, true);
+        capture("short-plain-dark");
+        show(dark, 1.5f, red, true);
+        capture("short-red-font150");
+        show(String.format(LANDSCAPE, "night"), 1f, amber, true);
+        capture("short-amber-landscape");
+    }
+
+    /** The three answers in each language, on a narrow phone. */
+    @Test public void shortQuestionsInEachLanguage() {
+        AssistantJob amber = asks(CHANGE, AssistantJob.Kind.FILE, com.termux.app.assistant.agent.Risk.OVERWRITE);
+        AssistantJob red = asks("rm -r ~/notes/home", AssistantJob.Kind.PROGRAM, com.termux.app.assistant.agent.Risk.DESTRUCTIVE);
+        for (String language : new String[] {"en", "de", "fr", "es", "pt", "ru"}) {
+            shoot(language + "-w360dp-h640dp-night-xxhdpi", 1f, red, true);
+            capture("narrow-run-" + language);
+            show(language + "-w360dp-h640dp-night-xxhdpi", 1f, amber, true);
+            capture("narrow-change-" + language);
+        }
     }
 
     /** The finger moved to the text's end: it scrolls, and the buttons stay. */
@@ -194,7 +234,8 @@ public class AssistantAskRenderTest {
             turned.screenWidthDp = heightDp == 411 ? 891 : 411;
             activity.getResources().updateConfiguration(turned, activity.getResources().getDisplayMetrics());
             card.dispatchConfigurationChanged(turned);
-            assertEquals(heightDp == 411 ? AssistantUi.dp(activity, 5) : upright, card.getPaddingBottom());
+            if (heightDp == 411) assertTrue("no line to spare", card.getPaddingBottom() < upright);
+            else assertEquals(upright, card.getPaddingBottom());
         }
     }
 }

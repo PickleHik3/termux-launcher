@@ -15,7 +15,7 @@ import org.json.JSONObject;
 /**
  * A tool an extension registered. What it does cannot be known from here, so each call is asked about in
  * every mode, one at a time. A tool that says it only reads is taken at its author's word no further than
- * this: still asked about in every mode, but "Allow for this chat" is offered, for this tool alone.
+ * this: still asked about in every mode, but "Always allow" is offered, for this tool alone.
  */
 final class ExtensionTool implements AgentTool {
     /** The card scrolls: the user reads what runs, as far as this. */

@@ -244,7 +244,7 @@ public class AssistantComposerTest {
 
     private static AssistantAskView.Question question(String command) {
         AssistantJob job = AssistantJob.NONE.with(command, AssistantJob.State.ASKING, null, 0, false);
-        return new AssistantAskView.Question(2, 0, job.steps.get(0), "Fable 5.2");
+        return new AssistantAskView.Question(2, 0, job.steps.get(0));
     }
 
     /** The colour is for the eye, the words for the ear; what only looks has neither. */
@@ -257,17 +257,35 @@ public class AssistantComposerTest {
         for (Risk risk : new Risk[] {Risk.DESTRUCTIVE, Risk.READ}) {
             AssistantJob job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false,
                 AssistantJob.Kind.PROGRAM, risk, -1, false);
-            c.setQuestion(new AssistantAskView.Question(2, n, job.steps.get(0), "Fable 5.2"));
+            c.setQuestion(new AssistantAskView.Question(2, n, job.steps.get(0)));
             layout(c, dp(c, 358));
-            TextView heading = (TextView) text(c, title);
             boolean loses = risk == Risk.DESTRUCTIVE;
-            assertEquals(loses ? hard + ". " + title : null, heading.getContentDescription());
-            assertEquals(title, heading.getText().toString());
-            assertEquals(loses, heading.getCompoundDrawablesRelative()[0] != null);
+            assertEquals((loses ? hard + ". " : "") + title + " rm -r site", text(c, "rm -r site").getContentDescription());
+            assertNull("the buttons ask it", text(c, title));
             fills[n++] = ((com.google.android.material.button.MaterialButton) text(c, c.getContext().getString(R.string.assistant_job_run)))
                 .getBackgroundTintList().getDefaultColor();
         }
         assertTrue("Run is not the button it always is", fills[0] != fills[1]);
+    }
+
+    /** The developer: "i absolutely do not like wasted rows". A line stands over the command only to name a place. */
+    @Test
+    public void aShortQuestionIsItsCommandAndOneRowOfAnswers() {
+        AssistantComposer c = composer();
+        layout(c, dp(c, 358));
+        int line = c.getHeight();
+        c.setQuestion(new AssistantAskView.Question(2, 0, AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false,
+            AssistantJob.Kind.PROGRAM, Risk.DESTRUCTIVE, -1, false).steps.get(0)));
+        layout(c, dp(c, 358));
+        assertTrue("it takes " + (c.getHeight() - line), c.getHeight() - line <= dp(c, 104));
+        int top = -1;
+        for (int word : new int[] {R.string.assistant_job_refuse, R.string.assistant_job_run, R.string.assistant_job_allow_chat}) {
+            View button = text(c, c.getContext().getString(word));
+            assertNotNull(button);
+            assertTrue("in one row", top == -1 || top == onScreenTop(c, button));
+            assertTrue("room for a finger", button.getHeight() >= dp(c, 48));
+            top = onScreenTop(c, button);
+        }
     }
 
     /** Seen on a phone: a script's lines filled the page, and "Run" was somewhere below with nothing to say so. */

@@ -10,8 +10,8 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 /**
- * The user's word before a command runs. The answer's thread waits here while the page asks. "Allow
- * for this chat" lasts until the launcher's process ends, and never reaches another chat, nor a terminal
+ * The user's word before a command runs. The answer's thread waits here while the page asks. "Always
+ * allow" lasts until the launcher's process ends, and never reaches another chat, nor a terminal
  * of the user's: one they share is allowed by itself.
  */
 public final class AssistantApprovals {

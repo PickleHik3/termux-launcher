@@ -203,7 +203,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     }
 
     /**
-     * Where {@link AssistantApprovals} keeps "Allow for this chat" for a kind of call. Below zero, where
+     * Where {@link AssistantApprovals} keeps "Always allow" for a kind of call. Below zero, where
      * no pane is: a terminal the user shares keeps its own under the pane's number.
      */
     private static int place(@NonNull String consent) {

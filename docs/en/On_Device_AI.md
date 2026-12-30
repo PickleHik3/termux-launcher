@@ -285,7 +285,7 @@ windows are open, go to a Workspace, or open a pane. The panes it opens stand to
 and you stay where you are unless you ask it to take you there.
 
 - **It asks before it changes what is yours.** Changing, moving or deleting a file of yours, or changing
-  a setting, waits for your **Run** or **Don't run**. **Allow for this chat** lasts for that chat until the
+  a setting, waits for your **Run** or **Don't run**. **Always allow** lasts for that chat until the
   launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the
   chat's own folder, `~/.assistant/chats`. Choose what it asks about with **Ask before** (below).
 - **A script is read before it runs.** When a shell or Python script would delete or overwrite something
@@ -453,7 +453,7 @@ run commands. What you add stands above your message; tap its **×** to take it 
 - **Terminal**: something went wrong in a terminal you have open? Pick it, then ask. It is shared with that chat
   only, until you close the terminal or the launcher restarts.
   - **What it shows is sent** to the model's server with each question, about its last hundred lines.
-  - **It asks before typing there.** The question names your terminal, and **Allow for this chat** then
+  - **It asks before typing there.** The question names your terminal, and **Always allow** then
     covers only that terminal. What you had half typed at its prompt is cleared first. Inside `ssh`, `tmux`
     or a container the launcher cannot see the prompt, so leave the line empty there.
   - **Go to** under the answer takes you to the terminal.

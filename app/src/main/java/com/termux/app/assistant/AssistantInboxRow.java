@@ -200,7 +200,7 @@ final class AssistantInboxRow extends LinearLayout {
         AssistantUi.setVisible(chevron, row.needs && !here && !next.inDock);
         chevron.setColorFilter(p.onSurfaceVariant);
         AssistantUi.tonal(run, p);
-        AssistantUi.outline(refuse, p);
+        AssistantUi.tonal(refuse, p);
         setContentDescription(title.getText() + ", " + when + ", " + says.getText());
     }
 

@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-30
-amends: 0075 §4 (the terminal opens in its command's card), 0078 §12 and the checklist's lines (steps are cards), 0080 §5 (no window in the dots)
+amends: 0075 §2 (the card no longer says where the output goes) and §4 (the terminal opens in its command's card), 0078 §12 and the checklist's lines (steps are cards), 0080 §5 (no window in the dots)
 ---
 
 # The Assistant is a chat, and colour says what a step did
@@ -26,11 +26,17 @@ three working mock-ups.
 4. **A question is the card it will become.** It stands in the field in its step's colour, with Run in red where
    something is lost, and moves up into the chat once it is answered. The phone ticks once when a question comes while
    the page is in front.
+   It is the icon, the command and one row of joined buttons, less than half of what it was: "i absolutely do not like
+   wasted rows" (the developer). "Run this command?" is what the buttons ask already, and that a command's output
+   goes to the model is in the guide. A line stands over the command only where it names a place: one of the user's
+   terminals, a Workspace. TalkBack says the question. "Always allow" is the answer for the whole chat; how long it
+   holds has not changed (0075 §2).
 5. **The terminal opens in its command's card**, on the same ground, and scrolls with the chat. It no longer stands
    over the face, so reading on does not close it.
-6. **How it moves** (`AssistantThreadRide`). The end holds: what is new stands at its final place at once, and what is
+6. **How it moves** (`AssistantThreadRide`; seen on a phone at 90 frames a second). The end holds: what is new stands at its final place at once, and what is
    over it moves up to make room. Who reads further up is not moved. A message comes out of the field, the face from
-   where it was, a question from the field. Only one thing turns or pulses at a time. With animations off, everything
+   where it was, a question from the field. Where a question opens while the keyboard goes, the Dock takes the room the
+   keyboard leaves, from the height it is drawn at. A first frame that comes late skips none of the way. Only one thing turns or pulses at a time. With animations off, everything
    is in its place at once.
 7. **It runs as a step of the frame pipeline** (`FrameStep.ASSISTANT_THREAD`), after the frame's layout: rows are laid
    out where they end up, and drawn on their way there. RecyclerView's own item animations are off, since they start
@@ -39,5 +45,7 @@ three working mock-ups.
 ## Rejected
 
 - **A face that watches from behind the chat**, and **one timeline with no bubbles**: the other two mock-ups.
+- **Answers as icons beside the command**, one row in all: two of three answers without words, and a narrow column for
+  the command.
 - **A word on the card** ("Hard to undo"): one more line on every such card for what the red says already.
 - **The dots flowing round the terminal like water**: they needed the room over the chat that the face had.

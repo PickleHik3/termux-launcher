@@ -117,10 +117,9 @@
     <string name="assistant_job_ask_setting">Изменить эту настройку?</string>
     <string name="assistant_job_change">Изменить</string>
     <string name="assistant_job_refuse_change">Не изменять</string>
-    <string name="assistant_job_sent">Вывод команды отправляется в %1$s.</string>
     <string name="assistant_job_run">Выполнить</string>
     <string name="assistant_job_refuse">Не выполнять</string>
-    <string name="assistant_job_allow_chat">Разрешить в этом чате</string>
+    <string name="assistant_job_allow_chat">Всегда</string>
     <string name="assistant_job_open">Открыть в Workspace</string>
     <string name="assistant_job_go">Перейти в «%1$s»</string>
     <string name="assistant_job_show">Показать</string>

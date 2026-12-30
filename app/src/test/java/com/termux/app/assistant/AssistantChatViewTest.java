@@ -334,7 +334,7 @@ public class AssistantChatViewTest {
     public void aButtonThatIsNotThereLeavesNoRoomForItself() {
         android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
         AssistantAnswerRow row = new AssistantAnswerRow(activity);
-        for (String word : new String[] {"Run", "Allow for this chat", "Don't run"}) {
+        for (String word : new String[] {"Run", "Always allow", "Don't run"}) {
             android.widget.TextView button = new android.widget.TextView(activity);
             button.setText(word);
             row.addView(button, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 48));
@@ -347,7 +347,7 @@ public class AssistantChatViewTest {
             assertEquals("they end at the row's end", width, dont.getRight());
             assertEquals("and at its foot", row.getMeasuredHeight(), dont.getBottom());
             int gap = width == 1000 ? dont.getLeft() - run.getRight() : dont.getTop() - run.getBottom();
-            assertEquals("one gap apart", AssistantUi.dp(activity, 8), gap);
+            assertEquals("one gap apart", AssistantUi.dp(activity, 2), gap);
         }
     }
 

@@ -117,10 +117,9 @@
     <string name="assistant_job_ask_setting">Diese Einstellung ändern?</string>
     <string name="assistant_job_change">Ändern</string>
     <string name="assistant_job_refuse_change">Nicht ändern</string>
-    <string name="assistant_job_sent">Die Ausgabe wird an %1$s gesendet.</string>
     <string name="assistant_job_run">Ausführen</string>
     <string name="assistant_job_refuse">Nicht ausführen</string>
-    <string name="assistant_job_allow_chat">Für diesen Chat erlauben</string>
+    <string name="assistant_job_allow_chat">Immer</string>
     <string name="assistant_job_open">Im Workspace öffnen</string>
     <string name="assistant_job_go">Zu „%1$s“ wechseln</string>
     <string name="assistant_job_show">Anzeigen</string>

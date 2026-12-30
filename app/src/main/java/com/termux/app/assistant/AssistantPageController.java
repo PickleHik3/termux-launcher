@@ -491,7 +491,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         projectAsk.folder(snap.folder);
         AssistantJob.Step asked = snap.generatingHere && snap.job != null && snap.job.asks() ? snap.job.last() : null;
         chatView.composer().setQuestion(asked == null ? null
-            : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked, rc.modelName));
+            : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked));
         if (asked != null) {
             chatView.setAsked(snap.generatingId, snap.job.steps.size() - 1);
             String question = snap.generatingId + "." + snap.job.steps.size();
