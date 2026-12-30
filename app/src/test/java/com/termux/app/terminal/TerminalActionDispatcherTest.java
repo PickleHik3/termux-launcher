@@ -431,18 +431,6 @@ public class TerminalActionDispatcherTest {
         assertFalse(host.called("showTerminalActionHint"));
     }
 
-    /** Round 3: under Trmx every pane is a hosted float; a tile is reported as no Float. */
-    @Test
-    public void aPanesRecordTakesTheTilingDesktopsWordOnFloating() throws Exception {
-        FakeTerminalHost host = attach();
-        com.termux.terminal.TerminalSession shell = new com.termux.terminal.TerminalSession("/bin/sh", "/",
-            new String[0], new String[0], 2000, null);
-        host.tilingFloats = false;
-        assertFalse(TerminalActionDispatcher.paneRecord(host, shell).getBoolean("floating"));
-        host.tilingFloats = true;
-        assertTrue(TerminalActionDispatcher.paneRecord(host, shell).getBoolean("floating"));
-    }
-
     // --- Availability context ---
 
     @Test

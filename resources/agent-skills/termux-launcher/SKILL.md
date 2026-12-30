@@ -31,18 +31,19 @@ launcherctl --help          # every command, one line each, and the groups
 launcherctl pane --help     # one group: usage, every flag, what it does
 ```
 
-Any group takes `--help`: `launch`, `action`, `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`,
+Any group takes `--help`: `launch`, `apps`, `action`, `workspace`, `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`,
 `notifications`, `keyboard`, `vibrate`, `torch`, `battery`, `motion-log`, `look`, `config`,
-`layout`, `volume`, `toast`, `wallpaper`, `x11`, `linux-apps`, `linux-app`, `dns`, `media`.
+`layout`, `volume`, `toast`, `wallpaper`, `x11`, `linux-apps`, `linux-app`, `dns`, `media`, `root`.
 A group that needs a command, run bare, prints its help and exits 2 without acting. Do not probe a
 command by leaving arguments off: `launcherctl pane open` with nothing else is valid and opens a
-pane. Output is JSON; a refusal prints its JSON and exits 1, a command-line mistake exits 2.
+pane. Output is JSON, or lines where the help says so; a refusal prints its `code` and `message` and
+exits 1, a command-line mistake exits 2.
 
 ## Three rules
 
-1. **You own only what you open.** `launcherctl pane`/`window` `write`, `read`, `wait`, `resize`
-   and `close` work only on panes/windows *you* opened — every other pane, including the user's own
-   shells, answers 403 `not_owned`. `current`, `get`, `list` and `focus` work on anything.
+1. **You own only what you open.** `launcherctl pane` `write`, `read`, `wait` and `close` work only on
+   panes opened with `launcherctl` — every other pane, including the user's own shells, answers 403
+   `not_owned`. `current`, `get`, `list`, `focus` and `resize` work on anything.
 2. **Draw in your own pane, never in the one you're running in.** Anything that puts pixels or
    sized text on the grid (an image, `kitten icat`, OSC 66) belongs in a pane you open with
    `launcherctl pane open`. Writing it into your own pane corrupts whatever your shell or a TUI is
@@ -59,9 +60,11 @@ pane. Output is JSON; a refusal prints its JSON and exits 1, a command-line mist
 | Run a command in a pane of your own and wait for its output | `launcherctl.md` → *Working in panes and windows* | `id=$(launcherctl pane open --print-id --no-focus)` |
 | Know where you are (your window, your pane's size) | `launcherctl.md` | `launcherctl pane current` |
 | Open/drive a pane or window, launch an app, report agent status, show/hide keyboard | `launcherctl.md` | `launcherctl <group> --help` |
+| Find an app's id | `launcherctl.md` | `launcherctl apps mail` |
+| Go to a Workspace, name one, or open your work in one of its own | `launcherctl.md` → *Workspaces* | `launcherctl workspace list` |
 | Go to a place or open a launcher screen for the user | `launcherctl.md` → *Command palette actions* | `launcherctl action list`, then `launcherctl action run ID` |
 | Notify the user | `launcherctl.md` | `launcherctl notify [--title T] "body"` (or `scripts/notify.sh`) |
-| Mark a pane that failed | `launcherctl.md` | `launcherctl progress error`, then `clear` (no percentage is drawn) |
+| Mark a pane that failed | `launcherctl.md` | `launcherctl progress error`, then `clear` |
 | Put text on the clipboard | `launcherctl.md` | `launcherctl clipboard copy "text"` / `cmd \| launcherctl clipboard copy` |
 | Show an image | `terminal.md` | `sh "<skill dir>/scripts/show.sh" out.png` |
 | Use kitty graphics/text-sizing/links directly | `terminal.md` | — |
@@ -96,10 +99,8 @@ is in its own skill, which its first run links into `~/.claude/skills`, `~/.code
 
 Look at yourself first (`launcherctl pane current`), keep the user's focus (`--no-focus`), take
 the id with `--print-id`, then `pane write --enter`, `pane wait`, `pane read`, and `pane close` when
-done. The launcher places a new pane itself (Auto tile); `--direction` and `--size` on `pane open`
-are ignored.
-The workflow, with the reasons, is in `launcherctl.md`. Before relying on a newer flag, check
-`launcherctl pane list` for its name under `"features"`.
+done. A new pane opens beside yours; `--direction` and `--size` say on which side and how big.
+The workflow, with the reasons, is in `launcherctl.md`.
 
 `notify`, `progress` and `clipboard` work from any process — no terminal, no tty, no
 `TERMUX_LAUNCHER_PANE` needed (they fall back to the current pane). They are the same code the

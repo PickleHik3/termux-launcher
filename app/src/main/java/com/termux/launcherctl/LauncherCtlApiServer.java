@@ -271,7 +271,7 @@ public class LauncherCtlApiServer {
             Logger.logWarn(LOG_TAG, "LauncherCtl API is listening but its client config could not be written: " + e.getMessage());
         }
         try {
-            installTaiCliScripts();
+            installTaiCliScripts(appContext);
         } catch (Exception e) {
             Logger.logWarn(LOG_TAG, "LauncherCtl API is listening but its shell helpers could not be installed: " + e.getMessage());
         }
@@ -294,9 +294,9 @@ public class LauncherCtlApiServer {
     /**
      * Re-attempt CLI script installation after bootstrap setup is complete.
      */
-    public synchronized void ensureCliScriptsInstalled() {
+    public synchronized void ensureCliScriptsInstalled(@NonNull Context context) {
         try {
-            installTaiCliScripts();
+            installTaiCliScripts(context);
         } catch (Throwable t) {
             Logger.logErrorExtended(LOG_TAG, "Failed to ensure launcher CLI scripts are installed: " + t.getMessage());
         }
@@ -471,7 +471,7 @@ public class LauncherCtlApiServer {
                 return;
             }
 
-            if (isPaneWaitRoute(request.method, request.path)) {
+            if (PaneRoutes.isWait(request.method, request.path)) {
                 handedOff = startPaneWait(context, socket, output, request, origin);
                 return;
             }
@@ -502,7 +502,7 @@ public class LauncherCtlApiServer {
         try {
             paneWaitExecutor.execute(() -> {
                 try {
-                    writeResponse(output, jsonResponse(runPaneWait(context, request)), origin);
+                    writeResponse(output, launcherResponse(PaneRoutes.wait(context, request.path, request.body)), origin);
                 } catch (Exception e) {
                     Logger.logErrorExtended(LOG_TAG, "Pane wait failed: " + e.getMessage());
                 } finally {
@@ -667,21 +667,25 @@ public class LauncherCtlApiServer {
                 return ollamaJsonResponse(TaiApiCompatibility.ollamaError(501, "unsupported_registry_operation",
                     "Ollama registry operations do not map to LiteRT-LM/MNN packages; use the model import flow in settings."));
             } else if ("POST".equals(request.method) && "/v1/apps/launch".equals(request.path)) {
-                return jsonResponse(runAppLaunch(context, request.body));
+                return launcherResponse(runAppLaunch(context, request.body));
             } else if ("POST".equals(request.method) && "/v1/agents/hooks".equals(request.path)) {
-                return jsonResponse(installAgentHooks());
-            } else if (request.path.startsWith("/v1/panes")) {
-                JSONObject refusal = panesApiRefusal(context);
-                if (refusal != null) return jsonResponse(refusal);
-                return openedResponse(request, runPaneRequest(request));
-            } else if (("POST".equals(request.method) && "/v1/windows".equals(request.path))
-                    || request.path.startsWith("/v1/windows/")) {
-                JSONObject refusal = panesApiRefusal(context);
-                if (refusal != null) return jsonResponse(refusal);
-                if ("/v1/windows".equals(request.path)) return openedResponse(request, runWindowOpenRequest(request));
-                return jsonResponse(runWindowRequest(request));
-            } else if (request.path.startsWith("/v1/keyboard/")) {
-                return jsonResponse(runKeyboardRequest(request));
+                return launcherResponse(installAgentHooks());
+            } else if ("GET".equals(request.method) && "/v1/apps".equals(request.path)) {
+                Map<String, String> query = queryParameters(request.query);
+                List<LauncherAppEntry> apps = LauncherAppDataProvider.getInstance(context)
+                    .getAllAppsWithCurrentLinuxAppsBlocking();
+                if (!"text".equals(query.get("format"))) return launcherResponse(AppsRoutes.json(apps, query.get("query")));
+                return plainText(AppsRoutes.text(apps, query.get("query")));
+            } else if (PaneRoutes.handles(request.path)) {
+                JSONObject refusal = PaneRoutes.switchedOff(context);
+                if (refusal != null) return launcherResponse(refusal);
+                Map<String, String> query = queryParameters(request.query);
+                JSONObject result = PaneRoutes.run(request.method, request.path, query, request.body);
+                String text = PaneRoutes.textAnswer(request.method, request.path, query, request.body, result);
+                return text != null ? plainText(text) : launcherResponse(result);
+            } else if (keyboardToolFor(request.method, request.path) != null) {
+                return launcherResponse(PaneRoutes.runTool(keyboardToolFor(request.method, request.path),
+                    queryParameters(request.query), request.body, null, null));
             } else if (LauncherCtlNotificationRoutes.handles(request.method, request.path)) {
                 LauncherCtlNotificationRoutes.Result result = LauncherCtlNotificationRoutes.handle(
                     context, request.method, request.path, queryParameters(request.query), request.body);
@@ -689,21 +693,22 @@ public class LauncherCtlApiServer {
                     return new HttpResponse(200, "text/plain; charset=utf-8",
                         result.text.getBytes(StandardCharsets.UTF_8), null);
                 }
-                return jsonResponse(result.json);
+                return launcherResponse(result.json);
             } else if (com.termux.app.sound.SoundRoutes.handles(request.method, request.path)) {
-                return jsonResponse(com.termux.app.sound.SoundRoutes.handle(context, request.path,
+                return launcherResponse(com.termux.app.sound.SoundRoutes.handle(context, request.path,
                     queryParameters(request.query), request.body));
             } else if (signalToolFor(request.method, request.path) != null) {
-                return jsonResponse(runSignalRequest(request));
+                return launcherResponse(PaneRoutes.runTool(signalToolFor(request.method, request.path),
+                    queryParameters(request.query), request.body, null, null));
             } else if (DeviceControlRoutes.handles(request.method, request.path)) {
                 JSONObject result = DeviceControlRoutes.handle(context, request.method, request.path, request.body);
                 // A text answer (config list's lines) goes out as text/plain, as print-id does.
                 HttpResponse text = textAnswer(result);
-                return text != null ? text : jsonResponse(result);
+                return text != null ? text : launcherResponse(result);
             } else if (ActionRoutes.handles(request.method, request.path)) {
-                if ("POST".equals(request.method)) return jsonResponse(ActionRoutes.run(request.body));
+                if ("POST".equals(request.method)) return launcherResponse(ActionRoutes.run(request.body));
                 if ("json".equals(queryParameters(request.query).get("format"))) {
-                    return jsonResponse(ActionRoutes.listJson(context));
+                    return launcherResponse(ActionRoutes.listJson(context));
                 }
                 return new HttpResponse(200, "text/plain; charset=utf-8",
                     ActionRoutes.listText(context).getBytes(StandardCharsets.UTF_8), null);
@@ -1291,204 +1296,6 @@ public class LauncherCtlApiServer {
     }
 
     /**
-     * The one non-inference route kept from the pre-strip device bridge: `launcherctl launch`
-     * has years of tmux configs and shell binds behind it, so app launching stays addressable
-     * from the shell while everything else that was agent/MCP-shaped remains gone.
-     */
-    /**
-     * The pane routes, for agents and scripts that want a pane of their own to show their work in:
-     * {@code GET /v1/panes}, {@code POST /v1/panes}, {@code GET /v1/panes/{id}},
-     * {@code POST /v1/panes/{id}/focus|close|write|resize} and {@code GET /v1/panes/{id}/text}.
-     * Each is one terminal action run on the UI thread, and the dispatcher enforces that write,
-     * text, resize and close only reach panes opened through this API — the token buys a pane,
-     * never the user's shells. {@code POST /v1/panes/{id}/wait} is the exception that does not
-     * come through here; see {@link #startPaneWait}.
-     *
-     * <p>{@code isAttached()} only fails once the Activity is gone (finishing or destroyed) — every
-     * pane tool is in {@link com.termux.app.terminal.TerminalActionDispatcher}'s background-safe
-     * allowlist, so a stopped-but-alive terminal (the user switched apps) still answers these
-     * routes. {@code activity_not_running} therefore now means the launcher is not running at all,
-     * not merely that it is not on screen.
-     */
-    private JSONObject runPaneRequest(HttpRequest request) throws JSONException {
-        String toolName = paneToolFor(request.method, request.path);
-        if (toolName == null) {
-            JSONObject error = jsonError("not_found", "Unknown pane endpoint");
-            error.put("_statusCode", 404);
-            return error;
-        }
-        JSONObject arguments;
-        if (request.body == null || request.body.trim().isEmpty()) {
-            arguments = new JSONObject();
-        } else {
-            try {
-                arguments = new JSONObject(request.body);
-            } catch (JSONException e) {
-                JSONObject error = jsonError("bad_request", "Request body must be a JSON object");
-                error.put("_statusCode", 400);
-                return error;
-            }
-        }
-        String id = paneIdFrom(request.path);
-        if (id != null) arguments.put("id", id);
-        for (Map.Entry<String, String> parameter : queryParameters(request.query).entrySet()) {
-            if (!arguments.has(parameter.getKey())) {
-                arguments.put(parameter.getKey(), parameter.getValue());
-            }
-        }
-        com.termux.app.terminal.TerminalActionDispatcher dispatcher =
-            com.termux.app.terminal.TerminalActionDispatcher.getInstance();
-        if (!dispatcher.isAttached()) {
-            JSONObject error = jsonError("activity_not_running",
-                "The launcher is not running right now, so panes cannot be driven");
-            error.put("_statusCode", 409);
-            return error;
-        }
-        return dispatcher.execute(toolName, arguments);
-    }
-
-    /** The 403 every pane and window route answers while the setting is off; null while it is on. */
-    @Nullable
-    private JSONObject panesApiRefusal(Context context) throws JSONException {
-        if (TermuxAppSharedPreferences.build(context).isAgentPanesEnabled()) return null;
-        JSONObject error = jsonError("panes_api_disabled",
-            "Programs may not control panes: Let programs and agents control panes is off in Settings");
-        error.put("_statusCode", 403);
-        return error;
-    }
-
-    /**
-     * A pane or window route's answer. An open whose body asked {@code "print":"id"} and worked is
-     * answered with the new pane's id alone, as one line of text, so {@code launcherctl … --print-id}
-     * and a plain {@code curl} get it without parsing JSON; anything else, refusals included, is the
-     * usual JSON.
-     */
-    private HttpResponse openedResponse(HttpRequest request, JSONObject result) {
-        boolean open = "POST".equals(request.method)
-            && ("/v1/panes".equals(request.path) || "/v1/windows".equals(request.path));
-        if (open && result.optBoolean("ok", false) && "id".equals(printField(request.body))) {
-            String id = openedPaneId(result);
-            if (id != null) {
-                return new HttpResponse(result.optInt("_statusCode", 200), "text/plain; charset=utf-8",
-                    (id + "\n").getBytes(StandardCharsets.UTF_8), null);
-            }
-        }
-        return jsonResponse(result);
-    }
-
-    /** The body's {@code print} field, or null when there is none or the body is not JSON. */
-    @Nullable
-    static String printField(@Nullable String body) {
-        if (body == null || body.trim().isEmpty()) return null;
-        try {
-            Object print = new JSONObject(body).opt("print");
-            return print instanceof String ? (String) print : null;
-        } catch (JSONException e) {
-            return null;
-        }
-    }
-
-    /** The new pane's id in a pane or window open's answer: {@code pane.id}, or the window's {@code pane}. */
-    @Nullable
-    static String openedPaneId(@NonNull JSONObject result) {
-        JSONObject pane = result.optJSONObject("pane");
-        String id = pane != null ? pane.optString("id", "") : result.optString("pane", "");
-        return id.isEmpty() ? null : id;
-    }
-
-    /**
-     * {@code POST /v1/panes/{id}/wait} on a {@link #paneWaitExecutor} thread: the same gate and
-     * the same {@code activity_not_running} answer as the other pane routes, then {@link PaneWait},
-     * reading the pane through the dispatcher one poll at a time.
-     */
-    private JSONObject runPaneWait(Context context, HttpRequest request) throws JSONException {
-        JSONObject refusal = panesApiRefusal(context);
-        if (refusal != null) return refusal;
-        JSONObject body;
-        try {
-            body = request.body == null || request.body.trim().isEmpty()
-                ? new JSONObject() : new JSONObject(request.body);
-        } catch (JSONException e) {
-            JSONObject error = jsonError("bad_request", "Request body must be a JSON object");
-            error.put("_statusCode", 400);
-            return error;
-        }
-        JSONObject[] invalid = new JSONObject[1];
-        PaneWait wait = PaneWait.parse(paneIdFrom(request.path), body, invalid);
-        if (wait == null) return invalid[0];
-        com.termux.app.terminal.TerminalActionDispatcher dispatcher =
-            com.termux.app.terminal.TerminalActionDispatcher.getInstance();
-        if (!dispatcher.isAttached()) {
-            JSONObject error = jsonError("activity_not_running",
-                "The launcher is not running right now, so panes cannot be driven");
-            error.put("_statusCode", 409);
-            return error;
-        }
-        return wait.run(arguments -> dispatcher.execute(
-            com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_READ, arguments),
-            PaneWait.SYSTEM_CLOCK);
-    }
-
-    /**
-     * {@code POST /v1/windows}: a whole new window (not a split), for the same shell-driven
-     * callers as the pane routes above — {@code launcherctl window open}, or an agent that wants a
-     * full-size window of its own rather than a pane sharing the current one. Runs through
-     * {@link com.termux.app.terminal.TerminalActionDispatcher#TOOL_WINDOW_OPEN}, which is in the
-     * same background-safe allowlist as {@code pane.open}, and registers the opened pane with the
-     * same ownership the pane routes use, so {@code /v1/panes/{id}/write|read|close} reach it too.
-     */
-    private JSONObject runWindowOpenRequest(HttpRequest request) throws JSONException {
-        JSONObject arguments;
-        if (request.body == null || request.body.trim().isEmpty()) {
-            arguments = new JSONObject();
-        } else {
-            try {
-                arguments = new JSONObject(request.body);
-            } catch (JSONException e) {
-                JSONObject error = jsonError("bad_request", "Request body must be a JSON object");
-                error.put("_statusCode", 400);
-                return error;
-            }
-        }
-        com.termux.app.terminal.TerminalActionDispatcher dispatcher =
-            com.termux.app.terminal.TerminalActionDispatcher.getInstance();
-        if (!dispatcher.isAttached()) {
-            JSONObject error = jsonError("activity_not_running",
-                "The launcher is not running right now, so a window cannot be opened");
-            error.put("_statusCode", 409);
-            return error;
-        }
-        return dispatcher.execute(
-            com.termux.app.terminal.TerminalActionDispatcher.TOOL_WINDOW_OPEN, arguments);
-    }
-
-    /**
-     * {@code POST /v1/windows/{id}/focus|close}: bring up a window of the current session, or close
-     * one this API opened, by the window id {@code GET /v1/panes} lists (or the id of a pane in
-     * it). Background-safe like the pane routes; the dispatcher enforces that close only reaches
-     * windows whose every pane was opened through this API.
-     */
-    private JSONObject runWindowRequest(HttpRequest request) throws JSONException {
-        String toolName = windowToolFor(request.method, request.path);
-        if (toolName == null) {
-            JSONObject error = jsonError("not_found", "Unknown window endpoint");
-            error.put("_statusCode", 404);
-            return error;
-        }
-        JSONObject arguments = new JSONObject();
-        arguments.put("id", paneIdFrom(request.path));
-        com.termux.app.terminal.TerminalActionDispatcher dispatcher =
-            com.termux.app.terminal.TerminalActionDispatcher.getInstance();
-        if (!dispatcher.isAttached()) {
-            JSONObject error = jsonError("activity_not_running",
-                "The launcher is not running right now, so windows cannot be driven");
-            error.put("_statusCode", 409);
-            return error;
-        }
-        return dispatcher.execute(toolName, arguments);
-    }
-
-    /**
      * Set up the hooks and plugin that report a pane's agent status and conversation id: Claude
      * Code's settings, Codex's hooks file and an OpenCode plugin.
      * Only ever reached from {@code launcherctl agent install-hooks} — nothing installs hooks on its
@@ -1504,93 +1311,10 @@ public class LauncherCtlApiServer {
     }
 
     /**
-     * The on-screen keyboard, for a script that knows when a text field took focus — an input
-     * method on the Linux display, say; see {@code docs/en/X11_Display.md}. A {@code focus} source
-     * is a signal the Display place's own policy reads and can ignore, a {@code manual} source is
-     * the user asking. Both put a keyboard on a screen, so neither is background-safe: a stopped
-     * launcher answers 409.
+     * The terminal action a signal route maps to, or null for anything else: what the escape codes for a
+     * notification, a progress and the clipboard do, for a process with no terminal to write them into.
+     * The body's {@code pane} says whose it is; without one it is the focused pane's.
      */
-    private JSONObject runKeyboardRequest(HttpRequest request) throws JSONException {
-        String toolName = keyboardToolFor(request.method, request.path);
-        if (toolName == null) {
-            JSONObject error = jsonError("not_found", "Unknown keyboard endpoint");
-            error.put("_statusCode", 404);
-            return error;
-        }
-        JSONObject arguments;
-        if (request.body == null || request.body.trim().isEmpty()) {
-            arguments = new JSONObject();
-        } else {
-            try {
-                arguments = new JSONObject(request.body);
-            } catch (JSONException e) {
-                JSONObject error = jsonError("bad_request", "Request body must be a JSON object");
-                error.put("_statusCode", 400);
-                return error;
-            }
-        }
-        for (Map.Entry<String, String> parameter : queryParameters(request.query).entrySet()) {
-            if (!arguments.has(parameter.getKey())) {
-                arguments.put(parameter.getKey(), parameter.getValue());
-            }
-        }
-        com.termux.app.terminal.TerminalActionDispatcher dispatcher =
-            com.termux.app.terminal.TerminalActionDispatcher.getInstance();
-        if (!dispatcher.isAttached()) {
-            JSONObject error = jsonError("activity_not_running",
-                "The launcher is not running right now, so there is no keyboard to move");
-            error.put("_statusCode", 409);
-            return error;
-        }
-        return dispatcher.execute(toolName, arguments);
-    }
-
-    /**
-     * The signal routes: {@code POST /v1/notify}, {@code POST /v1/progress}, {@code POST} and
-     * {@code GET /v1/clipboard}. Each is the local-API way in to the one {@code ShellSignals}
-     * method the matching escape sequence (OSC 99, OSC 9;4, OSC 52) already runs, for a process
-     * that has no terminal to write an escape into — a coding agent's tool runner, say. No pane
-     * id is needed: the body's optional {@code pane} attributes the signal to a specific pane,
-     * and without one it goes to the current pane. Background-safe like the pane routes, so
-     * {@code activity_not_running} again means the launcher is not running at all; the clipboard
-     * routes answer with their own codes when the launcher is merely off screen.
-     */
-    private JSONObject runSignalRequest(HttpRequest request) throws JSONException {
-        String toolName = signalToolFor(request.method, request.path);
-        if (toolName == null) {
-            JSONObject error = jsonError("not_found", "Unknown endpoint");
-            error.put("_statusCode", 404);
-            return error;
-        }
-        JSONObject arguments;
-        if (request.body == null || request.body.trim().isEmpty()) {
-            arguments = new JSONObject();
-        } else {
-            try {
-                arguments = new JSONObject(request.body);
-            } catch (JSONException e) {
-                JSONObject error = jsonError("bad_request", "Request body must be a JSON object");
-                error.put("_statusCode", 400);
-                return error;
-            }
-        }
-        for (Map.Entry<String, String> parameter : queryParameters(request.query).entrySet()) {
-            if (!arguments.has(parameter.getKey())) {
-                arguments.put(parameter.getKey(), parameter.getValue());
-            }
-        }
-        com.termux.app.terminal.TerminalActionDispatcher dispatcher =
-            com.termux.app.terminal.TerminalActionDispatcher.getInstance();
-        if (!dispatcher.isAttached()) {
-            JSONObject error = jsonError("activity_not_running",
-                "The launcher is not running right now, so there is nobody to signal");
-            error.put("_statusCode", 409);
-            return error;
-        }
-        return dispatcher.execute(toolName, arguments);
-    }
-
-    /** The terminal action a signal route maps to, or null for anything else. */
     @Nullable
     static String signalToolFor(@NonNull String method, @NonNull String path) {
         switch (path) {
@@ -1607,7 +1331,11 @@ public class LauncherCtlApiServer {
         }
     }
 
-    /** The terminal action a keyboard route maps to, or null for anything else. */
+    /**
+     * The terminal action a keyboard route maps to, or null for anything else. A {@code focus} source says
+     * a text field took or lost focus, which the display's own policy may ignore; {@code manual} is the
+     * person asking. Both need the launcher on the screen. See {@code docs/en/X11_Display.md}.
+     */
     @Nullable
     static String keyboardToolFor(@NonNull String method, @NonNull String path) {
         if (!"POST".equals(method)) return null;
@@ -1618,86 +1346,6 @@ public class LauncherCtlApiServer {
             return com.termux.launcherctl.LauncherToolRegistry.TOOL_KEYBOARD_HIDE;
         }
         return null;
-    }
-
-    /** The terminal action a pane route maps to, or null for a path that is not a pane route. */
-    @Nullable
-    static String paneToolFor(@NonNull String method, @NonNull String path) {
-        if ("/v1/panes".equals(path)) {
-            if ("GET".equals(method)) return com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_LIST;
-            if ("POST".equals(method)) return com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_OPEN;
-            return null;
-        }
-        String[] parts = path.split("/");
-        // "", "v1", "panes", "<id>": the pane itself, read-only like the list.
-        if (parts.length == 4 && "panes".equals(parts[2]) && !parts[3].isEmpty()) {
-            return "GET".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_INFO : null;
-        }
-        // "", "v1", "panes", "<id>", "<action>"
-        if (parts.length != 5 || parts[3].isEmpty()) return null;
-        switch (parts[4]) {
-            case "focus":
-                return "POST".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FOCUS : null;
-            case "close":
-                return "POST".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE : null;
-            case "write":
-                return "POST".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_WRITE : null;
-            case "text":
-                return "GET".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_READ : null;
-            case "agent":
-                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_AGENT_STATUS : null;
-            case "agent-session":
-                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_AGENT_SESSION : null;
-            case "resize":
-                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_SET_SIZE : null;
-            case "text-field":
-                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_TEXT_FIELD : null;
-            default:
-                return null;
-        }
-    }
-
-    /** The terminal action a {@code /v1/windows/{id}/…} route maps to, or null for any other path. */
-    @Nullable
-    static String windowToolFor(@NonNull String method, @NonNull String path) {
-        if (!"POST".equals(method)) return null;
-        String[] parts = path.split("/");
-        // "", "v1", "windows", "<id>", "<action>"
-        if (parts.length != 5 || !"windows".equals(parts[2]) || parts[3].isEmpty()) return null;
-        switch (parts[4]) {
-            case "focus": return com.termux.app.terminal.TerminalActionDispatcher.TOOL_WINDOW_FOCUS;
-            case "close": return com.termux.app.terminal.TerminalActionDispatcher.TOOL_WINDOW_CLOSE_BY_ID;
-            default: return null;
-        }
-    }
-
-    /**
-     * {@code POST /v1/panes/{id}/wait}, which {@link #handleClient} hands to a wait thread of its
-     * own instead of routing it; no dispatcher tool stands behind it, so it is not in
-     * {@link #paneToolFor}.
-     */
-    static boolean isPaneWaitRoute(@NonNull String method, @NonNull String path) {
-        if (!"POST".equals(method) || !path.startsWith("/v1/panes/")) return false;
-        String[] parts = path.split("/");
-        return parts.length == 5 && !parts[3].isEmpty() && "wait".equals(parts[4]);
-    }
-
-    /** The id in {@code /v1/panes/{id}[/action]} or {@code /v1/windows/{id}/action}, or null. */
-    @Nullable
-    static String paneIdFrom(@NonNull String path) {
-        String[] parts = path.split("/");
-        if (parts.length == 4 && "panes".equals(parts[2]) && !parts[3].isEmpty()) return parts[3];
-        return parts.length == 5 && !parts[3].isEmpty() ? parts[3] : null;
-    }
-
-    /** Rate-limit key for a request; pane and window routes share one bucket per action across ids. */
-    @NonNull
-    static String rateLimitKey(@NonNull String method, @NonNull String path) {
-        String prefix = path.startsWith("/v1/panes/") ? "/v1/panes/"
-            : path.startsWith("/v1/windows/") ? "/v1/windows/" : null;
-        String id = prefix == null ? null : paneIdFrom(path);
-        if (id != null) path = prefix + "*" + path.substring(prefix.length() + id.length());
-        return method + ":" + path;
     }
 
     @NonNull
@@ -1718,6 +1366,7 @@ public class LauncherCtlApiServer {
         return parameters;
     }
 
+    /** {@code launcherctl launch}: opens the app its {@code query} matches best, or says why none. */
     private JSONObject runAppLaunch(Context context, String body) throws JSONException {
         JSONObject request = body != null && !body.isEmpty() ? new JSONObject(body) : new JSONObject();
         String query = request.optString("query", "").trim();
@@ -1785,7 +1434,7 @@ public class LauncherCtlApiServer {
         }
 
         if (matches.isEmpty()) {
-            return AppLaunchMatch.error(404, "not_found", "No launcher app matched query");
+            return AppLaunchMatch.error(404, "not_found", "No app matches '" + trimmed + "'; launcherctl apps lists them");
         }
 
         Collections.sort(matches, new Comparator<AppSearchCandidate>() {
@@ -1821,7 +1470,7 @@ public class LauncherCtlApiServer {
             item.put("clonedProfile", entry.appRef.clonedProfile);
             candidates.put(item);
         }
-        return AppLaunchMatch.error(409, "ambiguous", "Multiple launcher apps matched query", candidates);
+        return AppLaunchMatch.error(409, "ambiguous", "Several apps match '" + trimmed + "': launch one by its stableId", candidates);
     }
 
     private static int matchTier(LauncherAppEntry entry, String lowerQuery, String normalizedQuery) {
@@ -1925,7 +1574,7 @@ public class LauncherCtlApiServer {
     }
 
     private SimpleRateLimiter rateLimiterFor(HttpRequest request) {
-        return rateLimiters.get(rateLimitKey(request.method, request.path));
+        return rateLimiters.get(PaneRoutes.rateLimitKey(request.method, request.path));
     }
 
     private static HttpResponse withRateLimitHeaders(HttpResponse response, SimpleRateLimiter limiter, long retryAfterSeconds) {
@@ -2193,7 +1842,12 @@ public class LauncherCtlApiServer {
         rateLimiters.clear();
         rateLimiters.put("POST:/v1/apps/launch", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/auth/rotate", new SimpleRateLimiter(5, 60_000));
+        rateLimiters.put("GET:/v1/apps", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("GET:/v1/workspaces", new SimpleRateLimiter(240, 60_000));
+        rateLimiters.put("POST:/v1/workspaces/*/focus", new SimpleRateLimiter(120, 60_000));
+        rateLimiters.put("POST:/v1/workspaces/*/name", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("GET:/v1/panes", new SimpleRateLimiter(240, 60_000));
+        rateLimiters.put("GET:/v1/windows", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("POST:/v1/panes", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/windows", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/panes/*/focus", new SimpleRateLimiter(120, 60_000));
@@ -3299,7 +2953,7 @@ public class LauncherCtlApiServer {
             "esac\n";
     }
 
-    private void installTaiCliScripts() {
+    private void installTaiCliScripts(@NonNull Context context) {
         File loginBinary = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/login");
         if (!loginBinary.exists()) {
             Logger.logInfo(LOG_TAG, "Skipping TAI CLI install until bootstrap is initialized.");
@@ -3307,9 +2961,15 @@ public class LauncherCtlApiServer {
         }
 
         String taiScript = taiCliScript(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH);
-        String launcherctlScript = launcherctlCliScript(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH);
 
         try {
+            String launcherctlScript;
+            try (InputStream input = context.getAssets().open("launcherctl/launcherctl.sh")) {
+                ByteArrayOutputStream source = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                for (int read; (read = input.read(buffer)) > 0; ) source.write(buffer, 0, read);
+                launcherctlScript = launcherctlCliScript(source.toString("UTF-8"), TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH);
+            }
             writeExecutableTextFile(TAI_BIN_PATH, taiScript);
             writeExecutableTextFile(LAUNCHERCTL_BIN_PATH, launcherctlScript);
             deleteLegacyHelperScripts();
@@ -3319,1292 +2979,14 @@ public class LauncherCtlApiServer {
     }
 
     /**
-     * The {@code launcherctl} script: the shell companion. {@code launcherctl launch} for tmux
-     * configs and shell binds, and {@code launcherctl pane …} / {@code window …} so a process in
-     * a shell (an agent, a build, a script) can open a pane of its own, show its work in it and
-     * drive it, plus the signals and device groups. Everything else was stripped with the
-     * agent/MCP endpoints and stays gone. Each group answers {@code launcherctl <group> --help};
-     * pane wait's limits are {@link PaneWait}'s own numbers, so the script and the server can
-     * never disagree on them.
+     * The {@code launcherctl} script (assets/launcherctl/launcherctl.sh) for this install: its shell, and
+     * pane wait's limits, {@link PaneWait}'s own numbers so the two never disagree.
      */
-    static String launcherctlCliScript(String binPrefixDir) {
-        return
-            "#!" + binPrefixDir + "/sh\n" +
-            "set -eu\n" +
-            "print_help() {\n" +
-            "  cat <<'EOF'\n" +
-            "launcherctl - Trmx Launcher shell companion\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl launch <app name, package, or activity>\n" +
-            "  launcherctl action list [--json] | run ID [NAME=VALUE...]\n" +
-            "  launcherctl pane open [--cwd DIR] [--title NAME] [--tag TAG] [--no-focus] [--print-id]\n" +
-            "                        [--from ID] [--direction right|left|down|up]\n" +
-            "                        [--size 0.1-0.9 | --columns N | --rows N] [--] [CMD ARGS...]\n" +
-            "  launcherctl pane current | get <id> | list\n" +
-            "  launcherctl pane focus <id>\n" +
-            "  launcherctl pane resize <id> --size 0.1-0.9 | --columns N | --rows N\n" +
-            "  launcherctl pane write <id> [--enter] <text> | launcherctl pane write <id> [--enter] < file\n" +
-            "  launcherctl pane read <id> [--lines N]\n" +
-            "  launcherctl pane wait <id> (--match TEXT | --regex RE) [--timeout MS] [--lines N]\n" +
-            "  launcherctl pane close <id>\n" +
-            "  launcherctl window open [--cwd DIR] [--title NAME] [--no-focus] [--print-id] [--] CMD ARGS...\n" +
-            "  launcherctl window list\n" +
-            "  launcherctl window focus <id>\n" +
-            "  launcherctl window close <id>\n" +
-            "  launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]\n" +
-            "  launcherctl agent session --agent NAME [--id ID]\n" +
-            "  launcherctl agent install-hooks\n" +
-            "  launcherctl notify [--title T] [--id ID] [--urgency low|normal|critical] [--pane ID] <body> | ... < file\n" +
-            "  launcherctl notify --close ID [--pane ID]\n" +
-            "  launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]\n" +
-            "  launcherctl clipboard copy [<text>] | launcherctl clipboard copy < file\n" +
-            "  launcherctl clipboard paste\n" +
-            "  launcherctl notifications [--app PKG|LABEL] [--since 7d|ISO] [--until 1d|ISO] [--query TEXT] [--limit N] [--json]\n" +
-            "  launcherctl notifications apps|active [--json]\n" +
-            "  launcherctl notifications clear [--app PKG|LABEL]\n" +
-            "  launcherctl keyboard show|hide [--source manual|focus] [--hold]\n" +
-            "  launcherctl vibrate [-d MS] [--force]\n" +
-            "  launcherctl torch on|off\n" +
-            "  launcherctl battery\n" +
-            "  launcherctl motion-log dump|clear|places|go PLACE\n" +
-            "  launcherctl look get|set|reset ...\n" +
-            "  launcherctl config get ID | set ID VALUE | list [--json] | export | apply FILE\n" +
-            "  launcherctl layout get <kind> | set <kind> FILE\n" +
-            "  launcherctl volume [STREAM VALUE]\n" +
-            "  launcherctl toast [--short] <text>\n" +
-            "  launcherctl wallpaper set FILE [--home|--lock|--both]\n" +
-            "  launcherctl wallpaper get\n" +
-            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\n" +
-            "  launcherctl linux-apps [--json]\n" +
-            "  launcherctl linux-app open ID\n" +
-            "  launcherctl dns [sync]\n" +
-            "  launcherctl media player|gone|seeked|streams ...   (the launcher's media helper)\n" +
-            "\n" +
-            "Each group explains its commands and flags: launcherctl <group> --help, for launch, action, pane,\n" +
-            "window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch,\n" +
-            "battery, motion-log, look, config, layout, volume, toast, wallpaper, x11, linux-apps,\n" +
-            "linux-app, dns and media.\n" +
-            "\n" +
-            "Examples:\n" +
-            "  launcherctl launch whatsapp\n" +
-            "  launcherctl pane current                 # this pane: its window, size and place\n" +
-            "  id=$(launcherctl pane open --print-id --title tests --no-focus)\n" +
-            "  launcherctl pane write \"$id\" --enter 'make test'\n" +
-            "  launcherctl pane wait \"$id\" --regex 'passed|failed' --timeout 120000\n" +
-            "  launcherctl pane read \"$id\" --lines 40\n" +
-            "  launcherctl pane close \"$id\"\n" +
-            "  launcherctl pane open --no-focus -- htop   # a new pane next to the focused one\n" +
-            "  id=$(launcherctl window open --print-id --title tlstore --no-focus -- tlstore)\n" +
-            "  launcherctl notify --title Build '42 tests passed'   # the phone's notification shade\n" +
-            "  launcherctl progress error; launcherctl progress clear  # marks this pane as needing you\n" +
-            "  git diff | launcherctl clipboard copy               # onto the Android clipboard\n" +
-            "  launcherctl keyboard show --source focus   # a text field took focus\n" +
-            "  launcherctl keyboard hide --hold            # keep it down until this asks again\n" +
-            "\n" +
-            "Output is JSON unless a flag asks for something else. When the launcher refuses a\n" +
-            "command, its JSON answer (with an error code such as not_owned or pane_not_found) is\n" +
-            "printed and the exit status is 1; a mistake in the command line itself exits 2.\n" +
-            "For local AI, use: tai --help\n" +
-            "EOF\n" +
-            "}\n" +
-            "# group_help GROUP: one group's commands, flags and what they do; false for an unknown group.\n" +
-            "group_help() {\n" +
-            "  case \"$1\" in\n" +
-            "    launch) cat <<'EOF'\n" +
-            "launcherctl launch - open an app\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl launch <app name, package, or activity>\n" +
-            "\n" +
-            "Opens an Android app, matched by name, package or activity; exact matches rank first.\n" +
-            "A Linux app from the drawer opens on the Linux display.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    action) cat <<'EOF'\n" +
-            "launcherctl action - run the command palette's actions\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl action list [--json]\n" +
-            "  launcherctl action run ID [NAME=VALUE...]\n" +
-            "\n" +
-            "list prints one line per action, tab separated: its id, its name in the palette, and\n" +
-            "NAME= for each value it takes. run does what picking it in the palette does, so it goes to\n" +
-            "a place or opens a screen without a swipe. The launcher must be on screen.\n" +
-            "Some answer needs_user: closing, pasting, copying, sharing, dictation and a restart are for\n" +
-            "the person at the screen; for a new pane or window use pane open or window open.\n" +
-            "\n" +
-            "  launcherctl action run wall.widgets            # Home\n" +
-            "  launcherctl action run app.open_app_drawer\n" +
-            "  launcherctl action run workspace.go.2\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    pane) cat <<'EOF'\n" +
-            "launcherctl pane - open, inspect, drive, wait on and close panes\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl pane open [options] [--] [CMD ARGS...]\n" +
-            "  launcherctl pane current\n" +
-            "  launcherctl pane get <id>\n" +
-            "  launcherctl pane list\n" +
-            "  launcherctl pane focus <id>\n" +
-            "  launcherctl pane resize <id> --size 0.1-0.9 | --columns N | --rows N\n" +
-            "  launcherctl pane write <id> [--enter] <text>       (no text: reads stdin)\n" +
-            "  launcherctl pane read <id> [--lines N]\n" +
-            "  launcherctl pane wait <id> (--match TEXT | --regex RE) [--timeout MS] [--lines N]\n" +
-            "  launcherctl pane close <id>\n" +
-            "\n" +
-            "pane open splits a pane and prints the new one. CMD runs there in your login shell,\n" +
-            "which stays when CMD ends.\n" +
-            "  --cwd DIR              start in DIR (default: the directory this command runs in)\n" +
-            "  --title NAME           name the pane\n" +
-            "  --tag TAG              a label kept with the pane, shown by list and get\n" +
-            "  --no-focus             leave the focus where it is\n" +
-            "  --print-id             print only the new pane's id, one line, instead of JSON\n" +
-            "  --from ID              accepted and ignored: the focused pane is the one that splits\n" +
-            "  --direction SIDE       accepted and ignored: the desktop places the new pane itself\n" +
-            "  --size 0.1-0.9         accepted and ignored, like --split, --columns and --rows\n" +
-            "  --columns N, --rows N  accepted and ignored, like --size\n" +
-            "\n" +
-            "pane current prints the pane this runs in ($TERMUX_LAUNCHER_PANE) the way pane get\n" +
-            "prints any pane of the current session: which window holds it, whether it floats,\n" +
-            "its size in columns and rows, its place in cells, whether it has the focus, and its\n" +
-            "window and that window's layout. pane list prints every window and pane of the\n" +
-            "current session, and features: what this launcher's pane commands can do.\n" +
-            "\n" +
-            "write, read, wait, resize and close only work on panes opened through pane open or\n" +
-            "window open; current, get, list and focus work on every pane. write types the text;\n" +
-            "--enter presses Enter after it. read prints the last N lines (default 60, at most 500).\n" +
-            "Auto tile sizes the panes: pane resize is accepted and answers no_split.\n" +
-            "\n" +
-            "pane wait returns as soon as one of the pane's last N lines (default 60) contains\n" +
-            "TEXT, or matches the regular expression RE (Java syntax), and output already there\n" +
-            "counts. It prints that line as .text. It gives up after --timeout milliseconds\n" +
-            "(default " + PaneWait.DEFAULT_TIMEOUT_MS + ", at most " + PaneWait.MAX_TIMEOUT_MS + ") with the error timeout, or with\n" +
-            "pane_not_running when the pane's shell ends first; both exit 1. A timeout does not\n" +
-            "mean the command did not run: read the pane before running it again.\n" +
-            "\n" +
-            "JSON paths: .pane.id, .pane.window, .pane.floating, .pane.columns, .pane.rows,\n" +
-            ".pane.geometry (left, top, columns, rows), .pane.focused, .window, .layout; for list\n" +
-            ".windows[].panes[] and .features. With jq installed:\n" +
-            "  launcherctl pane current | jq .pane.geometry\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    window) cat <<'EOF'\n" +
-            "launcherctl window - open, list, focus and close windows\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl window open [--cwd DIR] [--title NAME] [--no-focus] [--print-id] [--] CMD ARGS...\n" +
-            "  launcherctl window list\n" +
-            "  launcherctl window focus <id>\n" +
-            "  launcherctl window close <id>\n" +
-            "\n" +
-            "A window is a whole new full-size window with its own chip, not a pane sharing the\n" +
-            "one on screen. window open runs CMD in one, and needs a command:\n" +
-            "  --cwd DIR      start in DIR (default: the directory this command runs in)\n" +
-            "  --title NAME   name the window's chip\n" +
-            "  --no-focus     leave the current window up front; the new one runs behind it\n" +
-            "  --print-id     print only the new window's pane id, one line, instead of JSON\n" +
-            "The window closes when CMD exits. Its JSON has .pane (the new pane's id, which the\n" +
-            "pane commands take) and .windowId (the id window focus and close take).\n" +
-            "\n" +
-            "window list prints the same JSON as pane list. window focus takes a window id from\n" +
-            "the list, or the id of any pane in it, and works on any window; window close only on\n" +
-            "one opened here.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    agent) cat <<'EOF'\n" +
-            "launcherctl agent - say what the AI coding agent in this pane is doing\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]\n" +
-            "  launcherctl agent session --agent NAME [--id ID]\n" +
-            "  launcherctl agent install-hooks\n" +
-            "\n" +
-            "The state shows on the window titles and in the sessions browser, so a pane that needs\n" +
-            "an answer is visible from anywhere. It is reported for $TERMUX_LAUNCHER_PANE unless\n" +
-            "--pane says otherwise; --agent names the agent; clear hands the pane back to the\n" +
-            "screen's own reading. session --agent NAME [--id ID] says which conversation the agent\n" +
-            "is in (read from a hook's JSON on stdin when --id is missing), so a saved session can\n" +
-            "resume it. install-hooks wires Claude Code (~/.claude/settings.json), Codex\n" +
-            "(~/.codex/hooks.json) and OpenCode (a plugin file), leaving every hook already there\n" +
-            "alone. Codex asks you to trust its new hook once: open Codex and run /hooks.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    notify) cat <<'EOF'\n" +
-            "launcherctl notify - a notification in the phone's shade\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl notify [--title T] [--id ID] [--urgency low|normal|critical] [--pane ID] <body>\n" +
-            "  launcherctl notify [options] < file      (no body: reads stdin)\n" +
-            "  launcherctl notify --close ID [--pane ID]\n" +
-            "\n" +
-            "Does what the OSC 99 escape does, for a process with no terminal to write it into.\n" +
-            "A later notify with the same --id replaces it; --close takes it down. It goes to\n" +
-            "$TERMUX_LAUNCHER_PANE when that is set, to --pane when given, else to the current pane.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    progress) cat <<'EOF'\n" +
-            "launcherctl progress - the progress of this window\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]\n" +
-            "\n" +
-            "Does what the OSC 9;4 escape does. Only error shows, as a pane that needs you, until clear;\n" +
-            "no percentage is drawn. error and paused keep the last one unless given one. It goes to\n" +
-            "$TERMUX_LAUNCHER_PANE when that is set, to --pane when given, else to the current pane.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    clipboard) cat <<'EOF'\n" +
-            "launcherctl clipboard - the Android clipboard\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl clipboard copy [<text>]      (no text: reads stdin)\n" +
-            "  launcherctl clipboard paste\n" +
-            "\n" +
-            "copy does what the OSC 52 escape does. paste is only answered while the launcher is on\n" +
-            "screen and Let programs read the clipboard is on (Settings > Workspace >\n" +
-            "Clipboard & compatibility).\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    notifications) cat <<'EOF'\n" +
-            "launcherctl notifications - the history of other apps' notifications\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl notifications [--app PKG|LABEL] [--since 7d|ISO] [--until 1d|ISO] [--query TEXT] [--limit N] [--json]\n" +
-            "  launcherctl notifications apps|active [--json]\n" +
-            "  launcherctl notifications clear [--app PKG|LABEL]\n" +
-            "\n" +
-            "Reads the history of the apps the user enabled in the launcher's settings (none by\n" +
-            "default): newest first, one line per message as `time · app · title — text`, or JSON\n" +
-            "with --json. --since and --until take 90m, 12h, 7d, 2w or an ISO date; --app takes a\n" +
-            "package or part of the app's name. apps lists the recorded apps, active what is in the\n" +
-            "shade now. One-time codes are masked at write time unless that is switched off in\n" +
-            "settings.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    keyboard) cat <<'EOF'\n" +
-            "launcherctl keyboard - show or hide the on-screen keyboard\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl keyboard show|hide [--source manual|focus] [--hold]\n" +
-            "\n" +
-            "--source focus says a text field took or lost focus, which the launcher may weigh\n" +
-            "against its own rules; manual (the default) is the user asking. hide --hold keeps the\n" +
-            "keyboard down until this same shell shows it again or ends.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    vibrate) cat <<'EOF'\n" +
-            "launcherctl vibrate - vibrate the phone\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl vibrate [-d MS] [--force]\n" +
-            "\n" +
-            "Vibrates for MS milliseconds, 1000 by default and at most 10 seconds. Silent mode and\n" +
-            "the vibration setting apply unless --force is given.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    torch) cat <<'EOF'\n" +
-            "launcherctl torch - the camera flash\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl torch on|off\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    battery) cat <<'EOF'\n" +
-            "launcherctl battery - the battery state\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl battery\n" +
-            "\n" +
-            "Prints health, percentage, plugged, status, temperature (°C) and current\n" +
-            "(microamperes) as JSON, as termux-battery-status does.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    motion-log) cat <<'EOF'\n" +
-            "launcherctl motion-log - the motion log\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl motion-log dump\n" +
-            "  launcherctl motion-log clear\n" +
-            "  launcherctl motion-log places\n" +
-            "  launcherctl motion-log go home:N|workspace:N\n" +
-            "\n" +
-            "With Settings > System > Diagnostics > Motion log on, the launcher notes page\n" +
-            "changes and resizes, one line each with its uptime in milliseconds. dump prints the\n" +
-            "last 2,000 lines, then a --- counters --- line and the counter table (every hold and\n" +
-            "guard with its count, first and last time and last detail, kept past the 2,000);\n" +
-            "clear empties both. places lists the Home pages and Workspaces with their panes and\n" +
-            "the one in front; go moves to one, as a test harness sets up a crossing.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    look) cat <<'EOF'\n" +
-            "launcherctl look - the glass look\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl look get PROPERTY [--element E]\n" +
-            "  launcherctl look set PROPERTY VALUE [--element E]\n" +
-            "  launcherctl look reset [PROPERTY] [--element E]\n" +
-            "\n" +
-            "Without --element a value is Global's: corners depth shine vibrancy margin.\n" +
-            "--element background is the Terminal's Background: opacity, blur and dim.\n" +
-            "Values are numbers; the Background's blur is a size in dp.\n" +
-            "get prints the value and whose it is; reset puts the shipped one back.\n" +
-            "\n" +
-            "What edit mode sets is under config: look (the Look), look.custom.*, look.corners,\n" +
-            "look.tint, look.film_grain, look.edge_width, and the own values of the Dock\n" +
-            "(look.control-bar.*), the keyboard (look.keyboard.*) and the windows\n" +
-            "(look.windows.*). launcherctl config list shows them.\n" +
-            "\n" +
-            "Examples:\n" +
-            "  launcherctl look set depth 30\n" +
-            "  launcherctl look set dim 30 --element background\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    config) cat <<'EOF'\n" +
-            "launcherctl config - the launcher's settings\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl config get ID\n" +
-            "  launcherctl config set ID VALUE\n" +
-            "  launcherctl config list [--json]\n" +
-            "  launcherctl config export\n" +
-            "  launcherctl config apply FILE\n" +
-            "\n" +
-            "list prints every setting as ID = VALUE; with --json, each one's kind, range or\n" +
-            "choices, default and current value. set changes the screen the way the Settings\n" +
-            "row does, at once while the launcher is open, else when it next opens. A value\n" +
-            "outside a setting's range is refused with the range, and nothing changes.\n" +
-            "\n" +
-            "export prints the setup as a file of ID = VALUE lines (# starts a comment). apply\n" +
-            "checks every line of FILE first and changes nothing when any is wrong, naming each\n" +
-            "bad line (line 12: look.corners is 0-24); FILE - reads standard input.\n" +
-            "\n" +
-            "Examples:\n" +
-            "  launcherctl config set terminal.contrast harder\n" +
-            "  launcherctl config get terminal.scrollback\n" +
-            "  launcherctl config set theme.mode dark\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    layout) cat <<'EOF'\n" +
-            "launcherctl layout - where things sit on each kind of page\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl layout get <kind>\n" +
-            "  launcherctl layout set <kind> FILE\n" +
-            "\n" +
-            "<kind> is home, terminal, or sizes (the sizes every kind shares); display is the\n" +
-            "Terminal's. get prints the layout as JSON. set replaces the whole\n" +
-            "layout with FILE: a field left out goes back to its default, so start from get. A\n" +
-            "file with a value the launcher cannot use is refused with the field named, and\n" +
-            "nothing changes.\n" +
-            "\n" +
-            "Examples:\n" +
-            "  launcherctl layout get home > home.json\n" +
-            "  launcherctl layout set home home.json\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    volume) cat <<'EOF'\n" +
-            "launcherctl volume - stream volumes\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl volume [STREAM VALUE]\n" +
-            "\n" +
-            "With no arguments, lists every stream with its volume and maximum. With a stream\n" +
-            "(alarm, music, notification, ring, system or call) and a whole number, sets it.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    toast) cat <<'EOF'\n" +
-            "launcherctl toast - a short message on screen\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl toast [--short] <text>       (no text: reads stdin)\n" +
-            "\n" +
-            "Long by default; --short for a brief one.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    wallpaper) cat <<'EOF'\n" +
-            "launcherctl wallpaper - the wallpaper\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl wallpaper set FILE [--home|--lock|--both]\n" +
-            "  launcherctl wallpaper get\n" +
-            "\n" +
-            "set makes a picture the wallpaper on the home screen, the lock screen or both (the\n" +
-            "default); get reports what is set now.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    x11) cat <<'EOF'\n" +
-            "launcherctl x11 - Linux apps on the display\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\n" +
-            "\n" +
-            "gpu says which graphics profile fits this phone and whether its packages are\n" +
-            "installed, and which one you picked; --env prints the exports instead, ready to\n" +
-            "eval; --table prints the profile list the graphics benchmark tries;\n" +
-            "--wayland-env prints the exports an app picked to PROFILE gets when Linux apps\n" +
-            "open in Windows (XDISPLAY: the number of the X server windows share, if any).\n" +
-            "--lent-ready prints \"ready\" when the benchmark can check, on this phone, that\n" +
-            "frames lent to Linux apps look right (else sdk, switch-off or no-program).\n" +
-            "--lent-check asks the window host about the newest window of APPID (default\n" +
-            "tl-gl-check) and prints one line: posts=N lent=M pattern=ok|bad:WHY, or\n" +
-            "window=none, or unavailable. Waits a few seconds at most.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    linux-apps) cat <<'EOF'\n" +
-            "launcherctl linux-apps - the Linux apps the app drawer lists\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl linux-apps [--json]\n" +
-            "\n" +
-            "Prints one line per app, tab separated: id, name and source (termux, or the\n" +
-            "container's name), with a fourth column desktop for a whole desktop. --json prints\n" +
-            "the same as JSON. The id is what launcherctl linux-app open takes.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    linux-app) cat <<'EOF'\n" +
-            "launcherctl linux-app - open a Linux app as a tap in the app drawer would\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl linux-app open ID\n" +
-            "\n" +
-            "open starts the app with that id (see launcherctl linux-apps) on the display the user\n" +
-            "chose; an app that is already open comes forward. It prints opened ID once the launch\n" +
-            "is handed over and does not wait for a window; it exits 1 with a reason when the id is\n" +
-            "unknown or Linux apps are unavailable.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    dns) cat <<'EOF'\n" +
-            "launcherctl dns - the DNS servers Linux programs follow\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl dns\n" +
-            "  launcherctl dns sync\n" +
-            "\n" +
-            "Linux programs read their DNS servers and search domains from a file the launcher keeps\n" +
-            "in step with Android's active network. dns shows the network it follows and the file;\n" +
-            "sync reads the active network again now and updates the file. With a private DNS host\n" +
-            "set in Android, the file holds 1.1.1.1 and 8.8.8.8 instead.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    media) cat <<'EOF'\n" +
-            "launcherctl media - what Linux media players are doing, for the media notification\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl media player NAME [PID] < REPLY\n" +
-            "  launcherctl media gone NAME\n" +
-            "  launcherctl media seeked NAME MICROSECONDS\n" +
-            "  launcherctl media streams COUNT\n" +
-            "\n" +
-            "The launcher's own media helper reports through these; you do not need them. NAME is\n" +
-            "an MPRIS bus name (org.mpris.MediaPlayer2.*); REPLY is what dbus-send --print-reply\n" +
-            "printed for the player's Properties.GetAll. streams is how many sound streams are\n" +
-            "playing through the launcher's sound server.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    *) return 1 ;;\n" +
-            "  esac\n" +
-            "}\n" +
-            "LAUNCHERCTL_DIR=\"$HOME/.launcherctl\"\n" +
-            "TOKEN_FILE=\"$LAUNCHERCTL_DIR/token\"\n" +
-            "ENDPOINT_FILE=\"$LAUNCHERCTL_DIR/endpoint\"\n" +
-            "need_server() {\n" +
-            "  if [ ! -r \"$TOKEN_FILE\" ] || [ ! -r \"$ENDPOINT_FILE\" ]; then\n" +
-            "    echo \"launcherctl: missing $TOKEN_FILE or $ENDPOINT_FILE; start Trmx Launcher first\" >&2\n" +
-            "    exit 1\n" +
-            "  fi\n" +
-            "  TOKEN=$(cat \"$TOKEN_FILE\")\n" +
-            "  BASE=$(sed -n '1p' \"$ENDPOINT_FILE\")\n" +
-            "}\n" +
-            "# JSON string literal (with quotes) from stdin; handles backslash, quote, tab, newline.\n" +
-            "json_str() {\n" +
-            "  printf '\"'\n" +
-            "  sed 's/\\\\/\\\\\\\\/g; s/\"/\\\\\"/g; s/\\t/\\\\t/g; s/\\r/\\\\r/g' | sed ':a;N;$!ba;s/\\n/\\\\n/g' | tr -d '\\n'\n" +
-            "  printf '\"'\n" +
-            "}\n" +
-            "# Seconds curl gives one call; pane wait raises it past the wait it asks for.\n" +
-            "API_MAX_TIME=15\n" +
-            "# pane wait's default and ceiling in milliseconds, the same numbers the launcher enforces.\n" +
-            "WAIT_DEFAULT_MS=" + PaneWait.DEFAULT_TIMEOUT_MS + "\n" +
-            "WAIT_MAX_MS=" + PaneWait.MAX_TIMEOUT_MS + "\n" +
-            "api() {\n" +
-            "  # api METHOD PATH [BODY]: prints the JSON body, exits 1 on an HTTP error so the\n" +
-            "  # error code in that body (not_owned, pane_not_found, ...) is never swallowed.\n" +
-            "  need_server\n" +
-            "  if [ \"$#\" -ge 3 ]; then\n" +
-            "    # On stdin: a long text does not fit in one argument.\n" +
-            "    out=$(printf '%s' \"$3\" | curl -sS --connect-timeout 2 --max-time \"$API_MAX_TIME\" -X \"$1\" -w '\\n%{http_code}' \\\n" +
-            "      -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" \\\n" +
-            "      --data-binary @- \"$BASE$2\")\n" +
-            "  else\n" +
-            "    out=$(curl -sS --connect-timeout 2 --max-time \"$API_MAX_TIME\" -X \"$1\" -w '\\n%{http_code}' \\\n" +
-            "      -H \"Authorization: Bearer $TOKEN\" \"$BASE$2\")\n" +
-            "  fi\n" +
-            "  code=$(printf '%s\\n' \"$out\" | tail -n 1)\n" +
-            "  printf '%s\\n' \"$out\" | sed '$d'\n" +
-            "  [ \"$code\" -lt 400 ] 2>/dev/null\n" +
-            "}\n" +
-            "# api_print METHOD PATH BODY: api, printed through a variable so a one-line text answer\n" +
-            "# (--print-id) comes out as exactly that line; exits 1 on an error, like api.\n" +
-            "api_print() {\n" +
-            "  if out=$(api \"$@\"); then\n" +
-            "    printf '%s\\n' \"$out\"\n" +
-            "  else\n" +
-            "    [ -z \"$out\" ] || printf '%s\\n' \"$out\"\n" +
-            "    exit 1\n" +
-            "  fi\n" +
-            "}\n" +
-            "# need_value COUNT FLAG: a usage error unless FLAG, with COUNT arguments left from it on,\n" +
-            "# has a value after it.\n" +
-            "need_value() {\n" +
-            "  [ \"$1\" -ge 2 ] || { echo \"launcherctl: $2 needs a value\" >&2; exit 2; }\n" +
-            "}\n" +
-            "# need_id USAGE ID: a usage error unless ID looks like a pane or window id, so a missing or\n" +
-            "# mangled one can never reach the launcher as some other request.\n" +
-            "need_id() {\n" +
-            "  case \"$2\" in\n" +
-            "    ''|-*|*[!A-Za-z0-9_.-]*) echo \"$1\" >&2; exit 2 ;;\n" +
-            "  esac\n" +
-            "}\n" +
-            "# no_zeros N: N without leading zeros (0 stays 0), so the shell never reads it as octal.\n" +
-            "no_zeros() {\n" +
-            "  n=\"${1#\"${1%%[!0]*}\"}\"\n" +
-            "  printf '%s' \"${n:-0}\"\n" +
-            "}\n" +
-            "agent_cmd() {\n" +
-            "  sub=\"${1:-}\"\n" +
-            "  [ -n \"$sub\" ] && shift || { echo \"usage: launcherctl agent <working|blocked|idle|clear|session|install-hooks> [--agent NAME] [--pane ID]\" >&2; exit 2; }\n" +
-            "  if [ \"$sub\" = install-hooks ]; then\n" +
-            "    out=$(api POST /v1/agents/hooks '{}'); rc=$?\n" +
-            "    printf '%s\\n' \"$out\"\n" +
-            "    case \"$out\" in *'run /hooks'*) echo \"Codex asks you to trust the new hook once: open Codex and run /hooks.\" ;; esac\n" +
-            "    return $rc\n" +
-            "  fi\n" +
-            "  if [ \"$sub\" = session ]; then\n" +
-            "    # A hook: silent on stdout (Claude adds a SessionStart hook's output to the\n" +
-            "    # conversation) and never an error, so an agent outside the launcher is not nagged.\n" +
-            "    name= id= pane=\"${TERMUX_LAUNCHER_PANE:-}\"\n" +
-            "    while [ \"$#\" -gt 0 ]; do\n" +
-            "      case \"$1\" in\n" +
-            "        --agent) name=\"${2:-}\"; shift 2 ;;\n" +
-            "        --id) id=\"${2:-}\"; shift 2 ;;\n" +
-            "        --pane) pane=\"${2:-}\"; shift 2 ;;\n" +
-            "        *) shift ;;\n" +
-            "      esac\n" +
-            "    done\n" +
-            "    [ -n \"$pane\" ] || return 0\n" +
-            "    if [ -z \"$id\" ] && [ ! -t 0 ]; then\n" +
-            "      id=$(cat | tr -d '\\n' | sed -n 's/.*\"session_id\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p')\n" +
-            "    fi\n" +
-            "    [ -n \"$name\" ] && [ -n \"$id\" ] || return 0\n" +
-            "    api POST \"/v1/panes/$pane/agent-session\" \"{\\\"agent\\\":$(printf '%s' \"$name\" | json_str),\\\"session_id\\\":$(printf '%s' \"$id\" | json_str)}\" >/dev/null 2>&1\n" +
-            "    return 0\n" +
-            "  fi\n" +
-            "  case \"$sub\" in\n" +
-            "    working|blocked|idle|clear) ;;\n" +
-            "    *) echo \"launcherctl agent: unknown state: $sub\" >&2; exit 2 ;;\n" +
-            "  esac\n" +
-            "  name=\n" +
-            "  pane=\"${TERMUX_LAUNCHER_PANE:-}\"\n" +
-            "  while [ \"$#\" -gt 0 ]; do\n" +
-            "    case \"$1\" in\n" +
-            "      --agent) name=\"${2:-}\"; shift 2 ;;\n" +
-            "      --pane) pane=\"${2:-}\"; shift 2 ;;\n" +
-            "      *) echo \"launcherctl agent: unknown option $1\" >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "  done\n" +
-            "  if [ -z \"$pane\" ]; then\n" +
-            "    echo \"launcherctl agent: no pane to report for; TERMUX_LAUNCHER_PANE is unset, pass --pane\" >&2\n" +
-            "    exit 1\n" +
-            "  fi\n" +
-            "  body=\"{\\\"state\\\":$(printf '%s' \"$sub\" | json_str)\"\n" +
-            "  if [ -n \"$name\" ]; then body=\"$body,\\\"agent\\\":$(printf '%s' \"$name\" | json_str)\"; fi\n" +
-            "  api POST \"/v1/panes/$pane/agent\" \"$body}\"\n" +
-            "}\n" +
-            "pane_cmd() {\n" +
-            "  sub=\"${1:-}\"\n" +
-            "  [ -n \"$sub\" ] && shift || { group_help pane >&2; exit 2; }\n" +
-            "  case \"${1:-}\" in -h|--help) group_help pane; exit 0 ;; esac\n" +
-            "  case \"$sub\" in\n" +
-            "    open)\n" +
-            "      # Without --cwd the pane starts where this command runs, as a split in tmux or kitty\n" +
-            "      # does; the launcher's own default is the home directory.\n" +
-            "      cwd=\"${PWD:-}\" title= tag= focus=true from= direction= size= columns= rows= print=\n" +
-            "      while [ \"$#\" -gt 0 ]; do\n" +
-            "        case \"$1\" in\n" +
-            "          --cwd) need_value \"$#\" \"$1\"; cwd=\"$2\"; shift 2 ;;\n" +
-            "          --title) need_value \"$#\" \"$1\"; title=\"$2\"; shift 2 ;;\n" +
-            "          --tag) need_value \"$#\" \"$1\"; tag=\"$2\"; shift 2 ;;\n" +
-            "          --no-focus) focus=false; shift ;;\n" +
-            "          --print-id) print=id; shift ;;\n" +
-            "          --from) need_value \"$#\" \"$1\"; from=\"$2\"; shift 2 ;;\n" +
-            "          --direction|--split) need_value \"$#\" \"$1\"; direction=\"$2\"; shift 2 ;;\n" +
-            "          --size) need_value \"$#\" \"$1\"; size=\"$2\"; shift 2 ;;\n" +
-            "          --columns) need_value \"$#\" \"$1\"; columns=\"$2\"; shift 2 ;;\n" +
-            "          --rows) need_value \"$#\" \"$1\"; rows=\"$2\"; shift 2 ;;\n" +
-            "          --) shift; break ;;\n" +
-            "          -*) echo \"launcherctl pane open: unknown option $1\" >&2; exit 2 ;;\n" +
-            "          *) break ;;\n" +
-            "        esac\n" +
-            "      done\n" +
-            "      body=\"{\\\"focus\\\":$focus\"\n" +
-            "      [ -n \"$cwd\" ] && body=\"$body,\\\"cwd\\\":$(printf '%s' \"$cwd\" | json_str)\"\n" +
-            "      [ -n \"$title\" ] && body=\"$body,\\\"title\\\":$(printf '%s' \"$title\" | json_str)\"\n" +
-            "      [ -n \"$tag\" ] && body=\"$body,\\\"tag\\\":$(printf '%s' \"$tag\" | json_str)\"\n" +
-            "      # The launcher answers with the new pane's id alone, as text, instead of the JSON.\n" +
-            "      [ -n \"$print\" ] && body=\"$body,\\\"print\\\":\\\"id\\\"\"\n" +
-            "      # Numbers go as strings: the server parses them, so a typo is a clear 400, not bad JSON.\n" +
-            "      [ -n \"$direction\" ] && body=\"$body,\\\"direction\\\":$(printf '%s' \"$direction\" | json_str)\"\n" +
-            "      [ -n \"$size\" ] && body=\"$body,\\\"size\\\":$(printf '%s' \"$size\" | json_str)\"\n" +
-            "      [ -n \"$columns\" ] && body=\"$body,\\\"columns\\\":$(printf '%s' \"$columns\" | json_str)\"\n" +
-            "      [ -n \"$rows\" ] && body=\"$body,\\\"rows\\\":$(printf '%s' \"$rows\" | json_str)\"\n" +
-            "      if [ \"$#\" -gt 0 ]; then\n" +
-            "        argv=\n" +
-            "        for a in \"$@\"; do\n" +
-            "          argv=\"$argv${argv:+,}$(printf '%s' \"$a\" | json_str)\"\n" +
-            "        done\n" +
-            "        body=\"$body,\\\"command\\\":[$argv]\"\n" +
-            "      fi\n" +
-            "      if [ -n \"$from\" ]; then\n" +
-            "        api_print POST /v1/panes \"$body,\\\"from\\\":$(printf '%s' \"$from\" | json_str)}\"\n" +
-            "        return\n" +
-            "      fi\n" +
-            "      # Without --from the new pane splits the pane this runs in. When that pane cannot be\n" +
-            "      # split (another session's, or a floating one) nothing was opened, so ask again for\n" +
-            "      # the focused pane, as before --from existed.\n" +
-            "      if [ -n \"${TERMUX_LAUNCHER_PANE:-}\" ]; then\n" +
-            "        if out=$(api POST /v1/panes \"$body,\\\"from\\\":$(printf '%s' \"$TERMUX_LAUNCHER_PANE\" | json_str)}\"); then\n" +
-            "          printf '%s\\n' \"$out\"\n" +
-            "          return\n" +
-            "        fi\n" +
-            "        case \"$out\" in\n" +
-            "          *'\"pane_not_found\"'*|*'\"pane_not_tiled\"'*) ;;\n" +
-            "          *) printf '%s\\n' \"$out\"; exit 1 ;;\n" +
-            "        esac\n" +
-            "      fi\n" +
-            "      api_print POST /v1/panes \"$body}\"\n" +
-            "      ;;\n" +
-            "    current)\n" +
-            "      if [ -z \"${TERMUX_LAUNCHER_PANE:-}\" ]; then\n" +
-            "        echo \"launcherctl pane current: this shell is not in a launcher pane (TERMUX_LAUNCHER_PANE is unset); use pane get <id>\" >&2\n" +
-            "        exit 2\n" +
-            "      fi\n" +
-            "      api GET \"/v1/panes/$TERMUX_LAUNCHER_PANE\"\n" +
-            "      ;;\n" +
-            "    get)\n" +
-            "      need_id \"usage: launcherctl pane get <id>\" \"${1:-}\"\n" +
-            "      api GET \"/v1/panes/$1\"\n" +
-            "      ;;\n" +
-            "    list|ls)\n" +
-            "      api GET /v1/panes\n" +
-            "      ;;\n" +
-            "    focus|close)\n" +
-            "      need_id \"usage: launcherctl pane $sub <id>\" \"${1:-}\"\n" +
-            "      api POST \"/v1/panes/$1/$sub\" '{}'\n" +
-            "      ;;\n" +
-            "    resize)\n" +
-            "      usage='usage: launcherctl pane resize <id> --size 0.1-0.9 | --columns N | --rows N'\n" +
-            "      [ \"$#\" -ge 3 ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "      need_id \"$usage\" \"$1\"\n" +
-            "      id=\"$1\"; shift\n" +
-            "      case \"$1\" in\n" +
-            "        --size|--columns|--rows) key=\"${1#--}\" ;;\n" +
-            "        *) echo \"$usage\" >&2; exit 2 ;;\n" +
-            "      esac\n" +
-            "      api POST \"/v1/panes/$id/resize\" \"{\\\"$key\\\":$(printf '%s' \"$2\" | json_str)}\"\n" +
-            "      ;;\n" +
-            "    write)\n" +
-            "      need_id \"usage: launcherctl pane write <id> [--enter] <text>\" \"${1:-}\"\n" +
-            "      id=\"$1\"; shift\n" +
-            "      enter=false\n" +
-            "      if [ \"${1:-}\" = \"--enter\" ]; then enter=true; shift; fi\n" +
-            "      if [ \"$#\" -gt 0 ]; then text=$(printf '%s' \"$*\" | json_str); else text=$(json_str); fi\n" +
-            "      api POST \"/v1/panes/$id/write\" \"{\\\"text\\\":$text,\\\"enter\\\":$enter}\"\n" +
-            "      ;;\n" +
-            "    read)\n" +
-            "      usage='usage: launcherctl pane read <id> [--lines N]'\n" +
-            "      need_id \"$usage\" \"${1:-}\"\n" +
-            "      id=\"$1\"; shift\n" +
-            "      lines=60\n" +
-            "      if [ \"${1:-}\" = \"--lines\" ]; then need_value \"$#\" \"$1\"; lines=\"$2\"; shift 2; fi\n" +
-            "      case \"$lines\" in ''|*[!0-9]*) echo \"$usage\" >&2; exit 2 ;; esac\n" +
-            "      api GET \"/v1/panes/$id/text?lines=$lines\"\n" +
-            "      ;;\n" +
-            "    wait)\n" +
-            "      usage='usage: launcherctl pane wait <id> (--match TEXT | --regex RE) [--timeout MS] [--lines N]'\n" +
-            "      need_id \"$usage\" \"${1:-}\"\n" +
-            "      id=\"$1\"; shift\n" +
-            "      key= pattern= timeout=\"$WAIT_DEFAULT_MS\" lines=\n" +
-            "      while [ \"$#\" -gt 0 ]; do\n" +
-            "        case \"$1\" in\n" +
-            "          --match|--regex)\n" +
-            "            need_value \"$#\" \"$1\"\n" +
-            "            [ -z \"$key\" ] || { echo \"launcherctl pane wait: give --match or --regex, not both\" >&2; exit 2; }\n" +
-            "            key=\"${1#--}\"; pattern=\"$2\"; shift 2 ;;\n" +
-            "          --timeout) need_value \"$#\" \"$1\"; timeout=\"$2\"; shift 2 ;;\n" +
-            "          --lines) need_value \"$#\" \"$1\"; lines=\"$2\"; shift 2 ;;\n" +
-            "          *) echo \"launcherctl pane wait: unknown option $1\" >&2; echo \"$usage\" >&2; exit 2 ;;\n" +
-            "        esac\n" +
-            "      done\n" +
-            "      [ -n \"$key\" ] && [ -n \"$pattern\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "      case \"$timeout\" in\n" +
-            "        ''|*[!0-9]*) echo \"launcherctl pane wait: --timeout is milliseconds, 0 to $WAIT_MAX_MS\" >&2; exit 2 ;;\n" +
-            "      esac\n" +
-            "      timeout=$(no_zeros \"$timeout\")\n" +
-            "      if [ \"${#timeout}\" -gt 9 ] || [ \"$timeout\" -gt \"$WAIT_MAX_MS\" ]; then\n" +
-            "        echo \"launcherctl pane wait: --timeout is milliseconds, 0 to $WAIT_MAX_MS\" >&2\n" +
-            "        exit 2\n" +
-            "      fi\n" +
-            "      body=\"{\\\"$key\\\":$(printf '%s' \"$pattern\" | json_str),\\\"timeout_ms\\\":$timeout\"\n" +
-            "      if [ -n \"$lines\" ]; then\n" +
-            "        case \"$lines\" in ''|*[!0-9]*) echo \"launcherctl pane wait: --lines is a whole number\" >&2; exit 2 ;; esac\n" +
-            "        body=\"$body,\\\"lines\\\":$(printf '%s' \"$lines\" | json_str)\"\n" +
-            "      fi\n" +
-            "      # The answer only comes when the wait is over, so curl has to outlast it.\n" +
-            "      API_MAX_TIME=$((timeout / 1000 + 15))\n" +
-            "      api POST \"/v1/panes/$id/wait\" \"$body}\"\n" +
-            "      ;;\n" +
-            "    *)\n" +
-            "      echo \"launcherctl pane: unknown command: $sub\" >&2\n" +
-            "      group_help pane >&2\n" +
-            "      exit 2\n" +
-            "      ;;\n" +
-            "  esac\n" +
-            "}\n" +
-            "window_cmd() {\n" +
-            "  sub=\"${1:-}\"\n" +
-            "  usage='usage: launcherctl window open [--cwd DIR] [--title NAME] [--no-focus] [--print-id] [--] CMD ARGS... | list | focus <id> | close <id>'\n" +
-            "  [ -n \"$sub\" ] && shift || { group_help window >&2; exit 2; }\n" +
-            "  case \"${1:-}\" in -h|--help) group_help window; exit 0 ;; esac\n" +
-            "  case \"$sub\" in\n" +
-            "    list|ls)\n" +
-            "      api GET /v1/panes\n" +
-            "      ;;\n" +
-            "    focus|close)\n" +
-            "      need_id \"usage: launcherctl window $sub <id>\" \"${1:-}\"\n" +
-            "      api POST \"/v1/windows/$1/$sub\" '{}'\n" +
-            "      ;;\n" +
-            "    open)\n" +
-            "      # Without --cwd the window starts where this command runs, as for pane open.\n" +
-            "      title= focus=true cwd=\"${PWD:-}\" print=\n" +
-            "      while [ \"$#\" -gt 0 ]; do\n" +
-            "        case \"$1\" in\n" +
-            "          --cwd) need_value \"$#\" \"$1\"; cwd=\"$2\"; shift 2 ;;\n" +
-            "          --title) need_value \"$#\" \"$1\"; title=\"$2\"; shift 2 ;;\n" +
-            "          --no-focus) focus=false; shift ;;\n" +
-            "          --print-id) print=id; shift ;;\n" +
-            "          --) shift; break ;;\n" +
-            "          -*) echo \"launcherctl window open: unknown option $1\" >&2; exit 2 ;;\n" +
-            "          *) break ;;\n" +
-            "        esac\n" +
-            "      done\n" +
-            "      [ \"$#\" -gt 0 ] || { echo \"launcherctl window open: a command to run is required\" >&2; echo \"$usage\" >&2; exit 2; }\n" +
-            "      argv=\n" +
-            "      for a in \"$@\"; do\n" +
-            "        argv=\"$argv${argv:+,}$(printf '%s' \"$a\" | json_str)\"\n" +
-            "      done\n" +
-            "      body=\"{\\\"focus\\\":$focus,\\\"command\\\":[$argv]\"\n" +
-            "      [ -n \"$title\" ] && body=\"$body,\\\"title\\\":$(printf '%s' \"$title\" | json_str)\"\n" +
-            "      [ -n \"$cwd\" ] && body=\"$body,\\\"cwd\\\":$(printf '%s' \"$cwd\" | json_str)\"\n" +
-            "      [ -n \"$print\" ] && body=\"$body,\\\"print\\\":\\\"id\\\"\"\n" +
-            "      api_print POST /v1/windows \"$body}\"\n" +
-            "      ;;\n" +
-            "    *)\n" +
-            "      echo \"launcherctl window: unknown command: $sub\" >&2\n" +
-            "      group_help window >&2\n" +
-            "      exit 2\n" +
-            "      ;;\n" +
-            "  esac\n" +
-            "}\n" +
-            "notify_cmd() {\n" +
-            "  usage='usage: launcherctl notify [--title T] [--id ID] [--urgency low|normal|critical] [--pane ID] <body>'\n" +
-            "  title= id= urgency= close= pane=\"${TERMUX_LAUNCHER_PANE:-}\"\n" +
-            "  while [ \"$#\" -gt 0 ]; do\n" +
-            "    case \"$1\" in\n" +
-            "      --close) close=\"${2:-}\"; [ -n \"$close\" ] || { echo \"$usage\" >&2; exit 2; }; shift 2 ;;\n" +
-            "      --title) title=\"${2:-}\"; shift 2 ;;\n" +
-            "      --id) id=\"${2:-}\"; shift 2 ;;\n" +
-            "      --urgency) urgency=\"${2:-}\"; shift 2 ;;\n" +
-            "      --pane) pane=\"${2:-}\"; shift 2 ;;\n" +
-            "      --) shift; break ;;\n" +
-            "      -*) echo \"launcherctl notify: unknown option $1\" >&2; exit 2 ;;\n" +
-            "      *) break ;;\n" +
-            "    esac\n" +
-            "  done\n" +
-            "  case \"$urgency\" in\n" +
-            "    ''|low|normal|critical) ;;\n" +
-            "    *) echo \"launcherctl notify: --urgency must be low, normal or critical\" >&2; exit 2 ;;\n" +
-            "  esac\n" +
-            "  if [ -n \"$close\" ]; then\n" +
-            "    req=\"{\\\"close\\\":$(printf '%s' \"$close\" | json_str)\"\n" +
-            "    [ -n \"$pane\" ] && req=\"$req,\\\"pane\\\":$(printf '%s' \"$pane\" | json_str)\"\n" +
-            "    api POST /v1/notify \"$req}\"\n" +
-            "    return\n" +
-            "  fi\n" +
-            "  # The body is the arguments, or stdin when there are none (a file, a pipe).\n" +
-            "  if [ \"$#\" -gt 0 ]; then body=$(printf '%s' \"$*\" | json_str); else body=$(json_str); fi\n" +
-            "  if [ \"$body\" = '\"\"' ] && [ -z \"$title\" ]; then echo \"$usage\" >&2; exit 2; fi\n" +
-            "  req=\"{\\\"body\\\":$body\"\n" +
-            "  [ -n \"$title\" ] && req=\"$req,\\\"title\\\":$(printf '%s' \"$title\" | json_str)\"\n" +
-            "  [ -n \"$id\" ] && req=\"$req,\\\"id\\\":$(printf '%s' \"$id\" | json_str)\"\n" +
-            "  [ -n \"$urgency\" ] && req=\"$req,\\\"urgency\\\":\\\"$urgency\\\"\"\n" +
-            "  [ -n \"$pane\" ] && req=\"$req,\\\"pane\\\":$(printf '%s' \"$pane\" | json_str)\"\n" +
-            "  api POST /v1/notify \"$req}\"\n" +
-            "}\n" +
-            "progress_cmd() {\n" +
-            "  usage='usage: launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]'\n" +
-            "  arg=\"${1:-}\"\n" +
-            "  [ -n \"$arg\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "  shift\n" +
-            "  pane=\"${TERMUX_LAUNCHER_PANE:-}\" state= pct=\n" +
-            "  case \"$arg\" in\n" +
-            "    clear|indeterminate) state=\"$arg\" ;;\n" +
-            "    error|paused)\n" +
-            "      state=\"$arg\"\n" +
-            "      # An optional percentage may follow; without one the ring keeps its last value.\n" +
-            "      case \"${1:-}\" in ''|-*) ;; *) pct=\"$1\"; shift ;; esac\n" +
-            "      ;;\n" +
-            "    *[!0-9]*) echo \"$usage\" >&2; exit 2 ;;\n" +
-            "    *) state=normal; pct=\"$arg\" ;;\n" +
-            "  esac\n" +
-            "  while [ \"$#\" -gt 0 ]; do\n" +
-            "    case \"$1\" in\n" +
-            "      --pane) pane=\"${2:-}\"; shift 2 ;;\n" +
-            "      *) echo \"launcherctl progress: unknown option $1\" >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "  done\n" +
-            "  if [ -n \"$pct\" ]; then\n" +
-            "    case \"$pct\" in *[!0-9]*) echo \"launcherctl progress: percent must be 0-100, got: $pct\" >&2; exit 2 ;; esac\n" +
-            "    [ \"$pct\" -le 100 ] || { echo \"launcherctl progress: percent must be 0-100, got: $pct\" >&2; exit 2; }\n" +
-            "  fi\n" +
-            "  req=\"{\\\"state\\\":\\\"$state\\\"\"\n" +
-            "  [ -n \"$pct\" ] && req=\"$req,\\\"percent\\\":$pct\"\n" +
-            "  [ -n \"$pane\" ] && req=\"$req,\\\"pane\\\":$(printf '%s' \"$pane\" | json_str)\"\n" +
-            "  api POST /v1/progress \"$req}\"\n" +
-            "}\n" +
-            "clipboard_cmd() {\n" +
-            "  usage='usage: launcherctl clipboard copy [<text>] | launcherctl clipboard paste'\n" +
-            "  sub=\"${1:-}\"\n" +
-            "  [ -n \"$sub\" ] && shift || { echo \"$usage\" >&2; exit 2; }\n" +
-            "  case \"$sub\" in\n" +
-            "    copy)\n" +
-            "      if [ \"$#\" -gt 0 ]; then text=$(printf '%s' \"$*\" | json_str); else text=$(json_str); fi\n" +
-            "      api POST /v1/clipboard \"{\\\"text\\\":$text}\"\n" +
-            "      ;;\n" +
-            "    paste)\n" +
-            "      api GET /v1/clipboard\n" +
-            "      ;;\n" +
-            "    *) echo \"$usage\" >&2; exit 2 ;;\n" +
-            "  esac\n" +
-            "}\n" +
-            "# Percent-encodes every byte, so any app name or search text is safe in a query string.\n" +
-            "urlenc() {\n" +
-            "  printf '%s' \"$1\" | od -An -tx1 | tr -d '\\n' | sed 's/ /%/g'\n" +
-            "}\n" +
-            "notifications_cmd() {\n" +
-            "  usage='usage: launcherctl notifications [--app PKG|LABEL] [--since 7d|ISO] [--until 1d|ISO] [--query TEXT] [--limit N] [--json] | apps | active | clear [--app PKG|LABEL]'\n" +
-            "  what=list\n" +
-            "  case \"${1:-}\" in apps|active|clear) what=\"$1\"; shift ;; esac\n" +
-            "  app= since= upto= query= limit= json=false\n" +
-            "  while [ \"$#\" -gt 0 ]; do\n" +
-            "    case \"$1\" in\n" +
-            "      --app) [ \"$#\" -ge 2 ] || { echo \"$usage\" >&2; exit 2; }; app=\"$2\"; shift 2 ;;\n" +
-            "      --since) [ \"$#\" -ge 2 ] || { echo \"$usage\" >&2; exit 2; }; since=\"$2\"; shift 2 ;;\n" +
-            "      --until) [ \"$#\" -ge 2 ] || { echo \"$usage\" >&2; exit 2; }; upto=\"$2\"; shift 2 ;;\n" +
-            "      --query) [ \"$#\" -ge 2 ] || { echo \"$usage\" >&2; exit 2; }; query=\"$2\"; shift 2 ;;\n" +
-            "      --limit) [ \"$#\" -ge 2 ] || { echo \"$usage\" >&2; exit 2; }; limit=\"$2\"; shift 2 ;;\n" +
-            "      --json) json=true; shift ;;\n" +
-            "      *) echo \"launcherctl notifications: unknown option $1\" >&2; echo \"$usage\" >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "  done\n" +
-            "  if [ \"$what\" = clear ]; then\n" +
-            "    if [ -n \"$app\" ]; then api POST /v1/notifications/clear \"{\\\"app\\\":$(printf '%s' \"$app\" | json_str)}\"; else api POST /v1/notifications/clear '{}'; fi\n" +
-            "    return\n" +
-            "  fi\n" +
-            "  case \"$what\" in list) path=/v1/notifications ;; *) path=\"/v1/notifications/$what\" ;; esac\n" +
-            "  qs=\n" +
-            "  [ \"$json\" = true ] || qs=\"format=text\"\n" +
-            "  [ -z \"$app\" ] || qs=\"$qs${qs:+&}app=$(urlenc \"$app\")\"\n" +
-            "  [ -z \"$since\" ] || qs=\"$qs${qs:+&}since=$(urlenc \"$since\")\"\n" +
-            "  [ -z \"$upto\" ] || qs=\"$qs${qs:+&}until=$(urlenc \"$upto\")\"\n" +
-            "  [ -z \"$query\" ] || qs=\"$qs${qs:+&}query=$(urlenc \"$query\")\"\n" +
-            "  [ -z \"$limit\" ] || qs=\"$qs${qs:+&}limit=$(urlenc \"$limit\")\"\n" +
-            "  api GET \"$path${qs:+?$qs}\"\n" +
-            "}\n" +
-            "vibrate_cmd() {\n" +
-            "  usage='usage: launcherctl vibrate [-d MS] [--force]'\n" +
-            "  ms=1000 force=false\n" +
-            "  while [ \"$#\" -gt 0 ]; do\n" +
-            "    case \"$1\" in\n" +
-            "      -d|--duration_ms) ms=\"${2:-}\"; shift 2 || true ;;\n" +
-            "      -f|--force) force=true; shift ;;\n" +
-            "      *) echo \"$usage\" >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "  done\n" +
-            "  case \"$ms\" in ''|*[!0-9]*) echo \"launcherctl vibrate: duration must be milliseconds, got: $ms\" >&2; exit 2 ;; esac\n" +
-            "  api POST /v1/vibrate \"{\\\"duration_ms\\\":$ms,\\\"force\\\":$force}\"\n" +
-            "}\n" +
-            "torch_cmd() {\n" +
-            "  case \"${1:-}\" in\n" +
-            "    on) api POST /v1/torch '{\"on\":true}' ;;\n" +
-            "    off) api POST /v1/torch '{\"on\":false}' ;;\n" +
-            "    *) echo 'usage: launcherctl torch on|off' >&2; exit 2 ;;\n" +
-            "  esac\n" +
-            "}\n" +
-            "layout_cmd() {\n" +
-            "  sub=\"${1:-}\"; kind=\"${2:-}\"\n" +
-            "  case \"$sub\" in\n" +
-            "    get)\n" +
-            "      [ -n \"$kind\" ] || { echo \"usage: launcherctl layout get <home|terminal|display|sizes>\" >&2; exit 2; }\n" +
-            "      api POST /v1/layout \"{\\\"op\\\":\\\"get\\\",\\\"kind\\\":\\\"$kind\\\"}\"\n" +
-            "      ;;\n" +
-            "    set)\n" +
-            "      file=\"${3:-}\"\n" +
-            "      [ -n \"$kind\" ] && [ -n \"$file\" ] || { echo \"usage: launcherctl layout set <kind> FILE\" >&2; exit 2; }\n" +
-            "      [ -r \"$file\" ] || { echo \"launcherctl layout: cannot read $file\" >&2; exit 2; }\n" +
-            "      api POST /v1/layout \"{\\\"op\\\":\\\"set\\\",\\\"kind\\\":\\\"$kind\\\",\\\"layout\\\":$(cat \"$file\")}\"\n" +
-            "      ;;\n" +
-            "    *)\n" +
-            "      echo \"usage: launcherctl layout get <kind> | layout set <kind> FILE\" >&2; exit 2\n" +
-            "      ;;\n" +
-            "  esac\n" +
-            "}\n" +
-            "config_cmd() {\n" +
-            "  usage='usage: launcherctl config get ID | set ID VALUE | list [--json] | export | apply FILE'\n" +
-            "  case \"${1:-}\" in\n" +
-            "    get)\n" +
-            "      [ \"$#\" -eq 2 ] && [ -n \"$2\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "      api POST /v1/config \"{\\\"op\\\":\\\"get\\\",\\\"id\\\":$(printf '%s' \"$2\" | json_str)}\"\n" +
-            "      ;;\n" +
-            "    set)\n" +
-            "      [ \"$#\" -eq 3 ] && [ -n \"$2\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "      api POST /v1/config \"{\\\"op\\\":\\\"set\\\",\\\"id\\\":$(printf '%s' \"$2\" | json_str),\\\"value\\\":$(printf '%s' \"$3\" | json_str)}\"\n" +
-            "      ;;\n" +
-            "    list)\n" +
-            "      case \"$#:${2:-}\" in\n" +
-            "        1:) api POST /v1/config '{\"op\":\"list\",\"format\":\"text\"}' ;;\n" +
-            "        2:--json) api POST /v1/config '{\"op\":\"list\"}' ;;\n" +
-            "        *) echo \"$usage\" >&2; exit 2 ;;\n" +
-            "      esac\n" +
-            "      ;;\n" +
-            "    export)\n" +
-            "      [ \"$#\" -eq 1 ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "      api POST /v1/config '{\"op\":\"export\"}'\n" +
-            "      ;;\n" +
-            "    apply)\n" +
-            "      [ \"$#\" -eq 2 ] && [ -n \"$2\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "      if [ \"$2\" = - ]; then body=$(json_str); else\n" +
-            "        [ -r \"$2\" ] || { echo \"launcherctl config: cannot read $2\" >&2; exit 2; }\n" +
-            "        body=$(json_str < \"$2\")\n" +
-            "      fi\n" +
-            "      api POST /v1/config \"{\\\"op\\\":\\\"apply\\\",\\\"text\\\":$body}\"\n" +
-            "      ;;\n" +
-            "    *) echo \"$usage\" >&2; exit 2 ;;\n" +
-            "  esac\n" +
-            "}\n" +
-            "look_cmd() {\n" +
-            "  usage='usage: launcherctl look get|set|reset ... (see launcherctl look --help)'\n" +
-            "  op=\"${1:-}\"\n" +
-            "  case \"$op\" in get|set|reset) shift ;; *) echo \"$usage\" >&2; exit 2 ;; esac\n" +
-            "  prop='' val='' elem='' have_val=0\n" +
-            "  while [ \"$#\" -gt 0 ]; do\n" +
-            "    case \"$1\" in\n" +
-            "      --element) [ \"$#\" -ge 2 ] || { echo \"$usage\" >&2; exit 2; }; elem=\"$2\"; shift 2 ;;\n" +
-            "      --page|--kind) echo 'launcherctl look: the look is the same on every page: leave out --page and --kind' >&2; exit 2 ;;\n" +
-            "      -*) echo \"launcherctl look: unknown option $1\" >&2; exit 2 ;;\n" +
-            "      *) if [ -z \"$prop\" ]; then prop=\"$1\"; elif [ \"$have_val\" -eq 0 ] && [ \"$op\" = set ]; then val=\"$1\"; have_val=1; else echo \"$usage\" >&2; exit 2; fi; shift ;;\n" +
-            "    esac\n" +
-            "  done\n" +
-            "  [ \"$op\" = reset ] || [ -n \"$prop\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "  [ \"$op\" != set ] || [ \"$have_val\" -eq 1 ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "  body=\"{\\\"op\\\":\\\"$op\\\",\\\"property\\\":$(printf '%s' \"$prop\" | json_str)\"\n" +
-            "  [ \"$op\" != set ] || body=\"$body,\\\"value\\\":$(printf '%s' \"$val\" | json_str)\"\n" +
-            "  [ -z \"$elem\" ] || body=\"$body,\\\"element\\\":$(printf '%s' \"$elem\" | json_str)\"\n" +
-            "  api POST /v1/look \"$body}\"\n" +
-            "}\n" +
-            "volume_cmd() {\n" +
-            "  if [ \"$#\" -eq 0 ]; then api GET /v1/volume; return; fi\n" +
-            "  [ \"$#\" -eq 2 ] || { echo 'usage: launcherctl volume [STREAM VALUE]' >&2; exit 2; }\n" +
-            "  case \"$2\" in ''|*[!0-9]*) echo \"launcherctl volume: value must be a whole number, got: $2\" >&2; exit 2 ;; esac\n" +
-            "  api POST /v1/volume \"{\\\"stream\\\":$(printf '%s' \"$1\" | json_str),\\\"volume\\\":$2}\"\n" +
-            "}\n" +
-            "wallpaper_cmd() {\n" +
-            "  usage='usage: launcherctl wallpaper set FILE [--home|--lock|--both] | get'\n" +
-            "  case \"${1:-}\" in\n" +
-            "    get) api GET /v1/wallpaper; return ;;\n" +
-            "    set) shift ;;\n" +
-            "    *) echo \"$usage\" >&2; exit 2 ;;\n" +
-            "  esac\n" +
-            "  target=both file=''\n" +
-            "  while [ \"$#\" -gt 0 ]; do\n" +
-            "    case \"$1\" in\n" +
-            "      --home) target=home; shift ;;\n" +
-            "      --lock) target=lock; shift ;;\n" +
-            "      --both) target=both; shift ;;\n" +
-            "      --) shift; file=\"${1:-}\"; break ;;\n" +
-            "      -*) echo \"launcherctl wallpaper: unknown option $1\" >&2; exit 2 ;;\n" +
-            "      *) [ -z \"$file\" ] || { echo \"$usage\" >&2; exit 2; }; file=\"$1\"; shift ;;\n" +
-            "    esac\n" +
-            "  done\n" +
-            "  [ -n \"$file\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "  case \"$file\" in /*) ;; *) file=\"$PWD/$file\" ;; esac\n" +
-            "  [ -f \"$file\" ] || { echo \"launcherctl wallpaper: no such file: $file\" >&2; exit 2; }\n" +
-            "  path=$(printf '%s' \"$file\" | json_str)\n" +
-            "  api POST /v1/wallpaper \"{\\\"path\\\":$path,\\\"target\\\":\\\"$target\\\"}\"\n" +
-            "}\n" +
-            "toast_cmd() {\n" +
-            "  usage='usage: launcherctl toast [--short] <text>'\n" +
-            "  short=false\n" +
-            "  while [ \"$#\" -gt 0 ]; do\n" +
-            "    case \"$1\" in\n" +
-            "      -s|--short) short=true; shift ;;\n" +
-            "      --) shift; break ;;\n" +
-            "      -*) echo \"launcherctl toast: unknown option $1\" >&2; exit 2 ;;\n" +
-            "      *) break ;;\n" +
-            "    esac\n" +
-            "  done\n" +
-            "  if [ \"$#\" -gt 0 ]; then text=$(printf '%s' \"$*\" | json_str); else text=$(json_str); fi\n" +
-            "  if [ \"$text\" = '\"\"' ]; then echo \"$usage\" >&2; exit 2; fi\n" +
-            "  api POST /v1/toast \"{\\\"text\\\":$text,\\\"short\\\":$short}\"\n" +
-            "}\n" +
-            "cmd=\"${1:-help}\"\n" +
-            "# launcherctl <group> --help prints that group's help. A group that only works with a\n" +
-            "# command prints the same help to stderr and exits 2 when given none, rather than acting.\n" +
-            "case \"${2:-}\" in\n" +
-            "  -h|--help) group_help \"$cmd\" && exit 0 ;;\n" +
-            "esac\n" +
-            "if [ \"$#\" -eq 1 ]; then\n" +
-            "  case \"$cmd\" in\n" +
-            "    launch|action|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config|layout)\n" +
-            "      group_help \"$cmd\" >&2\n" +
-            "      exit 2\n" +
-            "      ;;\n" +
-            "  esac\n" +
-            "fi\n" +
-            "case \"$cmd\" in\n" +
-            "  -h|--help|help)\n" +
-            "    if [ \"$#\" -ge 2 ]; then\n" +
-            "      group_help \"$2\" || { echo \"launcherctl: no such group: $2\" >&2; exit 2; }\n" +
-            "    else\n" +
-            "      print_help\n" +
-            "    fi\n" +
-            "    ;;\n" +
-            "  launch)\n" +
-            "    shift || true\n" +
-            "    [ \"$#\" -gt 0 ] || { echo \"usage: launcherctl launch <app name or package>\" >&2; exit 2; }\n" +
-            "    need_server\n" +
-            "    QUERY=$(printf '%s' \"$*\" | sed 's/\\\\/\\\\\\\\/g; s/\"/\\\\\"/g')\n" +
-            "    curl -fsS --connect-timeout 2 --max-time 10 -X POST \\\n" +
-            "      -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" \\\n" +
-            "      --data \"{\\\"query\\\":\\\"$QUERY\\\"}\" \"$BASE/v1/apps/launch\"\n" +
-            "    ;;\n" +
-            "  pane)\n" +
-            "    shift || true\n" +
-            "    pane_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  window)\n" +
-            "    shift || true\n" +
-            "    window_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  agent)\n" +
-            "    shift || true\n" +
-            "    agent_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  notify)\n" +
-            "    shift || true\n" +
-            "    notify_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  progress)\n" +
-            "    shift || true\n" +
-            "    progress_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  clipboard)\n" +
-            "    shift || true\n" +
-            "    clipboard_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  notifications)\n" +
-            "    shift || true\n" +
-            "    notifications_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  vibrate)\n" +
-            "    shift || true\n" +
-            "    vibrate_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  torch)\n" +
-            "    shift || true\n" +
-            "    torch_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  battery)\n" +
-            "    api GET /v1/battery\n" +
-            "    ;;\n" +
-            "  motion-log)\n" +
-            "    case \"${2:-}\" in\n" +
-            "      dump)\n" +
-            "        # The buffered lines, one per line, oldest first.\n" +
-            "        out=$(api GET /v1/motion-log) || { printf '%s\\n' \"$out\"; exit 1; }\n" +
-            "        case \"$out\" in\n" +
-            "          *'\"lines\":[]'*) ;;\n" +
-            "          *) printf '%s\\n' \"$out\" | sed 's/^.*\"lines\":\\[\"//; s/\"\\]}$//; s/\",\"/\\n/g' ;;\n" +
-            "        esac\n" +
-            "        ;;\n" +
-            "      clear) api POST /v1/motion-log/clear '{}' ;;\n" +
-            "      places) api GET /v1/motion-log/places ;;\n" +
-            "      go) [ -n \"${3:-}\" ] || { echo 'usage: launcherctl motion-log go home:N|workspace:N' >&2; exit 2; }\n" +
-            "        api POST /v1/motion-log/go \"{\\\"place\\\":\\\"$3\\\"}\" ;;\n" +
-            "      *) echo 'usage: launcherctl motion-log dump|clear|places|go PLACE' >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "    ;;\n" +
-            "  layout)\n" +
-            "    shift || true; layout_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  config)\n" +
-            "    shift || true\n" +
-            "    config_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  look)\n" +
-            "    shift || true\n" +
-            "    look_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  volume)\n" +
-            "    shift || true\n" +
-            "    volume_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  toast)\n" +
-            "    shift || true\n" +
-            "    toast_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  wallpaper)\n" +
-            "    shift || true\n" +
-            "    wallpaper_cmd \"$@\"\n" +
-            "    ;;\n" +
-            "  keyboard)\n" +
-            "    shift || true\n" +
-            "    sub=\"${1:-}\"\n" +
-            "    [ \"$sub\" = show ] || [ \"$sub\" = hide ] || \\\n" +
-            "      { echo \"usage: launcherctl keyboard show|hide [--source manual|focus] [--hold]\" >&2; exit 2; }\n" +
-            "    shift || true\n" +
-            "    source=manual hold=false\n" +
-            "    while [ \"$#\" -gt 0 ]; do\n" +
-            "      case \"$1\" in\n" +
-            "        --source) source=\"${2:-}\"; shift 2 || true ;;\n" +
-            "        --hold) hold=true; shift ;;\n" +
-            "        *) echo \"launcherctl keyboard: unknown option $1\" >&2; exit 2 ;;\n" +
-            "      esac\n" +
-            "    done\n" +
-            "    [ \"$source\" = manual ] || [ \"$source\" = focus ] || \\\n" +
-            "      { echo \"launcherctl keyboard: --source must be manual or focus\" >&2; exit 2; }\n" +
-            "    # --hold only means anything on hide: it asks the launcher to keep the keyboard\n" +
-            "    # down until this same shell either shows it again or ends, not for one call.\n" +
-            "    api POST \"/v1/keyboard/$sub\" \"{\\\"source\\\":\\\"$source\\\",\\\"hold\\\":$hold}\"\n" +
-            "    ;;\n" +
-            "  x11)\n" +
-            "    shift || true\n" +
-            "    case \"${1:-}\" in\n" +
-            "      gpu)\n" +
-            "        # What this phone's GPU can do for Linux apps on the display, and the exact\n" +
-            "        # environment that asks for it: JSON, or with --env lines to eval in a shell.\n" +
-            "        # --table is the profile list termux-x11-gpu-setup benchmarks.\n" +
-            "        case \"${2:-}\" in\n" +
-            "          --env) api GET \"/v1/x11/gpu?format=env\" ;;\n" +
-            "          --table) api GET \"/v1/x11/gpu?format=table\" ;;\n" +
-            "          --lent-ready) api GET \"/v1/x11/gpu?format=lent-ready\" ;;\n" +
-            "          --lent-check) api GET \"/v1/x11/gpu?format=lent-check&app=${3:-tl-gl-check}\" ;;\n" +
-            "          --wayland-env) api GET \"/v1/x11/gpu?format=wayland-env&profile=${3:-}&x=${4:-}\" ;;\n" +
-            "          *) api GET /v1/x11/gpu ;;\n" +
-            "        esac\n" +
-            "        ;;\n" +
-            "      *) echo \"usage: launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\" >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "    ;;\n" +
-            "  action)\n" +
-            "    usage='usage: launcherctl action list [--json] | run ID [NAME=VALUE...]'\n" +
-            "    case \"${2:-}:$#\" in\n" +
-            "      list:2) api GET /v1/actions ;;\n" +
-            "      list:3) [ \"$3\" = --json ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "        api GET \"/v1/actions?format=json\" ;;\n" +
-            "      run:2) echo \"$usage\" >&2; exit 2 ;;\n" +
-            "      run:*)\n" +
-            "        [ -n \"$3\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
-            "        id=$(printf '%s' \"$3\" | json_str) values=''\n" +
-            "        shift 3\n" +
-            "        for pair in \"$@\"; do\n" +
-            "          case \"$pair\" in ?*=*) ;; *) echo \"launcherctl action: not NAME=VALUE: $pair\" >&2; exit 2 ;; esac\n" +
-            "          values=\"$values${values:+,}$(printf '%s' \"${pair%%=*}\" | json_str):$(printf '%s' \"${pair#*=}\" | json_str)\"\n" +
-            "        done\n" +
-            "        api POST /v1/actions/run \"{\\\"id\\\":$id,\\\"arguments\\\":{$values}}\"\n" +
-            "        ;;\n" +
-            "      *) echo \"$usage\" >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "    ;;\n" +
-            "  linux-apps)\n" +
-            "    case \"${2:-}\" in\n" +
-            "      '') api GET /v1/linux-apps ;;\n" +
-            "      --json) api GET \"/v1/linux-apps?format=json\" ;;\n" +
-            "      *) echo 'usage: launcherctl linux-apps [--json]' >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "    ;;\n" +
-            "  linux-app)\n" +
-            "    if [ \"${2:-}\" = open ] && [ \"$#\" -eq 3 ] && [ -n \"$3\" ]; then\n" +
-            "      api POST /v1/linux-apps/open \"{\\\"id\\\":$(printf '%s' \"$3\" | json_str)}\"\n" +
-            "    else\n" +
-            "      echo 'usage: launcherctl linux-app open ID' >&2; exit 2\n" +
-            "    fi\n" +
-            "    ;;\n" +
-            "  dns)\n" +
-            "    if [ \"$#\" -eq 1 ]; then\n" +
-            "      api GET /v1/dns\n" +
-            "    elif [ \"$#\" -eq 2 ] && [ \"$2\" = sync ]; then\n" +
-            "      api POST /v1/dns/sync '{}'\n" +
-            "    else\n" +
-            "      echo 'usage: launcherctl dns [sync]' >&2; exit 2\n" +
-            "    fi\n" +
-            "    ;;\n" +
-            "  media)\n" +
-            "    shift || true\n" +
-            "    sub=\"${1:-}\" name=\"${2:-}\"\n" +
-            "    case \"$sub\" in\n" +
-            "      player|gone|seeked) ;;\n" +
-            "      streams)\n" +
-            "        case \"$name\" in ''|*[!0-9]*) echo \"usage: launcherctl media streams COUNT\" >&2; exit 2 ;; esac\n" +
-            "        api POST \"/v1/media/streams?playing=$name\" '{}'\n" +
-            "        exit $?\n" +
-            "        ;;\n" +
-            "      *) group_help media >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "    # A bus name, which is also safe in a URL as it stands.\n" +
-            "    case \"$name\" in\n" +
-            "      org.mpris.MediaPlayer2.*) ;;\n" +
-            "      *) echo \"launcherctl media: NAME must be an MPRIS bus name\" >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "    case \"$name\" in *[!A-Za-z0-9._-]*) echo \"launcherctl media: NAME must be an MPRIS bus name\" >&2; exit 2 ;; esac\n" +
-            "    case \"$sub\" in\n" +
-            "      gone) api POST \"/v1/media/gone?name=$name\" '{}' ;;\n" +
-            "      seeked)\n" +
-            "        position=\"${3:-}\"\n" +
-            "        case \"$position\" in ''|-|*[!0-9-]*|?*-*) echo \"usage: launcherctl media seeked NAME MICROSECONDS\" >&2; exit 2 ;; esac\n" +
-            "        api POST \"/v1/media/seeked?name=$name&position=$position\" '{}'\n" +
-            "        ;;\n" +
-            "      player)\n" +
-            "        pid=\"${3:-0}\"\n" +
-            "        case \"$pid\" in ''|*[!0-9]*) pid=0 ;; esac\n" +
-            "        need_server\n" +
-            "        # The reply goes as it was printed, on stdin; the launcher reads it.\n" +
-            "        out=$(curl -sS --connect-timeout 2 --max-time \"$API_MAX_TIME\" -X POST -w '\\n%{http_code}' \\\n" +
-            "          -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: text/plain\" \\\n" +
-            "          --data-binary @- \"$BASE/v1/media/player?name=$name&pid=$pid\")\n" +
-            "        code=$(printf '%s\\n' \"$out\" | tail -n 1)\n" +
-            "        printf '%s\\n' \"$out\" | sed '$d'\n" +
-            "        [ \"$code\" -lt 400 ] 2>/dev/null\n" +
-            "        ;;\n" +
-            "    esac\n" +
-            "    ;;\n" +
-            "  *)\n" +
-            "    echo \"launcherctl: unknown command: $cmd\" >&2\n" +
-            "    echo \"launcherctl supports: launch, action, pane, window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch, battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns, media. For local AI use tai.\" >&2\n" +
-            "    exit 2\n" +
-            "    ;;\n" +
-            "esac\n";
+    @NonNull
+    static String launcherctlCliScript(@NonNull String source, @NonNull String binPrefixDir) {
+        return source.replace("@BIN@", binPrefixDir)
+            .replace("@WAIT_DEFAULT_MS@", String.valueOf(PaneWait.DEFAULT_TIMEOUT_MS))
+            .replace("@WAIT_MAX_MS@", String.valueOf(PaneWait.MAX_TIMEOUT_MS));
     }
 
     /**
@@ -4713,6 +3095,20 @@ public class LauncherCtlApiServer {
         if (text == null) return null;
         return new HttpResponse(200, "text/plain; charset=utf-8",
             text.getBytes(StandardCharsets.UTF_8), null);
+    }
+
+    private static HttpResponse plainText(@NonNull String text) {
+        return new HttpResponse(200, "text/plain; charset=utf-8", text.getBytes(StandardCharsets.UTF_8), null);
+    }
+
+    /** {@link #jsonResponse} for the launcher's own routes: a refusal says only what it is ({@link PaneRoutes#refusal}). */
+    private HttpResponse launcherResponse(@NonNull JSONObject response) throws JSONException {
+        int status = response.optInt("_statusCode", 200);
+        if (status < 400 && response.optBoolean("ok", true)) return jsonResponse(response);
+        JSONObject refusal = PaneRoutes.refusal(response);
+        refusal.remove("_statusCode");
+        return new HttpResponse(status, "application/json; charset=utf-8",
+            refusal.toString().getBytes(StandardCharsets.UTF_8), null);
     }
 
     private HttpResponse jsonResponse(JSONObject response) {

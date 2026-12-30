@@ -1,5 +1,6 @@
 package com.termux.launcherctl;
 
+import org.json.JSONObject;
 import org.junit.Test;
 
 import java.lang.reflect.Field;
@@ -15,47 +16,46 @@ public class LauncherCtlApiServerPaneRoutesTest {
 
     @Test
     public void paneRoutes_mapToTheirActions() {
-        assertEquals("pane.list", LauncherCtlApiServer.paneToolFor("GET", "/v1/panes"));
-        assertEquals("pane.open", LauncherCtlApiServer.paneToolFor("POST", "/v1/panes"));
-        assertNull(LauncherCtlApiServer.paneToolFor("DELETE", "/v1/panes"));
-        assertEquals("pane.focus", LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/focus"));
-        assertEquals("pane.close", LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/close"));
-        assertEquals("pane.write", LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/write"));
-        assertEquals("pane.read", LauncherCtlApiServer.paneToolFor("GET", "/v1/panes/abc-1/text"));
-        assertEquals("agent.status", LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/agent"));
-        assertNull(LauncherCtlApiServer.paneToolFor("GET", "/v1/panes/abc-1/agent"));
-        assertEquals("agent.session", LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/agent-session"));
-        assertNull(LauncherCtlApiServer.paneToolFor("GET", "/v1/panes/abc-1/agent-session"));
-        assertNull(LauncherCtlApiServer.paneToolFor("GET", "/v1/panes/abc-1/write"));
-        assertNull(LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/kill"));
-        assertNull(LauncherCtlApiServer.paneToolFor("POST", "/v1/panes//focus"));
-        assertNull(LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1"));
-        assertEquals("abc-1", LauncherCtlApiServer.paneIdFrom("/v1/panes/abc-1/text"));
-        assertNull(LauncherCtlApiServer.paneIdFrom("/v1/panes"));
-        assertEquals("pane.set_size", LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/resize"));
-        assertNull(LauncherCtlApiServer.paneToolFor("GET", "/v1/panes/abc-1/resize"));
-        assertEquals("pane.text_field", LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/text-field"));
-        assertNull(LauncherCtlApiServer.paneToolFor("GET", "/v1/panes/abc-1/text-field"));
+        assertEquals("pane.list", PaneRoutes.toolFor("GET", "/v1/panes"));
+        assertEquals("pane.open", PaneRoutes.toolFor("POST", "/v1/panes"));
+        assertNull(PaneRoutes.toolFor("DELETE", "/v1/panes"));
+        assertEquals("pane.focus", PaneRoutes.toolFor("POST", "/v1/panes/abc-1/focus"));
+        assertEquals("pane.close", PaneRoutes.toolFor("POST", "/v1/panes/abc-1/close"));
+        assertEquals("pane.write", PaneRoutes.toolFor("POST", "/v1/panes/abc-1/write"));
+        assertEquals("pane.read", PaneRoutes.toolFor("GET", "/v1/panes/abc-1/text"));
+        assertEquals("agent.status", PaneRoutes.toolFor("POST", "/v1/panes/abc-1/agent"));
+        assertNull(PaneRoutes.toolFor("GET", "/v1/panes/abc-1/agent"));
+        assertEquals("agent.session", PaneRoutes.toolFor("POST", "/v1/panes/abc-1/agent-session"));
+        assertNull(PaneRoutes.toolFor("GET", "/v1/panes/abc-1/agent-session"));
+        assertNull(PaneRoutes.toolFor("GET", "/v1/panes/abc-1/write"));
+        assertNull(PaneRoutes.toolFor("POST", "/v1/panes/abc-1/kill"));
+        assertNull(PaneRoutes.toolFor("POST", "/v1/panes//focus"));
+        assertNull(PaneRoutes.toolFor("POST", "/v1/panes/abc-1"));
+        assertEquals("abc-1", PaneRoutes.idFrom("/v1/panes/abc-1/text"));
+        assertNull(PaneRoutes.idFrom("/v1/panes"));
+        assertEquals("pane.set_size", PaneRoutes.toolFor("POST", "/v1/panes/abc-1/resize"));
+        assertNull(PaneRoutes.toolFor("GET", "/v1/panes/abc-1/resize"));
+        assertEquals("pane.text_field", PaneRoutes.toolFor("POST", "/v1/panes/abc-1/text-field"));
+        assertNull(PaneRoutes.toolFor("GET", "/v1/panes/abc-1/text-field"));
         assertEquals("POST:/v1/panes/*/text-field",
-            LauncherCtlApiServer.rateLimitKey("POST", "/v1/panes/abc-1/text-field"));
+            PaneRoutes.rateLimitKey("POST", "/v1/panes/abc-1/text-field"));
     }
 
     /** GET /v1/panes/{id} is the pane itself; wait has no dispatcher tool, the server holds it. */
     @Test
     public void paneInfoAndWaitRoutes() {
-        assertEquals("pane.info", LauncherCtlApiServer.paneToolFor("GET", "/v1/panes/abc-1"));
-        assertNull(LauncherCtlApiServer.paneToolFor("DELETE", "/v1/panes/abc-1"));
-        assertEquals("abc-1", LauncherCtlApiServer.paneIdFrom("/v1/panes/abc-1"));
-        assertNull(LauncherCtlApiServer.paneIdFrom("/v1/windows/3"));
-        assertNull(LauncherCtlApiServer.windowToolFor("POST", "/v1/windows/3"));
+        assertEquals("pane.info", PaneRoutes.toolFor("GET", "/v1/panes/abc-1"));
+        assertNull(PaneRoutes.toolFor("DELETE", "/v1/panes/abc-1"));
+        assertEquals("abc-1", PaneRoutes.idFrom("/v1/panes/abc-1"));
+        assertNull(PaneRoutes.toolFor("POST", "/v1/windows/3"));
 
-        assertTrue(LauncherCtlApiServer.isPaneWaitRoute("POST", "/v1/panes/abc-1/wait"));
-        assertFalse(LauncherCtlApiServer.isPaneWaitRoute("GET", "/v1/panes/abc-1/wait"));
-        assertFalse(LauncherCtlApiServer.isPaneWaitRoute("POST", "/v1/panes//wait"));
-        assertFalse(LauncherCtlApiServer.isPaneWaitRoute("POST", "/v1/windows/3/wait"));
-        assertFalse(LauncherCtlApiServer.isPaneWaitRoute("POST", "/v1/panes/abc-1/text"));
-        assertNull(LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/wait"));
-        assertEquals("abc-1", LauncherCtlApiServer.paneIdFrom("/v1/panes/abc-1/wait"));
+        assertTrue(PaneRoutes.isWait("POST", "/v1/panes/abc-1/wait"));
+        assertFalse(PaneRoutes.isWait("GET", "/v1/panes/abc-1/wait"));
+        assertFalse(PaneRoutes.isWait("POST", "/v1/panes//wait"));
+        assertFalse(PaneRoutes.isWait("POST", "/v1/windows/3/wait"));
+        assertFalse(PaneRoutes.isWait("POST", "/v1/panes/abc-1/text"));
+        assertNull(PaneRoutes.toolFor("POST", "/v1/panes/abc-1/wait"));
+        assertEquals("abc-1", PaneRoutes.idFrom("/v1/panes/abc-1/wait"));
     }
 
     /** Pane info buckets like the list, a wait like a read; each across every id. */
@@ -68,43 +68,82 @@ public class LauncherCtlApiServerPaneRoutesTest {
         Field field = LauncherCtlApiServer.class.getDeclaredField("rateLimiters");
         field.setAccessible(true);
         Map<?, ?> limiters = (Map<?, ?>) field.get(server);
-        assertEquals("GET:/v1/panes/*", LauncherCtlApiServer.rateLimitKey("GET", "/v1/panes/abc"));
-        assertEquals("POST:/v1/panes/*/wait", LauncherCtlApiServer.rateLimitKey("POST", "/v1/panes/abc/wait"));
-        assertEquals("GET:/v1/panes/*/text", LauncherCtlApiServer.rateLimitKey("GET", "/v1/panes/a/text"));
-        assertEquals("POST:/v1/windows/3", LauncherCtlApiServer.rateLimitKey("POST", "/v1/windows/3"));
+        assertEquals("GET:/v1/panes/*", PaneRoutes.rateLimitKey("GET", "/v1/panes/abc"));
+        assertEquals("POST:/v1/panes/*/wait", PaneRoutes.rateLimitKey("POST", "/v1/panes/abc/wait"));
+        assertEquals("GET:/v1/panes/*/text", PaneRoutes.rateLimitKey("GET", "/v1/panes/a/text"));
+        assertEquals("POST:/v1/windows/*", PaneRoutes.rateLimitKey("POST", "/v1/windows/3"));
         for (String key : new String[]{"GET:/v1/panes/*", "POST:/v1/panes/*/wait"}) {
             assertTrue(key, limiters.containsKey(key));
         }
     }
 
-    /** {@code "print":"id"} on an open: the field, and where the new pane's id sits in each answer. */
     @Test
-    public void printIdFindsTheFieldAndTheOpenedPane() throws Exception {
-        assertEquals("id", LauncherCtlApiServer.printField("{\"focus\":false,\"print\":\"id\"}"));
-        assertNull(LauncherCtlApiServer.printField("{\"focus\":false}"));
-        assertNull(LauncherCtlApiServer.printField("{\"print\":true}"));
-        assertNull(LauncherCtlApiServer.printField("not json"));
-        assertNull(LauncherCtlApiServer.printField(null));
+    public void workspaceRoutes_mapToTheirActionsByNumberOrName() {
+        assertEquals("workspace.stack", PaneRoutes.toolFor("GET", "/v1/workspaces"));
+        assertEquals("workspace.focus", PaneRoutes.toolFor("POST", "/v1/workspaces/2/focus"));
+        assertEquals("workspace.name", PaneRoutes.toolFor("POST", "/v1/workspaces/my%20notes/name"));
+        assertNull(PaneRoutes.toolFor("POST", "/v1/workspaces"));
+        assertNull(PaneRoutes.toolFor("POST", "/v1/workspaces/2/close"));
+        assertNull(PaneRoutes.toolFor("GET", "/v1/workspaces/2/focus/x"));
+        assertEquals("my notes/2 é", PaneRoutes.idFrom("/v1/workspaces/my%20notes%2F2%20%C3%A9/focus"));
+        assertEquals("not an escape", "50%", PaneRoutes.idFrom("/v1/workspaces/50%/focus"));
+        assertEquals("POST:/v1/workspaces/*/focus", PaneRoutes.rateLimitKey("POST", "/v1/workspaces/my%20notes/focus"));
+        assertTrue(PaneRoutes.handles("/v1/workspaces/2/focus") && PaneRoutes.handles("/v1/panes"));
+        assertFalse(PaneRoutes.handles("/v1/panesx") || PaneRoutes.handles("/v1/apps"));
+    }
 
-        org.json.JSONObject paneOpened = new org.json.JSONObject()
-            .put("ok", true).put("pane", new org.json.JSONObject().put("id", "p-1"));
-        assertEquals("p-1", LauncherCtlApiServer.openedPaneId(paneOpened));
-        org.json.JSONObject windowOpened = new org.json.JSONObject()
-            .put("ok", true).put("id", "p-2").put("pane", "p-2").put("windowId", 7);
-        assertEquals("p-2", LauncherCtlApiServer.openedPaneId(windowOpened));
-        assertNull(LauncherCtlApiServer.openedPaneId(new org.json.JSONObject().put("ok", true)));
+    @Test
+    public void whatIsAskedForAsTextIsAnsweredAsText() throws Exception {
+        Map<String, String> none = java.util.Collections.emptyMap();
+        Map<String, String> text = java.util.Collections.singletonMap("format", "text");
+        JSONObject opened = new JSONObject().put("ok", true).put("id", "p-1").put("windowId", 7);
+        assertEquals("p-1\n", PaneRoutes.textAnswer("POST", "/v1/panes", none, "{\"focus\":false,\"print\":\"id\"}", opened));
+        assertEquals("p-1\n", PaneRoutes.textAnswer("POST", "/v1/windows", none, "{\"print\":\"id\"}", opened));
+        assertNull(PaneRoutes.textAnswer("POST", "/v1/panes", none, "{\"print\":true}", opened));
+        assertNull(PaneRoutes.textAnswer("POST", "/v1/panes", none, null, opened));
+        assertNull("focus prints JSON", PaneRoutes.textAnswer("POST", "/v1/panes/p-1/focus", none, "{\"print\":\"id\"}", opened));
+        assertNull("a refusal is JSON", PaneRoutes.textAnswer("POST", "/v1/panes", none, "{\"print\":\"id\"}",
+            new JSONObject().put("ok", false).put("error", "pane_open_failed")));
+
+        JSONObject read = new JSONObject().put("ok", true).put("text", "a\nb");
+        assertEquals("a\nb\n", PaneRoutes.textAnswer("GET", "/v1/panes/p-1/text", text, null, read));
+        assertNull(PaneRoutes.textAnswer("GET", "/v1/panes/p-1/text", none, null, read));
+
+        JSONObject all = new JSONObject().put("ok", true).put("workspaces", new org.json.JSONArray()
+            .put(new JSONObject().put("number", 1).put("name", JSONObject.NULL).put("current", true).put("windows", 1).put("panes", 2))
+            .put(new JSONObject().put("number", 2).put("name", "my\tnotes").put("current", false).put("windows", 3).put("panes", 3)));
+        assertEquals("1\t\t1\t2\tcurrent\n2\tmy notes\t3\t3\n", PaneRoutes.textAnswer("GET", "/v1/workspaces", text, null, all));
+    }
+
+    /** The launcher's routes refuse in a few words; only the model routes carry OpenAI's and tai's fields. */
+    @Test
+    public void aRefusalSaysItsCodeAndMessageAndWhatTheRouteAdds() throws Exception {
+        JSONObject refusal = PaneRoutes.refusal(new JSONObject().put("ok", false).put("error", "ambiguous")
+            .put("message", "Several apps match").put("candidates", new org.json.JSONArray().put("a"))
+            .put("error_code", "ambiguous").put("tai", new JSONObject()).put("_statusCode", 409));
+        assertFalse(refusal.getBoolean("ok"));
+        assertEquals("ambiguous", refusal.getString("code"));
+        assertEquals("Several apps match", refusal.getString("message"));
+        assertEquals("ambiguous", refusal.getJSONObject("error").getString("code"));
+        assertEquals("Several apps match", refusal.getJSONObject("error").getString("message"));
+        assertEquals("a", refusal.getJSONArray("candidates").getString(0));
+        assertFalse(refusal.has("tai") || refusal.has("error_code"));
+        JSONObject nested = PaneRoutes.refusal(new JSONObject().put("error",
+            new JSONObject().put("code", "bad").put("message", "why")));
+        assertEquals("bad", nested.getString("code"));
+        assertEquals("why", nested.getString("message"));
     }
 
     @Test
     public void windowRoutes_mapToTheirActions() {
-        assertEquals("window.focus", LauncherCtlApiServer.windowToolFor("POST", "/v1/windows/3/focus"));
-        assertEquals("window.close_by_id", LauncherCtlApiServer.windowToolFor("POST", "/v1/windows/3/close"));
-        assertNull(LauncherCtlApiServer.windowToolFor("GET", "/v1/windows/3/focus"));
-        assertNull(LauncherCtlApiServer.windowToolFor("POST", "/v1/windows/3/kill"));
-        assertNull(LauncherCtlApiServer.windowToolFor("POST", "/v1/windows//focus"));
-        assertNull(LauncherCtlApiServer.windowToolFor("POST", "/v1/windows"));
-        assertNull(LauncherCtlApiServer.windowToolFor("POST", "/v1/panes/3/focus"));
-        assertEquals("3", LauncherCtlApiServer.paneIdFrom("/v1/windows/3/close"));
+        assertEquals("window.focus", PaneRoutes.toolFor("POST", "/v1/windows/3/focus"));
+        assertEquals("window.close_by_id", PaneRoutes.toolFor("POST", "/v1/windows/3/close"));
+        assertNull(PaneRoutes.toolFor("GET", "/v1/windows/3/focus"));
+        assertNull(PaneRoutes.toolFor("POST", "/v1/windows/3/kill"));
+        assertNull(PaneRoutes.toolFor("POST", "/v1/windows//focus"));
+        assertEquals("window.open", PaneRoutes.toolFor("POST", "/v1/windows"));
+        assertEquals("the windows are listed with their panes", "pane.list", PaneRoutes.toolFor("GET", "/v1/windows"));
+        assertEquals("3", PaneRoutes.idFrom("/v1/windows/3/close"));
     }
 
     /** Resize buckets like focus, window focus/close like pane focus/close; one bucket per action. */
@@ -117,9 +156,9 @@ public class LauncherCtlApiServerPaneRoutesTest {
         Field field = LauncherCtlApiServer.class.getDeclaredField("rateLimiters");
         field.setAccessible(true);
         Map<?, ?> limiters = (Map<?, ?>) field.get(server);
-        assertEquals("POST:/v1/panes/*/resize", LauncherCtlApiServer.rateLimitKey("POST", "/v1/panes/abc/resize"));
-        assertEquals("POST:/v1/windows/*/focus", LauncherCtlApiServer.rateLimitKey("POST", "/v1/windows/7/focus"));
-        assertEquals("POST:/v1/windows/*/close", LauncherCtlApiServer.rateLimitKey("POST", "/v1/windows/7/close"));
+        assertEquals("POST:/v1/panes/*/resize", PaneRoutes.rateLimitKey("POST", "/v1/panes/abc/resize"));
+        assertEquals("POST:/v1/windows/*/focus", PaneRoutes.rateLimitKey("POST", "/v1/windows/7/focus"));
+        assertEquals("POST:/v1/windows/*/close", PaneRoutes.rateLimitKey("POST", "/v1/windows/7/close"));
         for (String key : new String[]{"POST:/v1/panes/*/resize", "POST:/v1/windows/*/focus",
                 "POST:/v1/windows/*/close"}) {
             assertTrue(key, limiters.containsKey(key));
@@ -159,18 +198,18 @@ public class LauncherCtlApiServerPaneRoutesTest {
         Map<?, ?> limiters = (Map<?, ?>) field.get(server);
         for (String key : new String[]{"POST:/v1/notify", "POST:/v1/progress", "POST:/v1/clipboard", "GET:/v1/clipboard"}) {
             assertTrue(key, limiters.containsKey(key));
-            assertEquals(key, key, LauncherCtlApiServer.rateLimitKey(key.substring(0, key.indexOf(':')), key.substring(key.indexOf(':') + 1)));
+            assertEquals(key, key, PaneRoutes.rateLimitKey(key.substring(0, key.indexOf(':')), key.substring(key.indexOf(':') + 1)));
         }
     }
 
     @Test
     public void rateLimitKey_sharesOneBucketPerPaneAction() {
-        assertEquals("POST:/v1/panes/*/write", LauncherCtlApiServer.rateLimitKey("POST", "/v1/panes/abc/write"));
-        assertEquals("GET:/v1/panes/*/text", LauncherCtlApiServer.rateLimitKey("GET", "/v1/panes/xyz/text"));
-        assertEquals("POST:/v1/panes/*/agent", LauncherCtlApiServer.rateLimitKey("POST", "/v1/panes/abc/agent"));
-        assertEquals("GET:/v1/panes", LauncherCtlApiServer.rateLimitKey("GET", "/v1/panes"));
-        assertEquals("POST:/v1/apps/launch", LauncherCtlApiServer.rateLimitKey("POST", "/v1/apps/launch"));
-        assertEquals("POST:/v1/windows", LauncherCtlApiServer.rateLimitKey("POST", "/v1/windows"));
+        assertEquals("POST:/v1/panes/*/write", PaneRoutes.rateLimitKey("POST", "/v1/panes/abc/write"));
+        assertEquals("GET:/v1/panes/*/text", PaneRoutes.rateLimitKey("GET", "/v1/panes/xyz/text"));
+        assertEquals("POST:/v1/panes/*/agent", PaneRoutes.rateLimitKey("POST", "/v1/panes/abc/agent"));
+        assertEquals("GET:/v1/panes", PaneRoutes.rateLimitKey("GET", "/v1/panes"));
+        assertEquals("POST:/v1/apps/launch", PaneRoutes.rateLimitKey("POST", "/v1/apps/launch"));
+        assertEquals("POST:/v1/windows", PaneRoutes.rateLimitKey("POST", "/v1/windows"));
     }
 
     /** {@code POST /v1/windows} shares the rate-limiter machinery every other protected route does. */
@@ -184,7 +223,10 @@ public class LauncherCtlApiServerPaneRoutesTest {
         field.setAccessible(true);
         Map<?, ?> limiters = (Map<?, ?>) field.get(server);
         assertTrue(limiters.containsKey("POST:/v1/windows"));
-        assertTrue(limiters.containsKey("POST:/v1/panes"));
+        for (String key : new String[]{"POST:/v1/panes", "GET:/v1/panes", "GET:/v1/windows", "GET:/v1/apps", "GET:/v1/workspaces",
+                "POST:/v1/workspaces/*/focus", "POST:/v1/workspaces/*/name"}) {
+            assertTrue(key, limiters.containsKey(key));
+        }
     }
 
     @Test

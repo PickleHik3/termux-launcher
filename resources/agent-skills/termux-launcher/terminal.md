@@ -69,13 +69,12 @@ in-app notices, shown only while the launcher is visible, and are strictly weake
 
 ```sh
 launcherctl progress error         # marks the pane as needing the user until they go to it
-launcherctl progress 42            # 0-100, kept with the pane (or scripts/progress.sh 42)
-launcherctl progress clear         # done — always clear when you're finished
+launcherctl progress clear         # no longer
 launcherctl progress error --pane ID  # another pane
 ```
 
-The same state ConEmu-style `OSC 9;4;state;pct` sets. **2.0 draws no progress ring or bar**: only
-`error` shows, so never tell the user to watch a percentage. To say how a long task is going, use
+The same state ConEmu-style `OSC 9;4;state;pct` sets. Only `error` shows: a percentage is kept with
+the pane and drawn nowhere, so never tell the user to watch one. To say how a long task is going, use
 `launcherctl notify`. Clear it yourself when the task ends (the shell's own prompt mark, OSC 133;D,
 also clears it when a command finishes).
 

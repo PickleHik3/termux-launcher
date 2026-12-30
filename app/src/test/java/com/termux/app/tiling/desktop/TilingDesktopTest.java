@@ -26,6 +26,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.PaneRequest;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.tiling.HomePlacePolicy;
 import com.termux.app.tiling.Place;
@@ -310,19 +311,6 @@ public class TilingDesktopTest {
 
         assertFalse(host.homeAway);
         assertEquals(0f, host.homeTravel, 0f);
-    }
-
-    /** Round 3: launcherctl's pane record read a tile as floating; the desktop says what it is. */
-    @Test public void aTilesShellIsNoFloatAndAFloatsIs() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-        TerminalSession shell = host.created.get(0);
-        assertEquals(Boolean.FALSE, desktop.shellPaneFloats(shell));
-        desktop.toggleFrontFloat();
-        idle();
-        assertEquals(Boolean.TRUE, desktop.shellPaneFloats(shell));
-        assertNull("a shell no window shows", desktop.shellPaneFloats(newShell()));
     }
 
     /** Round 4: Home's Terminal on the bar opened a Workspace a tap; it goes to the terminal that is open. */
@@ -7182,8 +7170,10 @@ public class TilingDesktopTest {
     @Test public void aCommandTerminalFromHomeOpensInTheWaitingWorkspaceAndGoesThere() {
         TilingDesktop desktop = start();
 
-        TerminalSession shell = desktop.openCommandTerminal(java.util.Arrays.asList("sh", "-c", "top"),
-            "/tmp/here", "top", true, false);
+        PaneRequest asked = PaneRequest.window(Arrays.asList("sh", "-c", "top"));
+        asked.cwd = "/tmp/here";
+        asked.title = "top";
+        TerminalSession shell = openFor(desktop, asked, true);
         idle();
 
         assertTrue(desktop.isWorkspaceInFront());
@@ -7196,6 +7186,7 @@ public class TilingDesktopTest {
             host.commandStays);
         assertEquals("its shell is the window's", shell.mHandle,
             desktop.paneShell(desktop.stack().focusedPaneId()).mHandle);
+        assertEquals("its title is what the pane is called", "top", desktop.paneName(desktop.stack().focusedPaneId()));
     }
 
     @Test public void aCommandTerminalOnAWorkspaceOpensAfterTheFocusedPane() {
@@ -7203,7 +7194,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         idle();
 
-        TerminalSession shell = desktop.openCommandTerminal(java.util.Arrays.asList("htop"), null, null, true, false);
+        TerminalSession shell = openFor(desktop, PaneRequest.window(Arrays.asList("htop")), true);
         idle();
 
         assertEquals(Place.workspace(1), desktop.stack().current());
@@ -7219,7 +7210,7 @@ public class TilingDesktopTest {
         idle();
         long before = desktop.stack().focusedPaneId();
 
-        TerminalSession shell = desktop.openCommandTerminal(java.util.Arrays.asList("true"), null, null, false, false);
+        TerminalSession shell = openFor(desktop, PaneRequest.window(Arrays.asList("true")), false);
         idle();
 
         assertNotNull("its command runs at once", shell);
@@ -7231,7 +7222,7 @@ public class TilingDesktopTest {
     @Test public void aCommandTerminalWithoutFocusFromHomeStaysOnHome() {
         TilingDesktop desktop = start();
 
-        assertNotNull(desktop.openCommandTerminal(java.util.Arrays.asList("true"), null, null, false, false));
+        assertNotNull(openFor(desktop, PaneRequest.window(Arrays.asList("true")), false));
         idle();
 
         assertFalse(desktop.isWorkspaceInFront());
@@ -7313,7 +7304,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = startWithTheDisplayPlaceInFront();
         int panes = desktop.panes().size();
 
-        assertNotNull(desktop.openCommandTerminal(java.util.Arrays.asList("true"), null, null, false, false));
+        assertNotNull(openFor(desktop, PaneRequest.window(Arrays.asList("true")), false));
         idle();
 
         assertTheDisplayPlaceStaysEmpty(desktop, panes);
@@ -7331,38 +7322,227 @@ public class TilingDesktopTest {
         assertTheDisplayPlaceStaysEmpty(desktop, panes);
     }
 
-    @Test public void aSplitCommandTerminalWithoutFocusNeverJoinsTheDisplayPlace() {
+    @Test public void aQuietPaneNeverJoinsTheDisplayPlace() {
         TilingDesktop desktop = startWithTheDisplayPlaceInFront();
         int panes = desktop.panes().size();
 
-        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, false));
+        assertNotNull(openFor(desktop, PaneRequest.pane(Arrays.asList("true")), false));
         idle();
 
         assertTheDisplayPlaceStaysEmpty(desktop, panes);
     }
 
-    @Test public void aSplitCommandTerminalThatWouldFallUnderTheMinimumPaneStartsNoShell() {
+    @Test public void aPaneWithNoRoomLeftOpensInAWindowOfItsOwn() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         idle();
-        java.util.List<String> command = java.util.Arrays.asList("true");
 
-        int opened = 0;
-        while (opened < 40 && desktop.splitCommandTerminal(command, null, null, true) != null) {
+        int opened = 1;
+        while (opened < 40 && windowsIn(desktop, 1).size() == 1) {
+            assertNotNull(openFor(desktop, PaneRequest.pane(Arrays.asList("true")), true));
             opened++;
-            idle();
         }
 
         assertTrue("the room ran out before forty splits", opened < 40);
-        int panes = desktop.panes().size();
-        int shells = host.created.size();
-        assertNull(desktop.splitCommandTerminal(command, null, null, true));
-        idle();
-        assertEquals("the refused split inserts no tile", panes, desktop.panes().size());
-        assertEquals("and starts no shell", shells, host.created.size());
+        assertEquals("the last one has the second window to itself", 1, windowsIn(desktop, 1).get(1).size());
+        assertEquals(opened, desktop.stack().workspace(1).panes().size());
+        assertEquals(opened, host.created.size());
     }
 
-    @Test public void aSplitCommandTerminalWithAFloatFocusedOpensANewTileInstead() {
+    // ---- where launcherctl opens a pane (ADR 0083) ------------------------------------------------
+
+    private TerminalSession openFor(TilingDesktop desktop, PaneRequest request, boolean focus) {
+        request.focus = focus;
+        TerminalSession shell = desktop.open(request);
+        idle();
+        return shell;
+    }
+
+    /** The panes of each window of Workspace {@code number}, left to right. */
+    private static List<List<Long>> windowsIn(TilingDesktop desktop, int number) {
+        List<List<Long>> out = new ArrayList<>();
+        for (com.termux.app.tiling.Windows.Shape shape : desktop.windowsIn(number)) {
+            List<Long> ids = new ArrayList<>();
+            for (long id : shape.ids) ids.add(id);
+            out.add(ids);
+        }
+        return out;
+    }
+
+    private static long paneOf(TilingDesktop desktop, TerminalSession shell) {
+        return desktop.paneOfHandle(shell.mHandle);
+    }
+
+    @Test public void aWindowIsAWindowEvenWhereNewPanesTile() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+
+        long window = paneOf(desktop, openFor(desktop, PaneRequest.window(Arrays.asList("htop")), false));
+        long pane = paneOf(desktop, openFor(desktop, PaneRequest.pane(Arrays.asList("make")), false));
+
+        assertEquals(Arrays.asList(Arrays.asList(first, pane), Arrays.asList(window)), windowsIn(desktop, 1));
+        assertEquals(first, desktop.stack().focusedPaneId());
+    }
+
+    @Test public void aPaneTakesTheSideAndTheShareItIsGiven() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        PaneRequest asked = PaneRequest.pane(Arrays.asList("make"));
+        asked.from = first;
+        asked.side = PaneRequest.Side.UP;
+        asked.share = 0.3f;
+
+        long pane = paneOf(desktop, openFor(desktop, asked, false));
+
+        assertEquals("it stands above", Arrays.asList(Arrays.asList(pane, first)), windowsIn(desktop, 1));
+        com.termux.app.tiling.Windows.Shape shape = desktop.windowsIn(1).get(0);
+        assertEquals(0.3f, shape.panes[3] - shape.panes[1], 0.02f);
+        assertEquals("the whole width", 1f, shape.panes[2] - shape.panes[0], 0.02f);
+    }
+
+    @Test public void aPaneOpensBesideTheOneItStartsFromWhereverTheUserIs() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        assertFalse(desktop.isWorkspaceInFront());
+        PaneRequest asked = PaneRequest.pane(Arrays.asList("make"));
+        asked.from = first;
+
+        long pane = paneOf(desktop, openFor(desktop, asked, false));
+
+        assertEquals(Arrays.asList(Arrays.asList(first, pane)), windowsIn(desktop, 1));
+        assertFalse("the user stays on Home", desktop.isWorkspaceInFront());
+    }
+
+    @Test public void aNewWorkspaceTakesItsNameAndIsJoinedByItsUid() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        PaneRequest asked = PaneRequest.pane(Arrays.asList("make"));
+        asked.newWorkspace = true;
+        asked.workspaceName = "work";
+        long pane = paneOf(desktop, openFor(desktop, asked, false));
+        assertEquals(Place.workspace(2), desktop.placeOfPane(pane));
+        assertEquals("work", desktop.workspaceName(2));
+        assertEquals("the user stays", Place.workspace(1), desktop.stack().current());
+
+        PaneRequest joins = PaneRequest.pane(Arrays.asList("top"));
+        joins.workspace = desktop.uidOf(2);
+        long second = paneOf(desktop, openFor(desktop, joins, true));
+        assertEquals(Arrays.asList(Arrays.asList(pane, second)), windowsIn(desktop, 2));
+        assertEquals("gone to", second, desktop.stack().focusedPaneId());
+
+        joins = PaneRequest.pane(Arrays.asList("top"));
+        joins.workspace = 987654321L;
+        int shells = host.created.size();
+        assertNull("a Workspace that has gone", openFor(desktop, joins, false));
+        assertEquals("starts nothing", shells, host.created.size());
+    }
+
+    @Test public void aPaneOpenedUnaskedLeavesFullScreenAsItIs() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        desktop.stack().setFullScreen(first, true);
+        idle();
+
+        openFor(desktop, PaneRequest.pane(Arrays.asList("make")), false);
+
+        assertNotNull(desktop.stack().fullScreenPane(1));
+        assertEquals(first, desktop.stack().fullScreenPane(1).id());
+    }
+
+    @Test public void aPaneIsSizedByItsShareAndSaysWhereItCannotBe() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        assertEquals("alone in its window", TilingDesktop.Sized.ALONE, desktop.sizePane(first, 0.5f, 0, 0));
+        PaneRequest below = PaneRequest.pane(Arrays.asList("make"));
+        below.side = PaneRequest.Side.DOWN;
+        long second = paneOf(desktop, openFor(desktop, below, false));
+
+        assertEquals(TilingDesktop.Sized.DONE, desktop.sizePane(second, 0.7f, 0, 0));
+        idle();
+        com.termux.app.tiling.Windows.Shape shape = desktop.windowsIn(1).get(0);
+        assertEquals(0.7f, shape.panes[7] - shape.panes[5], 0.02f);
+        assertEquals("nothing stands beside it", TilingDesktop.Sized.ALONE, desktop.sizePane(second, 0f, 40, 0));
+        assertEquals(TilingDesktop.Sized.DONE, desktop.sizePane(second, 0f, 0, 12));
+        assertEquals(TilingDesktop.Sized.NOT_TILED, desktop.sizePane(4242L, 0.5f, 0, 0));
+        desktop.toggleFrontFloat();
+        idle();
+        assertEquals("a Float", TilingDesktop.Sized.NOT_TILED, desktop.sizePane(first, 0.5f, 0, 0));
+    }
+
+    /** What the API reads of the desktop: {@link DesktopPanes}. */
+    @Test public void theApiSeesEachWindowWithItsPanesAndAFloatAlone() {
+        TilingDesktop desktop = start();
+        assertEquals("Assistant", new DesktopPanes(desktop, () -> true, () -> { }).front());
+        DesktopPanes panes = new DesktopPanes(desktop, () -> false, () -> { });
+        assertEquals("Home page 1", panes.front());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        long second = paneOf(desktop, openFor(desktop, PaneRequest.pane(Arrays.asList("make")), false));
+        PaneRequest named = PaneRequest.window(Arrays.asList("htop"));
+        named.title = "monitor";
+        long third = paneOf(desktop, openFor(desktop, named, false));
+
+        List<com.termux.app.terminal.TrmxPanes.Window> windows = panes.windows();
+        assertEquals(2, windows.size());
+        assertEquals(first, windows.get(0).id);
+        assertEquals(Arrays.asList(first, second), Arrays.asList(windows.get(0).panes.get(0).id, windows.get(0).panes.get(1).id));
+        assertTrue(windows.get(0).current());
+        assertEquals("Workspace 1", windows.get(0).place);
+        assertEquals("monitor", windows.get(1).panes.get(0).name);
+        assertTrue(windows.get(0).panes.get(0).onScreen && windows.get(0).panes.get(1).onScreen);
+        assertFalse("the window beside the one in front", windows.get(1).panes.get(0).onScreen);
+        assertEquals("one Workspace, the waiting one untold", 1, panes.workspaces().size());
+        assertTrue(panes.workspaces().get(0).current);
+        assertEquals("Workspace 1", panes.front());
+        DesktopPanes overAssistant = new DesktopPanes(desktop, () -> true, () -> { });
+        assertEquals("the wall's page under a Workspace is not in front", "Workspace 1", overAssistant.front());
+        assertTrue(overAssistant.windows().get(0).panes.get(0).onScreen);
+
+        assertTrue(panes.focus(third));
+        idle();
+        desktop.toggleFrontFloat();
+        idle();
+        windows = panes.windows();
+        assertEquals("the Float is a window of its own", 2, windows.size());
+        assertTrue(windows.get(1).floating());
+        assertEquals(third, windows.get(1).id);
+        assertTrue("the tiles under a Float in focus", windows.get(0).panes.get(0).onScreen && windows.get(1).panes.get(0).onScreen);
+        assertTrue(panes.close(second));
+        idle();
+        assertEquals(1, panes.windows().get(0).panes.size());
+    }
+
+    @Test public void theApiSeesEveryWindowAWideViewShows() {
+        TilingDesktop desktop = start();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(2000, 1200));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        for (String each : new String[] {"htop", "make"}) openFor(desktop, PaneRequest.window(Arrays.asList(each)), true);
+        idle();
+        int seen = 0;
+        List<com.termux.app.terminal.TrmxPanes.Window> windows =
+            new DesktopPanes(desktop, () -> false, () -> { }).windows();
+        for (com.termux.app.terminal.TrmxPanes.Window window : windows) if (window.panes.get(0).onScreen) seen++;
+        assertEquals(3, windows.size());
+        assertEquals(2, seen);
+    }
+
+    @Test public void aPaneWithAFloatFocusedOpensInTheTiles() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         idle();
@@ -7372,19 +7552,19 @@ public class TilingDesktopTest {
         assertTrue(desktop.stack().pane(floating).isFloat());
         int panes = desktop.panes().size();
 
-        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, true));
+        assertNotNull(openFor(desktop, PaneRequest.pane(Arrays.asList("true")), true));
         idle();
 
         assertEquals(panes + 1, desktop.panes().size());
         assertFalse("the new pane tiles", desktop.stack().pane(desktop.stack().focusedPaneId()).isFloat());
     }
 
-    @Test public void aSplitCommandTerminalSplitsTheFocusedTileAndAnswersItsShell() {
+    @Test public void aPaneSplitsTheFocusedOneAndAnswersItsShell() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         idle();
 
-        TerminalSession shell = desktop.splitCommandTerminal(java.util.Arrays.asList("htop"), null, null, true);
+        TerminalSession shell = openFor(desktop, PaneRequest.pane(Arrays.asList("htop")), true);
         idle();
 
         assertNotNull(shell);
@@ -7394,37 +7574,37 @@ public class TilingDesktopTest {
             host.commandStays);
     }
 
-    @Test public void aSplitCommandTerminalWithoutFocusKeepsTheFocus() {
+    @Test public void aPaneWithoutFocusKeepsTheFocus() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         idle();
         long before = desktop.stack().focusedPaneId();
 
-        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, false));
+        assertNotNull(openFor(desktop, PaneRequest.pane(Arrays.asList("true")), false));
         idle();
 
         assertEquals(before, desktop.stack().focusedPaneId());
         assertEquals(2, desktop.stack().workspace(1).panes().size());
     }
 
-    @Test public void aSplitCommandTerminalFromHomeOpensANewWindowInstead() {
+    @Test public void aPaneFromHomeOpensInTheWaitingWorkspace() {
         TilingDesktop desktop = start();
 
-        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, false));
+        assertNotNull(openFor(desktop, PaneRequest.pane(Arrays.asList("true")), false));
         idle();
 
         assertFalse(desktop.isWorkspaceInFront());
         assertEquals(1, desktop.stack().workspace(2).panes().size());
     }
 
-    @Test public void aRefusedCommandTerminalInsertsNothing() {
+    @Test public void aTerminalThatCannotStartInsertsNothing() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         idle();
         host.refuseCommands = true;
         int panes = desktop.panes().size();
 
-        assertNull(desktop.openCommandTerminal(java.util.Arrays.asList("top"), null, null, true, false));
+        assertNull(openFor(desktop, PaneRequest.window(Arrays.asList("top")), true));
         idle();
 
         assertEquals("no tile is left behind", panes, desktop.panes().size());
@@ -12140,7 +12320,7 @@ public class TilingDesktopTest {
         assertTrue(desktop.adoptShell(newShell(), false));
         assertTrue(desktop.adoptShell(newShell(), true));
         desktop.focusPane(opened.panes[1]);
-        assertNotNull(desktop.splitCommandTerminal(Arrays.asList("make"), null, null, true));
+        assertNotNull(openFor(desktop, PaneRequest.pane(Arrays.asList("make")), true));
         idle();
         assertEquals(2, desktop.workspacePanes(desktop.numberOf(opened.workspace)).size());
         desktop.focusPane(opened.panes[1]);

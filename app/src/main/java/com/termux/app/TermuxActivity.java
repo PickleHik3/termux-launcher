@@ -10089,7 +10089,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Graphics now come with Linux apps; a start only finishes a step an earlier version left pending.
             com.termux.app.setup.MesaSetupRun.start(this, false);
             // Bootstrap setup may complete after app startup; re-attempt launcher CLI script install.
-            LauncherCtlApiServer.getInstance().ensureCliScriptsInstalled();
+            LauncherCtlApiServer.getInstance().ensureCliScriptsInstalled(this);
             TermuxShellIntegrationInstaller.ensureInstalled(this);
             TermuxLauncherConfigInstaller.ensureInstalled(this);
             AptLockWait.ensure();
@@ -21996,6 +21996,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void closeAppDrawerForLinuxLaunch() { mSheets.closeAppDrawerForLinuxLaunch(); }
 
+    /** The desktop was sent to a pane or a Workspace: what still stands in front of it goes. */
+    private void showWhereTheDesktopWent() {
+        // A Float on Home: the wall may still show the AI page, which the desktop does not know.
+        if (!mTilingDesktop.isWorkspaceInFront() && mPaneWallController != null
+            && mPaneWallController.currentPage() != com.termux.app.page.PageKind.HOME)
+            mPaneWallController.goToHomePageAt(mTilingDesktop.front().homePage(), !isReducedMotionEnabled());
+        closeAppDrawerForLinuxLaunch();
+    }
+
     /**
      * The launcher's own drawer entries (ADR 0008): Terminal goes to the Terminal, Display opens
      * the bare display.
@@ -23250,9 +23259,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         }
                         @Override public boolean openCommandWindow(@NonNull java.util.List<String> command,
                                                                    @Nullable String title) {
-                            if (TermuxActivity.this.openCommandWindow(command, null, title, true) == null) {
-                                return false;
-                            }
+                            // It closes with the program it is opened for.
+                            com.termux.app.terminal.PaneRequest request = com.termux.app.terminal.PaneRequest.window(command);
+                            request.title = title;
+                            if (mTilingDesktop == null || mTilingDesktop.open(request) == null) return false;
                             // The window is the point: the wall turns to the terminal to show it.
                             if (mPaneWallController != null) {
                                 mPaneWallController.goTo(com.termux.app.page.PageKind.TERMINAL,
@@ -24625,38 +24635,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     : getString(R.string.workspace_restore_folder_missing_program, program, folder);
             }
         };
-    }
-
-    /**
-     * A new top-level window (not a split) running {@code command} through the login shell, for
-     * the local API's {@code window.open} — the same full-size window {@link #createNewWindow()}
-     * makes for the window strip's +, but seeded with a command and a title and reachable while
-     * the launcher is merely running with another app in front. The window is the command's: its
-     * session ends when the command exits, and the usual last-pane path
-     * then closes the window, so a program that quits leaves no idle shell and no chip behind.
-     * {@code title} names the window itself — the chip reads the window's name, not the shell's.
-     * Null exactly when {@link #createCommandShell} is (no session yet to attach a window to, the
-     * service is not ready, or the terminal limit is reached), or when the new shell could not be
-     * given a starting size and nothing is on screen to eventually give it one (see
-     * {@link #seedWindowSize}) — handing back a pane that can never actually run would be worse
-     * than refusing it.
-     */
-    @Nullable TerminalSession openCommandWindow(@NonNull java.util.List<String> command,
-                                                @Nullable String cwd, @Nullable String title,
-                                                boolean focus) {
-        // The desktop is not built yet: there is no window to open.
-        if (mTilingDesktop == null) return null;
-        // A terminal window of the stack (launcherctl window open): it closes with its command, and
-        // opens behind when no focus is asked.
-        TerminalSession opened = mTilingDesktop.openCommandTerminal(command, cwd, title, focus, false);
-        if (opened == null) return null;
-        // Its subprocess forks only once it has a size: borrowed now from a terminal already
-        // shown; with nobody looking and nothing to borrow it ends.
-        if (!seedTrmxPaneSize(opened) && !isVisible()) {
-            if (mTermuxService != null) mTermuxService.killTermuxSession(opened);
-            return null;
-        }
-        return opened;
     }
 
     /**
@@ -28243,26 +28221,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 && ((com.termux.app.assistant.AssistantPageView) page).dockAction(tool);
         }
 
-        @Override @Nullable public TerminalSession openCommandPane(
-                @NonNull java.util.List<String> command, @Nullable String cwd,
-                @Nullable String title, boolean focus) {
-            // Split of the focused tile; its shell forks once it has a size, borrowed as a window's is.
-            if (mTilingDesktop == null) return null;
-            TerminalSession opened = mTilingDesktop.splitCommandTerminal(command, cwd, title, focus);
-            if (opened == null) return null;
-            if (!seedTrmxPaneSize(opened) && !isVisible()) {
-                if (mTermuxService != null) mTermuxService.killTermuxSession(opened);
-                return null;
-            }
-            return opened;
-        }
-
-        @Override @Nullable public TerminalSession openCommandWindow(
-                @NonNull java.util.List<String> command, @Nullable String cwd,
-                @Nullable String title, boolean focus) {
-            return TermuxActivity.this.openCommandWindow(command, cwd, title, focus);
-        }
-
         @Override public void reportAgentStatus(@NonNull TerminalSession pane,
                                                @Nullable String agent,
                                                @Nullable com.termux.app.terminal.AgentStatus.State state) {
@@ -28324,11 +28282,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean goToShell(@NonNull TerminalSession session) {
             if (mTilingDesktop == null || !mTilingDesktop.goToShell(session)) return false;
-            // A Float on Home: the wall may still show the AI page, which the desktop does not know.
-            if (!mTilingDesktop.isWorkspaceInFront() && mPaneWallController != null
-                && mPaneWallController.currentPage() != com.termux.app.page.PageKind.HOME)
-                mPaneWallController.goToHomePageAt(mTilingDesktop.front().homePage(), !isReducedMotionEnabled());
-            closeAppDrawerForLinuxLaunch();
+            showWhereTheDesktopWent();
             return true;
         }
 
@@ -28357,10 +28311,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxActivity.this.createNewWindow();
         }
 
-        @Nullable @Override public Boolean tilingPaneFloats(@NonNull TerminalSession session) {
-            return mTilingDesktop == null ? null : mTilingDesktop.shellPaneFloats(session);
-        }
-
         @Override public boolean tilingDesktopRunsTool(@NonNull String toolName) {
             if (mTilingDesktop == null) return false;
             // The two tools only the activity can run: the bar's search and edit mode (#439).
@@ -28378,32 +28328,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
 
-        // The window routes read the stack's windows (window list, focus, open's ids).
         @Override @NonNull public com.termux.app.terminal.TrmxPanes trmxPanes() {
-            final com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-            if (desktop == null) return com.termux.app.terminal.TrmxPanes.NONE;
-            return new com.termux.app.terminal.TrmxPanes() {
-                @NonNull @Override public List<Pane> panes() {
-                    List<Pane> out = new ArrayList<>();
-                    long focused = desktop.focusedPaneId();
-                    java.util.Set<Long> onScreen = desktop.paneIdsOnScreen();
-                    for (com.termux.app.tiling.TilingPane pane : desktop.panes()) {
-                        com.termux.app.tiling.Place place = desktop.placeOfPane(pane.id());
-                        out.add(new Pane(pane.id(), place == null ? "" : place.toString(),
-                            desktop.paneName(pane.id()),
-                            pane.kind().name().toLowerCase(java.util.Locale.ROOT),
-                            pane.id() == focused, pane.isFloat(),
-                            onScreen.contains(pane.id()), desktop.paneShell(pane.id())));
-                    }
-                    return out;
-                }
-                @Override public boolean focus(long id) {
-                    return desktop.focusPane(id);
-                }
-                @Override public boolean close(long id) {
-                    return desktop.closeShellPaneNow(id);
-                }
-            };
+            return mTilingDesktop == null ? com.termux.app.terminal.TrmxPanes.NONE
+                : new com.termux.app.tiling.desktop.DesktopPanes(mTilingDesktop, aiPagePlace()::inFront,
+                    TermuxActivity.this::showWhereTheDesktopWent);
         }
 
         @Override public boolean openNewTerminalOnHome(@Nullable String sessionName) {

@@ -60,3 +60,6 @@ Android and Classic windows keep their names. Nothing the app stores changed: sa
 preference keys, action ids and enum names that are stored. One string did: the Workspace card's
 first tab, which styles the panes, says Pane, not Window. Point 3's
 "bay stays a code word" no longer holds.
+
+Amended 2026-12-30 (ADR 0083): the plan point 5 waited for has landed. `launcherctl` and the local API list and open
+real windows, name Workspaces, and take the options they used to ignore.

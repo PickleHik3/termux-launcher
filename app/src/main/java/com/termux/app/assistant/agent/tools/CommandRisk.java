@@ -300,7 +300,7 @@ final class CommandRisk {
      * them with Undo. What a private place prints goes to the model's service: it is asked about each time.
      */
     private static Risk launcher(String[] rest, List<String> named, Ground here) {
-        if (named.isEmpty() || has(rest, "--help", "-h") || first(named, "help")) return Risk.READ;
+        if (named.isEmpty() || asksHelp(rest)) return Risk.READ;
         String group = named.get(0);
         String verb = named.size() > 1 ? named.get(1) : "";
         if (group.equals("root") && verb.equals("reboot") || group.equals("action") && hasLike(rest, "device\\.restart.*")) return PhoneRisk.restarts(rest, here);
@@ -323,10 +323,13 @@ final class CommandRisk {
                 if (verb.equals("read") || verb.equals("close")) return Risk.OVERWRITE;
                 if (!verb.equals("open")) return verb.equals("focus") || verb.equals("resize") ? Risk.CHANGE : Risk.READ;
                 return max(Risk.CHANGE, BashRisk.words(opened(rest), null, here.fed(false)));
+            case "workspace":
+                return verb.equals("list") ? Risk.READ : Risk.CHANGE;
             case "action":
                 return verb.equals("list") ? Risk.READ : Risk.CHANGE;
             case "volume":
                 return named.size() > 2 ? Risk.CHANGE : Risk.READ;
+            case "apps":
             case "battery":
             case "linux-apps":
             case "x11":
@@ -336,13 +339,29 @@ final class CommandRisk {
         }
     }
 
-    /** The command a new pane starts with, after the pane's own options. */
+    /** The commands of launcherctl whose second word is a verb; what follows the others may be a text. */
+    private static final Set<String> WITH_VERBS = new HashSet<>(Arrays.asList("workspace", "window", "pane", "agent", "clipboard",
+        "keyboard", "wallpaper", "root", "action", "config", "look", "layout", "motion-log", "x11", "media"));
+
+    /**
+     * Whether launcherctl only prints its help: asked for first, or right after a command or its verb.
+     * Further on it may be the value of an option, or belong to a text or the command a new pane runs.
+     */
+    private static boolean asksHelp(String[] rest) {
+        int most = rest.length > 0 && WITH_VERBS.contains(rest[0]) ? 3 : 2;
+        for (int i = 0; i < Math.min(most, rest.length); i++) {
+            if (rest[i].equals("--help") || rest[i].equals("-h") || i == 0 && rest[i].equals("help")) return true;
+            if (rest[i].startsWith("-")) return false;
+        }
+        return false;
+    }
+
+    /** The command a new pane starts with, after the pane's own options: they end at the first other word, or at --. */
     private static String[] opened(String[] rest) {
-        int dashes = after(rest, "--");
-        if (dashes < rest.length) return from(rest, dashes);
         for (int i = after(rest, "open"); i < rest.length; i++) {
+            if (rest[i].equals("--")) return from(rest, i + 1);
             if (!rest[i].startsWith("--")) return from(rest, i);
-            if (rest[i].matches("--(cwd|title|tag|from|direction|size|columns|rows)")) i++;
+            if (rest[i].matches("--(cwd|title|tag|from|workspace|direction|split|size|columns|rows)")) i++;
         }
         return new String[0];
     }

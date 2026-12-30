@@ -280,6 +280,10 @@ tools: the Assistant notices this at the first question and carries on without t
 It can also set up a Workspace for you: "make a dashboard with a clock and what is running" opens a new
 Workspace with a pane for each program, and goes there while it works.
 
+It works in the launcher itself with [launcherctl](LauncherCtl.md): it can open an app, look at which
+windows are open, go to a Workspace, or open a pane. The panes it opens stand together in one Workspace,
+and you stay where you are unless you ask it to take you there.
+
 - **It asks before it changes what is yours.** Changing, moving or deleting a file of yours, or changing
   a setting, waits for your **Run** or **Don't run**. **Allow for this chat** lasts for that chat until the
   launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the

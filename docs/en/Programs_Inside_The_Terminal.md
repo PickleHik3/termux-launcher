@@ -16,7 +16,7 @@ Every shell gets these on top of the stock Termux environment:
 | --- | --- | --- |
 | `TERM_PROGRAM` | `termux-launcher` | Branch on the launcher instead of sniffing `TERM` |
 | `TERM_PROGRAM_VERSION` | installed version | Feature-gate on a release |
-| `TERMUX_LAUNCHER_PANE` | id of the pane you run in | `launcherctl` reports and pane calls default to it |
+| `TERMUX_LAUNCHER_PANE` | id of the pane you run in | `launcherctl` opens panes beside it and reports for it |
 | `COLORTERM` | `truecolor` | 24-bit colour is real |
 
 `TERM` stays `xterm-256color`; the `terminal-term` property can switch it to `xterm-kitty` (see
@@ -31,8 +31,8 @@ pictures needs that value for its own process; the recipes are in
 - **Never relaunch the app with `am start -n com.termux/.app.TermuxActivity`.** The launcher is the
   home task; a plain `am start` creates a second instance and the two tear each other down. To bring
   a pane forward use `launcherctl pane focus <id>`; to open something use `launcherctl launch`.
-- **Panes are the unit, not sessions.** A window holds split and floating panes; each pane is one
-  shell. `launcherctl pane list` shows the tree. Panes you open through `launcherctl` are yours to
+- **Panes are the unit, not sessions.** A Workspace is a row of windows, a window is one screenful of
+  panes, and a pane is one terminal or Linux app. `launcherctl pane list` shows them all. Panes you open through `launcherctl` are yours to
   write, read and close; everyone else's you can only list and focus.
 
 ## What the terminal understands beyond stock Termux
@@ -83,7 +83,7 @@ printf '\033]99;i=1:d=1:p=body;42 tests passed\033\\'
 <!-- asked: how do I check my AI agent status | my notifications are not appearing | agent status -->
 
 `launcherctl` drives the launcher from the shell: open apps and panes, report agent status, post
-notifications and progress, use the clipboard, and more. It shares one implementation with
+notifications, use the clipboard, and more. It shares one implementation with
 the escapes above, so a notification posted either way is the same notification, and
 `launcherctl clipboard copy` also works while the launcher is off screen. The full command list is
 in [LauncherCtl](LauncherCtl.md); the HTTP routes are in [LauncherCtl API](LauncherCtl_API.md).

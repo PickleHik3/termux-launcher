@@ -108,7 +108,7 @@ def main():
         if len(panes) > 1:
             for before, pane in zip(panes, panes[1:] + panes[:1]):
                 what = (pane.get("app") or pane["kind"]).split(".")[-1]
-                add(f"{names[n]}.focus-{what}", at(n, before), CTL.format(f"window focus {pane['id']}"))
+                add(f"{names[n]}.focus-{what}", at(n, before), CTL.format(f"pane focus {pane['id']}"))
         shell = next((x for x in panes if x["kind"] == "shell"), None)
         if shell is not None:
             add(f"{names[n]}.keyboard", at(n, shell), f"{KEYBOARD}; sleep 1.6; {BACK}", 5)
