@@ -9,13 +9,16 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.Fragment;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.AgentAnswers;
+import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsMaterialDialogs;
 import com.termux.app.fragments.settings.SliderPreference;
@@ -28,12 +31,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Settings › AI › Assistant: the rows for what an online model may do and what its answers
- * are made with. Most save themselves through the registry; the two here do not fit a plain row.
+ * Settings › AI › Assistant: the rows for what an online model may do, what it uses and what its
+ * answers are made with. Most save themselves through the registry; the two here do not fit a plain row.
  */
 final class AssistantAgentRows {
     static final String CATEGORY = "tai_assistant_category";
     static final String MAY_CATEGORY = "assistant_may_category";
+    static final String USES_CATEGORY = "assistant_uses_category";
     private static final String KEY_INSTRUCTIONS = "assistant_instructions_row";
     private static final String KEY_TEMPERATURE = "assistant_temperature_row";
     private static final int EDITOR_LINES_LEAST = 5, EDITOR_LINES_MOST = 12;
@@ -56,9 +60,24 @@ final class AssistantAgentRows {
                 return true;
             });
         }
+        opens(page, "assistant_memory", AssistantMemoryFragment.class, R.string.assistant_memory_title);
+        opens(page, "assistant_skills", AssistantSkillsFragment.class, R.string.assistant_skills_title);
+        opens(page, "assistant_projects", AssistantProjectsFragment.class, R.string.assistant_projects_title);
+        opens(page, "assistant_extensions", AssistantExtensionsFragment.class, R.string.assistant_extensions_title);
         Preference instructions = page.findPreference(KEY_INSTRUCTIONS);
         if (instructions != null) instructions.setOnPreferenceClickListener(row -> {
             editInstructions(context, () -> refresh(page));
+            return true;
+        });
+    }
+
+    private static void opens(@NonNull PreferenceFragmentCompat page, @NonNull String key,
+                              @NonNull Class<? extends Fragment> opened, @StringRes int title) {
+        Preference row = page.findPreference(key);
+        if (row != null) row.setOnPreferenceClickListener(tapped -> {
+            if (page.getActivity() instanceof SettingsActivity) {
+                ((SettingsActivity) page.getActivity()).openScreen(opened, title, null);
+            }
             return true;
         });
     }
@@ -70,8 +89,10 @@ final class AssistantAgentRows {
         if (context == null || group == null) return;
         boolean agent = AgentAnswers.configurable(context);
         group.setVisible(agent);
-        Preference may = page.findPreference(MAY_CATEGORY);
-        if (may != null) may.setVisible(agent);
+        for (String other : new String[] {MAY_CATEGORY, USES_CATEGORY}) {
+            Preference with = page.findPreference(other);
+            if (with != null) with.setVisible(agent);
+        }
         Preference instructions = page.findPreference(KEY_INSTRUCTIONS);
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         String own = prefs == null ? null : prefs.getAssistantInstructions();

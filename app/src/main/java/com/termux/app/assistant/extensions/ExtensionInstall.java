@@ -5,6 +5,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.tools.BashTool;
+import com.termux.app.install.InstallJob;
 import com.termux.app.install.InstallScript;
 
 import org.json.JSONException;
@@ -17,8 +18,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -52,12 +51,10 @@ public final class ExtensionInstall {
     }
 
     private final BashTool.Starter starter;
-    private final String bash;
     private final File folder;
 
-    public ExtensionInstall(@NonNull BashTool.Starter starter, @NonNull String bash, @NonNull File home) {
+    public ExtensionInstall(@NonNull BashTool.Starter starter, @NonNull File home) {
         this.starter = starter;
-        this.bash = bash;
         this.folder = folder(home);
     }
 
@@ -139,19 +136,17 @@ public final class ExtensionInstall {
             + "{ command -v npm >/dev/null 2>&1 || " + InstallScript.sayWhichIfFails("pkg install -y npm", "npm") + "; }"
             + " && { " + check + " || { echo \"Node.js is still older than " + NODE_MAJOR + "." + NODE_MINOR
             + ": run pkg upgrade, then try again.\"; false; }; }"
-            + " && " + InstallScript.sayWhichIfFails("npm install --prefix " + ExtensionScripts.quoted(folder.getPath())
+            + " && " + InstallScript.sayWhichIfFails("npm install --prefix " + ExtensionPackages.quoted(folder.getPath())
             + " --git=git --ignore-scripts --no-audit --no-fund --save-exact " + PI + "@" + PI_VERSION, "pi " + PI_VERSION);
     }
 
     /**
-     * Installs what is missing; returns once the status is {@link State#READY}. Call only when the user
-     * asked. Off the main thread; it takes minutes.
+     * What installs the missing part, for the app's install screen; run it only when the user asked. Named
+     * {@code label} there. Off the main thread.
      */
-    public void install(@NonNull Consumer<String> progress, @NonNull BooleanSupplier cancelled) throws IOException {
-        State state = status().state;
-        if (state == State.READY) return;
-        ExtensionScripts.run(starter, bash, folder, command(state, folder), progress, cancelled);
-        State after = status().state;
-        if (after != State.READY) throw new IOException("The install ended, but " + after + ".");
+    @NonNull
+    public InstallJob job(@NonNull String label) {
+        return InstallJob.of(InstallJob.Kind.EXTENSION, command(status().state, folder)).named(label, "host")
+            .checkedBy(() -> status().state == State.READY);
     }
 }

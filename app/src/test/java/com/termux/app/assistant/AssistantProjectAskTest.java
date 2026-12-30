@@ -54,6 +54,8 @@ public class AssistantProjectAskTest {
                 if (trusted == null) said.remove(folder);
                 else said.put(folder, trusted);
             }
+
+            @NonNull @Override public java.util.Map<String, Boolean> projectTrusts() { return said; }
         }), new AgentMemory(home, () -> true));
     }
 

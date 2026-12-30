@@ -207,7 +207,12 @@ public final class SettingsTree {
 
         String ai = PAGES + "TaiPreferencesFragment";
         section(Section.AI, ai, R.string.trmx_settings_group_ai, R.xml.termux_ai_preferences);
-        page(ai, PAGES + "AssistantPreferencesFragment", R.string.tai_fn_name_assistant, R.xml.assistant_preferences);
+        String assistant = PAGES + "AssistantPreferencesFragment";
+        page(ai, assistant, R.string.tai_fn_name_assistant, R.xml.assistant_preferences);
+        page(assistant, PAGES + "AssistantMemoryFragment", R.string.assistant_memory_title, 0);
+        page(assistant, PAGES + "AssistantSkillsFragment", R.string.assistant_skills_title, 0);
+        page(assistant, PAGES + "AssistantProjectsFragment", R.string.assistant_projects_title, 0);
+        page(assistant, PAGES + "AssistantExtensionsFragment", R.string.assistant_extensions_title, 0);
         String aiAdvanced = PAGES + "TaiAdvancedPreferencesFragment";
         page(ai, aiAdvanced, R.string.termux_ai_zone_advanced_title, R.xml.tai_advanced_preferences);
         page(aiAdvanced, PAGES + "TaiApiPreferencesFragment", R.string.termux_ai_local_api_title,

@@ -188,8 +188,8 @@ public final class AssistantExtensions {
         AssistantBash bash = new AssistantBash(application);
         AssistantExtensions out = new AssistantExtensions(chats, home, ExtensionStore.of(application),
             new NodeExtensionHosts(bash, home, () -> application.getAssets().open("assistant/extension-host/host.mjs")), app, IDLE_MS);
-        out.install = new ExtensionInstall(bash, AssistantBash.shell(), home);
-        out.packages = new ExtensionPackages(bash, AssistantBash.shell(), home, out);
+        out.install = new ExtensionInstall(bash, home);
+        out.packages = new ExtensionPackages(home, out);
         return out;
     }
 

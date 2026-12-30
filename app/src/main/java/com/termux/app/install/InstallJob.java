@@ -32,7 +32,9 @@ public final class InstallJob {
         /** Mesa, Turnip and the graphics add-on a fresh install sets up on its own. */
         GRAPHICS(R.string.install_title_graphics),
         /** The tools the first-launch flow's First time setup card asked for. */
-        FIRST_SETUP(R.string.install_title_first_setup);
+        FIRST_SETUP(R.string.install_title_first_setup),
+        /** What the Assistant's extensions run in, or a package of them; {@link #label} is its name. */
+        EXTENSION(R.string.install_title_desktop);
 
         /** The screen's title; a desktop's takes its name as {@code %1$s}. */
         @StringRes public final int title;
@@ -62,7 +64,7 @@ public final class InstallJob {
     }
 
     @NonNull public final Kind kind;
-    /** What the title names (a desktop), or empty. */
+    /** What the title names (a desktop, an extension's package), or empty. */
     @NonNull public final String label;
     /** What tells two jobs of one kind apart (a desktop's id), or empty. */
     @NonNull public final String key;

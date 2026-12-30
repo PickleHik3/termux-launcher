@@ -61,10 +61,10 @@ public final class NodeExtensionHosts implements AssistantExtensions.Hosts {
         write(host);
         File log = new File(folder, "host.log");
         // The protocol gets descriptors 3 and 4; what extensions print goes to the log, and they read nothing.
-        String command = "export PI_CODING_AGENT_DIR=" + ExtensionScripts.quoted(new File(folder, "agent").getPath())
-            + " PI_SKIP_VERSION_CHECK=1 PI_TELEMETRY=0; exec node " + ExtensionScripts.quoted(host.getPath())
-            + " --pi " + ExtensionScripts.quoted(installed.getPath()) + " --expect " + ExtensionInstall.PI_VERSION
-            + " --in-fd 4 --out-fd 3 3>&1 4<&0 0</dev/null >" + ExtensionScripts.quoted(log.getPath()) + " 2>&1";
+        String command = "export PI_CODING_AGENT_DIR=" + ExtensionPackages.quoted(new File(folder, "agent").getPath())
+            + " PI_SKIP_VERSION_CHECK=1 PI_TELEMETRY=0; exec node " + ExtensionPackages.quoted(host.getPath())
+            + " --pi " + ExtensionPackages.quoted(installed.getPath()) + " --expect " + ExtensionInstall.PI_VERSION
+            + " --in-fd 4 --out-fd 3 3>&1 4<&0 0</dev/null >" + ExtensionPackages.quoted(log.getPath()) + " 2>&1";
         return new NodeExtensionHost(starter, command, folder, listener, READY_MS, GRACE_MS, cancelled);
     }
 
