@@ -33,7 +33,8 @@ three working mock-ups.
    It is the icon, the command and one row of joined buttons, less than half of what it was: "i absolutely do not like
    wasted rows" (the developer). "Run this command?" is what the buttons ask already, and that a command's output
    goes to the model is in the guide. A line stands over the command only where it names a place: one of the user's
-   terminals, a Workspace. TalkBack says the question. "Always allow" is the answer for the whole chat; how long it
+   terminals, a Workspace. Only whether another app may be used (0087) is asked with who gets to see its screen: that
+   is what the yes is for. TalkBack says the question. "Always allow" is the answer for the whole chat; how long it
    holds has not changed (0075 §2).
 5. **The terminal opens in its command's card**, on the same ground, and scrolls with the chat. It no longer stands
    over the face, so reading on does not close it.

@@ -1,0 +1,81 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.content.Context;
+import android.os.Build;
+import android.view.ContextThemeWrapper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+
+import com.termux.R;
+import com.termux.app.assistant.phone.PhoneControl;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+/** What stands over the apps while the Assistant uses the phone: every word of it is read, however it changes. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.TIRAMISU, application = Application.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class AssistantPhoneViewTest {
+    private static final PhoneControl.State[] ORDER = {PhoneControl.State.WORKS, PhoneControl.State.PAUSED, PhoneControl.State.WORKS,
+        PhoneControl.State.DONE};
+
+    @Test
+    public void everyStateIsReadInFull() {
+        for (String language : new String[] {"en", "de", "fr", "es", "pt", "ru"}) {
+            for (float scale : new float[] {1f, 1.5f, 2f}) {
+                RuntimeEnvironment.setQualifiers(language + "-w360dp-h800dp-xhdpi");
+                RuntimeEnvironment.setFontScale(scale);
+                Activity activity = Robolectric.setupActivity(Activity.class);
+                AssistantPhoneView view = new AssistantPhoneView(new ContextThemeWrapper(activity, R.style.Theme_TermuxActivity_DayNight_NoActionBar),
+                    new Quiet());
+                int most = AssistantUi.dp((Context) activity, 344);
+                for (PhoneControl.State state : ORDER) {
+                    view.show(state, true, null);
+                    view.measure(View.MeasureSpec.makeMeasureSpec(most, View.MeasureSpec.AT_MOST), View.MeasureSpec.UNSPECIFIED);
+                    view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+                    whole(view, language + " " + scale + " " + state);
+                    if (state == PhoneControl.State.WORKS) {
+                        assertEquals("round", view.getWidth(), view.getHeight());
+                        assertTrue("a finger meets it", view.getWidth() >= AssistantUi.dp((Context) activity, 48));
+                    }
+                }
+            }
+        }
+    }
+
+    private static void whole(@NonNull ViewGroup in, @NonNull String where) {
+        for (int i = 0; i < in.getChildCount(); i++) {
+            View child = in.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            assertTrue(where + ": within", child.getLeft() >= 0 && child.getRight() <= in.getWidth());
+            if (child instanceof ViewGroup) whole((ViewGroup) child, where);
+            else if (child instanceof TextView) {
+                TextView text = (TextView) child;
+                assertEquals(where + ": " + text.getText(), 0, text.getLayout().getEllipsisCount(text.getLayout().getLineCount() - 1));
+            }
+        }
+    }
+
+    static final class Quiet implements AssistantPhoneView.Actions {
+        @Override public void stop() { }
+        @Override public void goOn() { }
+        @Override public void openChat() { }
+        @Override public void touchedElsewhere(boolean finger) { }
+        @Override public void redress() { }
+        @Override public void answer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) { }
+    }
+}

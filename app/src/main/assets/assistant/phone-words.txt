@@ -1,0 +1,149 @@
+# What a button's words say it does, for Phone control: such a press is asked about each time (PhoneRules).
+# kind: words, separated by commas. A line a language: en pt fr ru es de it nl pl tr uk ar hi id vi ja ko zh.
+send: send, post, publish, share, reply, submit, tweet, forward, broadcast, invite
+send: enviar, postar, publicar, compartilhar, responder, encaminhar, convidar
+send: envoyer, publier, partager, répondre, transférer, inviter, soumettre
+send: отправить, опубликовать, поделиться, ответить, переслать, пригласить
+send: enviar, publicar, compartir, responder, reenviar, invitar
+send: senden, absenden, posten, veröffentlichen, teilen, antworten, weiterleiten, einladen, schicken
+send: invia, inviare, pubblica, condividi, rispondi, inoltra, invita
+send: verzenden, versturen, plaatsen, delen, beantwoorden, doorsturen, uitnodigen
+send: wyślij, opublikuj, udostępnij, odpowiedz, przekaż, zaproś
+send: gönder, paylaş, yayınla, yanıtla, ilet, davet et
+send: надіслати, опублікувати, поділитися, відповісти, переслати, запросити
+send: إرسال, أرسل, ارسال, نشر, مشاركة, رد, إعادة توجيه, دعوة
+send: भेजें, पोस्ट करें, शेयर करें, जवाब दें
+send: kirim, posting, bagikan, balas, teruskan, undang
+send: gửi, đăng, chia sẻ, trả lời, chuyển tiếp, mời
+send: 送信, 投稿, 共有, 返信, 転送, 招待, 公開
+send: 보내기, 전송, 게시, 공유, 답장, 전달, 초대
+send: 发送, 發送, 傳送, 发布, 發佈, 分享, 回复, 回覆, 转发, 轉發, 邀请, 邀請
+call: call, dial, answer
+call: ligar, chamar, chamada
+call: appeler, appel
+call: позвонить, вызов, звонок
+call: llamar, llamada
+call: anrufen, anruf
+call: chiama, chiamata
+call: bellen
+call: zadzwoń, połącz
+call: çağrı, arama yap
+call: зателефонувати, виклик, дзвінок
+call: اتصال, اتصل, مكالمة
+call: कॉल, कॉल करें
+call: panggil, telepon
+call: gọi
+call: 発信, 電話, 通話
+call: 전화, 통화
+call: 呼叫, 拨打, 撥打, 通话, 通話
+buy: buy, pay, purchase, order, checkout, check out, subscribe, donate, book, rent, top up, transfer, bid, place order, start trial, start free trial
+buy: comprar, pagar, assinar, pedir, finalizar compra, doar, reservar, transferir
+buy: acheter, payer, commander, s'abonner, s’abonner, réserver, faire un don, virer
+buy: купить, оплатить, заказать, подписаться, оформить заказ, забронировать, перевести
+buy: comprar, pagar, pedir, suscribirse, reservar, donar, transferir
+buy: kaufen, bezahlen, zahlen, bestellen, abonnieren, buchen, spenden, überweisen
+buy: acquista, compra, paga, ordina, abbonati, prenota, dona
+buy: kopen, betalen, bestellen, abonneren, boeken, doneren
+buy: kup, zapłać, zamów, subskrybuj, zarezerwuj, wpłać
+buy: satın al, öde, sipariş ver, abone ol, rezervasyon yap
+buy: купити, оплатити, замовити, підписатися, забронювати
+buy: شراء, اشتر, اشتري, دفع, ادفع, اطلب, طلب, اشتراك, اشترك, حجز, احجز, تبرع
+buy: खरीदें, भुगतान करें, ऑर्डर करें, सदस्यता लें
+buy: beli, bayar, pesan sekarang, langganan, donasi
+buy: mua, thanh toán, đặt hàng, đăng ký, đặt vé
+buy: 購入, 支払, 注文, 予約, 課金
+buy: 구매, 결제, 주문, 구독, 예약
+buy: 购买, 購買, 支付, 付款, 下单, 下單, 订阅, 訂閱, 预订, 預訂
+delete: delete, remove, erase, clear, discard, trash, block, unfollow, unsubscribe, reset, leave group, empty trash
+delete: excluir, apagar, remover, limpar, descartar, bloquear, redefinir
+delete: supprimer, effacer, retirer, vider, abandonner, bloquer, réinitialiser
+delete: удалить, очистить, стереть, сбросить, заблокировать
+delete: eliminar, borrar, quitar, vaciar, descartar, bloquear, restablecer
+delete: löschen, entfernen, leeren, verwerfen, blockieren, zurücksetzen
+delete: elimina, cancella, rimuovi, svuota, blocca, ripristina
+delete: verwijderen, wissen, leegmaken, blokkeren, resetten
+delete: usuń, wyczyść, odrzuć, zablokuj, zresetuj
+delete: sil, kaldır, temizle, engelle, sıfırla
+delete: видалити, очистити, стерти, скинути, заблокувати
+delete: حذف, احذف, إزالة, مسح, حظر, إعادة تعيين
+delete: हटाएं, मिटाएं, ब्लॉक करें, रीसेट करें
+delete: hapus, buang, kosongkan, blokir, setel ulang
+delete: xóa, xoá, gỡ, chặn, đặt lại
+delete: 削除, 消去, ブロック, リセット
+delete: 삭제, 지우기, 차단, 초기화
+delete: 删除, 刪除, 移除, 清除, 清空, 屏蔽, 封鎖, 重置
+set: install, uninstall, update, allow, grant, agree, accept, sign in, sign up, sign out, log in, log out, enable, disable, turn on, turn off
+set: instalar, desinstalar, atualizar, permitir, aceitar, concordar, fazer login, ativar, desativar, sair da conta
+set: installer, désinstaller, mettre à jour, autoriser, accepter, activer, désactiver, se connecter, se déconnecter
+set: установить, обновить, разрешить, принять, включить, отключить, войти, выйти
+set: instalar, desinstalar, actualizar, permitir, aceptar, activar, desactivar, iniciar sesión, cerrar sesión
+set: installieren, deinstallieren, aktualisieren, zulassen, erlauben, akzeptieren, zustimmen, aktivieren, deaktivieren, anmelden, abmelden
+set: installa, disinstalla, aggiorna, consenti, accetta, attiva, disattiva, accedi, esci
+set: installeren, bijwerken, toestaan, accepteren, inschakelen, uitschakelen, inloggen, uitloggen
+set: zainstaluj, odinstaluj, aktualizuj, zezwól, zaakceptuj, włącz, wyłącz, zaloguj się, wyloguj się
+set: yükle, güncelle, izin ver, kabul et, etkinleştir, oturum aç, oturumu kapat
+set: встановити, оновити, дозволити, прийняти, увімкнути, вимкнути, увійти, вийти
+set: تثبيت, تحديث, السماح, سماح, قبول, موافق, تفعيل, تعطيل, تسجيل الدخول, تسجيل الخروج
+set: इंस्टॉल करें, अपडेट करें, अनुमति दें, स्वीकार करें, चालू करें, बंद करें
+set: instal, perbarui, izinkan, terima, setuju, aktifkan, nonaktifkan, masuk, keluar
+set: cập nhật, cho phép, chấp nhận, đồng ý, bật, tắt, đăng nhập, đăng xuất
+set: インストール, 更新, 許可, 同意, 有効, 無効, ログイン, ログアウト
+set: 설치, 업데이트, 허용, 동의, 사용 설정, 로그인, 로그아웃
+set: 安装, 安裝, 更新, 允许, 允許, 同意, 接受, 启用, 啟用, 停用, 登录, 登入, 登出
+# Says only yes: what for stands beside it.
+yes: ok, okay, yes, confirm, continue, done, apply, save, proceed, next
+yes: sim, confirmar, continuar, concluir, salvar, aplicar
+yes: oui, confirmer, continuer, terminer, enregistrer, valider
+yes: ок, да, подтвердить, продолжить, готово, сохранить, применить
+yes: sí, confirmar, continuar, listo, guardar, aplicar
+yes: ja, bestätigen, weiter, fertig, speichern, übernehmen
+yes: sì, conferma, continua, fatto, salva, applica
+yes: ja, bevestigen, doorgaan, klaar, opslaan, toepassen
+yes: tak, potwierdź, kontynuuj, gotowe, zapisz, zastosuj
+yes: evet, tamam, onayla, devam, kaydet, uygula
+yes: так, гаразд, підтвердити, продовжити, готово, зберегти
+yes: نعم, حسنًا, حسنا, تأكيد, متابعة, تم, حفظ, تطبيق
+yes: हां, ठीक है, पुष्टि करें, जारी रखें, हो गया, सेव करें
+yes: ya, oke, konfirmasi, lanjutkan, selesai, simpan, terapkan
+yes: có, xác nhận, tiếp tục, xong, lưu, áp dụng
+yes: はい, 確認, 続行, 完了, 保存, 適用
+yes: 예, 네, 확인, 계속, 완료, 저장, 적용
+yes: 是, 确定, 確定, 确认, 確認, 继续, 繼續, 完成, 保存, 儲存, 应用, 套用
+# A field whose Enter only looks something up.
+search: search, find, look up, query, url, web address, address bar, filter
+search: pesquisar, buscar, busca, procurar, filtrar
+search: rechercher, recherche, chercher, filtrer
+search: поиск, найти, искать, адрес сайта
+search: buscar, búsqueda, encontrar, filtrar
+search: suchen, suche, finden, webadresse, filtern
+search: cerca, ricerca, trova
+search: zoeken, zoek
+search: szukaj, wyszukaj
+search: ara, arama
+search: пошук, шукати, знайти
+search: بحث, ابحث
+search: खोजें, खोज
+search: cari, telusuri
+search: tìm, tìm kiếm
+search: 検索, 探す
+search: 검색, 찾기
+search: 搜索, 搜尋, 查找, 尋找
+# Apps for money and passwords, by what they are called. Phone control never opens them.
+closed: bank, banking, wallet, pay, paypal, password, passwords, passkey, authenticator, vault, crypto, bitcoin, broker, trading
+closed: banco, carteira, pagamentos, senhas
+closed: banque, portefeuille, paiement, mots de passe
+closed: банк, кошелек, кошелёк, пароли, инвестиции
+closed: banco, cartera, billetera, pagos, contraseñas
+closed: sparkasse, geldbörse, passwörter, bezahlen
+closed: banca, portafoglio, pagamenti
+closed: portemonnee, wachtwoorden
+closed: portfel, hasła, płatności
+closed: banka, bankası, cüzdan, ödeme, şifreler
+closed: гаманець, паролі
+closed: بنك, البنك, مصرف, محفظة, كلمات المرور, الدفع
+closed: बैंक, वॉलेट, पासवर्ड
+closed: dompet, kata sandi
+closed: ngân hàng, ví
+closed: 銀行, ウォレット, パスワード, 証券
+closed: 은행, 뱅크, 지갑, 페이, 증권
+closed: 银行, 銀行, 钱包, 錢包, 支付宝, 密码, 密碼, 证券, 證券

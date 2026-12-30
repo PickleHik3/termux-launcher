@@ -169,7 +169,7 @@ public final class SettingsLayoutUtils {
 
     /** An app in a list of apps: its own icon, or the Linux app glyph when it has none. */
     private static boolean keepsIcon(@NonNull Preference preference) {
-        if (preference instanceof AppIconPreference) return true;
+        if (preference instanceof AppIconPreference || preference instanceof AppSwitchPreference) return true;
         String key = preference.getKey();
         return key != null && key.startsWith(SettingsRowIcons.LINUX_APP_KEY_PREFIX);
     }

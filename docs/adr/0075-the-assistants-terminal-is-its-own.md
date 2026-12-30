@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-27
 amends: 0022 §3 and 0035 (a model may now run commands, asked for one by one)
-amended-by: 0087 (§2: the card says neither the question nor where the output goes; "Allow for this chat" is "Always allow"; §4: the terminal opens in its command's card, in the chat)
+amended-by: 0088 (§2: the card says neither the question nor where the output goes; "Allow for this chat" is "Always allow"; §4: the terminal opens in its command's card, in the chat)
 ---
 
 # An online model works in a terminal of its own, and asks before each command

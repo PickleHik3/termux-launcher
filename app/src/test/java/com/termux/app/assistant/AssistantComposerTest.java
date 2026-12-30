@@ -244,7 +244,7 @@ public class AssistantComposerTest {
 
     private static AssistantAskView.Question question(String command) {
         AssistantJob job = AssistantJob.NONE.with(command, AssistantJob.State.ASKING, null, 0, false);
-        return new AssistantAskView.Question(2, 0, job.steps.get(0));
+        return new AssistantAskView.Question(2, 0, job.steps.get(0), "Gemma");
     }
 
     /** The colour is for the eye, the words for the ear; what only looks has neither. */
@@ -257,7 +257,7 @@ public class AssistantComposerTest {
         for (Risk risk : new Risk[] {Risk.DESTRUCTIVE, Risk.READ}) {
             AssistantJob job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false,
                 AssistantJob.Kind.PROGRAM, risk, -1, false);
-            c.setQuestion(new AssistantAskView.Question(2, n, job.steps.get(0)));
+            c.setQuestion(new AssistantAskView.Question(2, n, job.steps.get(0), "Gemma"));
             layout(c, dp(c, 358));
             boolean loses = risk == Risk.DESTRUCTIVE;
             assertEquals((loses ? hard + ". " : "") + title + " rm -r site", text(c, "rm -r site").getContentDescription());
@@ -269,13 +269,33 @@ public class AssistantComposerTest {
     }
 
     /** The developer: "i absolutely do not like wasted rows". A line stands over the command only to name a place. */
+    /** Whether an app may be used is asked with who gets to see it, and each time: there is no "always". */
+    @Test
+    public void aQuestionAboutAnAppSaysWhoSeesItAndHasTwoAnswers() {
+        AssistantComposer c = composer();
+        AssistantJob asks = AssistantJob.NONE.with("Tap \u201cSend\u201d\nThis may send something in Mail.", AssistantJob.State.ASKING, null, 0, false,
+            AssistantJob.Kind.PHONE, Risk.ALWAYS, -1, false).lastAsks(true);
+        c.setQuestion(new AssistantAskView.Question(2, 1, asks.last(), "Gemma"));
+        layout(c, dp(c, 358));
+        assertNotNull(text(c, "Tap \u201cSend\u201d\nThis may send something in Mail.\n" + c.getContext().getString(R.string.assistant_phone_sent, "Gemma")));
+        assertNotNull(text(c, c.getContext().getString(R.string.assistant_phone_allow)));
+        assertNotNull(text(c, c.getContext().getString(R.string.assistant_phone_refuse)));
+        assertNull(text(c, c.getContext().getString(R.string.assistant_job_allow_chat)));
+        assertTrue("on the ground of what touches something of the user's", c.ask().hasGround());
+        AssistantUi.Palette p = AssistantUi.Palette.read(c);
+        for (Risk risk : new Risk[] {Risk.READ, Risk.ALWAYS}) {
+            AssistantJob.Step step = AssistantJob.NONE.with("Tap", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PHONE, risk, -1, false).last();
+            assertEquals("a tap is no look", R.drawable.ic_ms_touch_app, AssistantStepLook.of(step, p).icon);
+        }
+    }
+
     @Test
     public void aShortQuestionIsItsCommandAndOneRowOfAnswers() {
         AssistantComposer c = composer();
         layout(c, dp(c, 358));
         int line = c.getHeight();
         c.setQuestion(new AssistantAskView.Question(2, 0, AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false,
-            AssistantJob.Kind.PROGRAM, Risk.DESTRUCTIVE, -1, false).steps.get(0)));
+            AssistantJob.Kind.PROGRAM, Risk.DESTRUCTIVE, -1, false).steps.get(0), "Gemma"));
         layout(c, dp(c, 358));
         assertTrue("it takes " + (c.getHeight() - line), c.getHeight() - line <= dp(c, 104));
         int top = -1;

@@ -75,6 +75,11 @@ public interface AgentTool {
         return false;
     }
 
+    /** False while the user has it switched off: the model is not told of it, and cannot call it. */
+    default boolean switchedOn() {
+        return true;
+    }
+
     /** More words {@code tool_search} finds a deferred tool by. */
     @NonNull default String keywords() {
         return "";

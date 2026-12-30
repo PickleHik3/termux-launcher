@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › AI › Experimental, and Phone control: what the Assistant does in other apps. -->
+<resources>
+    <string name="assistant_experimental_title">Experimental</string>
+    <string name="assistant_experimental_note">These are new and may not work well yet.</string>
+    <string name="assistant_phone_title">Phone control</string>
+    <string name="assistant_phone_line">The Assistant can see the screen, tap and type in your apps. Needs Shizuku or root.</string>
+    <string name="assistant_phone_lane">Shizuku and root</string>
+    <string name="assistant_phone_lane_line">Not ready. Phone control needs one of them.</string>
+    <string name="assistant_phone_overlay">Display over other apps</string>
+    <string name="assistant_phone_overlay_line">Not allowed yet. The Stop button needs it.</string>
+    <string name="assistant_phone_closed">Apps it may not use</string>
+    <string name="assistant_phone_closed_none">None added</string>
+    <string name="assistant_phone_never">Never opened</string>
+    <string name="assistant_phone_closed_note">It never opens apps for money or passwords, also when they are not in this list.</string>
+    <string name="assistant_phone_ask">Let the Assistant do this?</string>
+    <string name="assistant_phone_allow">Allow</string>
+    <string name="assistant_phone_refuse">Don’t allow</string>
+    <string name="assistant_phone_sent">What the app shows is sent to %1$s.</string>
+    <string name="assistant_inbox_phone">Asks: %1$s</string>
+    <string name="assistant_phone_look">Look at the screen</string>
+    <string name="assistant_phone_picture">Take a picture of %1$s</string>
+    <string name="assistant_phone_open">Open %1$s</string>
+    <string name="assistant_phone_opened">In this chat it can then see, tap and type there without asking again.</string>
+    <string name="assistant_phone_tap">Tap “%1$s”</string>
+    <string name="assistant_phone_hold">Hold “%1$s”</string>
+    <string name="assistant_phone_type">Type “%1$s”</string>
+    <string name="assistant_phone_enter">Press Enter</string>
+    <string name="assistant_phone_scroll">Scroll</string>
+    <string name="assistant_phone_back">Go back</string>
+    <string name="assistant_phone_wait">Wait a moment</string>
+    <string name="assistant_phone_sends">This may send something in %1$s.</string>
+    <string name="assistant_phone_calls">This may start a call in %1$s.</string>
+    <string name="assistant_phone_buys">This may cost money in %1$s.</string>
+    <string name="assistant_phone_deletes">This may delete something in %1$s.</string>
+    <string name="assistant_phone_sets">This may change a setting in %1$s.</string>
+    <string name="assistant_phone_go_on">Continue</string>
+    <string name="assistant_phone_open_chat">Open chat</string>
+</resources>

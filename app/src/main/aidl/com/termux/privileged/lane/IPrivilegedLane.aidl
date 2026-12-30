@@ -35,4 +35,8 @@ interface IPrivilegedLane {
     // drives the system shade with these (ShadePullInjector). The input system gives injected
     // events a virtual device of their own, so they never join the launcher's own touch stream.
     boolean injectMotion(in MotionEvent event, int displayId) = 6;
+
+    // Reads the screen of the app in front, or acts on it (ScreenDriver.ask): the Assistant's phone
+    // control. The answer is read from the descriptor to its end: a line of JSON, then a picture's bytes.
+    ParcelFileDescriptor phone(String request) = 7;
 }

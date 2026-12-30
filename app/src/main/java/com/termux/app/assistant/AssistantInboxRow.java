@@ -257,6 +257,8 @@ final class AssistantInboxRow extends LinearLayout {
     @NonNull
     static CharSequence asks(@NonNull Context c, @NonNull AssistantJob.Step what) {
         if (what.builds()) return c.getString(R.string.assistant_inbox_builds, what.workspace);
+        // Its own words say what it does.
+        if (what.kind == AssistantJob.Kind.PHONE) return c.getString(R.string.assistant_inbox_phone, what.command.trim().split("\n", 2)[0].trim());
         boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING;
         String line = what.command.trim(), first = line.split("\n", 2)[0].trim();
         if (first.length() < line.length()) first += " …";

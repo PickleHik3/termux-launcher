@@ -35,11 +35,14 @@ final class AssistantAskView extends LinearLayout {
         final long messageId;
         final int step;
         @NonNull final AssistantJob.Step what;
+        /** The model that gets to see what an app shows. */
+        @NonNull final String model;
 
-        Question(long messageId, int step, @NonNull AssistantJob.Step what) {
+        Question(long messageId, int step, @NonNull AssistantJob.Step what, @NonNull String model) {
             this.messageId = messageId;
             this.step = step;
             this.what = what;
+            this.model = model;
         }
 
         boolean same(@Nullable Question o) {
@@ -49,6 +52,8 @@ final class AssistantAskView extends LinearLayout {
 
     /** Its ground stands in the field's, with the same round corner. */
     private static final int GROUND_INSET_DP = 5, GROUND_RADIUS_DP = 20;
+    /** How far in from its sides the buttons stand, dp. */
+    static final int SIDE_DP = GROUND_INSET_DP + 10;
     private static final int MARK_DP = 20;
     private static final float ANSWER_SP = 14f;
     /** The next question comes in the last one's place: taps meant for that one do nothing yet. */
@@ -61,6 +66,8 @@ final class AssistantAskView extends LinearLayout {
     private final Command block;
     private final AssistantAnswerRow answers;
     private final MaterialButton refuse, run, allow;
+    /** It stands in a window of its own, which is never as wide as a screen on its side. */
+    private boolean narrow;
     @Nullable private Question question;
     private long since;
     private AssistantUi.Palette palette;
@@ -115,6 +122,10 @@ final class AssistantAskView extends LinearLayout {
         listener.answer(asked.messageId, asked.step, answer);
     }
 
+    void setNarrow() {
+        narrow = true;
+    }
+
     /** Whether that changed what is asked. */
     boolean ask(@Nullable Question next) {
         if (next == null ? question == null : next.same(question)) return false;
@@ -140,15 +151,16 @@ final class AssistantAskView extends LinearLayout {
     private void fill(@NonNull Question q) {
         Context c = getContext();
         AssistantJob.Step what = q.what;
-        boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING;
+        boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING, phone = what.kind == AssistantJob.Kind.PHONE;
         AssistantUi.setVisible(place, !changes && what.kind != AssistantJob.Kind.PROGRAM && what.workspace != null);
         place.setText(asks(what));
         // A setting is named as Settings names it, not as something typed.
-        command.setTypeface(what.kind == AssistantJob.Kind.SETTING ? Typeface.DEFAULT : Typeface.MONOSPACE);
+        command.setTypeface(what.kind == AssistantJob.Kind.SETTING || phone ? Typeface.DEFAULT : Typeface.MONOSPACE);
         words(what, command);
         if (what.kind == AssistantJob.Kind.FILE && palette != null) command.setText(changed(command.getText()));
-        run.setText(changes ? R.string.assistant_job_change : R.string.assistant_job_run);
-        refuse.setText(changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
+        if (phone) command.setText(android.text.TextUtils.concat(command.getText(), quiet("\n" + c.getString(R.string.assistant_phone_sent, q.model))));
+        run.setText(phone ? R.string.assistant_phone_allow : changes ? R.string.assistant_job_change : R.string.assistant_job_run);
+        refuse.setText(phone ? R.string.assistant_phone_refuse : changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
         AssistantUi.setVisible(allow, !what.once);
         dress(what);
         // After the ground, which sets a padding of its own.
@@ -159,7 +171,8 @@ final class AssistantAskView extends LinearLayout {
     @NonNull
     private String asks(@NonNull AssistantJob.Step what) {
         Context c = getContext();
-        return what.kind == AssistantJob.Kind.SETTING ? c.getString(R.string.assistant_job_ask_setting)
+        return what.kind == AssistantJob.Kind.PHONE ? c.getString(R.string.assistant_phone_ask)
+            : what.kind == AssistantJob.Kind.SETTING ? c.getString(R.string.assistant_job_ask_setting)
             : what.kind == AssistantJob.Kind.FILE ? c.getString(R.string.assistant_job_ask_file)
             : what.kind == AssistantJob.Kind.PROGRAM ? c.getString(R.string.assistant_job_ask_command)
             : what.workspace == null ? c.getString(R.string.assistant_job_ask)
@@ -185,6 +198,15 @@ final class AssistantAskView extends LinearLayout {
         run.setTextSize(ANSWER_SP);
     }
 
+    /** Who gets to see an app's screen: said with the question whether they may. */
+    @NonNull
+    private CharSequence quiet(@NonNull String said) {
+        android.text.SpannableString out = new android.text.SpannableString(said);
+        if (palette != null) out.setSpan(new android.text.style.ForegroundColorSpan(palette.onSurfaceVariant), 0, said.length(),
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return out;
+    }
+
     /** What a file loses and gets, in the two colours a terminal gives a change. */
     @NonNull
     private CharSequence changed(@NonNull CharSequence said) {
@@ -206,7 +228,7 @@ final class AssistantAskView extends LinearLayout {
     /** The least room round it that the ground and the buttons' reach leave; less yet on a low screen. */
     private void fitScreen() {
         boolean low = isLow();
-        int side = AssistantUi.dp(this, GROUND_INSET_DP + 10);
+        int side = AssistantUi.dp(this, SIDE_DP);
         setPadding(side, AssistantUi.dp(this, GROUND_INSET_DP + (low ? 6 : 10)), side, AssistantUi.dp(this, GROUND_INSET_DP + (low ? 2 : 5)));
         ((LayoutParams) answers.getLayoutParams()).topMargin = AssistantUi.dp(this, low ? 2 : 6);
         block.leastPx = AssistantUi.dp(this, low ? LEAST_LOW_DP : LEAST_DP);
@@ -216,7 +238,7 @@ final class AssistantAskView extends LinearLayout {
     /** Turned on its side: no line to spare. */
     private boolean isLow() {
         Configuration screen = getResources().getConfiguration();
-        return screen.screenHeightDp < 480 && screen.screenWidthDp >= 600;
+        return !narrow && screen.screenHeightDp < 480 && screen.screenWidthDp >= 600;
     }
 
     @Override

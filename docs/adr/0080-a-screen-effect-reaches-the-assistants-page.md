@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-29
 amends: 0074 §3 (the case also comes with the Assistant's page), 0077 §3 (a screen that is no pane)
-amended-by: 0087 (§5: the terminal stands in the chat, over the dots)
+amended-by: 0088 (§5: the terminal stands in the chat, over the dots)
 ---
 
 # A screen effect reaches the Assistant's page

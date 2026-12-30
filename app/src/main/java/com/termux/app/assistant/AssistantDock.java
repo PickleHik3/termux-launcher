@@ -9,6 +9,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.ai.TaiFeaturePlans;
+import com.termux.ai.TaiFunction;
 import com.termux.app.assistant.face.DockFace;
 import com.termux.app.controlbar.ControlBar;
 import com.termux.app.controlbar.DockAssistant;
@@ -99,7 +101,8 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         });
         AssistantUi.Palette palette = AssistantUi.Palette.read(view);
         view.setPalette(palette);
-        view.ask(new AssistantAskView.Question(asks.messageId, asks.step, asks.what));
+        view.ask(new AssistantAskView.Question(asks.messageId, asks.step, asks.what,
+            AssistantModelPresenter.nameOf(context, TaiFeaturePlans.modelOf(context, TaiFunction.ASSISTANT), false)));
         view.setVisibility(View.VISIBLE);
         card.dismiss();
         open = asks;

@@ -14,6 +14,7 @@ import android.view.MotionEvent;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 
+import com.termux.privileged.phone.ScreenDriver;
 import com.termux.terminal.TerminalPty;
 
 import java.io.File;
@@ -53,7 +54,7 @@ public final class PrivilegedLaneService extends IPrivilegedLane.Stub {
     private static final String TAG = "PrivilegedLaneService";
 
     /** Bump when the service's behaviour changes: Shizuku restarts a bound service whose version differs. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     static final String ROOT_DIR = "/data/local/tmp/tl";
     static final String BIN_DIR = ROOT_DIR + "/bin";
@@ -140,6 +141,18 @@ public final class PrivilegedLaneService extends IPrivilegedLane.Stub {
         } finally {
             event.recycle();
         }
+    }
+
+    private ScreenDriver screen;
+
+    @Override
+    public ParcelFileDescriptor phone(String request) {
+        ScreenDriver driver;
+        synchronized (this) {
+            if (screen == null) screen = new ScreenDriver();
+            driver = screen;
+        }
+        return ScreenDriver.piped(driver.ask(request));
     }
 
     @Override

@@ -34,6 +34,8 @@ public final class AssistantJob {
         FILE,
         /** A change to a launcher setting. */
         SETTING,
+        /** Something done in another app of the phone's: a line on what, and under it what the user is asked with. */
+        PHONE,
         /** Something read or searched: it changes nothing and shows no output. */
         LOOK,
         /** The checklist of the work, as it stood then: a line on where it is, and one for each step. */

@@ -28,15 +28,16 @@ final class AssistantStepLook {
     @NonNull
     static AssistantStepLook of(@NonNull AssistantJob.Step step, @NonNull AssistantUi.Palette p) {
         Risk risk = step.risk != null ? step.risk : step.kind == AssistantJob.Kind.LOOK ? Risk.READ : null;
-        boolean setting = step.kind == AssistantJob.Kind.SETTING;
+        // These say by their own icon what kind of thing was touched.
+        boolean own = step.kind == AssistantJob.Kind.SETTING || step.kind == AssistantJob.Kind.PHONE;
         if (risk == null) return new AssistantStepLook(p.stepLook, p.onSurfaceVariant, icon(step.kind), 0);
         switch (risk) {
             case READ:
-                return new AssistantStepLook(p.stepLook, p.onSurfaceVariant, R.drawable.ic_ms_visibility, 0);
+                return new AssistantStepLook(p.stepLook, p.onSurfaceVariant, own ? icon(step.kind) : R.drawable.ic_ms_visibility, 0);
             case CHANGE:
-                return new AssistantStepLook(p.stepMake, p.primary, setting ? icon(step.kind) : R.drawable.ic_assistant_add, 0);
+                return new AssistantStepLook(p.stepMake, p.primary, own ? icon(step.kind) : R.drawable.ic_assistant_add, 0);
             case OVERWRITE:
-                return new AssistantStepLook(p.stepOwn, p.stepOwnInk, setting ? icon(step.kind) : R.drawable.ic_ms_edit, R.string.assistant_step_own);
+                return new AssistantStepLook(p.stepOwn, p.stepOwnInk, own ? icon(step.kind) : R.drawable.ic_ms_edit, R.string.assistant_step_own);
             case ALWAYS:
                 return new AssistantStepLook(p.stepOwn, p.stepOwnInk, icon(step.kind), R.string.assistant_step_own);
             default:
@@ -52,6 +53,7 @@ final class AssistantStepLook {
             case FILE: return R.drawable.ic_ms_description;
             case SETTING: return R.drawable.ic_ms_tune;
             case LOOK: return R.drawable.ic_ms_search;
+            case PHONE: return R.drawable.ic_ms_touch_app;
             default: return R.drawable.ic_ms_terminal;
         }
     }

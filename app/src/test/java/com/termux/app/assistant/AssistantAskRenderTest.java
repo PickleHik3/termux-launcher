@@ -97,7 +97,7 @@ public class AssistantAskRenderTest {
         // As the page does: the field asks about the step, the thread does not.
         chat.composer().setGenerating(running);
         chat.composer().setQuestion(running && job.asks()
-            ? new AssistantAskView.Question(2, job.steps.size(), job.last()) : null);
+            ? new AssistantAskView.Question(2, job.steps.size(), job.last(), "Gemma") : null);
         settle();
     }
 
@@ -158,6 +158,33 @@ public class AssistantAskRenderTest {
         capture("short-red-font150");
         show(String.format(LANDSCAPE, "night"), 1f, amber, true);
         capture("short-amber-landscape");
+    }
+
+    /** What is asked about another app, over that app: the first time, and for what sends something. */
+    @Test public void overAnotherApp() {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        String[] asked = {"Open Mail\nIn this chat it can then see, tap and type there without asking again.",
+            "Tap \u201cSend\u201d\nThis may send something in Mail."};
+        for (String theme : new String[] {"night", "notnight"}) {
+            for (int i = 0; i < asked.length; i++) {
+                RuntimeEnvironment.setQualifiers(String.format(PORTRAIT, theme));
+                org.robolectric.android.controller.ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+                activity = controller.get();
+                activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+                controller.create().start().resume().visible();
+                AssistantPhoneView view = new AssistantPhoneView(activity, new AssistantPhoneViewTest.Quiet());
+                AssistantJob job = asks(asked[i], AssistantJob.Kind.PHONE, com.termux.app.assistant.agent.Risk.ALWAYS).lastAsks(true);
+                view.show(com.termux.app.assistant.phone.PhoneControl.State.WORKS, false, new AssistantAskView.Question(2, 1, job.last(), "Fake Agent"));
+                android.widget.FrameLayout room = new android.widget.FrameLayout(activity);
+                float d = activity.getResources().getDisplayMetrics().density;
+                room.setPadding(Math.round(12 * d), Math.round(40 * d), Math.round(12 * d), 0);
+                room.setBackgroundColor(0xFF5E7A6A);
+                room.addView(view, new android.widget.FrameLayout.LayoutParams(Math.round(360 * d), ViewGroup.LayoutParams.WRAP_CONTENT));
+                activity.setContentView(room);
+                settle();
+                capture("phone-" + i + "-" + theme);
+            }
+        }
     }
 
     /** The same question among the chats, over one that is finished. */

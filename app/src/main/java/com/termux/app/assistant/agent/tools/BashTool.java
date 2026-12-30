@@ -179,6 +179,8 @@ public final class BashTool implements AgentTool {
     /** Why a command that would change what no tool may is not run; null for any other. */
     @Nullable
     public static String sealed(@NonNull String command, boolean inChatFolder, @NonNull ToolContext context) {
+        String screen = ScreenCommands.refusal(command);
+        if (screen != null) return screen;
         return BashRisk.lasting(command, inChatFolder, context).sealed ? "Nothing ran. " + WriteTool.SEALED : null;
     }
 

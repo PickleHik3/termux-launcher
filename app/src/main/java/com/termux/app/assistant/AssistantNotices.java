@@ -35,8 +35,8 @@ final class AssistantNotices implements AssistantInbox.Listener {
 
     /** The notifications themselves. Off the main thread. */
     interface Shade {
-        /** {@code again}: the user was told of it before, and it makes no sound. */
-        void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what, boolean again);
+        /** {@code quiet}: it makes no sound, as the user was told of it before or sees it over the app. */
+        void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what, boolean quiet);
 
         void takeBackAsk(long chatId);
 
@@ -98,8 +98,9 @@ final class AssistantNotices implements AssistantInbox.Listener {
             still.add(row.chatId);
             if (row.what().equals(asked.put(row.chatId, row.what()))) continue;
             AssistantJob.Step what = java.util.Objects.requireNonNull(row.asked).what;
-            boolean again = !alerted.add(row.key() + " " + row.what());
-            titled(row.chatId, title -> shade.ask(row.chatId, title, what, again));
+            // One that stands over the app it is about needs no second alert there; but the user may go where it cannot stand.
+            boolean quiet = !alerted.add(row.key() + " " + row.what()) || AssistantPhone.shows(row.chatId);
+            titled(row.chatId, title -> shade.ask(row.chatId, title, what, quiet));
         }
         for (long chat : new ArrayList<>(asked.keySet())) {
             if (still.contains(chat)) continue;
@@ -175,11 +176,11 @@ final class AssistantNotices implements AssistantInbox.Listener {
         }
 
         @Override
-        public void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what, boolean again) {
+        public void ask(long chatId, @NonNull String title, @NonNull AssistantJob.Step what, boolean quiet) {
             String says = AssistantInboxRow.asks(app, what).toString();
             asks.add(chatId);
             post(TAG_ASK + chatId, builder(CHANNEL_ASKS, chatId, title, says, R.string.assistant_notice_asks)
-                .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_MESSAGE).setSilent(again).build());
+                .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_MESSAGE).setSilent(quiet).build());
         }
 
         @Override
