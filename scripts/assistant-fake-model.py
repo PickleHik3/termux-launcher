@@ -37,6 +37,13 @@ SCRIPTS = {
         call("bash", command="launcherctl apps set; launcherctl pane list"),
         "Two terminals are open.",
     ],
+    # The same from the chat's own terminal, which no pane shows: the chat's Workspace, the user still in the chat.
+    "ownpanes": [
+        call("bash", command="launcherctl window open --print-id --title first"),
+        call("tool_search", query="interactive terminal"),
+        call("terminal_run", command="launcherctl window open --print-id --title second; launcherctl workspace list"),
+        "Both stand in one Workspace.",
+    ],
     "slow": [
         call("bash", command="for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo tick $i; sleep 1; done"),
         "The count finished.",
