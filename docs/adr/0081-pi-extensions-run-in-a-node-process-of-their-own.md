@@ -91,8 +91,8 @@ run none of what exists. The developer wants pi's extensions to run as they are.
   as the model is about to get it, each once; which are still to be shown is kept in the database. A typed `/name` of
   an enabled extension is run and not asked, also steered in (pi refuses it there); the user's template of the name
   comes first, which the diagnostics say. What a command or hook asks meanwhile follows once the chat is free.
-- A summary the user asks for runs `session_before_compact` (reason `manual`, with their words as
-  `customInstructions`) and `session_compact`.
+- A summary runs `session_before_compact` and `session_compact`, always with the reason `threshold`: the user has
+  no way to ask for one (ADR 0082 §4).
 - The first picture a tool returns reaches a model that takes images, copied and bounded as `read`'s are; it crosses
   the pipe with its bytes only while the line stays under 7 MB. Other pictures are named.
 - Partly: `sendMessage` while nothing runs and with `triggerTurn` asks its words as a question;

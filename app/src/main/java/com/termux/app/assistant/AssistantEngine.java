@@ -92,10 +92,6 @@ public final class AssistantEngine implements Conversation.Runner {
         default void onSteered(long chatId, long messageId, @NonNull String text) {
         }
 
-        /** A {@link AssistantEngine#compact} ended, as {@code how} says. */
-        default void onCompacted(long chatId, @NonNull Compacted how) {
-        }
-
         /** What waits to be steered into the chat's answer changed. */
         default void onQueueChanged(long chatId) {
         }
@@ -279,16 +275,10 @@ public final class AssistantEngine implements Conversation.Runner {
         final java.util.List<Waiting> queued = new java.util.ArrayList<>();
         /** Those the loop has taken and not yet kept, in order; guarded by {@link #disk}. */
         final java.util.ArrayDeque<Waiting> delivering = new java.util.ArrayDeque<>();
-        /** Set for one that answers nothing and sums the chat up: what the summary is to mind, or empty. */
-        @Nullable String compaction;
-        /** The model was asked for a summary. */
-        volatile boolean summaryAsked;
         /** The picture files a question is sent with. */
         @NonNull java.util.List<File> files = java.util.Collections.emptyList();
         /** The extensions were hashed and loaded for its question: the answer does not do it again. */
         boolean extensionsLoaded;
-        /** The extension hooks of a summary the user asked for, to end once the chat is free. */
-        @Nullable ExtensionAnswer summing;
         /** Held while the store's copy of the queue changes, so none is written after it has left. */
         final Object disk = new Object();
 
@@ -410,25 +400,27 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /**
-     * How much of its model's window the chat takes now; null for a chat that is not an agent's, whose
-     * model gets only what fits. Off the main thread.
+     * How much of its model's window the chat takes now; of one not begun yet (no id), what goes with its first
+     * question. Null without a model. Off the main thread.
      */
     @Nullable
     public ContextUsage contextUsage(long chatId) {
         AssistantAgent agent = this.agent;
         String modelId = modelId();
-        if (agent == null || !TaiCallerRequests.isRemoteModel(modelId) || toolless(modelId)) return null;
+        if (modelId == null) return null;
+        boolean remote = TaiCallerRequests.isRemoteModel(modelId);
+        if (agent == null || !remote || toolless(modelId)) {
+            // No agent's: the model gets what of the chat fits.
+            int window = windowSource.servingWindowTokens(), used = 0;
+            if (window <= 0) window = FALLBACK_WINDOW_TOKENS;
+            for (AssistantMessage m : withoutCards(store.messages(chatId), tells(remote))) {
+                if (ContextFitter.isSendable(m)) used += ContextFitter.estimateTokens(ContextFitter.sentText(m));
+            }
+            return ContextUsage.ofWhatFits(used, window);
+        }
         String name = nameOf(modelId);
         return AgentLoop.contextOf(transcript(chatId, store.messages(chatId), tells(true)), agent.system(chatId, name, moodLine(modelId), store.folder(chatId)),
             agent.tools, agent.activated(chatId), agent.window(name), agent.compaction());
-    }
-
-    @Override
-    public boolean isSummingUp(long chatId) {
-        synchronized (lock) {
-            Generation g = runningIn(chatId);
-            return g != null && g.compaction != null;
-        }
     }
 
     /** Whether a summary of the notifications in the chat may be sent on. */
@@ -1373,10 +1365,6 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     private void run(Generation g) {
-        if (g.compaction != null) {
-            compact(g);
-            return;
-        }
         long now = clock.getAsLong();
         String modelId = g.placed ? null : modelId();
         boolean placed;
@@ -1498,98 +1486,6 @@ public final class AssistantEngine implements Conversation.Runner {
         return true;
     }
 
-    /** How a {@link #compact} ended. */
-    public enum Compacted {
-        /** The chat's older part is a summary now. */
-        DONE,
-        /** All of the chat is so new that it stays word for word. */
-        NOTHING,
-        /** The model was asked and gave no summary, or it was stopped: the chat is as it was. */
-        FAILED
-    }
-
-    /**
-     * Sums up the older part of an idle chat now, as the user asked; {@code instructions}: what the summary
-     * is to mind, or null. It holds the chat as an answer does, and {@link #stop} ends it. False when the chat
-     * has an answer or no agent; otherwise {@link Listener#onCompacted} tells how it went.
-     */
-    public boolean compact(long chatId, @Nullable String instructions) {
-        if (agent == null) return false;
-        Generation g = new Generation(chatId, null, 0L);
-        g.compaction = instructions == null ? "" : instructions;
-        synchronized (lock) {
-            if (runningIn(chatId) != null) return false;
-            put(g);
-            g.takesSteer = false;
-        }
-        notifyChats();
-        start(g);
-        return true;
-    }
-
-    private void compact(Generation g) {
-        Compacted[] how = {Compacted.FAILED};
-        try {
-            how[0] = summedUp(g);
-        } catch (RuntimeException e) {
-            Log.w(LOG_TAG, "Not summed up: " + e);
-        } finally {
-            clear(g);
-            // After the chat is free: what an extension asks next is taken.
-            if (g.summing != null) g.summing.end(false);
-            notifier.execute(() -> {
-                for (Listener l : listeners) l.onCompacted(g.chatId, how[0]);
-            });
-            notifyChats();
-            drainWaiting();
-        }
-    }
-
-    @NonNull
-    private Compacted summedUp(Generation g) {
-        AssistantAgent agent = this.agent;
-        String modelId = modelId();
-        if (agent == null || modelId == null || !TaiCallerRequests.isRemoteModel(modelId) || toolless(modelId)) return Compacted.NOTHING;
-        synchronized (lock) {
-            if (g.stopped || !place(g, modelId)) return Compacted.FAILED;
-        }
-        List<AssistantMessage> stored = store.messages(g.chatId);
-        int end = stored.size();
-        // Questions still waiting come after whatever is summed up now.
-        while (end > 0 && (stored.get(end - 1).isUser() || AssistantMessage.STATE_WAITING.equals(stored.get(end - 1).state))) end--;
-        boolean tells = tells(true);
-        java.util.Map<Long, List<String>> steps = sendable(stored, store.agentSteps(g.chatId), tells);
-        List<AssistantMessage> history = history(stored.subList(0, end), steps, tells);
-        AssistantMessage last = null;
-        for (AssistantMessage m : history) if (!m.isUser()) last = m;
-        if (last == null) return Compacted.NOTHING;
-        if (tells) for (AssistantMessage m : stored) g.tellsNotifications |= AssistantMissed.isCard(m.card);
-        AgentTranscript transcript = AssistantAgentTurn.transcript(history, steps);
-        List<String> marks = new java.util.ArrayList<>();
-        transcript.keepWith(message -> {
-            if (!tells) markUntold(message);
-            marks.add(message.toString());
-        });
-        String name = nameOf(modelId);
-        ToolContext context = new ToolContext(g.chatId, 0L, agent.folder(g.chatId), agent.home, () -> g.stopped, piece -> { },
-            agent.activated(g.chatId));
-        ChatTransport aside = aside(g);
-        int window = agent.window(name);
-        AssistantExtensions extensions = this.extensions;
-        if (extensions != null) {
-            g.summing = extensions.answer(g.chatId, last.id, new ExtensionAnswer.About(agent.tools, context.activated, () -> name,
-                window, () -> AgentLoop.contextOf(transcript, "", agent.tools, context.activated, window, agent.compaction()),
-                agent::takesImages), false, () -> g.stopped);
-        }
-        boolean done = new AgentLoop(aside, aside, agent.tools).compact(new AgentLoop.Request(() -> modelId, "", window,
-            AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(), agent.options()), transcript, context, g.compaction,
-            g.summing != null ? g.summing.byUser(g.compaction) : AgentHooks.NONE);
-        if (g.stopped || !done && g.summaryAsked) return Compacted.FAILED;
-        if (!done) return Compacted.NOTHING;
-        for (String mark : marks) store.appendAgentStep(g.chatId, last.id, mark);
-        return Compacted.DONE;
-    }
-
     /** The transport of a summary: its words are none of an answer's, and only Stop reaches the request. */
     @NonNull
     private ChatTransport aside(Generation g) {
@@ -1597,7 +1493,6 @@ public final class AssistantEngine implements Conversation.Runner {
             g.call = null;
             g.cancelSent.set(false);
             stopIfUnfit(g);
-            g.summaryAsked = true;
             ChatTransport.Call call = start(g, body, sink, UsageLedger.Purpose.SUMMARY);
             g.call = call;
             if (g.stopped) cancelCall(g);

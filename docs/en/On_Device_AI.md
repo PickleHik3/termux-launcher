@@ -66,8 +66,8 @@ where a tick marks the service in use. Looking at another service changes nothin
 (or Custom's address) for it.
 
 - **Model** changes the model: it is picked from the service's list, or typed when there is none. The
-  model's name in the [Assistant's Dock](#the-assistants-dock) changes it too: it lists the online models you used last and the
-  local ones.
+  model's name in the [Assistant's Dock](#the-assistants-dock) changes it too: it lists all the models your service has
+  and the local ones.
 - **Custom** takes the address of a service or of a server on your network, such as Ollama. Plain
   `http://` is allowed only for this phone and your own network, and a server there usually needs no key.
 - **Format** is there for a **Custom** address. The launcher works with servers that are OpenAI compatible
@@ -430,11 +430,12 @@ and **×** puts it back into the text field.
 **Stop** is on the same button while the text field is empty. What had not gone in comes back into the field.
 
 ## See how full a chat is
-<!-- asked: how many tokens has this chat used | what does a chat cost | what is the ring next to the model's name | make a long chat shorter -->
+<!-- asked: how many tokens has this chat used | what does a chat cost | what is the ring next to the model's name -->
 
 With an online model the ring beside the model's name fills as the chat takes up what the model can read at
-once. Tap the name: **This chat** shows how many tokens that is and, where the price is known, what the chat has cost.
-**Sum up now** replaces what the model gets of the chat so far with a summary. You still see every message.
+once. Tap the name: **Context** shows how many tokens that is and, where the price is known, what the chat has cost.
+The gear beside it opens **Settings › AI**. The older part of a long chat is summed up for the model by itself, as
+**Summarise long chats** in the Assistant's settings says. You still see every message.
 
 ## Go back, branch off or export a chat
 <!-- asked: edit a message i sent to the assistant | undo my last question | try another answer without losing the chat | copy a chat to another | save a chat as a file -->

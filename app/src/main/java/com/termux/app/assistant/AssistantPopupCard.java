@@ -52,6 +52,8 @@ public final class AssistantPopupCard {
     /** The owner is the Dock, not the page; and it stands down the screen's side, the card beside it. */
     private final boolean onDock;
     private boolean beside;
+    /** What is shown scrolls by itself. */
+    private boolean scrolls;
 
     /** {@code owner}: a view of the page. */
     AssistantPopupCard(@NonNull View owner) {
@@ -77,8 +79,20 @@ public final class AssistantPopupCard {
 
     void show(@NonNull View content, @NonNull Anchor at, boolean beside, float widthDp, @NonNull String title,
               @NonNull AssistantUi.Palette p, @Nullable Runnable gone) {
+        show(content, at, beside, false, widthDp, title, p, gone);
+    }
+
+    /** {@code content} has a list of its own that scrolls in the room it gets. */
+    void showScrolling(@NonNull View content, @NonNull Anchor at, float widthDp, @NonNull String title, @NonNull AssistantUi.Palette p,
+                       @Nullable Runnable gone) {
+        show(content, at, false, true, widthDp, title, p, gone);
+    }
+
+    private void show(@NonNull View content, @NonNull Anchor at, boolean beside, boolean scrolls, float widthDp, @NonNull String title,
+                      @NonNull AssistantUi.Palette p, @Nullable Runnable gone) {
         dismiss();
         this.beside = beside;
+        this.scrolls = scrolls;
         this.content = content;
         this.at = at;
         this.widthDp = widthDp;
@@ -89,7 +103,7 @@ public final class AssistantPopupCard {
             : new PopupGlass.Look(100, 0, 0, AssistantUi.dp(context, CORNER_DP), p.surfaceHigh);
         FrameLayout slab = new PopupGlass(context, owner, look, PopupGlassPolicy.kind(layered, look.blurDp)).root();
         View inside = content;
-        if (!onDock) {
+        if (!onDock && !scrolls) {
             ScrollView scroll = new ScrollView(context);
             scroll.addView(content);
             inside = scroll;
@@ -139,7 +153,9 @@ public final class AssistantPopupCard {
         }
         int width = Math.min(AssistantUi.dp(context, widthDp), room.width() - 2 * edge);
         content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            // A list asked without a limit makes every row it has.
+            scrolls ? View.MeasureSpec.makeMeasureSpec(AssistantUi.dp(context, MOST_DP), View.MeasureSpec.AT_MOST)
+                : View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int wanted = Math.min(content.getMeasuredHeight(), AssistantUi.dp(context, MOST_DP)), top, bottom;
         // Opened from a Dock at the page's side it stands beside the Dock, over the page.
         int[] corner = new int[2];

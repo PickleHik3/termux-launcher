@@ -7,15 +7,11 @@
     <string name="assistant_title">Assistant</string>
     <string name="assistant_chip_ready">Modèle de chat : %1$s, prêt</string>
     <string name="assistant_chip_full">Modèle de chat : %1$s, prêt. Contexte utilisé : %2$d %%</string>
-    <string name="assistant_this_chat">Ce chat</string>
+    <string name="assistant_context">Contexte</string>
+    <string name="assistant_ai_settings">Paramètres d’IA</string>
     <string name="assistant_context_of">%1$s sur %2$s tokens</string>
-    <string name="assistant_sum_up_now">Résumer maintenant</string>
     <string name="assistant_cost_about">Environ %1$s</string>
     <string name="assistant_cost_least">Au moins %1$s</string>
-    <string name="assistant_chat_summed_up">Partie ancienne résumée</string>
-    <string name="assistant_chat_not_summed_up">Rien à résumer pour l’instant</string>
-    <string name="assistant_chat_sum_failed">Le chat n’a pas pu être résumé</string>
-    <string name="assistant_status_summing">Résumé en cours</string>
     <string name="assistant_chip_loading">Modèle de chat : %1$s, chargement</string>
     <string name="assistant_chip_not_loaded">Modèle de chat : %1$s, non chargé</string>
     <string name="assistant_chip_none">Modèle de chat : aucun</string>
@@ -210,7 +206,6 @@
     <string name="assistant_model_e4b_short">E4B</string>
     <string name="assistant_model_sheet_title">Modèle de chat</string>
     <string name="assistant_model_all">Tous les modèles</string>
-    <string name="assistant_model_all_count">Les %1$d modèles</string>
     <string name="assistant_model_set_up_online">Configurer un modèle en ligne</string>
     <string name="assistant_model_e2b_desc">Réponses rapides, moins de batterie</string>
     <string name="assistant_model_e4b_desc">Meilleur avec les longs fichiers et le code</string>
