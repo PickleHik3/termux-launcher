@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-29
 amends: 0074 §3 (the case also comes with the Assistant's page), 0077 §3 (a screen that is no pane)
+amended-by: 0083 (§5: the terminal stands in the chat, over the dots)
 ---
 
 # A screen effect reaches the Assistant's page
@@ -27,8 +28,8 @@ in an effect it stayed glass, with its Dock in glass, so one swipe led from one 
    Assistant's page's while the switch is on, whichever is more. Home stays glass between them.
 4. **An effect's page is dark in a light theme too**, as its case is. Over light glass it takes a veil deep enough
    to look switched on.
-5. **The terminal in the page keeps the lines of its own**, as each pane does; the sheet leaves the window out as
-   far as it has opened. With the switch off that terminal still wears the effect: it is a terminal.
+5. **The terminal in the page keeps the lines of its own**, as each pane does; it stands in the chat, over the dots
+   and their lines. With the switch off that terminal still wears the effect: it is a terminal.
 6. **At rest it asks for no frame.** The stars are points worked out once for the page's size, not the panes'
    program run for every pixel, and the lines are a still picture. Nothing twinkles.
 

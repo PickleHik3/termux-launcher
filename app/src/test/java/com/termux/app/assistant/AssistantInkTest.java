@@ -71,6 +71,25 @@ public class AssistantInkTest {
         assertSame(night, AssistantInk.onSide(night, true));
     }
 
+    /** Seen on an emulator: the red question was clear glass with a clear button, in the ink of a page that made its own. */
+    @Test
+    public void whatAStepDoesHasItsColourInEveryInkOfThePage() {
+        AssistantUi.Palette light = light();
+        light.grounds(false);
+        AssistantUi.Palette dark = AssistantInk.onSide(light, true);
+        AssistantUi.Palette[] all = {light, dark, AssistantInk.onBar(light, 0xFF1B1B1F, 0xFF3E5F90), AssistantInk.onBar(dark, 0xFFFFFFFF, 0xFFA8C8FF)};
+        for (int n = 0; n < all.length; n++) {
+            AssistantUi.Palette p = all[n];
+            for (int fill : new int[] {p.stepOwn, p.stepLose}) {
+                assertTrue(n + " is solid", android.graphics.Color.alpha(fill) == 255);
+                assertTrue(n + " is read", ColorUtils.calculateContrast(OnGlass.opaque(p.onSurface), fill) >= 4.5);
+            }
+            assertTrue(n + " own", ColorUtils.calculateContrast(p.stepOwnInk, p.stepOwn) >= 3);
+            assertTrue(n + " lose", ColorUtils.calculateContrast(p.stepLoseInk, p.stepLose) >= 3);
+            assertTrue(n + " button", ColorUtils.calculateContrast(p.onStepLose, p.stepLoseInk) >= 4.5);
+        }
+    }
+
     @Test
     public void aBubbleRoleEqualToTheSolidCardStepsApartFromIt() {
         AssistantUi.Palette p = light();

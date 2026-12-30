@@ -18,6 +18,7 @@ import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.R;
+import com.termux.app.assistant.agent.Risk;
 import com.termux.app.page.PageDock;
 
 import org.junit.Test;
@@ -244,6 +245,29 @@ public class AssistantComposerTest {
     private static AssistantAskView.Question question(String command) {
         AssistantJob job = AssistantJob.NONE.with(command, AssistantJob.State.ASKING, null, 0, false);
         return new AssistantAskView.Question(2, 0, job.steps.get(0), "Fable 5.2");
+    }
+
+    /** The colour is for the eye, the words for the ear; what only looks has neither. */
+    @Test
+    public void aQuestionWearsWhatItsStepWouldDo() {
+        AssistantComposer c = composer();
+        String title = c.getContext().getString(R.string.assistant_job_ask_command), hard = c.getContext().getString(R.string.assistant_step_lose);
+        int[] fills = new int[2];
+        int n = 0;
+        for (Risk risk : new Risk[] {Risk.DESTRUCTIVE, Risk.READ}) {
+            AssistantJob job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false,
+                AssistantJob.Kind.PROGRAM, risk, -1, false);
+            c.setQuestion(new AssistantAskView.Question(2, n, job.steps.get(0), "Fable 5.2"));
+            layout(c, dp(c, 358));
+            TextView heading = (TextView) text(c, title);
+            boolean loses = risk == Risk.DESTRUCTIVE;
+            assertEquals(loses ? hard + ". " + title : null, heading.getContentDescription());
+            assertEquals(title, heading.getText().toString());
+            assertEquals(loses, heading.getCompoundDrawablesRelative()[0] != null);
+            fills[n++] = ((com.google.android.material.button.MaterialButton) text(c, c.getContext().getString(R.string.assistant_job_run)))
+                .getBackgroundTintList().getDefaultColor();
+        }
+        assertTrue("Run is not the button it always is", fills[0] != fills[1]);
     }
 
     /** Seen on a phone: a script's lines filled the page, and "Run" was somewhere below with nothing to say so. */

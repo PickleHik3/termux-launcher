@@ -412,8 +412,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         float end = AssistantUi.dp(context, endDp), top = AssistantUi.dp(context, starts ? BUBBLE_DP : CLOSE_DP),
             bottom = AssistantUi.dp(context, ends ? BUBBLE_DP : CLOSE_DP);
         float[] radii = new float[8];
-        if (context.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) setRadii(radii, end, top, bottom, end);
-        else setRadii(radii, top, end, end, bottom);
+        // The launcher's pages run left to right in every language.
+        setRadii(radii, top, end, end, bottom);
         return radii;
     }
 

@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-27
 amends: 0022 §3 and 0035 (a model may now run commands, asked for one by one)
+amended-by: 0083 (§4: the terminal opens in its command's card, in the chat)
 ---
 
 # An online model works in a terminal of its own, and asks before each command
@@ -22,16 +23,15 @@ printed, try again. An on-device model gets none of this: help and settings are 
    stands at a question, when it has been silent a while, or after a minute as "still running"
    (`AssistantShells#run`). The shell's own prompt marks say when it ended and how, so the
    Assistant's shell loads them itself.
-4. **It can be watched.** It shows in a window the page's dots open, with the face small in its
-   header, beside the folder, "Open in Workspace" and "Hide" (`AssistantTerminalStage`,
-   `AssistantWatch`). The window opens when the model asks for it with a command (`show`), or when
-   the user taps a step; work goes on without it, named in the chat step by step. A window the model
-   opened closes a moment after the answer, one the user opened stays. Hide, or a scroll of the chat,
-   sends it back into the face, and for that answer the model cannot open it again. The chat is not
-   laid out for it: the window stands over its top. (Until 2026-12-29 it opened for every command.)
+4. **It can be watched.** It shows in the chat, in the card of the command it runs, with the folder,
+   "Open in Workspace" and "Hide" on that card (`AssistantTerminalStage`, `AssistantWatch`). It opens
+   when the model asks for it with a command (`show`), or when the user taps a step; work goes on
+   without it, named in the chat step by step. One the model opened closes a moment after the answer,
+   one the user opened stays. Hide closes it, and for that answer the model cannot open it again. As
+   the answer goes on it moves down to the newest command. (Until 2026-12-29 it opened for every
+   command; until 2026-12-30 in a window over the chat, which a scroll closed.)
    It is the one terminal view of the pane controller, hosted as a Terminal widget's is
-   (`HostedOwner`); its size stays that of the page with the keyboard down, and over the keyboard it
-   slides.
+   (`HostedOwner`); its size stays that of the page with the keyboard down.
 5. **What it did stays in the chat** as a job under the answer (`AssistantJob`): each command, what
    it printed and how it ended.
 6. **It may set up a Workspace of new panes, asked for as one step.** "Make me a dashboard" is a job
