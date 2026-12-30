@@ -372,7 +372,7 @@ public final class AssistantInbox implements AssistantEngine.Listener {
         now = shown;
         main.removeCallbacks(due);
         if (next != Long.MAX_VALUE) main.postDelayed(due, next - at);
-        StringBuilder is = new StringBuilder().append(needs()).append(inFront).append(working());
+        StringBuilder is = new StringBuilder().append(needs()).append(inFront).append(inFront ? onPage : 0L).append(working());
         for (Row row : shown) is.append('\n').append(row.key()).append(' ').append(row.what());
         if (is.toString().equals(told)) return;
         told = is.toString();

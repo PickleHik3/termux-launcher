@@ -1449,7 +1449,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 while (words.getChildCount() < count) words.addView(AssistantUi.mono(context, 13f), wide());
                 for (int i = 0; i < count; i++) {
                     TextView line = (TextView) words.getChildAt(i);
-                    line.setTypeface(step.kind == AssistantJob.Kind.SETTING || plan ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
+                    line.setTypeface(step.kind == AssistantJob.Kind.SETTING || step.kind == AssistantJob.Kind.PHONE || plan ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.MONOSPACE);
                     line.setTextColor(live || open ? p.onSurface : p.onSurfaceVariant);
                     line.setMaxLines(open ? Integer.MAX_VALUE : live && !panes && !plan ? 2 : 1);
                     line.setEllipsize(open ? null : android.text.TextUtils.TruncateAt.END);
@@ -1503,6 +1503,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                     case FILE: return R.drawable.ic_ms_description;
                     case SETTING: return R.drawable.ic_ms_tune;
                     case LOOK: return R.drawable.ic_ms_search;
+                    case PHONE: return R.drawable.ic_ms_touch_app;
                     default: return R.drawable.ic_ms_terminal;
                 }
             }

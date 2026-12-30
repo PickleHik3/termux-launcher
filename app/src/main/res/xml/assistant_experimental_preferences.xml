@@ -1,0 +1,33 @@
+<!-- Settings › AI › Experimental: what is new and may not work well yet, all of it off until switched on here. What each needs shows once it is on. -->
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <com.termux.app.fragments.settings.SettingsFootnotePreference
+        app:key="assistant_experimental_note"
+        app:summary="@string/assistant_experimental_note"
+        app:persistent="false"/>
+
+    <PreferenceCategory app:key="assistant_phone_category">
+        <SwitchPreferenceCompat
+            app:key="assistant_phone_control"
+            app:title="@string/assistant_phone_title"
+            app:summary="@string/assistant_phone_line"
+            app:persistent="false"/>
+        <Preference
+            app:key="assistant_phone_lane"
+            app:title="@string/assistant_phone_lane"
+            app:summary="@string/assistant_phone_lane_line"
+            app:isPreferenceVisible="false"
+            app:persistent="false"/>
+        <Preference
+            app:key="assistant_phone_overlay"
+            app:title="@string/assistant_phone_overlay"
+            app:summary="@string/assistant_phone_overlay_line"
+            app:isPreferenceVisible="false"
+            app:persistent="false"/>
+        <com.termux.app.fragments.settings.SettingsValuePreference
+            app:key="assistant_phone_closed"
+            app:title="@string/assistant_phone_closed"
+            app:isPreferenceVisible="false"
+            app:persistent="false"/>
+    </PreferenceCategory>
+</PreferenceScreen>

@@ -128,6 +128,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
             R.string.tai_fn_name_embeddings, null);
 
         openOnClick("tai_advanced", TaiAdvancedPreferencesFragment.class, R.string.termux_ai_zone_advanced_title, null);
+        openOnClick("assistant_experimental", AssistantExperimentalFragment.class, R.string.assistant_experimental_title, null);
         // Before the page's view is made: a search hit on Use first must find it hidden while it is, so
         // that the ring waits for the read that shows it.
         refreshOnline(context);

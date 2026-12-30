@@ -238,7 +238,7 @@ public final class PrivilegedLaneBinding {
             ctx = appContext;
         }
         if (ctx == null) return;
-        if (PrivilegedPolicyStore.isLaneEnabled(ctx)) {
+        if (PrivilegedPolicyStore.isLaneWanted(ctx)) {
             // The choice may have changed: let go of the old way, then take the one it allows.
             unbind();
             bindIfPossible();
@@ -263,6 +263,18 @@ public final class PrivilegedLaneBinding {
         return State.BINDING;
     }
 
+    /** Whether {@link #acquire} may give a service: Shizuku or root is there and allowed. */
+    public boolean isReachable() {
+        Context ctx;
+        synchronized (lock) {
+            ctx = appContext;
+        }
+        if (ctx == null) return false;
+        State chosen = LaneChoice.choose(PrivilegedPolicyStore.getChoice(ctx), PrivilegedPolicyStore.isLaneWanted(ctx), shizukuAlive(), permissionGranted(),
+            isRootActiveNow());
+        return chosen == State.BINDING || chosen == State.RUNNING || chosen == State.ROOT;
+    }
+
     /** The uid the bound service reported, or -1 while unbound. */
     public int serviceUid() {
         synchronized (lock) {
@@ -282,7 +294,7 @@ public final class PrivilegedLaneBinding {
             ctx = appContext;
         }
         if (ctx == null) throw new Unavailable("the privileged lane has not started");
-        if (!PrivilegedPolicyStore.isLaneEnabled(ctx)) {
+        if (!PrivilegedPolicyStore.isLaneWanted(ctx)) {
             throw new Unavailable("the privileged lane is turned off in Settings › System › Permissions & services › Shizuku and root");
         }
         PrivilegedChoice choice = PrivilegedPolicyStore.getChoice(ctx);
@@ -390,7 +402,7 @@ public final class PrivilegedLaneBinding {
             serviceArgs = args;
             if (ctx == null || serviceArgs == null) return;
             if (binding || (lane != null && lane != rootLane && lane.asBinder().isBinderAlive())) return;
-            if (!PrivilegedPolicyStore.isLaneEnabled(ctx)) return;
+            if (!PrivilegedPolicyStore.isLaneWanted(ctx)) return;
         }
         PrivilegedChoice choice = PrivilegedPolicyStore.getChoice(ctx);
         if (!choice.allowsShizuku() || !shizukuAlive() || !permissionGranted()) {

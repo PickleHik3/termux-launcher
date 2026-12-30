@@ -188,6 +188,18 @@ final class RootLaneCommands {
         argv.add(String.valueOf(SHELL_UID));
     }
 
+    /** Starts {@code main} of the launcher's own APK as uid 2000; what it says besides its answers is dropped. */
+    @NonNull
+    static String[] programArgv(@NonNull String apk, @NonNull String main) {
+        List<String> su = new ArrayList<>();
+        addSuAsShell(su, false);
+        su.add("-c");
+        su.add("CLASSPATH=" + quote(apk) + " exec app_process /system/bin " + main + " 2>/dev/null");
+        StringBuilder script = new StringBuilder("exec");
+        for (String word : su) script.append(' ').append(quote(word));
+        return new String[] {"/system/bin/sh", "-c", script.toString()};
+    }
+
     /** Whether the staging command's output says it ran to the end. */
     static boolean stagedOk(String output) {
         return output != null && output.trim().endsWith(STAGED_MARKER);
