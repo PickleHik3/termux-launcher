@@ -806,6 +806,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
         }
 
+        /** The face left the row, and what stood beside it takes its place: not at once, for the face is there still. */
+        private void buttonsFrom(int px) {
+            for (int i = 1; i < actionsRow.getChildCount(); i++) {
+                View button = actionsRow.getChildAt(i);
+                button.animate().cancel();
+                button.setTranslationX(px);
+                if (px != 0) button.animate().translationX(0f).setDuration(AssistantThreadRide.MS).setInterpolator(AssistantChatFace.CURVE);
+            }
+        }
+
         private static String thinkingLabel(@NonNull Context c, @NonNull AssistantRows.Row r) {
             if (r.thinkingLive) return c.getString(R.string.assistant_thinking_live);
             // The time was lost (the process died mid-thought).
@@ -835,7 +845,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         @Override
         void bind(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
+            boolean leaves = row != null && row.key.equals(r.key) && row.face && !r.face && r.hasActions();
+            boolean another = row == null || !row.key.equals(r.key) || r.face;
             row = r;
+            if (leaves || another) buttonsFrom(leaves ? AssistantUi.dp(itemView.getContext(), FACE_ROOM_WIDE_DP + 4) : 0);
             AssistantThreadRide.name(thinkingCard, "t" + r.piece);
             AssistantThreadRide.name(column, r.piece);
             AssistantThreadRide.name(actionsRow, "b" + r.messageId);
@@ -1691,6 +1704,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
      * beside it what the answer waits for, or the step of the checklist it is at, which opens to all of them.
      */
     private static final class TailHolder extends Holder {
+        /** What the face's bubble goes round. */
+        private final LinearLayout line;
         private final TextView says;
         private final Set<String> expanded;
         @Nullable private AssistantRows.Row row;
@@ -1699,25 +1714,27 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         TailHolder(@NonNull Context context, @NonNull InPlace inPlace, @NonNull Set<String> expanded) {
             super(new LinearLayout(context));
             this.expanded = expanded;
-            LinearLayout line = new LinearLayout(context);
-            line.setId(R.id.assistant_face_ground);
-            ((LinearLayout) itemView).addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            View face = new View(context);
-            face.setId(R.id.assistant_face_room);
-            line.addView(face, new LinearLayout.LayoutParams(AssistantUi.dp(context, FACE_ROOM_WIDE_DP), AssistantUi.dp(context, FACE_ROOM_HIGH_DP)));
-            says = new TextView(context) {
+            line = new LinearLayout(context) {
                 @Override
                 public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
                     super.onInitializeAccessibilityNodeInfo(info);
                     if (row != null && row.plan != null) sayTap(this, info, expanded.contains(key(row)));
                 }
             };
+            line.setId(R.id.assistant_face_ground);
+            ((LinearLayout) itemView).addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            View face = new View(context);
+            face.setId(R.id.assistant_face_room);
+            line.addView(face, new LinearLayout.LayoutParams(AssistantUi.dp(context, FACE_ROOM_WIDE_DP), AssistantUi.dp(context, FACE_ROOM_HIGH_DP)));
+            says = new TextView(context);
             says.setMinHeight(AssistantUi.dp(context, FACE_ROOM_HIGH_DP));
             says.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             int in = AssistantUi.dp(context, FACE_GROUND_IN_DP);
-            says.setBackground(AssistantUi.ripple(context, new android.graphics.drawable.InsetDrawable(
+            line.setBackground(AssistantUi.ripple(context, new android.graphics.drawable.InsetDrawable(
                 AssistantUi.fill(android.graphics.Color.WHITE, AssistantUi.dp(context, BUBBLE_DP)), 0, in, 0, in)));
-            says.setOnClickListener(v -> {
+            // The inset is the light's, not the line's.
+            line.setPadding(0, 0, 0, 0);
+            line.setOnClickListener(v -> {
                 if (row == null || row.plan == null) return;
                 String key = key(row);
                 if (!expanded.remove(key)) expanded.add(key);
@@ -1742,11 +1759,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantUi.setVisible(says, plan || !r.text.isEmpty());
             says.setMaxLines(open ? Integer.MAX_VALUE : 1);
             says.setEllipsize(open ? null : android.text.TextUtils.TruncateAt.END);
-            // Its first line stands beside the middle of the face.
-            int over = Math.max(0, (AssistantUi.dp(context, FACE_ROOM_HIGH_DP) - says.getLineHeight()) / 2), side = AssistantUi.dp(context, WORDS_SIDE_DP);
-            says.setPaddingRelative(AssistantUi.dp(context, 2), over, side, over);
+            // Its first line stands beside the middle of the face; the room between lines is all under that.
+            android.graphics.Paint.FontMetricsInt font = says.getPaint().getFontMetricsInt();
+            int room = AssistantUi.dp(context, FACE_ROOM_HIGH_DP), over = Math.max(0, (room - (font.descent - font.ascent)) / 2);
+            says.setPaddingRelative(AssistantUi.dp(context, 2), over, AssistantUi.dp(context, WORDS_SIDE_DP),
+                Math.max(AssistantUi.dp(context, WORDS_OVER_DP), room - over - says.getLineHeight()));
             AssistantUi.setText(says, open ? checklist(context, r.plan.command.trim(), p) : plan ? r.plan.command.trim().split("\n", 2)[0] : r.text);
-            says.setClickable(plan);
+            line.setClickable(plan);
+            line.setFocusable(plan);
         }
     }
 

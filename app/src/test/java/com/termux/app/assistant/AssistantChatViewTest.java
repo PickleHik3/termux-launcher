@@ -731,12 +731,17 @@ public class AssistantChatViewTest {
         tap(work.chat, work.line);
         work.lay();
         assertTrue("and every step once they are open", bubble.height() > 3 * AssistantThreadAdapter.FACE_ROOM_HIGH_DP * d / 2f);
-        for (TextView view : seen(work.chat.thread())) if (view.getText().toString().startsWith("1/4\n")) view.performClick();
+        for (TextView view : seen(work.chat.thread())) if (view.getText().toString().startsWith("1/4\n")) ((View) view.getParent()).performClick();
         work.lay();
         work.shows("Now. Done.", true);
         work.chat.followEnd();
         work.lay();
         assertEquals("the face alone, once the answer is there", AssistantThreadAdapter.FACE_ROOM_WIDE_DP * d, bubble.width(), 1f);
+        View row = work.chat.thread().getLayoutManager().findViewByPosition(work.chat.adapter().facePosition());
+        String copies = work.chat.getResources().getString(com.termux.R.string.assistant_copy);
+        View copy = null;
+        for (View button : row.getTouchables()) if (copies.contentEquals(String.valueOf(button.getContentDescription()))) copy = button;
+        assertEquals("what is beside a face that stays stands there", 0f, copy.getTranslationX(), 0f);
         assertEquals("where it stood", middle, work.chat.face().view().getTranslationX() + work.chat.face().view().getWidth() / 2f, 1f);
         assertEquals(foot, bubble.bottom, 1f);
         for (int i = 0; i < 6; i++) drag(work.chat.thread(), -200);
@@ -766,12 +771,19 @@ public class AssistantChatViewTest {
             assertEquals("it sets out from where it ended", was, face.bubble().right, 1f);
             face.frame(at + 180L);
             float half = face.bubble().right;
+            assertEquals(foot, face.bubble().bottom, 1f);
             face.frame(at + 100L + AssistantChatFace.STEP_MS);
             float end = face.bubble().right;
             assertTrue("on its way: " + was + " " + half + " " + end, half > was + 5f && half < end - 5f);
             face.frame(at + 1000L);
             assertEquals(end, face.bubble().right, .01f);
-            assertEquals(foot, face.bubble().bottom, 1f);
+            // A new chat: the face goes back to the page, and the bubble with it, as large as the face and fading.
+            work.chat.showEmpty(true);
+            face.frame(at + 2000L);
+            face.frame(at + 2030L);
+            assertTrue("round the face: " + face.bubble(), face.bubble().width() >= AssistantThreadAdapter.FACE_ROOM_WIDE_DP);
+            face.frame(at + 2000L + AssistantChatFace.LARGE_MS);
+            assertTrue("gone with the last of the way", face.bubble().isEmpty());
         } finally {
             org.robolectric.shadows.ShadowValueAnimator.reset();
         }

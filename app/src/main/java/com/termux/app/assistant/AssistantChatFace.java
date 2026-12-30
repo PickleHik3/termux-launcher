@@ -3,6 +3,7 @@ package com.termux.app.assistant;
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.view.View;
 import android.view.animation.Interpolator;
@@ -10,6 +11,7 @@ import android.view.animation.PathInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
@@ -42,10 +44,10 @@ final class AssistantChatFace {
         void shown(@NonNull RectF out);
     }
 
-    /** A place for the face, and how far its bubble reaches from its middle; nowhere, for none. */
+    /** A place for the face; how far its bubble reaches from its middle, at the size the face has on a row, and how much of that is seen. */
     static final class Place {
         float x, y, cell, alpha, head;
-        float left, top, right, bottom;
+        float left, top, right, bottom, ground;
 
         void reach(float left, float top, float right, float bottom) {
             this.left = left;
@@ -55,7 +57,7 @@ final class AssistantChatFace {
         }
 
         void stand(float x, float y, float cell, float alpha, float head) {
-            reach(0f, 0f, 0f, 0f);
+            ground = 0f;
             this.x = x;
             this.y = y;
             this.cell = cell;
@@ -66,6 +68,7 @@ final class AssistantChatFace {
         private void set(@NonNull Place p) {
             stand(p.x, p.y, p.cell, p.alpha, p.head);
             reach(p.left, p.top, p.right, p.bottom);
+            ground = p.ground;
         }
 
         private void between(@NonNull Place a, @NonNull Place b, float t) {
@@ -73,6 +76,7 @@ final class AssistantChatFace {
                 a.alpha + (b.alpha - a.alpha) * t, a.head + (b.head - a.head) * t);
             reach(a.left + (b.left - a.left) * t, a.top + (b.top - a.top) * t, a.right + (b.right - a.right) * t,
                 a.bottom + (b.bottom - a.bottom) * t);
+            ground = a.ground + (b.ground - a.ground) * t;
         }
     }
 
@@ -89,6 +93,8 @@ final class AssistantChatFace {
 
     /** Its pitch on the way back to the newest, dp. */
     private static final float JUMP_CELL_DP = 1.7f;
+    /** So much higher than the middle of its room it stands in the middle to the eye, dp. */
+    private static final float FACE_UP_DP = 1.75f;
 
     private final AssistantChatView host;
     private final RecyclerView thread;
@@ -110,9 +116,12 @@ final class AssistantChatFace {
     /** The bubble, in the thread's px, and what it is drawn with. */
     private final RectF bubble = new RectF(), wasBubble = new RectF();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float round;
     /** How far from the face's middle the bubble ends. When the words in it change it goes to their end from there. */
     private float end, endFrom, endTo;
     private long endSince;
+    /** What it goes round on the row that has the face, words and all; and that while it is not wholly uncovered. */
+    @Nullable private View held, covers;
 
     AssistantChatFace(@NonNull AssistantChatView host, @NonNull RecyclerView thread, @NonNull DotSheetView sheet, @NonNull Chat chat) {
         this.host = host;
@@ -129,15 +138,15 @@ final class AssistantChatFace {
         thread.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                 if (bubble.isEmpty()) return;
-                float round = Math.min(AssistantThreadAdapter.BUBBLE_DP * density, bubble.height() / 2f);
-                canvas.drawRoundRect(bubble, round, round, paint);
+                float corner = Math.min(round, bubble.height() / 2f);
+                canvas.drawRoundRect(bubble, corner, corner, paint);
             }
         });
     }
 
     void setColors(int plain, int accent, int ground) {
         face.setColors(plain, accent);
-        paint.setColor(ground);
+        paint.setColor(ColorUtils.setAlphaComponent(ground, paint.getAlpha()));
         thread.invalidate();
     }
 
@@ -194,13 +203,15 @@ final class AssistantChatFace {
 
     /** The bubble round the face as that is drawn now; {@code stays}: it ends where its words do at once. */
     private void ground(long time, boolean stays) {
+        int seen = 0;
         if (spot == Spot.NONE || spot == Spot.LARGE && since == 0L) {
-            bubble.setEmpty();
-            end = endTo = 0f;
+            end = endTo = to.right;
         } else {
-            if (Math.abs(to.right - endTo) >= 1f) {
+            // On its way it holds the face alone, and opens once it is there.
+            float goal = held != null && since != 0L ? AssistantThreadAdapter.FACE_ROOM_WIDE_DP / 2f * density : to.right;
+            if (Math.abs(goal - endTo) >= 1f) {
                 endFrom = end;
-                endTo = to.right;
+                endTo = goal;
                 endSince = stays ? 0L : Math.max(1L, time);
             }
             float t = endSince == 0L ? 1f : Math.min(1f, (time - endSince) / (STEP_MS * pace()));
@@ -209,9 +220,20 @@ final class AssistantChatFace {
             end = endFrom + (endTo - endFrom) * CURVE.getInterpolation(t);
             middleOf(thread);
             float x = now.x - at[0] + thread.getWidth() / 2f, y = now.y - at[1] + thread.getHeight() / 2f;
-            bubble.set(x + now.left, y + now.top, x + end, y + now.bottom);
+            // As large as the face is.
+            float size = now.cell / (ChatFaceView.CELL_DP * density);
+            bubble.set(x + now.left * size, y + now.top * size, x + end * size, y + now.bottom * size);
+            round = AssistantThreadAdapter.BUBBLE_DP * density * size;
+            seen = Math.round(255f * now.ground);
         }
-        if (bubble.equals(wasBubble)) return;
+        if (seen == 0) bubble.setEmpty();
+        // The words are seen as it gets to them.
+        View going = spot == Spot.ROW && end < to.right - 1f ? held : null;
+        if (covers != null && covers != going) covers.setClipBounds(null);
+        covers = going;
+        if (going != null) going.setClipBounds(new Rect(0, 0, Math.round(end - to.left), going.getHeight()));
+        if (bubble.equals(wasBubble) && seen == paint.getAlpha()) return;
+        paint.setAlpha(seen);
         wasBubble.set(bubble);
         thread.invalidate();
     }
@@ -252,6 +274,10 @@ final class AssistantChatFace {
     /** Where it belongs now, in {@link #to}. */
     @NonNull
     private Spot find() {
+        held = null;
+        float wide = AssistantThreadAdapter.FACE_ROOM_WIDE_DP / 2f * density, up = FACE_UP_DP * density,
+            high = (AssistantThreadAdapter.FACE_ROOM_HIGH_DP / 2f - AssistantThreadAdapter.FACE_GROUND_IN_DP) * density;
+        to.reach(-wide, up - high, wide, up + high);
         if (!inChat) return chat.large(to) ? Spot.LARGE : Spot.NONE;
         View row = chat.row(), room = row == null ? null : row.findViewById(R.id.assistant_face_room);
         if (room != null && room.getHeight() > 0) {
@@ -262,16 +288,17 @@ final class AssistantChatFace {
             if (seen > -1f) {
                 key = row.getTag(R.id.assistant_face_room);
                 if (key == null) key = row;
-                to.stand(at[0], at[1], ChatFaceView.CELL_DP * density, Math.max(0f, Math.min(1f, seen)), 0f);
-                View ground = row.findViewById(R.id.assistant_face_ground);
-                if (ground == null) ground = room;
-                float x = at[0], y = at[1], in = AssistantThreadAdapter.FACE_GROUND_IN_DP * density;
-                middleOf(ground);
+                // Its eyes and mouth hang a little under the middle of its cells.
+                to.stand(at[0], at[1] - FACE_UP_DP * density, ChatFaceView.CELL_DP * density, Math.max(0f, Math.min(1f, seen)), 0f);
+                held = row.findViewById(R.id.assistant_face_ground);
+                to.ground = 1f;
+                if (held == null) return Spot.ROW;
+                middleOf(held);
                 // While the row opens or closes, its lower end is not where it is laid out.
-                android.graphics.Rect cut = row.getClipBounds();
-                float gone = cut == null || ground == room ? 0f : Math.max(0f, row.getHeight() - cut.bottom);
-                to.reach(at[0] - ground.getWidth() / 2f - x, at[1] - ground.getHeight() / 2f + in - y,
-                    at[0] + ground.getWidth() / 2f - x, at[1] + ground.getHeight() / 2f - in - gone - y);
+                Rect cut = row.getClipBounds();
+                float gone = cut == null ? 0f : Math.max(0f, row.getHeight() - cut.bottom);
+                to.right = at[0] + held.getWidth() / 2f - to.x;
+                to.bottom = at[1] + held.getHeight() / 2f - AssistantThreadAdapter.FACE_GROUND_IN_DP * density - gone - to.y;
                 return Spot.ROW;
             }
         }
