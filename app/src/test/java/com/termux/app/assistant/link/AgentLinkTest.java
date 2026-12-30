@@ -144,7 +144,6 @@ public class AgentLinkTest {
         isRefused(CodingAgent.CODEX, null, "Deleted, or not.");
     }
 
-    @Test
     /** Keys for a program that runs come with that program's command: allowing it again would allow whatever they say. */
     @Test
     public void codexTypesNothingIntoWhatRuns() throws Exception {

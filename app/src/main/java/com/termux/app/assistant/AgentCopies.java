@@ -72,9 +72,12 @@ final class AgentCopies {
         }
     }
 
-    /** An agent can write the file that names the project, so nothing of that project's own is run. */
+    /**
+     * An agent can write the file that names the project, so nothing of that project's own is run: no hook, and no program that
+     * would fetch what is missing in it.
+     */
     private static void run(OtherAgents.Git runner, Copy copy, long until, String... words) throws IOException {
-        List<String> all = new ArrayList<>(Arrays.asList("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"));
+        List<String> all = new ArrayList<>(Arrays.asList("--no-lazy-fetch", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"));
         all.addAll(Arrays.asList(words));
         runner.run(copy.git, all, () -> SystemClock.uptimeMillis() > until);
     }

@@ -96,6 +96,12 @@ final class AgentChatHost implements AgentHost {
     @Nullable
     @Override
     public String refuses(@NonNull String id, @NonNull AgentCall call) {
+        // After a Stop the program has a moment to end, and does nothing more in it.
+        if (context.cancelled.getAsBoolean()) {
+            begun.remove(id);
+            refused.add(id);
+            return STOPPED;
+        }
         AgentTool tool = tool(call);
         String refusal = tool.refusal(call.args, context);
         Risk risk = refusal == null ? risk(tool, call) : Risk.NEVER;

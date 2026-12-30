@@ -23,8 +23,8 @@ import java.util.regex.Pattern;
  * unasked; the rules it is started with here have it ask for every step, whatever those say.
  */
 final class ClaudeWire extends AgentWire {
-    /** What it asks about. The rest of its tools only look, or ask by themselves. */
-    private static final JSONArray ASKS = new JSONArray(Arrays.asList("Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"));
+    /** What it asks about, all that comes from an MCP server too. The rest of its tools only look, or ask by themselves. */
+    private static final JSONArray ASKS = new JSONArray(Arrays.asList("Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "mcp__*"));
     /** What needs somebody at its own screen. */
     private static final String NOT_HERE = "AskUserQuestion,EnterPlanMode,ExitPlanMode,EnterWorktree,ExitWorktree";
     private static final Pattern EXIT = Pattern.compile("^(?:Error: )?Exit code (\\d+)\\n?");

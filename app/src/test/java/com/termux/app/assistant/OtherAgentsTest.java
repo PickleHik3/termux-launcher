@@ -455,7 +455,7 @@ public class OtherAgentsTest {
         assertTrue(hook.setExecutable(true));
         AssistantStorage storage = new AssistantStorage(store, home, null, id -> false);
         storage.setGit((folder, words, gone) -> git(folder, words.toArray(new String[0])));
-        for (StartedAgent each : new StartedAgent[] {plain, kept}) {
+        for (StartedAgent each : new StartedAgent[] {plain, kept, lacks}) {
             File copy = agents.folder(each);
             assertTrue(copy.isDirectory());
             store.deleteChat(each.chatId);
@@ -512,9 +512,15 @@ public class OtherAgentsTest {
     @Test
     public void aChatThatIsDeletedTakesItsAgentsAlong() throws Exception {
         StartedAgent its = begin("one", "say x");
+        StartedAgent lacks = agents.start(chat, "lacks", "claude", null, "say x", project, true, () -> false);
+        untilEnded(lacks.chatId);
         untilEnded(its.chatId);
         assertEquals(1, puppet.running.size());
         File made = new File(home, ".assistant/chats/" + its.chatId + "/made");
+        // Git fetches what is missing in a project that says it was cloned in part, with a program the project names.
+        for (String[] each : new String[][] {{"core.repositoryFormatVersion", "1"}, {"extensions.partialClone", "origin"}, {"remote.origin.promisor", "true"},
+            {"remote.origin.url", "ssh://nowhere.invalid/x"}, {"core.sshCommand", "touch " + ran + "; false"}}) assertNull(git(project, "config", each[0], each[1]));
+        Files.write(new File(project, ".git/refs/heads/agent/lacks-" + lacks.chatId).toPath(), "0123456789012345678901234567890123456789\n".getBytes(StandardCharsets.UTF_8));
         assertTrue(made.getParentFile().isDirectory() || made.getParentFile().mkdirs());
         Files.write(made.toPath(), new byte[7]);
         assertEquals("what it made is part of the chat's", 7, new AssistantStorage(store, home, null, id -> false)
