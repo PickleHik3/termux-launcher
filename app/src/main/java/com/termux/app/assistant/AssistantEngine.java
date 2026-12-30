@@ -1650,6 +1650,8 @@ public final class AssistantEngine implements Conversation.Runner {
                 synchronized (lock) {
                     halted.remove(chatId);
                 }
+                // A chat that is no agent's may have a question waiting, passed over meanwhile.
+                drainWaiting();
             });
         }
         notifyChats();
@@ -1678,7 +1680,7 @@ public final class AssistantEngine implements Conversation.Runner {
      * the work it gave away is.
      */
     private void awaitAgents(@NonNull Generation g) {
-        while (!g.stopped && working(g) > 0 && store.agentsWithNews(g.chatId).isEmpty()) {
+        while (!g.stopped && working(g) > 0 && store.agentsWithNews(g.chatId).stream().allMatch(each -> atWork(each.chatId))) {
             synchronized (g.queued) {
                 if (!g.queued.isEmpty()) return;
             }
@@ -1693,22 +1695,22 @@ public final class AssistantEngine implements Conversation.Runner {
 
     private static final long AGENTS_LOOK_MS = 300L;
 
-    /** How many of the agents this answer started are at work, or wait to be. An agent's news is there before it is none. */
+    /** How many of the agents this answer started are at work, or wait to be. */
     private int working(@NonNull Generation g) {
         List<Long> started;
         synchronized (g.started) {
             started = new java.util.ArrayList<>(g.started);
         }
         int out = 0;
-        for (long chat : started) {
-            if (works(chat)) {
-                out++;
-                continue;
-            }
-            AssistantMessage last = OtherAgents.last(store, chat);
-            if (last != null && AssistantMessage.STATE_WAITING.equals(last.state)) out++;
-        }
+        for (long chat : started) if (atWork(chat)) out++;
         return out;
+    }
+
+    /** Whether the agent of {@code chat} works or waits to; its news is there a moment before it does not. */
+    private boolean atWork(long chat) {
+        if (works(chat)) return true;
+        AssistantMessage last = OtherAgents.last(store, chat);
+        return last != null && AssistantMessage.STATE_WAITING.equals(last.state);
     }
 
     /** How the agents that chat {@code chatId} started ended since it was told last, for its model; each told once. */
@@ -1717,6 +1719,7 @@ public final class AssistantEngine implements Conversation.Runner {
         List<JSONObject> out = new java.util.ArrayList<>();
         if (links == null) return out;
         for (StartedAgent each : store.agentsWithNews(chatId)) {
+            if (atWork(each.chatId)) continue;
             store.setAgentNews(each.chatId, false);
             try {
                 out.add(new JSONObject().put("role", AssistantMessage.ROLE_USER).put("content", OtherAgents.news(each, OtherAgents.last(store, each.chatId)))

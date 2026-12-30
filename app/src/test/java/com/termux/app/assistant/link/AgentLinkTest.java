@@ -229,6 +229,10 @@ public class AgentLinkTest {
         String said = String.join(" ", claude.argv);
         assertTrue(said, said.startsWith("/bin/claude -p ") && said.contains("--permission-prompt-tool stdio --permission-mode default")
             && said.contains("{\"permissions\":{\"ask\":[\"Bash\",\"Write\",\"Edit\",\"MultiEdit\",\"NotebookEdit\",\"mcp__*\"]}}") && said.endsWith("--model opus --resume s1"));
+        // In a terminal it would type into a program that runs, unasked.
+        TapedAgent codex = new TapedAgent("codex-make");
+        link(CodingAgent.CODEX, codex, null).close();
+        assertTrue(codex.argv.toString(), String.join(" ", codex.argv).contains("--disable unified_exec_tty"));
         TapedAgent open = new TapedAgent("opencode-make");
         link(CodingAgent.OPENCODE, open, null).close();
         JSONObject config = new JSONObject(open.more.get("OPENCODE_CONFIG_CONTENT"));
