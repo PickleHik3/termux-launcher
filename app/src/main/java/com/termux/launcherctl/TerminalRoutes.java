@@ -112,6 +112,9 @@ public final class TerminalRoutes {
         switch (verb) {
             case "run":
             case "start":
+                if (verb.equals("start") && text(asked, "agent") != null) {
+                    return terminals.startAgent(caller, name, asked.optString("agent"), text(asked, "model"), words(asked.opt("command")), text(asked, "cwd"), gone);
+                }
                 return terminals.run(caller, name, commandLine(asked.opt("command")), text(asked, "cwd"), wait, verb.equals("start"), gone);
             case "wait": return terminals.await(caller, name, text(asked, "for"), wait, gone);
             case "read": return terminals.read(caller, name, asked.optInt("lines", 0));
@@ -142,6 +145,15 @@ public final class TerminalRoutes {
             line.append(line.length() == 0 ? "" : " ").append(WorkspaceRestore.quoted(word));
         }
         return line.toString();
+    }
+
+    /** The words an agent is told, which are no command. */
+    @NonNull
+    private static String words(@Nullable Object said) {
+        if (!(said instanceof JSONArray)) return said instanceof String ? (String) said : "";
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < ((JSONArray) said).length(); i++) out.append(i == 0 ? "" : " ").append(((JSONArray) said).optString(i));
+        return out.toString();
     }
 
     /** What the person looks at, as {@code launcherctl workspace list --json} says it. */

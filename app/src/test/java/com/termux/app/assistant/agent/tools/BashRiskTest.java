@@ -171,6 +171,9 @@ public class BashRiskTest {
             "launcherctl --help all");
         is(Risk.CHANGE, "launcherctl run tests -- make test", "launcherctl start web -- npm run dev", "launcherctl start web -- 'cd app && npm run dev'",
             "launcherctl send web y", "launcherctl send web --key enter", "launcherctl show web");
+        // An agent is asked about its own steps; what it is told is no command.
+        is(Risk.CHANGE, "launcherctl start t --agent codex -- 'rm -rf the old build, then su'", "launcherctl start t --cwd ~/app --agent=pi --model x/y -- fix it");
+        is(Risk.DESTRUCTIVE, "launcherctl start t $x --agent codex -- fix it", "launcherctl run t --agent codex -- rm -rf ~/x", "launcherctl start t -- rm -rf ~/x --agent codex");
         is(Risk.DESTRUCTIVE, "launcherctl run t -- rm -rf ~/x", "launcherctl run t -- 'cd ~ && rm -rf x'", "launcherctl start t --cwd ~ -- rm -rf build",
             "launcherctl send t rm -rf ~/x", "launcherctl send t -- 'rm -rf ~/x'", "launcherctl run t $x", "launcherctl send py \"import shutil; shutil.rmtree('/sdcard')\"",
             "launcherctl run t -- rm -rf ~/x --help");

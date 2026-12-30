@@ -21,6 +21,7 @@ import com.termux.app.assistant.agent.tools.WriteTool;
 import com.termux.app.assistant.link.AgentLink;
 import com.termux.app.assistant.link.CodingAgent;
 import com.termux.app.assistant.link.PuppetAgent;
+import com.termux.launcherctl.TerminalsByName.Answer;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -113,7 +114,7 @@ public class OtherAgentsTest {
                 AssistantJob job = engine.liveJob(messageId);
                 if (job == null || !job.asks()) return;
                 asked.add(chatId + " " + job.last().command);
-                approvals.answer(messageId, job.steps.size(), word);
+                if (word != null) approvals.answer(messageId, job.steps.size(), word);
             }
 
             @Override public void onChatsChanged() {
@@ -302,9 +303,10 @@ public class OtherAgentsTest {
         assertTrue(engine.send(chat, "Go"));
         puppet.awaitHeld("one");
         until("asked twice", () -> sent.size() == 2);
+        long one = its("one").chatId;
+        until("its words are there", () -> "Holding one.".equals(String.valueOf(engine.liveText(engine.generatingMessageId(one))).trim()));
         engine.stop(chat);
         untilEnded(chat);
-        long one = its("one").chatId;
         until("it has stopped", () -> AssistantMessage.STATE_STOPPED.equals(last(one).state));
         assertEquals("Holding one.", last(one).text.trim());
         assertTrue("who stopped it knows", store.agentsWithNews(chat).isEmpty());
@@ -487,5 +489,85 @@ public class OtherAgentsTest {
         assertNull(agents.called(chat, "one"));
         assertEquals("it stands in the list, as nothing else leads to it", 2, store.listChats(null).size());
         assertFalse(store.agentsWithNews(chat).contains(its));
+    }
+
+    @Test
+    public void aProgramWorksWithOneByItsNameAsWithATerminal() throws Exception {
+        List<Long> opened = new ArrayList<>();
+        NamedTerminals named = new NamedTerminals(new AssistantShells(new android.os.Handler(android.os.Looper.getMainLooper())));
+        named.setAgents(new NamedAgents(() -> agents, () -> agents, opened::add));
+        String pane = "pane-a", none = "no_such_terminal";
+        BooleanSupplier stays = () -> false;
+        Answer started = named.startAgent(pane, "one", "claude", null, "hold one", home.getPath(), stays);
+        assertEquals("one (Claude Code) is at work: launcherctl wait one waits for it", started.note);
+        assertEquals(0, started.exit);
+        assertEquals(home.getPath(), started.fields.getString("cwd"));
+        puppet.awaitHeld("one");
+        Answer still = named.await(pane, "one", null, 100L, stays);
+        assertEquals(NamedTerminals.GOES_ON, still.exit);
+        assertEquals("one (Claude Code) is at work: launcherctl wait one goes on waiting", still.note);
+        Answer status = named.status(pane, "Home 1");
+        assertEquals("In front: Home 1\none  at work  Claude Code\n", status.text);
+        assertEquals("", status.note);
+        assertEquals("running", status.fields.getJSONArray("agents").getJSONObject(0).getString("state"));
+        assertEquals(0, named.send(pane, "one", "use blue", null, stays).exit);
+        until("it heard", () -> puppet.told.contains("use blue"));
+        puppet.letGo("one");
+        Answer done = named.await(pane, "one", null, 20_000L, stays);
+        assertEquals("0 one (Claude Code) is done", done.exit + " " + done.note);
+        assertTrue(done.text, done.text.endsWith("Held one."));
+        assertEquals(done.text, named.read(pane, "one", 5).text);
+        named.show(pane, "one");
+        assertEquals(java.util.Collections.singletonList(agents.of(-1000L).get(0).chatId), opened);
+        // What a terminal takes and an agent does not.
+        for (Answer no : new Answer[] {named.send(pane, "one", null, "ctrl+c", stays), named.await(pane, "one", "ready", 100L, stays),
+            named.run(pane, "one", "ls", null, 100L, false, stays), named.startAgent(pane, "one", "claude", null, "say x", home.getPath(), stays),
+            named.startAgent(pane, "two", "codex", null, "say x", home.getPath(), stays), named.startAgent(pane, "two", "claude", null, "say x", null, stays)}) {
+            assertEquals(no.note, NamedTerminals.REFUSED, no.exit);
+        }
+        assertEquals("another pane has names of its own", none, named.read("pane-b", "one", 0).fields.getString("error"));
+        named.send(pane, "one", "hold two", null, stays);
+        puppet.awaitHeld("two");
+        assertEquals(0, named.stop(pane, "one").exit);
+        until("it has stopped", () -> !agents.stands(agents.of(-1000L).get(0)).works());
+        Answer stopped = named.await(pane, "one", null, 100L, stays);
+        assertEquals("1 one (Claude Code) is stopped", stopped.exit + " " + stopped.note);
+        on = false;
+        assertEquals(OtherAgents.OFF, named.send(pane, "one", "say x", null, stays).note);
+    }
+
+    /** The question goes to the user, and whoever waits for the agent waits on. */
+    @Test
+    public void whoWaitsForAnAgentWaitsThroughItsQuestions() throws Exception {
+        File keep = new File(home, "keep.txt");
+        Files.write(keep.toPath(), "old".getBytes(StandardCharsets.UTF_8));
+        word = null;
+        StartedAgent its = agents.start(-3L, "one", "claude", null, "write " + keep + " new", home, false, () -> false);
+        until("it asks", () -> agents.stands(its).state == OtherAgents.State.ASKS);
+        assertEquals(OtherAgents.State.ASKS, agents.await(its, 100L, () -> false).state);
+        assertEquals("who asks is named", "one", engine.answering(its.chatId).name);
+        long message = engine.generatingMessageId(its.chatId);
+        clock.schedule(() -> approvals.answer(message, 1, AssistantApprovals.Answer.RUN), 300, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(OtherAgents.State.DONE, agents.await(its, 20_000L, () -> false).state);
+        assertEquals("new", text(keep));
+        assertNull(engine.answering(its.chatId));
+        assertFalse("its folder is its conversation's", engine.setFolder(its.chatId, home.getPath()));
+    }
+
+    /** Its program takes a moment to start, and Stop may come before it was asked anything. */
+    @Test
+    public void aStopWhileItsProgramStartsHolds() throws Exception {
+        puppet.starting = () -> {
+            for (long each : engine.generatingChats()) engine.stopAgent(each);
+        };
+        StartedAgent its = begin("one", "hold one");
+        untilEnded(its.chatId);
+        until("its turn is over", () -> owed.get() == 0);
+        assertEquals(AssistantMessage.STATE_STOPPED, last(its.chatId).state);
+        assertEquals("it was told nothing", new ArrayList<>(), puppet.told);
+        puppet.starting = null;
+        assertTrue(engine.send(its.chatId, "say Back"));
+        untilEnded(its.chatId);
+        assertEquals("Back", last(its.chatId).text.trim());
     }
 }

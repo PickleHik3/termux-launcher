@@ -48,6 +48,8 @@ public final class NamedTerminals implements TerminalsByName {
     /** The callers that are no chat, each with the number its terminals are kept under. */
     private final Map<String, Long> others = new HashMap<>();
     private long nextOther = -1000L;
+    /** The coding agents that have a name as terminals do, and never one that a terminal has. */
+    @NonNull private volatile NamedAgents agents = new NamedAgents(() -> null, () -> null, chat -> { });
     /** One at a time for each name, so that two calls open one terminal. */
     private final Map<String, Object> locks = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -60,7 +62,28 @@ public final class NamedTerminals implements TerminalsByName {
         return SHARED;
     }
 
+    void setAgents(@NonNull NamedAgents agents) {
+        this.agents = agents;
+    }
+
+    /** The app says once, as it starts, that coding agents are to be had here too. */
+    public void giveAgents(@NonNull Context app) {
+        setAgents(new NamedAgents(() -> {
+            AssistantEngine engine = AssistantEngine.started();
+            return engine == null ? null : engine.others();
+        }, () -> AssistantEngine.getInstance(app).others(), chat -> app.startActivity(AssistantEntry.chat(app, chat))));
+    }
+
     // ---- running ----
+
+    @NonNull
+    @Override
+    public Answer startAgent(@NonNull String caller, @NonNull String name, @NonNull String agent, @Nullable String model, @NonNull String task,
+                             @Nullable String cwd, @NonNull BooleanSupplier gone) throws JSONException {
+        long owner = owner(caller);
+        if (shells.paneCalled(owner, name) >= 0) return refused("busy", "You have a terminal called " + name + ": use another name");
+        return agents.start(owner, name, agent, model, task, folder(cwd), gone);
+    }
 
     @NonNull
     @Override
@@ -68,6 +91,10 @@ public final class NamedTerminals implements TerminalsByName {
                       long waitMs, boolean start, @NonNull BooleanSupplier gone) throws JSONException {
         if (command.trim().isEmpty()) return refused("bad_request", "Run what? launcherctl " + (start ? "start " : "run ") + name + " -- CMD");
         long owner = owner(caller);
+        StartedAgent agent = agents.called(owner, name);
+        if (agent != null) {
+            return refused("busy", name + " is an agent of yours, " + agent.kind.title + ": launcherctl send " + name + " TEXT tells it more. Use another name for a terminal");
+        }
         int pane;
         boolean opened = false, again = false;
         synchronized (locks.computeIfAbsent(owner + " " + name, key -> new Object())) {
@@ -115,6 +142,11 @@ public final class NamedTerminals implements TerminalsByName {
     public Answer await(@NonNull String caller, @NonNull String name, @Nullable String text, long waitMs,
                         @NonNull BooleanSupplier gone) throws JSONException {
         long owner = owner(caller);
+        StartedAgent agent = agents.called(owner, name);
+        if (agent != null) {
+            return text == null ? agents.await(agent, waitMs, gone)
+                : refused("bad_request", "--for is for what a terminal prints, and " + name + " is an agent: launcherctl wait " + name);
+        }
         int pane = shells.paneCalled(owner, name);
         AssistantShells.Came came = pane < 0 ? AssistantShells.Came.GONE : shells.awaitCalled(owner, pane, text, waitMs, gone);
         AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
@@ -147,6 +179,8 @@ public final class NamedTerminals implements TerminalsByName {
     @Override
     public Answer read(@NonNull String caller, @NonNull String name, int lines) throws JSONException {
         long owner = owner(caller);
+        StartedAgent agent = agents.called(owner, name);
+        if (agent != null) return agents.read(agent);
         int pane = shells.paneCalled(owner, name);
         AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
         int most = Math.max(1, Math.min(READ_LINES_MOST, lines <= 0 ? READ_LINES : lines));
@@ -161,13 +195,20 @@ public final class NamedTerminals implements TerminalsByName {
     @NonNull
     @Override
     public Answer status(@NonNull String caller, @NonNull String front) throws JSONException {
-        List<AssistantShells.Seen> all = shells.seen(owner(caller));
-        JSONArray terminals = new JSONArray();
+        long owner = owner(caller);
+        List<AssistantShells.Seen> all = shells.seen(owner);
+        JSONArray terminals = new JSONArray(), working = new JSONArray();
+        List<String[]> rows = new ArrayList<>();
+        for (StartedAgent each : agents.of(owner)) rows.add(agents.row(each, working));
         StringBuilder text = new StringBuilder("In front: ").append(front.isEmpty() ? "another app" : front).append('\n');
         int names = 0, states = 0;
         for (AssistantShells.Seen each : all) {
             names = Math.max(names, each.name.length());
             states = Math.max(states, how(each).length());
+        }
+        for (String[] row : rows) {
+            names = Math.max(names, row[0].length());
+            states = Math.max(states, row[1].length());
         }
         for (AssistantShells.Seen each : all) {
             terminals.put(fields(each));
@@ -176,8 +217,9 @@ public final class NamedTerminals implements TerminalsByName {
             if (each.running && !each.says.isEmpty()) text.append("  | ").append(brief(each.says));
             text.append('\n');
         }
-        return new Answer(0, text.toString(), all.isEmpty() ? "no terminals yet: launcherctl run NAME -- CMD opens one" : "",
-            new JSONObject().put("ok", true).put("front", front).put("terminals", terminals));
+        for (String[] row : rows) text.append(padded(row[0], names)).append("  ").append(padded(row[1], states)).append("  ").append(row[2]).append('\n');
+        return new Answer(0, text.toString(), all.isEmpty() && rows.isEmpty() ? "no terminals yet: launcherctl run NAME -- CMD opens one" : "",
+            new JSONObject().put("ok", true).put("front", front).put("terminals", terminals).put("agents", working));
     }
 
     // ---- acting on one ----
@@ -191,6 +233,11 @@ public final class NamedTerminals implements TerminalsByName {
         }
         if (key == null && text == null) return refused("bad_request", "Send what? launcherctl send " + name + " TEXT, or --key ctrl+c");
         long owner = owner(caller);
+        StartedAgent agent = agents.called(owner, name);
+        if (agent != null) {
+            return key == null ? agents.send(agent, text)
+                : refused("bad_request", name + " is an agent, which takes no keys: launcherctl stop " + name + " stops it");
+        }
         int pane = shells.paneCalled(owner, name);
         AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
         if (seen == null) return none(owner, name);
@@ -218,6 +265,8 @@ public final class NamedTerminals implements TerminalsByName {
     @Override
     public Answer stop(@NonNull String caller, @NonNull String name) throws JSONException {
         long owner = owner(caller);
+        StartedAgent agent = agents.called(owner, name);
+        if (agent != null) return agents.stop(agent);
         int pane = shells.paneCalled(owner, name);
         AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
         if (seen == null) return none(owner, name);
@@ -232,6 +281,8 @@ public final class NamedTerminals implements TerminalsByName {
     @Override
     public Answer show(@NonNull String caller, @NonNull String name) throws JSONException {
         long owner = owner(caller);
+        StartedAgent agent = agents.called(owner, name);
+        if (agent != null) return agents.show(agent);
         int pane = shells.paneCalled(owner, name);
         if (pane < 0) return null;
         return shells.reveal(owner, pane) ? answer(name, "shown", 0, "", name + " is in front")
@@ -287,6 +338,7 @@ public final class NamedTerminals implements TerminalsByName {
     private Answer none(long owner, @NonNull String name) throws JSONException {
         List<String> names = new ArrayList<>();
         for (AssistantShells.Seen each : shells.seen(owner)) names.add(each.name);
+        for (StartedAgent each : agents.of(owner)) names.add(each.name);
         return refused("no_such_terminal", "You have no terminal called " + name
             + (names.isEmpty() ? "" : ", only " + String.join(", ", names)) + ". launcherctl run " + name + " -- CMD opens one");
     }
@@ -301,7 +353,7 @@ public final class NamedTerminals implements TerminalsByName {
     }
 
     @NonNull
-    private static Answer refused(@NonNull String code, @NonNull String message) throws JSONException {
+    static Answer refused(@NonNull String code, @NonNull String message) throws JSONException {
         return new Answer(REFUSED, "", message, new JSONObject().put("ok", false).put("error", code).put("message", message)
             .put("_statusCode", code.startsWith("bad_") ? 400 : code.startsWith("no_") ? 404 : 409));
     }
@@ -368,7 +420,7 @@ public final class NamedTerminals implements TerminalsByName {
 
     /** The first line, cut to fit beside others. */
     @NonNull
-    private static String brief(@NonNull String text) {
+    static String brief(@NonNull String text) {
         String line = text.trim().split("\n", 2)[0].trim();
         return line.length() > 80 ? line.substring(0, 79) + "…" : line.length() < text.trim().length() ? line + " …" : line;
     }

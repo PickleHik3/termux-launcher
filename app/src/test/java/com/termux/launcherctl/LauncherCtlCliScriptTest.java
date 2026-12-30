@@ -464,6 +464,24 @@ public class LauncherCtlCliScriptTest {
     }
 
     @Test
+    public void anAgentIsStartedWithWordsAndNotWithACommand() throws Exception {
+        server.answer(200, "text/plain; charset=utf-8", "0 tests (Codex) is at work: launcherctl wait tests waits for it\n");
+        Run result = run("p7", "start", "tests", "--agent", "codex", "--model=gpt x", "--cwd", "/", "--", "Don't \"stop\",\nfix $it", "--now");
+        assertEquals(0, result.code);
+        assertEquals("tests (Codex) is at work: launcherctl wait tests waits for it\n", result.err);
+        Request sent = server.requests.poll();
+        assertEquals("POST /v1/terminals/tests/start", decoded(sent.line));
+        assertEquals("{\"agent\":\"codex\",\"model\":\"gpt x\",\"cwd\":\"/\",\"command\":[\"Don't \\\"stop\\\",\\nfix $it\",\"--now\"],"
+            + "\"caller\":\"p7\",\"format\":\"text\"}", sent.body);
+        for (String[] mistake : new String[][] {{"start", "tests", "--agent", "codex"}, {"start", "tests", "--agent"}, {"start", "tests", "--agent", "codex", "--", ""},
+                {"start", "tests", "--model", "x", "--", "make"}, {"run", "tests", "--agent", "codex", "--", "fix it"}}) {
+            Run wrong = run(null, mistake);
+            assertEquals(Arrays.toString(mistake) + wrong.err, 125, wrong.code);
+        }
+        assertTrue(server.requests.toString(), server.requests.isEmpty());
+    }
+
+    @Test
     public void whatLauncherctlCouldNotDoIsToldApartFromWhatTheCommandDid() throws Exception {
         String[][] mistakes = {{"run"}, {"run", "tests"}, {"run", "make", "test"}, {"run", "tests", "--"}, {"run", "--", "make"},
             {"run", "tests", "--bogus", "--", "make"}, {"run", "tests", "--timeout", "120000", "--", "make"},

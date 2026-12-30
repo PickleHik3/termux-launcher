@@ -32,6 +32,14 @@ public interface TerminalsByName {
     Answer run(@NonNull String caller, @NonNull String name, @NonNull String command, @Nullable String cwd, long waitMs,
                boolean start, @NonNull BooleanSupplier gone) throws JSONException;
 
+    /**
+     * Has the coding agent {@code agent} work on {@code task} in {@code cwd}, called {@code name} from then on: the other
+     * verbs reach it as they do a terminal (ADR 0091). Does not wait for its end.
+     */
+    @NonNull
+    Answer startAgent(@NonNull String caller, @NonNull String name, @NonNull String agent, @Nullable String model, @NonNull String task,
+                      @Nullable String cwd, @NonNull BooleanSupplier gone) throws JSONException;
+
     /** Waits until what runs in {@code name} has ended, asks something, or printed {@code text}. */
     @NonNull
     Answer await(@NonNull String caller, @NonNull String name, @Nullable String text, long waitMs, @NonNull BooleanSupplier gone)

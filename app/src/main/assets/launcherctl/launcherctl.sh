@@ -16,6 +16,7 @@ Terminals. NAME is one you choose, such as tests or web; the first run or start 
 keeps its folder and variables. Nothing here takes the person away from what they look at:
   run NAME -- CMD [ARGS...]       run CMD there and wait: its output, and its exit code
   start NAME -- CMD [ARGS...]     the same without waiting, for a server or a long build
+  start NAME --agent A -- TEXT    give work to another coding agent
   status                          your terminals, and what the person is looking at
   read NAME                       what the last command there printed
   wait NAME [--for TEXT]          until it ends, or prints TEXT
@@ -56,7 +57,7 @@ Usage:
 
 Terminals by name:
   run NAME -- CMD | start NAME -- CMD | status | read NAME | wait NAME | send NAME TEXT
-  stop NAME | show NAME
+  stop NAME | show NAME | start NAME --agent AGENT -- TEXT
 
 Apps:
   launch APP                      open an app, by its name or package
@@ -146,13 +147,24 @@ launcherctl start - start a command in a terminal of yours, and go on
 
 Usage:
   launcherctl start NAME [--cwd DIR] -- CMD [ARGS...]
+  launcherctl start NAME --agent AGENT [--model MODEL] [--cwd DIR] -- TEXT
 
 As launcherctl run, for what is there to go on: a server, a watcher, a long build. It answers
 after a moment, with what CMD has printed by then, and exits 0 when it runs. When CMD has ended by
 then, start says how and exits with its code.
 
+With --agent a coding agent works on TEXT, called NAME: claude, codex, opencode or pi, when it is
+installed and the person has switched on "Other agents" (Settings, AI, Experimental). It has seen
+nothing of what you did, so TEXT is all it knows. It works in a chat on the Assistant page, where
+the person sees its steps and is asked about them; you cannot answer for them. While another agent
+works in the same Git project it gets a worktree of its own, and start says which. An agent that was
+started this way cannot start another.
+
   launcherctl start web -- npm run dev
   launcherctl wait web --for 'ready in'
+
+  launcherctl start tests --agent codex -- "Run the tests in app/ and fix what fails"
+  launcherctl wait tests --timeout 10m
 EOF
       ;;
     status) cat <<'EOF'
@@ -163,7 +175,8 @@ Usage:
 
 The first line is what is in front of the person. Then one line for each terminal: its name, how
 it stands (running 12 min, waits for an answer, exit 2, 3 min ago), its last command and, while
-that runs, the last line it printed. --json adds the folder and the whole command.
+that runs, the last line it printed. --json adds the folder and the whole command. The agents you started
+come last, each with the step it is at.
 
 You see the terminals you opened, and those the person shared with you. Another agent has its own.
 EOF
@@ -174,7 +187,8 @@ launcherctl read - what the last command in a terminal printed
 Usage:
   launcherctl read NAME [--lines N]
 
-The last 60 lines of it, or N, up to 2000. It works while the command runs and after it.
+The last 60 lines of it, or N, up to 2000. It works while the command runs and after it. For an
+agent you started: all of its last answer.
 EOF
       ;;
     wait) cat <<'EOF'
@@ -187,6 +201,9 @@ Answers when the command there has ended, as launcherctl run does: its output, a
 as wait's own. With --for TEXT it answers as soon as the command has printed TEXT, with that line,
 and exits 0; 1 when it ended without. It waits for a minute, or for --timeout TIME (90, 90s, 5m;
 10m at most), then exits 124: wait again to go on.
+
+For an agent you started it answers when that is done, with its last words; 1 when it failed or was
+stopped.
 
   launcherctl wait web --for 'Listening on'
 EOF
@@ -202,6 +219,9 @@ TEXT is typed there, and Enter after it: an answer to a question, a line for a p
 them. KEY is ctrl+c, ctrl+d, enter, esc, up or down. It answers with what the program shows a
 moment later. At a prompt nothing is typed: launcherctl run NAME -- CMD runs a command.
 
+An agent you started is told TEXT after the step it is at, or goes on with it when it had ended. It
+takes no keys.
+
   launcherctl send tests y
   launcherctl send web --key ctrl+c
 EOF
@@ -214,6 +234,8 @@ Usage:
 
 Ends what runs there and closes the terminal. Its output is gone with it. To end the command and
 keep the terminal: launcherctl send NAME --key ctrl+c
+
+An agent you started stops working, and keeps its name: launcherctl send NAME TEXT lets it go on.
 EOF
       ;;
     show) cat <<'EOF'
@@ -222,7 +244,7 @@ launcherctl show - bring something in front of the person
 Usage:
   launcherctl show NAME
 
-NAME is one of your terminals, or a Workspace's number or name. It takes the person away from
+NAME is one of your terminals or agents, or a Workspace's number or name. It takes the person away from
 what they are doing, so only when they asked to see it.
 EOF
       ;;
@@ -909,11 +931,18 @@ timeout_of() {
 named_run() {
   a_name "$@"
   shift
-  opt_timeout= opt_cwd= dashes=
+  opt_timeout= opt_cwd= opt_agent= opt_model= dashes=
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --) dashes=yes; shift; break ;;
       -h|--help) group_help "$GROUP"; exit 0 ;;
+      --agent|--agent=*|--model|--model=*)
+        [ "$GROUP" = start ] || mistake "only start takes ${1%%=*}"
+        case "$1" in
+          *=*) set_option "$(printf '%s' "${1%%=*}" | tr -d -)" "${1#*=}"; shift ;;
+          *) [ "$#" -gt 1 ] || mistake "$1 needs a value"; set_option "${1#--}" "$2"; shift 2 ;;
+        esac
+        ;;
       --cwd|--timeout)
         [ "$#" -gt 1 ] || mistake "$1 needs a value"
         set_option "${1#--}" "$2"
@@ -924,7 +953,11 @@ named_run() {
       *) mistake "-- goes before the command: launcherctl $GROUP $NAME -- $1" ;;
     esac
   done
+  [ -z "$opt_model" ] || [ -n "$opt_agent" ] || mistake "--model is for --agent"
+  [ -z "$opt_agent" ] || { [ -n "$dashes" ] && [ -n "$*" ]; } || mistake "what is it to do? launcherctl start $NAME --agent $opt_agent -- \"TEXT\""
   [ -n "$dashes" ] && [ -n "$*" ] || mistake "which command? launcherctl $GROUP $NAME -- CMD"
+  text agent "$opt_agent"
+  text model "$opt_model"
   API_MAX_TIME=40
   if [ "$GROUP" = run ]; then timeout_of "${opt_timeout:-$RUN_WAIT_S}"
   elif [ -n "$opt_timeout" ]; then mistake "start does not wait: launcherctl wait $NAME does"; fi
