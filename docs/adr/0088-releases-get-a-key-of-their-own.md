@@ -70,12 +70,13 @@ The switch is made in one sitting, with no test build put on a phone in between:
 | State | Termux and Trmx releases |
 |---|---|
 | no key made | go out with the test key |
-| GitHub has the key, the lineage is not committed | stop at signing |
+| GitHub has the key, the lineage is not committed and pushed | stop at signing |
 | the lineage is made here, not committed | go out with the test key, but `dev-install.sh` already signs with the new one, and a phone on Android 14 or later that took such a build refuses them |
 | GitHub has the key, the lineage is committed | go out with the release key |
 
-The first drop with the key is held (`--key-ok`) until signing on GitHub, an update on a real phone and one through
-Obtainium were tried and the add-ons' releases are ready to go out with it. At least one pre-release carries the key
+The first drop with the key is held between `--prepare`, where GitHub signs its APKs, and `--publish` (`--key-ok`): those
+APKs are first tried as an update on a real phone and through Obtainium, and the add-ons' releases are made ready to go
+out with it. At least one pre-release carries the key
 before 2.0.0, so that testers meet a mistake before everybody on v1 does.
 
 ## Consequences

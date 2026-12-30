@@ -55,14 +55,15 @@ cert="$("$APKSIGNER" lineage --in "$LINEAGE" --print-certs | sed -n 's/^Signer #
 if [ "$LINEAGE" = "$ROOT/app/release-lineage.bin" ]; then
   sed -i '/^Known and intended: every published APK/,$d' "$ROOT/SECURITY.md"
   cat >> "$ROOT/SECURITY.md" <<TEXT
-Releases of the Termux and Trmx editions and their add-ons are signed with this project's release key. On
-Android 14 and later, Android takes updates from that key alone. Its certificate's SHA-256 digest:
+v2 releases of the Termux and Trmx editions, and releases of their add-ons, are signed with this project's
+release key when they were made after $(date +%F). On Android 14 and later, Android then takes updates from
+that key alone. Its certificate's SHA-256 digest:
 
     $cert
 
-Known and intended: on Android 8 to 13, and in the Nix and VAJ editions, APKs count as signed with the
-repository's shared test key (\`testkey_untrusted.jks\`), which anyone can use. Install builds only from this
-project's GitHub releases.
+Known and intended: every other release, the Nix and VAJ editions, and all APKs on Android 8 to 13 count as
+signed with the repository's shared test key (\`testkey_untrusted.jks\`), which anyone can use. Install builds
+only from this project's GitHub releases.
 TEXT
 fi
 cat <<TEXT
@@ -82,7 +83,9 @@ Termux and Trmx releases stop at signing.
      done
 3. For builds from this computer to go over a release on a phone, leave release.jks where it is and put the
    password in a file "password" beside it (chmod 600). Otherwise move release.jks away from here:
-   dev-install.sh and pong-install.sh stop when they find the key without its password.
-4. Commit app/release-lineage.bin and SECURITY.md, with no drop prepared and unpublished: its commit has no
-   lineage, so its APKs can't be built any more.
+   dev-install.sh, pong-install.sh and a drop's check on the release phone stop when they find the key without
+   its password.
+4. Commit app/release-lineage.bin and SECURITY.md and push them: the add-ons read the lineage from GitHub. No
+   drop may be prepared and unpublished then: its commit has no lineage, so its APKs can't be built any more.
+   main gets the same SECURITY.md, since GitHub shows that one.
 TEXT

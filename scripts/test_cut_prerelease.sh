@@ -129,11 +129,15 @@ case_the_switch_to_the_release_key() {
     o=$(cut --publish --test-key-ok $(code --edition-diff-ok "$o") $(code --installs-ok "$o") 1.1.0-pre.1); is "on their word: published" "$?$(out_now)" "0nix-v1.1.0-pre.1 trmx-v1.1.0-pre.1 v1.1.0-pre.1 vaj-v1.1.0-pre.1"
     notes second; git commit -qam notes; git push -q origin v2; o=$(cut 1.1.0-pre.2); is "the word was for one drop: exit" $? 1
     echo lineage > app/release-lineage.bin; notes third; git add -A; git commit -qm key; git push -q origin v2
-    o=$(cut 1.1.0-pre.2); is "first with the key, trial: exit" $? 0; has "first with the key: asks for its checks" "$o" "Obtainium"; k=$(code --key-ok "$o")
-    before=$(refs); o=$(cut --publish 1.1.0-pre.2); is "first with the key, unchecked: exit" $? 1; is "first with the key, unchecked: origin untouched" "$(refs)" "$before"
+    o=$(cut 1.1.0-pre.2); is "first with the key, trial: exit" $? 0; has "first with the key, trial: says what comes" "$o" "checks to make before --publish"
+    before=$(refs); o=$(cut --publish 1.1.0-pre.2); is "first with the key, unprepared: exit" $? 1; is "first with the key, unprepared: origin untouched" "$(refs)" "$before"
+    o=$(cut --prepare 1.1.0-pre.2); is "first with the key, prepare: exit" $? 0; has "first with the key, prepare: the checks" "$o" "Obtainium"
+    has "their APK is a draft now" " $(drafts) " " $(sed -n 's/.*gh release download \(v[^ ]*\) .*/\1/p' <<<"$o") "; has "Trmx too" "$o" "trmx-v1.1.0-pre.2: its APK over trmx-v1.1.0-pre.1"
+    k=$(sed -n 's/^Then --publish with \(--key-ok [0-9a-f]*\)$/\1/p' <<<"$o")
+    o=$(cut --publish 1.1.0-pre.2); is "first with the key, unchecked: exit" $? 1; hasnt "first with the key, unchecked: no tag" "$(refs)" "refs/tags/v1.1.0-pre.2"
     # shellcheck disable=SC2086
     o=$(cut --publish $k 1.1.0-pre.2); is "first with the key, checked: exit" $? 0
-    notes fourth; git commit -qam notes; git push -q origin v2; o=$(cut 1.1.0-pre.3); is "the one after: exit" $? 0; hasnt "the one after: nothing more to check" "$o" "--key-ok"
+    notes fourth; git commit -qam notes; git push -q origin v2; o=$(cut 1.1.0-pre.3); is "the one after: exit" $? 0; hasnt "the one after: nothing more to check" "$o" "release key"
 }
 
 case_the_phone_after_the_release_key() {
