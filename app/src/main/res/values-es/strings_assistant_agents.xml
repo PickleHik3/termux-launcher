@@ -2,7 +2,8 @@
 <!-- Work given to coding agents (ADR 0091): the switch, and the chat each of them has. -->
 <resources>
     <string name="assistant_agents_title">Otros agentes</string>
-    <string name="assistant_agents_line">El Asistente puede dar trabajo a Claude Code, Codex, OpenCode y pi.</string>
+    <string name="assistant_agents_line">Chatea con Claude Code, Codex, OpenCode o pi en la página del Asistente, o deja que el Asistente les dé trabajo.</string>
+    <string name="assistant_agents_header">Agentes</string>
     <string name="assistant_agents_installed">Instalados</string>
     <string name="assistant_agents_none">Ninguno</string>
     <string name="assistant_agent_open">abrir su chat</string>

@@ -31,7 +31,9 @@ final class AssistantAddCard {
         /** A model that can use none. */
         PLAIN_MODEL,
         /** A coding agent: it has its folder, and is given pictures. */
-        CODING_AGENT
+        CODING_AGENT,
+        /** One in a chat that has not begun: it has no folder yet. */
+        CODING_AGENT_TO_COME
     }
 
     interface Host {
@@ -98,11 +100,14 @@ final class AssistantAddCard {
     void show(@NonNull Context c, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantUi.Palette p) {
         String title = c.getString(R.string.assistant_add_title);
         AssistantCardList list = new AssistantCardList(c, p).title(title);
-        if (host.answers() == Answers.CODING_AGENT) {
+        if (host.answers() == Answers.CODING_AGENT || host.answers() == Answers.CODING_AGENT_TO_COME) {
             list.row(R.drawable.ic_symbol_photo, c.getString(R.string.assistant_add_picture), null, 0, () -> {
                 card.dismiss();
                 host.addPicture();
             });
+            String folder = host.folder();
+            if (host.answers() == Answers.CODING_AGENT_TO_COME) list.row(R.drawable.ic_symbol_folder, c.getString(R.string.assistant_add_folder),
+                folder != null ? shown(folder) : c.getString(R.string.assistant_add_folder_note), 0, () -> folders(c, at, p));
         } else if (host.answers() == Answers.PLAIN_MODEL) {
             list.note(c.getString(R.string.assistant_add_words_only, host.modelName()))
                 .row(R.drawable.ic_ms_auto_awesome, c.getString(R.string.assistant_choose_model), null, 0, () -> host.chooseModel(at));

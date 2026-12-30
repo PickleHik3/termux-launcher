@@ -24,6 +24,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.ai.TaiModelNames;
+import com.termux.app.assistant.link.CodingAgent;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -44,6 +45,9 @@ final class AssistantModelMenu {
         @NonNull Map<String, AssistantModelPresenter.Failure> failures();
 
         void choose(@NonNull String modelId);
+
+        /** New chats are held with it. */
+        void chooseAgent(@NonNull CodingAgent agent);
 
         /** {@code id}: as the service names it. */
         void chooseOnline(@NonNull String id);
@@ -101,6 +105,19 @@ final class AssistantModelMenu {
         }
     }
 
+    /** The coding agents that can answer instead of a model, and the one that does; none where they are switched off. */
+    static final class Agents {
+        static final Agents NONE = new Agents(Collections.emptyList(), null);
+
+        @NonNull final List<CodingAgent> all;
+        @Nullable final CodingAgent chosen;
+
+        Agents(@NonNull List<CodingAgent> all, @Nullable CodingAgent chosen) {
+            this.all = all;
+            this.chosen = chosen;
+        }
+    }
+
     /** What stands in one row of the list. */
     private static final class Row {
         @NonNull final String name;
@@ -130,6 +147,7 @@ final class AssistantModelMenu {
     @Nullable private AssistantUi.Palette palette;
     @Nullable private AssistantModelStatus.Snapshot models;
     @Nullable private Online online;
+    @NonNull private Agents agents = Agents.NONE;
     @NonNull private List<Row> rows = Collections.emptyList();
     /** What the rows were made for. */
     @Nullable private AssistantModelStatus.Snapshot made;
@@ -155,15 +173,18 @@ final class AssistantModelMenu {
         return list;
     }
 
+    /** {@code about}: what there is to say and do about the agent that answers in the open chat; null for none. */
     void show(@NonNull Context context, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantModelStatus.Snapshot models, @NonNull Online online,
-              @Nullable AssistantChatMeter.Reading chat, @NonNull AssistantUi.Palette p) {
+              @NonNull Agents agents, @Nullable View about, @Nullable AssistantChatMeter.Reading chat, @NonNull AssistantUi.Palette p) {
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         palette = p;
         this.models = models;
         this.online = online;
+        this.agents = agents;
         this.chat = chat;
         content.addView(context(context));
+        if (about != null) content.addView(about);
         content.addView(line(context));
         RecyclerView list = (RecyclerView) LayoutInflater.from(context).inflate(R.layout.assistant_model_list, content, false);
         list.setLayoutManager(new LinearLayoutManager(context));
@@ -240,6 +261,12 @@ final class AssistantModelMenu {
             : c.getString(R.string.assistant_model_state_downloading, state.percent);
     }
 
+    void onAgents(@NonNull Agents agents) {
+        if (this.agents.all.equals(agents.all) && this.agents.chosen == agents.chosen) return;
+        this.agents = agents;
+        remake();
+    }
+
     void onOnline(@NonNull Online online) {
         // One that was there already stays where it is.
         boolean known = this.online != null && this.online.all != null && !this.online.all.isEmpty();
@@ -276,7 +303,8 @@ final class AssistantModelMenu {
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = AssistantUi.text(c);
         AssistantUi.typeWeight(title, 16f, 22f, 600, palette.onSurface);
-        title.setText(R.string.assistant_context);
+        if (agents.chosen != null) title.setText(agents.chosen.title);
+        else title.setText(R.string.assistant_context);
         ViewCompat.setAccessibilityHeading(title, true);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tp.setMarginStart(side);
@@ -360,9 +388,21 @@ final class AssistantModelMenu {
     private List<Row> rows(@NonNull Context c) {
         made = models;
         madeWith = new HashMap<>(host.failures());
-        String chosen = models.defaultModel.modelId;
+        String chosen = agents.chosen != null ? "" : models.defaultModel.modelId;
         boolean remote = AssistantModelPresenter.isRemote(chosen);
         List<Row> rows = new ArrayList<>();
+        if (!agents.all.isEmpty()) {
+            Row over = new Row(c.getString(R.string.assistant_agents_header));
+            over.heading = true;
+            rows.add(over);
+        }
+        for (CodingAgent agent : agents.all) {
+            Row row = new Row(agent.title);
+            row.chosen = agent == agents.chosen;
+            if (row.chosen) row.icon = R.drawable.ic_rl_check;
+            row.tap = () -> host.chooseAgent(agent);
+            rows.add(row);
+        }
         Row heading = new Row(c.getString(R.string.tai_sources_header));
         heading.heading = true;
         rows.add(heading);

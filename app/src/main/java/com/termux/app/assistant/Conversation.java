@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.assistant.link.CodingAgent;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -124,6 +126,11 @@ final class Conversation {
         /** The coding agent that answers in the chat; null where the Assistant does. Off the main thread. */
         @Nullable default StartedAgent agentOf(long chatId) {
             return null;
+        }
+
+        /** A new chat with {@code kind}, in {@code folder} of the user's or, for null, in its own. Below 0 when it cannot be. Off the main thread. */
+        default long beginWith(@NonNull CodingAgent kind, @Nullable String folder) {
+            return -1L;
         }
 
         /** Whether the chat's commands run in the sandbox. Off the main thread. */
@@ -284,7 +291,7 @@ final class Conversation {
         @Nullable String folder;
         /** The chat's commands run in the sandbox. */
         boolean sandbox;
-        /** The coding agent that answers here; null where the Assistant does. */
+        /** The coding agent that answers here, or is to in the chat to come; null where the Assistant does. */
         @Nullable StartedAgent agent;
         /** The title of the chat that started it; null for none. */
         @Nullable String startedIn;
@@ -425,6 +432,8 @@ final class Conversation {
     /** The same for the sandbox. */
     private boolean sandbox;
     @Nullable private StartedAgent agent;
+    /** Who answers in the chats to come; null for the Assistant. */
+    @Nullable private CodingAgent next;
     @Nullable private String startedIn;
     /** Chats that are being made for a question. */
     private int beginning;
@@ -527,7 +536,7 @@ final class Conversation {
         now.beginning = beginning > 0;
         now.folder = folder;
         now.sandbox = sandbox;
-        now.agent = agent;
+        now.agent = chatId > 0 ? agent : next == null ? null : StartedAgent.toCome(next);
         now.startedIn = startedIn;
         now.work = new LinkedHashMap<>(offWork);
         now.work.putAll(work());
@@ -678,6 +687,15 @@ final class Conversation {
         changed(Change.THREAD);
     }
 
+    /** New chats are held with {@code kind}, or the Assistant for null. One that is open stays whose it is. */
+    void setNext(@Nullable CodingAgent kind) {
+        if (kind == next) return;
+        next = kind;
+        // An agent brings its own programs, and none of them runs in there.
+        if (kind != null && chatId <= 0) sandbox = false;
+        if (chatId <= 0) changed(Change.THREAD);
+    }
+
     void open(long id) {
         startedNew();
         switchTo(id);
@@ -782,15 +800,19 @@ final class Conversation {
         startedNew();
         beginning++;
         final String works = folder;
-        final boolean boxed = sandbox;
+        final CodingAgent with = next;
+        final boolean boxed = sandbox && with == null;
         io.execute(() -> {
-            long made = store.createChat(clock.getAsLong());
+            long made = with != null ? runner.beginWith(with, works) : store.createChat(clock.getAsLong());
             // Before its first question: that one is answered there already. Never outside the sandbox when it was to be in it.
             final long id = made >= 0 && boxed && !runner.setInSandbox(made, true) ? -1L : made;
-            boolean there = id >= 0 && works != null && runner.setFolder(id, works);
+            boolean there = id >= 0 && works != null && (with != null || runner.setFolder(id, works));
             main.execute(() -> {
                 beginning--;
                 if (id < 0) {
+                    Observer asked = observer;
+                    // The conversation of an agent stays in the folder it begins in: not in another than the user meant.
+                    if (with != null && works != null && asked != null) asked.onFolderRefused();
                     sent(text, images, false);
                     return;
                 }
@@ -798,6 +820,7 @@ final class Conversation {
                 switchTo(id);
                 if (there) folder = works;
                 sandbox = boxed;
+                if (with != null) agent = new StartedAgent(id, with, "", null, null, 0L);
                 Observer o = observer;
                 if (!there && works != null && o != null) o.onFolderRefused();
                 dispatch(id, text, images);

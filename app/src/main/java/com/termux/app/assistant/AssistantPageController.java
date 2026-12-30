@@ -38,6 +38,7 @@ import com.termux.app.page.PageDock;
 import com.termux.app.page.PageHost;
 import com.termux.terminal.TerminalSession;
 import com.termux.app.ReducedMotion;
+import com.termux.app.assistant.link.CodingAgent;
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
 import com.termux.app.activities.SettingsActivity;
@@ -169,6 +170,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Nullable private AssistantNoticeView.Content composerNotice;
     private boolean micRequestPending;
     private final AssistantModelMenu modelMenu;
+    private final OtherAgentSettings agentSettings;
+    /** The coding agents that are installed, as they were found last; none while they are switched off. */
+    @NonNull private List<CodingAgent> agentsHere = java.util.Collections.emptyList();
     /** What the online service last said it has, and the address of that. */
     @Nullable private List<String> onlineModels;
     @NonNull private String onlineModelsOf = "";
@@ -219,6 +223,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             : new Conversation(AssistantChatStore.getInstance(app), engine, Conversation.memoryIn(prefs()),
                 window::servingWindowTokens, io, main::post, System::currentTimeMillis);
         this.conversation.setObserver(this);
+        agentSettings = new OtherAgentSettings(app);
+        this.conversation.setNext(agentSettings.picked());
         offers = new AssistantOffersController(app, chatView.composer()::setOffer, prefs(), io, new AssistantOffersController.Host() {
             @Override public void sortNow() { CategorySortNow.start(context); }
             @Override public void say(@NonNull String message) { AppNotice.show(context, message); }
@@ -289,6 +295,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         // Settings may have changed what was said of the folder; one the chat has only now is looked at below.
         projectAsk.look();
         conversation.attach();
+        // They may have been switched off, or installed, meanwhile.
+        conversation.setNext(agentSettings.picked());
+        lookForAgents();
         render();
         // What was counted while nobody looked was not read.
         meter.stale(conversation.openChatId());
@@ -530,7 +539,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantMissed.Picked fresh = missedOffer.fresh();
         AssistantModelStatus.Kind kind = snapshot == null ? AssistantModelStatus.Kind.NONE : snapshot.defaultModel.state.kind;
         boolean online = kind == AssistantModelStatus.Kind.REMOTE_READY;
-        boolean answers = online ? !Boolean.FALSE.equals(notifications.sends()) : kind == AssistantModelStatus.Kind.READY
+        boolean answers = conversation.snapshot().agent != null ? false : online ? !Boolean.FALSE.equals(notifications.sends()) : kind == AssistantModelStatus.Kind.READY
             || kind == AssistantModelStatus.Kind.LOADING || kind == AssistantModelStatus.Kind.DOWNLOADED;
         chatView.setMissed(fresh == null || !answers ? "" : notifications.saysCount(fresh.count),
             fresh == null || !answers ? "" : context.getString(R.string.assistant_missed_since,
@@ -617,8 +626,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void renderExtras(@NonNull Conversation.Snapshot snap) {
-        // An agent keeps its folder, which its card tells.
-        String folder = snap.agent == null ? snap.folder : null;
+        // An agent keeps its folder once it has begun, and its card tells it.
+        String folder = snap.agent == null || snap.chatId <= 0L ? snap.folder : null;
         chatView.composer().setExtras(snap.sandbox, folder == null ? null : AssistantAddCard.shown(folder,
             new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH)), attached);
     }
@@ -710,13 +719,15 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private boolean seesPictures() {
-        return engine.worksInTerminals() && new TaiRemoteSettings(context.getApplicationContext()).understandsImages();
+        // An agent gets their files, and opens them with its own model.
+        return conversation.snapshot().agent != null || engine.worksInTerminals() && new TaiRemoteSettings(context.getApplicationContext()).understandsImages();
     }
 
     /** What the Add card asks of the page. */
     private final class Adds implements AssistantAddCard.Host {
         @NonNull @Override public AssistantAddCard.Answers answers() {
-            return conversation.snapshot().agent != null ? AssistantAddCard.Answers.CODING_AGENT
+            Conversation.Snapshot now = conversation.snapshot();
+            return now.agent != null ? now.chatId > 0L ? AssistantAddCard.Answers.CODING_AGENT : AssistantAddCard.Answers.CODING_AGENT_TO_COME
                 : engine.worksInTerminals() ? AssistantAddCard.Answers.ASSISTANT : AssistantAddCard.Answers.PLAIN_MODEL;
         }
         @NonNull @Override public String modelName() { return modelInUse(); }
@@ -1850,7 +1861,40 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** How full the chat is, or what it cost, is read. */
     private void onMeter() {
         updateChip();
-        modelMenu.onChat(meter.reading());
+        modelMenu.onChat(conversation.snapshot().agent == null ? meter.reading() : null);
+    }
+
+    /** Which agents are installed is looked up beside the page, and the open list shows what came of it. */
+    private void lookForAgents() {
+        if (!agentSettings.isOn()) {
+            agentsHere = java.util.Collections.emptyList();
+            return;
+        }
+        List<CodingAgent> found = new ArrayList<>();
+        away(() -> found.addAll(OtherAgentSettings.present()), () -> {
+            agentsHere = found;
+            StartedAgent now = conversation.snapshot().agent;
+            modelMenu.onAgents(new AssistantModelMenu.Agents(found, now == null ? null : now.kind));
+        });
+    }
+
+    @Override
+    public void chooseAgent(@NonNull CodingAgent agent) {
+        answersWith(agent);
+    }
+
+    /** Chats are held with {@code agent} from now on, or with the Assistant for null. A chat stays whose it is: one that has begun is left for a new one. */
+    private void answersWith(@Nullable CodingAgent agent) {
+        Conversation.Snapshot now = conversation.snapshot();
+        agentSettings.setPicked(agent);
+        conversation.setNext(agent);
+        boolean leaves = now.chatId > 0L && (now.agent == null ? agent != null : now.agent.kind != agent);
+        if (leaves) {
+            leaveChat();
+            conversation.newChat();
+            conversation.setFolder(now.folder);
+        }
+        offerSummary();
     }
 
     private void openModelMenu() {
@@ -1859,7 +1903,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     private void openModelMenu(@NonNull AssistantPopupCard.Anchor at) {
         Conversation.Snapshot chat = conversation.snapshot();
-        if (chat.agent != null) {
+        if (chat.agent != null && !chat.agent.usersOwn()) {
             agentCard(chat, chat.agent, at);
             return;
         }
@@ -1869,7 +1913,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         TaiRemoteSettings settings = new TaiRemoteSettings(app);
         String address = settings.baseUrl();
         if (!address.equals(onlineModelsOf)) onlineModels = null;
-        modelMenu.show(context, at, snap, online(settings), meter.reading(), palette);
+        CodingAgent agent = chat.agent == null ? null : chat.agent.kind;
+        modelMenu.show(context, at, snap, online(settings), new AssistantModelMenu.Agents(agentsHere, agent),
+            agent == null || chat.chatId <= 0L ? null : onAgent(new AssistantCardList(context, palette), chat, chat.agent).view,
+            agent == null ? meter.reading() : null, palette);
+        lookForAgents();
         if (!settings.isConfigured()) return;
         askService(() -> {
             TaiRemoteSettings asked = new TaiRemoteSettings(app);
@@ -1889,7 +1937,20 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** Who answers in an agent's chat, where, and where else the conversation can go on. */
     private void agentCard(@NonNull Conversation.Snapshot chat, @NonNull StartedAgent agent, @NonNull AssistantPopupCard.Anchor at) {
         String title = StartedAgent.title(agent.kind, agent.name);
-        AssistantCardList list = new AssistantCardList(context, palette).title(title);
+        AssistantCardList list = onAgent(new AssistantCardList(context, palette).title(title), chat, agent);
+        if (chat.startedIn != null) {
+            list.row(R.drawable.ic_assistant_back, chat.startedIn.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chat.startedIn,
+                context.getString(R.string.assistant_agent_from), 0, () -> {
+                    popup.dismiss();
+                    openChat(agent.parent);
+                });
+        }
+        popup.show(list.view, at, LATER_DP, title, palette, null);
+    }
+
+    /** Where {@code agent} works, and the way to its conversation in a terminal. */
+    @NonNull
+    private AssistantCardList onAgent(@NonNull AssistantCardList list, @NonNull Conversation.Snapshot chat, @NonNull StartedAgent agent) {
         if (chat.folder != null) {
             list.note(AssistantAddCard.shown(chat.folder, new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH)));
         }
@@ -1904,14 +1965,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                     if (!opened[0]) AppNotice.show(context, context.getString(R.string.assistant_agent_terminal_failed));
                 });
             });
-        if (chat.startedIn != null) {
-            list.row(R.drawable.ic_assistant_back, chat.startedIn.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chat.startedIn,
-                context.getString(R.string.assistant_agent_from), 0, () -> {
-                    popup.dismiss();
-                    openChat(agent.parent);
-                });
-        }
-        popup.show(list.view, at, LATER_DP, title, palette, null);
+        return list;
     }
 
     /** Beside {@link #io}: a service may take its time, and the chats are kept there. */
@@ -1933,6 +1987,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void chooseOnline(@NonNull String id) {
+        answersWith(null);
         Context app = context.getApplicationContext();
         new TaiRemoteSettings(app).setModelId(id);
         status.setDefaultAssistantModel(TaiFunctionModels.REMOTE_PREFIX + id, r -> render());
@@ -1960,6 +2015,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void choose(@NonNull String modelId) {
+        answersWith(null);
         status.setDefaultAssistantModel(modelId, r -> {
             failures.remove(modelId);
             status.load(l -> {

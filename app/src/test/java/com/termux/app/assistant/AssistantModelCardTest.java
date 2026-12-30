@@ -12,6 +12,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.termux.app.assistant.link.CodingAgent;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -82,7 +84,48 @@ public class AssistantModelCardTest {
         AssistantModelStatus.State away = new AssistantModelStatus.State(AssistantModelStatus.Kind.NOT_DOWNLOADED, -1);
         menu.show(activity, AssistantPopupCard.Anchor.of(page), new AssistantModelStatus.Snapshot(remote,
             new AssistantModelStatus.Entry(AssistantModelStatus.MODEL_E2B, away),
-            new AssistantModelStatus.Entry(AssistantModelStatus.MODEL_E4B, away)), online, null, AssistantUi.Palette.read(page));
+            new AssistantModelStatus.Entry(AssistantModelStatus.MODEL_E4B, away)), online, AssistantModelMenu.Agents.NONE, null, null, AssistantUi.Palette.read(page));
+    }
+
+    @Test
+    public void theAgentsStandOverTheModelsAndOnlyOneOfAllIsChosen() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_Light);
+        FrameLayout page = new FrameLayout(activity);
+        activity.setContentView(page);
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        Host host = new Host();
+        AssistantModelMenu menu = new AssistantModelMenu(new AssistantPopupCard(page), host);
+        open(menu, activity, page, online(java.util.Arrays.asList("model-" + IN_USE)));
+        assertEquals("[Models, model-60*, Gemma]", said(settled(menu)));
+        List<CodingAgent> both = java.util.Arrays.asList(CodingAgent.CLAUDE, CodingAgent.CODEX);
+        menu.onAgents(new AssistantModelMenu.Agents(both, null));
+        assertEquals("[Agents, Claude Code, Codex, Models, model-60*, Gemma]", said(settled(menu)));
+        menu.onAgents(new AssistantModelMenu.Agents(both, CodingAgent.CODEX));
+        RecyclerView list = settled(menu);
+        assertEquals("[Agents, Claude Code, Codex*, Models, model-60, Gemma]", said(list));
+        list.findViewHolderForAdapterPosition(1).itemView.performClick();
+        assertEquals(CodingAgent.CLAUDE, host.agent);
+    }
+
+    /** The rows' names, the chosen one with a star, and the phone's own as one. */
+    private static String said(RecyclerView list) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < list.getAdapter().getItemCount(); i++) {
+            View row = list.findViewHolderForAdapterPosition(i).itemView;
+            String name = name(row).toLowerCase(java.util.Locale.ROOT);
+            if (name.contains("gemma")) {
+                if (!out.contains("Gemma")) out.add("Gemma");
+            } else {
+                out.add(name(row).replace("Model 60", "model-60") + (row.isSelected() ? "*" : ""));
+            }
+        }
+        return out.toString();
+    }
+
+    private static String name(View row) {
+        while (!(row instanceof android.widget.TextView)) row = ((android.view.ViewGroup) row).getChildAt(0);
+        return ((android.widget.TextView) row).getText().toString();
     }
 
     private static boolean shows(RecyclerView list, int row) {
@@ -102,6 +145,8 @@ public class AssistantModelCardTest {
         @NonNull @Override public Map<String, AssistantModelPresenter.Failure> failures() { return new HashMap<>(); }
         @Override public void choose(@NonNull String modelId) { }
         @Override public void chooseOnline(@NonNull String id) { }
+        CodingAgent agent;
+        @Override public void chooseAgent(@NonNull CodingAgent agent) { this.agent = agent; }
         @Override public void download(@NonNull String modelId) { }
         @Override public void cancelDownload(@NonNull String modelId) { }
         @Override public void loadAgain(@NonNull String modelId) { }

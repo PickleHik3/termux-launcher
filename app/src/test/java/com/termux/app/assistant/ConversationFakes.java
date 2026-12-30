@@ -179,6 +179,18 @@ final class ConversationFakes {
 
         @Nullable @Override public StartedAgent answering(long chatId) { return isGenerating(chatId) ? agents.get(chatId) : null; }
 
+        /** Where agents' chats are made; null makes none. */
+        @Nullable Store store;
+
+        @Override public long beginWith(@NonNull com.termux.app.assistant.link.CodingAgent kind, @Nullable String folder) {
+            calls.add("begin " + kind.program + " " + folder);
+            if (store == null || folder != null && refusesFolders) return -1L;
+            long id = store.add("");
+            agents.put(id, new StartedAgent(id, kind, "", null, null, 0L));
+            if (folder != null) folders.put(id, folder);
+            return id;
+        }
+
         final java.util.Set<Long> inSandbox = new java.util.HashSet<>();
         boolean sandboxRefused;
 
