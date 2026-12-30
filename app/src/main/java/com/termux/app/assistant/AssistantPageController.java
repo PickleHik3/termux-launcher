@@ -485,7 +485,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         updateScreen();
         if (follow) chatView.followEnd();
         else chatView.updateJump();
-        chatView.composer().setGenerating(snap.generatingHere);
+        // An agent that waits for a place can be stopped before it has one.
+        chatView.composer().setGenerating(snap.generatingHere || snap.agent != null && snap.waits != null);
         if (!snap.beginning) chatView.composer().setSending(false);
         meter.show(snap.chatId, model == null ? null : model.defaultModel.modelId);
         renderShares();

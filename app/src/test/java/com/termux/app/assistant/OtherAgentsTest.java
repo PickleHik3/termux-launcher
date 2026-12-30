@@ -235,7 +235,7 @@ public class OtherAgentsTest {
         assertTrue(engine.send(chat, "Have Claude Code run the tests"));
         puppet.awaitHeld("one");
         until("the model has said that", () -> sent.size() == 2);
-        assertTrue(lastSent(), lastSent().startsWith("tool: tests has started, in " + home));
+        assertTrue(lastSent(), lastSent().startsWith("tool: tests has its task, and begins as soon as there is a place for it"));
         Thread.sleep(700);
         assertTrue("the answer goes on while its agent works", engine.isGenerating(chat));
         says("The tests are done.");
@@ -357,6 +357,27 @@ public class OtherAgentsTest {
         assertFalse(puppet.told.toString(), puppet.told.toString().contains("hold c"));
         puppet.letGo("b");
         for (StartedAgent each : new StartedAgent[] {a, b}) untilEnded(each.chatId);
+    }
+
+    /** In its own chat, as one at work. */
+    @Test
+    public void whoWaitsForAPlaceCanBeStoppedAloneAndThatIsTold() throws Exception {
+        for (String each : new String[] {"one", "two"}) calls("agent_start", "agent", "claude", "name", each, "task", "hold " + each);
+        assertTrue(engine.send(chat, "Go"));
+        puppet.awaitHeld("one");
+        puppet.awaitHeld("two");
+        calls("agent_start", "agent", "claude", "name", "three", "task", "hold three");
+        says("Started.");
+        until("the third waits", () -> sent.size() == 4 && agents.stands(its3()).state == OtherAgents.State.WAITING);
+        engine.stop(its3().chatId);
+        until("the Assistant is told", () -> sent.size() == 5);
+        assertTrue(sent.get(4).toString(), sent.get(4).get(sent.get(4).size() - 1).contains("three"));
+        assertEquals(AssistantMessage.STATE_STOPPED, last(its3().chatId).state);
+        says("It was stopped.", "Done.", "Done.");
+        puppet.letGo("one");
+        puppet.letGo("two");
+        untilEnded(chat);
+        assertFalse(puppet.told.toString(), puppet.told.toString().contains("hold three"));
     }
 
     private StartedAgent its3() {

@@ -1571,8 +1571,13 @@ public final class AssistantEngine implements Conversation.Runner {
         final Generation g;
         synchronized (lock) {
             g = runningIn(chatId);
-            if (g == null) return;
-            g.stopped = true;
+            if (g != null) g.stopped = true;
+            else if (links != null) halted.add(chatId);
+        }
+        if (g == null) {
+            // An agent that waits for a place is stopped as one at work is, and who started it hears of it.
+            if (links != null) controlExecutor.execute(() -> stopWaiting(chatId, true));
+            return;
         }
         AssistantExtensions extensions = this.extensions;
         if (extensions != null) extensions.stopped(chatId);
@@ -1586,7 +1591,7 @@ public final class AssistantEngine implements Conversation.Runner {
         started.removeAll(waiting);
         for (long agent : started) stop(agent);
         controlExecutor.execute(() -> {
-            for (long agent : waiting) stopWaiting(agent);
+            for (long agent : waiting) stopWaiting(agent, false);
             cancelCall(g);
             try {
                 finish(g, AssistantMessage.STATE_STOPPED, null);
@@ -1612,7 +1617,7 @@ public final class AssistantEngine implements Conversation.Runner {
     /** Stops the agent of chat {@code chatId} for who started it, who need not be told then. */
     @androidx.annotation.WorkerThread
     void stopAgent(long chatId) {
-        if (haltIfWaiting(chatId)) stopWaiting(chatId);
+        if (haltIfWaiting(chatId)) stopWaiting(chatId, false);
         else stop(chatId);
     }
 
@@ -1626,11 +1631,14 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** What waits for a place in the halted chat {@code chatId} is stopped as it stands. */
-    private void stopWaiting(long chatId) {
+    /** What waits for a place in the halted chat {@code chatId}, if that is an agent's, is stopped as it stands. */
+    private void stopWaiting(long chatId, boolean news) {
         try {
+            StartedAgent its = store.agentOf(chatId);
+            if (its == null) return;
             for (AssistantMessage each : store.waiting()) {
                 if (each.chatId != chatId) continue;
+                if (news && its.parent > 0L) store.setAgentNews(chatId, true);
                 store.updateMessage(each.id, each.text, AssistantMessage.STATE_STOPPED, null, clock.getAsLong());
                 notifyMessage(chatId, each.id);
             }
@@ -1665,12 +1673,12 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /**
-     * The model has nothing more to do: while agents this answer started are at work, waits for the next of them to
-     * end, or for the user to say something. An answer is done when the work it gave away is.
+     * The model has nothing more to do: while agents this answer started are at work, waits until it can be told how
+     * one of them ended, which may have been while it wrote, or for the user to say something. An answer is done when
+     * the work it gave away is.
      */
     private void awaitAgents(@NonNull Generation g) {
-        int working = working(g);
-        while (working > 0 && !g.stopped && working(g) == working) {
+        while (!g.stopped && working(g) > 0 && store.agentsWithNews(g.chatId).isEmpty()) {
             synchronized (g.queued) {
                 if (!g.queued.isEmpty()) return;
             }
@@ -1685,7 +1693,7 @@ public final class AssistantEngine implements Conversation.Runner {
 
     private static final long AGENTS_LOOK_MS = 300L;
 
-    /** How many of the agents this answer started are at work, or wait to be. */
+    /** How many of the agents this answer started are at work, or wait to be. An agent's news is there before it is none. */
     private int working(@NonNull Generation g) {
         List<Long> started;
         synchronized (g.started) {

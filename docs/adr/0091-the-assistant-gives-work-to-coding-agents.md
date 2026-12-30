@@ -37,8 +37,8 @@ user; two at once on phones with up to 6 GB, four above; behind a switch on the 
    the project itself, as the user expects of one agent. When the user deletes a copy's files, the project is told, and a
    branch without commits of its own goes too. The agent could have written the file that names the project, so no hook of
    that project runs then, nor what it names for fetching. Whoever gives the work knows the project by its path, and the
-   first real model wrote that path into each task, which led the agents past their copies: in what is said to an agent the
-   launcher puts its copy in place of the project.
+   first real model wrote that path into each task, which led the agents past their copies: in what they say to an agent the
+   launcher puts its copy in place of the project. What the user types in the agent's own chat stays as it is.
 7. **The program ends two minutes after its last word** and is started again with its own name for the conversation. "Open
    in terminal" ends it too, and runs the agent's own `--resume` there: two programs of one conversation would each go on
    without the other.

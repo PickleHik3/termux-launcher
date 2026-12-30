@@ -125,8 +125,9 @@ final class OtherAgentTools {
             StartedAgent its = agents.start(context.chatId, args.optString("name"), args.optString("agent"), text(args, "model"), args.optString("task"), in,
                 args.optBoolean("own_copy"), context.cancelled);
             String branch = agents.branch(its);
-            return ToolResult.ok(its.name + (agents.stands(its).state == OtherAgents.State.WAITING ? " starts once another agent is done, in " : " has started, in ") + agents.folder(its) + (branch == null ? "" : ", a worktree of the project on the branch "
-                + branch + ": what it makes there is not in the project until it is merged")
+            return ToolResult.ok(its.name + " has its task, and begins as soon as there is a place for it: only so many work at once. It works in " + agents.folder(its) + (branch == null ? "" : ", a worktree of the project on the branch "
+                + branch + ": what it makes there is not in the project until it is merged. "
+                + "Where you name the project to it, it is told that copy, which has only what Git keeps")
                 + ". You are told when it is done; agent_status can wait for it.").about(its.chatId);
         }
     }
