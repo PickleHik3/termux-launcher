@@ -160,6 +160,53 @@ public class AssistantAskRenderTest {
         capture("short-amber-landscape");
     }
 
+    /** The same question among the chats, over one that is finished. */
+    @Test public void inTheInbox() {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        for (String theme : new String[] {"night", "notnight"}) {
+            RuntimeEnvironment.setQualifiers(String.format(PORTRAIT, theme));
+            org.robolectric.android.controller.ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+            activity = controller.get();
+            activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+            controller.create().start().resume().visible();
+            AssistantUi.Palette palette = AssistantUi.Palette.read(new View(activity));
+            AssistantChatsView chats = new AssistantChatsView(activity, palette);
+            chats.setBackgroundColor(palette.surface);
+            chats.setListener(new AssistantChatsView.Listener() {
+                @Override public void onBack() { }
+                @Override public void onNewChat() { }
+                @Override public void onOpen(long chatId) { }
+                @Override public void onDelete(@NonNull List<Long> chatIds, @NonNull String title) { }
+                @Override public void onHistory() { }
+                @Override public void onQuery(@NonNull String query) { }
+                @Override @NonNull public AssistantInboxRow.Actions inbox() {
+                    return new AssistantInboxRow.Actions() {
+                        @Override public void open(@NonNull AssistantInbox.Row row) { }
+                        @Override public void answer(@NonNull AssistantStatus.Asked asked, boolean run) { }
+                        @Override public void remove(@NonNull AssistantInbox.Row row) { }
+                        @Override public void putOff(@NonNull AssistantInbox.Row row, @NonNull AssistantInboxRow at) { }
+                    };
+                }
+            });
+            activity.setContentView(chats);
+            ConversationFakes.Runner runner = new ConversationFakes.Runner();
+            runner.answering(9, 90);
+            runner.job = asks("rm -r ~/notes/home", AssistantJob.Kind.PROGRAM, com.termux.app.assistant.agent.Risk.DESTRUCTIVE);
+            AssistantInbox inbox = new AssistantInbox(() -> runner, () -> 5L);
+            inbox.panesChanged();
+            List<AssistantInboxRow.Shown> waiting = new java.util.ArrayList<>();
+            for (AssistantInbox.Row row : inbox.rows(Arrays.asList(new AssistantChatStore.End(8, AssistantMessage.STATE_COMPLETE, 4, 0)))) {
+                waiting.add(new AssistantInboxRow.Shown(row, row.chatId == 9 ? "Tidy my notes" : "Rename my photos", null, false));
+            }
+            List<AssistantChatGroups.Item> items = new java.util.ArrayList<>();
+            for (long id : new long[] {9, 8, 7}) items.add(new AssistantChatGroups.Item(null, new AssistantChat(id, "Chat " + id, id, id)));
+            chats.bind(new AssistantChatsView.Data(AssistantChatGroups.under(waiting, items), java.util.Collections.emptyMap(),
+                java.util.Collections.emptyMap(), true, "", false), -1L);
+            settle();
+            capture("inbox-" + theme);
+        }
+    }
+
     /** The three answers in each language, on a narrow phone. */
     @Test public void shortQuestionsInEachLanguage() {
         AssistantJob amber = asks(CHANGE, AssistantJob.Kind.FILE, com.termux.app.assistant.agent.Risk.OVERWRITE);
