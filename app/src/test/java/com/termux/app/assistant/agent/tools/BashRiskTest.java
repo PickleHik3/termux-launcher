@@ -144,7 +144,15 @@ public class BashRiskTest {
         is(Risk.ALWAYS, "launcherctl pane write 3 --enter 'rm -rf x'", "launcherctl clipboard paste", "launcherctl pane open -- su", "termux-sms-list");
         is(Risk.DESTRUCTIVE, "launcherctl window open --title x -- rm -rf ~/x");
         is(Risk.CHANGE, "launcherctl toast hi", "launcherctl action run overview.toggle", "launcherctl pane open --cwd ~ -- htop", "launcherctl volume music 5");
-        is(Risk.READ, "launcherctl look get", "launcherctl --help", "launcherctl pane list", "launcherctl battery", "launcherctl action list", "launcherctl volume");
+        is(Risk.READ, "launcherctl look get", "launcherctl --help", "launcherctl pane list", "launcherctl battery", "launcherctl action list", "launcherctl volume",
+            "launcherctl apps you tube", "launcherctl workspace list", "launcherctl help pane", "launcherctl pane open --help", "launcherctl pane write -h");
+        is(Risk.CHANGE, "launcherctl workspace go 2", "launcherctl workspace rename 2 notes", "launcherctl launch whatsapp",
+            "launcherctl window open --workspace notes --print-id", "launcherctl pane open --split down --size 0.3 htop -d 5");
+        is(Risk.ALWAYS, "launcherctl root lock", "launcherctl root wifi off", "launcherctl window open --workspace new --keep -- su");
+        // launcherctl reads its options up to the command, and so does this: the command's own are not its.
+        is(Risk.DESTRUCTIVE, "launcherctl pane open --split down rm -rf ~/x", "launcherctl pane open rm -rf ~/x -- ls",
+            "launcherctl pane open -- rm -rf ~/x --help", "launcherctl pane open --title -h -- rm -rf ~/x", "launcherctl window open --workspace ls rm -rf ~/x");
+        is(Risk.ALWAYS, "launcherctl pane write 3 -- --help", "launcherctl pane write 3 --enter 'rm -rf x' -h");
         for (String command : new String[] {"launcherctl config set a.b c", "x; launcherctl look 'reset'", "launcherctl layout set home h"}) {
             assertEquals(command, true, BashRisk.setsLauncher(command));
         }
