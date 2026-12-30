@@ -118,7 +118,8 @@ public class AgentLinkTest {
             java.util.TreeMap<String, String> out = new java.util.TreeMap<>();
             for (java.util.Iterator<String> keys = object.keys(); keys.hasNext(); ) {
                 String key = keys.next();
-                out.put(key, sorted(object.get(key)));
+                // A name made for the occasion.
+                if (!key.equals("uuid")) out.put(key, sorted(object.get(key)));
             }
             return out.toString();
         }
@@ -161,6 +162,7 @@ public class AgentLinkTest {
         assertEquals(Arrays.asList("begins bash bash", "asks bash bash"), notes.events);
     }
 
+    @Test
     public void openCodeIsAskedForEachStep() throws Exception {
         makes(CodingAgent.OPENCODE, null, "begins bash ls -la", "asks bash ls -la", "ends 0",
             "begins bash echo hi > made.txt && rm -f gone.txt", "asks bash echo hi > made.txt && rm -f gone.txt", "ends 0",
@@ -226,7 +228,7 @@ public class AgentLinkTest {
         AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/work"), "opus", "s1", own.getRoot(), claude, Process::destroy).close();
         String said = String.join(" ", claude.argv);
         assertTrue(said, said.startsWith("/bin/claude -p ") && said.contains("--permission-prompt-tool stdio --permission-mode default")
-            && said.contains("{\"permissions\":{\"ask\":[\"Bash\",\"Write\",\"Edit\",\"MultiEdit\",\"NotebookEdit\"]}}") && said.endsWith("--model opus --resume s1"));
+            && said.contains("{\"permissions\":{\"ask\":[\"Bash\",\"Write\",\"Edit\",\"MultiEdit\",\"NotebookEdit\",\"mcp__*\"]}}") && said.endsWith("--model opus --resume s1"));
         TapedAgent open = new TapedAgent("opencode-make");
         link(CodingAgent.OPENCODE, open, null).close();
         JSONObject config = new JSONObject(open.more.get("OPENCODE_CONFIG_CONTENT"));

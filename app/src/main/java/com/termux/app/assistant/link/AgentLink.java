@@ -184,10 +184,12 @@ public final class AgentLink {
             }
             wire.turnBegins();
             wire.ask(text);
+            long spokeMs = now();
             while (true) {
                 String line = lines.poll(LOOKS_MS, TimeUnit.MILLISECONDS);
                 if (OVER.equals(line)) return over();
-                AgentEnd end = line == null ? null : read(line, host);
+                AgentEnd end = line == null ? wire.silent(now() - spokeMs) : read(line, host);
+                if (line != null) spokeMs = now();
                 if (end == null && interruptedMs > 0L && now() - interruptedMs > STOPS_MS) {
                     close();
                     return AgentEnd.STOPPED;

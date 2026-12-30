@@ -27,8 +27,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * A coding agent that speaks as Claude Code does and does what the last line of its message says: {@code sh CMD} asks for
- * a command, {@code write FILE WORD} for a file, {@code hold X} works until X is let go, {@code say X}, {@code fail X},
- * {@code die X}. It runs no command, allowed or not: of a file it asked for, it writes the word.
+ * a command, {@code write FILE WORD} for a file, {@code hold X} works until X is let go, {@code close X} too but takes nothing in
+ * meanwhile, {@code say X}, {@code fail X}, {@code die X}. It runs no command, allowed or not: of a file it asked for, it writes the word.
  */
 public final class PuppetAgent implements AgentLink.Starter {
     /** What it was told, by whichever program of it. */
@@ -66,7 +66,10 @@ public final class PuppetAgent implements AgentLink.Starter {
         private final String session;
         private final PipedInputStream in = new PipedInputStream(1 << 20), out = new PipedInputStream(1 << 20), err = new PipedInputStream(1 << 16);
         private final PipedOutputStream toIn = new PipedOutputStream(in), toOut = new PipedOutputStream(out), toErr = new PipedOutputStream(err);
-        private final BlockingQueue<String> messages = new LinkedBlockingQueue<>(), answers = new LinkedBlockingQueue<>();
+        private final BlockingQueue<JSONObject> messages = new LinkedBlockingQueue<>();
+        private final BlockingQueue<String> answers = new LinkedBlockingQueue<>();
+        /** The names of the messages the turn has taken in. */
+        private JSONArray took = new JSONArray();
         private volatile CountDownLatch interrupted = new CountDownLatch(1);
         private int steps;
         public volatile boolean ended;
@@ -85,9 +88,12 @@ public final class PuppetAgent implements AgentLink.Starter {
             try (BufferedReader lines = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
                 for (String line; (line = lines.readLine()) != null; ) {
                     JSONObject said = new JSONObject(line);
-                    if ("user".equals(said.optString("type"))) messages.add(said.getJSONObject("message").getString("content"));
+                    if ("user".equals(said.optString("type"))) messages.add(said);
                     else if ("control_response".equals(said.optString("type"))) answers.add(said.getJSONObject("response").getJSONObject("response").toString());
-                    else if ("interrupt".equals(said.getJSONObject("request").optString("subtype"))) interrupted.countDown();
+                    else if ("interrupt".equals(said.getJSONObject("request").optString("subtype"))) {
+                        if (said.getJSONObject("request").optBoolean("cancel_queued")) messages.clear();
+                        interrupted.countDown();
+                    }
                 }
             } catch (IOException | JSONException e) {
                 // Its end.
@@ -97,18 +103,30 @@ public final class PuppetAgent implements AgentLink.Starter {
         private void works() {
             try {
                 while (!ended) {
-                    String text = messages.take();
-                    told.add(text);
+                    took = new JSONArray();
+                    String text = takes(messages.take());
                     interrupted = new CountDownLatch(1);
                     say(new JSONObject().put("type", "system").put("subtype", "init").put("session_id", session));
                     boolean good = does(text.substring(text.lastIndexOf('\n') + 1));
                     if (ended) return;
                     say(new JSONObject().put("type", "result").put("subtype", "success").put("is_error", !good)
-                        .put("result", good ? "" : text.substring(text.lastIndexOf(' ') + 1)));
+                        .put("result", good ? "" : text.substring(text.lastIndexOf(' ') + 1)).put("user_message_uuids", took));
                 }
             } catch (InterruptedException | IOException | JSONException e) {
                 // Its end.
             }
+        }
+
+        /** How many messages it has yet to take in. */
+        public int waiting() {
+            return messages.size();
+        }
+
+        private String takes(JSONObject message) throws JSONException {
+            took.put(message.getString("uuid"));
+            String text = message.getJSONObject("message").getString("content");
+            told.add(text);
+            return text;
         }
 
         private boolean does(String task) throws InterruptedException, IOException, JSONException {
@@ -125,15 +143,17 @@ public final class PuppetAgent implements AgentLink.Starter {
                     words(step("Write", new JSONObject().put("file_path", file.getPath()).put("content", both[1]),
                         () -> Files.write(file.toPath(), both[1].getBytes(StandardCharsets.UTF_8))));
                     return true;
-                case "hold":
+                case "hold": case "close":
                     words("Holding " + what + ".");
                     CountDownLatch gate = gates.computeIfAbsent(what, g -> new CountDownLatch(1));
                     held.computeIfAbsent(what, g -> new CountDownLatch(1)).countDown();
                     while (gate.getCount() > 0L && interrupted.getCount() > 0L && !ended) {
-                        String more = messages.poll(10, TimeUnit.MILLISECONDS);
-                        if (more == null) continue;
-                        told.add(more);
-                        words("Heard " + more + ".");
+                        if (verb.equals("close")) {
+                            Thread.sleep(10);
+                            continue;
+                        }
+                        JSONObject more = messages.poll(10, TimeUnit.MILLISECONDS);
+                        if (more != null) words("Heard " + takes(more) + ".");
                     }
                     if (interrupted.getCount() > 0L) words("Held " + what + ".");
                     return true;

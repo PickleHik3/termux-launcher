@@ -68,6 +68,12 @@ abstract class AgentWire {
     /** Takes one line. How the turn ended, or null while it goes on. */
     @Nullable abstract AgentEnd read(@NonNull JSONObject message, @NonNull AgentHost host) throws IOException;
 
+    /** Nothing came for {@code forMs}: how the turn ended after all, or null while something may come. */
+    @Nullable
+    AgentEnd silent(long forMs) {
+        return null;
+    }
+
     /** Asks it to stop the turn. */
     abstract void interrupt() throws IOException;
 

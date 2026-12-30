@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -29,7 +30,14 @@ final class ClaudeWire extends AgentWire {
     private static final String NOT_HERE = "AskUserQuestion,EnterPlanMode,ExitPlanMode,EnterWorktree,ExitWorktree";
     private static final Pattern EXIT = Pattern.compile("^(?:Error: )?Exit code (\\d+)\\n?");
 
+    /** So long after a turn's end nothing more comes of what was sent into it: a hook of the user's held it back. */
+    private static final long FOLLOWS_MS = 5_000L;
+
     private final Set<String> begun = new HashSet<>();
+    /** The names of what was sent into the turn and that no turn has taken in yet. */
+    private final Set<String> late = new HashSet<>();
+    /** A turn ended that way, and another one is to come. */
+    private AgentEnd before;
     private int asked;
     private volatile boolean interrupted;
 
@@ -61,17 +69,31 @@ final class ClaudeWire extends AgentWire {
 
     @Override void ask(@NonNull String text) throws IOException {
         interrupted = false;
-        out.send(json("type", "user", "message", json("role", "user", "content", text), "parent_tool_use_id", JSONObject.NULL, "session_id", ""));
+        late.clear();
+        before = null;
+        out.send(said(text));
+    }
+
+    /** Every message has a name, by which a turn's end tells whether it was part of that turn. */
+    private static JSONObject said(String text) {
+        return json("type", "user", "message", json("role", "user", "content", text), "parent_tool_use_id", JSONObject.NULL, "session_id", "",
+            "uuid", UUID.randomUUID().toString());
     }
 
     @Override void interrupt() throws IOException {
         interrupted = true;
-        out.send(json("type", "control_request", "request_id", "launcher-" + ++asked, "request", json("subtype", "interrupt")));
+        out.send(json("type", "control_request", "request_id", "launcher-" + ++asked, "request", json("subtype", "interrupt", "cancel_queued", true)));
     }
 
     @Override boolean steer(@NonNull String text) throws IOException {
-        out.send(json("type", "user", "message", json("role", "user", "content", text), "parent_tool_use_id", JSONObject.NULL, "session_id", ""));
+        JSONObject said = said(text);
+        late.add(said.optString("uuid"));
+        out.send(said);
         return true;
+    }
+
+    @Nullable @Override AgentEnd silent(long forMs) {
+        return before == null || forMs < FOLLOWS_MS && !interrupted ? null : interrupted ? AgentEnd.STOPPED : before;
     }
 
     @Nullable @Override AgentEnd read(@NonNull JSONObject message, @NonNull AgentHost host) throws IOException {
@@ -79,7 +101,10 @@ final class ClaudeWire extends AgentWire {
         boolean own = text(message, "parent_tool_use_id").isEmpty();
         switch (message.optString("type")) {
             case "system":
-                if ("init".equals(message.optString("subtype"))) host.session(text(message, "session_id"));
+                if ("init".equals(message.optString("subtype"))) {
+                    before = null;
+                    host.session(text(message, "session_id"));
+                }
                 return null;
             case "stream_event":
                 if (own) streamed(in(message, "event"), host);
@@ -98,7 +123,7 @@ final class ClaudeWire extends AgentWire {
                 requested(message, host);
                 return null;
             case "result":
-                return result(message, host);
+                return ends(message, result(message, host));
             default:
                 return null;
         }
@@ -137,6 +162,16 @@ final class ClaudeWire extends AgentWire {
         String refused = refused(host, step, call(tool, input));
         JSONObject answer = refused == null ? json("behavior", "allow", "updatedInput", input) : json("behavior", "deny", "message", refused);
         out.send(json("type", "control_response", "response", json("subtype", "success", "request_id", id, "response", answer)));
+    }
+
+    /** What came too late for the turn gets one of its own right after, which is part of the same answer. */
+    @Nullable
+    private AgentEnd ends(JSONObject message, AgentEnd end) {
+        JSONArray took = message.optJSONArray("user_message_uuids");
+        for (int i = 0; took != null && i < took.length(); i++) late.remove(took.optString(i));
+        if (took == null || interrupted || late.isEmpty()) return end;
+        before = end;
+        return null;
     }
 
     private AgentEnd result(JSONObject message, AgentHost host) {
