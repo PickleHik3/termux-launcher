@@ -599,7 +599,7 @@ public class OtherAgentsTest {
         for (String[] each : new String[][] {{"core.repositoryFormatVersion", "1"}, {"extensions.partialClone", "origin"}, {"remote.origin.promisor", "true"},
             {"remote.origin.url", "ssh://nowhere.invalid/x"}, {"core.sshCommand", "touch " + ran + "; false"}}) assertNull(git(project, "config", each[0], each[1]));
         Files.write(new File(project, ".git/refs/heads/agent/lacks-" + lacks.chatId).toPath(), "0123456789012345678901234567890123456789\n".getBytes(StandardCharsets.UTF_8));
-        AssistantStorage storage = new AssistantStorage(store, home, null, id -> false);
+        AssistantStorage storage = new AssistantStorage(store, home, null, null, id -> false);
         storage.setGit((folder, words, gone) -> git(folder, words.toArray(new String[0])));
         for (StartedAgent each : new StartedAgent[] {plain, kept, lacks}) {
             File copy = agents.folder(each);
@@ -668,7 +668,7 @@ public class OtherAgentsTest {
         File made = new File(home, ".assistant/chats/" + its.chatId + "/made");
         assertTrue(made.getParentFile().isDirectory() || made.getParentFile().mkdirs());
         Files.write(made.toPath(), new byte[7]);
-        assertEquals("what it made is part of the chat's", 7, new AssistantStorage(store, home, null, id -> false)
+        assertEquals("what it made is part of the chat's", 7, new AssistantStorage(store, home, null, null, id -> false)
             .files(java.util.Collections.singleton(chat), Long.MAX_VALUE).bytes);
         engine.deleteChat(chat, true);
         until("both are gone", () -> store.allChats().isEmpty());

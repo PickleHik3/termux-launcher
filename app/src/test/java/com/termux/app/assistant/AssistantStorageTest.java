@@ -40,7 +40,7 @@ public class AssistantStorageTest {
     private final AtomicLong clock = new AtomicLong(TimeUnit.DAYS.toMillis(100));
     private final List<Integer> planned = new ArrayList<>();
     private final AssistantChatStore store = new AssistantChatStore(db);
-    private final AssistantStorage storage = new AssistantStorage(store, home, pictures, id -> false);
+    private final AssistantStorage storage = new AssistantStorage(store, home, pictures, null, id -> false);
     private AssistantEngine engine;
     private long chat;
 
@@ -122,7 +122,7 @@ public class AssistantStorageTest {
 
     @Test
     public void nothingGoesFromUnderAChatAtWork() throws Exception {
-        AssistantStorage busy = new AssistantStorage(store, home, pictures, id -> id == chat);
+        AssistantStorage busy = new AssistantStorage(store, home, pictures, null, id -> id == chat);
         File file = made(chat, "report.md", 10), left = made(chat + 1, "old.md", 10);
         // Its answer began while the question to delete stood open.
         busy.delete(AssistantStorage.Kind.FILES, chat);
@@ -154,7 +154,7 @@ public class AssistantStorageTest {
         assertEquals(740, storage.read().sandboxBytes);
         assertEquals(750, storage.read().bytes());
         assertTrue(store.setInSandbox(chat, true));
-        AssistantStorage atWork = new AssistantStorage(store, home, pictures, id -> id == chat);
+        AssistantStorage atWork = new AssistantStorage(store, home, pictures, null, id -> id == chat);
         assertTrue(atWork.read().sandboxWorks);
         atWork.deleteSandbox();
         assertEquals(740, storage.read().sandboxBytes);

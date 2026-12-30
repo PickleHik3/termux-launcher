@@ -171,9 +171,9 @@ final class AssistantTerminalStage {
         return working && !elsewhere && messageId == answer && !open && worksInTerminal() && shells.shellOf(chatId) != null;
     }
 
-    /** Whether what the newest step prints is seen in the terminal, or would be once that is opened. */
-    boolean takes(long answer) {
-        return job != null && isInTerminal(job.last()) && (open || canShow(answer));
+    /** Whether what the newest step prints is seen in the terminal. */
+    boolean takes() {
+        return open && job != null && isInTerminal(job.last());
     }
 
     /** The user wants to see it. */

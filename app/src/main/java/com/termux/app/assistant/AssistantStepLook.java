@@ -35,7 +35,8 @@ final class AssistantStepLook {
             case READ:
                 return new AssistantStepLook(p.stepLook, p.onSurfaceVariant, own ? icon(step.kind) : R.drawable.ic_ms_visibility, 0);
             case CHANGE:
-                return new AssistantStepLook(p.stepMake, p.primary, own ? icon(step.kind) : R.drawable.ic_assistant_add, 0);
+                return new AssistantStepLook(p.stepLook, p.onSurfaceVariant, own ? icon(step.kind)
+                    : step.file() != null && step.edits() ? R.drawable.ic_ms_edit : R.drawable.ic_assistant_add, 0);
             case OVERWRITE:
                 return new AssistantStepLook(p.stepOwn, p.stepOwnInk, own ? icon(step.kind) : R.drawable.ic_ms_edit, R.string.assistant_step_own);
             case ALWAYS:

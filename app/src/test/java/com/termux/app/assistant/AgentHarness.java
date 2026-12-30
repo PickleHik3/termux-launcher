@@ -38,6 +38,8 @@ abstract class AgentHarness {
         String words = "";
         /** What the model thinks before it says anything. */
         String thinks = "";
+        /** How long it takes over that. */
+        long thinksMs;
         /** Each {@code {tool, arguments}}. */
         final List<String[]> calls = new ArrayList<>();
         Runnable during;
@@ -115,7 +117,9 @@ abstract class AgentHarness {
                 @Override public void await() throws Exception {
                     if (reply.during != null) reply.during.run();
                     if (!reply.thinks.isEmpty()) {
-                        sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("reasoning_content", reply.thinks))));
+                        sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("reasoning_content", reply.thinks.substring(0, 1)))));
+                        clock.addAndGet(reply.thinksMs);
+                        sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("reasoning_content", reply.thinks.substring(1)))));
                     }
                     if (reply.error != null && reply.after == null) {
                         sink.onEvent(reply.error);

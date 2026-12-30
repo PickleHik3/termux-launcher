@@ -135,6 +135,54 @@
         <item quantity="many">%1$d pasos</item>
         <item quantity="other">%1$d pasos</item>
     </plurals>
+    <string name="assistant_work_wrote">Escribió %1$s</string>
+    <string name="assistant_work_writing">Escribiendo %1$s</string>
+    <string name="assistant_work_changed">Cambió %1$s</string>
+    <string name="assistant_work_changing">Cambiando %1$s</string>
+    <string name="assistant_work_wrote_changed">Escribió %1$s y luego lo cambió</string>
+    <string name="assistant_work_ran">Ejecutó %1$s</string>
+    <string name="assistant_work_running">Ejecutando %1$s</string>
+    <string name="assistant_work_looked">Echó un vistazo</string>
+    <string name="assistant_work_looking">Echando un vistazo</string>
+    <string name="assistant_work_code">código %1$d</string>
+    <string name="assistant_work_lines">%1$d líneas añadidas, %2$d quitadas</string>
+    <string name="assistant_work_changed_since">%1$s había cambiado desde entonces. Aplicar lo recupera.</string>
+    <string name="assistant_work_not_put_back">No se pudo restaurar %1$s</string>
+    <plurals name="assistant_work_files">
+        <item quantity="one">Trabajó en %1$d archivo</item>
+        <item quantity="many">Trabajó en %1$d archivos</item>
+        <item quantity="other">Trabajó en %1$d archivos</item>
+    </plurals>
+    <plurals name="assistant_work_files_now">
+        <item quantity="one">Trabajando en %1$d archivo</item>
+        <item quantity="many">Trabajando en %1$d archivos</item>
+        <item quantity="other">Trabajando en %1$d archivos</item>
+    </plurals>
+    <plurals name="assistant_work_commands">
+        <item quantity="one">Ejecutó %1$d comando</item>
+        <item quantity="many">Ejecutó %1$d comandos</item>
+        <item quantity="other">Ejecutó %1$d comandos</item>
+    </plurals>
+    <plurals name="assistant_work_commands_now">
+        <item quantity="one">Ejecutando %1$d comando</item>
+        <item quantity="many">Ejecutando %1$d comandos</item>
+        <item quantity="other">Ejecutando %1$d comandos</item>
+    </plurals>
+    <plurals name="assistant_work_agents_now">
+        <item quantity="one">Trabajando con %1$d agente</item>
+        <item quantity="many">Trabajando con %1$d agentes</item>
+        <item quantity="other">Trabajando con %1$d agentes</item>
+    </plurals>
+    <plurals name="assistant_work_agents">
+        <item quantity="one">Trabajó con %1$d agente</item>
+        <item quantity="many">Trabajó con %1$d agentes</item>
+        <item quantity="other">Trabajó con %1$d agentes</item>
+    </plurals>
+    <plurals name="assistant_work_failed">
+        <item quantity="one">%1$d falló</item>
+        <item quantity="many">%1$d fallaron</item>
+        <item quantity="other">%1$d fallaron</item>
+    </plurals>
     <string name="assistant_status_asking">Esperando tu respuesta</string>
     <string name="assistant_away_working">Trabajando en ello</string>
     <string name="assistant_away_done">Ver la respuesta</string>

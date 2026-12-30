@@ -48,8 +48,8 @@ final class AssistantUi {
         int success;
         /** Under the words of an answer. */
         int bubble;
-        /** Under a step that only looks, and one that makes something. */
-        int stepLook, stepMake;
+        /** Under what was done, unless it touched something of the user's. */
+        int stepLook;
         /** Under and on a step that touches what is the user's own, and one that loses something. */
         int stepOwn, stepOwnInk, stepLose, stepLoseInk;
         /** On {@link #stepLoseInk}, where that fills a button. */
@@ -85,18 +85,7 @@ final class AssistantUi {
         void grounds(boolean dark) {
             bubble = androidx.core.graphics.ColorUtils.blendARGB(surfaceHigh, surfaceHighest, .5f);
             stepLook = surfaceHigh;
-            stepMake = made(dark ? .42f : .7f);
             marks(dark);
-        }
-
-        /** {@code share} of the accent's container in the card, and less of one so near the words' own colour that they would be lost on it. */
-        private int made(float share) {
-            int fill;
-            do {
-                fill = OnGlass.opaque(ColorUtils.blendARGB(stepLook, primaryContainer, share));
-                share -= .05f;
-            } while (share > .1f && ColorUtils.calculateContrast(OnGlass.opaque(onSurfaceVariant), fill) < 4.5);
-            return fill;
         }
 
         /** Amber and red say the same whatever the theme's accent is, so they are no roles of it. */

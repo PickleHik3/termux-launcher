@@ -94,7 +94,6 @@ final class AssistantInk {
         p.success = phosphor(dark.success, tint, keeps);
         p.bubble = phosphor(dark.bubble, tint, keeps);
         p.stepLook = phosphor(dark.stepLook, tint, keeps);
-        p.stepMake = phosphor(dark.stepMake, tint, keeps);
         p.stepOwn = phosphor(dark.stepOwn, tint, keeps);
         p.stepOwnInk = phosphor(dark.stepOwnInk, tint, keeps);
         p.stepLose = phosphor(dark.stepLose, tint, keeps);
@@ -174,7 +173,6 @@ final class AssistantInk {
         p.onErrorContainer = ink;
         p.success = pale ? theme.success : BuiltinWidgetStyle.atTone(theme.success, 40);
         p.bubble = p.stepLook = p.surface;
-        p.stepMake = p.primaryContainer;
         p.marks(pale);
         return p;
     }

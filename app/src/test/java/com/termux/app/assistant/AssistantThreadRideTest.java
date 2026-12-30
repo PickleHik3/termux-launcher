@@ -221,17 +221,17 @@ public class AssistantThreadRideTest {
     /** Seen on a phone: the card of an answered question came up through the line under it, both to be read at once. */
     @Test
     public void whatWasAskedGoesOnInTheChatAtOnce() {
-        ride.setAsked("m1#0");
+        ride.setAsked("w1.");
         ride.before(false);
-        names.add(1, "m1#0");
+        names.add(1, "w1.j1");
         heights.add(1, 100);
         layOut();
         float at = seenTop("tail") - 100;
         frame(0);
         frame(32);
-        assertEquals("at its place", at, seenTop("m1#0"), 0f);
-        assertEquals(1f, piece("m1#0").getAlpha(), 0f);
-        android.graphics.Rect clip = piece("m1#0").getClipBounds();
+        assertEquals("at its place", at, seenTop("w1.j1"), 0f);
+        assertEquals(1f, piece("w1.j1").getAlpha(), 0f);
+        android.graphics.Rect clip = piece("w1.j1").getClipBounds();
         assertEquals("as far as there is room", seenTop("u0") + 50, at + clip.top, 1f);
         assertTrue(clip.top < 100);
     }
