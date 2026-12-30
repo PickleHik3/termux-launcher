@@ -157,6 +157,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         setHasStableIds(true);
     }
 
+    /** What its row shows; there is one. */
+    @Nullable private AssistantTerminalWindow terminal;
+
+    void setTerminal(@NonNull AssistantTerminalWindow terminal) {
+        this.terminal = terminal;
+    }
+
     void setPalette(@NonNull AssistantUi.Palette palette) {
         this.palette = palette;
         notifyDataSetChanged();
@@ -284,8 +291,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             case UNSURE: return StatusHolder.unsure(context);
             case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
-            case JOB: return new JobHolder(context, actions, inPlace, expandedJobs);
+            case JOB: return new JobHolder(context, actions, inPlace, expandedJobs, fill -> {
+                if (terminal != null) terminal.setGround(fill);
+            });
             case MISSED: return new MissedHolder(context, actions);
+            case TERMINAL: return new TerminalHolder(context);
             case TAIL: return new TailHolder(context, inPlace, expandedJobs);
             default: return new CutoffHolder(context);
         }
@@ -305,6 +315,36 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         return position > 0 && position < list.size()
             && list.get(position).type == AssistantRows.Type.USER
             && list.get(position - 1).type == AssistantRows.Type.USER;
+    }
+
+    /** The room the one terminal stands in while this row shows it. */
+    private final class TerminalHolder extends Holder {
+        TerminalHolder(@NonNull Context context) {
+            super(new android.widget.FrameLayout(context));
+        }
+
+        @Override
+        void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
+            ViewGroup room = (ViewGroup) itemView;
+            if (terminal == null) return;
+            if (terminal.getParent() != room) {
+                if (terminal.getParent() != null) ((ViewGroup) terminal.getParent()).removeView(terminal);
+                room.addView(terminal);
+            }
+            int high = terminal.highPx();
+            ViewGroup.LayoutParams lp = terminal.getLayoutParams();
+            if (lp.height != high) {
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                lp.height = high;
+                terminal.setLayoutParams(lp);
+            }
+            terminal.setInk(p.onSurfaceVariant);
+            float[] radii = corners(terminal, CARD_DP, row.starts, row.ends);
+            // Its command's row says what ground they stand on.
+            if (row.goesOn) java.util.Arrays.fill(radii, 0, 4, 0f);
+            else terminal.setGround(p.stepLook);
+            terminal.setCorners(radii);
+        }
     }
 
     abstract static class Holder extends RecyclerView.ViewHolder {
@@ -338,7 +378,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         if (isLaterInUserGroup(list, position)) return CLOSE_GAP_DP;
         AssistantRows.Row row = list.get(position), above = list.get(position - 1);
         if (row.type == AssistantRows.Type.QUEUED && above.type == AssistantRows.Type.QUEUED) return 4;
-        if (row.goesOn) return CLOSE_GAP_DP;
+        if (row.goesOn) return above.opensUnder ? 0 : CLOSE_GAP_DP;
         if (row.type == AssistantRows.Type.TAIL) return 8;
         return belongsToAbove(list, position) ? 8 : row.type == AssistantRows.Type.USER ? 16 : 12;
     }
@@ -360,9 +400,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
      * {@code endDp}, and at its start by the bubble's corner where it begins or ends its answer.
      */
     private static void ground(@NonNull View view, int fill, int edge, int endDp, boolean starts, boolean ends) {
+        ground(view, fill, edge, corners(view, endDp, starts, ends));
+    }
+
+    private static void ground(@NonNull View view, int fill, int edge, @NonNull float[] radii) {
         Context context = view.getContext();
         AssistantGround ground = view.getBackground() instanceof AssistantGround ? (AssistantGround) view.getBackground() : new AssistantGround();
-        ground.wear(fill, edge, AssistantUi.dp(context, 1.5f), corners(view, endDp, starts, ends));
+        ground.wear(fill, edge, AssistantUi.dp(context, 1.5f), radii);
         if (view.getBackground() != ground) view.setBackground(ground);
     }
 
@@ -377,11 +421,19 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         return radii;
     }
 
+    /** A card's corners; {@code opens}: the terminal goes on from its lower end. */
+    @NonNull
+    private static float[] cardCorners(@NonNull View view, boolean starts, boolean ends, boolean opens) {
+        float[] radii = corners(view, CARD_DP, starts, ends);
+        if (opens) java.util.Arrays.fill(radii, 4, 8, 0f);
+        return radii;
+    }
+
     /** Where a finger lights {@code view}, in its own corners. */
     @NonNull
-    private static android.graphics.drawable.Drawable pressed(@NonNull View view, boolean starts, boolean ends) {
+    private static android.graphics.drawable.Drawable pressed(@NonNull View view, @NonNull float[] radii) {
         GradientDrawable mask = AssistantUi.fill(android.graphics.Color.WHITE, 0f);
-        mask.setCornerRadii(corners(view, CARD_DP, starts, ends));
+        mask.setCornerRadii(radii);
         return AssistantUi.ripple(view.getContext(), mask);
     }
 
@@ -415,13 +467,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             addView(marks, mp);
         }
 
-        void show(@NonNull String words, @NonNull int[] inks, boolean starts, boolean ends, @NonNull AssistantUi.Palette p) {
+        void show(@NonNull String words, @NonNull int[] inks, boolean starts, boolean ends, boolean opens, @NonNull AssistantUi.Palette p) {
             AssistantUi.meta(label, p.onSurfaceVariant);
             chevron.setColorFilter(p.onSurfaceVariant);
             label.setText(words);
             marks.show(inks);
-            ground(this, p.stepLook, 0, CARD_DP, starts, ends);
-            setForeground(pressed(this, starts, ends));
+            float[] radii = cardCorners(this, starts, ends, opens);
+            ground(this, p.stepLook, 0, radii);
+            setForeground(pressed(this, radii));
         }
 
         void setOpen(boolean open) {
@@ -729,7 +782,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
             boolean ends = r.ends && r.text.isEmpty();
             ground(thinkingCard, p.stepLook, 0, CARD_DP, r.starts, ends);
-            thinkingHeader.show(thinkingLabel(thinkingHeader.getContext(), r), NO_MARKS, r.starts, ends, p);
+            thinkingHeader.show(thinkingLabel(thinkingHeader.getContext(), r), NO_MARKS, r.starts, ends, false, p);
             thinkingHeader.setBackground(null);
             AssistantUi.bodySmall(thinkingText, p.onSurfaceVariant);
             applyThinkingOpen(r);
@@ -1272,14 +1325,18 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final FoldLine fold;
         /** The way to where it worked. */
         private final MaterialButton open;
+        /** Told the ground of its last card, which the terminal goes on from. */
+        private final java.util.function.IntConsumer under;
         private final Actions actions;
         private final InPlace inPlace;
         private final Set<String> expanded;
         private AssistantRows.Row row;
         private AssistantUi.Palette palette;
 
-        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<String> expanded) {
+        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull InPlace inPlace, @NonNull Set<String> expanded,
+                  @NonNull java.util.function.IntConsumer under) {
             super(new FrameLayout(context));
+            this.under = under;
             this.actions = actions;
             this.inPlace = inPlace;
             this.expanded = expanded;
@@ -1379,11 +1436,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 int[] inks = inks(job, p, !unfolded);
                 int told = inks.length == 0 ? job.counted() : inks.length;
                 fold.show(job.ran() == 0 ? context.getString(R.string.assistant_job_refused)
-                    : context.getResources().getQuantityString(R.plurals.assistant_job_steps, told, told), inks, r.starts, r.ends && shown == 0, p);
+                    : context.getResources().getQuantityString(R.plurals.assistant_job_steps, told, told), inks, r.starts, r.ends && shown == 0, r.opensUnder && shown == 0, p);
                 fold.setOpen(unfolded);
             }
             for (int i = 0; i < shown; i++) {
-                ((StepView) steps.getChildAt(i)).stand(r.starts && !folds && i == 0, r.ends && i == shown - 1);
+                ((StepView) steps.getChildAt(i)).stand(r.starts && !folds && i == 0, r.ends && i == shown - 1, r.opensUnder && i == shown - 1);
                 LinearLayout.LayoutParams at = (LinearLayout.LayoutParams) steps.getChildAt(i).getLayoutParams();
                 int gap = i == 0 && !folds ? 0 : AssistantUi.dp(context, CLOSE_GAP_DP);
                 if (at.topMargin == gap) continue;
@@ -1391,8 +1448,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 steps.getChildAt(i).setLayoutParams(at);
             }
 
-            // While it works the window's header has it.
-            boolean opens = !asking && (r.jobGoesTo != null || r.jobOpens && !r.jobLive && looksIn);
+            if (r.opensUnder) under.accept(shown == 0 ? p.stepLook : ((StepView) steps.getChildAt(shown - 1)).look.fill);
+
+            // An open terminal has it itself.
+            boolean opens = !asking && (r.jobGoesTo != null || r.jobOpens && !r.jobLive && !r.opensUnder && looksIn);
             AssistantUi.setVisible(open, opens);
             open.setText(r.jobGoesTo != null ? context.getString(R.string.assistant_job_go, r.jobGoesTo) : context.getString(R.string.assistant_job_open));
             open.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.secondaryContainer));
@@ -1487,10 +1546,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
 
             /** Where it stands in its answer. One that never ran has no more than an edge. */
-            void stand(boolean starts, boolean ends) {
+            void stand(boolean starts, boolean ends, boolean opens) {
+                float[] radii = cardCorners(this, starts, ends, opens);
                 ground(this, refused ? android.graphics.Color.TRANSPARENT : look.fill,
-                    refused ? androidx.core.graphics.ColorUtils.setAlphaComponent(look.ink, 150) : 0, CARD_DP, starts, ends);
-                line.setBackground(pressed(this, starts, ends));
+                    refused ? androidx.core.graphics.ColorUtils.setAlphaComponent(look.ink, 150) : 0, radii);
+                line.setBackground(pressed(this, radii));
             }
         }
 

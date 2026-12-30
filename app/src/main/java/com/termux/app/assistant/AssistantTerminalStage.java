@@ -8,17 +8,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.face.BotDirector;
-import com.termux.app.assistant.face.DotSheetView;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
-
 /**
- * Opens the window in the AI page's sheet on the running answer's terminal, and has the small face
- * watch it. It opens where the model asks for it, or the user: work goes on without it, named in the
- * chat. One the model opened closes a moment after the job; one the user opened stays. Closed by
- * hand, or by a scroll of the chat, it stays closed for that answer. Main thread.
+ * Opens the running answer's terminal in the chat, under its command, and has the face watch it. It opens where the model
+ * asks for it, or the user: work goes on without it, named in the chat. One the model opened closes a moment after the
+ * job; one the user opened stays. Closed by hand, it stays closed for that answer. Main thread.
  */
 final class AssistantTerminalStage {
 
@@ -42,6 +39,11 @@ final class AssistantTerminalStage {
         void hide(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot);
     }
 
+    /** Where the face has to look to see a point of the terminal's view: cells right and down of straight ahead. */
+    interface Gaze {
+        void to(float x, float y, @NonNull float[] out);
+    }
+
     /** The finished job stays in view this long. */
     static final long LINGER_MS = 2400L;
     private static final int LINGERS_MOST = 5;
@@ -49,7 +51,6 @@ final class AssistantTerminalStage {
     static final long LOOK_MS = 300L;
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final DotSheetView sheet;
     private final AssistantTerminalWindow window;
     private final BotDirector bot;
     private final Shells shells;
@@ -59,10 +60,9 @@ final class AssistantTerminalStage {
     private final Runnable look = this::look;
     private final Runnable close = this::closeLater;
 
-    private boolean shown, wasShown;
-    /** What {@link #canShow} last found of the window. */
-    private boolean toldInView;
-    private long chatId, messageId;
+    private boolean shown, open;
+    /** The open chat, the answer that works, and the one the terminal stands in. */
+    private long chatId, messageId, at;
     /** The answer the user closed the window in; and whether the user opened the one that is. */
     private long dismissed;
     private boolean usersWish;
@@ -70,9 +70,8 @@ final class AssistantTerminalStage {
     private boolean working, elsewhere;
     @Nullable private AssistantJob job;
 
-    AssistantTerminalStage(@NonNull DotSheetView sheet, @NonNull AssistantTerminalWindow window, @NonNull BotDirector bot,
-                           @NonNull Shells shells, @NonNull Runnable changed) {
-        this.sheet = sheet;
+    AssistantTerminalStage(@NonNull AssistantTerminalWindow window, @NonNull BotDirector bot, @NonNull Shells shells,
+                           @NonNull Gaze gazeAt, @NonNull Runnable changed) {
         this.window = window;
         this.bot = bot;
         this.shells = shells;
@@ -81,7 +80,7 @@ final class AssistantTerminalStage {
             @Override public void lookAt(float col, float row) {
                 TerminalEmulator screen = screen();
                 if (screen == null) return;
-                AssistantTerminalStage.this.sheet.lookTo(window.textX(screen, col), window.textY(screen, row), gaze);
+                gazeAt.to(window.textX(screen, col), window.textY(screen, row), gaze);
                 bot.lookAt(gaze[0], gaze[1]);
             }
 
@@ -91,18 +90,6 @@ final class AssistantTerminalStage {
 
             @Override public void show(@NonNull BotDirector.Bearing bearing) {
                 bot.setBearing(bearing);
-            }
-        });
-        sheet.setWindowView(window);
-        sheet.setWindowListener(new DotSheetView.WindowListener() {
-            @Override public void onWindowSettled(boolean open) {
-                onSettled(open);
-            }
-
-            @Override public void onWindowRoomChanged() {
-                // Turned upright with the command still running: the window comes back.
-                if (working) render(chatId, messageId, job);
-                changed.run();
             }
         });
     }
@@ -115,8 +102,6 @@ final class AssistantTerminalStage {
 
     void onShown() {
         shown = true;
-        // What the page finds running when it comes is shown as it is: it began while nobody looked.
-        wasShown = false;
         shells.setOpened(() -> main.post(() -> {
             if (!working) return;
             render(chatId, messageId, job);
@@ -128,24 +113,23 @@ final class AssistantTerminalStage {
         shown = false;
         shells.setOpened(null);
         main.removeCallbacks(close);
-        close(false);
+        close();
+        letShellGo();
     }
 
     /** The open chat, and the answer being written in it with what it has done in the terminal; 0 and null for none. */
     void render(long openChat, long answer, @Nullable AssistantJob job) {
         if (!shown) return;
-        boolean first = !wasShown;
-        wasShown = true;
         if (openChat != chatId) {
             chatId = openChat;
             usersWish = false;
-            if (sheet.isWindowOpen()) close(!first);
+            if (open) close();
         }
         AssistantJob.Step step = answer == 0L || job == null ? null : job.last();
         if (step == null) {
             if (working) end();
             // The wish was for that window; the next answer's is its own.
-            if (!sheet.isWindowOpen()) usersWish = false;
+            if (!open) usersWish = false;
             return;
         }
         messageId = answer;
@@ -156,10 +140,10 @@ final class AssistantTerminalStage {
         // What it does in a Workspace is seen there.
         elsewhere = step.workspace != null;
         if (elsewhere) return;
-        if (worksInTerminal() && (usersWish || job.isShown() && dismissed != answer) && !sheet.isWindowOpen()) open(!first);
-        if (!sheet.isWindowOpen()) return;
+        if (worksInTerminal() && (usersWish || job.isShown() && dismissed != answer) && !open) open();
+        if (!open) return;
+        if (worksInTerminal()) at = answer;
         window.setFolder(folderOf(step));
-        sheet.followText();
         watch.onStep(step, screen(), now());
         // Between two commands too: the model may read on what still runs.
         if (step.state != AssistantJob.State.ASKING) main.postDelayed(look, LOOK_MS);
@@ -177,16 +161,19 @@ final class AssistantTerminalStage {
         return stands.equals(home) ? "~" : stands.startsWith(home + "/") ? "~" + stands.substring(home.length()) : stands;
     }
 
-    /** Whether the window can be opened on what this answer does now. */
-    boolean canShow(long answer) {
-        toldInView = sheet.isWindowInView();
-        return working && !elsewhere && messageId == answer && !sheet.isWindowOpen()
-            && sheet.hasWindowRoom() && worksInTerminal() && shells.shellOf(chatId) != null;
+    /** The answer the terminal stands in, under what that ran last; 0 while it is closed. */
+    long at() {
+        return open ? at : 0L;
     }
 
-    /** Whether what the newest step prints is seen in the window, or would be once that is opened. */
+    /** Whether it can be opened on what this answer does now. */
+    boolean canShow(long answer) {
+        return working && !elsewhere && messageId == answer && !open && worksInTerminal() && shells.shellOf(chatId) != null;
+    }
+
+    /** Whether what the newest step prints is seen in the terminal, or would be once that is opened. */
     boolean takes(long answer) {
-        return job != null && isInTerminal(job.last()) && (sheet.isWindowOpen() || canShow(answer));
+        return job != null && isInTerminal(job.last()) && (open || canShow(answer));
     }
 
     /** The user wants to see it. */
@@ -197,16 +184,13 @@ final class AssistantTerminalStage {
         changed.run();
     }
 
-    /** The user is done with it, or reads on in the chat: the face takes it back. */
+    /** The user is done with it. */
     void dismiss() {
         usersWish = false;
-        if (!sheet.isWindowOpen()) return;
+        if (!open) return;
         dismissed = messageId;
         main.removeCallbacks(close);
-        bot.setBearing(null);
-        watch.forget();
-        sheet.closeWindow(true);
-        changed.run();
+        shut();
     }
 
     /** Also what its shell is still starting for. */
@@ -222,19 +206,22 @@ final class AssistantTerminalStage {
         return false;
     }
 
-    private void open(boolean moving) {
+    private void open() {
         TerminalSession shell = shells.shellOf(chatId);
         // The step is told of a moment before its shell is started: that is told as well.
-        if (shell == null || !sheet.hasWindowRoom() || !shells.show(shell, window)) return;
+        if (shell == null) return;
+        // Another chat's may still be seen going.
+        if (window.shell() != shell) letShellGo();
+        if (!shells.show(shell, window)) return;
         window.setShell(shell);
-        sheet.openWindow(moving);
+        open = true;
         changed.run();
     }
 
     /** A short answer may end before its shell has started: what it ran is seen first. */
     private void closeLater() {
         if (++lingered <= LINGERS_MOST && shells.isPrinting(chatId)) main.postDelayed(close, LINGER_MS);
-        else close(true);
+        else close();
     }
 
     private void end() {
@@ -242,7 +229,7 @@ final class AssistantTerminalStage {
         working = false;
         messageId = 0L;
         main.removeCallbacks(look);
-        if (!sheet.isWindowOpen()) {
+        if (!open) {
             bot.setBearing(null);
             return;
         }
@@ -250,29 +237,36 @@ final class AssistantTerminalStage {
         if (!usersWish) main.postDelayed(close, LINGER_MS);
     }
 
-    private void close(boolean moving) {
+    private void close() {
         working = false;
         messageId = 0L;
         main.removeCallbacks(look);
         main.removeCallbacks(close);
         bot.setBearing(null);
+        shut();
+    }
+
+    private void shut() {
+        if (!open) return;
+        open = false;
+        bot.setBearing(null);
         watch.forget();
-        if (window.shell() == null) return;
-        sheet.closeWindow(moving);
         changed.run();
     }
 
     /** The shell went to a Workspace: the page lets go of it at once. */
     void letGo() {
         usersWish = false;
-        close(false);
+        close();
+        letShellGo();
     }
 
-    private void onSettled(boolean open) {
-        if (open || sheet.isWindowOpen()) return;
-        // Also with no room left for it, the phone on its side: the large face watches nothing.
-        bot.setBearing(null);
-        watch.forget();
+    /** The chat was drawn: a terminal that has no place in it any more is let go of. Until then its picture is seen going. */
+    void onDrawn() {
+        if (!open) letShellGo();
+    }
+
+    private void letShellGo() {
         TerminalSession shell = window.shell();
         window.setShell(null);
         if (shell != null) shells.hide(shell, window);
@@ -280,10 +274,7 @@ final class AssistantTerminalStage {
 
     private void look() {
         TerminalEmulator screen = screen();
-        if (screen == null || !shown || !working) return;
-        sheet.followText();
-        // A keyboard may have taken its room, or given it back.
-        if (toldInView != sheet.isWindowInView()) changed.run();
+        if (screen == null || !shown || !working || !open) return;
         watch.look(screen, now());
         main.postDelayed(look, LOOK_MS);
     }

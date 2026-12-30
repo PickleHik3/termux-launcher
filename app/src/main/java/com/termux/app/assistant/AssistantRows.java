@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public final class AssistantRows {
 
-    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE, JOB, MISSED, QUEUED, TAIL }
+    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, UNSURE, JOB, MISSED, QUEUED, TERMINAL, TAIL }
 
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind {
@@ -59,6 +59,8 @@ public final class AssistantRows {
         @NonNull public String copies;
         /** It goes on with the answer the row above is of. */
         public boolean goesOn;
+        /** The terminal stands under it, in the same card. */
+        public boolean opensUnder;
         /** It is the first, or the last, of the bubbles and cards that stand close together as one answer. */
         public boolean starts, ends;
         /** By this it is found again when the list is made anew: for what the user said its place among that. */
@@ -289,6 +291,8 @@ public final class AssistantRows {
         @Nullable public AssistantJob job;
         /** As {@link Row#jobTaken}, {@link Row#jobShows} and {@link Row#jobOpens}. */
         public boolean terminalTakes, terminalShows, terminalOpens;
+        /** The answer the open terminal stands in, 0 for none. */
+        public long terminalAt;
         /** Whether a pane the chat worked in is still there, by its number (0: the Workspace set up last) and name. */
         @NonNull public java.util.function.BiPredicate<Integer, String> stillThere = (pane, name) -> false;
         /** What the chat's waiting questions wait for, null for the model; and the title of the chat it names. */
@@ -413,6 +417,7 @@ public final class AssistantRows {
             if (job.isAmongWords() || !sent.isEmpty() && job.isEmpty()) placeSteps(rows, before, m.id, text, job, sent, live, context);
             else if (!job.isEmpty() && !onlyAsks(job, 0, live) && !(live && job.onlyPlans(0, job.steps.size()))) rows.add(Row.ofJob(m.id, job, 0, job.steps.size(), live, context));
             if (missed != null && missed.shows(newest) && m.id != context.saidInField) rows.add(Row.ofMissed(m.id, missed, text, live, newest));
+            if (m.id == context.terminalAt) placeTerminal(rows, before, m.id);
             if (live) {
                 rows.add(Row.ofTail(context, job, true));
                 tailed = true;
@@ -440,6 +445,17 @@ public final class AssistantRows {
             row.ends = i + 1 == rows.size() || !rows.get(i + 1).goesOn;
         }
         return rows;
+    }
+
+    /** Under what the answer ran last; {@code from}: where its rows begin. */
+    private static void placeTerminal(@NonNull List<Row> rows, int from, long messageId) {
+        int at = rows.size();
+        while (at > from && rows.get(at - 1).type != Type.JOB) at--;
+        boolean under = at > from;
+        Row row = new Row(Type.TERMINAL, messageId, "", false, false, false, false, null, false, AssistantThreadRide.OPENS);
+        row.goesOn = under;
+        if (under) rows.get(at - 1).opensUnder = true;
+        rows.add(under ? at : rows.size(), row);
     }
 
     /** What the user said, with its pictures. */

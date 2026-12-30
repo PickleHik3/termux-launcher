@@ -225,11 +225,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void say(@NonNull String message) { AppNotice.show(context, message); }
         });
         AssistantTerminalWindow terminal = new AssistantTerminalWindow(context);
-        stage = new AssistantTerminalStage(chatView.sheet(), terminal, bot, AssistantShells.shared(), () -> {
-            chatView.onWindowChanged();
-            // A tap on a step opens the window while it is closed.
-            scheduleRender();
-        });
+        stage = new AssistantTerminalStage(terminal, bot, AssistantShells.shared(), (x, y, out) -> chatView.face().lookTo(terminal, x, y, out),
+            this::scheduleRender);
+        chatView.setTerminal(terminal);
         terminal.setActions(this::openTerminal, stage::dismiss);
         away = new AssistantAway(context, engine, AssistantShells.shared(), this.faceClock, new AssistantAway.Host() {
             @Override public android.view.ViewGroup layer() {
@@ -447,7 +445,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.offerE2b = model != null && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.NOT_DOWNLOADED
             && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.DOWNLOADING
             && !AssistantModelStatus.sameModel(model.defaultModel.modelId, AssistantModelStatus.MODEL_E2B);
-        // The window first: the rows open it while it is closed.
+        // The terminal first: it has its place among the rows.
         stage.render(snap.chatId, snap.generatingHere ? snap.generatingId : 0L, snap.job);
         rc.job = snap.job;
         rc.missed = snap.missed;
@@ -455,6 +453,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.waitsTitle = snap.waitsTitle;
         rc.terminalTakes = stage.takes(snap.generatingId);
         rc.terminalShows = stage.canShow(snap.generatingId);
+        rc.terminalAt = stage.at();
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
         rc.stillThere = (pane, name) -> AssistantShells.shared().stillThere(snap.chatId, pane, name);
         rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
@@ -477,6 +476,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             rowsOf = snap.chatId;
         }
         chatView.submit(rows);
+        stage.onDrawn();
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
@@ -1239,12 +1239,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void showTerminal() {
         stage.show();
-    }
-
-    /** What they read is what they want to see: the face takes the terminal back. */
-    @Override
-    public void onThreadDragged() {
-        stage.dismiss();
     }
 
     @Override

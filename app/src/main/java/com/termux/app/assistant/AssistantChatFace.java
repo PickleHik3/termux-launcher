@@ -221,10 +221,16 @@ final class AssistantChatFace {
         }
     }
 
-    /** Where its middle is drawn, in the chat's px, for what it looks at. */
-    float x() { return now.x; }
+    /** Where it has to look to see the point {@code (x, y)} of {@code view}, a part of the chat: cells right and down of straight ahead. */
+    void lookTo(@NonNull View view, float x, float y, @NonNull float[] out) {
+        middleOf(view);
+        out[0] = turn((at[0] - view.getWidth() / 2f + x - now.x) / density / 82f);
+        out[1] = turn((at[1] - view.getHeight() / 2f + y - now.y) / density / 52f);
+    }
 
-    float y() { return now.y; }
+    private static float turn(float cells) {
+        return Math.max(-2.7f, Math.min(2.7f, cells));
+    }
 
     @androidx.annotation.VisibleForTesting
     @NonNull ChatFaceView view() { return face; }

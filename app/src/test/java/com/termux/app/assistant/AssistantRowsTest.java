@@ -108,6 +108,23 @@ public class AssistantRowsTest {
         assertTrue(!rows.get(3).starts && rows.get(3).ends);
     }
 
+    /** It stands under what the answer ran last, and is one with that. */
+    @Test
+    public void theTerminalStandsUnderTheAnswersLastSteps() {
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.terminalAt = 2L;
+        AssistantJob job = step(AssistantJob.NONE, "ls", 7);
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "look"), worked("I look. Done.", AssistantMessage.STATE_COMPLETE, job)), -1, context);
+        assertEquals(AssistantRows.Type.JOB, rows.get(2).type);
+        assertEquals(AssistantRows.Type.TERMINAL, rows.get(3).type);
+        assertTrue(!rows.get(2).ends && !rows.get(3).starts && !rows.get(3).ends);
+        assertEquals("Done.", rows.get(4).text);
+        context.terminalAt = 9L;
+        for (AssistantRows.Row row : build(Arrays.asList(user(1, "look"), worked("I look. Done.", AssistantMessage.STATE_COMPLETE, job)), -1, context)) {
+            assertTrue(row.type != AssistantRows.Type.TERMINAL);
+        }
+    }
+
     private static AssistantJob step(AssistantJob job, String command, int at) {
         return job.with(command, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, at, false)
             .lastBecame(AssistantJob.State.DONE, 0, "");

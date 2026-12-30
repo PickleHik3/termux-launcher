@@ -107,6 +107,9 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         }
     }
 
+    /** The terminal, which its command's card opens on. */
+    static final String OPENS = "terminal";
+
     private final RecyclerView thread;
     private final Map<String, Seen> before = new HashMap<>();
     private final Map<String, Ride> rides = new HashMap<>();
@@ -159,7 +162,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         for (View piece : pieces) {
             float top = topOf(piece) + piece.getTranslationY();
             Rect clip = piece.getClipBounds();
-            before.put(nameOf(piece), new Seen(top, top + (clip == null ? piece.getHeight() : clip.height())));
+            before.put(nameOf(piece), new Seen(top, top + (clip == null ? piece.getHeight() : clip.bottom)));
         }
         if (!goes || pieces.isEmpty()) return;
         picture = Bitmap.createBitmap(thread.getWidth(), height, Bitmap.Config.ARGB_8888);
@@ -168,7 +171,12 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
             View row = thread.getChildAt(i);
             int save = canvas.save();
             canvas.translate(row.getLeft(), row.getTop());
-            row.draw(canvas);
+            // A picture somebody sent may be one only the screen can draw.
+            try {
+                row.draw(canvas);
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                com.termux.shared.logger.Logger.logDebug("AssistantThreadRide", "A row stays out of the picture: " + e.getMessage());
+            }
             canvas.restoreToCount(save);
         }
     }
@@ -197,10 +205,15 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         if (rides.isEmpty() && rests && picture == null) return;
         rests = rides.isEmpty();
         collect();
+        float above = 0f;
         for (View piece : pieces) {
             Ride ride = rides.get(nameOf(piece));
             if (ride != null && ride.done(time)) ride = null;
-            show(piece, ride == null ? 0f : ride.off(time), ride == null ? 0 : Math.round(ride.cut(time)), ride == null ? 1f : ride.alpha(time));
+            float off = ride == null ? 0f : ride.off(time), top = topOf(piece) + off;
+            int cut = ride == null ? 0 : Math.round(ride.cut(time));
+            // What is new stands at its place already: it is uncovered as the piece over it moves off.
+            show(piece, off, Math.round(Math.max(0f, above - top)), cut, ride == null ? 1f : ride.alpha(time));
+            if (ride == null || !ride.rises) above = Math.max(above, top + piece.getHeight() - cut);
         }
         rides.values().removeIf(ride -> ride.done(time));
         if (picture != null) {
@@ -267,7 +280,8 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
                 if (name.equals(rises)) rises = null;
             } else {
                 off = 0f;
-                fades = true;
+                // The card opens: nothing comes that was not under it.
+                fades = !name.equals(OPENS);
             }
             if (was != null && ride != null) {
                 // Nothing changed for it: it goes on as it was.
@@ -309,15 +323,15 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         if (ghosts.isEmpty()) forgetPicture();
     }
 
-    private static void show(@NonNull View piece, float off, int cut, float alpha) {
+    private static void show(@NonNull View piece, float off, int over, int cut, float alpha) {
         piece.setTranslationY(off);
         piece.setAlpha(alpha);
         if (piece.getBackground() instanceof AssistantGround) ((AssistantGround) piece.getBackground()).setCut(cut);
         Rect clip = piece.getClipBounds();
-        if (cut == 0) {
+        if (cut == 0 && over == 0) {
             if (clip != null) piece.setClipBounds(null);
         } else {
-            piece.setClipBounds(new Rect(0, 0, piece.getWidth(), Math.max(0, piece.getHeight() - cut)));
+            piece.setClipBounds(new Rect(0, Math.min(over, piece.getHeight()), piece.getWidth(), Math.max(0, piece.getHeight() - cut)));
         }
     }
 
