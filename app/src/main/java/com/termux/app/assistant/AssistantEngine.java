@@ -2687,6 +2687,15 @@ public final class AssistantEngine implements Conversation.Runner {
         synchronized (lock) {
             running.remove(g.chatId, g);
         }
+        AssistantAgent agent = this.agent;
+        if (agent != null && g.agent != null) controlExecutor.execute(() -> agent.trimOutputs(this::works, clock.getAsLong()));
+    }
+
+    /** Whether the chat has an answer, one that was stopped and has not ended yet too. */
+    private boolean works(long chatId) {
+        synchronized (lock) {
+            return running.containsKey(chatId);
+        }
     }
 
     /**

@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.database.sqlite.SQLiteDatabase;
 
 import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
@@ -33,6 +34,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -150,6 +152,27 @@ public class AssistantKnowledgeLoopTest {
         engine.send(chat, "and now?");
         assertEquals("Review parser.c with care.", said(1, 1));
         assertEquals("and now?", said(1, 3));
+    }
+
+    /** An update of the app never deletes anything: a store from before the limit has no time set. */
+    @Test
+    public void oldOutputGoesOnlyWhereATimeIsSet() throws Exception {
+        file(".assistant/output/77/1-bash-1.txt", "long ago");
+        File old = new File(home, ".assistant/output/77/1-bash-1.txt");
+        assertTrue(old.setLastModified(1000));
+        clock.set(TimeUnit.DAYS.toMillis(8));
+        try (SQLiteDatabase direct = SQLiteDatabase.openDatabase(db.getPath(), null, 0)) {
+            direct.delete("harness_switches", "name = 'keep_days'", null);
+        }
+        replies.add("Hello.");
+        engine.send(chat, "hi");
+        assertTrue(old.exists());
+        try (SQLiteDatabase direct = SQLiteDatabase.openDatabase(db.getPath(), null, 0)) {
+            direct.execSQL("INSERT INTO harness_switches (name, turned_on) VALUES ('keep_days', 30)");
+        }
+        replies.add("Hello again.");
+        engine.send(chat, "hi");
+        assertFalse(old.exists());
     }
 
     @Test
