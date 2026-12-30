@@ -596,7 +596,8 @@ download and 1 GB on the phone. Only the Termux edition has it.
 - **It starts signed out**, in a profile of its own. Your browsers and their sign-ins are not touched. What you sign in
   to in a page it shows you stays in its profile, for all chats.
 - **Your own sign-ins** in terminal-browser it uses only when a task needs them, and it asks for each site once in a chat.
-  It never sees those of Chrome or another app.
+  It never sees those of Chrome or another app. A page shown inside such a page, often comments
+  or a player, it sees only when it takes a picture.
 - **It asks every time** before it sends, buys or deletes something, whatever **Ask before** says. It goes by what the
   button says and by what it typed, so a page with unusual buttons can slip past.
 - **It types no password** and no card number.

@@ -10,9 +10,12 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** Where a page may be opened from: the web, this phone's own servers, and files of the chat. */
 final class WebAddress {
+    /** A host and its port. Browsers take more, as a backslash for a slash, and then go elsewhere than is read here. */
+    private static final Pattern PLACE = Pattern.compile("(?:[\\p{L}\\p{M}\\p{N}_-]+(?:\\.[\\p{L}\\p{M}\\p{N}_-]+)*\\.?|\\[[0-9a-fA-F:.]+\\])(?::\\d{1,5})?");
     /** The whole address, or null with {@link #why} for the model. */
     @Nullable final String url;
     @NonNull final String why;
@@ -33,7 +36,9 @@ final class WebAddress {
             url = (text.matches("(?i)(localhost|[\\d.]+|\\[[0-9a-f:]+\\])([:/?#].*)?") ? "http://" : "https://") + text;
         }
         // Such a one shows the user another site than it opens.
-        if (url.replaceFirst("(?i)^https?://", "").split("[/?#]", 2)[0].contains("@")) return new WebAddress(null, "An address with a name or password in it is not opened.");
+        String place = url.replaceFirst("(?i)^https?://", "").split("[/?#]", 2)[0];
+        if (place.contains("@")) return new WebAddress(null, "An address with a name or password in it is not opened.");
+        if (!PLACE.matcher(place).matches()) return new WebAddress(null, "That is no address: " + text);
         return new WebAddress(url.replace(" ", "%20"), "");
     }
 

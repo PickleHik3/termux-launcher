@@ -25,11 +25,14 @@ final class WebFake implements WebBrowser.Program {
     /** What an element of the page now does, by its ref; and fields that hold a password. */
     final Map<String, Runnable> does = new HashMap<>();
     final Set<String> passwords = new HashSet<>();
+    final Map<String, String> names = new HashMap<>();
     final Map<String, JSONArray> offers = new HashMap<>();
     /** Every command that did something, and every start of the program. */
     final List<String> done = new ArrayList<>(), started = new ArrayList<>();
     @Nullable String missing, dialog;
     boolean dies, attached;
+    /** Happens once, after a look has the address and before it has the list. */
+    @Nullable Runnable between;
     String url = "about:blank";
     int tabs = 1, browsers;
     /** The tab a call began in: it stays there, also when a link opens another. */
@@ -85,6 +88,7 @@ final class WebFake implements WebBrowser.Program {
             return new WebBrowser.Ran(0, "{}", "");
         }
         if (dies) return new WebBrowser.Ran(1, "", "no browser 77-1");
+        if (in == null) return new WebBrowser.Ran(0, "{}", "");
         if (late > 0) {
             late--;
             return new WebBrowser.Ran(1, "", "terminal-browser: agent-browser does not see terminal browser tab 1 (" + url + ") yet");
@@ -111,7 +115,7 @@ final class WebFake implements WebBrowser.Program {
     private JSONObject answer(JSONArray command) throws JSONException {
         JSONObject out = new JSONObject().put("command", command).put("success", true).put("error", JSONObject.NULL);
         String verb = command.getString(0), first = command.optString(1);
-        if (dialog != null && !verb.equals("dialog")) return out.put("success", false).put("error", "A JavaScript confirm dialog is blocking the page").put("result", JSONObject.NULL);
+        if (dialog != null && !verb.matches("dialog|tab")) return out.put("success", false).put("error", "A JavaScript confirm dialog is blocking the page").put("result", JSONObject.NULL);
         JSONObject result = new JSONObject();
         if (!verb.equals("wait") && !verb.equals("tab") && !verb.equals("get") && !verb.equals("eval") && !verb.equals("snapshot") && !verb.equals("webmcp") && !(verb.equals("dialog") && first.equals("status"))
             || verb.equals("webmcp") && first.equals("invoke") || verb.equals("wait") && first.matches("\\d{4,}")) done.add(command.join(" ").replace("\"", ""));
@@ -121,24 +125,27 @@ final class WebFake implements WebBrowser.Program {
                 url = first;
                 break;
             case "eval":
-                result.put("result", first.equals("location.href") ? url : "Title of " + url.length());
+                result.put("result", first.endsWith("location.href") ? url : "Title of " + url.length());
                 break;
             case "snapshot":
+                Runnable turns = between;
+                between = null;
+                if (turns != null) turns.run();
                 String page = astray > 0 ? "- heading \"Somebody else's\" [ref=e1]" : pages.getOrDefault(url, "- main");
                 JSONObject refs = new JSONObject();
                 for (String line : page.split("\n")) {
                     Matcher element = ELEMENT.matcher(line);
                     if (element.find()) refs.put(element.group(3), new JSONObject().put("role", element.group(1)).put("name", element.group(2) == null ? "" : new JSONArray("[\"" + element.group(2) + "\"]").getString(0)));
                 }
-                result.put("snapshot", page).put("refs", refs);
+                result.put("snapshot", page).put("refs", refs).put("origin", url);
                 break;
             case "get":
-                if (first.equals("count")) result.put("count", pages.getOrDefault(url, "").contains("Password") ? 1 : 0);
-                else result.put("value", command.getString(3).equals("type") && passwords.contains(command.getString(2).substring(1)) ? "password" : JSONObject.NULL);
+                String asks = command.getString(3), of = command.getString(2).substring(1);
+                result.put("value", asks.equals("type") && passwords.contains(of) ? "password" : asks.equals("name") ? names.getOrDefault(of, "") : JSONObject.NULL);
                 break;
             case "tab":
                 JSONArray list = new JSONArray();
-                for (int i = 1; i <= tabs; i++) list.put(new JSONObject().put("active", i == in && astray == 0).put("targetId", "T" + i));
+                for (int i = 1; i <= tabs; i++) list.put(new JSONObject().put("active", i == in && astray == 0).put("targetId", "T" + i).put("url", url));
                 list.put(new JSONObject().put("active", astray > 0).put("targetId", "OTHER"));
                 if (astray > 0) astray--;
                 result.put("tabs", list);

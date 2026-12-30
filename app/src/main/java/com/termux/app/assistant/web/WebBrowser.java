@@ -84,11 +84,9 @@ public final class WebBrowser {
         @Nullable volatile Question question;
         /** What the model has read last. */
         @Nullable volatile WebPage told;
-        /** What was typed into this page, by the field it went in. */
+        /** What was typed, by the field it went in. It stays when the address changes: the same page may go on under another. */
         @NonNull final Map<String, String> typed = new java.util.concurrent.ConcurrentHashMap<>();
-        /** How many fields for passwords and cards the page has, as far as it tells; -1 for unknown. */
-        volatile int secrets = -1;
-        /** The field typed in last, where Enter goes; null for none on this page. */
+        /** The field typed in last, where Enter goes; null where that is not known. */
         @Nullable volatile String cursor;
         /** The browser's names for the tabs that are this chat's, and for all it was asked about. */
         @NonNull volatile Set<String> its = Collections.emptySet(), known = Collections.emptySet();
@@ -102,12 +100,15 @@ public final class WebBrowser {
     }
 
     /**
-     * What is asked after each step: how the page stands then. The tab comes last: it tells whose page all before it was.
+     * What is asked after each step: how the page stands then. The address is asked for before and after what stands on the
+     * page, which may go on to another in between. The tab comes last: it tells whose page all before it was.
      * With a box of the page's open each of these is refused at once; {@code get url} would wait half a minute.
      */
     private static final List<List<String>> LOOK = Arrays.asList(Arrays.asList("wait", "300"), Arrays.asList("wait", "--load", "load", "--timeout", "8000"),
         Arrays.asList("eval", WebPage.URL), Arrays.asList("eval", WebPage.TITLE), Arrays.asList("snapshot"), Arrays.asList("webmcp", "list"),
-        Arrays.asList("get", "count", "input[type=password],input[autocomplete^=cc-],input[autocomplete$=password]"), Arrays.asList("tab", "list"));
+        Arrays.asList("eval", WebPage.URL_AFTER), Arrays.asList("tab", "list"));
+    /** The same without waiting for anything to load, and without the actions the page offers: asking for them takes a third of a second. */
+    private static final List<List<String>> GLANCE = Arrays.asList(LOOK.get(2), LOOK.get(3), LOOK.get(4), LOOK.get(6), LOOK.get(7));
     /** How often the page is looked at again when what was seen was not where the browser is. */
     private static final int LOOKS_MORE = 2;
     private static final long IDLE_MS = 5 * 60_000L;
@@ -118,6 +119,7 @@ public final class WebBrowser {
     private final Map<Long, Tab> tabs = new HashMap<>();
     /** The sites each chat may use with the user's sign-ins. */
     private final Map<Long, Set<String>> opened = new HashMap<>();
+    private final Object beginning = new Object();
     private boolean begun;
     @Nullable private ScheduledExecutorService closer;
 
@@ -182,34 +184,40 @@ public final class WebBrowser {
 
     /** What an earlier launcher process of the phone's left open in the Assistant's own profile: nobody knows it any more. */
     private void leftOver(BooleanSupplier cancelled) throws IOException {
-        synchronized (this) {
+        synchronized (beginning) {
             if (begun) return;
+            program.run(false, Collections.singletonList("shutdown"), null, cancelled);
             begun = true;
         }
-        program.run(false, Collections.singletonList("shutdown"), null, cancelled);
     }
 
     /** Does {@code commands} in the chat's page and looks at it; the answer of each. One that failed is thrown once the page was looked at. */
     @NonNull
     List<JSONObject> step(long chatId, @NonNull List<List<String>> commands, @NonNull BooleanSupplier cancelled) throws IOException, Failed {
+        return step(chatId, commands, LOOK, cancelled);
+    }
+
+    /** As {@link #step} with {@code asking}, which changes nothing: how the page stands at once, right before something is done. */
+    @NonNull
+    List<JSONObject> glance(long chatId, @NonNull List<List<String>> asking, @NonNull BooleanSupplier cancelled) throws IOException, Failed {
+        return step(chatId, asking, GLANCE, cancelled);
+    }
+
+    private List<JSONObject> step(long chatId, List<List<String>> commands, List<List<String>> look, BooleanSupplier cancelled) throws IOException, Failed {
         Tab tab = needed(chatId);
         List<List<String>> all = new ArrayList<>(commands);
-        all.addAll(LOOK);
+        all.addAll(look);
         List<JSONObject> answers = batch(chatId, tab, all, cancelled);
         String failed = null;
         for (int i = 0; i < commands.size() && failed == null; i++) failed = problem(answers, i);
-        Map<String, JSONObject> told = seen(answers.subList(Math.min(commands.size(), answers.size()), answers.size()));
-        for (int more = 0; !isIts(tab, told, cancelled); more++) {
+        Map<String, JSONObject> told = seen(look, answers.subList(Math.min(commands.size(), answers.size()), answers.size()));
+        for (int more = 0; !isIts(tab, told, cancelled) || !isOne(told); more++) {
             if (more == LOOKS_MORE) throw new Failed("The page did not answer. Wait, then look again.");
-            told = seen(batch(chatId, tab, LOOK, cancelled));
+            told = seen(LOOK, batch(chatId, tab, LOOK, cancelled));
         }
-        tab.secrets = told.containsKey("count") ? told.get("count").optInt("count", -1) : -1;
         tab.question = told.containsKey("snapshot") ? null : question(chatId, tab, cancelled);
-        WebPage before = tab.page, now = told.isEmpty() ? before : new WebPage(told, before);
-        if (now != null && (before == null || !now.url.split("#", 2)[0].equals(before.url.split("#", 2)[0]))) {
-            tab.typed.clear();
-            tab.cursor = null;
-        }
+        WebPage before = tab.page, now = told.isEmpty() && tab.question == null ? before : new WebPage(told, before, !tab.mine);
+        if (now != null && (before == null || !now.isAt(before.url))) tab.cursor = null;
         tab.page = now;
         if (failed != null && tab.question == null) throw new Failed(failed);
         if (tab.question == null && !told.containsKey("snapshot")) throw new Failed("The page did not answer. Wait, then look again.");
@@ -217,13 +225,28 @@ public final class WebBrowser {
     }
 
     /** What the look's answers say, each by its command's name, or by what was asked. */
-    private static Map<String, JSONObject> seen(List<JSONObject> answers) {
+    private static Map<String, JSONObject> seen(List<List<String>> look, List<JSONObject> answers) {
         Map<String, JSONObject> told = new HashMap<>();
-        for (int i = 0; i < Math.min(LOOK.size(), answers.size()); i++) {
+        for (int i = 0; i < Math.min(look.size(), answers.size()); i++) {
             JSONObject result = answers.get(i).optJSONObject("result");
-            if (answers.get(i).optBoolean("success") && result != null) told.put(LOOK.get(i).get(0).matches("get|eval") ? LOOK.get(i).get(1) : LOOK.get(i).get(0), result);
+            if (answers.get(i).optBoolean("success") && result != null) told.put(look.get(i).get(look.get(i).get(0).equals("eval") ? 1 : 0), result);
         }
         return told;
+    }
+
+    /** Whether all that was seen is of one site, and not half of the page before. The address it had last stays in {@code told}. */
+    private static boolean isOne(Map<String, JSONObject> told) {
+        JSONObject list = told.get("snapshot"), first = told.get(WebPage.URL), last = told.remove(WebPage.URL_AFTER);
+        if (list == null) return true;
+        if (last == null) {
+            // A box of the page's came up meanwhile, and what was seen may be of the page before it.
+            told.keySet().retainAll(Collections.singleton("tab"));
+            return true;
+        }
+        String site = WebAddress.site(last.optString("result")), its = list.optString("origin");
+        if (first == null || !site.equals(WebAddress.site(first.optString("result"))) || !its.isEmpty() && !site.equals(WebAddress.site(its))) return false;
+        told.put(WebPage.URL, last);
+        return true;
     }
 
     /**
@@ -261,10 +284,10 @@ public final class WebBrowser {
         return true;
     }
 
-    /** Runs {@code commands} and no look: the answer of each. */
-    @NonNull
-    List<JSONObject> ask(long chatId, @NonNull List<List<String>> commands, @NonNull BooleanSupplier cancelled) throws IOException, Failed {
-        return batch(chatId, needed(chatId), commands, cancelled);
+    /** Whether the page still asks what it was seen to ask. */
+    boolean stillAsks(long chatId, @NonNull Question question, @NonNull BooleanSupplier cancelled) throws IOException, Failed {
+        Question now = question(chatId, needed(chatId), cancelled);
+        return now != null && now.text.equals(question.text) && now.asksWords == question.asksWords;
     }
 
     /** Closes the tab the chat is in; the browser goes on in the one before. Its helper would close the page and leave the browser with a dead tab. */
@@ -317,7 +340,7 @@ public final class WebBrowser {
     }
 
     @Nullable
-    static String problem(@NonNull List<JSONObject> answers, int at) {
+    private static String problem(@NonNull List<JSONObject> answers, int at) {
         if (at >= answers.size()) return "Not done.";
         JSONObject its = answers.get(at);
         return its.optBoolean("success") ? null : its.isNull("error") ? "Not done." : "Not done: " + its.optString("error");

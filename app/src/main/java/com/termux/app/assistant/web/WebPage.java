@@ -7,18 +7,21 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** What a page shows, as the browser tells it: its lines, what can be used in it, and what it offers agents to call. */
 final class WebPage {
-    /** Asked of the page itself. No page can write over the first; the second is its own to choose. */
-    static final String URL = "location.href", TITLE = "document.title";
+    /** Asked of the page itself. No page can write over its address, which is asked for twice; the title is its own to choose. */
+    static final String URL = "location.href", URL_AFTER = "window.location.href", TITLE = "document.title";
     /** The most of a page told at once. */
     static final int PART_CHARS = 12_000;
     private static final int LABEL_MOST = 200, OFFERS_MOST = 30, OFFER_CHARS = 1500;
@@ -26,6 +29,7 @@ final class WebPage {
     /** Says only that the page listens for a tap there. */
     private static final Pattern NOISE = Pattern.compile(" \\[cursor:[^\\]]*\\]$");
     private static final String TEXT = "- StaticText ";
+    private static final String LEFT_OUT = " (left out, it may be another site's: show the page if it is needed)";
 
     /** Something in the page that can be used or named. */
     static final class Node {
@@ -45,6 +49,11 @@ final class WebPage {
             this.label = label;
             this.off = off;
             this.dialog = dialog;
+        }
+
+        /** Whether {@code other} says the same of itself. What stands in a field may differ. */
+        boolean says(@Nullable Node other) {
+            return other != null && role.equals(other.role) && label.equals(other.label) && dialog.equals(other.dialog);
         }
 
         boolean field() {
@@ -73,14 +82,19 @@ final class WebPage {
     @NonNull private final Map<String, Node> nodes = new HashMap<>();
     @NonNull final List<Offer> offers = new ArrayList<>();
 
-    /** Of what the browser answered to the browser's look, each by its command's name; {@code before} for what is missing. */
-    WebPage(@NonNull Map<String, JSONObject> told, @Nullable WebPage before) {
+    /**
+     * Of what the browser answered to the browser's look, each by its command's name; {@code before} for what is missing.
+     * {@code frames}: with what stands in frames, which may be of other sites; nothing in the list tells of which.
+     */
+    WebPage(@NonNull Map<String, JSONObject> told, @Nullable WebPage before, boolean frames) {
         JSONObject address = told.get(URL), named = told.get(TITLE), tab = told.get("tab"), seen = told.get("snapshot"), calls = told.get("webmcp");
-        url = address == null ? before == null ? "" : before.url : address.optString("result");
         title = named != null ? named.optString("result") : before == null ? "" : before.title;
         JSONArray all = tab == null ? null : tab.optJSONArray("tabs");
         tabs = all == null ? 1 : all.length();
-        if (seen != null) read(seen);
+        // With a box of the page's open only the list of tabs still tells where it is.
+        url = address == null ? active(all) : address.optString("result");
+        if (seen != null) read(seen, frames);
+        if (calls == null && before != null && isAt(before.url)) offers.addAll(before.offers);
         JSONArray offered = calls == null ? null : calls.optJSONArray("tools");
         for (int i = 0; offered != null && i < Math.min(OFFERS_MOST, offered.length()); i++) {
             JSONObject each = offered.optJSONObject(i), notes = each.optJSONObject("annotations"), takes = each.optJSONObject("inputSchema");
@@ -89,8 +103,14 @@ final class WebPage {
         }
     }
 
-    private void read(JSONObject seen) {
+    private static String active(@Nullable JSONArray tabs) {
+        for (int i = 0; tabs != null && i < tabs.length(); i++) if (tabs.optJSONObject(i).optBoolean("active")) return tabs.optJSONObject(i).optString("url");
+        return "";
+    }
+
+    private void read(JSONObject seen, boolean frames) {
         String[] all = seen.optString("snapshot").split("\n");
+        Set<Integer> framed = frames ? Collections.emptySet() : framed(all);
         JSONObject refs = seen.optJSONObject("refs");
         Map<String, Integer> at = new HashMap<>();
         for (int i = 0; i < all.length; i++) {
@@ -102,21 +122,33 @@ final class WebPage {
                 if (its != null) break;
             }
         }
-        for (Iterator<String> each = refs == null ? java.util.Collections.<String>emptyIterator() : refs.keys(); each.hasNext(); ) {
+        for (Iterator<String> each = refs == null ? Collections.<String>emptyIterator() : refs.keys(); each.hasNext(); ) {
             String ref = each.next();
             JSONObject its = refs.optJSONObject(ref);
             Integer line = at.get(ref);
+            if (line == null ? !framed.isEmpty() : framed.contains(line)) continue;
             String name = its.optString("name").trim();
             nodes.put(ref, new Node(ref, its.optString("role").toLowerCase(Locale.ROOT), name.isEmpty() && line != null ? cut(inside(all, line), LABEL_MOST) : name,
                 line != null && marks(all[line], its).contains("disabled"), line == null ? "" : dialog(all, line), line == null ? "" : value(all, line, its)));
         }
-        for (String line : all) {
-            String plain = NOISE.matcher(line).replaceFirst("");
+        for (int i = 0; i < all.length; i++) {
+            if (framed.contains(i)) continue;
+            String plain = NOISE.matcher(all[i]).replaceFirst("") + (framed.contains(i + 1) ? LEFT_OUT : "");
             int text = plain.indexOf(TEXT);
             // A field's text and an option's stand in the line above already.
             if (text >= 0 && plain.trim().startsWith(TEXT) && !lines.isEmpty() && repeats(lines.get(lines.size() - 1), plain.substring(text + TEXT.length()))) continue;
             lines.add(text >= 0 && plain.trim().startsWith(TEXT) ? plain.substring(0, text) + plain.substring(text + TEXT.length()) : plain);
         }
+    }
+
+    /** The lines of what stands in frames. */
+    private static Set<Integer> framed(String[] all) {
+        Set<Integer> out = new HashSet<>();
+        for (int i = 0; i < all.length; i++) {
+            if (out.contains(i) || !all[i].trim().matches("- [Ii]frame\\b.*")) continue;
+            for (int in = i + 1; in < all.length && depth(all[in]) > depth(all[i]); in++) out.add(in);
+        }
+        return out;
     }
 
     /** Where in {@code line} the marks of an element begin that has this role and name; past its end when it is another's. */
@@ -179,12 +211,6 @@ final class WebPage {
         return nodes.get(ref.trim().replaceFirst("^(?:@|\\[?ref=)", "").replace("]", ""));
     }
 
-    /** Whether other pages stand in it. */
-    boolean hasFrames() {
-        for (Node each : nodes.values()) if (each.role.equals("iframe")) return true;
-        return false;
-    }
-
     @Nullable
     Offer offer(@NonNull String name) {
         for (Offer each : offers) if (each.name.equals(name)) return each;
@@ -197,8 +223,14 @@ final class WebPage {
         Node its = nodes.get(ref);
         if (its != null && !its.value.isEmpty()) return its;
         String start = text.trim().split("\n", 2)[0];
-        for (Node each : nodes.values()) if (each.field() && !start.isEmpty() && each.value.contains(start)) return each;
+        // Something short, such as a number of pieces, stands in many a field that holds more.
+        for (Node each : nodes.values()) if (each.field() && !start.isEmpty() && (start.length() < 4 ? each.value.equals(start) : each.value.contains(start))) return each;
         return null;
+    }
+
+    /** Whether it is the page at {@code address}, at any place in it. */
+    boolean isAt(@NonNull String address) {
+        return url.split("#", 2)[0].equals(address.split("#", 2)[0]);
     }
 
     /** Whose page it is, as the user is told. */
