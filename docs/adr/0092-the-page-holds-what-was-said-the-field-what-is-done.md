@@ -15,9 +15,14 @@ it still does what 0090 says.
 ## Decision
 
 1. **An answer ends on its last line.** The time, Copy and a menu stand beside the last words, and take a line of their
-   own only where that one is full. No row under it.
+   own only where that one is full. No row under it. An answer still being written has none of them.
 2. **The face stands in the field**, "Soft": two upright rounded eyes and a small smile, and three dots for the mouth
-   while it works. The field's line says the step and for how long. The large face on the empty page has the same shape.
+   while it works. The large face on the empty page has the same shape and shrinks into the field with the first message.
+   From start to end the field's line has the face, the text, the time, the clip while the keyboard is up, the model's name
+   where five letters of it fit, and the round button. While an answer is written the empty field says "2 of 5" and the
+   step from its checklist, or "Thinking"; a tap opens the checklist over the field, or what it thinks in the chat, and
+   the next tap is for writing. Commands say nothing there: their card does. Over a question of its own the
+   line says "Waits for you". The face frowns for as long as an error stands.
 3. **What was done for an answer is one card.** Its title says what came of it, with how many steps failed; a running
    command shows its newest line; a change has its colours and can be put back. While it works the card shows its last
    three steps, and every agent that is not done, whatever its place; at the end it folds to its title. Putting back
@@ -38,9 +43,12 @@ it still does what 0090 says.
 9. **Code has the terminal's colours**, moved to where they read on the bubble. `AssistantCodeInk` reads characters, not
    languages, and leaves what it does not know in the colour of the words.
 10. **One menu for an answer**, held or from its dots: Copy, Select text, Ask about this, Try again, Share this answer,
-    Export the chat, New chat from here, and what it took.
-11. **A delete says how much goes**, an error is one row, an old chat has a line for each day, and the dots stay on the
-    empty page.
+    Export the chat, New chat from here, and at its foot how long it thought (a tap shows the thoughts) and how fast it
+    wrote. Select text marks the block that was held, with the phone's own handles, and the phone's toolbar has "Ask about
+    this" too. That puts the words over the question as a quote, cut at 280 characters.
+11. **A delete says how much goes** ("14 files, 310 MB"), an error is one row, an old chat has a line for each day, and the
+    dots stay on the empty page. `Removal` counts only for a plain `rm` whose paths can be read off the command; where only
+    a shell could tell, or counting takes over 300 ms, the question has no number and never a guess.
 
 ## Rejected
 

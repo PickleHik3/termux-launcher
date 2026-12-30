@@ -60,6 +60,12 @@ final class AssistantMarkdownViews {
      */
     static void bind(@NonNull LinearLayout column, @NonNull List<AssistantMarkdown.Block> blocks,
                      @NonNull AssistantUi.Palette palette, boolean quiet, @NonNull CodeActions code) {
+        bind(column, blocks, palette, quiet, false, code);
+    }
+
+    /** {@code followed}: something stands under them in the same bubble. */
+    static void bind(@NonNull LinearLayout column, @NonNull List<AssistantMarkdown.Block> blocks,
+                     @NonNull AssistantUi.Palette palette, boolean quiet, boolean followed, @NonNull CodeActions code) {
         Context context = column.getContext();
         if (!Boolean.valueOf(quiet).equals(column.getTag())) column.removeAllViews();
         column.setTag(quiet);
@@ -85,7 +91,7 @@ final class AssistantMarkdownViews {
                 existing = made;
             }
             // A table that comes first or last goes to the bubble's own edge.
-            boolean table = block.kind == AssistantMarkdown.Kind.TABLE, ends = i == blocks.size() - 1;
+            boolean table = block.kind == AssistantMarkdown.Kind.TABLE, ends = i == blocks.size() - 1 && !followed;
             int gap = i == 0 ? table ? -column.getPaddingTop() : 0 : AssistantUi.dp(context,
                 block.kind == AssistantMarkdown.Kind.LIST_ITEM
                     && blocks.get(i - 1).kind == AssistantMarkdown.Kind.LIST_ITEM ? GAP_ITEM_DP : GAP_BLOCK_DP);
@@ -172,6 +178,58 @@ final class AssistantMarkdownViews {
     private static void words(@NonNull TextView text, @NonNull AssistantUi.Palette p, boolean quiet) {
         if (quiet) AssistantUi.bodySmall(text, p.onSurfaceVariant);
         else AssistantUi.body(text, p.onSurface);
+    }
+
+    static boolean isListItem(@NonNull View block) {
+        return AssistantMarkdown.Kind.LIST_ITEM.name().equals(block.getTag(R.id.assistant_block_kind));
+    }
+
+    /** All of {@code blocks} as one text, about as they stand in a column, to select in; {@code starts} gets where each begins, and the end. */
+    @NonNull
+    static CharSequence whole(@NonNull Context context, @NonNull List<AssistantMarkdown.Block> blocks, @NonNull AssistantUi.Palette p, @NonNull int[] starts) {
+        AssistantMarkdown.Style style = new AssistantMarkdown.Style(p.surfaceHighest, p.onSurface, p.primary, mono());
+        android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder();
+        int all = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        for (int i = 0; i < blocks.size(); i++) {
+            AssistantMarkdown.Block block = blocks.get(i);
+            if (i > 0) {
+                boolean list = block.kind == AssistantMarkdown.Kind.LIST_ITEM && blocks.get(i - 1).kind == AssistantMarkdown.Kind.LIST_ITEM;
+                out.append('\n');
+                // The room between two of them is a line as low as that.
+                int gap = out.length();
+                out.append('\n');
+                out.setSpan(new android.text.style.AbsoluteSizeSpan(list ? 2 : 5, true), gap, out.length(), all);
+            }
+            int from = starts[i] = out.length();
+            switch (block.kind) {
+                case CODE:
+                    out.append(AssistantCodeInk.on(p.surfaceHighest, p.onSurfaceVariant).paint(block.text, block.lang));
+                    out.setSpan(new android.text.style.TypefaceSpan("monospace"), from, out.length(), all);
+                    out.setSpan(new android.text.style.RelativeSizeSpan(13f / 16f), from, out.length(), all);
+                    break;
+                case TABLE:
+                    for (List<String> row : block.rows()) {
+                        if (out.length() > from) out.append('\n');
+                        for (int c = 0; c < row.size(); c++) out.append(c == 0 ? "" : "  |  ").append(AssistantMarkdown.inline(row.get(c), style));
+                    }
+                    break;
+                case RULE:
+                    out.append("\u2013\u2013\u2013");
+                    break;
+                case LIST_ITEM:
+                    out.append(block.marker).append(' ').append(AssistantMarkdown.inline(block.text, style));
+                    out.setSpan(new android.text.style.LeadingMarginSpan.Standard(AssistantUi.dp(context, INDENT_DP * block.level + 8),
+                        AssistantUi.dp(context, INDENT_DP * block.level + 28)), from, out.length(), all);
+                    break;
+                default:
+                    out.append(AssistantMarkdown.inline(block.text, style));
+                    if (block.kind != AssistantMarkdown.Kind.HEADING || out.length() == from) break;
+                    out.setSpan(new android.text.style.TypefaceSpan("sans-serif-medium"), from, out.length(), all);
+                    if (block.level < 3) out.setSpan(new android.text.style.RelativeSizeSpan(19f / 16f), from, out.length(), all);
+            }
+        }
+        starts[blocks.size()] = out.length();
+        return out;
     }
 
     private static void update(@NonNull View view, @NonNull AssistantMarkdown.Block block,

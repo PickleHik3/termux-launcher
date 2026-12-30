@@ -90,6 +90,12 @@
     <string name="assistant_pictures_most">С сообщением можно отправить не больше %1$d изображений</string>
     <string name="assistant_pictures_coming">Изображение ещё читается</string>
     <string name="assistant_message_actions">Действия с сообщением</string>
+    <string name="assistant_work_step">%1$s из %2$s</string>
+    <string name="assistant_work_asks">Ждёт вас</string>
+    <string name="assistant_select_text">Выделить текст</string>
+    <string name="assistant_ask_about">Спросить об этом</string>
+    <string name="assistant_answer_actions">Действия с этим ответом</string>
+    <string name="assistant_ask_takes">%1$s, %2$s</string>
     <string name="assistant_go_back">Вернуться сюда</string>
     <string name="assistant_share_answer">Поделиться этим ответом</string>
     <string name="assistant_export">Экспортировать чат</string>

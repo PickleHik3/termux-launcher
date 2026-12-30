@@ -37,7 +37,6 @@ public class AssistantChatViewTest {
 
     private static final AssistantThreadAdapter.Actions NO_ACTIONS = new AssistantThreadAdapter.Actions() {
         @Override public void copy(@NonNull String text) { }
-        @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
         @Override public void retry(long messageId) { }
     };
 
@@ -464,7 +463,6 @@ public class AssistantChatViewTest {
         context.opened = new java.util.HashMap<>();
         AssistantChatView chat = made[0] = new AssistantChatView(themed, AssistantUi.Palette.read(new View(themed)), new AssistantThreadAdapter.Actions() {
             @Override public void copy(@NonNull String text) { }
-            @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
             @Override public void retry(long messageId) { }
             @Override public void swapEarlier(long messageId, int step) { swapped += messageId + " " + step; }
             @Override public void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
@@ -486,7 +484,6 @@ public class AssistantChatViewTest {
         Context context = themed();
         AssistantChatView chat = new AssistantChatView(context, AssistantUi.Palette.read(new View(context)), new AssistantThreadAdapter.Actions() {
             @Override public void copy(@NonNull String text) { }
-            @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
             @Override public void retry(long messageId) { }
             @Override public void showTerminal() { opened[0]++; }
         });
@@ -592,11 +589,10 @@ public class AssistantChatViewTest {
         while (!(card.getBackground() instanceof AssistantGround)) card = (View) card.getParent();
         assertEquals(255, android.graphics.Color.alpha(((AssistantGround) card.getBackground()).fill()));
 
-        Work work = new Work(2);
-        work.context.queued = java.util.Collections.singletonList(new AssistantEngine.Sent("and this?", java.util.Collections.emptyList()));
-        work.shows("Now.", false);
+        context.queued = java.util.Collections.singletonList(new AssistantEngine.Sent("and this?", java.util.Collections.emptyList()));
+        chat = worked(AssistantJob.NONE, context);
         found.clear();
-        work.chat.thread().findViewsWithText(found, "and this?", View.FIND_VIEWS_WITH_TEXT);
+        chat.thread().findViewsWithText(found, "and this?", View.FIND_VIEWS_WITH_TEXT);
         android.graphics.drawable.GradientDrawable bubble = (android.graphics.drawable.GradientDrawable) found.get(0).getBackground();
         assertEquals(255, android.graphics.Color.alpha(bubble.getColor().getDefaultColor()));
     }
@@ -679,12 +675,6 @@ public class AssistantChatViewTest {
             null, 2, null, null, null, null, null, null, null, job.toJson()));
     }
 
-    @Test
-    public void whatThinkingOpensComesUnderItAtTheEndOfTheThread() {
-        opensUnderItself("Thought", new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Done.", AssistantMessage.STATE_COMPLETE,
-            null, 2, null, null, null, "one\ntwo\nthree\nfour\nfive", null));
-    }
-
     /** The thread is laid out from its end: what a line of {@code last} opens there would push the line itself up. */
     private static void opensUnderItself(String line, AssistantMessage last) {
         AssistantChatView chat = longChat(last);
@@ -732,20 +722,20 @@ public class AssistantChatViewTest {
             said.append(i == 0 ? "" : "\n\n").append("Now part ").append(i);
             job = job.with("make", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PROGRAM, said.length(), false);
         }
-        List<AssistantMessage> messages = Arrays.asList(user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
+        List<AssistantMessage> messages = Arrays.asList(user(11, "one"), user(12, "two"), user(13, "three"), user(14, "four"), user(1, "build it"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT,
             said + "\n\nDone.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson()));
         AssistantRows.Context context = new AssistantRows.Context();
         chat.adapter().submit(AssistantRows.build(messages, -1, context));
         layout(chat, w, h);
-        View line = chat.thread().getLayoutManager().findViewByPosition(1);
+        View line = chat.thread().getLayoutManager().findViewByPosition(5);
         int top = line.getTop();
         for (boolean open : new boolean[] {true, false}) {
             context.opened = java.util.Collections.singletonMap("j2", open);
             chat.keepInPlace("j2", () -> chat.adapter().submit(AssistantRows.build(messages, -1, context)));
             layout(chat, w, h);
-            View card = chat.thread().getLayoutManager().findViewByPosition(1);
-            assertEquals(open, card.getHeight() > 300 * d);
-            assertEquals(top, card.getTop());
+            View card = chat.thread().getLayoutManager().findViewByPosition(5);
+            assertEquals("height " + card.getHeight() / d, open, card.getHeight() > 300 * d);
+            assertEquals("open " + open, top, card.getTop());
         }
     }
 
@@ -795,203 +785,170 @@ public class AssistantChatViewTest {
         assertTrue("Scrolled by the user, it stays there", chat.atBottom());
     }
 
-    /** Seen with thirty steps: the list opened on its last ones, with the one at hand far above. */
+    private static AssistantAnswerBubble bubble(View in) {
+        if (in instanceof AssistantAnswerBubble) return (AssistantAnswerBubble) in;
+        for (int i = 0; in instanceof android.view.ViewGroup && i < ((android.view.ViewGroup) in).getChildCount(); i++) {
+            AssistantAnswerBubble found = bubble(((android.view.ViewGroup) in).getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static AssistantChatView answered(String words, AssistantThreadAdapter.Actions actions) {
+        Context context = themed();
+        AssistantChatView chat = new AssistantChatView(context, AssistantUi.Palette.read(new View(context)), actions);
+        org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(chat);
+        chat.submit(AssistantRows.build(Arrays.asList(user(1, "q"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, words,
+            AssistantMessage.STATE_COMPLETE, null, 2, 3200L, 400L, 90)), -1, new AssistantRows.Context()));
+        float d = chat.getResources().getDisplayMetrics().density;
+        layout(chat, Math.round(360 * d), Math.round(700 * d));
+        return chat;
+    }
+
+    /** ADR 0092 §1: no row under an answer. What it ends with stands beside its last words, or under what is as wide as the bubble. */
     @Test
-    public void anOpenChecklistIsSeenFromItsTopAndStaysThereWhileTheWorkGoesOn() {
-        for (int steps : new int[] {3, 40}) {
-            Work work = new Work(steps);
-            work.shows("Now.", false);
-            assertTrue(work.chat.atBottom());
-            tap(work.chat, work.line);
-            work.lay();
-            int top = work.listTop();
-            assertTrue(steps + " steps, at " + top, top >= AssistantChatView.readTopPx(work.chat.thread()) && top < work.h / 2);
-            assertEquals("a short one is seen whole", steps == 3, work.chat.atBottom());
-            if (steps == 3) continue;
-            // A program prints, the model says something, takes the next step, and says its last.
-            work.job = work.job.lastBecame(AssistantJob.State.RUNNING, null, "one\ntwo");
-            work.shows("Now.", false);
-            assertEquals(top, work.listTop());
-            work.shows("Now.\n\nThen the tests.", false);
-            assertEquals(top, work.listTop());
-            work.job = work.job.with("test", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 22, false);
-            // Two renders can come before one is laid out.
-            work.submit("Now.\n\nThen the tests.", false);
-            work.shows("Now.\n\nThen the tests.\n\nAll of it", false);
-            assertEquals(top, work.listTop());
-            work.shows("Now.\n\nThen the tests.\n\nAll of it is done.", true);
-            assertTrue("with the list gone, its last words are what there is to read", work.chat.atBottom());
+    public void anAnswersEndStandsBesideItsLastWordsWhereTheyLeaveIt() {
+        String full = String.join(" ", java.util.Collections.nCopies(40, "words"));
+        Object[][] all = {
+            {"Done.", true}, {"One.\n\nTwo.", true}, {"- one\n- two", true}, {full + " and.", null}, {"Run it:\n\n```sh\nls\n```", false},
+            {"| a | b |\n|---|---|\n| 1 | 2 |", false}, {"One.\n\n---", false}, {"\u0645\u0631\u062d\u0628\u0627", false}};
+        for (Object[] each : all) {
+            AssistantAnswerBubble bubble = bubble(answered((String) each[0], NO_ACTIONS).thread());
+            String of = String.valueOf(each[0]);
+            if (each[1] != null) assertEquals(of, each[1], bubble.endsBeside());
+            assertTrue(of, bubble.end.getRight() <= bubble.getWidth() && bubble.end.getLeft() >= 0);
+            assertTrue(of + ": within the bubble, or over its edge by no more than a finger's reach",
+                bubble.end.getBottom() <= bubble.getHeight() + AssistantUi.dp(bubble, 10));
+            assertEquals(View.VISIBLE, bubble.copy.getVisibility());
+            assertTrue(bubble.took.getText().toString().startsWith("3"));
         }
     }
 
-    /** The user's place in the list, or over it, is theirs. */
+    /** Where the end stands beside the last line it is over no letter of it. */
     @Test
-    public void whatIsReadBesideAnOpenChecklistStaysWhereItIs() {
-        for (int scroll : new int[] {300, -300}) {
-            Work work = new Work(40);
-            work.shows("Now.", false);
-            tap(work.chat, work.line);
-            work.lay();
-            drag(work.chat.thread(), scroll);
-            work.lay();
-            View first = work.chat.thread().getChildAt(0);
-            int before = scroll > 0 ? work.listTop() : topOf(work.chat, first);
-            work.shows("Now.\n\nThen the tests.", false);
-            work.job = work.job.with("test", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 22, false);
-            work.shows("Now.\n\nThen the tests.", false);
-            assertEquals(before, scroll > 0 ? work.listTop() : topOf(work.chat, first));
+    public void anAnswersEndCoversNoneOfItsWords() {
+        for (int n = 1; n < 30; n++) {
+            AssistantAnswerBubble bubble = bubble(answered(String.join(" ", java.util.Collections.nCopies(n, "word")), NO_ACTIONS).thread());
+            TextView words = (TextView) bubble.column.getChildAt(0);
+            android.text.Layout lines = words.getLayout();
+            int last = lines.getLineCount() - 1;
+            float ends = words.getLeft() + lines.getLineRight(last);
+            if (bubble.endsBeside()) assertTrue(n + " words", bubble.end.getLeft() + bubble.took.getLeft() + bubble.took.getPaddingLeft() >= ends);
+            else assertTrue(n + " words", bubble.end.getTop() >= words.getTop() + lines.getLineBaseline(last));
         }
     }
 
-    /** A question that waits stands under the steps: the list is no last row then, and opens the same. */
+    /** Held anywhere, it says which of its blocks was held; what the dots open is about all of it. */
     @Test
-    public void aLongChecklistOverAQueuedQuestionOpensAtItsTop() {
-        Work work = new Work(40);
-        work.context.queued = java.util.Collections.singletonList(new AssistantEngine.Sent("and this?", java.util.Collections.emptyList()));
-        work.shows("Now.", false);
-        work.chat.followEnd();
-        work.lay();
-        tap(work.chat, work.line);
-        work.lay();
-        assertTrue(work.listTop() >= AssistantChatView.readTopPx(work.chat.thread()) && work.listTop() < work.h / 2);
+    public void aHeldAnswerSaysWhichOfItsWordsAreHeld() {
+        List<AssistantThreadAdapter.Held> held = new ArrayList<>();
+        AssistantChatView chat = answered("One.\n\n- two\n- three", new AssistantThreadAdapter.Actions() {
+            @Override public void copy(@NonNull String text) { }
+            @Override public void retry(long messageId) { }
+            @Override public void onAnswer(@NonNull AssistantThreadAdapter.Held each) { held.add(each); }
+        });
+        AssistantAnswerBubble bubble = bubble(chat.thread());
+        View item = bubble.column.getChildAt(1);
+        long now = android.os.SystemClock.uptimeMillis();
+        float x = item.getLeft() + 20f, y = item.getTop() + item.getHeight() / 2f;
+        bubble.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        bubble.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now + 1000, android.view.MotionEvent.ACTION_UP, x, y, 0));
+        assertEquals(1, held.size());
+        assertEquals("\u2022 two", held.get(0).words);
+        assertEquals("One.\n\n- two\n- three", held.get(0).answer.text);
+        // A finger that goes on is scrolling.
+        bubble.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        bubble.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now + 20, android.view.MotionEvent.ACTION_MOVE, x, y + 200f, 0));
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertEquals(1, held.size());
+        bubble.more.performClick();
+        assertEquals("", held.get(1).words);
+
+        held.get(0).select.run();
+        assertTrue(bubble.isSelecting());
+        assertEquals(View.GONE, bubble.column.getVisibility());
+        AssistantThreadAdapter.stopSelecting(chat.thread(), ((View) bubble.getParent()).getX() + bubble.getX() + 5f,
+            ((View) bubble.getParent()).getY() + bubble.getY() + 5f);
+        assertTrue("a tap in the words is the selection's", bubble.isSelecting());
+        AssistantThreadAdapter.stopSelecting(chat.thread(), chat.thread().getWidth() - 1f, 1f);
+        assertFalse(bubble.isSelecting());
+        assertEquals(View.VISIBLE, bubble.column.getVisibility());
     }
 
-    /** Over a bright wallpaper the face and the words beside it were lost: they stand on a bubble, wherever the face is. */
+    /** The thoughts have no row of their own until they are asked for; then they stand over the words, in the same bubble's column. */
     @Test
-    public void theFaceStandsOnABubbleWithTheWordsBesideIt() {
-        Work work = new Work(4);
-        float d = work.chat.getResources().getDisplayMetrics().density;
-        android.graphics.RectF bubble = work.chat.face().bubble();
-        assertTrue("the empty page has none", bubble.isEmpty());
-        work.chat.showEmpty(false);
-        work.shows("Now.", false);
-        work.chat.followEnd();
-        work.lay();
-        View words = null;
-        for (TextView view : seen(work.chat.thread())) if (view.getText().toString().equals(work.line)) words = view;
-        assertEquals("it holds the step it is at", words.getWidth() + AssistantThreadAdapter.FACE_ROOM_WIDE_DP * d, bubble.width(), 1f);
-        assertEquals((AssistantThreadAdapter.FACE_ROOM_HIGH_DP - 2 * AssistantThreadAdapter.FACE_GROUND_IN_DP) * d, bubble.height(), 1f);
-        assertEquals(topOf(work.chat, words) + AssistantThreadAdapter.FACE_GROUND_IN_DP * d, bubble.top, 1f);
-        float middle = work.chat.face().view().getTranslationX() + work.chat.face().view().getWidth() / 2f, foot = bubble.bottom;
-        tap(work.chat, work.line);
-        work.lay();
-        assertTrue("and every step once they are open", bubble.height() > 3 * AssistantThreadAdapter.FACE_ROOM_HIGH_DP * d / 2f);
-        for (TextView view : seen(work.chat.thread())) if (view.getText().toString().startsWith("1/4\n")) ((View) view.getParent()).performClick();
-        work.lay();
-        work.shows("Now. Done.", true);
-        work.chat.followEnd();
-        work.lay();
-        assertEquals("the face alone, once the answer is there", AssistantThreadAdapter.FACE_ROOM_WIDE_DP * d, bubble.width(), 1f);
-        View row = work.chat.thread().getLayoutManager().findViewByPosition(work.chat.adapter().facePosition());
-        String copies = work.chat.getResources().getString(com.termux.R.string.assistant_copy);
-        View copy = null;
-        for (View button : row.getTouchables()) if (copies.contentEquals(String.valueOf(button.getContentDescription()))) copy = button;
-        assertEquals("what is beside a face that stays stands there", 0f, copy.getTranslationX(), 0f);
-        assertEquals("where it stood", middle, work.chat.face().view().getTranslationX() + work.chat.face().view().getWidth() / 2f, 1f);
-        assertEquals(foot, bubble.bottom, 1f);
-        for (int i = 0; i < 6; i++) drag(work.chat.thread(), -200);
-        work.chat.face().frame(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
-        assertTrue("out of view with its row: " + bubble + " of " + work.chat.thread().getHeight(), bubble.isEmpty() || bubble.top >= work.chat.thread().getHeight());
-    }
-
-    /** The words beside the face change at once; its bubble goes to their end, and from there on with the next ones. */
-    @Test
-    public void theBubbleGoesToTheEndOfItsWords() {
-        Work work = new Work(4);
-        AssistantChatFace face = work.chat.face();
-        work.chat.showEmpty(false);
-        work.shows("Now.", false);
-        work.chat.followEnd();
-        work.lay();
-        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class, "setDurationScale",
-            org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, 1f));
-        try {
-            long at = android.view.animation.AnimationUtils.currentAnimationTimeMillis() + 10_000L;
-            face.frame(at);
-            float was = face.bubble().right, foot = face.bubble().bottom;
-            work.job = ran(work.job, AssistantJob.Kind.PLAN, "2/4 Part 2, which has a good deal more to say for itself\n●\tPart 1", AssistantJob.State.DONE, "");
-            work.submit("Now.", false);
-            layout(work.chat, work.w, work.h);
-            face.frame(at + 100L);
-            assertEquals("it sets out from where it ended", was, face.bubble().right, 1f);
-            face.frame(at + 180L);
-            float half = face.bubble().right;
-            assertEquals(foot, face.bubble().bottom, 1f);
-            face.frame(at + 100L + AssistantChatFace.STEP_MS);
-            float end = face.bubble().right;
-            assertTrue("on its way: " + was + " " + half + " " + end, half > was + 5f && half < end - 5f);
-            face.frame(at + 1000L);
-            assertEquals(end, face.bubble().right, .01f);
-            // A new chat: the face goes back to the page, and the bubble with it, as large as the face and fading.
-            work.chat.showEmpty(true);
-            face.frame(at + 2000L);
-            face.frame(at + 2030L);
-            assertTrue("round the face: " + face.bubble(), face.bubble().width() >= AssistantThreadAdapter.FACE_ROOM_WIDE_DP);
-            face.frame(at + 2000L + AssistantChatFace.LARGE_MS);
-            assertTrue("gone with the last of the way", face.bubble().isEmpty());
-        } finally {
-            org.robolectric.shadows.ShadowValueAnimator.reset();
+    public void whatAnAnswerThoughtShowsOnceAskedFor() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        List<AssistantMessage> messages = Arrays.asList(user(1, "q"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Yes.",
+            AssistantMessage.STATE_COMPLETE, null, 2, 3200L, 400L, 90, "Let me see", 1600L));
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.thoughts = chat.openThoughts();
+        Runnable render = () -> chat.submit(AssistantRows.build(messages, -1, context));
+        render.run();
+        for (boolean open : new boolean[] {false, true, false}) {
+            layout(chat, Math.round(360 * d), Math.round(700 * d));
+            ShadowLooper.idleMainLooper();
+            layout(chat, Math.round(360 * d), Math.round(700 * d));
+            boolean says = false;
+            for (TextView view : seen(chat.thread())) says |= view.getText().toString().equals("Let me see");
+            assertEquals(open, says);
+            chat.toggleThoughts(2L, new java.util.HashMap<>(), render);
         }
     }
 
-    /** An answer at work with a checklist, in a chat longer than its page. */
-    private static final class Work {
-        final AssistantChatView chat = attached();
-        final AssistantRows.Context context = new AssistantRows.Context();
-        final String line;
-        final int w, h;
-        AssistantJob job;
-
-        Work(int steps) {
-            float d = chat.getResources().getDisplayMetrics().density;
-            w = Math.round(360 * d);
-            h = Math.round(640 * d);
-            chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
-            line = "1/" + steps + " Part 1";
-            StringBuilder list = new StringBuilder(line);
-            for (int i = 1; i <= steps; i++) list.append(i == 1 ? "\n●\tPart " : "\n○\tPart ").append(i);
-            job = ran(AssistantJob.NONE, AssistantJob.Kind.PLAN, list.toString(), AssistantJob.State.DONE, "")
-                .with("make", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.PROGRAM, 4, false);
-        }
-
-        /** As the page does with each word and step. */
-        void submit(String text, boolean done) {
-            context.generatingId = done ? 0 : 2;
-            context.job = done ? AssistantJob.NONE : job;
-            List<AssistantMessage> messages = new ArrayList<>();
-            for (int i = 0; i < 20; i++) messages.add(user(10 + i, "and " + i));
-            messages.add(done ? new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, text, AssistantMessage.STATE_COMPLETE, null, 2,
-                null, null, null, null, null, null, null, job.toJson()) : answer(2, text, AssistantMessage.STATE_STREAMING, null));
-            boolean follow = chat.followsEnd();
-            chat.submit(AssistantRows.build(messages, -1, context));
-            if (follow) chat.followEnd();
-        }
-
-        void shows(String text, boolean done) {
-            submit(text, done);
-            lay();
-        }
-
-        void lay() {
-            for (int i = 0; i < 2; i++) {
-                layout(chat, w, h);
-                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+    /** In a card that is folded to its title too, and one far above the end of its answer comes into view. */
+    @Test
+    public void whatAnAnswerThoughtBeforeItsStepsShowsOnceAskedFor() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        AssistantJob job = ran(ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "one", AssistantJob.State.DONE, ""),
+            AssistantJob.Kind.PROGRAM, "two", AssistantJob.State.DONE, "");
+        StringBuilder words = new StringBuilder("Now.\n\nDone.");
+        for (int i = 0; i < 60; i++) words.append("\n\nAnd line ").append(i);
+        for (String said : new String[] {"Now.\n\nDone.", words.toString()}) {
+            List<AssistantMessage> messages = Arrays.asList(user(1, "q"), new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, said,
+                AssistantMessage.STATE_COMPLETE, null, 2, 3200L, 400L, 90, "Let me see", 1600L, null, null, job.toJson()));
+            AssistantRows.Context context = new AssistantRows.Context();
+            context.thoughts = chat.openThoughts();
+            chat.openThoughts().clear();
+            java.util.Map<String, Boolean> opened = new java.util.HashMap<>();
+            context.opened = opened;
+            Runnable render = () -> chat.submit(AssistantRows.build(messages, -1, context));
+            render.run();
+            chat.scrollToEnd();
+            for (boolean open : new boolean[] {false, true, false}) {
+                layout(chat, Math.round(360 * d), Math.round(700 * d));
+                ShadowLooper.idleMainLooper();
+                layout(chat, Math.round(360 * d), Math.round(700 * d));
+                boolean says = false;
+                for (TextView view : seen(chat.thread())) says |= view.getText().toString().equals("Let me see");
+                assertEquals(open, says);
+                // The user folds the card over them: asked for again they come again.
+                if (open) opened.put("j2", false);
+                if (open) render.run();
+                if (open) chat.toggleThoughts(2L, opened, render);
+                chat.toggleThoughts(2L, opened, render);
             }
         }
-
-        /** Where the checklist's own line is, its steps under it. */
-        int listTop() {
-            for (TextView view : seen(chat.thread())) {
-                if (view.getText().toString().startsWith("1/")) return topOf(chat, view);
-            }
-            throw new AssertionError("no checklist in view");
-        }
     }
 
-    private static int topOf(AssistantChatView chat, View line) {
-        android.graphics.Rect at = new android.graphics.Rect();
-        chat.thread().offsetDescendantRectToMyCoords(line, at);
-        return at.top;
+    /** ADR 0092 §2: the face is the page's while it is empty, and the field's as soon as there is something to read. */
+    @Test
+    public void theFaceGoesToTheFieldOnceThereIsSomethingToRead() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        for (boolean empty : new boolean[] {true, false, true}) {
+            chat.showEmpty(empty);
+            for (int i = 0; i < 20; i++) {
+                layout(chat, Math.round(360 * d), Math.round(700 * d));
+                ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            }
+            assertEquals(!empty, chat.face().isInField());
+            assertFalse(chat.face().isOnItsWay());
+            assertEquals(empty ? View.GONE : View.VISIBLE, chat.composer().face().getVisibility());
+        }
     }
 
     @Test

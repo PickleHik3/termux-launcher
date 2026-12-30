@@ -89,7 +89,6 @@ public class AssistantWorkRenderTest {
         AssistantChatView[] made = new AssistantChatView[1];
         AssistantChatView chat = made[0] = new AssistantChatView(activity, palette, new AssistantThreadAdapter.Actions() {
             @Override public void copy(@NonNull String text) { }
-            @Override public void share(@NonNull View at, long messageId, @NonNull String text) { }
             @Override public void retry(long messageId) { }
             @Override public void unfold(@NonNull AssistantRows.Row row, boolean unfold) {
                 context.opened.put(row.key, unfold);

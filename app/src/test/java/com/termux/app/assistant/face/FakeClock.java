@@ -3,7 +3,7 @@ package com.termux.app.assistant.face;
 import java.util.ArrayList;
 
 /** Virtual time for the bot's tests. Frames run 16 ms after they are posted; delayed tasks run when due. */
-final class FakeClock implements FaceClock {
+public final class FakeClock implements FaceClock {
     long now;
     Runnable frame;
     long frameAt;

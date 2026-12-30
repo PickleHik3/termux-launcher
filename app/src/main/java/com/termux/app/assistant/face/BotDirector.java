@@ -43,6 +43,14 @@ public final class BotDirector {
          */
         void onBotFrame(float[] coverage, float[] head);
 
+        /**
+         * One that draws the shapes themselves: told where they are, and never what they light. The pose is the
+         * director's own, as the arrays are.
+         */
+        default boolean onBotPose(FacePose pose) {
+            return false;
+        }
+
         /** Told before a frame: how far the head has turned after the eyes, cells; 0 unless it watches. */
         default void onBotHead(float x, float y) {
         }
@@ -54,7 +62,7 @@ public final class BotDirector {
      */
     public enum Bearing {
         WATCH(.24f, .08f, .04f, .16f, .03f, .05f, .03f, .13f),
-        CONCERN(.12f, .22f, .18f, .12f, .40f, 0f, .02f, .05f),
+        CONCERN(0f, .22f, .18f, .12f, .40f, 0f, .02f, .05f),
         PONDER(.18f, .15f, .08f, .16f, .22f, 0f, .03f, .08f),
         CONTENT(.42f, .03f, 0f, .05f, 0f, .03f, 0f, .10f),
         /** At something with no terminal to watch: narrowed eyes, on what lies before it. */
@@ -95,6 +103,8 @@ public final class BotDirector {
     /** The head follows the eyes about this long after them. */
     static final float HEAD_S = 0.9f;
     static final float SPEECH_TAU_S = 0.05f;
+    /** About how long the mouth takes to become the dots, and back; and how long the light takes over the three. */
+    static final float WORKS_TAU_S = 0.07f, ROUND_S = 1.5f;
     static final float BLINK_S = 0.30f;
     static final float MUSCLE_EPS = 0.005f;
     static final float GAZE_EPS = 0.01f;
@@ -128,6 +138,7 @@ public final class BotDirector {
     private final FaceClock clock;
     private final Random rng;
     private final MoodEngine engine;
+    private final FacePose pose = new FacePose();
     private final BotRaster raster = new BotRaster();
     private final float[] coverage = new float[BotRaster.CELLS], head = new float[BotRaster.CELLS];
     private final float[] cur = new float[MoodProjection.MUSCLE_COUNT];
@@ -161,6 +172,9 @@ public final class BotDirector {
     private boolean speaking;
     private long speechStartMs, lastTextMs;
     private float speechJaw;
+    /** It works: dots stand where its mouth is while that does not speak. How far they do, and where their light is. */
+    private boolean working;
+    private float works, round;
 
     private boolean active;
     private boolean reduced;
@@ -424,6 +438,15 @@ public final class BotDirector {
         if (active && !reduced) ensureFrame();
     }
 
+    /** An answer is made: its mouth is three dots, but for the words it says. */
+    public void setWorking(boolean isWorking) {
+        if (working == isWorking) return;
+        working = isWorking;
+        if (!active) return;
+        if (reduced) requestDraw();
+        else ensureFrame();
+    }
+
     /** The answer ended, stopped or failed: the target jaw is 0 and the mouth eases shut. */
     public void endSpeech() {
         if (!speaking) return;
@@ -520,6 +543,9 @@ public final class BotDirector {
         hx = headGoalX();
         hy = headGoalY();
         vhx = vhy = 0f;
+        works = working ? 1f : 0f;
+        // Where one of the three is lit, for one that stands still.
+        round = 0.12f;
     }
 
     private float headGoalX() { return lookingAt ? gx : 0f; }
@@ -565,7 +591,7 @@ public final class BotDirector {
         boolean easing = !reduced && muscleMoving();
         boolean blinking = blinkPhase >= 0f;
         boolean gazing = !reduced && gazeMoving();
-        boolean jawBusy = !reduced && (flapping(now) || speechJaw > 0f);
+        boolean jawBusy = !reduced && (flapping(now) || speechJaw > 0f || working || works > 0f);
         // A flap alone draws at most 30 Hz: an early step posts again and draws nothing.
         if (!dirty && !easing && !blinking && !gazing && jawBusy
                 && lastDrawMs != NONE && now - lastDrawMs < FLAP_FRAME_MS) {
@@ -624,12 +650,16 @@ public final class BotDirector {
             }
             speechJaw += (st - speechJaw) * (float) (1 - Math.exp(-dt / SPEECH_TAU_S));
             if (st == 0f && speechJaw < 0.002f) speechJaw = 0f;
+            float dots = working && !flapping(now) ? 1f : 0f;
+            works += (dots - works) * (float) (1 - Math.exp(-dt / WORKS_TAU_S));
+            if (Math.abs(dots - works) < 0.01f) works = dots;
+            round = works == 0f ? 0f : (round + (float) dt / ROUND_S) % 1f;
         }
         draw();
         dirty = false;
         lastDrawMs = now;
         boolean more = !reduced && (muscleMoving() || gazeMoving() || blinkPhase >= 0f
-                || flapping(now) || speechJaw > 0f);
+                || flapping(now) || speechJaw > 0f || working || works > 0f);
         if (more) {
             ensureFrame();
         } else {
@@ -643,9 +673,7 @@ public final class BotDirector {
         eff[MoodProjection.JAW_OPEN] = Math.min(1f, cur[MoodProjection.JAW_OPEN] + speechJaw);
         if (!brows) eff[MoodProjection.BROW_INNER_RAISE] = eff[MoodProjection.BROW_OUTER_RAISE] = eff[MoodProjection.BROW_LOWER] = 0f;
         shut = asleep ? 1f : blinkPhase >= 0f ? lids(blinkPhase) : 0f;
-        // The dots stand still; the light moves over them.
-        raster.render(eff, shut, gx, gy, coverage);
-        BotRaster.head(gx, gy - REST_GAZE_Y, head);
+        pose.set(eff, shut, gx, gy, works, round);
     }
 
     /** What a spring of rate {@code w} keeps of its distance after {@code dt}, near enough to exp(-w dt). */
@@ -666,6 +694,10 @@ public final class BotDirector {
     }
 
     private void deliver(Sink s) {
+        if (s.onBotPose(pose)) return;
+        // The dots stand still; the light moves over them.
+        raster.render(pose, coverage);
+        BotRaster.head(gx, gy - REST_GAZE_Y, head);
         s.onBotHead(hx, hy);
         s.onBotFrame(coverage, head);
     }

@@ -118,7 +118,7 @@ public class AssistantComposerTest {
         View share = button(c, R.string.assistant_add_title), model = text(c, "Fable 5.2");
         assertEquals(dp(c, 44), share.getWidth());
         assertNotNull(model);
-        assertTrue(share.getRight() <= c.field().getLeft() && c.field().getRight() <= model.getLeft());
+        assertTrue(((View) c.field().getParent()).getRight() <= share.getLeft() && share.getRight() <= model.getLeft());
         c.setText("hello");
         assertNull("the words have its room", text(c, "Fable 5.2"));
         assertTrue(shows(c, R.string.assistant_add_title));
@@ -319,7 +319,7 @@ public class AssistantComposerTest {
     public void aQuestionAboutAnAppSaysWhoSeesItAndHasTwoAnswers() {
         AssistantComposer c = composer();
         AssistantJob asks = AssistantJob.NONE.with("Tap \u201cSend\u201d\nThis may send something in Mail.", AssistantJob.State.ASKING, null, 0, false,
-            AssistantJob.Kind.PHONE, Risk.ALWAYS, -1, false).lastAsks(true);
+            AssistantJob.Kind.PHONE, Risk.ALWAYS, -1, false).lastAsks(true, null);
         c.setQuestion(new AssistantAskView.Question(2, 1, asks.last(), "Gemma"));
         layout(c, dp(c, 358));
         assertNotNull(text(c, "Tap \u201cSend\u201d\nThis may send something in Mail.\n" + c.getContext().getString(R.string.assistant_phone_sent, "Gemma")));
@@ -409,6 +409,115 @@ public class AssistantComposerTest {
         assertTrue(c.field().hasFocus());
         assertEquals("half a sen", c.text());
         assertEquals("the user did nothing", 1, told[0]);
+    }
+
+    private static final String PLAN = "2/3 Run it\n\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up";
+
+    private static AssistantComposer.Work work(String says, String plan, boolean thinks) {
+        return new AssistantComposer.Work(plan == null ? "" : "2 of 3", says, plan, thinks, System.currentTimeMillis() - 14_000L);
+    }
+
+    /** ADR 0092 §2: what an answer is at stands in the empty field, and its checklist opens over that. */
+    @Test
+    public void theEmptyFieldSaysWhatAnAnswerIsAtAndOpensItsChecklist() {
+        AssistantComposer c = composer();
+        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
+        c.setShares(true, Collections.emptyList());
+        c.setAlone(true);
+        c.setGenerating(true);
+        c.setWork(work("Run it", PLAN, false));
+        layout(c, dp(c, 358));
+        View says = text(c, "2 of 3  Run it");
+        assertNotNull(says);
+        assertNotNull("whole seconds", text(c, "14 s"));
+        assertEquals("no row of its own", dp(c, 48), c.getHeight());
+        assertNull("it has the room of the model's name", text(c, "Fable 5.2"));
+        assertFalse(shows(c, R.string.assistant_add_title));
+
+        says.performClick();
+        layout(c, dp(c, 358));
+        assertTrue(c.getHeight() > dp(c, 48 + 3 * 20));
+        assertNotNull(text(c, "\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up"));
+        assertNull("said once", text(c, "2 of 3  Run it"));
+        c.face().performClick();
+        layout(c, dp(c, 358));
+        assertEquals(dp(c, 48), c.getHeight());
+
+        c.setText("wait");
+        assertNull("what the user writes is theirs alone", text(c, "2 of 3  Run it"));
+        c.setText("");
+        assertNotNull(text(c, "2 of 3  Run it"));
+        c.setWork(null);
+        assertNull(text(c, "2 of 3  Run it"));
+        assertNull(text(c, "14 s"));
+        assertNotNull(text(c, "Fable 5.2"));
+    }
+
+    /** What the user is asked goes before the list they opened. */
+    @Test
+    public void aQuestionClosesTheChecklist() {
+        AssistantComposer c = composer();
+        c.setWork(work("Run it", PLAN, false));
+        c.face().performClick();
+        AssistantJob.Step asks = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false,
+            AssistantJob.Kind.PROGRAM, Risk.DESTRUCTIVE, -1, false).last();
+        c.setQuestion(new AssistantAskView.Question(2, 1, asks, "Gemma"));
+        layout(c, dp(c, 358));
+        assertNull(text(c, "\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up"));
+        c.face().performClick();
+        assertNull("nor does it open over that", text(c, "\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up"));
+    }
+
+    /** With nothing to open, a tap is that of a field. */
+    @Test
+    public void aTapOnWhatItIsAtOpensTheThoughtsOrWritesIntoTheAnswer() {
+        String[] did = {""};
+        AssistantComposer c = composer();
+        c.setListener(new Heard() {
+            @Override public void onThoughts() { did[0] = "thoughts"; }
+            @Override public void onFieldTapped() { did[0] = "writes"; }
+        });
+        c.setWork(work("Thinking", null, true));
+        text(c, "Thinking").performClick();
+        assertEquals("thoughts", did[0]);
+        assertNotNull(text(c, "Thinking"));
+        c.setWork(work("Thinking", null, false));
+        text(c, "Thinking").performClick();
+        assertEquals("writes", did[0]);
+        assertNull("the caret stands before the field's own words", text(c, "Thinking"));
+    }
+
+    /** What goes to the field to be asked about stands before what is written there. */
+    @Test
+    public void aQuoteGoesBeforeWhatIsWritten() {
+        AssistantComposer c = composer();
+        c.setText("why?");
+        c.quote(AssistantChatActions.quoted("One.\n\nTwo."));
+        assertEquals("> One.\n> Two.\n\nwhy?", c.text());
+        assertEquals(c.text().length(), c.field().getSelectionEnd());
+        String cut = AssistantChatActions.quoted(String.join(" ", Collections.nCopies(200, "word")));
+        assertTrue(cut, cut.length() < 300 && cut.endsWith("word\u2026\n\n"));
+    }
+
+    /** ADR 0092 §9: why it failed is a tap away, not a row. */
+    @Test
+    public void whatFailedIsOneLineUntilItIsTapped() {
+        AssistantComposer c = composer();
+        layout(c, dp(c, 358));
+        int line = c.getHeight();
+        int[] again = {0};
+        c.setNotice(new AssistantNoticeView.Content("Server is down", "It said: 502 Bad Gateway", -1, true, null, null, "Try again",
+            () -> again[0]++, false).closes(() -> { }));
+        layout(c, dp(c, 358));
+        assertTrue(c.getHeight() <= line + dp(c, 50));
+        assertNull(text(c, "It said: 502 Bad Gateway"));
+        text(c, "Server is down").performClick();
+        layout(c, dp(c, 358));
+        assertNotNull(text(c, "It said: 502 Bad Gateway"));
+        text(c, "Try again").performClick();
+        assertEquals(1, again[0]);
+        text(c, "Server is down").performClick();
+        assertNull(text(c, "It said: 502 Bad Gateway"));
     }
 
     @Test

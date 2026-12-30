@@ -65,12 +65,13 @@ public final class DockFace implements DockAssistantFace {
     /** Its one hop, and the light that runs out over the head as it lands. */
     private static final float HOP_CELLS = 2.4f, HOP_ENDS = .42f, SHINE_FROM = .16f, SHINE_ENDS = .72f;
     /** The head and as far as it goes with a look, in cells; and the features alone. */
-    private static final float ROOM = 30f, BARE_ROWS = 17f, BARE_COLS = 21f;
+    private static final float ROOM = 30f, BARE_ROWS = 20f, BARE_COLS = 21f;
     /** How far under the middle of the raster the features' middle is, in cells. */
     private static final float BARE_DOWN = -.4f;
     private static final long NEVER = Long.MIN_VALUE;
 
     @NonNull private final SmallFacePainter painter;
+    @NonNull private final FacePose pose = new FacePose();
     @NonNull private final BotRaster raster = new BotRaster();
     private final float[] from = new float[POSE], to = new float[POSE], now = new float[POSE];
     private final float[] muscles = new float[MoodProjection.MUSCLE_COUNT];
@@ -165,7 +166,8 @@ public final class DockFace implements DockAssistantFace {
         if (moving || !kept) {
             poseAt(time);
             System.arraycopy(now, 0, muscles, 0, muscles.length);
-            raster.render(muscles, now[SHUT], now[GAZE_X], now[GAZE_Y], coverage);
+            pose.set(muscles, now[SHUT], now[GAZE_X], now[GAZE_Y], 0f, 0f);
+            raster.render(pose, coverage);
             BotRaster.head(now[GAZE_X], now[GAZE_Y] - BotDirector.REST_GAZE_Y, head);
             kept = !moving;
         }

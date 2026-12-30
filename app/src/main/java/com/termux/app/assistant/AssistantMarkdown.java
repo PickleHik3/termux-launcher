@@ -58,6 +58,12 @@ public final class AssistantMarkdown {
             this.marker = marker;
         }
 
+        /** What it says, as it is quoted: with its marker, where it is one of a list. */
+        @NonNull
+        String said() {
+            return marker.isEmpty() ? text : marker + " " + text;
+        }
+
         /** The cells of a TABLE, the head's first, every row as long as the head. */
         @NonNull
         public List<List<String>> rows() {

@@ -20,7 +20,7 @@ import com.termux.R;
 
 /** What stands in one of the page's cards ({@link AssistantPopupCard}): a title, a line on it, and rows with an icon to tap. */
 final class AssistantCardList {
-    private static final float SIDE_DP = 20f, ROW_DP = 48f, ICON_DP = 22f;
+    private static final float SIDE_DP = 20f, ROW_DP = 48f, ICON_DP = 22f, FOOT_DP = 40f;
 
     @NonNull final LinearLayout view;
     @NonNull private final AssistantUi.Palette palette;
@@ -101,6 +101,44 @@ final class AssistantCardList {
         } else {
             row.setEnabled(false);
         }
+        view.addView(row, wide());
+        return this;
+    }
+
+    /** Between two groups of rows. */
+    @NonNull
+    AssistantCardList rule() {
+        View line = new View(view.getContext());
+        line.setBackgroundColor(palette.outlineVariant);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, AssistantUi.dp(view, 0.8f)));
+        lp.topMargin = lp.bottomMargin = AssistantUi.dp(view, 4);
+        view.addView(line, lp);
+        return this;
+    }
+
+    /** What is said at the card's foot, small: at its start, with what a tap on that does or null, and at its end. */
+    @NonNull
+    AssistantCardList foot(@NonNull String start, @Nullable Runnable tap, @NonNull String end) {
+        Context c = view.getContext();
+        LinearLayout row = new LinearLayout(c);
+        int side = AssistantUi.dp(c, SIDE_DP), high = AssistantUi.dp(c, FOOT_DP);
+        TextView first = AssistantUi.text(c), last = AssistantUi.text(c);
+        AssistantUi.type(first, 13f, 18f, false, palette.onSurfaceVariant);
+        AssistantUi.type(last, 13f, 18f, false, palette.onSurfaceVariant);
+        first.setGravity(Gravity.CENTER_VERTICAL);
+        last.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        first.setMinHeight(high);
+        last.setMinHeight(high);
+        first.setPaddingRelative(side, 0, AssistantUi.dp(c, 8), 0);
+        last.setPaddingRelative(AssistantUi.dp(c, 8), 0, side, 0);
+        first.setText(start);
+        last.setText(end);
+        if (tap != null) {
+            first.setBackground(androidx.appcompat.content.res.AppCompatResources.getDrawable(c, AssistantUi.selectable(c)));
+            first.setOnClickListener(v -> tap.run());
+        }
+        row.addView(first, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(last, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         view.addView(row, wide());
         return this;
     }

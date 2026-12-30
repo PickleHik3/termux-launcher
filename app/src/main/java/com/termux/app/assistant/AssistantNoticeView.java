@@ -84,12 +84,17 @@ final class AssistantNoticeView extends LinearLayout {
 
         /** Said and answered on one line. */
         boolean isLine() {
-            return body.isEmpty() && progress < 0 && secondaryLabel == null;
+            return (body.isEmpty() || folds()) && progress < 0 && secondaryLabel == null;
+        }
+
+        /** What went wrong is said on one line, and why once that is tapped. */
+        boolean folds() {
+            return error && !body.isEmpty() && progress < 0 && secondaryLabel == null;
         }
 
         /** Its one button stands beside the title where that leaves the title enough ({@code wide}). */
         boolean answersBeside(boolean wide) {
-            return secondaryLabel == null && (wide || body.isEmpty() && progress < 0);
+            return secondaryLabel == null && (wide || isLine());
         }
     }
 
@@ -104,6 +109,8 @@ final class AssistantNoticeView extends LinearLayout {
     private final MaterialButton beside;
     private final ImageButton close;
     @Nullable private Content shown;
+    /** What is folded away of it was asked for. */
+    private boolean open;
     private AssistantUi.Palette palette;
 
     AssistantNoticeView(@NonNull Context context, @NonNull AssistantUi.Palette palette) {
@@ -153,6 +160,18 @@ final class AssistantNoticeView extends LinearLayout {
         primary.setOnClickListener(v -> run(shown == null ? null : shown.primary));
         beside.setOnClickListener(v -> run(shown == null ? null : shown.primary));
         close.setOnClickListener(v -> run(shown == null ? null : shown.close));
+        View.OnClickListener unfolds = v -> {
+            open = !open;
+            setPalette(this.palette);
+        };
+        title.setOnClickListener(unfolds);
+        body.setOnClickListener(unfolds);
+        title.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(@NonNull View host, @NonNull android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                AssistantThreadAdapter.sayTap(host, info, open);
+            }
+        });
         setVisibility(GONE);
         setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     }
@@ -174,11 +193,7 @@ final class AssistantNoticeView extends LinearLayout {
 
     void setPalette(@NonNull AssistantUi.Palette p) {
         palette = p;
-        if (shown != null) {
-            Content c = shown;
-            shown = null;
-            show(c);
-        }
+        if (shown != null) draw(shown);
     }
 
     /** Shows {@code content}, or hides the notice for null. */
@@ -189,10 +204,17 @@ final class AssistantNoticeView extends LinearLayout {
             return;
         }
         boolean same = content.sameFace(shown) && getVisibility() == VISIBLE;
+        if (!same && getVisibility() == VISIBLE && shown != null || getVisibility() != VISIBLE) open = false;
         // The actions are the newest's either way.
         shown = content;
         if (same) return;
-        boolean isLine = content.isLine();
+        draw(content);
+    }
+
+    private void draw(@NonNull Content content) {
+        boolean folds = content.folds(), isLine = content.isLine() && !(folds && open);
+        title.setClickable(folds);
+        body.setClickable(folds);
         int side = AssistantUi.dp(this, 14);
         setPaddingRelative(side, isLine ? 0 : AssistantUi.dp(this, 4), content.close != null ? AssistantUi.dp(this, 4) : side,
             isLine ? 0 : AssistantUi.dp(this, 8));
@@ -215,7 +237,7 @@ final class AssistantNoticeView extends LinearLayout {
         ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(content.error ? palette.error : palette.onSurfaceVariant));
         AssistantUi.setVisible(close, content.close != null);
         AssistantUi.tint(close, palette.onSurfaceVariant);
-        AssistantUi.setVisible(body, !content.body.isEmpty());
+        AssistantUi.setVisible(body, !content.body.isEmpty() && (!folds || open));
         AssistantUi.setText(body, content.body);
         AssistantUi.setVisible(progress, content.progress >= 0);
         if (content.progress >= 0) {
@@ -225,6 +247,11 @@ final class AssistantNoticeView extends LinearLayout {
         }
         boolean besides = content.answersBeside(wide);
         button(beside, besides ? content.primaryLabel : null, content.primaryFilled);
+        // On a line of its own a second colour would shout: the words are enough.
+        if (folds) {
+            beside.setBackgroundTintList(ColorStateList.valueOf(0));
+            beside.setTextColor(palette.primary);
+        }
         button(primary, besides ? null : content.primaryLabel, content.primaryFilled);
         button(secondary, content.secondaryLabel, false);
         // Beside another, it is a word in the accent.

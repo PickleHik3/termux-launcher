@@ -3,7 +3,9 @@ package com.termux.app.assistant;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -88,7 +90,7 @@ final class AssistantChatView extends LinearLayout {
     @Nullable private FramePipeline frames;
     /** The rows were laid out since the last frame. */
     private boolean laidOut;
-    /** There is something to read: the thread has the whole page, and the face goes small with it. */
+    /** There is something to read: the thread has the whole page, and the face goes to the field. */
     private boolean inChat;
     private AssistantUi.Palette palette;
     @Nullable private Listener listener;
@@ -107,10 +109,7 @@ final class AssistantChatView extends LinearLayout {
         addView(band, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
 
         threadFrame = new FrameLayout(context);
-        adapter = new AssistantThreadAdapter(actions, palette, (key, change, whole) -> {
-            showsPlan = whole && followsEnd();
-            keepInPlace(key, change);
-        });
+        adapter = new AssistantThreadAdapter(actions, palette, this::keepInPlace);
         // What scrolls out under the face or the composer fades into the sheet, the thread's own padding too.
         class Thread extends RecyclerView {
             Thread(@NonNull Context context) {
@@ -233,9 +232,7 @@ final class AssistantChatView extends LinearLayout {
 
         jump = AssistantUi.iconButton(context, R.drawable.ic_assistant_down, R.string.assistant_jump_latest, 0, 24f);
         jump.setVisibility(GONE);
-        // The face is on it, over the arrow.
-        jump.setPadding(0, AssistantUi.dp(context, 28), 0, AssistantUi.dp(context, 8));
-        int size = AssistantUi.dp(context, 52);
+        int size = AssistantUi.dp(context, JUMP_DP);
         FrameLayout.LayoutParams jp = new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.END);
         jp.bottomMargin = AssistantUi.dp(context, 8);
         jp.setMarginEnd(AssistantUi.dp(context, 12));
@@ -262,6 +259,19 @@ final class AssistantChatView extends LinearLayout {
             if (last >= 0) thread.smoothScrollToPosition(last);
             AssistantUi.setVisible(jump, false);
         });
+        // A tap anywhere else ends the selecting in an answer; a scroll does not, it may be for more of the words.
+        GestureDetector beside = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onSingleTapUp(@NonNull MotionEvent e) {
+                AssistantThreadAdapter.stopSelecting(thread, e.getX(), e.getY());
+                return false;
+            }
+        });
+        thread.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
+            @Override public boolean onInterceptTouchEvent(@NonNull RecyclerView rv, @NonNull MotionEvent e) {
+                beside.onTouchEvent(e);
+                return false;
+            }
+        });
         thread.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
                 if (dy < 0 || atBottom()) headsForEnd = false;
@@ -270,31 +280,12 @@ final class AssistantChatView extends LinearLayout {
 
             @Override public void onScrollStateChanged(@NonNull RecyclerView rv, int state) {
                 if (state == RecyclerView.SCROLL_STATE_DRAGGING) headsForEnd = false;
-                if (state == RecyclerView.SCROLL_STATE_DRAGGING && layout.findViewByPosition(adapter.lastRead()) != null) {
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING && layout.findViewByPosition(adapter.getItemCount() - 1) != null) {
                     scrolledPast = adapter.readAtEnd();
                 }
             }
         });
-        face = new AssistantChatFace(this, thread, sheet, new AssistantChatFace.Chat() {
-            @Override public boolean large(@NonNull AssistantChatFace.Place out) {
-                if (sheet.cellPx() == 0f) return false;
-                out.stand(getWidth() / 2f, sheet.faceY(), sheet.cellPx(), 1f, 1f);
-                return true;
-            }
-
-            @Override @Nullable public View row() {
-                int at = adapter.facePosition();
-                return at < 0 ? null : layout.findViewByPosition(at);
-            }
-
-            @Override @Nullable public View jump() {
-                return jump.getVisibility() == VISIBLE ? jump : null;
-            }
-
-            @Override public void shown(@NonNull android.graphics.RectF out) {
-                out.set(0f, threadFrame.getTop() + threadTopPx(), getWidth(), threadFrame.getBottom() - footLiftPx);
-            }
-        });
+        face = new AssistantChatFace(this, composer, sheet);
         applyPalette(palette);
     }
 
@@ -549,7 +540,6 @@ final class AssistantChatView extends LinearLayout {
         adapter.setTerminal(terminal);
     }
 
-    /** The rows first: the face goes with the one it stands on. */
     private void frame() {
         long time = ride.clock(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
         ride.frame(time);
@@ -663,7 +653,6 @@ final class AssistantChatView extends LinearLayout {
         placeSheet();
         if (stoodAtEnd && thread.getHeight() < before && !atBottom()) thread.scrollBy(0, PAST_THE_END_PX);
         standAtItsTop();
-        showPlan();
         cutThread();
     }
 
@@ -683,7 +672,7 @@ final class AssistantChatView extends LinearLayout {
         }
         // The sentence over a long card is only laid out once the card's own top is in view.
         if (layout.findViewByPosition(adapter.readFrom()) == null) {
-            View card = layout.findViewByPosition(adapter.lastRead());
+            View card = layout.findViewByPosition(adapter.getItemCount() - 1);
             if (card != null) thread.scrollBy(0, card.getTop() - readTopPx());
         }
         View starts = layout.findViewByPosition(adapter.readFrom());
@@ -733,7 +722,7 @@ final class AssistantChatView extends LinearLayout {
         // Light ink on a dark page shows at less than dark ink on a light one.
         boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > 0.5;
         sheet.setColors(androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurface, lightInk ? 26 : 33), p.primary);
-        face.setColors(p.onSurfaceVariant, p.primary, p.bubble);
+        face.setColour(p.primary);
         AssistantUi.tint(jump, p.onSecondaryContainer);
         GradientDrawable disc = AssistantUi.disc(p.secondaryContainer);
         disc.setStroke(AssistantUi.dp(this, 1), p.outlineVariant);
@@ -913,15 +902,42 @@ final class AssistantChatView extends LinearLayout {
      * is, or goes up by the empty room a short chat has over its first message.
      */
     void keepInPlace(@NonNull String key, @NonNull Runnable change) {
+        keepInPlace(key, false, change);
+    }
+
+    /** {@code comes}: the upper end of the row is what they want to see, so it comes into view where it is not. */
+    private void keepInPlace(@NonNull String key, boolean comes, @NonNull Runnable change) {
         View row = layout.findViewByPosition(adapter.positionOf(key));
         int top = row == null ? 0 : layout.getDecoratedTop(row) - thread.getPaddingTop();
+        if (comes) top = Math.max(top, readTopPx() - thread.getPaddingTop());
         ride.before(true);
         headsForEnd = false;
         placing = true;
-        held = row == null ? null : key;
+        held = row == null && !comes ? null : key;
         heldTop = top;
         change.run();
         placeHeld();
+    }
+
+    /** The answers whose thinking is seen. */
+    @NonNull java.util.Set<Long> openThoughts() {
+        return adapter.openThoughts();
+    }
+
+    /**
+     * Shows what the answer {@code messageId} thought, or no more; {@code render} draws the rows then. {@code opened}: the
+     * cards the user opened, among which the one that has them comes.
+     */
+    void toggleThoughts(long messageId, @NonNull java.util.Map<String, Boolean> opened, @NonNull Runnable render) {
+        AssistantRows.Row row = adapter.toggleThoughts(messageId);
+        if (row != null && row.foldsThoughts()) opened.put(row.key, true);
+        boolean open = openThoughts().contains(messageId);
+        if (row != null) {
+            keepInPlace(row.key, open, render);
+            return;
+        }
+        render.run();
+        if (open) followEnd();
     }
 
     /** The row that keeps its place until that is laid out, and the place. */
@@ -933,25 +949,9 @@ final class AssistantChatView extends LinearLayout {
         if (at >= 0) layout.scrollToPositionWithOffset(at, heldTop);
     }
 
-    /** The checklist was opened at the thread's end, and is to be seen as far as there is room. */
-    private boolean showsPlan;
-
-    /** Goes on to the end, but no further than to where the open checklist is read from its top. */
-    private void showPlan() {
-        if (!showsPlan || placing) return;
-        showsPlan = false;
-        String plan = adapter.openPlan();
-        View row = plan == null ? null : layout.findViewByPosition(adapter.positionOf(plan));
-        if (row == null) return;
-        View last = layout.findViewByPosition(adapter.getItemCount() - 1);
-        int by = row.getTop() - readTopPx();
-        if (last != null) by = Math.min(by, last.getBottom() + thread.getPaddingBottom() - thread.getHeight());
-        if (by > 0) thread.scrollBy(0, by);
-    }
-
     /**
      * Shows {@code rows}. Unless the end is followed, what is first in view keeps its place: by itself the list would hold
-     * the lower end of an answer that grows. That may be the open checklist, which goes from row to row with the newest steps.
+     * the lower end of an answer that grows.
      */
     void submit(@NonNull List<AssistantRows.Row> rows) {
         if (adapter.getItemCount() == 0 && !rows.isEmpty()) {
@@ -960,7 +960,6 @@ final class AssistantChatView extends LinearLayout {
             else startOver();
         }
         ride.before(adapter.loses(rows));
-        String plan = adapter.openPlan();
         // Until the rows before these are laid out, what is on screen is not where the adapter has it.
         if (held == null && !followsEnd() && !thread.hasPendingAdapterUpdates()) {
             int first = firstRead();
@@ -972,14 +971,10 @@ final class AssistantChatView extends LinearLayout {
         adapter.submit(rows);
         // Nothing is laid out again for this.
         if (!thread.hasPendingAdapterUpdates()) held = null;
-        if (held == null) return;
-        if (held.equals(plan)) held = adapter.openPlan();
-        // The answer is done, and with it the list: on to what it says.
-        if (held == null) scrollToEnd();
-        else placeHeld();
+        placeHeld();
     }
 
-    /** The first row that shows clear of the face, or -1. */
+    /** The first row that shows clear of the thread's fade, or -1. */
     private int firstRead() {
         for (int i = Math.max(0, layout.findFirstVisibleItemPosition()); i < adapter.getItemCount(); i++) {
             View row = layout.findViewByPosition(i);
@@ -996,7 +991,9 @@ final class AssistantChatView extends LinearLayout {
         AssistantUi.setVisible(jump, false);
     }
 
-    /** Jump to latest shows once this much of the thread is below, dp: about when the face has gone out of sight. */
+    /** The way back to the newest, dp. */
+    private static final int JUMP_DP = 44;
+    /** It shows once this much of the thread is below, dp. */
     private static final int JUMP_FROM_DP = 96;
 
     void updateJump() {
