@@ -27,11 +27,9 @@ on:
         type: boolean
         default: false
 
-# id-token and attestations: the build record at the end.
+# The other jobs run tools of other people's: only `apks` may change a release or sign a build record.
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 env:
   ZIG_VERSION: 0.17.0
@@ -164,6 +162,11 @@ jobs:
     needs: [ plan, native ]
     name: ${{ matrix.tag }}
     runs-on: ubuntu-latest
+    # id-token and attestations: the build record at the end.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
