@@ -252,6 +252,7 @@ public class OtherAgentsTest {
         // The list has the chat that was asked; the agent's is found by its words.
         assertEquals(1, store.listChats(null).size());
         assertEquals(1, store.listChats("Held").size());
+        assertTrue("where it works is no project the user picked", store.folders().isEmpty());
         // A second message goes on in the same program and conversation.
         calls("agent_send", "name", "tests", "text", "say Again");
         calls("agent_status", "name", "tests", "wait", 20);

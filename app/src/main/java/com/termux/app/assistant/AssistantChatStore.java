@@ -551,13 +551,14 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         }
     }
 
-    /** The folders chats were given to work in, the one of the newest chat first. */
+    /** The folders the user gave chats to work in, the one of the newest chat first. An agent's is the one its chat was given. */
     @NonNull
     synchronized List<String> folders() {
         List<String> out = new ArrayList<>();
         SQLiteDatabase database = getDb();
         if (database == null) return out;
-        try (Cursor c = database.rawQuery("SELECT folder FROM chats WHERE folder IS NOT NULL GROUP BY folder ORDER BY MAX(updated_ms) DESC", null)) {
+        try (Cursor c = database.rawQuery("SELECT folder FROM chats WHERE folder IS NOT NULL AND id NOT IN (SELECT chat_id FROM agent_runs)"
+            + " GROUP BY folder ORDER BY MAX(updated_ms) DESC", null)) {
             while (c.moveToNext()) out.add(c.getString(0));
         }
         return out;
