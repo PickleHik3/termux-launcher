@@ -1450,7 +1450,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 boolean isOpen = !r.jobLive && expanded.contains(key);
                 // An agent's line leads to its chat, and says what it does there now.
                 Conversation.Work work = r.work.get(i);
-                view.agent(work == null ? 0 : work == Conversation.Work.ASKS ? R.string.assistant_chat_asks : R.string.assistant_chat_works, step.chat > 0L);
+                view.agent(work == null ? 0 : saysOf(work), step.chat > 0L);
                 view.show(step, p, runs || work == Conversation.Work.WORKS, runs && !r.jobTaken, isOpen, leads && !r.jobLive && i == count - 1, shows,
                     step.chat > 0L ? () -> actions.openAgent(step.chat) : r.jobLive ? shows ? actions::showTerminal : null : () -> toggle(key));
                 looksIn |= isOpen;
@@ -1679,7 +1679,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                     line.setTextColor(p.onSurface);
                     line.setMaxLines(open ? Integer.MAX_VALUE : told ? TOLD_LINES : live && !panes && !plan ? 2 : 1);
                     line.setEllipsize(open ? null : android.text.TextUtils.TruncateAt.END);
-                    if (step.kind == AssistantJob.Kind.AGENT) agentLine(line, lines, says == 0 ? "" : context.getString(says), p);
+                    if (step.kind == AssistantJob.Kind.AGENT) agentLine(line, lines, says == 0 ? "" : context.getString(says),
+                        says == R.string.assistant_chat_asks ? p.primary : says == R.string.assistant_inbox_failed ? p.error : 0, p);
                     else if (panes) line.setText((i + 1) + "  " + lines[i]);
                     else if (plan && open) line.setText(checklist(context, command, p));
                     else if (open || told || live && !plan) AssistantAskView.words(step, line);
@@ -1722,14 +1723,21 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 if (hasOnClickListeners()) setClickable(opens || isCut());
             }
 
-            /** Who it is, and under that what it does now, or else what it was given. */
-            private static void agentLine(@NonNull TextView line, @NonNull String[] lines, @NonNull String says, @NonNull AssistantUi.Palette p) {
+            /**
+             * Who it is, and under that what it does now, or else what it was given.
+             *
+             * @param marked the colour in which the list of chats marks what it says; 0 where that needs no look
+             */
+            private static void agentLine(@NonNull TextView line, @NonNull String[] lines, @NonNull String says, int marked,
+                                          @NonNull AssistantUi.Palette p) {
                 String under = !says.isEmpty() ? says : lines.length > 1 ? lines[1].trim().split("\n", 2)[0] : "";
                 line.setMaxLines(under.isEmpty() ? 1 : 2);
                 android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder(lines[0]);
                 if (!under.isEmpty()) {
                     int from = out.append('\n').length();
-                    out.append(under).setSpan(new android.text.style.ForegroundColorSpan(p.onSurfaceVariant), from, out.length(),
+                    out.append(under).setSpan(new android.text.style.ForegroundColorSpan(marked != 0 ? marked : p.onSurfaceVariant), from, out.length(),
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    if (marked != 0) out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), from, out.length(),
                         android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
                 line.setText(out);
@@ -1742,6 +1750,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 }
                 return false;
             }
+        }
+    }
+
+    @StringRes
+    private static int saysOf(@NonNull Conversation.Work work) {
+        switch (work) {
+            case ASKS: return R.string.assistant_chat_asks;
+            case STOPPED: return R.string.assistant_stopped;
+            case FAILED: return R.string.assistant_inbox_failed;
+            default: return R.string.assistant_chat_works;
         }
     }
 

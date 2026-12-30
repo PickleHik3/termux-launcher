@@ -608,6 +608,22 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return parent <= 0L ? new ArrayList<>() : agents("parent = ?", parent);
     }
 
+    /** Those of them whose last answer broke off, and how. */
+    @NonNull
+    synchronized java.util.Map<Long, Conversation.Work> brokenOff(long parent) {
+        java.util.Map<Long, Conversation.Work> out = new java.util.HashMap<>();
+        SQLiteDatabase database = getDb();
+        if (database == null) return out;
+        try (Cursor c = database.rawQuery("SELECT r.chat_id, m.state FROM agent_runs r JOIN messages m"
+            + " ON m.id = (SELECT MAX(id) FROM messages WHERE chat_id = r.chat_id) WHERE r.parent = ? AND m.state IN (?, ?)",
+            new String[]{String.valueOf(parent), AssistantMessage.STATE_STOPPED, AssistantMessage.STATE_ERROR})) {
+            while (c.moveToNext()) {
+                out.put(c.getLong(0), AssistantMessage.STATE_ERROR.equals(c.getString(1)) ? Conversation.Work.FAILED : Conversation.Work.STOPPED);
+            }
+        }
+        return out;
+    }
+
     /** Those of them it has yet to hear of. */
     @NonNull
     synchronized List<StartedAgent> agentsWithNews(long parent) {

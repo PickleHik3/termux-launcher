@@ -172,6 +172,11 @@ final class Conversation {
             return null;
         }
 
+        /** Those of the agents chat {@code parent} started whose last answer broke off, and how. Off the main thread. */
+        @NonNull default Map<Long, Work> brokenOff(long parent) {
+            return Collections.emptyMap();
+        }
+
         /** What an answer being written has done in the Assistant's terminal; null when it is none. */
         @Nullable default AssistantJob liveJob(long messageId) {
             return null;
@@ -223,8 +228,8 @@ final class Conversation {
         }
     }
 
-    /** What a chat that is being answered does. */
-    enum Work { WORKS, ASKS }
+    /** What a chat that is being answered does; and how an agent's last answer broke off, which its line in the chat that gave it work says. */
+    enum Work { WORKS, ASKS, STOPPED, FAILED }
 
     /** Where the open chat is remembered between launches. */
     interface Memory {
@@ -423,6 +428,8 @@ final class Conversation {
     private boolean modelReady;
     /** The {@link #work()} the page was last told of. */
     private Map<Long, Work> toldWork = Collections.emptyMap();
+    /** The agents the open chat started whose last answer broke off. */
+    private Map<Long, Work> brokenOff = Collections.emptyMap();
     /** The answer last seen being written here, until the store was read after its end. */
     private long wroteId;
     /** The stale answer the store was last read again for ({@link #rereadStale}); 0 for none. */
@@ -512,7 +519,8 @@ final class Conversation {
         now.sandbox = sandbox;
         now.agent = agent;
         now.startedIn = startedIn;
-        now.work = work();
+        now.work = new LinkedHashMap<>(brokenOff);
+        now.work.putAll(work());
         now.steered = steered;
         if (here) now.queued = queued;
         AssistantMessage waiting = firstWaiting(messages);
@@ -567,12 +575,28 @@ final class Conversation {
 
     // ---------------------------------------------------------------------- engine events
 
+    /** A chat that is not open is no longer answered: when that was an agent's, its line here says how it went. */
+    private void readBrokenOff() {
+        final long id = chatId;
+        io.execute(() -> {
+            Map<Long, Work> now = runner.brokenOff(id);
+            main.execute(() -> {
+                if (id != chatId || now.equals(brokenOff)) return;
+                brokenOff = now;
+                changed(Change.STREAMED);
+            });
+        });
+    }
+
     private void onMessageChanged(long changedChat, long messageId) {
         Map<Long, Work> work = work();
         if (!work.equals(toldWork)) {
             toldWork = work;
             changed(Change.LISTS);
-            if (changedChat != chatId) changed(Change.STREAMED);
+            if (changedChat != chatId) {
+                changed(Change.STREAMED);
+                if (chatId > 0L && !work.containsKey(changedChat)) readBrokenOff();
+            }
         }
         if (changedChat != chatId) return;
         if (messageId == runner.generatingMessageId(chatId) && contains(messageId)) changed(Change.STREAMED);
@@ -625,6 +649,7 @@ final class Conversation {
         folder = null;
         sandbox = false;
         agent = null;
+        brokenOff = Collections.emptyMap();
         startedIn = null;
         cutIndex = -1;
         title = "";
@@ -662,6 +687,7 @@ final class Conversation {
             boolean boxed = id > 0 && runner.inSandbox(id);
             StartedAgent answers = id > 0 ? runner.agentOf(id) : null;
             AssistantChat parent = answers == null || answers.parent <= 0L ? null : store.chat(answers.parent);
+            Map<Long, Work> broken = id > 0 ? runner.brokenOff(id) : Collections.<Long, Work>emptyMap();
             Map<Long, List<AssistantEngine.Steered>> asked = id > 0 ? runner.steeredIn(id)
                 : Collections.<Long, List<AssistantEngine.Steered>>emptyMap();
             List<AssistantMessage> loaded = id > 0 ? store.messages(id) : Collections.<AssistantMessage>emptyList();
@@ -691,6 +717,7 @@ final class Conversation {
                         folder = works;
                         sandbox = boxed;
                         agent = answers;
+                        brokenOff = broken;
                         startedIn = parent == null ? null : parent.title;
                     }
                     cutIndex = cutResult;

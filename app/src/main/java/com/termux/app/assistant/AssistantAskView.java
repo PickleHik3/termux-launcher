@@ -53,7 +53,9 @@ final class AssistantAskView extends LinearLayout {
         }
 
         boolean same(@Nullable Question o) {
-            return o != null && messageId == o.messageId && step == o.step && what.command.equals(o.what.command);
+            // Whose chat it is can be known later than what is asked there.
+            return o != null && messageId == o.messageId && step == o.step && what.command.equals(o.what.command)
+                && java.util.Objects.equals(agent, o.agent);
         }
     }
 

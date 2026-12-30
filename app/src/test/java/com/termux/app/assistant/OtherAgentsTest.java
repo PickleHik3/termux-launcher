@@ -309,11 +309,13 @@ public class OtherAgentsTest {
         untilEnded(chat);
         until("it has stopped", () -> AssistantMessage.STATE_STOPPED.equals(last(one).state));
         assertEquals("Holding one.", last(one).text.trim());
+        assertEquals(java.util.Collections.singletonMap(one, Conversation.Work.STOPPED), engine.brokenOff(chat));
         assertTrue("who stopped it knows", store.agentsWithNews(chat).isEmpty());
         until("its turn is over", () -> owed.get() == 0);
         assertTrue(engine.send(one, "say Back"));
         untilEnded(one);
         assertEquals("Back", last(one).text.trim());
+        assertTrue("it went on", engine.brokenOff(chat).isEmpty());
         assertEquals("in the same conversation", 1, puppet.starts.size());
     }
 
@@ -357,6 +359,7 @@ public class OtherAgentsTest {
         untilEnded(failed.chatId);
         untilEnded(dead.chatId);
         assertEquals(AssistantMessage.STATE_ERROR, last(failed.chatId).state);
+        assertEquals(Conversation.Work.FAILED, engine.brokenOff(chat).get(failed.chatId));
         assertEquals("Overloaded", agents.stands(failed).words);
         assertEquals("Please sign in", agents.stands(dead).words);
         says("I see.");

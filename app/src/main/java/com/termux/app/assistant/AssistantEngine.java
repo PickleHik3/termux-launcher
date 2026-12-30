@@ -1885,6 +1885,12 @@ public final class AssistantEngine implements Conversation.Runner {
         return store.agentOf(chatId);
     }
 
+    @NonNull
+    @Override
+    public java.util.Map<Long, Conversation.Work> brokenOff(long parent) {
+        return store.brokenOff(parent);
+    }
+
     /** The folders of the user's that chats work in, the one of the newest chat first. Off the main thread. */
     @NonNull
     public List<String> folders() {

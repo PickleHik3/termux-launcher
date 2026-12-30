@@ -270,6 +270,19 @@ public class AssistantComposerTest {
         assertTrue("Run is not the button it always is", fills[0] != fills[1]);
     }
 
+    /** A chat opens before it is known that an agent answers in it, and what it asks is there at once. */
+    @Test
+    public void aQuestionGetsTheNameOfItsAgentWhenThatIsKnown() {
+        AssistantComposer c = composer();
+        AssistantJob.Step asks = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false,
+            AssistantJob.Kind.PROGRAM, Risk.DESTRUCTIVE, -1, false).last();
+        for (String agent : new String[] {null, "Claude Code \u00b7 cleaner"}) {
+            c.setQuestion(new AssistantAskView.Question(2, 1, asks, "Gemma", agent));
+            layout(c, dp(c, 358));
+        }
+        assertNotNull("the name of who asks", text(c, "Claude Code \u00b7 cleaner"));
+    }
+
     /** Whether an app may be used is asked with who gets to see it, and each time: there is no "always". */
     @Test
     public void aQuestionAboutAnAppSaysWhoSeesItAndHasTwoAnswers() {
