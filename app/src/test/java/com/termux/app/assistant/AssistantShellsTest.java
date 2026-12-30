@@ -231,7 +231,10 @@ public class AssistantShellsTest {
 
         @Override public void hideShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { }
 
-        @Override public boolean openInWorkspace(@NonNull TerminalSession shell) { return false; }
+        @Override public boolean openInWorkspace(@NonNull TerminalSession shell) {
+            if (opens) wentTo.add(shell);
+            return opens;
+        }
 
         @Override public long addToWorkspace(@NonNull TerminalSession shell, long uid, @NonNull String name) {
             placed.add(uid + " " + name + " " + started.indexOf(shell));
@@ -250,6 +253,9 @@ public class AssistantShellsTest {
     private final List<String> placed = new ArrayList<>(), beside = new ArrayList<>();
     /** The user's terminals. */
     private final List<OpenTerminal> open = new ArrayList<>();
+    /** Whether a shell can be gone to in a Workspace, and those gone to. */
+    private boolean opens;
+    private final List<TerminalSession> wentTo = new ArrayList<>();
     private Runnable whenPlaced = () -> { };
     /** Whether there is a bash for a chat of its own, and for each shell whether that was asked for. */
     private boolean ownBash;
@@ -1154,5 +1160,80 @@ public class AssistantShellsTest {
         next.add(new Bash(false, 0L));
         assertEquals(AssistantShells.NOT_READY, shells.build(1, "Show", java.util.Collections.singletonList("a"), () -> false).problem);
         assertTrue(started.get(3).killed);
+    }
+
+    // -------------------------------------------------------------- typing at a prompt of the user's
+
+    private static final String PASTES_WHOLE = "\033[?2004h";
+
+    /** What {@code command} came to: "typed" or "copied". */
+    private String typeAtPrompt(String command) {
+        boolean[] copied = {false};
+        opens = true;
+        shells.attach(host);
+        shells.typeAtPrompt(command, () -> copied[0] = true);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(6, java.util.concurrent.TimeUnit.SECONDS);
+        return copied[0] ? "copied" : "typed";
+    }
+
+    @Test
+    public void aCommandIsTypedInTheTerminalLookedAtLastAndNotRun() {
+        Bash last = new Bash(true, 0), other = new Bash(true, 0);
+        last.print(PASTES_WHOLE);
+        open.add(new OpenTerminal(last, "bash", 1, null));
+        open.add(new OpenTerminal(other, "bash", 2, null));
+        assertEquals("typed", typeAtPrompt("pkg install fish"));
+        assertEquals("\033[200~pkg install fish\033[201~", last.line.toString());
+        assertTrue(last.ran.isEmpty());
+        assertEquals("", other.line.toString());
+        assertTrue("no new one", asked.isEmpty());
+        assertEquals(java.util.Collections.singletonList(last), wentTo);
+    }
+
+    @Test
+    public void whereAProgramRunsItGetsATerminalOfItsOwn() {
+        Bash busy = new Bash(true, 0);
+        busy.inFront = true;
+        open.add(new OpenTerminal(busy, "vim", 1, null));
+        Bash fresh = new Bash(true, 0);
+        fresh.print(PASTES_WHOLE);
+        next.add(fresh);
+        assertEquals("typed", typeAtPrompt("ls"));
+        assertEquals("", busy.line.toString());
+        assertEquals("\033[200~ls\033[201~", fresh.line.toString());
+        assertEquals("the user's own shell", java.util.Collections.singletonList(false), asked);
+    }
+
+    /** Such a shell would run each line as it comes. */
+    @Test
+    public void severalLinesAreCopiedForAShellThatTakesThemOneByOne() {
+        Bash plain = new Bash(true, 0);
+        open.add(new OpenTerminal(plain, "sh", 1, null));
+        assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
+        assertTrue(plain.ran.isEmpty());
+        assertEquals("", plain.line.toString());
+        assertEquals("one line has no Enter in it", "typed", typeAtPrompt("ls"));
+        assertEquals("ls", plain.line.toString());
+        assertTrue(plain.ran.isEmpty());
+        open.clear();
+        room = 0;
+        assertEquals("no terminal to be had", "copied", typeAtPrompt("ls"));
+        assertEquals("nothing to type", "typed", typeAtPrompt(" \n"));
+    }
+
+    @Test
+    public void aNewTerminalThatNobodyCanGoToIsNotLeftRunning() {
+        Bash fresh = new Bash(true, 0);
+        next.add(fresh);
+        boolean[] copied = {false};
+        shells.attach(host);
+        shells.typeAtPrompt("ls", () -> copied[0] = true);
+        assertTrue(copied[0]);
+        assertTrue(fresh.killed);
+        // The user's own stays.
+        Bash last = new Bash(true, 0);
+        open.add(new OpenTerminal(last, "bash", 1, null));
+        shells.typeAtPrompt("ls", () -> { });
+        assertFalse(last.killed);
     }
 }

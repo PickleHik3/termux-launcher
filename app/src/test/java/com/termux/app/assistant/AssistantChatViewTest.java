@@ -95,23 +95,61 @@ public class AssistantChatViewTest {
     }
 
     @Test
-    public void aMarkdownAnswerHasAParagraphAListAndAScrollableCodeBlock() {
+    public void aLineOfCodeIsARowWithWhatCanBeDoneWithIt() {
         Context context = themed();
         AssistantUi.Palette palette = AssistantUi.Palette.read(new View(context));
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
-        AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro\n\n- one\n- two\n```sh\nls -l\n```"),
-            palette, false, code -> { });
+        List<String> did = new ArrayList<>();
+        AssistantMarkdownViews.CodeActions actions = new AssistantMarkdownViews.CodeActions() {
+            @Override public void copy(@androidx.annotation.NonNull String code) { did.add("copy " + code); }
+            @Override public void toTerminal(@androidx.annotation.NonNull String command) { did.add("type " + command); }
+        };
+        AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro\n\n- one\n- two\n```sh\n$ ls -l\n```"), palette, false, actions);
         assertEquals(4, column.getChildCount());
-        View code = column.getChildAt(3);
-        TextView copy = AssistantMarkdownViews.copyLabel(code);
-        assertTrue(copy != null && copy.getText().length() > 0);
-        // Streaming more text reuses the same views.
+        View row = column.getChildAt(3);
+        AssistantMarkdownViews.terminalButton(row).performClick();
+        AssistantMarkdownViews.copyButton(row).performClick();
+        assertEquals(Arrays.asList("type ls -l", "copy ls -l"), did);
+        assertEquals("says that it did", context.getString(com.termux.R.string.assistant_copied),
+            String.valueOf(AssistantMarkdownViews.copyButton(row).getContentDescription()));
+        // Streaming more text reuses the same views; a second line of code needs the room of a block.
         View first = column.getChildAt(0);
-        AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro more\n\n- one\n- two\n```sh\nls -l\ncd .."),
-            palette, false, c -> { });
+        AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro more\n\n- one\n- two\n```sh\nls -l\ncd .."), palette, false, actions);
         assertTrue(first == column.getChildAt(0));
         assertEquals(4, column.getChildCount());
+        View block = column.getChildAt(3);
+        assertTrue(block != row);
+        AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("Intro more\n\n- one\n- two\n```sh\nls -l\ncd ..\npwd"), palette, false, actions);
+        assertTrue(block == column.getChildAt(3));
+        AssistantMarkdownViews.terminalButton(block).performClick();
+        assertEquals("type ls -l\ncd ..\npwd", did.get(2));
+        // What is no shell's goes to no terminal.
+        AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("```python\nprint(1)\n```"), palette, false, actions);
+        assertTrue(AssistantMarkdownViews.terminalButton(column.getChildAt(0)) == null);
+    }
+
+    /** Two columns share the bubble; more than it has room for scroll, none narrower than its longest word. */
+    @Test
+    public void aTablesColumnsFitOrItScrolls() {
+        assertEquals("[100, 230]", Arrays.toString(AssistantTableView.share(new int[]{100, 120}, new int[]{60, 60}, 330, 176)));
+        int[] two = AssistantTableView.share(new int[]{100, 900}, new int[]{60, 90}, 330, 176);
+        assertEquals(330, two[0] + two[1]);
+        assertTrue(two[0] >= 60 && two[1] >= 90);
+        assertEquals("[100, 176, 200]", Arrays.toString(AssistantTableView.share(new int[]{100, 400, 400}, new int[]{60, 90, 200}, 330, 176)));
+        Context context = themed();
+        AssistantUi.Palette palette = AssistantUi.Palette.read(new View(context));
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("| a | b |\n|---|---|\n| 1 | 2 |"), palette, false, c -> { });
+        AssistantTableView table = (AssistantTableView) column.getChildAt(0);
+        android.view.ViewGroup grid = (android.view.ViewGroup) table.getChildAt(0);
+        assertEquals(4, grid.getChildCount());
+        View cell = grid.getChildAt(3);
+        AssistantMarkdownViews.bind(column, AssistantMarkdown.parse("| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | **4** |"), palette, false, c -> { });
+        assertEquals(6, grid.getChildCount());
+        assertTrue("a row that comes leaves those that stand", cell == grid.getChildAt(3));
+        assertEquals("4", ((TextView) grid.getChildAt(5)).getText().toString());
     }
 
     /** Closed in the field, a failure stands in the thread with the way to ask again; an older one is only said. */

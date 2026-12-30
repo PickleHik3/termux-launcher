@@ -99,10 +99,11 @@ public class AssistantMarkdownTest {
     @Test
     public void everyPrefixOfAnAnswerRendersWithoutThrowing() {
         String answer = "## Title\nUse **exiftool** and `rename`:\n\n1. Install it\n- *item* [link](https://example.com)\n"
-            + "```sh\nexiftool -d '%Y' .\n```\nDone.";
+            + "> said\n\n| a | `b` |\n|---|:-:|\n| 1 | 2 |\n\n---\n```sh\nexiftool -d '%Y' .\n```\nDone.";
         for (int i = 0; i <= answer.length(); i++) {
             for (AssistantMarkdown.Block block : AssistantMarkdown.parse(answer.substring(0, i))) {
                 AssistantMarkdown.inline(block.text, STYLE);
+                if (block.kind == AssistantMarkdown.Kind.TABLE) block.rows();
             }
         }
     }
@@ -133,5 +134,59 @@ public class AssistantMarkdownTest {
         android.text.style.TypefaceSpan[] code = text.getSpans(0, text.length(), android.text.style.TypefaceSpan.class);
         assertEquals(1, code.length);
         assertEquals("monospace", code[0].getFamily());
+    }
+
+    private static AssistantMarkdown.Block only(String source) {
+        List<AssistantMarkdown.Block> blocks = AssistantMarkdown.parse(source);
+        assertEquals(blocks.toString(), 1, blocks.size());
+        return blocks.get(0);
+    }
+
+    @Test
+    public void aTableHasItsCells() {
+        AssistantMarkdown.Block table = only("| Aspect | bash |\n|---|:--:|\n| Pipes | `a | b` \\| c |\n| Short |\n| a | b | more |");
+        assertEquals(AssistantMarkdown.Kind.TABLE, table.kind);
+        assertEquals("[[Aspect, bash], [Pipes, `a | b` | c], [Short, ], [a, b]]", table.rows().toString());
+        // Without the bars at the sides, and with words around it.
+        List<AssistantMarkdown.Block> blocks = AssistantMarkdown.parse("Look:\na | b\n--- | ---\n1 | 2\nDone");
+        assertEquals("[PARAGRAPH[Look:], TABLE[a | b\n--- | ---\n1 | 2], PARAGRAPH[Done]]", blocks.toString());
+    }
+
+    /** From its first bar a table is a table: it does not stand as bars and dashes while it comes. */
+    @Test
+    public void aTableThatIsStillArrivingIsOneFromItsFirstCell() {
+        String table = "| Aspect | bash |\n|---|---|\n| Pipes | yes |";
+        for (int i = 3; i <= table.length(); i++) {
+            AssistantMarkdown.Block block = only(table.substring(0, i));
+            assertEquals(table.substring(0, i), AssistantMarkdown.Kind.TABLE, block.kind);
+            for (List<String> row : block.rows()) for (String cell : row) assertTrue(cell, !cell.contains("--"));
+        }
+    }
+
+    @Test
+    public void barsInAPlainLineAreNoTable() {
+        assertEquals(AssistantMarkdown.Kind.PARAGRAPH, only("ls | sort | head").kind);
+        assertEquals(AssistantMarkdown.Kind.PARAGRAPH, only("ls | sort\nand so on").kind);
+    }
+
+    @Test
+    public void quotesRulesHeadingsAndTickedItems() {
+        AssistantMarkdown.Block quote = only("> [!NOTE]\n> One\n>\n> - two\n> ### Three");
+        assertEquals(AssistantMarkdown.Kind.QUOTE, quote.kind);
+        assertEquals("**Note**\nOne\n\n• two\n**Three**", quote.text);
+        assertEquals(AssistantMarkdown.Kind.RULE, only("---").kind);
+        assertEquals(AssistantMarkdown.Kind.RULE, only("* * *").kind);
+        assertEquals(AssistantMarkdown.Kind.PARAGRAPH, only("--").kind);
+        assertEquals(3, only("### Small").level);
+        assertEquals("☑", only("- [x] done").marker);
+        assertEquals("☐", only("- [ ] to do").marker);
+        assertEquals("to do", only("- [ ] to do").text);
+        assertEquals("gone", AssistantMarkdown.inline("~~gone~~", STYLE).toString());
+        assertEquals("~~ not", AssistantMarkdown.inline("~~ not", STYLE).toString());
+    }
+
+    @Test
+    public void aPreviewSaysATablesWordsAndNoRule() {
+        assertEquals("One a b 1 2", AssistantMarkdown.plain("One\n\n---\n\n| a | b |\n|---|---|\n| 1 | 2 |"));
     }
 }

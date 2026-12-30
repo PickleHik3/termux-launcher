@@ -7,6 +7,7 @@ import android.text.SpannableStringBuilder;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
+import android.text.style.StrikethroughSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
 import android.text.style.URLSpan;
@@ -19,23 +20,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Assistant's small markdown reader (sheet 01.6): paragraphs, headings, bulleted and numbered
- * lists, fenced code blocks, and inline bold, italic, code and links. Tables and images are plain
- * text. It reads text that is still arriving: an unclosed fence is a code block holding what has
- * come so far, and an unclosed marker stays as the characters typed, so a half-written answer never
- * throws and never flickers into the wrong shape.
+ * The Assistant's small markdown reader (sheet 01.6): paragraphs, headings, bulleted, numbered and
+ * ticked lists, quotes, tables, rules, fenced code blocks, and inline bold, italic, struck out, code and
+ * links. Images are plain text. It reads text that is still arriving: an unclosed fence is a code block
+ * holding what has come so far, a table's first row is a table before the line under it is there, and an
+ * unclosed marker stays as the characters typed, so a half-written answer never throws and never flickers
+ * into the wrong shape.
  */
 public final class AssistantMarkdown {
 
-    public enum Kind { PARAGRAPH, HEADING, LIST_ITEM, CODE }
+    public enum Kind { PARAGRAPH, HEADING, LIST_ITEM, CODE, QUOTE, TABLE, RULE }
 
-    /** One block of an answer. {@code text} is the raw inline text, or the code for CODE. */
+    /** One block of an answer. {@code text} is the raw inline text, the code for CODE, and the lines as written for TABLE. */
     public static final class Block {
         @NonNull public final Kind kind;
         @NonNull public final String text;
         /** The fence's language for CODE, or empty. */
         @NonNull public final String lang;
-        /** The nesting of a list item; 0 is the top. */
+        /** The nesting of a list item, 0 the top; of a heading how many marks it has, 1 the largest. */
         public final int level;
         /** The bullet or number of a list item. */
         @NonNull public final String marker;
@@ -46,6 +48,24 @@ public final class AssistantMarkdown {
             this.lang = lang;
             this.level = level;
             this.marker = marker;
+        }
+
+        /** The cells of a TABLE, the head's first, every row as long as the head. */
+        @NonNull
+        public List<List<String>> rows() {
+            List<List<String>> rows = new ArrayList<>();
+            String[] lines = text.split("\n", -1);
+            for (int i = 0; i < lines.length; i++) {
+                if (i == 1 && underHead(lines[i], true)) continue;
+                List<String> cells = cells(lines[i]);
+                if (!rows.isEmpty()) {
+                    int columns = rows.get(0).size();
+                    while (cells.size() < columns) cells.add("");
+                    if (cells.size() > columns) cells = new ArrayList<>(cells.subList(0, columns));
+                }
+                rows.add(cells);
+            }
+            return rows;
         }
 
         @Override
@@ -123,8 +143,31 @@ public final class AssistantMarkdown {
             while (hashes < trimmed.length() && trimmed.charAt(hashes) == '#') hashes++;
             if (hashes >= 1 && hashes <= 6 && trimmed.length() > hashes && trimmed.charAt(hashes) == ' ') {
                 flush(blocks, paragraph);
-                blocks.add(new Block(Kind.HEADING, trimmed.substring(hashes + 1).trim(), "", 0, ""));
+                blocks.add(new Block(Kind.HEADING, trimmed.substring(hashes + 1).trim(), "", hashes, ""));
                 i++;
+                continue;
+            }
+            if (isRule(trimmed)) {
+                flush(blocks, paragraph);
+                blocks.add(new Block(Kind.RULE, trimmed, "", 0, ""));
+                i++;
+                continue;
+            }
+            if (trimmed.charAt(0) == '>') {
+                flush(blocks, paragraph);
+                StringBuilder quote = new StringBuilder();
+                for (; i < lines.length && lines[i].trim().startsWith(">"); i++) {
+                    if (quote.length() > 0) quote.append('\n');
+                    quote.append(quoted(lines[i]));
+                }
+                blocks.add(new Block(Kind.QUOTE, quote.toString().trim(), "", 0, ""));
+                continue;
+            }
+            if (startsTable(lines, i)) {
+                flush(blocks, paragraph);
+                StringBuilder table = new StringBuilder(trimmed);
+                for (i++; i < lines.length && lines[i].indexOf('|') >= 0; i++) table.append('\n').append(lines[i].trim());
+                blocks.add(new Block(Kind.TABLE, table.toString(), "", 0, ""));
                 continue;
             }
             int indent = 0;
@@ -133,7 +176,11 @@ public final class AssistantMarkdown {
             if (rest.length() >= 2 && (rest.charAt(0) == '-' || rest.charAt(0) == '*' || rest.charAt(0) == '+')
                 && rest.charAt(1) == ' ') {
                 flush(blocks, paragraph);
-                blocks.add(new Block(Kind.LIST_ITEM, rest.substring(2).trim(), "", Math.min(3, indent / 2), "•"));
+                String item = rest.substring(2).trim();
+                boolean ticked = item.startsWith("[x] ") || item.startsWith("[X] ");
+                boolean box = ticked || item.startsWith("[ ] ");
+                blocks.add(new Block(Kind.LIST_ITEM, box ? item.substring(4).trim() : item, "", Math.min(3, indent / 2),
+                    ticked ? "☑" : box ? "☐" : "•"));
                 i++;
                 continue;
             }
@@ -148,7 +195,7 @@ public final class AssistantMarkdown {
                 continue;
             }
             if (paragraph.length() > 0) paragraph.append('\n');
-            paragraph.append(trimmed.startsWith("> ") ? trimmed.substring(2) : trimmed);
+            paragraph.append(trimmed);
             i++;
         }
         flush(blocks, paragraph);
@@ -158,6 +205,87 @@ public final class AssistantMarkdown {
     private static boolean isFence(@NonNull String line) {
         String t = line.trim();
         return t.startsWith("```") && line.length() - t.length() <= 3;
+    }
+
+    /** Three or more of one mark, and nothing else. */
+    private static boolean isRule(@NonNull String trimmed) {
+        char mark = trimmed.charAt(0);
+        if (mark != '-' && mark != '*' && mark != '_') return false;
+        int marks = 0;
+        for (int i = 0; i < trimmed.length(); i++) {
+            if (trimmed.charAt(i) == mark) marks++;
+            else if (trimmed.charAt(i) != ' ') return false;
+        }
+        return marks >= 3;
+    }
+
+    /** A line of a quote without its marks; a note's kind ("[!NOTE]") and a heading are said in bold, and its items keep their dots. */
+    @NonNull
+    private static String quoted(@NonNull String line) {
+        String said = line.trim();
+        while (said.startsWith(">")) said = said.substring(1).trim();
+        if (said.startsWith("[!") && said.endsWith("]") && said.length() > 4) {
+            String kind = said.substring(2, said.length() - 1);
+            return "**" + kind.substring(0, 1).toUpperCase(java.util.Locale.ROOT)
+                + kind.substring(1).toLowerCase(java.util.Locale.ROOT) + "**";
+        }
+        int hashes = 0;
+        while (hashes < said.length() && said.charAt(hashes) == '#') hashes++;
+        if (hashes >= 1 && hashes <= 6 && said.length() > hashes + 1 && said.charAt(hashes) == ' ')
+            return "**" + said.substring(hashes + 1).trim() + "**";
+        return said.startsWith("- ") || said.startsWith("* ") ? "• " + said.substring(2).trim() : said;
+    }
+
+    /**
+     * A head with the line of dashes under it; as the last that has come, a line that starts as a head does, with
+     * as much of the dashes as there is.
+     */
+    private static boolean startsTable(@NonNull String[] lines, int at) {
+        String head = lines[at].trim();
+        if (head.indexOf('|') < 0) return false;
+        boolean edged = head.startsWith("|") && head.length() > 1;
+        if (at + 1 >= lines.length) return edged;
+        boolean last = at + 2 >= lines.length;
+        if (last && edged && lines[at + 1].trim().isEmpty()) return true;
+        if (!underHead(lines[at + 1], last && edged)) return false;
+        return last && edged || cells(lines[at + 1]).size() == cells(head).size();
+    }
+
+    /** The line of dashes under a table's head; {@code part}: also the first of it. */
+    private static boolean underHead(@NonNull String line, boolean part) {
+        String under = line.trim();
+        boolean dash = false, bar = false;
+        for (int i = 0; i < under.length(); i++) {
+            char c = under.charAt(i);
+            if (c == '-') dash = true;
+            else if (c == '|') bar = true;
+            else if (c != ':' && c != ' ') return false;
+        }
+        return bar && (dash || part);
+    }
+
+    /** The cells of a table's line; a bar in code or behind a backslash parts nothing. */
+    @NonNull
+    private static List<String> cells(@NonNull String line) {
+        String row = line.trim();
+        List<String> cells = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        boolean code = false;
+        for (int i = row.startsWith("|") ? 1 : 0; i < row.length(); i++) {
+            char c = row.charAt(i);
+            if (c == '\\' && i + 1 < row.length() && row.charAt(i + 1) == '|') {
+                cell.append('|');
+                i++;
+            } else if (c == '|' && !code) {
+                cells.add(cell.toString().trim());
+                cell.setLength(0);
+            } else {
+                if (c == '`') code = !code && row.indexOf('`', i + 1) > 0;
+                cell.append(c);
+            }
+        }
+        if (cell.toString().trim().length() > 0 || cells.isEmpty()) cells.add(cell.toString().trim());
+        return cells;
     }
 
     private static void flush(@NonNull List<Block> blocks, @NonNull StringBuilder paragraph) {
@@ -194,6 +322,15 @@ public final class AssistantMarkdown {
                     out.setSpan(new BackgroundColorSpan(style.codeBackground), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     out.setSpan(new ForegroundColorSpan(style.codeInk), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     i = close + 1;
+                    continue;
+                }
+            } else if (c == '~' && i + 1 < to && s.charAt(i + 1) == '~') {
+                int close = s.indexOf("~~", i + 2);
+                if (close > i + 2 && close < to && !Character.isWhitespace(s.charAt(i + 2))) {
+                    int start = out.length();
+                    render(out, s, i + 2, close, style);
+                    out.setSpan(new StrikethroughSpan(), start, out.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    i = close + 2;
                     continue;
                 }
             } else if ((c == '*' || c == '_') && i + 1 < to && s.charAt(i + 1) == c) {
@@ -264,7 +401,13 @@ public final class AssistantMarkdown {
     public static String plain(@Nullable String source) {
         StringBuilder out = new StringBuilder();
         for (Block block : parse(source)) {
+            if (block.kind == Kind.RULE) continue;
             String text = block.text.replace('\n', ' ').trim();
+            if (block.kind == Kind.TABLE) {
+                StringBuilder cells = new StringBuilder();
+                for (List<String> row : block.rows()) for (String cell : row) cells.append(cell).append(' ');
+                text = cells.toString().trim();
+            }
             if (block.kind == Kind.CODE) text = text.isEmpty() ? "" : text;
             else {
                 text = text.replaceAll("\\[([^\\]]*)\\]\\([^)]*\\)", "$1")

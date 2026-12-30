@@ -550,6 +550,44 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         if (host != null) host.hideShell(shell, slot);
     }
 
+    /** How long a new shell gets to come to its prompt, and how often it is looked at. */
+    private static final long FRESH_PROMPT_MS = 5_000L;
+
+    /**
+     * Types {@code command} in the user's terminal they looked at last, or in a new one when a program runs in that or
+     * there is none, and goes there. Enter is theirs to press: {@code instead} runs where that cannot be kept, as with
+     * several lines for a shell that takes each as entered, and where there is no terminal. Main thread.
+     */
+    void typeAtPrompt(@NonNull String command, @NonNull Runnable instead) {
+        if (command.trim().isEmpty()) return;
+        Host host = hostRef.get();
+        List<OpenTerminal> open = host == null ? new ArrayList<>() : host.openTerminals();
+        TerminalSession last = open.isEmpty() ? null : open.get(0).shell;
+        Integer front = last == null ? null : host.inFront(last);
+        boolean waits = front != null && front == last.getPid();
+        TerminalSession shell = waits ? last : host == null || !host.shellsReady() ? null : host.createShell(false, null, null, null);
+        if (shell == null || !host.openInWorkspace(shell)) {
+            // One nobody can go to is not left running.
+            if (shell != null && !waits) host.killShell(shell);
+            instead.run();
+            return;
+        }
+        type(shell, command, instead, waits ? 0L : FRESH_PROMPT_MS);
+    }
+
+    /** A shell says that it takes a paste as one piece when it stands at its prompt. */
+    private void type(@NonNull TerminalSession shell, @NonNull String command, @NonNull Runnable instead, long left) {
+        com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
+        boolean ready = emulator != null && emulator.isBracketedPasteMode();
+        if (!ready && left > 0L && shell.isRunning()) {
+            main.postDelayed(() -> type(shell, command, instead, left - LOOK_MS), LOOK_MS);
+        } else if (emulator == null || !shell.isRunning() || !ready && command.indexOf('\n') >= 0) {
+            instead.run();
+        } else {
+            emulator.paste(command);
+        }
+    }
+
     /** Takes the chat's shell to a Workspace. Main thread. */
     void openInWorkspace(@NonNull TerminalSession shell) {
         Host host = hostRef.get();
