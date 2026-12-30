@@ -30,6 +30,12 @@ says "a commit from before the switch stops once there is a key" 1 "no lineage i
 
 export RELEASE_KEYSTORE_PASSWORD=throwaway
 says "the key is made" 0 "$T/key/release.jks" "$SCRIPTS/make-release-key.sh" "$T/key"
+says "a key inside the repository is refused" 1 "inside the repository" env RELEASE_LINEAGE="$T/none.bin" "$SCRIPTS/make-release-key.sh" "$ROOT/app/key" &
+{
+    mkdir -p repo/app repo/scripts; cp "$ROOT/SECURITY.md" repo/; cp "$ROOT/app/testkey_untrusted.jks" repo/app/; cp "$SCRIPTS/make-release-key.sh" repo/scripts/
+    says "the key made for real" 0 "Commit app/release-lineage.bin and SECURITY.md" env -u RELEASE_LINEAGE repo/scripts/make-release-key.sh "$T/real"
+    says "SECURITY.md names its certificate" 0 "" grep -qE '^    [0-9a-f]{64}$' repo/SECURITY.md
+} &
 says "a second key is refused" 1 "there already" "$SCRIPTS/make-release-key.sh" "$T/key" &
 says "a second key elsewhere is refused" 1 "a release key exists" "$SCRIPTS/make-release-key.sh" "$T/other" &
 says "the test key alone fails the check" 1 "not signed with the release key" "$SCRIPTS/sign-apk.sh" --check plain.apk &
