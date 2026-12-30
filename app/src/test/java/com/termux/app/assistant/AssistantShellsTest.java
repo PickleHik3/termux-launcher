@@ -35,6 +35,10 @@ public class AssistantShellsTest {
         private boolean loaded, inFront;
         /** Its process group: 0 for the one the terminal started, another for one that opened in it. */
         private int self;
+        /** For what its start-up file runs, in its own group. */
+        private boolean busyInFile;
+        /** Not seen since the launcher started. */
+        private boolean unseen;
         /** Marks its prompts, and not when a command starts. */
         private boolean silentStarts;
         /** Killed by the page. */
@@ -180,6 +184,7 @@ public class AssistantShellsTest {
         @Override public void onColorsChanged() { }
 
         @Override public TerminalEmulator getEmulator() {
+            if (unseen) return null;
             if (emulator != null) started();
             return emulator;
         }
@@ -220,10 +225,11 @@ public class AssistantShellsTest {
         @Override public void killShell(@NonNull TerminalSession shell) { ((Bash) shell).killed = true; }
 
         @Nullable @Override public Integer inFront(@NonNull TerminalSession shell) {
-            return ((Bash) shell).inFront ? 99 : ((Bash) shell).self;
+            return ((Bash) shell).inFront ? 99 : ((Bash) shell).busyInFile ? 98 : ((Bash) shell).self;
         }
 
-        @Nullable @Override public String shellAt(int pid) { return pid == 99 ? null : bash.fish ? "fish" : "bash"; }
+        /** 99 is a program, 98 a shell whose start-up file runs one. */
+        @Nullable @Override public String shellAt(int pid) { return pid >= 98 ? null : shellName != null ? shellName : bash != null && bash.fish ? "fish" : "bash"; }
 
         @NonNull @Override public List<OpenTerminal> openTerminals() { return open; }
 
@@ -231,7 +237,10 @@ public class AssistantShellsTest {
 
         @Override public void hideShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { }
 
-        @Override public boolean openInWorkspace(@NonNull TerminalSession shell) { return false; }
+        @Override public boolean openInWorkspace(@NonNull TerminalSession shell) {
+            if (opens) wentTo.add(shell);
+            return opens;
+        }
 
         @Override public long addToWorkspace(@NonNull TerminalSession shell, long uid, @NonNull String name) {
             placed.add(uid + " " + name + " " + started.indexOf(shell));
@@ -250,6 +259,11 @@ public class AssistantShellsTest {
     private final List<String> placed = new ArrayList<>(), beside = new ArrayList<>();
     /** The user's terminals. */
     private final List<OpenTerminal> open = new ArrayList<>();
+    /** What every shell at its prompt is called; null for what {@link #bash} is. */
+    @Nullable private String shellName;
+    /** Whether a shell can be gone to in a Workspace, and those gone to. */
+    private boolean opens;
+    private final List<TerminalSession> wentTo = new ArrayList<>();
     private Runnable whenPlaced = () -> { };
     /** Whether there is a bash for a chat of its own, and for each shell whether that was asked for. */
     private boolean ownBash;
@@ -1154,5 +1168,148 @@ public class AssistantShellsTest {
         next.add(new Bash(false, 0L));
         assertEquals(AssistantShells.NOT_READY, shells.build(1, "Show", java.util.Collections.singletonList("a"), () -> false).problem);
         assertTrue(started.get(3).killed);
+    }
+
+    // -------------------------------------------------------------- typing at a prompt of the user's
+
+    private static final String PASTES_WHOLE = "\033[?2004h";
+
+    /** What {@code command} came to: "typed" or "copied". */
+    private String typeAtPrompt(String command) {
+        boolean[] copied = {false};
+        opens = true;
+        shells.attach(host);
+        shells.typeAtPrompt(command, () -> copied[0] = true);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(6, java.util.concurrent.TimeUnit.SECONDS);
+        return copied[0] ? "copied" : "typed";
+    }
+
+    @Test
+    public void aCommandIsTypedInTheTerminalLookedAtLastAndNotRun() {
+        Bash last = new Bash(true, 0), other = new Bash(true, 0);
+        last.print(PASTES_WHOLE);
+        open.add(new OpenTerminal(last, "bash", 1, null));
+        open.add(new OpenTerminal(other, "bash", 2, null));
+        assertEquals("typed", typeAtPrompt("pkg install fish"));
+        assertEquals("\033[200~pkg install fish\033[201~", last.line.toString());
+        assertTrue(last.ran.isEmpty());
+        assertEquals("", other.line.toString());
+        assertTrue("no new one", asked.isEmpty());
+        assertEquals(java.util.Collections.singletonList(last), wentTo);
+    }
+
+    @Test
+    public void whereAProgramRunsItGetsATerminalOfItsOwn() {
+        Bash busy = new Bash(true, 0);
+        busy.inFront = true;
+        open.add(new OpenTerminal(busy, "vim", 1, null));
+        Bash fresh = new Bash(true, 0);
+        fresh.print(PASTES_WHOLE);
+        next.add(fresh);
+        assertEquals("typed", typeAtPrompt("ls"));
+        assertEquals("", busy.line.toString());
+        assertEquals("\033[200~ls\033[201~", fresh.line.toString());
+        assertEquals("the user's own shell", java.util.Collections.singletonList(false), asked);
+    }
+
+    /** Such a shell would run each line as it comes. */
+    @Test
+    public void severalLinesAreCopiedForAShellThatTakesThemOneByOne() {
+        Bash plain = new Bash(true, 0);
+        open.add(new OpenTerminal(plain, "sh", 1, null));
+        assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
+        assertTrue(plain.ran.isEmpty());
+        assertEquals("", plain.line.toString());
+        assertEquals("one line has no Enter in it", "typed", typeAtPrompt("ls"));
+        assertEquals("ls", plain.line.toString());
+        assertTrue(plain.ran.isEmpty());
+        open.clear();
+        room = 0;
+        assertEquals("no terminal to be had", "copied", typeAtPrompt("ls"));
+        assertEquals("nothing to type", "typed", typeAtPrompt(" \n"));
+    }
+
+    /** tmux in a start-up file takes a paste as one piece itself, and hands its lines on one by one. */
+    @Test
+    public void aProgramThatTakesPastesIsNoPrompt() {
+        Bash fresh = new Bash(true, 0);
+        fresh.print(PASTES_WHOLE);
+        fresh.inFront = true;
+        next.add(fresh);
+        assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
+        assertEquals("", fresh.line.toString());
+        next.add(fresh);
+        assertEquals("nor is one line typed into it", "copied", typeAtPrompt("ls"));
+        // Found on an emulator: bash gives what its start-up file runs no group of its own, so it looked like the shell.
+        fresh.inFront = false;
+        fresh.busyInFile = true;
+        next.add(fresh);
+        assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
+        // Where the phone does not tell what a shell waits for, a program's own screen does.
+        fresh.busyInFile = false;
+        fresh.print("\033[?1049h");
+        next.add(fresh);
+        assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
+        open.add(new OpenTerminal(fresh, "tmux", 1, null));
+        Bash other = new Bash(true, 0);
+        other.print(PASTES_WHOLE);
+        next.add(other);
+        assertEquals("typed", typeAtPrompt("ls"));
+        assertEquals("nor is it a prompt later on", "\033[200~ls\033[201~", other.line.toString());
+        assertEquals("", fresh.line.toString());
+        assertTrue(fresh.ran.isEmpty());
+    }
+
+    /** After a restart a terminal starts when it is first gone to: that one is used, no second one opened beside it. */
+    @Test
+    public void aTerminalThatHasYetToStartIsWaitedFor() {
+        Bash last = new Bash(true, 0);
+        last.unseen = true;
+        open.add(new OpenTerminal(last, "bash", 1, null));
+        main().postDelayed(() -> last.unseen = false, 300L);
+        main().postDelayed(() -> last.print(PASTES_WHOLE), 900L);
+        assertEquals("typed", typeAtPrompt("ls"));
+        assertEquals("once it takes pastes", "\033[200~ls\033[201~", last.line.toString());
+        assertEquals(java.util.Collections.singletonList(last), wentTo);
+        assertTrue("no second one", asked.isEmpty());
+        assertTrue(!last.killed);
+    }
+
+    private static android.os.Handler main() {
+        return new android.os.Handler(android.os.Looper.getMainLooper());
+    }
+
+    /** What a dropped connection left on does not make a shell take several lines as one piece. */
+    @Test
+    public void severalLinesGoOnlyToAShellThatIsKnownToTakeThem() {
+        Bash dash = new Bash(true, 0);
+        dash.print(PASTES_WHOLE);
+        shellName = "dash";
+        open.add(new OpenTerminal(dash, "dash", 1, null));
+        assertEquals("copied", typeAtPrompt("cd x\nrm -r y"));
+        assertEquals("", dash.line.toString());
+        assertEquals("typed", typeAtPrompt("ls"));
+        assertTrue(dash.ran.isEmpty());
+        Bash zsh = new Bash(true, 0);
+        zsh.print(PASTES_WHOLE);
+        shellName = "zsh";
+        open.set(0, new OpenTerminal(zsh, "zsh", 1, null));
+        assertEquals("typed", typeAtPrompt("cd x\nrm -r y"));
+    }
+
+    @Test
+    public void aNewTerminalThatNobodyCanGoToIsNotLeftRunning() {
+        Bash fresh = new Bash(true, 0);
+        next.add(fresh);
+        boolean[] copied = {false};
+        shells.attach(host);
+        shells.typeAtPrompt("ls", () -> copied[0] = true);
+        assertTrue(copied[0]);
+        assertTrue(fresh.killed);
+        // The user's own stays.
+        Bash last = new Bash(true, 0);
+        open.add(new OpenTerminal(last, "bash", 1, null));
+        shells.typeAtPrompt("ls", () -> { });
+        assertFalse(last.killed);
     }
 }

@@ -563,6 +563,17 @@ and **×** puts it back into the text field.
 
 **Stop** is on the same button while the text field is empty. What had not gone in comes back into the field.
 
+## Use a command from an answer
+<!-- asked: how do i run the command the assistant gave me | copy code from the assistant | put a command in the terminal | does the assistant run commands by itself -->
+
+A command in an answer has two buttons:
+
+- **The terminal** types it in the terminal you looked at last, and takes you there. When a program is running in
+  that one, a new terminal opens for it. It is only typed: read it, then press **Enter** yourself.
+- **Copy** copies it.
+
+Code has the colours of your terminal's theme. Swipe sideways over long code or a wide table to see the rest of it.
+
 ## See how full a chat is
 <!-- asked: how many tokens has this chat used | what does a chat cost | what is the ring next to the model's name -->
 
