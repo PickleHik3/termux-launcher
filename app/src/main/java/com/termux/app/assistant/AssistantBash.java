@@ -33,8 +33,11 @@ public final class AssistantBash implements BashTool.Starter {
      * Stands before each program, for the lowest priority there is; what the program starts has it too. While the
      * launcher is on screen Android raises its main thread, and a chat's terminal, begun there, inherits that: a
      * large build in it took the frames of the launcher's own drawing.
+     *
+     * Termux's own, not the system's: started by {@link #SETSID}, a program of the system's loses LD_PRELOAD, and
+     * without that no script runs that begins with {@code #!/usr/bin/env} or {@code #!/bin/sh}.
      */
-    private static final String NICE = "/system/bin/nice";
+    static final String NICE = TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/nice";
     /** What a chat's own terminal starts with; installed by {@code TermuxShellIntegrationInstaller}. */
     private static final String SET_UP = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.termux/shell-integration/assistant.bash";
     /**
