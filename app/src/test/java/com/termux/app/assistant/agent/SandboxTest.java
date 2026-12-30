@@ -2,6 +2,7 @@ package com.termux.app.assistant.agent;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
@@ -12,7 +13,6 @@ import org.junit.rules.TemporaryFolder;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 
@@ -32,7 +32,7 @@ public class SandboxTest {
         skills = folder(".agents/skills");
         folder(".assistant/sandbox/root/etc");
         folder(".ssh");
-        sandbox = new Sandbox(root, Arrays.asList(chat, project), Collections.singletonList(skills), () -> null);
+        sandbox = new Sandbox(root, Collections.singletonList(chat), project, Collections.singletonList(skills), () -> null);
         context = new ToolContext(5, 1, chat, folder(".assistant/output/5"), home, () -> false, text -> { }, new HashSet<>()).within(sandbox);
     }
 
@@ -84,6 +84,19 @@ public class SandboxTest {
         assertEquals(new File(chat, "a"), context.resolve("/work/a"));
     }
 
+    /** The user keeps a skill where they work on it, and links it: the prompt lists it under the link's path. */
+    @Test
+    public void aSkillThatIsALinkIsReadWhereItLeads() throws Exception {
+        File kept = folder("dev/foo");
+        Files.write(new File(kept, "SKILL.md").toPath(), "Do it so".getBytes());
+        link(new File(skills, "foo"), kept.getPath());
+        File found = context.resolve(skills + "/foo/SKILL.md");
+        assertEquals(new File(skills, "foo/SKILL.md"), found);
+        assertTrue(found.isFile());
+        assertTrue(context.isReadOnly(skills + "/foo/SKILL.md"));
+        assertEquals("and not under its own path", inside(kept + "/SKILL.md"), context.resolve(kept + "/SKILL.md"));
+    }
+
     @Test
     public void linksThatGoRoundLeadNowhere() throws Exception {
         link(inside("a"), "b");
@@ -109,6 +122,33 @@ public class SandboxTest {
         // With what is shared under it.
         assertFalse(context.inOwnDir(context.resolve("/")));
         assertFalse(context.inOwnDir(context.resolve(home.getParent())));
+    }
+
+    /** Another terminal of the user's is written to there as a file is. */
+    @Test
+    public void thePhonesDevicesAreNotTheChats() {
+        for (String path : new String[] {"/dev/pts/3", "/dev", "/proc/1/oom_adj"}) {
+            assertFalse(path, context.inOwnDir(context.resolve(path)));
+            assertTrue(path, context.exists(context.resolve(path)));
+        }
+        for (String path : new String[] {"/dev/null", "/dev/shm/a", "/device/a"}) assertTrue(path, context.inOwnDir(context.resolve(path)));
+    }
+
+    @Test
+    public void aProjectThatLiesInTheSandboxIsStillTheUsers() {
+        File in = folder(".assistant/sandbox/root/root/app");
+        context = context.within(new Sandbox(root, Collections.singletonList(chat), in, Collections.emptyList(), () -> null));
+        for (String path : new String[] {"/root", "/root/app", "/root/app/a", in.getPath()}) assertFalse(path, context.inOwnDir(context.resolve(path)));
+        assertTrue(context.holdsProject(context.resolve("/root")));
+        assertTrue(context.inOwnDir(context.resolve("/root/b")));
+    }
+
+    @Test
+    public void whileNothingRunsThereItsFilesAreNotReachedEither() {
+        context = context.within(new Sandbox(root, Collections.singletonList(chat), project, Collections.singletonList(skills), () -> "off"));
+        assertEquals("off", context.problemAt("/root/a"));
+        assertEquals("off", context.problemAt("../../../.ssh/id"));
+        for (String path : new String[] {"", "a.txt", project + "/a", skills + "/s/SKILL.md"}) assertNull(path, context.problemAt(path));
     }
 
     @Test

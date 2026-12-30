@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentTool;
@@ -46,6 +47,10 @@ public final class ReadTool implements AgentTool {
         return new Schema().string("path", "The file to read", true)
             .integer("offset", "The first line to read, from 1")
             .integer("limit", "How many lines to read").build();
+    }
+
+    @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return context.problemAt(args.optString("path"));
     }
 
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {

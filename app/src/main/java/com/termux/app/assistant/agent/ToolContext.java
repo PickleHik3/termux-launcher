@@ -6,6 +6,7 @@ import androidx.annotation.VisibleForTesting;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -91,6 +92,28 @@ public final class ToolContext {
     @NonNull
     public ToolContext within(@NonNull Sandbox sandbox) {
         return new ToolContext(this, workDir, imageDir, sandbox);
+    }
+
+    /** Why no file tool gets at {@code path} now, in words for the model; null when one does, and for no path. */
+    @Nullable
+    public String problemAt(@NonNull String path) {
+        return sandbox == null || path.isEmpty() ? null : sandbox.problemAt(resolve(path));
+    }
+
+    /** Whether all in {@code folder}, as {@link #resolve} gave it, holds the user's project though it is the chat's own else. */
+    public boolean holdsProject(@NonNull File folder) {
+        return sandbox != null && sandbox.holdsProject(folder);
+    }
+
+    /** Whether there is something at {@code file}, as {@link #resolve} gave it, for a command. */
+    public boolean exists(@NonNull File file) {
+        return file.exists() || sandbox != null && sandbox.isDevice(file);
+    }
+
+    /** {@code file}, found below a folder {@link #resolve} gave: in a sandbox a link among them leads where it leads in there. */
+    @NonNull
+    public File linked(@NonNull File file) {
+        return sandbox == null || !Files.isSymbolicLink(file.toPath()) ? file : resolve(sandbox.nameOf(file));
     }
 
     /** Whether a file tool may only read {@code path}. */

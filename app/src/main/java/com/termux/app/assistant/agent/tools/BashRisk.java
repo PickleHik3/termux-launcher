@@ -293,7 +293,7 @@ public final class BashRisk {
     }
 
     private static boolean allOwn(List<String> places, Ground here) {
-        for (String place : places) if (!here.own(Ground.inside(place))) return false;
+        for (String place : places) if (!here.ownFolder(place)) return false;
         return here.own("x");
     }
 
@@ -317,7 +317,7 @@ public final class BashRisk {
         String to = command.words.get(at).equals("popd") ? "-" : named.isEmpty() ? "~" : named.get(0);
         boolean whole = to.startsWith("/") || to.startsWith("~");
         if (to.isEmpty() || to.equals("-") || to.indexOf('$') >= 0 || to.indexOf('*') >= 0 || !whole && here.at == null) {
-            return here.at(null, false, here.stays && here.own(Ground.inside(to)) && !to.equals("-"), here.closed);
+            return here.at(null, false, here.stays && here.ownFolder(to) && !to.equals("-"), here.closed);
         }
         String there = tidy(whole || here.at.isEmpty() ? to : here.at + "/" + to);
         boolean own = !here.away && (there.startsWith("/") || there.startsWith("~") ? here.look.own(there) : !there.startsWith(".."));

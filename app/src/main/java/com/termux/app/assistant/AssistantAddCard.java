@@ -168,7 +168,7 @@ final class AssistantAddCard {
         offered.addAll(used);
         for (String path : offered) {
             if (out.size() >= FEW) break;
-            if (!path.equals(home.getPath()) && !path.equals("/") && new File(path).isDirectory()) out.add(path);
+            if (!path.equals(home.getPath()) && !path.equals("/") && !AssistantSandbox.isIn(home, path) && new File(path).isDirectory()) out.add(path);
         }
         return new ArrayList<>(out);
     }

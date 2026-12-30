@@ -25,8 +25,8 @@ public final class AgentPrompt {
     /** The same for a chat in the sandbox, where no program of the phone's is at hand. */
     static final String SANDBOX_RULES =
         "- Use read, edit, write, ls and grep for files, and bash for everything else\n"
-            + "- Your commands run in a Linux folder of their own, Alpine, as its root: install what you need with apk add, write scripts, "
-            + "use git, curl and the rest. Its C library is musl, so a program built for another Linux may not start\n"
+            + "- Your commands run in a Linux folder of their own, Alpine, as its root: install what you need with apk add, in a command of its own, "
+            + "write scripts, use git, curl and the rest. Its C library is musl, so a program built for another Linux may not start\n"
             + "- It has this chat's folder and the project the user gave you, and nothing else of the phone. What you install there stays "
             + "for the user's other sandbox chats. It is separate, not protected: do not count on it to hold a harmful program\n"
             + "- What a command leaves running ends with that command: start a server and use it in the same one\n"

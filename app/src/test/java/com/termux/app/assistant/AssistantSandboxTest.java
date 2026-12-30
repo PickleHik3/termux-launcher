@@ -10,7 +10,9 @@ import android.app.Application;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.app.assistant.agent.Sandbox;
+import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.tools.BashTool;
+import com.termux.app.assistant.agent.tools.GrepTool;
 import com.termux.app.assistant.agent.ToolRegistry;
 
 import org.json.JSONArray;
@@ -25,6 +27,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 /** A chat whose commands run in the separate Linux folder. */
@@ -36,11 +39,17 @@ public class AssistantSandboxTest extends AgentHarness {
 
     @Before
     public void setUp() throws Exception {
-        sandbox = new AssistantSandbox(ApplicationProvider.<Application>getApplicationContext(), home);
+        sandbox = new AssistantSandbox(ApplicationProvider.<Application>getApplicationContext(), home, program(home, "proot", "true"));
         root = new File(home, ".assistant/sandbox/root");
         assertTrue(new File(root, "etc").mkdirs());
         give(engine);
         assertTrue(engine.setInSandbox(chat, true));
+    }
+
+    /** As the set-up leaves it. */
+    private void on() throws Exception {
+        sandbox.setOn(true);
+        write(new File(home, ".assistant/sandbox/ready"), "");
     }
 
     private void give(AssistantEngine engine) {
@@ -61,6 +70,7 @@ public class AssistantSandboxTest extends AgentHarness {
 
     @Test
     public void theModelIsToldWhereItIsAndHasNoToolThatReachesAround() throws Exception {
+        on();
         call("write", "{\"path\":\"a.txt\",\"content\":\"x\"}");
         JSONObject body = bodies.get(0);
         String system = body.getJSONArray("messages").getJSONObject(0).getString("content");
@@ -81,12 +91,17 @@ public class AssistantSandboxTest extends AgentHarness {
         assertTrue(call("bash", command).contains("switched off"));
         sandbox.setOn(true);
         assertTrue(call("bash", command).contains("not set up"));
+        assertTrue(call("write", "{\"path\":\"/root/app.py\",\"content\":\"x\"}").contains("not set up"));
+        assertTrue(call("read", "{\"path\":\"/etc/motd\"}").contains("not set up"));
+        assertFalse("where the set-up would delete it", new File(root, "root/app.py").exists());
+        assertTrue("the chat's folder is the phone's", call("write", "{\"path\":\"a.txt\",\"content\":\"x\"}").contains("Created"));
         assertFalse("nor outside", new File(home, "ran").exists());
         assertTrue(asked.isEmpty());
     }
 
     @Test
     public void theFileToolsAreInThereToo() throws Exception {
+        on();
         write(new File(home, "secret.txt"), "the key");
         assertFalse(call("read", "{\"path\":\"" + home + "/secret.txt\"}").contains("the key"));
         call("write", "{\"path\":\"/etc/motd\",\"content\":\"hello\"}");
@@ -100,6 +115,22 @@ public class AssistantSandboxTest extends AgentHarness {
         assertTrue(call("write", "{\"path\":\"" + skill + "\",\"content\":\"x\"}").contains("can only be read"));
         assertEquals("Do it so", text(skill));
         assertTrue(asked.isEmpty());
+    }
+
+    /** A command there can make any link; the walk finds it, and the launcher could follow it. */
+    @Test
+    public void aSearchDoesNotFollowALinkOut() throws Exception {
+        on();
+        write(new File(home, "secret.txt"), "the key");
+        write(new File(root, "etc/motd"), "the motd");
+        File own = new File(home, ".assistant/chats/" + chat);
+        assertTrue(own.isDirectory() || own.mkdirs());
+        java.nio.file.Files.createSymbolicLink(new File(own, "k").toPath(), new File(home, "secret.txt").toPath());
+        java.nio.file.Files.createSymbolicLink(new File(own, "m").toPath(), new File("/etc/motd").toPath());
+        ToolContext context = new ToolContext(chat, 1, own, new File(home, "outputs"), home, () -> false, text -> { }, new HashSet<>());
+        String found = new GrepTool().run(new JSONObject("{\"pattern\":\"the\"}"), context.within(sandbox.forChat(own, new File(home, "outputs"), null))).text;
+        assertTrue(found, found.contains("m:1: the motd"));
+        assertFalse(found, found.contains("the key"));
     }
 
     @Test
@@ -126,6 +157,11 @@ public class AssistantSandboxTest extends AgentHarness {
         assertTrue(line, line.contains(" -w " + project + " /usr/bin/env -i HOME=/root "));
         assertFalse(line, line.contains(".agents") || line.contains("/sys"));
         assertEquals("make; echo $HOME", argv.get(argv.size() - 1));
+        // Its links would stay in the project: only for what cannot be installed without.
+        for (String plain : new String[] {"make", "git commit -m x", "ls *.apk", "cp app.apk /tmp", "mapk x"})
+            assertFalse(plain, AssistantSandbox.argv(box, project, plain).contains("--link2symlink"));
+        for (String installs : new String[] {"apk add git", "/sbin/apk add git", "true&&apk add git", "echo git | xargs apk add"})
+            assertTrue(installs, AssistantSandbox.argv(box, project, installs).contains("--link2symlink"));
         assertEquals(AssistantSandbox.NAME, sandbox.forChat(own, outputs, new File(home, "a:/b")).problem());
         sandbox.setOn(true);
         assertEquals(AssistantSandbox.MISSING, box.problem());
@@ -165,10 +201,11 @@ public class AssistantSandboxTest extends AgentHarness {
         return process.waitFor();
     }
 
-    private void program(File bin, String name, String text) throws Exception {
+    private File program(File bin, String name, String text) throws Exception {
         File file = new File(bin, name);
         write(file, "#!/bin/sh\n" + text + "\n");
         assertTrue(file.setExecutable(true));
+        return file;
     }
 
     @Test
@@ -179,14 +216,18 @@ public class AssistantSandboxTest extends AgentHarness {
         assertTrue(text(new File(folder, "root/etc/resolv.conf")).contains("nameserver"));
         assertFalse(new File(folder, "new").exists());
         assertEquals("nothing downloaded is left", 0, new File(folder, "tmp").list().length);
-        // Again, over what is there.
+        // Again, as only proot was gone: what is there stays.
         write(new File(folder, "root/old"), "x");
+        assertEquals(said, 0, setUp("0"));
+        assertTrue(new File(folder, "root/old").exists() && new File(folder, "ready").isFile());
+        // One that was not finished is made anew.
+        assertTrue(new File(folder, "ready").delete());
         assertEquals(said, 0, setUpWithTheRightSum());
         assertFalse(new File(folder, "root/old").exists());
     }
 
     private int setUpWithTheRightSum() throws Exception {
-        setUp("0");
+        assertTrue(setUp("0") != 0);
         run("sha256sum alpine.tar.gz");
         return setUp(said.substring(0, 64));
     }

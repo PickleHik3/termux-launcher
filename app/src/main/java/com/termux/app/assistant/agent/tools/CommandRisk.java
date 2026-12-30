@@ -516,7 +516,7 @@ final class CommandRisk {
         for (String word : words) {
             if (word.matches("-[HLP]")) continue;
             if (word.startsWith("-") || word.equals("(") || word.equals("!")) break;
-            if (!here.own(Ground.inside(word))) return false;
+            if (!here.ownFolder(word)) return false;
         }
         return here.own("x");
     }

@@ -18,15 +18,24 @@ agents". They chose "a proot folder, described as separate but not protected".
 3. **A command sees** the Linux folder, `/dev` and `/proc`, the chat's own folder, its long outputs, and the project the
    user gave it. Those have the same path inside as outside, so that a path means the same file everywhere.
 4. **The file tools go by the same rules.** `ToolContext.resolve` turns a path into the file a program in there would
-   open, links included; `~` is `/root`. Skills and the guide can be read there and not written.
+   open, links included, and a search does so for each link it meets; `~` is `/root`. Skills and the guide can be read
+   there and not written, a skill the user keeps elsewhere and linked as well. While no command runs there, no file tool
+   gets at the folder either: what it saved would go with the next set-up.
 5. **What is in the folder is the chat's own to change and delete**, unasked, as its own folder is. The user's project is
-   not, and neither is a folder a shared one lies in, such as `/`.
+   not, and neither is a folder a shared one lies in, such as `/`. What is done to all in a folder is asked about when the
+   project lies in it. The phone's devices and programs in `/dev` and `/proc`, such as another terminal, are not the
+   chat's either. A folder in the sandbox is not offered as a project.
 6. **No tools that reach around it**: the terminals, Phone control and `launcherctl` are left out, and a terminal the user
    had shared with the chat is taken back. The launcher's settings, the memory and extensions stay; they act for the
    Assistant, not for a command.
 7. **What a command leaves running ends with it** (`--kill-on-exit`). Without that, a command ends only when all it
    started has.
-8. **The switch is on the Experimental page**, off at first and no launcher setting.
+8. **Hard links only while something is installed.** Android refuses them, and proot's stand-in makes links by whole
+   path: a commit in the user's project then broke once the project was moved. Alpine's packages need them, git, uv and
+   others copy without. So proot gets `--link2symlink` only for a command that calls `apk`, and git in there is told to
+   make files in any case.
+9. **Setting it up again keeps a sandbox that is whole**, as when only the `proot` package was removed.
+10. **The switch is on the Experimental page**, off at first and no launcher setting.
 
 ## Limits
 

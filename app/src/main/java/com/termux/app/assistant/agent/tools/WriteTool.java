@@ -74,6 +74,8 @@ public final class WriteTool implements AgentTool {
     /** Why a file tool cannot save {@code text} to {@code path}: nothing for an ordinary file. */
     @Nullable
     static String refusal(@NonNull String path, @NonNull String text, @NonNull ToolContext context) {
+        String problem = context.problemAt(path);
+        if (problem != null) return problem;
         if (!path.isEmpty() && context.isReadOnly(path)) return READ_ONLY;
         if (path.isEmpty() || !LastingFiles.changes(path, context)) return null;
         if (LastingFiles.sealed(context.resolve(path).getPath())) return SEALED;

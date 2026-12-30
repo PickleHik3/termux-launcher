@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
@@ -31,6 +32,10 @@ public final class LsTool implements AgentTool {
 
     @NonNull @Override public JSONObject parameters() throws JSONException {
         return new Schema().string("path", "The folder; the chat's folder when left out", false).build();
+    }
+
+    @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return context.problemAt(args.optString("path"));
     }
 
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {

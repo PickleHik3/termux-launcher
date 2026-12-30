@@ -57,6 +57,10 @@ public final class GrepTool implements AgentTool {
         return name() + " " + args.optString("pattern") + (args.has("path") ? " " + args.optString("path") : "");
     }
 
+    @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return context.problemAt(args.optString("path"));
+    }
+
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
         return Risk.READ;
     }
@@ -125,8 +129,9 @@ public final class GrepTool implements AgentTool {
             cutShort |= !whole;
         }
 
-        private void search(File file, String shown) {
+        private void search(File there, String shown) {
             visited++;
+            File file = context.linked(there);
             if (!file.isFile() || file.length() > FILE_MOST_BYTES) return;
             try {
                 if (Files.binary(file)) return;

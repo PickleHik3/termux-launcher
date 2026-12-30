@@ -1,6 +1,7 @@
 package com.termux.app.assistant.agent.tools;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.agent.AgentTool;
 import com.termux.app.assistant.agent.Risk;
@@ -37,6 +38,10 @@ public final class FindTool implements AgentTool {
 
     @NonNull @Override public String summary(@NonNull JSONObject args, @NonNull ToolContext context) {
         return name() + " " + args.optString("pattern") + (args.has("path") ? " " + args.optString("path") : "");
+    }
+
+    @Nullable @Override public String refusal(@NonNull JSONObject args, @NonNull ToolContext context) {
+        return context.problemAt(args.optString("path"));
     }
 
     @NonNull @Override public Risk risk(@NonNull JSONObject args, @NonNull ToolContext context) {
