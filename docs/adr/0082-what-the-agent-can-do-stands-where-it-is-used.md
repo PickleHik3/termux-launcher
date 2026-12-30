@@ -22,7 +22,10 @@ had just lost its top row for want of room, so a menu that holds all of it was n
 3. **Stop gives back what has not gone in**: to the field, before the answer is stopped. Asking it at once would answer
    what the user had just stopped. With no page there, ADR 0078 §17 holds.
 4. **The dot at the model's name is a ring** where the chat's model has a window that is known, in the Dock and in the
-   field. The model card begins with This chat: how much is taken, what it cost, and Sum up now.
+   field. The model card begins with Context: how much is taken and what it cost, on one row, for every chat and
+   model, a chat not begun too. A gear there opens Settings › AI. Under it all models are one list: the online ones as
+   the service lists them, then the local ones, marked Local. (30 December 2026: until then it had This chat with
+   Sum up now, and the online and the local models apart. A long chat is still summed up by itself.)
 5. **Share a terminal is Add**: a card with Terminal, Picture and Project folder. The action keeps its name
    (`assistant.share_terminal`), which stands in people's Docks and key rows. What was added stands as a chip in the
    field, each with its ×. A row that cannot be used now stays and says why.

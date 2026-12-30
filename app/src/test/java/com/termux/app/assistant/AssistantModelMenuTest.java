@@ -18,18 +18,13 @@ public class AssistantModelMenuTest {
     }
 
     @Test
-    public void ofALongListTheCurrentOneAndThoseUsedStandFirst() {
-        AssistantModelMenu.Online long_ = online("e", Arrays.asList("e", "b", "gone"), Arrays.asList("a", "b", "c", "d", "e", "f"));
-        assertEquals(Arrays.asList("e", "b", "a", "c"), long_.shown(false));
-        assertTrue(long_.hasMore());
-        assertEquals(Arrays.asList("a", "b", "c", "d", "e", "f"), long_.shown(true));
-    }
-
-    @Test
-    public void aShortListStandsAsTheServiceHasIt() {
-        AssistantModelMenu.Online short_ = online("e", Arrays.asList("e", "b"), Arrays.asList("a", "b", "c", "d", "e"));
-        assertEquals(Arrays.asList("a", "b", "c", "d", "e"), short_.shown(false));
-        assertFalse(short_.hasMore());
+    public void allOfTheServicesModelsStandInItsOwnOrder() {
+        List<String> all = Arrays.asList("m", "b", "z", "d", "e", "f", "a");
+        AssistantModelMenu.Online online = online("e", Arrays.asList("e", "b", "gone"), all);
+        assertEquals(all, online.shown());
+        assertFalse(online.saysNothing());
+        // Typed by hand: after what the service lists.
+        assertEquals(Arrays.asList("a", "typed"), online("typed", NONE, Arrays.asList("a")).shown());
     }
 
     @Test
@@ -46,10 +41,10 @@ public class AssistantModelMenuTest {
 
     @Test
     public void aServiceThatDoesNotSayStillHasWhatWasUsed() {
-        assertEquals(Arrays.asList("e", "b"), online("e", Arrays.asList("e", "b"), NONE).shown(false));
-        assertTrue(online("e", NONE, NONE).hasMore());
+        AssistantModelMenu.Online silent = online("e", Arrays.asList("e", "b"), NONE);
+        assertEquals(Arrays.asList("e", "b"), silent.shown());
+        assertTrue(silent.saysNothing());
         // While it is asked nothing leads further.
-        assertFalse(online("e", NONE, null).hasMore());
-        assertEquals(Arrays.asList("a", "typed"), online("typed", NONE, Arrays.asList("a")).shown(false));
+        assertFalse(online("e", NONE, null).saysNothing());
     }
 }

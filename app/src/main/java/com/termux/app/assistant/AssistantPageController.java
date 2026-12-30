@@ -42,6 +42,7 @@ import com.termux.app.ReducedMotion;
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.fragments.settings.termux.TaiPreferencesFragment;
 import com.termux.app.fragments.settings.termux.TaiRemotePreferencesFragment;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.launcherctl.LauncherCtlNotificationListener;
@@ -1572,7 +1573,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             : chip == AssistantModelPresenter.Chip.LOADING ? PageDock.Model.BUSY
             : chip == AssistantModelPresenter.Chip.NOT_LOADED ? PageDock.Model.IDLE : PageDock.Model.NONE;
         String name = snap == null ? "" : modelName(snap.defaultModel.modelId, true);
-        AssistantChatMeter.Reading reading = meter.reading();
+        // The ring is an online chat's; the card has the numbers of any.
+        AssistantChatMeter.Reading reading = snap != null && conversation.openChatId() > 0L
+            && AssistantModelPresenter.isRemote(snap.defaultModel.modelId) ? meter.reading() : null;
         int percent = reading == null ? com.termux.app.page.ModelMark.NO_RING : reading.context.percent();
         chatView.composer().setModel(name, state, percent);
         if (dock != null) dock.setModel(name, state, percent);
@@ -1687,17 +1690,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** How full the chat is, or what it cost, is read. */
     private void onMeter() {
         updateChip();
-        modelMenu.onChat(meter.reading(), canSumUp());
-    }
-
-    private boolean canSumUp() {
-        return !conversation.isGeneratingHere();
-    }
-
-    @Override
-    public void sumUpChat() {
-        if (!engine.compact(conversation.openChatId(), null)) return;
-        render();
+        modelMenu.onChat(meter.reading());
     }
 
     private void onSummedUp(long chatId, @NonNull AssistantEngine.Compacted how) {
@@ -1708,7 +1701,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         else if (!sumUpStopped) AppNotice.show(context, context.getString(how == AssistantEngine.Compacted.NOTHING
             ? R.string.assistant_chat_not_summed_up : R.string.assistant_chat_sum_failed));
         sumUpStopped = false;
-        modelMenu.onChat(meter.reading(), canSumUp());
+        modelMenu.onChat(meter.reading());
     }
 
     /** The user stopped the summing up that ends now. */
@@ -1725,10 +1718,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         TaiRemoteSettings settings = new TaiRemoteSettings(app);
         String address = settings.baseUrl();
         if (!address.equals(onlineModelsOf)) onlineModels = null;
-        modelMenu.show(context, at, snap, online(settings), meter.reading(), canSumUp(), palette);
+        modelMenu.show(context, at, snap, online(settings), meter.reading(), palette);
         if (!settings.isConfigured()) return;
         askService(() -> {
-            List<String> ids = TaiRemoteProvider.clientFor(app, new TaiRemoteSettings(app).connection()).listModels().ids;
+            TaiRemoteSettings asked = new TaiRemoteSettings(app);
+            List<String> ids = TaiRemoteProvider.clientFor(app, asked.connection()).listModels().ids;
+            if (!ids.isEmpty()) modelMenu.name(online(asked, ids));
             main.post(() -> {
                 TaiRemoteSettings now = new TaiRemoteSettings(app);
                 if (!address.equals(now.baseUrl())) return;
@@ -1749,7 +1744,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @NonNull
     private AssistantModelMenu.Online online(@NonNull TaiRemoteSettings settings) {
-        return new AssistantModelMenu.Online(settings.isConfigured(), settings.modelId(), settings.usedModels(), onlineModels);
+        return online(settings, onlineModels);
+    }
+
+    @NonNull
+    private static AssistantModelMenu.Online online(@NonNull TaiRemoteSettings settings, @Nullable List<String> all) {
+        return new AssistantModelMenu.Online(settings.isConfigured(), settings.modelId(), settings.usedModels(), all);
     }
 
     @Override
@@ -1766,6 +1766,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void openService() {
         open(SettingsActivity.createFragmentIntent(context, TaiRemotePreferencesFragment.class, R.string.tai_remote_screen_title));
+    }
+
+    @Override
+    public void openAiSettings() {
+        open(SettingsActivity.createFragmentIntent(context, TaiPreferencesFragment.class, R.string.trmx_settings_group_ai));
     }
 
     @NonNull

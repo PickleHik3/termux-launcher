@@ -57,13 +57,16 @@ public class AssistantChatMeterTest {
         assertNull(meter.reading());
         settle();
         assertEquals(10, meter.reading().context.percent());
-        // A chat whose model has no window to fill, and none at all.
+        // A chat of which nothing is known.
         meter.show(3L, "gemma");
         settle();
         assertNull(meter.reading());
+        // One that is not begun takes what goes with its first question.
+        used.put(-1L, 8_000);
         meter.show(-1L, "remote:a");
-        settle();
         assertNull(meter.reading());
+        settle();
+        assertEquals(4, meter.reading().context.percent());
     }
 
     @Test

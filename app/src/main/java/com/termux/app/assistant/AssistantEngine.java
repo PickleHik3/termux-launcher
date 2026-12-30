@@ -407,14 +407,24 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /**
-     * How much of its model's window the chat takes now; null for a chat that is not an agent's, whose
-     * model gets only what fits. Off the main thread.
+     * How much of its model's window the chat takes now; of one not begun yet (no id), what goes with its first
+     * question. Null without a model. Off the main thread.
      */
     @Nullable
     public ContextUsage contextUsage(long chatId) {
         AssistantAgent agent = this.agent;
         String modelId = modelId();
-        if (agent == null || !TaiCallerRequests.isRemoteModel(modelId) || toolless(modelId)) return null;
+        if (modelId == null) return null;
+        boolean remote = TaiCallerRequests.isRemoteModel(modelId);
+        if (agent == null || !remote || toolless(modelId)) {
+            // No agent's: the model gets what of the chat fits, so one that is longer fills the window and no more.
+            int window = windowSource.servingWindowTokens(), used = 0;
+            if (window <= 0) window = FALLBACK_WINDOW_TOKENS;
+            for (AssistantMessage m : withoutCards(store.messages(chatId), tells(remote))) {
+                if (ContextFitter.isSendable(m)) used += ContextFitter.estimateTokens(m.text);
+            }
+            return new ContextUsage(Math.min(used, window), window, 0, false);
+        }
         String name = nameOf(modelId);
         return AgentLoop.contextOf(transcript(chatId, store.messages(chatId), tells(true)), agent.system(chatId, name, moodLine(modelId), store.folder(chatId)),
             agent.tools, agent.activated(chatId), agent.window(name), agent.compaction());

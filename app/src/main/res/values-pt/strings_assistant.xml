@@ -7,9 +7,9 @@
     <string name="assistant_title">Assistente</string>
     <string name="assistant_chip_ready">Modelo do chat: %1$s, pronto</string>
     <string name="assistant_chip_full">Modelo do chat: %1$s, pronto. Contexto usado: %2$d%%</string>
-    <string name="assistant_this_chat">Este chat</string>
+    <string name="assistant_context">Contexto</string>
+    <string name="assistant_ai_settings">Configurações de IA</string>
     <string name="assistant_context_of">%1$s de %2$s tokens</string>
-    <string name="assistant_sum_up_now">Resumir agora</string>
     <string name="assistant_cost_about">Cerca de %1$s</string>
     <string name="assistant_cost_least">Pelo menos %1$s</string>
     <string name="assistant_chat_summed_up">Parte anterior resumida</string>
@@ -210,7 +210,6 @@
     <string name="assistant_model_e4b_short">E4B</string>
     <string name="assistant_model_sheet_title">Modelo do chat</string>
     <string name="assistant_model_all">Todos os modelos</string>
-    <string name="assistant_model_all_count">Todos os %1$d modelos</string>
     <string name="assistant_model_set_up_online">Configurar um modelo online</string>
     <string name="assistant_model_e2b_desc">Respostas rápidas, gasta menos bateria</string>
     <string name="assistant_model_e4b_desc">Melhor com arquivos longos e código</string>

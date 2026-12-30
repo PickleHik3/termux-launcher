@@ -8,9 +8,9 @@
     <string name="assistant_title">Assistant</string>
     <string name="assistant_chip_ready">Chat model: %1$s, ready</string>
     <string name="assistant_chip_full">Chat model: %1$s, ready. %2$d%% of its context is used</string>
-    <string name="assistant_this_chat">This chat</string>
+    <string name="assistant_context">Context</string>
+    <string name="assistant_ai_settings">AI settings</string>
     <string name="assistant_context_of">%1$s of %2$s tokens</string>
-    <string name="assistant_sum_up_now">Sum up now</string>
     <string name="assistant_cost_about">About %1$s</string>
     <string name="assistant_cost_least">At least %1$s</string>
     <string name="assistant_chat_summed_up">Older part summed up</string>
@@ -211,7 +211,6 @@
     <string name="assistant_model_e4b_short">E4B</string>
     <string name="assistant_model_sheet_title">Chat model</string>
     <string name="assistant_model_all">All models</string>
-    <string name="assistant_model_all_count">All %1$d models</string>
     <string name="assistant_model_set_up_online">Set up an online model</string>
     <string name="assistant_model_e2b_desc">Quick answers, lighter on battery</string>
     <string name="assistant_model_e4b_desc">Better with long files and code</string>
