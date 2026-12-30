@@ -59,6 +59,26 @@ another way, so 13 and 14 were done again with it, with the same results.
   by putting an APK with the new key in the installed one's place: apps and data stayed. A real system upgrade was not
   tried, nor Android 8, 10 and 11, a real phone, or an update through Obtainium.
 
+## Making the switch
+
+`scripts/cut-prerelease.sh` cuts no Termux or Trmx drop from a commit without the lineage. It prints the steps for the
+developer instead, who can let one more drop out with the test key (`--test-key-ok`). A stable without the lineage stops
+in the release workflow, with no such option.
+
+The switch is made in one sitting, with no test build put on a phone in between:
+
+| State | Termux and Trmx releases |
+|---|---|
+| no key made | go out with the test key |
+| GitHub has the key, the lineage is not committed and pushed | stop at signing |
+| the lineage is made here, not committed | go out with the test key, but `dev-install.sh` already signs with the new one, and a phone on Android 14 or later that took such a build refuses them |
+| GitHub has the key, the lineage is committed | go out with the release key |
+
+The first drop with the key is held between `--prepare`, where GitHub signs its APKs, and `--publish` (`--key-ok`): those
+APKs are first tried as an update on a real phone and through Obtainium, and the add-ons' releases are made ready to go
+out with it. At least one pre-release carries the key
+before 2.0.0, so that testers meet a mistake before everybody on v1 does.
+
 ## Consequences
 
 - Losing the key, or its password, ends updates for everyone. It is kept in a second place besides GitHub's secrets.
