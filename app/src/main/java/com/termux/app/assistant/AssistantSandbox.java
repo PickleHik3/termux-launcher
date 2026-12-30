@@ -135,7 +135,9 @@ public final class AssistantSandbox {
     /** The launcher's environment names what lies outside: none of it goes in. */
     private static List<String> guest(String... command) {
         List<String> argv = new ArrayList<>(Arrays.asList("/usr/bin/env", "-i", "HOME=" + Sandbox.HOME, "USER=root", "LANG=C.UTF-8", "TERM=dumb",
-            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"));
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            // Hard links from its cache into the project would lead into the sandbox.
+            "UV_LINK_MODE=copy", "npm_config_package_import_method=copy"));
         argv.addAll(Arrays.asList(command));
         return argv;
     }

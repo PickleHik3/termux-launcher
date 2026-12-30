@@ -33,9 +33,9 @@ final class Ground {
     private static final int COPIED_MOST = 8_000_000;
     private static final int LINE_SHOWN = 120;
     /** {@code {a,~/b}} is two paths, and one of them lies outside. */
+    private static final Pattern BRACES_OUT = Pattern.compile("\\{([^{}]*,)?(~|/|\\.\\.)");
     /** What only the shell makes a name of. */
     private static final Pattern SIGN = Pattern.compile("[*?\\[{$]");
-    private static final Pattern BRACES_OUT = Pattern.compile("\\{([^{}]*,)?(~|/|\\.\\.)");
 
     /** What is on the phone, for the guess to look at. Paths are whole, {@code ~/…}, or start at the chat's folder. */
     interface Look {
