@@ -12159,9 +12159,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void setAppsPerPage(int apps) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarAppsPerPage(apps);
-                applyBarDeck();
+                if (mPreferences != null) mPreferences.setTrmxBarAppsPerPage(apps);
             }
 
             @Override public int appsPerPageCapacity() {
@@ -12173,9 +12171,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void setAppIconSize(int percent) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarAppIconSize(percent);
-                applyBarDeck();
+                if (mPreferences != null) mPreferences.setTrmxBarAppIconSize(percent);
             }
 
             @Override public int largestAppIconSize() {
@@ -12187,9 +12183,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void setAppGap(int dp) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarAppGap(dp);
-                applyBarDeck();
+                if (mPreferences != null) mPreferences.setTrmxBarAppGap(dp);
             }
 
             @Override public boolean reading() {
@@ -12383,14 +12377,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         break;
                     case WORKSPACES_PLACE: mPreferences.setTrmxWorkspacesPlace((String) value); break;
                     case FOLD_TABS: mPreferences.setTrmxWindowsFoldTabs((Integer) value != 0); break;
-                    case DOCK_CLOCK_FACE:
-                        mPreferences.setTrmxDockClockFace((String) value);
-                        applyBarFaces();
-                        break;
-                    case DOCK_NAVIGATION_LOOK:
-                        mPreferences.setTrmxDockNavigationLook((String) value);
-                        applyBarFaces();
-                        break;
+                    case DOCK_CLOCK_FACE: mPreferences.setTrmxDockClockFace((String) value); break;
+                    case DOCK_NAVIGATION_LOOK: mPreferences.setTrmxDockNavigationLook((String) value); break;
                     case UNFOCUSED_DIM: mPreferences.setTrmxWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTrmxWindowsRimColour((String) value); break;
                     case CONTRAST:
