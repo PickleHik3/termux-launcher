@@ -206,6 +206,8 @@ final class AssistantFolderCard {
         palette = p;
         LinearLayout content = new LinearLayout(c);
         content.setOrientation(LinearLayout.VERTICAL);
+        // The card's focus is its own to begin with: a search nobody tapped would bring the keyboard over the list.
+        content.setFocusableInTouchMode(true);
         content.addView(searchBox(c, p));
         RecyclerView list = (RecyclerView) LayoutInflater.from(c).inflate(R.layout.assistant_model_list, content, false);
         list.setLayoutManager(new LinearLayoutManager(c));

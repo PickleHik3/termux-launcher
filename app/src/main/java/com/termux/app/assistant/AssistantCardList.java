@@ -105,7 +105,8 @@ final class AssistantCardList {
         TextView title = AssistantUi.text(c);
         AssistantUi.body(title, tap == null ? palette.onSurfaceVariant : palette.onSurface);
         title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        // A chat's title is read from its start; a path or a file's name is told by its end too.
+        title.setEllipsize(icon == 0 ? TextUtils.TruncateAt.END : TextUtils.TruncateAt.MIDDLE);
         title.setText(name);
         words.addView(title);
         if (says != null) {

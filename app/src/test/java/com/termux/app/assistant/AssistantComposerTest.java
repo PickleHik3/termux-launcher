@@ -449,12 +449,12 @@ public class AssistantComposerTest {
 
         says.performClick();
         layout(c, dp(c, 358));
-        assertTrue(c.getHeight() > dp(c, 48 + 3 * 20));
+        assertTrue(c.getHeight() > dp(c, REST_DP + 3 * 20));
         assertNotNull(text(c, "\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up"));
         assertNull("said once", text(c, "2 of 3  Run it"));
         c.face().performClick();
         layout(c, dp(c, 358));
-        assertEquals(dp(c, 48), c.getHeight());
+        assertEquals(dp(c, REST_DP), c.getHeight());
 
         c.setText("wait");
         assertNull("what the user writes is theirs alone", text(c, "2 of 3  Run it"));

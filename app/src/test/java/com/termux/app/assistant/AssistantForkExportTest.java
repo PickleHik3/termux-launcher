@@ -137,7 +137,7 @@ public class AssistantForkExportTest extends AgentHarness {
         assertTrue(engine.send(chat, "see", List.of(paper)));
         File copy = new File(AssistantAgent.folder(home, chat), "attached/report.pdf");
         assertTrue(copy.isFile());
-        assertTrue(sent(0).toString(), sent(0).get(1).endsWith("see\n\nAttached file: " + copy));
+        assertTrue(sent(0).toString(), sent(0).get(0).endsWith("see\n\nAttached file: " + copy));
         assertEquals("the user sees their own words", "see", store.messages(chat).get(0).text);
 
         long fork = engine.fork(chat, store.messages(chat).get(1).id);

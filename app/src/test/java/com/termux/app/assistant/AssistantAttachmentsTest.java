@@ -125,6 +125,7 @@ public class AssistantAttachmentsTest {
         assertEquals("report 2026.pdf", picked.get(0).getName());
         assertEquals(3, picked.get(0).length());
         assertFalse(AssistantAttachments.isPicture(picked.get(0).getPath()));
+        shadowOf(android.webkit.MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("txt", "text/plain");
         take(document("2", "../../databases/x", "text/plain"));
         allTaken(2);
         assertEquals("a name is no path, and has an ending by its kind", "x.txt", picked.get(1).getName());
