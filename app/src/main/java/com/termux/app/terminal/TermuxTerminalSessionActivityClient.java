@@ -313,7 +313,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     public void onReloadActivityStyling() {
         // Set terminal fonts and colors
-        applyTerminalColors();
+        TerminalPalette.shared().reload(mWearer);
         mFonts.apply(mHost.paneViews(), true);
     }
 

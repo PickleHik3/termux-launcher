@@ -108,7 +108,7 @@ public final class TerminalNotifier {
      */
     public void programStatus(@NonNull Object pane, @NonNull List<ProgramStatus> raised,
                               @NonNull ProgramStatusStore store) {
-        TerminalNoticeRecords.Record current = noticeOf(pane);
+        TerminalNoticeRecords.Record current = mRecords.raisedBy(pane);
         if (current != null && current.statusId != null) {
             ProgramStatus now = store.get(current.statusId);
             if (now == null || now.state != current.statusState) cancel(current.windowKey);
@@ -126,13 +126,13 @@ public final class TerminalNotifier {
     /** OSC 99 close: takes the window's notification down if it is the one the program named. */
     public void kittyClose(@NonNull Object pane, @NonNull String id) {
         if (id.isEmpty()) return;
-        TerminalNoticeRecords.Record current = noticeOf(pane);
+        TerminalNoticeRecords.Record current = mRecords.raisedBy(pane);
         if (current != null && id.equals(current.messageId)) cancel(current.windowKey);
     }
 
     /**
-     * The notice {@code pane} answers for: its window's, or one it raised itself while it stood in
-     * another window or in none (the launcher closed since, or opened).
+     * The notice a new one of {@code pane} is held against: its window's, or one it raised itself
+     * while it stood in another window or in none (the launcher closed since, or opened).
      */
     @Nullable
     private TerminalNoticeRecords.Record noticeOf(@NonNull Object pane) {

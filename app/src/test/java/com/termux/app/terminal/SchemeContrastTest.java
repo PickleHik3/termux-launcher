@@ -192,9 +192,10 @@ public class SchemeContrastTest {
         emulator[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = stale;
         Wearer next = wearer(true, Color.TRANSPARENT);
         palette.apply(next);
+        palette.apply(next);
         assertEquals(stale, emulator[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
         // Asked for outright (a reload of the styling), they go.
-        palette.apply(next);
+        palette.reload(next);
         assertEquals(0xffffffff, emulator[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
     }
 

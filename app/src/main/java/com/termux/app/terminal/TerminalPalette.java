@@ -39,7 +39,7 @@ import java.util.function.Supplier;
  * running shell and written out for the tools that read it.
  *
  * <p>There is one, and there can be several activities, each with its own glass. So one of them
- * decides: the launcher opened last, or, while no launcher is open, the terminal that is. The
+ * decides: the launcher in sight, or, while no launcher is open, the terminal that is. The
  * others wear what it decided, and hold their own text to its contrast as they draw it. Main
  * thread only.
  */
@@ -75,9 +75,6 @@ public final class TerminalPalette {
 
     /** The activities open now, the last opened at the end; held weakly, should one never say it closed. */
     private final List<WeakReference<Wearer>> mWearers = new ArrayList<>();
-
-    /** The one whose first palette is still to be built. */
-    @NonNull private WeakReference<Wearer> mOpening = new WeakReference<>(null);
 
     private int mMaterialSignature;
     /** The ink the live palette wears, so the next build keeps it near the crossover. */
@@ -121,7 +118,6 @@ public final class TerminalPalette {
         // the ink it wore there: the first palette of a launch is then the one the first sample
         // confirms, not one it flips.
         if (known) return;
-        mOpening = new WeakReference<>(wearer);
         if (decider() == wearer) mInk = MaterialTerminalColorScheme.lastGroundPolarity(wearer.context());
     }
 
@@ -162,13 +158,20 @@ public final class TerminalPalette {
 
     /**
      * Builds the palette on what {@code asker} stands on and hands it to every shell. When another
-     * decides it, that one looks whether anything moved instead.
+     * decides it, that one looks whether anything moved instead. Colours a program set are its own:
+     * they go only when the palette is another. Asked at every start and every switch of shells.
      */
     public void apply(@NonNull Wearer asker) {
-        boolean decides = decides(asker);
-        boolean opening = mOpening.get() == asker;
-        mOpening.clear();
-        if (!decides) {
+        apply(asker, false);
+    }
+
+    /** The user asked for the styling to be read again: every shell takes the palette as it is. */
+    public void reload(@NonNull Wearer asker) {
+        apply(asker, true);
+    }
+
+    private void apply(@NonNull Wearer asker, boolean anew) {
+        if (!decides(asker)) {
             refresh(asker);
             return;
         }
@@ -233,8 +236,7 @@ public final class TerminalPalette {
             if (!dynamic) mSchemeSignature = schemeSignature(
                 com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences),
                 asker.textGround());
-            // Colours a program set are its own: an activity that opens on the same palette leaves them.
-            if (!opening || !Arrays.equals(worn, TerminalColors.COLOR_SCHEME.mDefaultColors)) resetShells();
+            if (anew || !Arrays.equals(worn, TerminalColors.COLOR_SCHEME.mDefaultColors)) resetShells();
             // A reset repaints nothing by itself: the emulator's onColorsChanged only reaches the
             // window background. Most doors here redraw the window anyway; edit mode's Legibility
             // does not, so each activity is told, whoever asked.

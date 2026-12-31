@@ -261,6 +261,18 @@ public class TerminalNotifierTest {
         assertEquals(0, records.size());
     }
 
+    /** Two panes of one window: what one of them reports is not the other's to take down. */
+    @Test
+    public void aPanesReportLeavesItsNeighboursNotice() {
+        ProgramStatusStore store = store(BLOCKED, "j", "", "", "");
+        raise(store, "j");
+        notifier.programStatus(paneA2, Collections.emptyList(), new ProgramStatusStore());
+        notifier.kittyClose(paneA2, "j");
+        assertTrue(cancelled.isEmpty());
+        notifier.programStatus(paneA, Collections.emptyList(), new ProgramStatusStore());
+        assertEquals(Collections.singletonList("wa"), cancelled);
+    }
+
     @Test
     public void closeByIdCancelsOnlyAMatchingMessage() {
         notifier.kitty(paneA, msg("build", "x", "y", -1));
