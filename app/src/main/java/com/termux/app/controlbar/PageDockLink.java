@@ -42,6 +42,7 @@ public final class PageDockLink implements PageDock {
             if (seat != null) seat.wear(ink, accent);
         });
         bar.setDockModel(model);
+        bar.foldField(folded);
         sync();
     }
 
@@ -66,6 +67,7 @@ public final class PageDockLink implements PageDock {
         if (holder != null) holder.removeAllViews();
         this.field = null;
         seat = null;
+        fold(false);
         docked = null;
         if (bar != null) bar.fieldSized();
     }
@@ -126,6 +128,14 @@ public final class PageDockLink implements PageDock {
         model = new DockModel(name, state, percent);
         if (bar != null) bar.setDockModel(model);
     }
+
+    @Override
+    public void fold(boolean folded) {
+        this.folded = folded;
+        if (bar != null) bar.foldField(folded);
+    }
+
+    private boolean folded;
 
     @Override
     public boolean inWindow(@NonNull String action, @NonNull Rect out) {

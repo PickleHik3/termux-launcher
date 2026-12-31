@@ -205,6 +205,8 @@
     <string name="assistant_copied">Скопировано</string>
     <string name="assistant_cutoff">Более старые сообщения модель уже не видит</string>
     <string name="assistant_jump_latest">К последнему</string>
+    <string name="assistant_question_line">Ваш вопрос: %1$s</string>
+    <string name="assistant_questions">Ваши вопросы</string>
     <string name="assistant_error_stopped">Модель остановилась.</string>
     <string name="assistant_error_timeout">Модель слишком долго не отвечала.</string>
     <string name="assistant_error_empty">Модель не прислала ответ.</string>

@@ -151,6 +151,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     private static final int CLOSE_DP = 6;
     /** Between what stands close together, dp. */
     private static final int CLOSE_GAP_DP = 3;
+    /** The room over what the user says. */
+    static final int ASKED_GAP_DP = 16;
     /** Around a bubble's words, dp. */
     static final int WORDS_SIDE_DP = 14, WORDS_OVER_DP = 9;
     /** A card's icon, where it begins and the room after it, and where that puts the words, dp. */
@@ -265,24 +267,48 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     }
 
     /**
-     * What the thread ends with that is read from its top, as a mark of its own: a summary of the
-     * notifications. Null for anything else.
+     * Where the thread stands at the last question: at the first of those asked one right after the other, and at the
+     * line of the day over it, if there is one; -1 with none.
      */
-    @Nullable
-    String readAtEnd() {
-        int last = rows.size() - 1;
-        return last < 0 || !isSummary(rows.get(last)) ? null : "summary " + rows.get(last).messageId;
+    int asked() {
+        int at = questionBefore(rows.size());
+        while (at > 0 && isQuestion(at - 1)) at--;
+        return at > 0 && rows.get(at - 1).type == AssistantRows.Type.DAY ? at - 1 : at;
     }
 
-    /** The row {@link #readAtEnd()} starts with: the last, or the sentence over a summary's card. */
-    int readFrom() {
-        int last = rows.size() - 1;
-        return last > 0 && isSummary(rows.get(last)) && rows.get(last - 1).messageId == rows.get(last).messageId
-            ? last - 1 : last;
+    /** The last question over {@code position}, or -1. */
+    int questionBefore(int position) {
+        int at = Math.min(position, rows.size()) - 1;
+        while (at >= 0 && rows.get(at).type != AssistantRows.Type.USER) at--;
+        return at;
     }
 
-    private static boolean isSummary(@NonNull AssistantRows.Row row) {
-        return row.type == AssistantRows.Type.MISSED && row.missed != null && row.missed.kind == AssistantMissed.Kind.SUMMARY;
+    boolean isQuestion(int position) {
+        return rows.get(position).type == AssistantRows.Type.USER;
+    }
+
+    boolean isDay(int position) {
+        return rows.get(position).type == AssistantRows.Type.DAY;
+    }
+
+    /** The question at {@code position} in one line. */
+    @NonNull
+    String questionAt(@NonNull Context context, int position) {
+        String line = rows.get(position).text.trim().replaceAll("\\s+", " ");
+        return line.isEmpty() ? context.getString(R.string.assistant_picture) : line;
+    }
+
+    /** The questions by their keys, the newest first. */
+    @NonNull
+    java.util.Map<String, String> questions(@NonNull Context context) {
+        java.util.Map<String, String> all = new java.util.LinkedHashMap<>();
+        for (int at = questionBefore(rows.size()); at >= 0; at = questionBefore(at)) all.put(rows.get(at).key, questionAt(context, at));
+        return all;
+    }
+
+    /** The room over the row at {@code position}, px. */
+    int gapPx(@NonNull Context context, int position) {
+        return AssistantUi.dp(context, roomAbove(rows, position));
     }
 
     @Override
@@ -317,6 +343,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }));
             case MISSED: return new MissedHolder(context, actions);
             case TERMINAL: return new TerminalHolder(context);
+            case DAY: return new DayHolder(context);
             default: return new CutoffHolder(context);
         }
     }
@@ -395,7 +422,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         AssistantRows.Row row = list.get(position), above = list.get(position - 1);
         if (row.type == AssistantRows.Type.QUEUED && above.type == AssistantRows.Type.QUEUED) return 4;
         if (row.goesOn) return above.opensUnder ? 0 : CLOSE_GAP_DP;
-        return belongsToAbove(list, position) ? 8 : row.type == AssistantRows.Type.USER ? 16 : 12;
+        return belongsToAbove(list, position) ? 8 : row.type == AssistantRows.Type.USER ? ASKED_GAP_DP : 12;
     }
 
     /** The room between rows. */
@@ -1310,6 +1337,21 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     }
 
     // ------------------------------------------------------------------------------ cut-off
+
+    /** The day what stands under it was said. */
+    private static final class DayHolder extends Holder {
+        DayHolder(@NonNull Context context) {
+            super(AssistantUi.text(context));
+            ((TextView) itemView).setGravity(Gravity.CENTER_HORIZONTAL);
+            androidx.core.view.ViewCompat.setAccessibilityHeading(itemView, true);
+        }
+
+        @Override
+        void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
+            AssistantUi.meta((TextView) itemView, p.onSurfaceVariant);
+            ((TextView) itemView).setText(row.text);
+        }
+    }
 
     private static final class CutoffHolder extends Holder {
         private final View left;

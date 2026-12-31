@@ -36,6 +36,9 @@ public interface PageDock {
         return null;
     }
 
+    /** The page is read on, and wants the room: the Dock's rows under the field go, and come back once it is not. */
+    default void fold(boolean folded) { }
+
     /** Where the item or button of {@code action} stands in the window; false when the Dock shows none. */
     boolean inWindow(@NonNull String action, @NonNull Rect out);
 

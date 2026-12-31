@@ -31,9 +31,15 @@ it still does what 0090 says.
    has nothing to go back to, and other agents write theirs by themselves.
 4. **Colour is for what is the user's.** Amber changed it, red lost it. Making something new is grey with a plus: blue was
    the user's own bubble, and most steps wore it.
-5. **An answer is read from its start.** The user's message stops at the top and the answer fills the page under it. The
-   keyboard goes down on Send, the question stays as one line on top, and the Dock folds to the field while the user
-   reads down.
+5. **An answer is read from its start.** Sending puts the phone's keyboard down, and the question goes to the page's top
+   with the room under it for its answer; it stays there while that comes in, and until the user scrolls. The end is
+   followed only by who went there. Questions asked one right after the other stand as one, and of more than three tenths
+   of the screen, a pasted log, the last of it shows. A chat that is opened stands the same way where what came after its
+   last question fills the page, and else at its end. Further down the question is one line at the top, and a tap goes to
+   it. Holding the arrow that goes to the end lists the chat's questions. While the user reads down, with more than 160 dp
+   to come, the Dock folds to its field; reading up, the end, another chat and leaving the page bring its rows back. It
+   stays whole beside the page, and for who explores the screen by touch. As the page gets taller or shorter, the line at
+   its top holds.
 6. **A choice the Assistant asks for opens over the field**, as a command's question does.
 7. **Files are things.** One it made stands in the answer, and paths open.
 8. **A command in an answer is one row**: all of it to be read, a button that types it in a terminal, and Copy. It is
@@ -46,8 +52,8 @@ it still does what 0090 says.
     Export the chat, New chat from here, and at its foot how long it thought (a tap shows the thoughts) and how fast it
     wrote. Select text marks the block that was held, with the phone's own handles, and the phone's toolbar has "Ask about
     this" too. That puts the words over the question as a quote, cut at 280 characters.
-11. **A delete says how much goes** ("14 files, 310 MB"), an error is one row, an old chat has a line for each day, and the
-    dots stay on the empty page. `Removal` counts only for a plain `rm` whose paths can be read off the command; where only
+11. **A delete says how much goes** ("14 files, 310 MB"), an error is one row, an old chat has a line over the first
+    question of each day (none in a chat all of today), and the dots stay on the empty page. `Removal` counts only for a plain `rm` whose paths can be read off the command; where only
     a shell could tell, or counting takes over 300 ms, the question has no number and never a guess.
 
 ## Rejected

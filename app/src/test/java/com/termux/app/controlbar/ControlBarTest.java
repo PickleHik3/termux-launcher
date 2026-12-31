@@ -49,6 +49,34 @@ public class ControlBarTest {
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
     }
 
+    /** ADR 0092 §5: who reads on in the chat has the Dock's rows out of the way, and gets them back as they were. */
+    @Test public void theRowsUnderAPagesFieldFoldAndComeBack() {
+        front = Place.home(0);
+        bar.setAiPage(new com.termux.app.page.AiPageReach() {
+            @Override public boolean shows() { return true; }
+            @Override public boolean inFront() { return true; }
+            @Override public boolean show() { return true; }
+        });
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false));
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        DockFieldHolder field = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
+        field.addView(new android.view.View(activity));
+        java.util.List<Boolean> alone = new java.util.ArrayList<>();
+        bar.setField(field, () -> { }, alone::add);
+        bar.onFrontChanged();
+        field.layout(0, 0, 400, 48);
+        bar.fieldSized();
+        DockButtonRows whole = bar.barView().buttonRows();
+        assertEquals(com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT, bar.dockKind());
+        assertFalse(whole.gridRows(false).isEmpty());
+        bar.foldField(true);
+        assertTrue(bar.barView().buttonRows().gridRows(false).isEmpty());
+        assertEquals("the field stays", whole.fieldDp(), bar.barView().buttonRows().fieldDp(), 0f);
+        assertEquals("and does not take over what the rows say", java.util.Collections.singletonList(false), alone);
+        bar.foldField(false);
+        assertEquals(whole, bar.barView().buttonRows());
+    }
+
     /** Navigation's cue teaches its button: a pane carried by its tab, which turns the mode on, leaves it unplayed. */
     /** Without notification access nothing can show as playing: the tap goes where access is given. */
     @Test public void nowPlayingWithoutAccessOpensTheSettingThatGrantsIt() {

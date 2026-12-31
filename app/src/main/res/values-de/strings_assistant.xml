@@ -189,6 +189,8 @@
     <string name="assistant_copied">Kopiert</string>
     <string name="assistant_cutoff">Ältere Nachrichten sieht das Modell nicht mehr</string>
     <string name="assistant_jump_latest">Zum Neuesten springen</string>
+    <string name="assistant_question_line">Deine Frage: %1$s</string>
+    <string name="assistant_questions">Deine Fragen</string>
     <string name="assistant_error_stopped">Das Modell wurde beendet.</string>
     <string name="assistant_error_timeout">Das Modell hat zu lange für die Antwort gebraucht.</string>
     <string name="assistant_error_empty">Das Modell hat keine Antwort gesendet.</string>
