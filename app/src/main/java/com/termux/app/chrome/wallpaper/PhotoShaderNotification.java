@@ -95,7 +95,7 @@ public final class PhotoShaderNotification {
         /** Whether its editor is open on shader {@code id}. */
         boolean isEditing(@NonNull String id);
 
-        /** The notification made {@code motion} the wallpaper (a paste, or its Undo). */
+        /** {@code motion} became the wallpaper outside it: a paste, its Undo, or a photo set by command. */
         void onMotionApplied(@NonNull WallpaperMotion motion);
 
         /**
@@ -130,6 +130,17 @@ public final class PhotoShaderNotification {
     @MainThread
     public static void unwatch(@NonNull Watcher watcher) {
         if (sWatcher.get() == watcher) sWatcher = new WeakReference<>(null);
+    }
+
+    /**
+     * A photo was set for Home by command: the scene ends, and an open picker or edit mode is told,
+     * or closing it without Done would write back the scene it opened with.
+     */
+    @MainThread
+    public static void photoSetOutside(@NonNull Context ctx) {
+        LiveWallpaperApplier.photoChosen(ctx);
+        Watcher w = watcher();
+        if (w != null) w.onMotionApplied(WallpaperMotion.photo());
     }
 
     /** Whether the asking notification holds shader {@code id}'s folder. */

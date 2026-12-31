@@ -126,6 +126,18 @@ public class WallpaperLiveHostTest {
         assertEquals(View.VISIBLE, host.picker().root().getVisibility());
     }
 
+    /** Emulator, 12-31: with edit mode open, the shader came back over a photo set by command. */
+    @Test
+    public void aPhotoSetByCommandWhileOpenIsNotUndoneByClosing() {
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.shader("abc"));
+        WallpaperLiveHost host = open(true);
+
+        PhotoShaderNotification.photoSetOutside(mActivity);
+        host.release();
+
+        assertEquals(WallpaperMotion.photo(), ShaderStore.readMotion(mStore));
+    }
+
     @Test
     public void opensOnShaderWhileOneIsInUse_withBackToPhotoOnTheList() {
         ShaderStore.apply(mActivity, mStore, WallpaperMotion.shader("abc"));

@@ -13,6 +13,8 @@ import android.os.Build;
 import android.os.Looper;
 
 import com.termux.app.TermuxActivity;
+import com.termux.app.chrome.scene.ShaderStore;
+import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -130,6 +132,40 @@ public class WallpaperSetInPlaceTest {
 
         assertTrue(inPlaceCalls.isEmpty());
         assertEquals(before, stylingBroadcasts().size());
+    }
+
+    /** Emulator, 12-31: the command said ok and stored the photo, and the shader played on over it. */
+    @Test
+    public void aPhotoSetForHomeEndsTheShader() {
+        for (int flags : new int[] {WallpaperManager.FLAG_SYSTEM, WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK}) {
+            ShaderStore.apply(app, preferences.getSharedPreferences(), WallpaperMotion.shader("one"));
+
+            DeviceControlRoutes.photoLanded(app, flags);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            assertFalse(ShaderStore.readMotion(preferences.getSharedPreferences()).moves());
+        }
+    }
+
+    @Test
+    public void aLockOnlyPhotoLeavesTheShaderOnHome() {
+        ShaderStore.apply(app, preferences.getSharedPreferences(), WallpaperMotion.shader("one"));
+
+        DeviceControlRoutes.photoLanded(app, WallpaperManager.FLAG_LOCK);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(WallpaperMotion.shader("one"), ShaderStore.readMotion(preferences.getSharedPreferences()));
+    }
+
+    /** Depth effects cleared by command: the photo stays the same one, so a shader over it plays on. */
+    @Test
+    public void redressingForTheSamePhotoLeavesTheShader() {
+        ShaderStore.apply(app, preferences.getSharedPreferences(), WallpaperMotion.shader("one"));
+
+        DeviceControlRoutes.homeWallpaperLanded(app, WallpaperManager.FLAG_SYSTEM);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(WallpaperMotion.shader("one"), ShaderStore.readMotion(preferences.getSharedPreferences()));
     }
 
     private TermuxActivity liveActivity(boolean visible) {
