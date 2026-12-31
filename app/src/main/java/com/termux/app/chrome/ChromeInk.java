@@ -1889,10 +1889,18 @@ public final class ChromeInk {
     /**
      * The face {@code band}'s content would stand on under {@code screenRect} wearing a glass that
      * is not the one the band was told ({@link #noteBandGlass}): {@code opacity} (0..1) of
-     * {@code tintBase}, over the wallpaper and the dim. For the page a crossing will arrive on,
-     * measured at rest so the crossing only blends it: the picture stands {@code acrossPx},
-     * {@code downPx} along there. Reads and tells the band nothing; transparent until the wallpaper
-     * under the band has been sampled.
+     * {@code tintBase}, over the wallpaper and the dim. Reads and tells the band nothing; transparent
+     * until the wallpaper under the band has been sampled.
+     */
+    @ColorInt
+    public int faceUnderGlass(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
+                              float opacity, @ColorInt int tintBase) {
+        return faceUnderGlass(band, screenRect, mAcrossPx, mDownPx, opacity, tintBase);
+    }
+
+    /**
+     * {@link #faceUnderGlass} for another place than the one in front, where the picture stands {@code acrossPx},
+     * {@code downPx} along: for the page a crossing will arrive on, measured at rest so the crossing only blends it.
      */
     @ColorInt
     public int faceUnderGlass(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
