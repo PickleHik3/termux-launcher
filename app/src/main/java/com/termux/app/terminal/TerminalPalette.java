@@ -17,6 +17,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
+import com.termux.shared.theme.NightMode;
 import com.termux.terminal.TerminalColorScheme;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalSession;
@@ -425,7 +426,7 @@ public final class TerminalPalette {
     private com.termux.app.chrome.ChromeInk.Polarity decidedInk(
             @NonNull Wearer asker, @Nullable com.termux.app.chrome.ChromeInk.Polarity band, int ground) {
         com.termux.app.chrome.ChromeInk.Polarity decided = band != null ? band : inkLeaning(asker, ground);
-        return TerminalSurfacePolicy.trmxWindowInk(isNightTheme(asker.context()), decided);
+        return TerminalSurfacePolicy.trmxWindowInk(NightMode.isNight(asker.context()), decided);
     }
 
     /**
@@ -434,14 +435,7 @@ public final class TerminalPalette {
      * ground must not weigh over again.
      */
     private static boolean inkIsDecided(@NonNull Context context, @Nullable com.termux.app.chrome.ChromeInk.Polarity band) {
-        return band != null || isNightTheme(context);
-    }
-
-    /** Whether the activity wears its dark theme (the app's night mode, pinned or the system's). */
-    private static boolean isNightTheme(@NonNull Context context) {
-        return (context.getResources().getConfiguration().uiMode
-            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        return band != null || NightMode.isNight(context);
     }
 
     /**

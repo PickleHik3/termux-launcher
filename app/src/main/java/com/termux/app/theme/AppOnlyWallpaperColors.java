@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.UiModeManager;
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
@@ -25,6 +24,7 @@ import com.google.android.material.color.utilities.SchemeContent;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.theme.NightMode;
 
 import java.io.File;
 import java.util.Map;
@@ -244,8 +244,7 @@ public final class AppOnlyWallpaperColors {
                 && value.type == TypedValue.TYPE_INT_BOOLEAN) {
             return value.data == 0;
         }
-        return (context.getResources().getConfiguration().uiMode
-            & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        return NightMode.isNight(context);
     }
 
     /** The system contrast setting, as Material's content-based path reads it. */

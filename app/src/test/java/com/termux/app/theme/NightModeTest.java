@@ -1,6 +1,7 @@
-package com.termux.app;
+package com.termux.app.theme;
 
 import android.app.Application;
+import android.content.Context;
 import android.content.res.Configuration;
 import android.os.Build;
 
@@ -10,21 +11,22 @@ import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 /**
- * A system day/night flip reaches the application even when {@code termux.properties} pins the app
- * to one mode — the activity pins its own night mode and is not recreated, so nothing else in the
- * app moves. The background palette export used to follow the system anyway, writing the opposite
- * palette into {@code ~/.termux/material-colors.*} and re-running every template in it, and the
- * activity's resume check then found an unchanged signature and left it there.
+ * {@link NightMode} is the one answer to day or night. A flip of the phone reaches the application even when
+ * {@code termux.properties} pins the app to one mode, and the activity, which pins its own, is not recreated by it: the
+ * background palette export once followed the phone there and wrote the opposite palette for every shell to read.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
-public class TermuxApplicationNightModeTest {
+public class NightModeTest {
 
     @After
     public void restoreAppNightMode() {
@@ -36,7 +38,7 @@ public class TermuxApplicationNightModeTest {
         NightMode.setAppNightMode(NightMode.TRUE.getName());
 
         Configuration system = configuration(Configuration.UI_MODE_NIGHT_NO);
-        Configuration effective = TermuxApplication.withPinnedNightMode(system);
+        Configuration effective = NightMode.worn(system);
 
         assertEquals(Configuration.UI_MODE_NIGHT_YES, nightMask(effective));
         // The configuration Android handed us is not ours to edit.
@@ -49,7 +51,7 @@ public class TermuxApplicationNightModeTest {
         NightMode.setAppNightMode(NightMode.BLACK.getName());
 
         Configuration effective =
-            TermuxApplication.withPinnedNightMode(configuration(Configuration.UI_MODE_NIGHT_NO));
+            NightMode.worn(configuration(Configuration.UI_MODE_NIGHT_NO));
 
         assertEquals(Configuration.UI_MODE_NIGHT_YES, nightMask(effective));
         assertSame(NightMode.BLACK, NightMode.modeOf("black"));
@@ -65,7 +67,7 @@ public class TermuxApplicationNightModeTest {
         NightMode.setAppNightMode(NightMode.FALSE.getName());
 
         Configuration effective =
-            TermuxApplication.withPinnedNightMode(configuration(Configuration.UI_MODE_NIGHT_YES));
+            NightMode.worn(configuration(Configuration.UI_MODE_NIGHT_YES));
 
         assertEquals(Configuration.UI_MODE_NIGHT_NO, nightMask(effective));
     }
@@ -78,7 +80,7 @@ public class TermuxApplicationNightModeTest {
         Configuration system = configuration(Configuration.UI_MODE_NIGHT_NO);
         system.uiMode |= Configuration.UI_MODE_TYPE_DESK;
 
-        Configuration effective = TermuxApplication.withPinnedNightMode(system);
+        Configuration effective = NightMode.worn(system);
 
         assertEquals(Configuration.UI_MODE_TYPE_DESK,
             effective.uiMode & Configuration.UI_MODE_TYPE_MASK);
@@ -91,7 +93,17 @@ public class TermuxApplicationNightModeTest {
 
         Configuration system = configuration(Configuration.UI_MODE_NIGHT_YES);
 
-        assertSame(system, TermuxApplication.withPinnedNightMode(system));
+        assertSame(system, NightMode.worn(system));
+    }
+
+    @Test
+    public void aWindowIsAskedForWhatItWearsAndTheApplicationForThePhone() {
+        Context application = RuntimeEnvironment.getApplication();
+        Configuration phone = application.getResources().getConfiguration();
+        Context window = application.createConfigurationContext(NightMode.forced(phone, true));
+
+        assertTrue(NightMode.isNight(window));
+        assertFalse("the phone is in day", NightMode.isNight(application));
     }
 
     private static Configuration configuration(int nightMask) {
