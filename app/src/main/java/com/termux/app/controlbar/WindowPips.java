@@ -44,12 +44,13 @@ public final class WindowPips {
     private WindowPips() {}
 
     /**
-     * What stands before the windows takes of an item {@code roomPx} long, {@code cellPx} and the gap to
-     * them; nothing where that would leave no room for one window ({@code leastPx}).
+     * What stands before the windows takes of an item {@code roomPx} long: {@code ownPx} and the gap to them.
+     * Nothing where a window and the "+n" of the others, {@code cellPx} each, would not both fit after it, also
+     * while there is one window: so it does not come and go with their number.
      */
-    public static float leadPx(float roomPx, float cellPx, float leastPx, float gapPx) {
-        float lead = cellPx + gapPx;
-        return roomPx - lead >= leastPx ? lead : 0f;
+    public static float leadPx(float roomPx, float ownPx, float cellPx, float gapPx) {
+        float lead = ownPx + gapPx;
+        return roomPx - lead >= 2f * cellPx + gapPx ? lead : 0f;
     }
 
     /** How the Open windows item shows a window, by the room it has (spec dock-item-sizes-and-forms-2026-12-12). */

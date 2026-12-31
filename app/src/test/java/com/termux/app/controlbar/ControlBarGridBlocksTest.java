@@ -633,10 +633,14 @@ public class ControlBarGridBlocksTest {
         return ControlBarFront.workspace(2, count == 0 ? null : PaneKind.SHELL, panes, count == 0 ? -1 : lit + 1).withAiPage(ai);
     }
 
-    /** The Assistant stands before a Workspace's windows whatever the item's width and however many they are. */
+    /**
+     * The Assistant stands before a Workspace's windows, on one spot however many they are, in every item that holds
+     * a window and a "+n" after it.
+     */
     @Test public void theAssistantsIconStandsBeforeTheWindowsAndTakesItsRoomFromThem() {
         DockLayout terminal = DockLayoutDefaults.terminal();
-        for (int cells : new int[] {2, 3, 4, 7, 10}) {
+        for (int cells : new int[] {3, 4, 7, 10}) {
+            List<Float> spot = null;
             for (int count : new int[] {0, 1, 2, 5, 12}) {
                 int lit = Math.max(0, count - 1);
                 List<DockRow> rows = Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, cells)));
@@ -646,6 +650,12 @@ public class ControlBarGridBlocksTest {
                 List<Integer> with = along(y);
                 assertEquals(where, ControlBarView.ASSISTANT_NODE, (int) with.get(0));
                 assertEquals(where, "Assistant page", view.labelOf(ControlBarView.ASSISTANT_NODE).toString());
+                List<Float> stands = new ArrayList<>();
+                for (float x = 0f; x < WIDTH; x += 0.5f) {
+                    if (view.virtualViewAt(x, y) == ControlBarView.ASSISTANT_NODE) stands.add(x);
+                }
+                if (spot != null) assertEquals(where + ": on its spot", spot, stands);
+                spot = stands;
                 if (count > 0) assertTrue(where + " shows the window in front: " + with, with.contains(lit));
                 assertEquals(where + ": the icon and the windows each have a place of their own", with.size() - 1,
                     view.zoneBounds(ControlBarRows.Zone.MARKS).isEmpty() ? 0 : with.stream().filter(n -> n < ControlBarView.TOOL_BASE).count());
@@ -682,10 +692,18 @@ public class ControlBarGridBlocksTest {
         }
     }
 
-    @Test public void anItemWithRoomForOneWindowKeepsTheWindow() {
-        List<DockRow> rows = Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 1)));
-        show(rows, DockLayoutDefaults.terminal(), windows(3, 1, true));
-        assertEquals(Collections.singletonList(1), along(8f + 22f));
+    /** Beside the icon neither the window nor the "+n" would keep its room: the item shows its windows alone. */
+    @Test public void anItemTooNarrowForBothKeepsTheWindowsHoweverManyTheyAre() {
+        for (int cells : new int[] {1, 2}) {
+            List<DockRow> rows = Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, cells)));
+            for (int count : new int[] {1, 2, 5}) {
+                show(rows, DockLayoutDefaults.terminal(), windows(count, 0, true));
+                List<Integer> with = along(8f + 22f);
+                show(rows, DockLayoutDefaults.terminal(), windows(count, 0, false));
+                assertEquals(cells + " cells, " + count + " windows", along(8f + 22f), with);
+                assertTrue(with.contains(0));
+            }
+        }
     }
 
     @Test public void theStripKeepsNothingOfARemovedCapsule() {

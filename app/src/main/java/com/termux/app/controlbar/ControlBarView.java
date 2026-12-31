@@ -3868,11 +3868,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     if (shown > 0) cell = Math.max(cell, Math.min(dp(WindowPips.TAB_MOST_DP), (room - markGap * (shown - 1)) / shown));
                     mStrip = pagesStrip(shown, cell, cell, markGap);
                 } else {
-                    // The Assistant's icon stands first, in a cell like the windows' own.
-                    float lead = rows.assistantFirst ? WindowPips.leadPx(room, cell, cell, markGap) : 0f;
-                    boolean first = lead > 0f;
+                    // The Assistant's icon stands first, in a cell of its own: it keeps its place however many
+                    // windows share the rest.
+                    float lead = rows.assistantFirst ? WindowPips.leadPx(room, pipCell(), cell, markGap) : 0f;
+                    if (lead > 0f) {
+                        mAssistantMark.set(from, top, from + pipCell(), bottom);
+                        room -= lead;
+                        mStripStart = from + lead;
+                        mStripRoom = room;
+                    }
                     // A Workspace's window marks: as many as the item holds, the rest a "+n" after them.
-                    WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room - lead, cell, markGap);
+                    WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room, cell, markGap);
                     mPipFirst = fold.first;
                     shown = fold.shown;
                     if (fold.hidden != mMarksHidden || mMarksMoreLabel.isEmpty()) {
@@ -3888,17 +3894,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mMarksMoreState = hiddenState;
                     // Dots and cards spread over the item's spare width; tabs wrap their names (below).
                     float more = fold.hidden > 0 ? pipCell() + markGap : 0f;
-                    cell = WindowPips.spreadCellPx(first ? shown + 1 : shown, room - more, markGap, cell, band, mKit.density);
-                    boolean tabs = WindowPips.form(cell, band, mKit.density) == WindowPips.Form.TAB;
-                    if (first) {
-                        // Beside tabs, which are as wide as their names, it takes no more than itself.
-                        float own = tabs ? pipCell() : cell;
-                        lead = own + markGap;
-                        mAssistantMark.set(from, top, from + own, bottom);
-                        mStripStart = from + lead;
-                        mStripRoom = room - lead;
-                    }
-                    if (tabs) {
+                    cell = WindowPips.spreadCellPx(shown, room - more, markGap, cell, band, mKit.density);
+                    if (WindowPips.form(cell, band, mKit.density) == WindowPips.Form.TAB) {
                         // A tab wraps its glyph and name, up to a most past which the name is cut.
                         if (mTabWants.length < shown) {
                             mTabWants = new float[shown];
@@ -3907,7 +3904,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         for (int w = 0; w < shown; w++) {
                             mTabWants[w] = mPips.tabWantPx(rows.marks.get(fold.first + w).label, band);
                         }
-                        WindowPips.hugTabsPx(mTabWants, shown, room - lead - more, markGap, mKit.density, mTabWidths);
+                        WindowPips.hugTabsPx(mTabWants, shown, room - more, markGap, mKit.density, mTabWidths);
                         mStrip = new MarkStrip(java.util.Arrays.copyOf(mTabWidths, shown), markGap, mStripRoom);
                     } else {
                         mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
