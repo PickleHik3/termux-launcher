@@ -622,16 +622,13 @@ public final class TaiCliFormatter {
         return value.substring(0, Math.max(0, max - 1)) + "…";
     }
 
-    /** "Spoke 3 sentences (4.2 s) as Jasper; first sound after 0.9 s." or "Stopped after 1 sentence." */
+    /** "Spoke 3 sentences (4.2 s) as Jasper; first sound after 0.9 s." or "Stopped." */
     @NonNull
     private static String formatSpeak(@NonNull JSONObject data) {
+        if (data.optBoolean("stopped", false) || data.optBoolean("cancelled", false)) return "Stopped.\n";
         int sentences = data.optInt("sentences", 0);
-        String counted = sentences + (sentences == 1 ? " sentence" : " sentences");
-        if (data.optBoolean("stopped", false) || data.optBoolean("cancelled", false)) {
-            return "Stopped after " + counted + ".\n";
-        }
         StringBuilder out = new StringBuilder();
-        out.append("Spoke ").append(counted)
+        out.append("Spoke ").append(sentences).append(sentences == 1 ? " sentence" : " sentences")
             .append(String.format(Locale.US, " (%.1f s)", data.optDouble("audioSeconds", 0.0)));
         String voice = data.optString("voice", "");
         if (!voice.isEmpty()) out.append(" as ").append(voice);

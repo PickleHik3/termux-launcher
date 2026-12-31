@@ -22,6 +22,7 @@ other embedders) still runs when you add it by link or file.
 | Parakeet | Speech | 350 MB | 6 GB+ | CC-BY-4.0 | Dictation in 25 European languages, detected automatically. The most accurate |
 | Whisper ACFT Small | Speech | 273 MB | 8 GB+ | Apache-2.0 | Dictation in many languages, for those the other two do not know |
 | KittenTTS Nano 0.8 | Read aloud | 90 MB | 4 GB+ | Apache-2.0 | Read aloud, English, four voices |
+| Phonon 31M | Read aloud | 63 MB | 4 GB+ | Apache-2.0 | Read aloud, English, four voices. Starts to speak sooner. Listed where [the processor can run it](Text_To_Speech.md#the-voice-models) |
 | EmbeddingGemma 2 Text+Vision 440M | Search | 388 MB | 4 GB+ | Apache-2.0 | Recommended embedder. Not gated |
 | EmbeddingGemma 2 Text 270M | Search | 165 MB | 4 GB+ | Apache-2.0 | Smaller embedder, picked on Tier 1 phones |
 | EmbeddingGemma 300M | Search | about 520 MB | 4 GB+ | Gemma | The older embedder. Gated: needs a Hugging Face token |
@@ -147,6 +148,7 @@ tinyasr
 parakeet-redux
 whisper-acft-small
 kittentts-nano-0.8
+phonon-31m-en
 embeddinggemma-2-text-vision-440m
 embeddinggemma-2-text-270m
 embeddinggemma-300m

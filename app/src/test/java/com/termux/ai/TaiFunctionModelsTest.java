@@ -448,5 +448,14 @@ public class TaiFunctionModelsTest {
         models.set(TaiFunction.VOICE_TYPING, "whisper-acft-base");
         assertEquals("whisper-acft-base", models.resolve(TaiFunction.VOICE_TYPING).modelId);
         assertEquals(TaiModelCatalog.KITTEN_TTS_NANO_ID, models.resolve(TaiFunction.READ_ALOUD).modelId);
+        // A second voice model downloaded beside it speaks once it is picked, not before.
+        install(TaiModelCatalog.PHONON_TTS_ID, 63L, TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH);
+        assertEquals(TaiModelCatalog.KITTEN_TTS_NANO_ID, models.resolve(TaiFunction.READ_ALOUD).modelId);
+        models.set(TaiFunction.READ_ALOUD, TaiModelCatalog.PHONON_TTS_ID);
+        assertEquals(TaiModelCatalog.PHONON_TTS_ID, models.resolve(TaiFunction.READ_ALOUD).modelId);
+        // With KittenTTS removed and nothing picked, the one that is there speaks.
+        models.set(TaiFunction.READ_ALOUD, "");
+        installed.remove(TaiModelCatalog.KITTEN_TTS_NANO_ID);
+        assertEquals(TaiModelCatalog.PHONON_TTS_ID, models.resolve(TaiFunction.READ_ALOUD).modelId);
     }
 }
