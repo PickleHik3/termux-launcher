@@ -29,7 +29,7 @@ There are two voice models. Both speak English only and are small enough for pho
 
 KittenTTS is the one a first download gets. Phonon starts to speak sooner, also when a sentence is
 long, and stops in the middle of one. It needs a processor with the dot product and half-precision
-instructions, which nearly every phone since 2019 has, and a 64-bit system; on a phone that can't run
+instructions, which most phones since 2019 have (some cheaper ones don't), and a 64-bit system; on a phone that can't run
 it, it is not listed. To use it, install it from **Settings → AI → Add a model** and choose it under
 **Runs on** on the **Read aloud** page.
 

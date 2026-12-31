@@ -12,7 +12,7 @@ export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$HOME/Android/Sdk/ndk/$(sed -n 's/^
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$CRATE/target}"
 
 # The engine picks its arithmetic when it is compiled. dotprod and fp16 make it fast enough and are on
-# nearly every phone since 2019; PhononNative.supported() keeps the library away from the others, where
+# most phones since 2019; PhononNative.supported() keeps the library away from the others, where
 # it would crash. 16 KB pages: Android 15.
 COMMON="-C link-arg=-Wl,-z,max-page-size=16384 --remap-path-prefix=$HOME=~ --remap-path-prefix=$ROOT=."
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="$COMMON -C target-cpu=generic -C target-feature=+dotprod,+fp16"

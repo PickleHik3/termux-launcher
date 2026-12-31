@@ -99,7 +99,7 @@ public final class TaiTierPolicy {
 
         /** This phone, with a processor that can or can't run Phonon. */
         @NonNull
-        Env withPhonon(boolean runs) {
+        public Env withPhonon(boolean runs) {
             return new Env(tier, ramClassBytes, sdkInt, liteRtAbiOk, mnnAbiOk, gpuPath, english, tinyAsr, runs);
         }
 

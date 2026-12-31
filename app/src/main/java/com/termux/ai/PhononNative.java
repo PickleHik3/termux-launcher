@@ -52,6 +52,9 @@ final class PhononNative {
 
     private PhononNative() {}
 
+    /** What is said where {@link #supported} answers no. */
+    static final String UNSUPPORTED = "This phone's processor can't run Phonon.";
+
     static boolean supported() {
         return Support.HERE;
     }
@@ -59,7 +62,8 @@ final class PhononNative {
     /**
      * The engine has no 32-bit build, and its arm64 one is compiled for processors with half-precision
      * arithmetic and the dot product ({@code fphp}, {@code asimdhp} and {@code asimddp} in
-     * {@code /proc/cpuinfo}; nearly every phone since 2019). On another it would not be slow, it would crash.
+     * {@code /proc/cpuinfo}; most phones since 2019, but not the ones with only Cortex-A53 and A73
+     * cores). On another it would not be slow, it would crash.
      */
     @VisibleForTesting
     static boolean supported(@NonNull String[] abis64, @NonNull String cpuInfo) {
@@ -120,7 +124,7 @@ final class PhononNative {
     /** Loads the library the first time; throws {@link IllegalStateException} where it cannot be. */
     static synchronized void ensureLibrary() {
         if (loaded) return;
-        if (!supported()) throw new IllegalStateException("This phone's processor can't run Phonon.");
+        if (!supported()) throw new IllegalStateException(UNSUPPORTED);
         try {
             System.loadLibrary("tlphonon");
         } catch (UnsatisfiedLinkError e) {
