@@ -114,8 +114,8 @@ public final class PaneGlass {
 
     /**
      * {@code foreground} as the terminal renderer draws faint (SGR 2) text: each channel at two
-     * thirds, opaque. The second ink a pane's veil is measured with, since on a dark background it
-     * is the worse of the two.
+     * thirds, opaque. The second ink a terminal's ground is measured with, since on a dark
+     * background it is the worse of the two.
      */
     public static int dimTerminalInk(int foreground) {
         int red = ((foreground >> 16) & 0xFF) * 2 / 3;

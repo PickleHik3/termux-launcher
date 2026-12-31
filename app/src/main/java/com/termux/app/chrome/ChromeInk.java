@@ -1310,7 +1310,7 @@ public final class ChromeInk {
         GlassBackdropCache.Lightness lightness = pastFreeze
             ? mCache.sampleLightnessPastFreeze(rootRect) : mCache.sampleLightnessUncached(rootRect);
         if (lightness == null) return null;
-        // As the pane does: the limit is met on the composited ground (frost, dim, the band's
+        // The limit is met on the composited ground (frost, dim, the band's
         // base layer at its opacity), and a side the chain cannot reach is not chosen over one
         // it can. One band, one voter; it keeps the side it was mapped on while that reaches.
         EvenOut.Chain chain = compositeChain(lightness.meanColor, dim, tint);
@@ -1414,7 +1414,7 @@ public final class ChromeInk {
     }
 
     /**
-     * What frost, the launcher's dim and the pane's tint do to the tone of a pane colour: the mean
+     * What frost, the launcher's dim and a band's tint do to the tone of the wallpaper: the mean
      * colour's hue and chroma at {@code tone}, through the frost arithmetic, then
      * {@link OnGlass#backdrop}.
      */

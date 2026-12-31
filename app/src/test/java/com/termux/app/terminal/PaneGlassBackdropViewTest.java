@@ -335,7 +335,7 @@ public class PaneGlassBackdropViewTest {
             Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)));
     }
 
-    /** A widget's slab has no veil source: the matrix set by hand survives the dress pass. */
+    /** A widget hands its slab the matrix. */
     @Test
     public void anEvenOutIsWornUntilItIsTakenAway() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
