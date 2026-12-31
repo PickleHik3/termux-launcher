@@ -31,93 +31,85 @@ public class WallFramingTest {
         assertTrue("bottom", f.homeTop() + SH * f.unit() <= f.photoHeight() + 0.01f);
     }
 
-    @Test
-    public void itOpensOnTheDefaultFramingWithTheStandardReach() {
-        WallFraming f = photo(3600, 2400, 0f);
-        int[] canvas = new int[4];
-        int[] home = new int[4];
-        WallCanvas.defaultFraming(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, null,
-            canvas, home);
-        assertEquals(home[WallCanvas.LEFT], f.homeLeft(), EPS);
-        assertEquals(home[WallCanvas.TOP], f.homeTop(), EPS);
-        assertEquals("zoomed in by the reach below", 1f / 1.125f, f.unit(), EPS);
-        assertEquals("half a screen to the right", SW / 2, f.reachPx(WallCanvas.RIGHT));
-        assertEquals("no page left of Home page 1: no left reach", 0, f.reachPx(WallCanvas.LEFT));
-        assertEquals("none above: the drift never goes up", 0, f.reachPx(WallCanvas.TOP));
-        assertEquals("an eighth of a screen below", SH / 8, f.reachPx(WallCanvas.BOTTOM));
-    }
+    private static final int COLUMN = Math.round(WallMap.COLUMN_SCREENS * SW);
+    private static final int ROWS = Math.round(4 * WallMap.ROW_SCREENS * SH);
 
-    @Test
-    public void aPhotoFramingKeepsTheVerticalReachWhereverItIsDraggedOrZoomed() {
-        WallFraming f = photo(3600, 2400, 0f);
-        f.zoomBy(0.01f, SW / 2f, SH / 2f);
-        assertEquals(0, f.reachPx(WallCanvas.TOP));
-        assertEquals(SH / 8, f.reachPx(WallCanvas.BOTTOM));
-        f.dragBy(0f, 100_000f);
-        assertEquals("dragged down to the top: nothing is held above", 0,
-            f.reachPx(WallCanvas.TOP));
-        f.zoomBy(2f, 0f, 0f);
-        f.dragBy(0f, -100_000f);
-        assertEquals(SH / 8, f.reachPx(WallCanvas.BOTTOM));
+    private static void assertRoom(WallFraming f) {
         assertHomeCovered(f);
-        // What Apply stores reads back the room, and a load has nothing to re-fit.
-        int[] size = new int[2];
-        int[] home = new int[4];
-        f.storedSizeInto(size);
-        f.storedHomeInto(home);
-        int[] fitted = new int[4];
-        assertTrue(!WallCanvas.refitVerticalReachInto(size[0], size[1], home, fitted));
+        assertEquals("a column to the left", COLUMN, f.reachPx(WallCanvas.LEFT), 1);
+        assertTrue("at least two to the right", f.reachPx(WallCanvas.RIGHT) >= 2 * COLUMN - 1);
+        assertEquals("none above: nothing stands above Home", 0, f.reachPx(WallCanvas.TOP));
+        assertEquals("four rows below", ROWS, f.reachPx(WallCanvas.BOTTOM), 1);
     }
 
     @Test
-    public void aPageLeftOfHomeAddsAQuarterScreenOfLeftReach() {
-        WallFraming f = photo(4000, 2400, WallCanvas.STANDARD_REACH_LEFT);
-        assertEquals(SW / 4, f.reachPx(WallCanvas.LEFT));
-        assertEquals(SW / 2, f.reachPx(WallCanvas.RIGHT));
+    public void aWidePhotoOpensWithTheMostReach() {
+        WallFraming f = photo(3600, 2400, WallCanvas.STANDARD_REACH_LEFT);
+        assertRoom(f);
+        assertEquals("larger by the four rows", 1f / 1.4f, f.unit(), EPS);
+        assertEquals("half a screen to the right", SW / 2, f.reachPx(WallCanvas.RIGHT));
     }
 
     @Test
-    public void applyUntouchedStoresTheStandardReachThatTheCanvasReadsBack() {
+    public void aPhotoOfAnyShapeKeepsItsRoomWhereverItIsDraggedOrZoomed() {
+        for (int[] size : new int[][] {{SW, SH}, {3600, 2400}, {900, 3000}, {500, 400}}) {
+            WallFraming f = photo(size[0], size[1], WallCanvas.STANDARD_REACH_LEFT);
+            assertRoom(f);
+            f.zoomBy(0.01f, SW / 2f, SH / 2f);
+            assertRoom(f);
+            f.dragBy(100_000f, 100_000f);
+            assertRoom(f);
+            assertEquals("at the picture's top", 0f, f.homeTop(), EPS);
+            f.zoomBy(2f, 0f, 0f);
+            assertRoom(f);
+            f.dragBy(-100_000f, -100_000f);
+            assertRoom(f);
+            // What is framed is what Home shows: nothing is left to make room for.
+            int[] stored = new int[2];
+            int[] home = new int[4];
+            f.storedSizeInto(stored);
+            f.storedHomeInto(home);
+            assertTrue(!WallCanvas.roomInto(stored[0], stored[1], home, new int[4]));
+        }
+    }
+
+    @Test
+    public void applyUntouchedStoresWhatTheCanvasReadsBack() {
         // A 12 MP 4:3 photo, larger than the screen: stored at the screen's scale.
-        WallFraming f = photo(4000, 3000, 0f);
+        WallFraming f = photo(4000, 3000, WallCanvas.STANDARD_REACH_LEFT);
         int[] size = new int[2];
         int[] home = new int[4];
         f.storedSizeInto(size);
         f.storedHomeInto(home);
-        assertArrayEquals(new int[] {SW + SW / 2, SH + SH / 8}, size);
-        assertArrayEquals(new int[] {0, 0, SW, SH}, home);
+        assertArrayEquals(new int[] {COLUMN + SW + SW / 2, SH + ROWS}, size);
+        assertArrayEquals(new int[] {COLUMN, 0, COLUMN + SW, SH}, home);
         WallCanvas.Layout layout = new WallCanvas.Layout();
         WallCanvas.layout(size[0], size[1], home, SW, SH, null, new float[4], layout);
         assertEquals(SW / 2, layout.reach[WallCanvas.RIGHT]);
-        assertEquals(0, layout.reach[WallCanvas.LEFT]);
-        assertEquals(0, layout.reach[WallCanvas.TOP]);
-        assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
+        assertEquals(COLUMN, layout.reach[WallCanvas.LEFT]);
+        assertEquals(ROWS, layout.reach[WallCanvas.BOTTOM], 1);
         float[] source = new float[4];
         f.sourceInto(source);
-        assertEquals("the source keeps the stored picture's aspect at the photo's scale",
-            (float) (SW + SW / 2) / (SH + SH / 8),
-            (source[WallCanvas.RIGHT] - source[WallCanvas.LEFT])
-                / (source[WallCanvas.BOTTOM] - source[WallCanvas.TOP]), 1e-3f);
+        assertEquals("the source keeps the stored picture's aspect at the photo's scale", (float) size[0] / size[1],
+            (source[WallCanvas.RIGHT] - source[WallCanvas.LEFT]) / (source[WallCanvas.BOTTOM] - source[WallCanvas.TOP]), 1e-3f);
     }
 
+    /** With Parallax off nothing moves, so the photo needs no room and may stand as large as the screen shows it. */
     @Test
-    public void dragNeverLeavesTheHomeViewEmpty() {
-        WallFraming f = photo(3600, 2400, 0f);
-        f.dragBy(100_000f, 100_000f);
-        assertHomeCovered(f);
-        assertEquals(0f, f.homeLeft(), EPS);
-        f.dragBy(-100_000f, -100_000f);
-        assertHomeCovered(f);
-        assertEquals(3600 - SW * f.unit(), f.homeLeft(), EPS);
-    }
-
-    @Test
-    public void draggingToTheRightEndShortensTheRightReachToNothing() {
-        WallFraming f = photo(3600, 2400, 0f);
-        f.dragBy(-100_000f, 0f);
-        assertEquals(0, f.reachPx(WallCanvas.RIGHT));
-        f.dragBy(SW / 4f, 0f);
-        assertEquals("the lines shorten as the photo runs out", SW / 4, f.reachPx(WallCanvas.RIGHT));
+    public void aPhotoThatDoesNotMoveIsFramedEdgeToEdge() {
+        WallFraming f = new WallFraming();
+        f.setMoves(false);
+        f.reset(SW, SH, SW, SH, WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT);
+        f.zoomBy(0.01f, 0f, 0f);
+        assertEquals("the whole photo", 1f, f.unit(), EPS);
+        WallFraming wide = new WallFraming();
+        wide.setMoves(false);
+        wide.reset(3600, 2400, SW, SH, WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT);
+        wide.dragBy(-100_000f, 0f);
+        assertHomeCovered(wide);
+        assertEquals("dragged to its right edge", 0, wide.reachPx(WallCanvas.RIGHT));
+        assertEquals("a snapshot keeps the rule", 0, wide.snapshot(SW, SH, WallCanvas.STANDARD_REACH_LEFT,
+            WallCanvas.STANDARD_REACH_RIGHT, false).reachPx(WallCanvas.RIGHT));
     }
 
     @Test
@@ -142,16 +134,6 @@ public class WallFramingTest {
         f.zoomBy(2f, focusX, focusY);
         assertEquals(photoX, f.homeLeft() + focusX * f.unit(), 0.01f);
         assertEquals(photoY, f.homeTop() + focusY * f.unit(), 0.01f);
-    }
-
-    @Test
-    public void zoomingInGivesTheFullReachToAPhotoTooNarrowForIt() {
-        // A screen-shaped photo has only the room the vertical reach's zoom leaves beside it.
-        WallFraming f = photo(SW, SH, 0f);
-        assertEquals(SW / 8, f.reachPx(WallCanvas.RIGHT));
-        f.zoomBy(2f, 0f, 0f);
-        assertEquals(SW / 2, f.reachPx(WallCanvas.RIGHT));
-        assertHomeCovered(f);
     }
 
     @Test
@@ -332,20 +314,4 @@ public class WallFramingTest {
         assertTrue(Math.abs(plain.unit() - preview.unit()) > EPS);
     }
 
-    @Test
-    public void besideTheFramingKeepsNoReachBelow() {
-        WallFraming below = photo(3600, 2400, 0f);
-        assertTrue(below.reachPx(WallCanvas.BOTTOM) >= 0);
-        WallFraming beside = new WallFraming();
-        beside.setReachBelow(false);
-        beside.reset(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT);
-        assertEquals(0, beside.reachPx(WallCanvas.BOTTOM));
-        assertTrue("sideways reach stays", beside.reachPx(WallCanvas.RIGHT) > 0);
-        assertTrue("the least zoom no longer keeps room below", beside.maxUnit() >= below.maxUnit());
-        WallFraming.Overlay o = new WallFraming.Overlay();
-        beside.overlayInto(1000, 1000, 0, false, o);
-        assertEquals("the overlay keeps nothing below the cell", o.cell[WallCanvas.BOTTOM], o.kept[WallCanvas.BOTTOM], 1e-3f);
-        assertEquals("a snapshot keeps the rule", 0,
-            beside.snapshot(SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, false).reachPx(WallCanvas.BOTTOM));
-    }
 }

@@ -16,20 +16,20 @@ import androidx.annotation.Nullable;
  */
 public final class WallCanvas {
 
-    /** The standard reach to the right of the home view, in screens: what SPAN_FACTOR implied. */
+    /** The most reach to the right of the home view, in screens: the pages and windows after the first. */
     public static final float STANDARD_REACH_RIGHT = WallParallax.SPAN_FACTOR - 1f;
+    /** The reach to the left, in screens: the Assistant's page, one column. */
+    public static final float STANDARD_REACH_LEFT = WallMap.COLUMN_SCREENS;
     /**
-     * The standard reach to the left, in screens, framed only when a page (the AI page) sits left
-     * of Home page 1 at the time of framing.
+     * The reach below the home view, in screens: Home and four Workspaces under it ({@link WallMap#downPx}). Home
+     * stands on the home view, so nothing is kept above it.
      */
-    public static final float STANDARD_REACH_LEFT = 0.25f;
+    public static final float STANDARD_REACH_BELOW = 4 * WallMap.ROW_SCREENS;
     /**
-     * The standard reach below the home view, in screens: under Trmx the Workspaces stand below
-     * Home and the picture goes down into it as the stack moves ({@link WallMap#downPx}). Home
-     * anchors at the home view, so nothing is kept above it. Every framing keeps it; a stored
-     * framing without it is re-fitted on load ({@link #refitVerticalReachInto}).
+     * The least reach to the right a photo that moves is given, in screens: two columns. With the room to the left
+     * and below it says how large the picture stands ({@link #roomInto}); a wider picture has more.
      */
-    public static final float STANDARD_REACH_BELOW = 0.125f;
+    public static final float ROOM_RIGHT = 2 * WallMap.COLUMN_SCREENS;
 
     public static final int LEFT = 0;
     public static final int TOP = 1;
@@ -58,27 +58,16 @@ public final class WallCanvas {
      * ({@code outCanvas}) and the home view's ({@code outHome}), both in picture pixels.
      *
      * <p>The canvas is {@code margin + reachLeft + 1 + reachRight + margin} screens wide and
-     * {@code margin + 1 + reachBelow + margin} tall, the reach below being
-     * {@link #STANDARD_REACH_BELOW}. A picture wide enough gets all of it at full height,
+     * {@code margin + 1 + reachBelow + margin} tall. A picture wide enough gets all of it at full height,
      * centred across; a narrower one keeps its full height and gives up sideways reach, both sides
      * alike; one too narrow for the home view and its margins is zoomed until they fit, centred
      * down, with no sideways reach. The reach below is always given: the zoom makes the room.
      * The picture is never stretched.</p>
      *
+     * <p>{@code reachBelowScreens} is 0 for a video's centre cover, which opens on the fit it always had. What a
+     * photo that moves needs at least beside its home view is {@link #roomInto}'s.</p>
+     *
      * @param marginsFraction the margins as shares of the screen ({@link MarginRule}), or null
-     */
-    public static void defaultFraming(int pictureWidth, int pictureHeight, int screenWidth,
-                                      int screenHeight, float reachLeftScreens,
-                                      float reachRightScreens, @Nullable float[] marginsFraction,
-                                      @NonNull int[] outCanvas, @NonNull int[] outHome) {
-        defaultFraming(pictureWidth, pictureHeight, screenWidth, screenHeight, reachLeftScreens,
-            reachRightScreens, STANDARD_REACH_BELOW, marginsFraction, outCanvas, outHome);
-    }
-
-    /**
-     * {@link #defaultFraming(int, int, int, int, float, float, float[], int[], int[])} with
-     * {@code reachBelowScreens} below the home view in place of the standard: 0 for a video's
-     * centre cover, which opens on the fit it always had.
      */
     public static void defaultFraming(int pictureWidth, int pictureHeight, int screenWidth,
                                       int screenHeight, float reachLeftScreens,
@@ -158,9 +147,10 @@ public final class WallCanvas {
      * The reach and margins a framing gives: the room around the home view on each side, scaled
      * to the screen, less the margin the rule asks for; sideways reach is held to the standard
      * ({@link #STANDARD_REACH_LEFT}, {@link #STANDARD_REACH_RIGHT}) and reach below to
-     * {@link #STANDARD_REACH_BELOW}, and what is past it is room nobody uses. No reach above is allowed: the drift never goes up. The rule's margins depend on the reach, so they are asked twice: once for a
-     * canvas with no reach, then for the reach that leaves. A side with less room than its margin
-     * keeps what it has.
+     * {@link #STANDARD_REACH_BELOW}, and what is past it is room nobody uses. No reach above is
+     * allowed: nothing stands above Home. The rule's margins depend on the reach, so they are asked
+     * twice: once for a canvas with no reach, then for the reach that leaves. A side with less room
+     * than its margin keeps what it has.
      *
      * @param home the home view in the picture's pixels
      * @param rule the layers' margins, or null for a plain photo
@@ -213,69 +203,58 @@ public final class WallCanvas {
     }
 
     /**
-     * How far the wallpaper frame reaches past the screen on each side, in screen pixels: the
-     * sideways reach and the margins while the wallpaper pans, nothing while it does not (landscape,
-     * parallax off: the home view alone, layers at rest). With no stack below Home nothing pans
-     * down, so the frame pays for no reach above or below.
+     * How far the wallpaper frame reaches past the screen on each side, in screen pixels: the reach and
+     * the margins while the wallpaper moves, nothing while it does not (landscape, Parallax off: the
+     * home view alone, layers at rest).
      */
     public static void frameExtentsInto(@NonNull Layout layout, boolean panning,
                                         @NonNull int[] out) {
-        frameExtentsInto(layout, panning, false, out);
-    }
-
-    /**
-     * {@link #frameExtentsInto(Layout, boolean, int[])}, and while {@code stacked} (Trmx's
-     * Workspaces below Home) the reach below too, which the stack's pan runs down into
-     * ({@link WallMap#downPx}). The reach above is never panned to: Home rests on the home view, the
-     * top of the stack's travel, so the frame does not hold it.
-     */
-    public static void frameExtentsInto(@NonNull Layout layout, boolean panning, boolean stacked,
-                                        @NonNull int[] out) {
-        if (!panning) {
-            out[LEFT] = out[TOP] = out[RIGHT] = out[BOTTOM] = 0;
-            return;
+        for (int side = LEFT; side <= BOTTOM; side++) {
+            out[side] = panning ? layout.reach[side] + layout.margin[side] : 0;
         }
-        out[LEFT] = layout.reach[LEFT] + layout.margin[LEFT];
-        out[TOP] = layout.margin[TOP];
-        out[RIGHT] = layout.reach[RIGHT] + layout.margin[RIGHT];
-        out[BOTTOM] = layout.margin[BOTTOM] + (stacked ? layout.reach[BOTTOM] : 0);
     }
 
-    // ---- Re-fitting a stored framing ------------------------------------------------------------
+    // ---- The room a photo that moves needs -----------------------------------------------------------
 
     /**
-     * A stored home view re-fitted so it has the standard reach below
-     * ({@link #STANDARD_REACH_BELOW} of its own height), written to {@code out}; returns whether
-     * it changed. A home view that already has the room (within a pixel) is left as it is, so a
-     * framing zoomed in further keeps its framing, and a second pass changes nothing. Otherwise
-     * the home view keeps its top edge and aspect and shrinks only as far as the room needs (a
-     * zoom in, the bottom cropped); across it keeps its centre and stays inside the picture. Pure;
-     * picture pixels in and out.
+     * {@code home} with the room every place needs, written to {@code out}; returns whether it differs. The room
+     * is a column to the left ({@link #STANDARD_REACH_LEFT}), two to the right ({@link #ROOM_RIGHT}) and four rows
+     * below ({@link #STANDARD_REACH_BELOW}). The home view shrinks, which shows the picture larger, only where the
+     * whole picture is too small for the room; then it moves only as far as the room needs, so its middle stays
+     * the middle across and its top the top where they can. One that has the room (within a pixel) is left as it
+     * is. Pure; picture pixels in and out.
      */
-    public static boolean refitVerticalReachInto(int pictureWidth, int pictureHeight,
-                                                 @NonNull int[] home, @NonNull int[] out) {
+    public static boolean roomInto(int pictureWidth, int pictureHeight, @NonNull int[] home,
+                                   @NonNull int[] out) {
         System.arraycopy(home, 0, out, 0, 4);
         int width = home[RIGHT] - home[LEFT];
         int height = home[BOTTOM] - home[TOP];
         if (width <= 0 || height <= 0 || pictureWidth <= 0 || pictureHeight <= 0) return false;
-        if (pictureHeight - home[BOTTOM] >= STANDARD_REACH_BELOW * height - 1) return false;
-        int fitted = (int) Math.min(height, Math.floor(
-            (pictureHeight - Math.max(0, home[TOP])) / (1 + (double) STANDARD_REACH_BELOW)));
-        if (fitted <= 0) return false;
-        int fittedWidth = (int) Math.min(pictureWidth, Math.round((double) width * fitted / height));
-        double centreX = (home[LEFT] + home[RIGHT]) / 2.0;
-        int left = (int) Math.round(centreX - fittedWidth / 2.0);
-        left = Math.max(0, Math.min(pictureWidth - fittedWidth, left));
-        out[LEFT] = left;
-        out[RIGHT] = left + fittedWidth;
-        out[BOTTOM] = home[TOP] + fitted;
-        return out[LEFT] != home[LEFT] || out[RIGHT] != home[RIGHT] || out[BOTTOM] != home[BOTTOM];
+        if (home[LEFT] >= STANDARD_REACH_LEFT * width - 1
+            && pictureWidth - home[RIGHT] >= ROOM_RIGHT * width - 1
+            && pictureHeight - home[BOTTOM] >= STANDARD_REACH_BELOW * height - 1) {
+            return false;
+        }
+        double share = Math.min(1, Math.min(
+            pictureWidth / ((1 + (double) STANDARD_REACH_LEFT + ROOM_RIGHT) * width),
+            pictureHeight / ((1 + (double) STANDARD_REACH_BELOW) * height)));
+        int fittedWidth = (int) Math.floor(width * share);
+        int fittedHeight = (int) Math.floor(height * share);
+        if (fittedWidth <= 0 || fittedHeight <= 0) return false;
+        double left = clamp((home[LEFT] + home[RIGHT] - fittedWidth) / 2.0, STANDARD_REACH_LEFT * fittedWidth,
+            pictureWidth - (1 + ROOM_RIGHT) * fittedWidth);
+        double top = clamp(home[TOP], 0, pictureHeight - (1 + STANDARD_REACH_BELOW) * fittedHeight);
+        out[LEFT] = clampRound(left, pictureWidth - fittedWidth);
+        out[TOP] = clampRound(top, pictureHeight - fittedHeight);
+        out[RIGHT] = out[LEFT] + fittedWidth;
+        out[BOTTOM] = out[TOP] + fittedHeight;
+        return !java.util.Arrays.equals(home, out);
     }
 
     /**
      * The home view a wallpaper with no record has shown on its row's first page: the left
      * screen of its legacy frame ({@link #legacyFrameSourceInto} over the legacy span), in picture
-     * pixels. What a re-fit starts from when a record is first written for such a wallpaper.
+     * pixels.
      */
     public static void legacyHomeInto(int pictureWidth, int pictureHeight, int screenWidth,
                                       int screenHeight, @NonNull float[] scratch,

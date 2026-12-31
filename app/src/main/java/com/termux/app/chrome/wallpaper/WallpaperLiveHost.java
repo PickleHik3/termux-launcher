@@ -64,7 +64,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -257,8 +256,6 @@ public final class WallpaperLiveHost {
     @Nullable private ActivityResultLauncher<WallpaperFramingActivity.Request> mPhotoFramingLauncher;
     @Nullable private Uri mFramingPhoto;
     @Nullable private String mFramingPhotoId;
-    /** Whether a page sits left of Home page 1 now (the framing's left reach); false until the activity says. */
-    @NonNull private BooleanSupplier mPageLeftOfHome = () -> false;
     @Nullable private String mTextureTarget;
     @Nullable private String mDepthTarget;
 
@@ -500,11 +497,6 @@ public final class WallpaperLiveHost {
     /** Whether this host was let go: a framing answer then goes to the next one. */
     public boolean isReleased() {
         return mReleased;
-    }
-
-    /** Whether a page sits left of Home page 1 now: a video's framing then keeps a quarter screen of left reach. */
-    public void setPageLeftOfHomeSource(@NonNull BooleanSupplier source) {
-        mPageLeftOfHome = source;
     }
 
     /** The running shader's hold reason (the scene controller's), read when the editor opens. */
@@ -2133,7 +2125,7 @@ public final class WallpaperLiveHost {
                 mFramingPhotoId = id;
                 mAwaitingResult = true;
                 framing.launch(WallpaperFramingActivity.Request.shaderPhoto(uri, size[0], size[1],
-                    mPageLeftOfHome.getAsBoolean(), ShaderStore.pendingPhoto(app, id)));
+                    ShaderStore.pendingPhoto(app, id)));
             });
         });
     }
@@ -2257,7 +2249,7 @@ public final class WallpaperLiveHost {
                 int[] size = ManagedWallpaper.portraitSize(app);
                 if (!door.launch(uri, WallpaperFramingActivity.Request.video(
                         Uri.fromFile(VideoFramingStore.frameFile(app)), size[0], size[1],
-                        mPageLeftOfHome.getAsBoolean(), VideoFramingStore.pending(app)))) {
+                        VideoFramingStore.pending(app)))) {
                     importPicked(uri);
                 }
             });

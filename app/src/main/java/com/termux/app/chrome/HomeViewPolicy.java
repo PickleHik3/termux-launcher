@@ -7,21 +7,17 @@ import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.WallCanvas;
 
 /**
- * The one rule for the reach a home view keeps and the margins around it (ADR 0047): for a
- * wallpaper kind and whether the Workspaces are below Home, how much picture is kept below the
- * home view, which margins its canvas needs, and whether a stored framing is re-fitted. The
- * framing step, edit mode's framer, the load-time re-fit, the Layered cut and the scene's drift
- * ask here instead of deciding for themselves, so they cannot disagree about a picture.
+ * How a wallpaper's stored framing is shown (ADR 0047, ADR 0097): which margins its canvas needs, and how a photo gets
+ * the room that every place needs beside and below its home view. Home, the Layered cut and the framing step ask here,
+ * so they cannot disagree about a picture.
  *
- * <p>Pure: the caller reads the kind (which wallpaper is active) and whether the Workspaces are
- * below Home ({@code StackAxis#wallpaperDriftsDown}) and passes them in; the policy imports no
- * Workspaces package.</p>
+ * <p>Pure: the caller reads the kind (which wallpaper is active) and whether the wallpaper moves, and passes them in.</p>
  */
 public final class HomeViewPolicy {
 
     /** What the wallpaper on Home is, as far as its framing goes. */
     public enum Kind {
-        /** A photo shown as stored; the only kind that is re-fitted. */
+        /** A photo; the only kind that is given room. */
         PLAIN_PHOTO,
         /** A photo cut into layers for its own canvas; its framing is the cut's. */
         LAYERED_PHOTO,
@@ -43,29 +39,6 @@ public final class HomeViewPolicy {
         return sceneMoves ? Kind.STILL : Kind.PLAIN_PHOTO;
     }
 
-    /**
-     * The reach below the home view, in screens. A plain photo keeps the standard one while the
-     * Workspaces are below Home (the wallpaper drifts down through it) and none beside. A Layered
-     * photo's canvas keeps its own margins and no stack reach, and a still's framing is its own.
-     */
-    public static float reachBelow(@NonNull Kind kind, boolean workspacesBelow) {
-        return kind == Kind.PLAIN_PHOTO && workspacesBelow
-            ? WallCanvas.STANDARD_REACH_BELOW : 0f;
-    }
-
-    /** Whether a framing step gives its photo reach below the home view. */
-    public static boolean framesReachBelow(boolean workspacesBelow) {
-        return reachBelow(Kind.PLAIN_PHOTO, workspacesBelow) > 0f;
-    }
-
-    /**
-     * The reach a shader drifts through when the stack moves it down, in screens. Only asked while
-     * the drift is on, which is while the Workspaces are below Home.
-     */
-    public static float driftReachBelow() {
-        return reachBelow(Kind.PLAIN_PHOTO, true);
-    }
-
     /** The margins the canvas keeps for {@code kind}'s layers; null when it keeps none. */
     @Nullable
     public static WallCanvas.MarginRule marginRule(@NonNull Kind kind) {
@@ -73,26 +46,26 @@ public final class HomeViewPolicy {
     }
 
     /**
-     * Whether a stored framing of {@code kind} is re-fitted to the standard reach below: only a
-     * plain photo, only while the Workspaces are below Home. Beside there is no reach below to
-     * make room for, so a photo stays as it was framed; a Layered photo and a still are never
-     * re-fitted, whichever way the Workspaces stand.
-     */
-    public static boolean refits(@NonNull Kind kind, boolean workspacesBelow) {
-        return reachBelow(kind, workspacesBelow) > 0f;
-    }
-
-    /**
-     * {@code record} as it should be shown: re-fitted when {@link #refits}, else the same
-     * instance (null included).
+     * {@code record}, the framing as it is stored, as Home shows it: with the room every place needs
+     * ({@link WallCanvas#roomInto}), for a plain photo that {@code moves} (Parallax on, the screen upright). The part its first page showed
+     * stands in for a missing one. The same instance (null included) where nothing changes. What is stored stays the
+     * user's: where it does not move it is shown as they framed it. A Layered photo is cut with its room, and a still has its own.
      */
     @Nullable
-    public static WallCanvasRecord shown(@NonNull Kind kind, boolean workspacesBelow,
-                                         @Nullable WallCanvasRecord record, int width, int height,
-                                         int screenShortPx, int screenLongPx,
-                                         @NonNull float[] scratch) {
-        if (!refits(kind, workspacesBelow)) return record;
-        return WallCanvasRecord.refitted(record, width, height, screenShortPx, screenLongPx,
-            scratch);
+    public static WallCanvasRecord shown(@NonNull Kind kind, boolean moves, @Nullable WallCanvasRecord record,
+                                         int width, int height, int screenShortPx, int screenLongPx) {
+        if (kind != Kind.PLAIN_PHOTO || !moves || width <= 0 || height <= 0) return record;
+        int[] home = new int[4];
+        if (record != null) {
+            System.arraycopy(record.home, 0, home, 0, 4);
+        } else {
+            WallCanvas.legacyHomeInto(width, height, screenShortPx, screenLongPx, new float[4], home);
+        }
+        int[] roomy = new int[4];
+        if (!WallCanvas.roomInto(width, height, home, roomy)) return record;
+        WallCanvasRecord next = record == null ? new WallCanvasRecord(width, height, roomy, 0, 0, null)
+            : new WallCanvasRecord(record.pictureWidth, record.pictureHeight, roomy, record.photoWidth,
+                record.photoHeight, record.source);
+        return next.fits(width, height) ? next : record;
     }
 }

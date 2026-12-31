@@ -28,6 +28,7 @@ import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.page.PageKind;
 import com.termux.app.chrome.FramedPicture;
+import com.termux.app.chrome.HomeViewPolicy;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.LayeredTiltMotion;
@@ -35,8 +36,6 @@ import com.termux.app.window.FramePipeline;
 import com.termux.app.window.FrameStep;
 import com.termux.app.wall.WallCanvas;
 import com.termux.app.wall.WallFraming;
-import com.termux.app.wall.WallPages;
-import com.termux.app.wall.WallPagesStore;
 import com.termux.app.wall.WallpaperTiltRule;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -232,13 +231,12 @@ public final class LayeredPhotoWallpaper {
         File framed = new File(app.getCacheDir(), FRAMED_FILE);
         try {
             int[] portrait = ManagedWallpaper.portraitSize(app);
-            if (!frame(photo, framed, portrait[0], portrait[1], pageLeftOfHomeOne(app),
+            if (!frame(photo, framed, portrait[0], portrait[1], preferences.isWallpaperParallaxEnabled(),
                 new File(dir, HOME_VIEW_NAME))) {
                 return "stage_failed";
             }
-            // From the set to the id, one wallpaper mutation: Home may read the cut as soon as it
-            // lands, and a re-fit decided before the id is recorded would take it for a plain
-            // photo (WallCanvasRefit decides under this lock).
+            // From the set to the id, one wallpaper mutation: nothing else may change the wallpaper
+            // before the id says whose layers this picture has.
             WallpaperMutationLock.lock();
             try {
                 // Marked before the set: a removal of old ones running beside this set leaves it be.
@@ -351,10 +349,9 @@ public final class LayeredPhotoWallpaper {
 
     /**
      * Cuts {@code to} from the photo with the canvas's default framing for a screen
-     * {@code screenWidth} x {@code screenHeight}: the home view, the standard reach to the right,
-     * a quarter screen to the left when a page sits left of Home page 1, and the layer policy's
-     * margins for that reach. The picture is scaled so the home view is the screen's height (never
-     * up), and its home view record, with its rectangle in the photo, is written beside it.
+     * {@code screenWidth} x {@code screenHeight}: the home view, the most reach to the right and
+     * to the left, and the layer policy's margins for that reach. The picture is scaled so the home
+     * view is the screen's height (never up), and its home view record, with its rectangle in the photo, is written beside it.
      * Blocking; never on the main thread.
      *
      * @return false when the photo could not be read or the picture written
@@ -362,8 +359,8 @@ public final class LayeredPhotoWallpaper {
     @VisibleForTesting
     @WorkerThread
     static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
-                         boolean pageLeftOfHome) {
-        return frame(photo, to, screenWidth, screenHeight, pageLeftOfHome, null);
+                         boolean moves) {
+        return frame(photo, to, screenWidth, screenHeight, moves, null);
     }
 
     /**
@@ -371,11 +368,13 @@ public final class LayeredPhotoWallpaper {
      * when {@code homeView}'s record fits the photo ({@link #HOME_VIEW_NAME}): the canvas is that
      * home view grown by the same reach and margins, as far as the photo goes
      * ({@link WallFraming#canvasAroundHomeInto}).
+     *
+     * @param moves whether Parallax is on: the home view then has the room the places need, as the photo without layers
      */
     @VisibleForTesting
     @WorkerThread
     static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
-                         boolean pageLeftOfHome, @Nullable File homeView) {
+                         boolean moves, @Nullable File homeView) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(photo.getPath(), bounds);
@@ -384,7 +383,7 @@ public final class LayeredPhotoWallpaper {
         if (photoWidth <= 0 || photoHeight <= 0 || screenWidth <= 0 || screenHeight <= 0) {
             return false;
         }
-        float reachLeft = pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f;
+        float reachLeft = WallCanvas.STANDARD_REACH_LEFT;
         float reachRight = WallCanvas.STANDARD_REACH_RIGHT;
         float[] margins = new float[4];
         LayeredPhotoLayers.marginsInto(reachLeft, reachRight, margins);
@@ -392,6 +391,9 @@ public final class LayeredPhotoWallpaper {
         int[] home = new int[4];
         WallCanvasRecord framedHome = homeView == null ? null
             : WallCanvasRecord.read(homeView, photoWidth, photoHeight);
+        // As large as the same photo stands without its layers.
+        if (framedHome != null) framedHome = HomeViewPolicy.shown(HomeViewPolicy.Kind.PLAIN_PHOTO, moves, framedHome,
+            photoWidth, photoHeight, screenWidth, screenHeight);
         if (framedHome != null && framedHome.home[WallCanvas.RIGHT] > framedHome.home[WallCanvas.LEFT]
             && framedHome.home[WallCanvas.BOTTOM] > framedHome.home[WallCanvas.TOP]) {
             System.arraycopy(framedHome.home, 0, home, 0, 4);
@@ -401,8 +403,7 @@ public final class LayeredPhotoWallpaper {
             // The layers' canvas keeps its own margins above and below and no stack reach: its
             // cut is the canvas around the home view, as a framed one is (canvasAroundHomeInto).
             WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
-                reachRight, com.termux.app.chrome.HomeViewPolicy.reachBelow(
-                com.termux.app.chrome.HomeViewPolicy.Kind.LAYERED_PHOTO, true), margins, canvas, home);
+                reachRight, 0f, margins, canvas, home);
         }
         int canvasWidth = canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT];
         int canvasHeight = canvas[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP];
@@ -450,23 +451,6 @@ public final class LayeredPhotoWallpaper {
 
     private static int clamp(int value, int high) {
         return Math.max(0, Math.min(high, value));
-    }
-
-    /**
-     * Whether a page sits left of Home page 1 on the wallpaper's row now: Home page 1 is not the
-     * first stop of the wall's pages (v1's Assistant page, a Display page or the Terminal placed
-     * before it).
-     */
-    @WorkerThread
-    static boolean pageLeftOfHomeOne(@NonNull Context app) {
-        try {
-            WallPages pages = WallPagesStore.open(app).current();
-            java.util.List<WallPages.Page> homes = pages.homePages();
-            if (homes.isEmpty()) return false;
-            return pages.indexOf(WallPages.Stop.of(homes.get(0).id), 1) > 0;
-        } catch (RuntimeException e) {
-            return false;
-        }
     }
 
     // ---- The pictures: main thread -------------------------------------------------------------

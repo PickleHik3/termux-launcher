@@ -287,13 +287,11 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
      * logs the figure once per source; the budget does not grow, so the frames nobody asks for are
      * still the first to go. The most recent frame always stays, and the radius count cap holds.
      *
-     * <p>Under Trmx every frame also holds the reach below the home view the stack pans into
-     * ({@link com.termux.app.wall.WallCanvas#STANDARD_REACH_BELOW}, an eighth of a screen), so
-     * it is that share taller: the 72 MB the set was sized for grows by the same share, to 81 MB
-     * (2026-12-04).</p>
+     * <p>A frame also holds the room beside and below the home view that the places show. The 81 MB were set
+     * (2026-12-04) for frames 1.75 screens wide and 1.125 tall; one is 1.375 by 1.4 for a picture of the screen's
+     * shape, which is less, and 1.625 by 1.4 at most.</p>
      */
-    public static final long DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES = (long) (72L * 1024 * 1024
-        * (1 + com.termux.app.wall.WallCanvas.STANDARD_REACH_BELOW));
+    public static final long DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES = 81L * 1024 * 1024;
 
     private static final String LOG_TAG = "WallpaperBlurCache";
 

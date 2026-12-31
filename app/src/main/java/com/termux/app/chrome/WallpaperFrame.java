@@ -29,7 +29,6 @@ public final class WallpaperFrame {
     private final int mWidth;
     private final int mHeight;
     private final boolean mPanning;
-    private final boolean mStacked;
     @Nullable private final WallCanvasRecord mRecord;
     @Nullable private final WallCanvas.MarginRule mRule;
     private final int mManagedWidth;
@@ -47,7 +46,7 @@ public final class WallpaperFrame {
     @NonNull private final float[] mSource;
 
     private WallpaperFrame(int left, int top, int width, int height, boolean panning,
-                           boolean stacked, @Nullable WallCanvasRecord record,
+                           @Nullable WallCanvasRecord record,
                            @Nullable WallCanvas.MarginRule rule, int managedWidth,
                            int managedHeight) {
         mLeft = left;
@@ -55,7 +54,6 @@ public final class WallpaperFrame {
         mWidth = width;
         mHeight = height;
         mPanning = panning;
-        mStacked = stacked;
         mRecord = record;
         mRule = rule;
         mManagedWidth = managedWidth;
@@ -68,11 +66,11 @@ public final class WallpaperFrame {
             WallCanvas.Layout layout = new WallCanvas.Layout();
             WallCanvas.layout(record.pictureWidth, record.pictureHeight, record.home, width,
                 height, rule, new float[4], layout);
-            WallCanvas.frameExtentsInto(layout, panning, stacked, mExtents);
+            WallCanvas.frameExtentsInto(layout, panning, mExtents);
             WallCanvas.frameSourceInto(record.home, height, mExtents, mSource);
             mSparePx = panning ? layout.reach[WallCanvas.RIGHT] : 0;
             mPanLeftPx = panning ? layout.reach[WallCanvas.LEFT] : 0;
-            mPanDownPx = panning && stacked ? layout.reach[WallCanvas.BOTTOM] : 0;
+            mPanDownPx = panning ? layout.reach[WallCanvas.BOTTOM] : 0;
             mCaptureLeft = left - mExtents[WallCanvas.LEFT];
             mCaptureTop = top - mExtents[WallCanvas.TOP];
             mCaptureRight = left + width + mExtents[WallCanvas.RIGHT];
@@ -99,7 +97,6 @@ public final class WallpaperFrame {
      *
      * @param left,top,width,height the decor's rect on screen
      * @param panning whether the wallpaper can pan at all
-     * @param stacked Trmx's Workspaces below Home: the frame keeps the reach below for the stack's pan
      * @param record the home view record in use, or null for a wallpaper stored without one
      * @param rule the Layered photo's margins, or null for anything else
      * @param managedWidth,managedHeight the stored picture's size, read only for a wallpaper with
@@ -107,20 +104,20 @@ public final class WallpaperFrame {
      */
     @NonNull
     public static WallpaperFrame of(int left, int top, int width, int height, boolean panning,
-                                    boolean stacked, @Nullable WallCanvasRecord record,
+                                    @Nullable WallCanvasRecord record,
                                     @Nullable WallCanvas.MarginRule rule, int managedWidth,
                                     int managedHeight) {
-        return new WallpaperFrame(left, top, width, height, panning, stacked, record, rule,
+        return new WallpaperFrame(left, top, width, height, panning, record, rule,
             managedWidth, managedHeight);
     }
 
     /** Whether this value answers exactly these inputs, so the holder need not compute again. */
     public boolean isFor(int left, int top, int width, int height, boolean panning,
-                         boolean stacked, @Nullable WallCanvasRecord record,
+                         @Nullable WallCanvasRecord record,
                          @Nullable WallCanvas.MarginRule rule, int managedWidth,
                          int managedHeight) {
         return mLeft == left && mTop == top && mWidth == width && mHeight == height
-            && mPanning == panning && mStacked == stacked && mRule == rule
+            && mPanning == panning && mRule == rule
             && mManagedWidth == managedWidth && mManagedHeight == managedHeight
             && (mRecord == record || (mRecord != null && mRecord.equals(record)));
     }

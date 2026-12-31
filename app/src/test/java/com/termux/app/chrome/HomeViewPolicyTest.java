@@ -6,75 +6,50 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
 
 import com.termux.app.chrome.HomeViewPolicy.Kind;
 import com.termux.app.wall.WallCanvas;
 
 import org.junit.Test;
 
-/** The reach a home view keeps below, and when a stored framing is re-fitted, per kind and place. */
+/** How a stored framing is shown, per kind of wallpaper. */
 public class HomeViewPolicyTest {
 
     private static final int W = 3000;
     private static final int H = 4000;
-    private final float[] scratch = new float[8];
 
-    /** A photo framed with no reach below: its home view runs to the picture's bottom edge. */
-    private static WallCanvasRecord framedWithNoReachBelow() {
+    /** A photo framed from edge to edge. */
+    private static WallCanvasRecord framedToItsEdges() {
         return new WallCanvasRecord(W, H, new int[] {0, 0, 1800, H}, 0, 0, null);
     }
 
-    private WallCanvasRecord shown(Kind kind, boolean below, WallCanvasRecord record) {
-        return HomeViewPolicy.shown(kind, below, record, W, H, 1080, 2412, scratch);
+    private static WallCanvasRecord shown(Kind kind, boolean moves, WallCanvasRecord record) {
+        return HomeViewPolicy.shown(kind, moves, record, W, H, 1080, 2412);
     }
 
     @Test
-    public void besideAPhotoFramedWithNoReachBelowIsReadBackUnchanged() {
-        WallCanvasRecord record = framedWithNoReachBelow();
+    public void withParallaxOffAPhotoIsShownAsItWasFramed() {
+        WallCanvasRecord record = framedToItsEdges();
         assertSame(record, shown(Kind.PLAIN_PHOTO, false, record));
-    }
-
-    @Test
-    public void besideAPhotoWithNoRecordStaysWithNone() {
         assertNull(shown(Kind.PLAIN_PHOTO, false, null));
     }
 
     @Test
-    public void belowAnOldRecordWithoutReachIsRefittedByTheStandard() {
-        WallCanvasRecord record = framedWithNoReachBelow();
+    public void aPhotoThatMovesGetsItsRoomAndTheStoredFramingStays() {
+        WallCanvasRecord record = framedToItsEdges();
         WallCanvasRecord next = shown(Kind.PLAIN_PHOTO, true, record);
         assertNotSame(record, next);
-        int home = next.home[WallCanvas.BOTTOM] - next.home[WallCanvas.TOP];
-        assertTrue(H - next.home[WallCanvas.BOTTOM] >= WallCanvas.STANDARD_REACH_BELOW * home - 1);
+        assertEquals(framedToItsEdges(), record);
+        assertFalse("it has all the room", WallCanvas.roomInto(W, H, next.home, new int[4]));
+        assertSame("asked again, nothing changes", next, shown(Kind.PLAIN_PHOTO, true, next));
+        assertNotNull("one stored without a framing too", shown(Kind.PLAIN_PHOTO, true, null));
     }
 
     @Test
-    public void belowAPhotoWithNoRecordGetsOne() {
-        assertNotNull(shown(Kind.PLAIN_PHOTO, true, null));
-    }
-
-    @Test
-    public void aLayeredPhotoOrAStillIsNeverRefitted() {
-        WallCanvasRecord record = framedWithNoReachBelow();
-        for (boolean axis : new boolean[] {true, false}) {
-            assertSame(record, shown(Kind.LAYERED_PHOTO, axis, record));
-            assertSame(record, shown(Kind.STILL, axis, record));
-            assertFalse(HomeViewPolicy.refits(Kind.LAYERED_PHOTO, axis));
-            assertFalse(HomeViewPolicy.refits(Kind.STILL, axis));
-        }
-    }
-
-    @Test
-    public void reachBelowIsTheStandardOnlyForAPhotoWithTheWorkspacesBelow() {
-        assertEquals(WallCanvas.STANDARD_REACH_BELOW,
-            HomeViewPolicy.reachBelow(Kind.PLAIN_PHOTO, true), 0f);
-        assertEquals(0f, HomeViewPolicy.reachBelow(Kind.PLAIN_PHOTO, false), 0f);
-        assertEquals(0f, HomeViewPolicy.reachBelow(Kind.LAYERED_PHOTO, true), 0f);
-        assertEquals(0f, HomeViewPolicy.reachBelow(Kind.STILL, true), 0f);
-        assertTrue(HomeViewPolicy.framesReachBelow(true));
-        assertFalse(HomeViewPolicy.framesReachBelow(false));
-        assertEquals(WallCanvas.STANDARD_REACH_BELOW, HomeViewPolicy.driftReachBelow(), 0f);
+    public void aLayeredPhotoOrAStillKeepsItsOwnFraming() {
+        WallCanvasRecord record = framedToItsEdges();
+        assertSame(record, shown(Kind.LAYERED_PHOTO, true, record));
+        assertSame(record, shown(Kind.STILL, true, record));
     }
 
     @Test

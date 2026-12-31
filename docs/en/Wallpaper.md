@@ -41,19 +41,21 @@ launcher; see [Look and themes](Look_And_Themes.md#glass).
 ## Frame it
 <!-- asked: how do i fit my photo to the screen | my wallpaper gets cut off at the edges | frame picture -->
 
-Placing a picture has its own framing step: tap the crop glyph on the Wallpaper card. The middle
+A picture you choose with **+** on the Wallpaper card opens in its own framing step. The middle
 of the dotted overlay is what Home's first page shows at rest (and the lock screen); the dotted
 lines show how far the picture reaches beyond it on each side, the room the wallpaper travels into
-as you move. It works the same for photos, videos, shaders and Depth effects photos.
+as you move. A photo always keeps some of that room while Parallax is on; to frame it from edge to edge,
+turn Parallax off first. It works the same for photos, videos, shaders and Depth effects photos.
 
 ## Parallax
 <!-- asked: how do i stop the background from sliding | my wallpaper does not move when i swipe pages | stop background slide -->
 
 Turning Home's pages, or swiping between a Workspace's windows, slides the wallpaper sideways, and moving down
 the stack drifts it a little. Each page, window and Workspace always shows the same part of the picture.
-**Parallax** on the Wallpaper card (also **Settings → Home → Wallpaper parallax**) turns it off. A
-side the picture does not reach past does not move that way. Only a wallpaper set through the
-launcher moves.
+A photo stands larger for this, up to 1.4 times, so there is something left to show further along.
+**Parallax** on the Wallpaper card (also **Settings → Home → Wallpaper parallax**) turns it off, and the photo
+goes back to the size you framed it in. A side the picture does not reach past does not move that way. Only a
+wallpaper set through the launcher moves.
 
 ## Depth effects
 <!-- asked: how do i put a clock behind my photo | i cant move the clock on my wallpaper | wallpaper clock | put a widget behind the subject -->

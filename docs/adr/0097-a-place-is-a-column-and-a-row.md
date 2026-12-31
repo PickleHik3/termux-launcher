@@ -25,7 +25,16 @@ Workspace all showed the same.
 5. `WallpaperPan` is the one writer of where the wallpaper stands. A video, a shader and the Starfield look read the same
    column and row.
 
+6. **Where the wallpaper moves, a photo is shown large enough for the first steps**: one column left of the home view, two right of
+   it and four rows below it, whatever the user framed (`WallCanvas.roomInto`). A photo of the screen's shape stands 1.4
+   times as large. A framing with that room is left as it is, one zoomed in at the photo's edge moves and keeps its size.
+   What is stored stays the user's framing: the larger view is worked out from it (`HomeViewPolicy.shown`), so with Parallax
+   off, or the phone on its side, the photo stands as it was framed. The framing step holds the same room, so what is framed is what Home shows.
+   Depth effects photos have the room to the sides and none below. Videos and shaders keep their own framing.
+
 ## Rejected
 
 - **The reach shared between all open places**: more movement with few places open, and no place that keeps its part.
 - **A step as wide as the screen**: a wall for three pages and four Workspaces would show a tenth of a photo at a time.
+- **Writing the larger framing over the stored one**, as the re-fit of ADR 0047 did: it took the user's framing away, had to
+  know in time what kind of wallpaper was being set, and could not be undone by switching Parallax off.

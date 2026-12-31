@@ -113,7 +113,7 @@ public class LayeredPhotoLayersTest {
         assertEquals(tilt, m[WallCanvas.TOP], EPS);
         assertEquals(tilt, m[WallCanvas.BOTTOM], EPS);
         LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, m);
-        assertEquals("left with the AI page: 0.02 + the tilt", 0.02f + tilt, m[WallCanvas.LEFT], EPS);
+        assertEquals("left, with the Assistant's column: 0.01 + the tilt", 0.01f + tilt, m[WallCanvas.LEFT], EPS);
         LayeredPhotoLayers.marginsInto(0f, 0f, m);
         assertEquals("right with no reach: the tilt + 0.01", tilt + 0.01f, m[WallCanvas.RIGHT], EPS);
     }
