@@ -79,6 +79,8 @@ public final class TaiResidency {
      * deliberate over-estimate (2×) until the load meter has measured one on a phone.
      */
     static final long TTS_FACTOR_TENTHS = 20L;
+    /** The same for Phonon: 65 MB of files, and 208 MB at most while it read half a minute aloud on an HTC 5G Hub. */
+    static final long PHONON_FACTOR_TENTHS = 32L;
     /**
      * Vision-graph footprint per byte of one graph's file until a measured load is on record:
      * the mapped flatbuffer plus the tensor arena and the XNNPACK-packed weights. A deliberate
@@ -538,9 +540,10 @@ public final class TaiResidency {
         return peakBytes * factorTenths / 10L;
     }
 
-    /** What a speech-output load of this spec costs: the package size times {@link #TTS_FACTOR_TENTHS}. */
+    /** What a speech-output load of this spec costs: the package size times {@link #TTS_FACTOR_TENTHS} or {@link #PHONON_FACTOR_TENTHS}. */
     public static long ttsEstimateBytes(@NonNull TaiModelSpec spec) {
-        return fileBytes(spec) * TTS_FACTOR_TENTHS / 10L;
+        boolean phonon = PhononTtsRuntime.ARCHITECTURE.equalsIgnoreCase(spec.architecture);
+        return fileBytes(spec) * (phonon ? PHONON_FACTOR_TENTHS : TTS_FACTOR_TENTHS) / 10L;
     }
 
     /** What loading one vision graph costs: its file times {@link #VISION_FACTOR_TENTHS}. */

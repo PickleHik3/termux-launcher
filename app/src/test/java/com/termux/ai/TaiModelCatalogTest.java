@@ -27,15 +27,15 @@ public class TaiModelCatalogTest {
             if (TaiModelSpec.BACKEND_MNN_LLM.equals(entry.backend)) mnnCount++;
         }
 
-        assertEquals(14, entries.size());
-        assertEquals(14, new HashSet<>(entries.keySet()).size());
-        assertEquals(14, liteRtCount);
+        assertEquals(15, entries.size());
+        assertEquals(15, new HashSet<>(entries.keySet()).size());
+        assertEquals(15, liteRtCount);
         assertEquals(0, mnnCount);
         assertTrue(entries.containsKey(TaiModelRegistry.MODEL_GEMMA_4_E2B_IT));
         assertTrue(entries.containsKey(TaiModelRegistry.MODEL_GEMMA_4_E4B_IT));
         assertEquals(2, TaiModelCatalog.chatEntries().size());
         assertEquals(8, TaiModelCatalog.speechEntries().size());
-        assertEquals(1, TaiModelCatalog.ttsEntries().size());
+        assertEquals(2, TaiModelCatalog.ttsEntries().size());
         assertEquals(3, TaiModelCatalog.embeddingEntries().size());
         assertNull(TaiModelCatalog.get("qwen2.5-coder-1.5b-instruct-mnn"));
         assertNull(TaiModelCatalog.get("deepseek-r1-distill-qwen-1.5b-litert-lm"));

@@ -476,6 +476,36 @@ public final class WallpaperSlots {
         }
     }
 
+    /**
+     * {@code picture} on the phone's Home, and Lock by {@code flags}, behind the photo the launcher
+     * alone wears, which stays. Blocking; call it off the main thread.
+     *
+     * @return as {@link #applyPhotoNow}
+     */
+    @WorkerThread
+    @Nullable
+    static String applyBehindNow(@NonNull Context ctx, @NonNull File picture, int flags, @Nullable String recordLock) {
+        Context app = ctx.getApplicationContext();
+        WallpaperMutationLock.lock();
+        try {
+            if (!picture.isFile()) return "not_found";
+            Uri staged = ManagedWallpaper.stageSource(app, picture);
+            if (staged == null) return "stage_failed";
+            WallpaperManager wm = WallpaperManager.getInstance(app);
+            suggestDimensions(app, wm);
+            int[] portrait = ManagedWallpaper.portraitSize(app);
+            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
+            if (!ManagedWallpaper.applyBehind(app, wm, staged, flags, portrait[0], portrait[1], prefs)) {
+                return "wallpaper_failed";
+            }
+            if (recordLock != null && prefs != null) prefs.setWallpaperLockChoice(recordLock);
+            Logger.logInfo(LOG_TAG, "The phone's Home: photo, behind the launcher's own");
+            return null;
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
     @Nullable
     private static String applyAppOnlyLocked(@NonNull Context ctx, @NonNull File picture,
                                              @Nullable RecentAs recentAs) {

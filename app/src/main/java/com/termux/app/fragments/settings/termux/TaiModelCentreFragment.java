@@ -58,6 +58,7 @@ import com.termux.ai.TaiSpeechModels;
 import com.termux.ai.TaiTierPolicy;
 import com.termux.ai.TaiReadAloud;
 import com.termux.ai.TaiTtsModels;
+import com.termux.ai.TaiTtsVoices;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.SettingsGroupDecoration;
 import com.termux.app.fragments.settings.SettingsPageTitle;
@@ -1174,7 +1175,7 @@ public class TaiModelCentreFragment extends Fragment
             TaiModelCentreAdapter.ModelRow row = new TaiModelCentreAdapter.ModelRow(spec.id, true, spec, TaiModelCatalog.get(spec.id));
             row.voiceOutput = true;
             row.title = spec.displayName;
-            row.subtitle = voiceKindLine(context, spec.sizeBytes) + " · " + new TaiSettings(context).getTtsVoice();
+            row.subtitle = voiceKindLine(context, spec.sizeBytes) + " · " + new TaiSettings(context).getTtsVoice(TaiTtsVoices.of(spec));
             row.extra = usedBy.getOrDefault(spec.id, "");
             addModelRow(items, row);
         }

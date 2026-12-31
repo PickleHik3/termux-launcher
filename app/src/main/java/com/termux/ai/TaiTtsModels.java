@@ -11,9 +11,8 @@ import java.util.Map;
 /**
  * The speech-output models on the phone and which one speaks. Everything goes by the
  * {@code text_to_speech} capability, never by name, the way {@link TaiSpeechModels} does for
- * speech-to-text. There is one speech-output entry in the catalogue today, so "the one that
- * speaks" is simply the first installed one, the catalogue's own entry first; a second engine
- * would add a stored choice here, as speech-to-text has.
+ * speech-to-text. The one that speaks is the pick on the Read aloud page; without one, KittenTTS when
+ * it is installed, else what is.
  */
 public final class TaiTtsModels {
     private TaiTtsModels() {}
@@ -57,5 +56,24 @@ public final class TaiTtsModels {
             }
         }
         return chooseActive(installed);
+    }
+
+    /**
+     * The model for a request that names {@code voice} and no model: the one that speaks, unless only
+     * another installed one has that voice. So a script that asks for Rosie keeps hearing Rosie after
+     * the user picks another model. An OpenAI alias is every model's, and stays with the one that speaks.
+     */
+    @Nullable
+    static TaiModelSpec speaking(@NonNull android.content.Context context, @NonNull TaiModelStore store, @NonNull String voice) {
+        return withVoice(resolveActive(context, store), installed(store), voice);
+    }
+
+    @Nullable
+    static TaiModelSpec withVoice(@Nullable TaiModelSpec active, @NonNull Collection<TaiModelSpec> installed, @NonNull String voice) {
+        if (active == null || voice.isEmpty() || TaiTtsVoices.of(active).canonical(voice) != null) return active;
+        for (TaiModelSpec spec : installed) {
+            if (TaiTtsVoices.of(spec).canonical(voice) != null) return spec;
+        }
+        return active;
     }
 }

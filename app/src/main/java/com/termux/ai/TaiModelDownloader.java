@@ -4,6 +4,7 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -501,8 +502,8 @@ public final class TaiModelDownloader {
                 return;
             }
 
-            if (!looksLikeModelFile(partial, output.getName())) {
-                throw new IllegalStateException("Downloaded file does not look like a LiteRT-LM model. It may be an HTML login or error page.");
+            if (!looksLikeModelFile(partial, output.getName(), architecture)) {
+                throw new IllegalStateException("Downloaded file does not look like a model this app can run. It may be an HTML login or error page.");
             }
             if (output.exists() && !output.delete()) throw new IllegalStateException("Could not replace model file.");
             if (!partial.renameTo(output)) throw new IllegalStateException("Could not finalize model download.");
@@ -832,11 +833,9 @@ public final class TaiModelDownloader {
         return name.isEmpty() ? "model.bin" : name;
     }
 
-    private boolean looksLikeModelFile(@NonNull File file, @NonNull String originalName) {
-        String lowerName = originalName.toLowerCase(Locale.ROOT);
-        if (!lowerName.endsWith(".litertlm") && !lowerName.endsWith(".task") && !lowerName.endsWith(".tflite")) {
-            return false;
-        }
+    @VisibleForTesting
+    static boolean looksLikeModelFile(@NonNull File file, @NonNull String originalName, @Nullable String architecture) {
+        if (!TaiModelSpec.isModelFile(originalName, architecture)) return false;
         if (file.length() < 1024L * 1024L) {
             return false;
         }
@@ -844,7 +843,8 @@ public final class TaiModelDownloader {
             byte[] buffer = new byte[256];
             int read = input.read(buffer);
             if (read <= 0) return false;
-            String prefix = new String(buffer, 0, read, StandardCharsets.UTF_8).trim().toLowerCase();
+            String prefix = new String(buffer, 0, read, StandardCharsets.UTF_8).trim().toLowerCase(Locale.ROOT);
+            if (originalName.toLowerCase(Locale.ROOT).endsWith(".gguf")) return prefix.startsWith("gguf");
             return !(prefix.startsWith("<!doctype html") || prefix.startsWith("<html") || prefix.contains("<head"));
         } catch (Exception e) {
             return false;

@@ -15,7 +15,8 @@ public class InFrontTest {
 
     /**
      * Any walk between the pages and the Workspaces: what is in front follows the last step alone, never the way
-     * there, and exactly one thing is in front. The page behind a Workspace is the one it was opened from.
+     * there, and exactly one thing is in front. Once at rest a Workspace has Home behind it, also when it was opened
+     * from the Assistant.
      */
     @Test public void whatIsInFrontNeverDependsOnTheWayThere() {
         Random random = new Random(564);
@@ -30,6 +31,9 @@ public class InFrontTest {
             assertEquals(!toWorkspace && page == PageKind.HOME, mFront.homePage());
             assertEquals(!toWorkspace && page == PageKind.ASSISTANT, mFront.assistant());
             assertEquals(page, mFront.behind());
+            assertEquals(toWorkspace && page == PageKind.ASSISTANT, mFront.homeIsToWait());
+            if (mFront.homeIsToWait()) mWall = page = PageKind.HOME;
+            assertEquals(false, mFront.homeIsToWait());
             assertEquals(1, (mFront.workspace() ? 1 : 0) + (mFront.homePage() ? 1 : 0) + (mFront.assistant() ? 1 : 0));
         }
     }
@@ -39,5 +43,7 @@ public class InFrontTest {
         mWall = PageKind.TERMINAL;
         assertEquals(false, mFront.homePage());
         assertEquals(false, mFront.assistant());
+        mWorkspace = true;
+        assertEquals(false, mFront.homeIsToWait());
     }
 }

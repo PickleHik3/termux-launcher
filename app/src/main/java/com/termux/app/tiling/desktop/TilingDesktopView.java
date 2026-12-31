@@ -1003,6 +1003,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return mMotion != null;
     }
 
+    /** Whether {@code level} alone shows: no move is under way and no finger holds the stack. */
+    boolean standsOn(int level) {
+        return mPosition == level && mMotion == null && !mPlaceDragging;
+    }
+
     /** The position, a level: 0 Home, n Workspace n. */
     float position() {
         return mPosition;

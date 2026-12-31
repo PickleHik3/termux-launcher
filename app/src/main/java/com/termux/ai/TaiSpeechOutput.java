@@ -75,7 +75,7 @@ final class TaiSpeechOutput {
         long started = SystemClock.elapsedRealtime();
         Session session = new Session(true);
         current = session;
-        TaiTtsPlayer player = new TaiTtsPlayer(context, router.ttsSampleRate());
+        TaiTtsPlayer player = new TaiTtsPlayer(context, TtsRuntime.SAMPLE_RATE);
         try {
             if (!player.start()) {
                 return error(409, "tts_audio_busy", "The phone's audio is busy (a call or another app has it); try again in a moment.");
@@ -96,8 +96,11 @@ final class TaiSpeechOutput {
             }
             if (failed) return result;
             long firstSound = player.firstSoundAtMs();
-            result.put("played", !session.isCancelled() && !player.isStopped());
-            result.put("stopped", session.isCancelled() || player.isStopped());
+            boolean stopped = session.isCancelled() || player.isStopped();
+            result.put("played", !stopped);
+            result.put("stopped", stopped);
+            // Synthesis runs ahead of the speaker, so its count is not how many were heard.
+            if (stopped) result.remove("sentences");
             result.put("firstSoundMs", firstSound < 0 ? -1L : firstSound - started);
             return result;
         } finally {
@@ -122,7 +125,7 @@ final class TaiSpeechOutput {
         Session session = new Session(false);
         current = session;
         String batch = UUID.randomUUID().toString();
-        int sampleRate = router.ttsSampleRate();
+        int sampleRate = TtsRuntime.SAMPLE_RATE;
         try {
             return router.synthesizeSpeech(spec, request.text, request.voice, request.speed, (samples, count, index) -> {
                 File out = new File(dir, FILE_PREFIX + batch + "-" + index + ".pcm");
