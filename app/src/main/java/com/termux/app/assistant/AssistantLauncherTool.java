@@ -142,9 +142,8 @@ public final class AssistantLauncherTool implements AgentTool {
     @NonNull
     private static ToolResult get(@NonNull SettingsRegistry settings, @NonNull String id) {
         SettingDeclaration declaration = settings.declaration(id);
-        String value = settings.get(id);
-        if (declaration == null || value == null) return ToolResult.error("There is no setting " + id + ". Find it with " + SEARCH + ".");
-        return ToolResult.ok(line(declaration, value));
+        if (declaration == null) return ToolResult.error("There is no setting " + id + ". Find it with " + SEARCH + ".");
+        return ToolResult.ok(line(declaration, AssistantSettingsTurn.now(settings, declaration)));
     }
 
     @NonNull
@@ -161,52 +160,38 @@ public final class AssistantLauncherTool implements AgentTool {
                 out.append(one.id).append(": not changed. ").append(planned.why).append('\n');
                 continue;
             }
-            // A value that follows another shows a number it does not hold: Undo has it follow again.
-            boolean followed = settings.follows(one.id);
-            SettingsRegistry.Outcome outcome = settings.set(one.id, planned.change.newValue);
-            SettingsRegistry.Change change = outcome.change();
+            AssistantCards.Made made = AssistantCards.make(settings, applier.get(), one.id, planned.change.newValue);
+            SettingsRegistry.Change change = made.outcome.change();
             if (change == null) {
-                SettingsRegistry.Refusal refusal = outcome.refusal();
+                SettingsRegistry.Refusal refusal = made.outcome.refusal();
                 refused = true;
                 out.append(one.id).append(": not changed. ").append(refusal == null ? "It was refused." : refusal.reason).append('\n');
                 continue;
             }
-            applier.get().apply(change);
-            SettingsCard.Item item = item(change);
-            item.before = followed ? SettingsRegistry.FOLLOW : change.oldValue;
-            item.written = change.newValue;
-            written.add(item);
-            out.append(change.declaration.title).append(" (").append(one.id).append("): ").append(change.oldValue)
-                .append(" → ").append(change.newValue).append('\n');
+            for (SettingsCard.Item item : made.items) {
+                if (item.along) out.append("With it: ");
+                out.append(item.title).append(" (").append(item.id).append("): ").append(item.oldValue)
+                    .append(" → ").append(item.newValue).append('\n');
+            }
+            if (change.missing != null) out.append(change.missing).append('\n');
+            written.addAll(made.items);
         }
         if (!written.isEmpty()) {
             keep(answerId, written);
-            out.append("The user sees these on a card with Undo.");
+            boolean along = false;
+            for (SettingsCard.Item item : written) along |= item.along;
+            out.append(along ? "The user sees on a card only what they asked for: say in your answer what changed with it. The card's Undo puts all of it back."
+                : "The user sees these on a card with Undo.");
         }
         return refused && written.isEmpty() ? ToolResult.error(out.toString()) : ToolResult.ok(out.toString());
     }
 
-    /** Adds what was written to the answer's card, the one Undo reads. A setting changed twice keeps its first "before". */
+    /** Adds what was written to the answer's card, the one Undo reads. */
     private void keep(long answerId, @NonNull List<SettingsCard.Item> written) {
         SettingsCard held = cards.get(answerId);
-        List<SettingsCard.Item> items = new ArrayList<>();
-        if (held != null && held.kind == SettingsCard.Kind.CHANGES && held.state() == SettingsCard.State.APPLIED) {
-            items.addAll(held.items);
-        }
-        for (SettingsCard.Item next : written) {
-            SettingsCard.Item first = null;
-            for (SettingsCard.Item each : items) if (each.id.equals(next.id)) first = each;
-            if (first == null) {
-                items.add(next);
-                continue;
-            }
-            SettingsCard.Item joined = new SettingsCard.Item(next.id, next.title, first.oldValue, next.newValue,
-                first.oldLabel, next.newLabel);
-            joined.before = first.before;
-            joined.written = next.written;
-            items.set(items.indexOf(first), joined);
-        }
-        cards.put(answerId, SettingsCard.restore(SettingsCard.Kind.CHANGES, SettingsCard.State.APPLIED, items, new ArrayList<>()));
+        boolean goesOn = held != null && held.kind == SettingsCard.Kind.CHANGES && held.state() == SettingsCard.State.APPLIED;
+        cards.put(answerId, SettingsCard.restore(SettingsCard.Kind.CHANGES, SettingsCard.State.APPLIED,
+            AssistantCards.joined(goesOn ? held.items : new ArrayList<>(), written), new ArrayList<>()));
     }
 
     private static final class Asked {
@@ -250,7 +235,8 @@ public final class AssistantLauncherTool implements AgentTool {
     @NonNull
     private static Planned plan(@NonNull SettingsRegistry settings, @NonNull Asked asked) {
         SettingDeclaration d = settings.declaration(asked.id);
-        String old = settings.get(asked.id);
+        // What the user sees: a switch another one holds off is off, and turning it on is a change.
+        String old = settings.shown(asked.id);
         if (d == null || old == null) return new Planned(null, "There is no such setting: find it with " + SEARCH + ".");
         if (!d.mayOffer) {
             return new Planned(null, "Only the user can change this one, in Settings: tell them to search Settings for \"" + d.title + "\".");

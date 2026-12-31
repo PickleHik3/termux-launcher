@@ -591,7 +591,9 @@ launcherctl config apply FILE
 
 Reads and changes the launcher's settings by id, the same ones Settings and edit mode
 change. `list` prints every setting with its value; `set` takes effect at once while the launcher
-is open. A value outside a setting's range is refused and nothing changes. `export` prints your
+is open. A value outside a setting's range is refused and nothing changes. A switch that needs others moved,
+such as Glass refraction while Reduce idle activity holds it off, moves them as its row in Settings does: the
+answer names them under `also`. A `note` says what Android still has to allow before the change shows. `export` prints your
 setup as `ID = VALUE` lines, and `apply` checks every line of a file before changing anything.
 Every id, its values and its default are on the [settings reference](Settings_Reference.md).
 

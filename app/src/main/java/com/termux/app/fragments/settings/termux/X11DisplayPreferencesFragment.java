@@ -124,19 +124,11 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
             return;
         }
         backend.setOnPreferenceChangeListener((preference, value) -> {
-            Context context = getContext();
-            if (context == null) return true;
-            boolean wayland = com.termux.app.wayland.LinuxDisplayBackend.resolve(
-                String.valueOf(value), true) == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
-            com.termux.app.wayland.WaylandAppRunner runner =
-                com.termux.app.wayland.WaylandAppRunner.shared(context);
-            // The choice stops nothing: windows stay open and the socket stays owned.
-            runner.setWaylandChosen(wayland);
-            // Set-up installed for the display chosen then: the row says what this one lacks
-            // (the offer itself comes from LinuxAppsMissingOffer's watch on the setting).
-            com.termux.app.wayland.LinuxDisplayBackend chosen = wayland
-                ? com.termux.app.wayland.LinuxDisplayBackend.WAYLAND
-                : com.termux.app.wayland.LinuxDisplayBackend.X11;
+            if (getContext() == null) return true;
+            // Set-up installed for the display chosen then: the row says what this one lacks. New
+            // shells hear of the choice from LinuxAppsMissingOffer's watch on the setting.
+            com.termux.app.wayland.LinuxDisplayBackend chosen =
+                com.termux.app.wayland.LinuxDisplayBackend.resolve(String.valueOf(value), true);
             refreshSetupRow(chosen);
             mSetupRow.offerOnSwitch(chosen);
             return true;

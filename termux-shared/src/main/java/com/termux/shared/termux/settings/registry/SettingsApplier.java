@@ -34,18 +34,27 @@ public final class SettingsApplier {
         mHost = host;
     }
 
-    /** Refreshes for {@code change}; nothing for a null (refused) save or one that moved nothing. */
+    /**
+     * Refreshes for {@code change} and what moved along with it, each refresh once; nothing for a
+     * null (refused) save or one that moved nothing.
+     */
     public void apply(@Nullable SettingsRegistry.Change change) {
-        if (change == null || !change.changed()) return;
-        SettingRefresh refresh = change.declaration.refresh;
-        if (!refresh.isCarriedOut()) return;
+        if (change == null) return;
+        EnumSet<SettingRefresh> owed = EnumSet.noneOf(SettingRefresh.class);
+        for (SettingsRegistry.Change each : change.along) owe(each, owed);
+        owe(change, owed);
+        if (owed.isEmpty()) return;
         synchronized (this) {
             if (!mHost.isLauncherResumed()) {
-                mPending.add(refresh);
+                mPending.addAll(owed);
                 return;
             }
         }
-        mHost.run(refresh);
+        for (SettingRefresh refresh : owed) mHost.run(refresh);
+    }
+
+    private static void owe(@NonNull SettingsRegistry.Change change, @NonNull EnumSet<SettingRefresh> owed) {
+        if (change.changed() && change.declaration.refresh.isCarriedOut()) owed.add(change.declaration.refresh);
     }
 
     /** The launcher resumed: runs what was owed while it was away. */

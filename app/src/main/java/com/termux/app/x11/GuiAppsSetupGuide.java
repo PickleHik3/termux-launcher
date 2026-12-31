@@ -328,15 +328,15 @@ public final class GuiAppsSetupGuide {
 
     /**
      * Stores {@code display} as the one Linux apps open under, as the Display row on the Linux apps
-     * page does (that row's change listener starts the Wayland socket for Wayland Display).
+     * page does; {@link LinuxAppsMissingOffer#watchDisplayChoice} hears it, as from every door.
      */
     public static void chooseDisplay(@NonNull Context context,
                                      @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences launcher =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
         if (launcher == null) return;
-        boolean wayland = display == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
-        String value = wayland ? com.termux.app.wayland.LinuxDisplayBackend.VALUE_WAYLAND
+        String value = display == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND
+            ? com.termux.app.wayland.LinuxDisplayBackend.VALUE_WAYLAND
             : com.termux.app.wayland.LinuxDisplayBackend.VALUE_X11;
         // Set up Linux apps is where the missing pieces get installed: its own change offers nothing. Only a
         // change is told, so one that stores what already stands leaves the next to be heard.
@@ -344,7 +344,6 @@ public final class GuiAppsSetupGuide {
             .TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND, null)))
             LinuxAppsMissingOffer.quietNextChange();
         launcher.setLinuxDisplayBackend(value);
-        com.termux.app.wayland.WaylandAppRunner.shared(context).setWaylandChosen(wayland);
     }
 
     /**

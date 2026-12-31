@@ -113,9 +113,9 @@ public final class LinuxAppsMissingOffer {
 
     /**
      * Follow Linux apps open in for the life of the process, whichever door changes it (either
-     * Settings page, {@code trmx}, a spoken setting): every change gets
-     * {@link #afterDisplayChange}. Main process, once; a build without the Wayland host has no
-     * choice to follow.
+     * Settings page, {@code launcherctl}, Set up Linux apps): shells started from now on get the
+     * display chosen, and every change gets {@link #afterDisplayChange}. Main process, once; a build
+     * without the Wayland host has no choice to follow.
      */
     @MainThread
     public static void watchDisplayChoice(@NonNull Context context) {
@@ -134,6 +134,8 @@ public final class LinuxAppsMissingOffer {
             preferences.noteLinuxDisplayChosen();
             // Told on the thread that wrote; the look and the notice want the main one.
             MAIN.post(() -> {
+                com.termux.app.wayland.WaylandAppRunner.shared(app).setWaylandChosen(
+                    LinuxDisplayBackend.current(app) == LinuxDisplayBackend.WAYLAND);
                 if (sQuietNext) {
                     sQuietNext = false;
                     return;

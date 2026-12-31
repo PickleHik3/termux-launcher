@@ -195,8 +195,6 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             screen.addPreference(tipsRow(context));
         }
         askForNotificationAccess(screen, context);
-        // Before the store's own veto goes in front of it.
-        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxEffectRows.bind(screen);
         store.bind(screen);
         setPreferenceScreen(screen);
         if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxEffectRows.refresh(this);

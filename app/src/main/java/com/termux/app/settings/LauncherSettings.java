@@ -63,7 +63,7 @@ public final class LauncherSettings {
         if (sRegistry == null) {
             Context app = application != null ? application : context;
             sRegistry = new SettingsRegistry(new DeviceStores(app), SettingDeclarations.ALL,
-                adapters.forDevice(app), RunnableChoices.forDevice());
+                adapters.forDevice(app), RunnableChoices.forDevice(), ChangedByHand.forDevice(app));
             sRegistryApp = application;
         }
         return sRegistry;

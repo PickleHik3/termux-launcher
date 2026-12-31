@@ -6,6 +6,9 @@ import androidx.annotation.Nullable;
 import com.termux.shared.termux.settings.registry.SettingsApplier;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -105,23 +108,92 @@ public final class AssistantCards {
         SettingsCard card = get(messageId);
         if (card == null || card.kind != SettingsCard.Kind.CHANGES
             || card.state() != SettingsCard.State.PROPOSED) return false;
+        List<SettingsCard.Item> along = new ArrayList<>();
         boolean wrote = false;
         for (SettingsCard.Item item : card.items) {
-            // A value that follows another shows a number it does not hold: Undo has it follow again.
-            boolean followed = registry.follows(item.id);
-            SettingsRegistry.Outcome outcome = registry.set(item.id, item.newValue);
-            SettingsRegistry.Change change = outcome.change();
-            if (change == null) continue;
+            Made made = make(registry, applier, item.id, item.newValue);
+            if (made.items.isEmpty()) continue;
             wrote = true;
-            item.before = followed ? SettingsRegistry.FOLLOW : change.oldValue;
-            item.written = change.newValue;
-            applier.apply(change);
+            item.before = made.items.get(0).before;
+            item.written = made.items.get(0).written;
+            along.addAll(made.items.subList(1, made.items.size()));
         }
         if (wrote) {
-            card.setState(SettingsCard.State.APPLIED);
-            persist(messageId, card);
+            put(messageId, SettingsCard.restore(card.kind, SettingsCard.State.APPLIED, joined(card.items, along), card.links));
         }
         return wrote;
+    }
+
+    /** One change as the Assistant makes it: what the registry answered, and what it wrote. */
+    static final class Made {
+        @NonNull final SettingsRegistry.Outcome outcome;
+        /** The setting itself, then what moved along with it, each as Undo needs it; empty when it was refused. */
+        @NonNull final List<SettingsCard.Item> items;
+
+        private Made(@NonNull SettingsRegistry.Outcome outcome, @NonNull List<SettingsCard.Item> items) {
+            this.outcome = outcome;
+            this.items = items;
+        }
+    }
+
+    /** Sets {@code id} as a hand in Settings would, refreshes the screen, and keeps what each setting held before. */
+    @NonNull
+    static Made make(@NonNull SettingsRegistry registry, @NonNull SettingsApplier applier,
+                     @NonNull String id, @NonNull String value) {
+        // A value that follows another shows a number it does not hold: Undo has it follow again.
+        boolean followed = registry.follows(id);
+        String shown = registry.shown(id);
+        Map<String, String> before = new HashMap<>();
+        for (SettingsRegistry.Change each : registry.previewAlong(id, value)) {
+            before.put(each.id, registry.follows(each.id) ? SettingsRegistry.FOLLOW
+                : registry.holdsOwn(each.id) ? each.oldValue : SettingsRegistry.DEFAULT);
+        }
+        SettingsRegistry.Outcome outcome = registry.set(id, value);
+        SettingsRegistry.Change change = outcome.change();
+        List<SettingsCard.Item> items = new ArrayList<>();
+        if (change == null) return new Made(outcome, items);
+        applier.apply(change);
+        items.add(written(change, shown == null ? change.oldValue : shown,
+            followed ? SettingsRegistry.FOLLOW : change.oldValue, false));
+        for (SettingsRegistry.Change each : change.along) {
+            String held = before.get(each.id);
+            items.add(written(each, each.oldValue, held == null ? each.oldValue : held, true));
+        }
+        return new Made(outcome, items);
+    }
+
+    @NonNull
+    private static SettingsCard.Item written(@NonNull SettingsRegistry.Change change, @NonNull String shown,
+                                             @NonNull String before, boolean along) {
+        SettingsCard.Item item = new SettingsCard.Item(change.id, change.declaration.title, shown, change.newValue,
+            AssistantSettingsTurn.label(change.declaration, shown),
+            AssistantSettingsTurn.label(change.declaration, change.newValue), along);
+        item.before = before;
+        item.written = change.newValue;
+        return item;
+    }
+
+    /**
+     * {@code held} and then {@code written}, each setting once: one changed twice keeps its first
+     * "before", and is listed when it was asked for either time.
+     */
+    @NonNull
+    static List<SettingsCard.Item> joined(@NonNull List<SettingsCard.Item> held, @NonNull List<SettingsCard.Item> written) {
+        List<SettingsCard.Item> items = new ArrayList<>(held);
+        for (SettingsCard.Item next : written) {
+            SettingsCard.Item first = null;
+            for (SettingsCard.Item each : items) if (each.id.equals(next.id)) first = each;
+            if (first == null) {
+                items.add(next);
+                continue;
+            }
+            SettingsCard.Item both = new SettingsCard.Item(next.id, next.title, first.oldValue, next.newValue,
+                first.oldLabel, next.newLabel, first.along && next.along);
+            both.before = first.written == null ? next.before : first.before;
+            both.written = next.written;
+            items.set(items.indexOf(first), both);
+        }
+        return items;
     }
 
     /** Closes an offered card without writing anything: it stays as "Not applied". False if it is not a proposed change. */
@@ -147,7 +219,7 @@ public final class AssistantCards {
         for (SettingsCard.Item item : card.items) {
             if (item.written == null) continue;
             String back = item.before != null ? item.before : item.oldValue;
-            SettingsRegistry.Change change = registry.set(item.id, back).change();
+            SettingsRegistry.Change change = registry.setAlone(item.id, back).change();
             if (change != null) applier.apply(change);
         }
         card.setState(SettingsCard.State.UNDONE);
