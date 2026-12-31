@@ -5,6 +5,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Build;
+import android.os.Looper;
 import android.view.View;
 
 import org.junit.Before;
@@ -12,8 +13,10 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
+import com.termux.app.chrome.scene.LiveSceneFrame;
 import com.termux.app.terminal.PaneGlassBackdropView;
 
 import java.util.ArrayDeque;
@@ -67,9 +70,16 @@ public class WallpaperBlurCacheTest {
     public void askingForAPictureHasNoSayInTheShadersBlur() {
         // The pane style asks for one at Terminal background blur on every restyle and nothing draws
         // it: that ask blurred the glass over a shader wallpaper by turns at its blur and the windows'.
-        int before = com.termux.app.chrome.scene.LiveSceneFrame.blurRadiusDp();
-        cache.obtain(before + 8, wallpaperFrame);
-        assertEquals(before, com.termux.app.chrome.scene.LiveSceneFrame.blurRadiusDp());
+        LiveSceneFrame.Surface window = () -> { };
+        LiveSceneFrame.noteDrawn(window, 25);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(25, LiveSceneFrame.blurRadiusDp());
+
+        cache.obtain(8, wallpaperFrame);
+
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(25, LiveSceneFrame.blurRadiusDp());
+        LiveSceneFrame.clear();
     }
 
     @Test
