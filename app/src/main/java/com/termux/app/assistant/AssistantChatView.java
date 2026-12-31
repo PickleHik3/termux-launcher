@@ -46,8 +46,6 @@ final class AssistantChatView extends LinearLayout {
     private final AssistantThreadAdapter adapter;
     private final FrameLayout threadFrame;
     private final AssistantEmptyPage empty;
-    private boolean emptyWanted;
-    private boolean composing;
     private final ImageButton jump;
     private final AssistantQuestionLine line;
     private final AssistantComposer composer;
@@ -403,35 +401,17 @@ final class AssistantChatView extends LinearLayout {
     }
 
     void showEmpty(boolean show) {
-        emptyWanted = show;
         if (inChat == show) {
             inChat = !show;
             placeLine();
             requestLayout();
         }
-        applyEmptyState();
-    }
-
-    /**
-     * True on the Composing screen (empty thread, typing or dictating): the empty block steps
-     * aside; false (Idle): the block shows when the thread is empty.
-     */
-    void setComposing(boolean composing) {
-        this.composing = composing;
-        applyEmptyState();
+        AssistantUi.setVisible(empty, show);
     }
 
     /** Whether the chosen model runs on the phone: the empty chat says so. */
     void setOnDevice(boolean onDevice) {
         empty.setOnDevice(onDevice);
-    }
-
-    private boolean idle() {
-        return emptyWanted && !composing;
-    }
-
-    private void applyEmptyState() {
-        AssistantUi.setVisible(empty, idle());
     }
 
     boolean isEmptyShown() { return empty.getVisibility() == VISIBLE; }

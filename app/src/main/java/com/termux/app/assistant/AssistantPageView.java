@@ -142,8 +142,7 @@ public class AssistantPageView extends PaneContentFrame
             ViewGroup.LayoutParams.MATCH_PARENT));
         addView(chats, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        controller = new AssistantPageController(context, this, host, this, chat, chats, palette,
-            state -> chat.setComposing(state.composing));
+        controller = new AssistantPageController(context, this, host, this, chat, chats, palette);
         holder[0] = controller;
         applyStyle(null);
         // The views were made with the theme's roles; the first dress always reaches them.

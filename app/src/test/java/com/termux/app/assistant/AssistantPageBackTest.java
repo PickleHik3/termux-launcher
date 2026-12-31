@@ -122,13 +122,11 @@ public class AssistantPageBackTest {
 
     private void assertTyping(AssistantPageView view, EditText field) {
         assertTrue(field.hasFocus());
-        assertEquals(AssistantScreen.Screen.COMPOSING, view.controllerForTest().screenForTest());
-        assertFalse(view.chatForTest().isEmptyShown());
+        assertTrue(view.isTyping());
     }
 
     private void assertIdle(AssistantPageView view, EditText field) {
         assertFalse("the field lost focus", field.hasFocus());
-        assertEquals(AssistantScreen.Screen.IDLE, view.controllerForTest().screenForTest());
         assertTrue(view.chatForTest().isEmptyShown());
     }
 

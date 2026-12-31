@@ -62,7 +62,7 @@ import java.util.concurrent.Executors;
 /**
  * Runs the Assistant page: it draws the {@link Conversation}'s snapshot (the open chat, what is
  * sent and held, the Chats list) and passes the person's actions to it, and it runs the model
- * chip, notice and sheet, dictation and the screen. It listens only while the page is on
+ * chip, notice and sheet, and dictation. It listens only while the page is on
  * screen; an answer that kept going meanwhile is read again (its live text included) when the
  * page returns.
  */
@@ -78,12 +78,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private static final long UNDO_MS = AppNoticeHostView.HOLD_UNDO_MS + AppNoticeHostView.HOLD_LONG_MS;
 
     private final Context context;
-    /** The facts the screen derives from, and Back's next step. */
+    /** What Back has to know, and its next step. */
     private final AssistantScreen screen = new AssistantScreen();
-    /** The state the views were last dressed for, so a repeat reaches nobody. */
-    @Nullable private AssistantScreen.State appliedScreen;
-    /** The page dresses its views for the screen it is given. */
-    private final java.util.function.Consumer<AssistantScreen.State> dress;
     /** The launcher's settings registry, fetched once per page: render, Apply and Undo reuse it. */
     @Nullable private SettingsRegistry deviceRegistry;
     private final View page;
@@ -159,19 +155,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     AssistantPageController(@NonNull Context context, @NonNull View page, @NonNull PageHost host,
                             @NonNull Page self, @NonNull AssistantChatView chatView,
-                            @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette,
-                            @NonNull java.util.function.Consumer<AssistantScreen.State> dress) {
-        this(context, page, host, self, chatView, chatsView, palette, dress, null);
+                            @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette) {
+        this(context, page, host, self, chatView, chatsView, palette, null);
     }
 
     /** {@code conversation} null builds the page's own, over the app's engine and chat store. */
     AssistantPageController(@NonNull Context context, @NonNull View page, @NonNull PageHost host,
                             @NonNull Page self, @NonNull AssistantChatView chatView,
                             @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette,
-                            @NonNull java.util.function.Consumer<AssistantScreen.State> dress,
                             @Nullable Conversation conversation) {
         this.context = context;
-        this.dress = dress;
         this.page = page;
         this.host = host;
         dock = host.dock();
@@ -242,7 +235,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         // a download that ended meanwhile is noted against the last state the page drew.
         status.removeObserver(this);
         status.addObserver(this);
-        updateScreen();
         stage.onShown();
         AssistantShells.shared().setSharedChanged(this::scheduleRender);
         // Settings may have changed what was said of the folder; one the chat has only now is looked at below.
@@ -286,7 +278,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         accounts.setObserver(null);
         engine.removeListener(engineListener);
         screen.setDictating(false);
-        updateScreen();
         engine.releaseSettingsLookup();
         AssistantCards.shared().clear();
         // A question held for a model on its way (downloading, loading) is sent when it is ready,
@@ -447,7 +438,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         stage.onDrawn();
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
-        updateScreen();
         if (follow) chatView.followEnd(goes);
         else chatView.updateJump();
         // An agent that waits for a place can be stopped before it has one.
@@ -473,7 +463,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         makeRoomToAnswer(snap);
         updateChip();
         updateNotice();
-        updateScreen(snap);
+        tellOnDevice(snap);
         // An answer the store still calls streaming that nobody is writing: read it as the store has it.
         if (!renderScheduled) conversation.rereadStale(snap);
     }
@@ -897,20 +887,15 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
     }
 
-    // ---------------------------------------------------------------------------- the empty page and the screen
+    // ---------------------------------------------------------------------------- the empty page
 
-    private void updateScreen() {
-        updateScreen(conversation.snapshot());
-    }
-
-    /** The on-device line and the screen follow the model and the request that runs. */
-    private void updateScreen(@NonNull Conversation.Snapshot snap) {
+    /** The empty chat says that the model runs on the phone. */
+    private void tellOnDevice(@NonNull Conversation.Snapshot snap) {
         AssistantModelStatus.Snapshot model = snapshot;
         // An agent brings its own model, which is online.
         AssistantModelStatus.Kind kind = model == null || snap.agent != null ? null : model.defaultModel.state.kind;
         chatView.setOnDevice(kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
             || kind == AssistantModelStatus.Kind.DOWNLOADED);
-        dressScreen();
     }
 
     /**
@@ -923,14 +908,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantModelStatus.State state = snapshot.defaultModel.state;
         return state.kind == AssistantModelStatus.Kind.DOWNLOADING && !state.paused
             || state.kind == AssistantModelStatus.Kind.LOADING;
-    }
-
-    /** The screen from {@link AssistantScreen}; the empty chat follows it, only on a change. */
-    private void dressScreen() {
-        AssistantScreen.State next = screen.state();
-        if (next == appliedScreen) return;
-        appliedScreen = next;
-        dress.accept(next);
     }
 
     /** What the controller hears of the engine itself: what an answer used. */
@@ -1123,7 +1100,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
         backToField(String.join("\n", texts));
         conversation.stop();
-        updateScreen();
     }
 
     @Override
@@ -1697,7 +1673,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         offerSummary();
         Conversation.Snapshot snap = conversation.snapshot();
         chatView.composer().setWork(answerWork(snap));
-        updateScreen(snap);
+        tellOnDevice(snap);
         conversation.setModelReady(AssistantModelPresenter.canAnswer(next));
     }
 
@@ -2114,7 +2090,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         // It writes in the chat, so the list over that one goes.
         if (focused && screen.chatsOpen()) closeChats();
         screen.setFieldFocused(focused);
-        updateScreen();
         typingFocusChanged(focused);
     }
 
@@ -2165,7 +2140,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void onFinished(@NonNull String text, boolean cancelled, boolean failed, @Nullable String why) {
                 chatView.composer().setListening(false);
                 screen.setDictating(false);
-                updateScreen();
                 if (cancelled) return;
                 // What stopped it, as the keyboard's dictation says it; what was heard before is still used.
                 if (why != null) AppNotice.show(context, R.drawable.ic_rl_mic, context.getString(R.string.voice_input_stopped, why), true);
@@ -2177,7 +2151,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             }
         });
         screen.setDictating(result == AssistantDictation.Start.STARTED);
-        updateScreen();
         if (result == AssistantDictation.Start.NO_PERMISSION) showMicNotice();
         else if (result == AssistantDictation.Start.NO_SPEECH_MODEL) showSpeechNotice();
         else if (result == AssistantDictation.Start.FAILED) {
@@ -2268,14 +2241,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         group.setDescendantFocusability(before);
     }
 
-    @Nullable AssistantScreen.Screen screenForTest() {
-        return appliedScreen == null ? null : appliedScreen.screen;
-    }
-
-    /** Puts the page on its Conversation screen without a chat behind it. */
+    /** The page is in a chat, with none behind it. */
     void conversationShownForTest() {
         screen.setThreadEmpty(false);
-        updateScreen();
     }
 
     boolean watchesKeyboard() {
@@ -2302,14 +2270,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void onCancelDictation() {
         screen.setDictating(false);
-        updateScreen();
         dictation.cancel();
     }
 
     @Override
     public void onDoneDictation() {
         screen.setDictating(false);
-        updateScreen();
         dictation.stop(true);
     }
 }

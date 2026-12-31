@@ -1841,6 +1841,8 @@ public final class PaneWallLayout extends ViewGroup
             View page = mPageViews.get(place);
             if (page == null || page.getVisibility() != VISIBLE || page.getWidth() <= 0) continue;
             if (!(Math.abs(page.getTranslationX()) < 0.5f)) continue;
+            // It marks a border; the swipe is there without one.
+            if (page instanceof DressedPage && !((DressedPage) page).framed()) continue;
             if (place == PageKind.HOME && loadHomeGrabber(page)) {
                 // Home's stands over the keyboard, centred on the screen, and slides with its page.
                 mGrabber.drawHome(canvas, mHomePill[0], mHomePill[1], mHomePill[2],

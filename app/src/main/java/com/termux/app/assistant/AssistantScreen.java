@@ -3,32 +3,11 @@ package com.termux.app.assistant;
 import androidx.annotation.NonNull;
 
 /**
- * Which screen the AI page shows and what Back does next: the page's facts in, one answer out.
- * Pure (no views, no Android), so the rules are a table in a unit test. The controller is its
- * adapter: it feeds the facts as they happen (the composer's focus listener is the only source of
- * the focus fact), applies {@link #state()} to the views and runs the effect {@link #nextBack()}
- * names.
+ * What Back does next on the Assistant's page: the page's facts in, one answer out. Pure (no views, no Android), so the
+ * rules are a table in a unit test. The controller is its adapter: it feeds the facts as they happen (the composer's
+ * focus listener is the only source of the focus fact) and runs the effect {@link #nextBack()} names.
  */
 final class AssistantScreen {
-
-    /** Idle (empty thread, nothing typed), Composing (empty thread, typing or dictating), Conversation. */
-    enum Screen { IDLE, COMPOSING, CONVERSATION }
-
-    /** What the views read: the screen, and what they derive from it. */
-    static final class State {
-        final Screen screen;
-        /** The chat steps its empty block aside and drops New chat. */
-        final boolean composing;
-
-        private State(@NonNull Screen screen) {
-            this.screen = screen;
-            this.composing = screen == Screen.COMPOSING;
-        }
-    }
-
-    private static final State IDLE = new State(Screen.IDLE);
-    private static final State COMPOSING = new State(Screen.COMPOSING);
-    private static final State CONVERSATION = new State(Screen.CONVERSATION);
 
     /** One press of Back: let go of the selected chats, leave the History page, close the Chats list, lower the keyboard (dropping the field's focus), or let the chain go Home. */
     enum BackStep { STOP_SELECTING, CLOSE_HISTORY, CLOSE_CHATS, LOWER_KEYBOARD, GO_HOME }
@@ -77,13 +56,6 @@ final class AssistantScreen {
 
     boolean historyOpen() { return historyOpen; }
 
-    /** The screen's answer for the facts held. */
-    @NonNull
-    State state() {
-        if (!threadEmpty) return CONVERSATION;
-        return fieldFocused || dictating ? COMPOSING : IDLE;
-    }
-
     /** Whether the keyboard is worth asking about: a focused field, and no dictation holding the page. */
     boolean watchesKeyboard() {
         return fieldFocused && !dictating;
@@ -117,7 +89,7 @@ final class AssistantScreen {
             return selecting ? BackStep.STOP_SELECTING : historyOpen ? BackStep.CLOSE_HISTORY : BackStep.CLOSE_CHATS;
         }
         if (!fieldFocused) return BackStep.GO_HOME;
-        if (state().screen == Screen.CONVERSATION && !keyboardUp) return BackStep.GO_HOME;
+        if (!threadEmpty && !keyboardUp) return BackStep.GO_HOME;
         return BackStep.LOWER_KEYBOARD;
     }
 }
