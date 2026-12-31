@@ -104,8 +104,8 @@ public final class WebBrowser {
         /** The browser's names for the tabs that are this chat's, and for all it was asked about. */
         @NonNull volatile Set<String> its = Collections.emptySet(), known = Collections.emptySet();
         volatile boolean shown;
-        /** A picture or a frame of the page had not come when it was looked at last, and may never. */
-        volatile boolean unfinished;
+        /** Where a picture or a frame of the page had not come after the whole wait, and may never; null once all of a page came. */
+        @Nullable volatile String unfinished;
         volatile long usedMs;
 
         Tab(@NonNull String id, boolean mine) {
@@ -258,11 +258,12 @@ public final class WebBrowser {
         }
         String failed = null;
         for (int i = 0; i < commands.size() && failed == null; i++) failed = problem(answers, i);
-        Map<String, JSONObject> told = seen(tab, look, answers.subList(Math.min(commands.size(), answers.size()), answers.size()));
+        boolean opens = !commands.isEmpty() && commands.get(0).get(0).equals("goto");
+        Map<String, JSONObject> told = seen(tab, look, opens || look == LOOK, answers.subList(Math.min(commands.size(), answers.size()), answers.size()));
         for (int more = 0; !isIts(tab, told, cancelled) || !isOne(told); more++) {
             if (more == LOOKS_MORE) throw new Failed("The page did not answer. Wait, then look again.");
             List<List<String>> again = look(tab);
-            told = seen(tab, again, batch(chatId, tab, again, cancelled));
+            told = seen(tab, again, again == LOOK, batch(chatId, tab, again, cancelled));
         }
         tab.question = told.containsKey("snapshot") ? null : question(chatId, tab, cancelled);
         // The browser knows the address where its helper is let do nothing.
@@ -277,17 +278,25 @@ public final class WebBrowser {
     }
 
     private static List<List<String>> look(Tab tab) {
-        return tab.unfinished ? LOOK_ON : LOOK;
+        WebPage page = tab.page;
+        String unfinished = tab.unfinished;
+        return page != null && unfinished != null && page.isAt(unfinished) ? LOOK_ON : LOOK;
     }
 
-    /** What the look's answers say, each by its command's name, or by what was asked. */
-    private static Map<String, JSONObject> seen(Tab tab, List<List<String>> look, List<JSONObject> answers) {
+    /** What the look's answers say, each by its command's name, or by what was asked. {@code whole}: the page had all the time it gets to come. */
+    private static Map<String, JSONObject> seen(Tab tab, List<List<String>> look, boolean whole, List<JSONObject> answers) {
         Map<String, JSONObject> told = new HashMap<>();
+        boolean late = false;
         for (int i = 0; i < Math.min(look.size(), answers.size()); i++) {
-            if (look.get(i).contains("load")) tab.unfinished = isLate(answers.get(i).optString("error"));
             JSONObject result = answers.get(i).optJSONObject("result");
-            if (answers.get(i).optBoolean("success") && result != null) told.put(look.get(i).get(look.get(i).get(0).equals("eval") ? 1 : 0), result);
+            boolean done = answers.get(i).optBoolean("success");
+            if (done && result != null) told.put(look.get(i).get(look.get(i).get(0).equals("eval") ? 1 : 0), result);
+            if (!look.get(i).contains("load")) continue;
+            late = isLate(answers.get(i).optString("error"));
+            if (done) tab.unfinished = null;
         }
+        JSONObject at = told.get(WebPage.URL);
+        if (late && whole && at != null) tab.unfinished = at.optString("result");
         return told;
     }
 
@@ -437,7 +446,7 @@ public final class WebBrowser {
     }
 
     private static boolean isLate(String error) {
-        return error.contains("timed out");
+        return error.contains("Operation timed out");
     }
 
     @Nullable

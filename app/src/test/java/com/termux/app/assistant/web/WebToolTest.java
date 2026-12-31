@@ -365,8 +365,10 @@ public class WebToolTest {
 
     @Test
     public void whatNeverComesIsWaitedForOnce() throws Exception {
-        web.pages.put(SHOP + "unfinished", "- link \"On\" [ref=e1]");
+        web.pages.put(SHOP + "unfinished", "- link \"On\" [ref=e1]\n- link \"Next\" [ref=e2]");
+        web.pages.put(SHOP + "unfinished/2", "- link \"On\" [ref=e1]");
         web.does.put("e1", () -> web.url = SHOP);
+        web.does.put("e2", () -> web.url = SHOP + "unfinished/2");
         List<String> brief = Arrays.asList("domcontentloaded 8000", "load 1000"), whole = Collections.singletonList("load 8000");
         does("action", "open", "url", SHOP + "unfinished");
         assertEquals("the browser waits itself as it opens a page", brief, web.waited);
@@ -374,8 +376,15 @@ public class WebToolTest {
         does("action", "look");
         assertEquals(brief, web.waited);
         web.waited.clear();
-        assertTrue(does("action", "click", "element", "e1").contains("Blue mug"));
+        does("action", "click", "element", "e2");
         assertEquals("the words of the page it goes on to are waited for", brief, web.waited);
+        web.waited.clear();
+        does("action", "look");
+        assertEquals("and then all of it, once", whole, web.waited);
+        web.waited.clear();
+        does("action", "look");
+        assertEquals(brief, web.waited);
+        assertTrue(does("action", "click", "element", "e1").contains("Blue mug"));
         web.waited.clear();
         does("action", "look");
         assertEquals(whole, web.waited);
