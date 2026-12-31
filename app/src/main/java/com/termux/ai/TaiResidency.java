@@ -523,7 +523,7 @@ public final class TaiResidency {
      * TinyASR it is one language pack: it loads more only while there is room.
      */
     public static long sttEstimateBytes(@NonNull TaiModelSpec spec) {
-        if (TaiSpeechModels.isTinyAsr(spec.id)) return TinyAsrSttRuntime.PACK_BYTES;
+        if (TaiSpeechModels.isTinyAsr(spec.id)) return TinyAsrSttRuntime.FIRST_PACK_BYTES;
         long factorTenths = MultiBackendTaiRuntime.isParakeetModel(spec) ? PARAKEET_STT_FACTOR_TENTHS : STT_FACTOR_TENTHS;
         return fileBytes(spec) * factorTenths / 10L;
     }

@@ -625,7 +625,9 @@ public final class TaiSpeech {
      * The budget for a speech model that is not resident yet, the embedding decision's twin: the
      * measured or file-size estimate (× 1.9, see {@link TaiResidency#STT_FACTOR_TENTHS}) against
      * what is free plus the STT resident it replaces, idle embeddings — and, for STT alone, idle
-     * chat — evicted if that is what it takes. {@code null} means go ahead.
+     * chat — evicted if that is what it takes. {@code null} means go ahead. A speech model is there while
+     * someone speaks and goes soon after, so it keeps the lower floor of a momentary load: a 4 GB phone
+     * with 1.1 GB free is at the line of a load that stays.
      */
     @Nullable
     private JSONObject decideSttLoad(@NonNull TaiModelSpec spec) throws JSONException {
@@ -638,7 +640,8 @@ public final class TaiSpeech {
             : TaiLoadBudget.Estimate.ratio(TaiResidency.sttEstimateBytes(spec), 0L);
         TaiLoadBudget.Plan plan = TaiLoadBudget.planFixed(estimate, "cpu", device.physicalMemoryBytes, available,
             TaiResidency.evictionCandidates(residents, TaiResidency.Kind.STT, spec.backend,
-                TaiFunction.VOICE_TYPING, System.currentTimeMillis()), manager.gateConditions());
+                TaiFunction.VOICE_TYPING, System.currentTimeMillis()), manager.gateConditions(),
+            sttIdleLimitMs > 0L && sttIdleLimitMs <= TaiLoadBudget.MOMENTARY_DEADLINE_MS);
         if (!plan.fits) return TaiManager.openAiError(TaiManager.insufficientMemory(spec.displayName, plan));
         manager.evict(plan);
         return null;

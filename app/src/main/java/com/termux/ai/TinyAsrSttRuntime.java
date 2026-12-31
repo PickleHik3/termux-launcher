@@ -63,10 +63,12 @@ final class TinyAsrSttRuntime implements SttRuntime {
     /** The longest sound the 20 s window holds with that silence. */
     private static final int MAX_SAMPLES = 19 * TinyAsrFeatures.SAMPLE_RATE;
     /**
-     * What one pack takes of the phone's free memory: 245 MB was measured on the HTC (12-31), half of it the
+     * What one more pack takes of the phone's free memory: 245 MB was measured on the HTC (12-31), half of it the
      * encoder's working space for its longest window.
      */
     static final long PACK_BYTES = 245L << 20;
+    /** What the first pack takes in a process that has loaded nothing yet: 306 MB on the HTC (12-31). */
+    static final long FIRST_PACK_BYTES = 306L << 20;
     private static final int LANGUAGE_SLOTS = 16;
     private static final int WIDTH = 512;
 
