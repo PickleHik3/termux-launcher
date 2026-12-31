@@ -948,8 +948,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void restyle(boolean recreate) {
-            // Home's own rows (its lock, labels, folders) are read here and as the launcher starts.
-            applyHomeSettings();
             reloadActivityStyling(recreate);
         }
 
@@ -10090,6 +10088,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 azEngine().resetAzGestureState(true);
                 mAzScrubRowView = next;
+                // A row's own default ticks: it takes the setting as it comes into use.
+                applyAppIconSettings();
                 next.setScrubCallback(azEngine().scrubCallback());
                 next.setLetterChosenListener(azEngine()::openFirstAppOf);
                 next.setBarEdge(mAzScrubEdge);
@@ -21434,8 +21434,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Settings › Home's rows that shape the Home pages ({@link
-     * com.termux.app.launcher.home.HomeSettings}), pushed into the pane as the launcher comes to
-     * the front: Settings is another activity, so a change there is always followed by this.
+     * com.termux.app.launcher.home.HomeSettings}), pushed into the pane as the launcher starts and
+     * comes to the front, and by {@link #refresh} when one that shows on Home is written.
      */
     private void applyHomeSettings() {
         if (mWidgetPaneController == null) return;

@@ -147,8 +147,10 @@ public class ListenerSettingsHaveAReaderTest {
         return new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
     }
 
-    /** The launcher's and the preferences' sources, without the registry and the Settings rows. */
-    /** The launcher's own sources. ScreenRefresh is not one: it says which part follows a setting, and reads none. */
+    /**
+     * The launcher's and the preferences' sources, without the registry and the Settings rows, and without ScreenRefresh,
+     * which says which part follows a setting and reads none.
+     */
     private static List<Path> sources() throws IOException {
         List<Path> sources = new ArrayList<>();
         for (String root : new String[] {"src/main/java", "app/src/main/java",
