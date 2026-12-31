@@ -10452,6 +10452,13 @@ public class TilingDesktopTest {
      * motion on; tab {@code carried} torn out of the row: the carry runs, the finger at {@code out}.
      */
     private TilingDesktop tearTab(long carried, boolean shownFirst, float[] out) {
+        return tearTab(carried, shownFirst, out, false);
+    }
+
+    /** The fingers of the last {@link #tearTab}: 1 tears, 0 is a thumb resting on pane 3, when there is one. */
+    private com.termux.app.touch.Fingers tearing;
+
+    private TilingDesktop tearTab(long carried, boolean shownFirst, float[] out, boolean thumb) {
         host.motion = true;
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -10472,9 +10479,11 @@ public class TilingDesktopTest {
         float y = at[1] + tab.exactCenterY();
         float tear = TitleBar.tearPx(activity.getResources().getDisplayMetrics().density);
         long t0 = android.os.SystemClock.uptimeMillis();
-        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
-        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x + 40f, y);
-        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 32, x + 40f, y + tear + 40f);
+        tearing = new com.termux.app.touch.Fingers(root);
+        int finger = thumb ? 1 : 0;
+        int[] beside = inRoot(frame(desktop, 3));
+        if (thumb) tearing.down(0, beside[0] + 60f, beside[1] + frame(desktop, 3).getHeight() / 2f);
+        tearing.down(finger, x, y).move(finger, x + 40f, y).move(finger, x + 40f, y + tear + 40f);
         assertTrue("the tear began a carry", desktop.isNavigating());
         out[0] = x;
         out[1] = y;
@@ -12013,8 +12022,7 @@ public class TilingDesktopTest {
         int[] in = inRoot(target);
         float tx = in[0] + target.getWidth() / 2f;
         float ty = in[1] + target.getHeight() * 0.92f;
-        com.termux.app.touch.Fingers fingers = new com.termux.app.touch.Fingers(root)
-            .held(0, at[0], at[1]).move(0, tx, ty).move(0, tx, ty).down(1, 40f, 300f);
+        com.termux.app.touch.Fingers fingers = tearing.move(0, tx, ty).move(0, tx, ty).down(1, 40f, 300f);
         assertTrue("another finger ends nothing", desktop.isNavigating());
         fingers.up(0);
         assertFalse("the first finger's lift drops it", desktop.isNavigating());
@@ -12023,6 +12031,25 @@ public class TilingDesktopTest {
         landSlides();
         idle();
         assertEquals(3, desktop.stack().workspace(1).groups().size());
+        assertFalse(desktop.isNavigating());
+    }
+
+    /** Emulator, 12-31: a thumb resting on one pane took over the pane another finger had picked up. */
+    @Test public void aCarryEndsWithTheFingerThatPickedItUp() {
+        TilingDesktop desktop = tearTab(2, false, new float[3], true);
+        tearing.up(1);
+        assertFalse(desktop.isNavigating());
+    }
+
+    @Test public void aRestingThumbTakesNoCarryAndItsLiftEndsNone() {
+        float[] at = new float[3];
+        TilingDesktop desktop = tearTab(2, false, at, true);
+        // The first move only takes the touch from the header.
+        tearing.move(1, at[0] + 60f, at[1] + 400f).move(1, at[0] + 60f, at[1] + 400f);
+        assertEquals("the pill is at the finger that picked it up", at[0] + 60f, (Float) fieldOf(view(desktop), "mCarryX"), 1f);
+        tearing.up(0);
+        assertTrue(desktop.isNavigating());
+        tearing.up(1);
         assertFalse(desktop.isNavigating());
     }
 

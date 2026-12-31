@@ -18,6 +18,8 @@ public final class OneFinger {
     private int mId = MotionEvent.INVALID_POINTER_ID;
     private boolean mDown;
     private boolean mJoins;
+    private float mJoinX;
+    private float mJoinY;
     private float mX;
     private float mY;
     private float mRawX;
@@ -27,10 +29,11 @@ public final class OneFinger {
     public int read(@NonNull MotionEvent event) {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN || mJoins) {
-            mId = event.getPointerId(0);
+            int first = action == MotionEvent.ACTION_DOWN ? 0 : nearest(event);
+            mId = event.getPointerId(first);
             mDown = true;
             mJoins = false;
-            stand(event, 0);
+            stand(event, first);
             if (action == MotionEvent.ACTION_DOWN) return action;
         }
         if (!mDown) return NOT_ITS;
@@ -54,9 +57,27 @@ public final class OneFinger {
         return action;
     }
 
-    /** The touch under way began in another view and goes on here: the next event's first finger is the one. */
-    public void joinNext() {
+    /**
+     * The touch under way began in another view and goes on here: of the next event's fingers, the one
+     * nearest ({@code x}, {@code y}), where it stands in this view, is the touch's own.
+     */
+    public void joinNext(float x, float y) {
         mJoins = true;
+        mJoinX = x;
+        mJoinY = y;
+    }
+
+    private int nearest(@NonNull MotionEvent event) {
+        int nearest = 0;
+        double least = Double.MAX_VALUE;
+        for (int i = 0; i < event.getPointerCount(); i++) {
+            double away = Math.hypot(event.getX(i) - mJoinX, event.getY(i) - mJoinY);
+            if (away < least) {
+                least = away;
+                nearest = i;
+            }
+        }
+        return nearest;
     }
 
     /** The finger's pointer id, for a {@link android.view.VelocityTracker}; still its own as it lifts. */

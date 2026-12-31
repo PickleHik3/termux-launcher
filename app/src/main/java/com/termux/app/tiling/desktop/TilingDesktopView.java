@@ -2891,7 +2891,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mNavDownX = rawX - mOnScreen[0];
         mNavDownY = rawY - mOnScreen[1];
         mNav.pickUp(mNavDownX, mNavDownY, SystemClock.uptimeMillis());
-        mNavFinger.joinNext();
+        mNavFinger.joinNext(mNavDownX, mNavDownY);
         mCarryFromTab = true;
         mCarryWhole = wholeGroup;
         beginCarry(paneId);

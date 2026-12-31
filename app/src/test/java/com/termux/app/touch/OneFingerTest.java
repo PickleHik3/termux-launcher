@@ -64,15 +64,15 @@ public class OneFingerTest {
         assertHeard("DOWN 10,10", "CANCEL 10,10", "DOWN 10,10", "UP 10,10");
     }
 
-    /** A touch that began in another view: whichever event comes first, its first finger is the one. */
+    /** A touch that began in another view, whichever of its events comes first, with another finger resting before it. */
     @Test
-    public void aTouchTakenOverFollowsItsFirstFinger() {
-        finger.joinNext();
-        fingers.held(0, 10, 10).down(1, 500, 500).move(0, 20, 20).up(0).move(1, 600, 600).up(1);
+    public void aTouchTakenOverFollowsTheFingerThatStoodThere() {
+        finger.joinNext(12, 12);
+        fingers.held(1, 10, 10).down(0, 500, 500).move(1, 20, 20).up(1).move(0, 600, 600).up(0);
         assertHeard("MOVE 20,20", "UP 20,20");
         heard.clear();
-        finger.joinNext();
-        fingers.held(0, 10, 10).held(1, 500, 500).up(0).move(1, 600, 600).up(1);
+        finger.joinNext(12, 12);
+        fingers.held(0, 500, 500).held(1, 10, 10).up(1).move(0, 600, 600).up(0);
         assertHeard("UP 10,10");
     }
 
