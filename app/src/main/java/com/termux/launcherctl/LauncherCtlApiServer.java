@@ -3800,7 +3800,7 @@ public class LauncherCtlApiServer {
         }
         String error = LayeredPhotoWallpaper.applyNow(context, id);
         if (error == null) {
-            DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+            DeviceControlRoutes.photoLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
             return new JSONObject().put("ok", true).put("applied", true).put("code", "").put("message", "");
         }
         String message;
