@@ -236,23 +236,14 @@ public final class LandingPlan {
         TilingWorkspace workspace = stack.workspace(number);
         if (workspace == null) return new ArrayList<>();
         Windows.State state = PaneDrop.windowsOf(workspace, book, metrics);
-        Windows.Arranged arranged = Windows.arrange(state, metrics);
         TilingPane full = stack.fullScreenPane(number);
-        ShownLayout.Shown shown = ShownLayout.of(arranged, arranged.scroll, state.focused,
-            state.front(metrics), ShownLayout.maximisedOf(workspace),
-            full == null ? TilingStack.NO_PANE : full.id(), room);
-        // Bare windows over the keyboard stand as the page draws them.
-        ScrollingLayoutPolicy.Layout layout = full != null ? shown.layout
-            : shown.overBare(Windows.bareWindows(state, metrics), metrics);
-        // What of each pane shows: a pushed one is cut at its part's edge, as the page cuts it. One alone over
-        // the room (full screen, maximised, over the keyboard) shows whole.
-        boolean whole = full != null || shown.maxed != shown.row || (shown.covered != null && shown.covered.folded());
-        Map<Long, Windows.Box> clips = whole ? new java.util.HashMap<Long, Windows.Box>()
-            : shown.covered == null ? arranged.clips() : shown.covered.clips(arranged.clips());
-        List<Frame> out = new ArrayList<>(layout.placements.size());
-        for (ScrollingLayoutPolicy.Placement p : layout.frames().placements) {
+        ShownLayout.Shown shown = ShownLayout.of(workspace, state, full == null ? TilingStack.NO_PANE : full.id(), Float.NaN,
+            metrics, room);
+        List<Frame> out = new ArrayList<>(shown.layout.placements.size());
+        for (ScrollingLayoutPolicy.Placement p : shown.layout.frames().placements) {
             if (!shown.shows(p.paneId)) continue;
-            Windows.Box clip = clips.get(p.paneId);
+            // A pushed one is cut at its part's edge, as the page cuts it.
+            Windows.Box clip = shown.clips.get(p.paneId);
             float left = clip == null ? p.left : Math.max(p.left, clip.left);
             float top = clip == null ? p.top : Math.max(p.top, clip.top);
             float right = clip == null ? p.right : Math.min(p.right, clip.right);
