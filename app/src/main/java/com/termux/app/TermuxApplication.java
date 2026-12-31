@@ -9,7 +9,6 @@ import android.os.Looper;
 import android.view.ContextThemeWrapper;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.VisibleForTesting;
 
 import com.jakewharton.processphoenix.ProcessPhoenix;
 import com.termux.BuildConfig;
