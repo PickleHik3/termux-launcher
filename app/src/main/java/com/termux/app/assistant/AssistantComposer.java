@@ -147,7 +147,7 @@ final class AssistantComposer extends FrameLayout {
     private boolean shares;
     /** Between two parents: the focus it loses and takes there is none of the user's. */
     private boolean moving;
-    @NonNull private String modelName = "";
+    @NonNull private String modelName = "", modelLevel = "";
     @NonNull private PageDock.Model modelState = PageDock.Model.NONE;
     private int modelPercent = ModelMark.NO_RING;
     @Nullable private AssistantNoticeView.Content says, offers;
@@ -863,10 +863,11 @@ final class AssistantComposer extends FrameLayout {
 
     // ------------------------------------------------------------------------------- the line
 
-    /** The model's readable name and how far on it is, for the end of the empty field. */
-    void setModel(@NonNull String name, @NonNull PageDock.Model state, int percent) {
-        if (name.equals(modelName) && state == modelState && percent == modelPercent) return;
+    /** The model's readable name, how hard it is told to think ("" for its own choice) and how far on it is, for the end of the empty field. */
+    void setModel(@NonNull String name, @NonNull String level, @NonNull PageDock.Model state, int percent) {
+        if (name.equals(modelName) && level.equals(modelLevel) && state == modelState && percent == modelPercent) return;
         modelName = name;
+        modelLevel = level;
         modelState = state;
         modelPercent = percent;
         dressModel();
@@ -877,14 +878,21 @@ final class AssistantComposer extends FrameLayout {
         Context c = getContext();
         boolean none = modelState == PageDock.Model.NONE;
         AssistantUi.type(model, 14f, 20f, true, none ? palette.onSurfaceVariant : palette.onSurface);
-        AssistantUi.setText(model, none ? c.getString(R.string.assistant_chip_no_model) : modelName);
+        android.text.SpannableStringBuilder words = new android.text.SpannableStringBuilder(none ? c.getString(R.string.assistant_chip_no_model) : modelName);
+        if (!none && !modelLevel.isEmpty()) {
+            int from = words.length();
+            words.append(" ").append(modelLevel);
+            words.setSpan(new android.text.style.ForegroundColorSpan(palette.onSurfaceVariant), from, words.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            words.setSpan(new android.text.style.TypefaceSpan("sans-serif"), from, words.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        model.setText(words);
         ModelMark mark = none ? null : new ModelMark(c);
         if (mark != null) {
             mark.set(modelState, modelPercent, palette.onSurface, palette.primary);
             mark.setBounds(0, 0, mark.getIntrinsicWidth(), mark.getIntrinsicHeight());
         }
         model.setCompoundDrawablesRelative(mark, null, small(R.drawable.ic_assistant_chevron, 16, palette.onSurfaceVariant), null);
-        model.setContentDescription(com.termux.app.controlbar.DockModel.spoken(c, modelName, modelState, modelPercent));
+        model.setContentDescription(com.termux.app.controlbar.DockModel.spoken(c, modelName, modelLevel, modelState, modelPercent));
     }
 
     /** What stands in the line for what is written, and what the round button does. */

@@ -56,7 +56,7 @@ public class AnswerTurnsTest {
 
     private Generation agents(long chat, long message) {
         Generation g = answer(chat, message);
-        g.other = new StartedAgent(chat, CodingAgent.CLAUDE, "one", null, null, 0L);
+        g.other = new StartedAgent(chat, CodingAgent.CLAUDE, "one", null, null, null, 0L);
         return g;
     }
 

@@ -102,7 +102,7 @@ public class AssistantComposerTest {
     public void overTheDocksButtonsItIsTheFieldAndTheMicrophone() {
         AssistantComposer c = composer();
         c.setShares(true, Collections.emptyList());
-        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
+        c.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
         layout(c, dp(c, 358));
         assertEquals("as tall before its folder is known", REST_DP, Math.round(c.getHeight() / dp(c, 1)));
         c.setExtras(false, "~/.assistant/chats/42", true, Collections.emptyList());
@@ -119,7 +119,7 @@ public class AssistantComposerTest {
     @Test
     public void aloneItAlsoSharesATerminalAndNamesTheModelUntilSomethingIsWritten() {
         AssistantComposer c = composer();
-        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
+        c.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
         c.setShares(true, Collections.emptyList());
         c.setAlone(true);
         layout(c, dp(c, 358));
@@ -434,7 +434,7 @@ public class AssistantComposerTest {
     @Test
     public void theEmptyFieldSaysWhatAnAnswerIsAtAndOpensItsChecklist() {
         AssistantComposer c = composer();
-        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
+        c.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
         c.setShares(true, Collections.emptyList());
         c.setAlone(true);
         c.setGenerating(true);

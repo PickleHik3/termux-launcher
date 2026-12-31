@@ -259,7 +259,7 @@ each app. Tap an app's line to open its notification.
 <!-- asked: where is the new chat button | where do i change the assistant's model | the assistant's title bar is gone | change the buttons under the assistant | add my apps to the assistant's page | where do i type to the assistant -->
 
 On the Assistant's page the Dock holds the text field, and under it **Chats**, **Attach** and the model that answers.
-Tap the model's name to choose another.
+Tap the model's name to choose another. [One list](#choose-a-model) has all that can answer.
 
 - **Chats** opens a card with your newest chats, those that wait for your answer first, and with **All chats** and
   **New chat**.
@@ -519,6 +519,22 @@ The Assistant itself and its sign-ins stay outside, and so do its [extensions](#
 they run is not in the sandbox. The chat cannot use your terminals or [your apps](#let-the-assistant-use-your-apps)
 meanwhile. [Storage](#see-and-free-the-room-the-assistant-takes) shows how large the sandbox is, and deletes it.
 
+## Choose a model
+<!-- asked: change the assistant's model | what do the icons in the model list mean | make the assistant think harder | reasoning effort | find a model in the list | switch between claude and gpt -->
+
+Tap the model's name under the text field. The one in use is first in the list, then those you used last.
+
+The icon at the end of a row says where the model comes from:
+
+- the mark of Claude Code, Codex, OpenCode or pi: a model of [that agent](#chat-with-claude-code-codex-opencode-or-pi), on its account;
+- a key: your [online model](#online-model)'s service;
+- a phone: a model that runs on this phone.
+
+**Thinking**, over the list, is how hard the model in use thinks before it answers. Which levels there are depends on the
+model, and **Default** leaves it to the model. Swipe the row for more levels. A model without this choice shows none.
+
+**Search models**, at the foot, finds a model by its name or by where it comes from, such as "codex".
+
 ## Chat with Claude Code, Codex, OpenCode or pi
 <!-- asked: use my claude subscription in the assistant | sign in to claude code from the launcher | chat with codex without an api key | log in with chatgpt | use the assistant without a model | claude code is not signed in | where do i paste the code -->
 
@@ -526,8 +542,11 @@ If you have Claude Code, Codex, OpenCode or pi in Termux, you can talk with it o
 model and no API key for that: it answers with its own account. This is new and may not work well yet, so turn it on first
 in **Settings › AI › Experimental › Other agents**.
 
-Tap the model's name on the Dock. The agents you have stand at the top of the list, under **Agents**. New chats are held with
-the one you pick until you pick another agent or a model. A chat that has begun stays with whom it began.
+Tap the model's name on the Dock. Every model your agents can use has a row of its own, and the mark at the end of the row
+says which agent it comes from. New chats are held with the one you pick until you pick another. In a chat that has begun,
+another model of the same agent answers from your next message on; any other model opens a new chat.
+
+An agent that is not signed in, or has yet to say its models, has one row with its name.
 
 **Sign in.** When Claude Code or Codex is not signed in, it says so above your message, with a **Sign in** button. For OpenCode
 and pi, **Sign in** stands in the card that opens when you tap the name.
