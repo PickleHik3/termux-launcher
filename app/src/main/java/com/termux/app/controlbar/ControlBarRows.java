@@ -431,7 +431,8 @@ public final class ControlBarRows {
         if (!(other instanceof ControlBarRows)) return false;
         ControlBarRows that = (ControlBarRows) other;
         return home == that.home && workspaceNumber == that.workspaceNumber && displayLevel == that.displayLevel
-            && assistantFirst == that.assistantFirst && badgeKind == that.badgeKind && java.util.Objects.equals(placeName, that.placeName)
+            && assistantFirst == that.assistantFirst
+            && badgeKind == that.badgeKind && java.util.Objects.equals(placeName, that.placeName)
             && marks.equals(that.marks) && tools.equals(that.tools)
             && workspaces.equals(that.workspaces) && foldTabs.equals(that.foldTabs);
     }

@@ -3869,8 +3869,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mStrip = pagesStrip(shown, cell, cell, markGap);
                 } else {
                     // The Assistant's icon stands first, in a cell like the windows' own.
-                    boolean first = rows.assistantFirst && WindowPips.leadPx(room, cell, cell, markGap) > 0f;
-                    float lead = first ? cell + markGap : 0f;
+                    float lead = rows.assistantFirst ? WindowPips.leadPx(room, cell, cell, markGap) : 0f;
+                    boolean first = lead > 0f;
                     // A Workspace's window marks: as many as the item holds, the rest a "+n" after them.
                     WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room - lead, cell, markGap);
                     mPipFirst = fold.first;
