@@ -169,6 +169,10 @@ public class BashRiskTest {
             "launcherctl read web --lines 20", "launcherctl wait web --for ready", "launcherctl stop web", "launcherctl send web --key ctrl+c",
             "launcherctl run --help", "launcherctl run tests", "launcherctl settings find dark theme", "launcherctl settings get theme.mode",
             "launcherctl --help all");
+        // Each step on a page is judged and asked about where the page is known.
+        is(Risk.READ, "launcherctl browser open example.com", "launcherctl browser click e3 --does buy", "launcherctl browser type e4 'rm -rf ~/x; reboot'",
+            "launcherctl browser look recovery", "launcherctl browser --help");
+        is(Risk.DESTRUCTIVE, "launcherctl browser type e4 x; rm -rf ~/x", "launcherctl browser type e4 \"$(rm -rf ~/x)\"");
         is(Risk.CHANGE, "launcherctl run tests -- make test", "launcherctl start web -- npm run dev", "launcherctl start web -- 'cd app && npm run dev'",
             "launcherctl send web y", "launcherctl send web --key enter", "launcherctl show web");
         // An agent is asked about its own steps; what it is told is no command.

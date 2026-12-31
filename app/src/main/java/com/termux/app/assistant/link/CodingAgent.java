@@ -87,6 +87,19 @@ public enum CodingAgent {
         return said.contains("Not logged in") || said.replace(" ", "").contains("\"loggedIn\":false") ? Boolean.FALSE : null;
     }
 
+    /** What pi is given, in the launcher's folder. */
+    static final String ASKS = "ask.js", TELLS = "tell.js";
+
+    /** What an agent is given of the launcher's, by the file it lies in. */
+    @NonNull
+    java.util.Map<String, String> given(@NonNull AgentWire.Start start) {
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        if (this == PI) out.put(ASKS, PiWire.EXTENSION);
+        if (this == PI && start.told != null) out.put(TELLS, PiWire.telling(start.told));
+        if (this == OPENCODE && start.told != null) out.put(OpenCodeWire.TELLS, start.told + "\n");
+        return out;
+    }
+
     /** {@code own}: a folder of the launcher's for what an agent is given of it. */
     @NonNull
     AgentWire wire(@NonNull AgentWire.Start start, @NonNull File own) {
@@ -96,9 +109,9 @@ public enum CodingAgent {
             case CODEX:
                 return new CodexWire(start);
             case OPENCODE:
-                return new OpenCodeWire(start);
+                return new OpenCodeWire(start, new File(own, OpenCodeWire.TELLS));
             default:
-                return new PiWire(start, new File(own, "ask.js"));
+                return new PiWire(start, new File(own, ASKS), new File(own, TELLS));
         }
     }
 }

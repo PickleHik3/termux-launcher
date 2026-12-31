@@ -1,5 +1,7 @@
 package com.termux.app.assistant.web;
 
+import static org.junit.Assert.assertTrue;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -18,7 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** A browser that answers as the real one was seen to, over pages written as it lists them. */
-final class WebFake implements WebBrowser.Program {
+public final class WebFake implements WebBrowser.Program {
     private static final Pattern ELEMENT = Pattern.compile("^ *- (\\w+)(?: \"((?:[^\"\\\\]|\\\\.)*)\")? \\[(?:[^\\]]*, )?ref=(e\\d+)");
 
     final Map<String, String> pages = new HashMap<>();
@@ -30,9 +32,17 @@ final class WebFake implements WebBrowser.Program {
     final Map<String, String> raw = new HashMap<>();
     final Map<String, JSONArray> offers = new HashMap<>();
     /** Every command that did something, and every start of the program. */
-    final List<String> done = new ArrayList<>(), started = new ArrayList<>();
+    public final List<String> done = new ArrayList<>();
+    final List<String> started = new ArrayList<>();
     @Nullable String missing, dialog;
     boolean dies, attached, atWork;
+    /** The box came up before the browser's helper did; one in another page of the site stops this one. */
+    boolean early, held;
+    /** What the page asks while it loads, which holds the next commands up until their time is up. */
+    @Nullable String whileLoading;
+    boolean slow;
+    /** What happens right after the page's box was asked for. */
+    @Nullable Runnable afterAsked;
     /** Happens once, after a look has the address and before it has the list. */
     @Nullable Runnable between;
     String url = "about:blank";
@@ -45,7 +55,18 @@ final class WebFake implements WebBrowser.Program {
     /** How many of the next looks end in a tab that another browser opened meanwhile. */
     int astray;
 
-    static WebFake shop() {
+    /** The Assistant's tool with all its rules, over {@link #shop}. */
+    public static WebTool tool(@NonNull android.content.Context app, @NonNull WebFake web, @NonNull BooleanSupplier on) {
+        return new WebTool(new WebBrowser(web), com.termux.app.assistant.act.Acts.of(app), said(), on, () -> true);
+    }
+
+    /** Each line says which it is, and with what. */
+    static WebTool.Words said() {
+        return (WebTool.Words) java.lang.reflect.Proxy.newProxyInstance(WebFake.class.getClassLoader(), new Class<?>[] {WebTool.Words.class},
+            (proxy, method, args) -> method.getName() + (args == null ? "" : " " + java.util.Arrays.toString(args)));
+    }
+
+    public static WebFake shop() {
         WebFake web = new WebFake();
         web.pages.put("https://shop.example/", "- banner\n  - searchbox \"Search products\" [ref=e9]\n  - button \"Search\" [ref=e10]\n- main\n  - heading \"Blue mug\" [level=1, ref=e1]\n  - paragraph\n"
             + "    - StaticText \"A mug for 350 ml. 4.500 KD.\"\n  - button \"Add to cart\" [ref=e2]\n  - button \"Buy now\" [ref=e3]\n  - form\n    - LabelText\n      - StaticText \"Your message \"\n"
@@ -83,7 +104,7 @@ final class WebFake implements WebBrowser.Program {
         if (words.get(0).equals("ls")) {
             JSONArray its = new JSONArray();
             try {
-                for (int i = 1; i <= tabs; i++) its.put(new JSONObject().put("id", i).put("targetId", "T" + i));
+                for (int i = 1; i <= tabs; i++) its.put(new JSONObject().put("id", i).put("targetId", "T" + i).put("active", i == tabs).put("url", url));
                 return new WebBrowser.Ran(0, new JSONObject().put("browsers", new JSONArray().put(new JSONObject().put("key", "12-1").put("tabs", new JSONArray().put(new JSONObject().put("targetId", "OTHER"))))
                     .put(new JSONObject().put("key", "77-" + browsers).put("attached", attached).put("tabs", its))).toString(), "");
             } catch (JSONException e) {
@@ -97,7 +118,34 @@ final class WebFake implements WebBrowser.Program {
             return new WebBrowser.Ran(0, "{}", "");
         }
         if (dies) return new WebBrowser.Ran(1, "", "no browser 77-1");
+        if (in != null && (slow || whileLoading != null)) {
+            if (whileLoading != null) dialog = whileLoading;
+            whileLoading = null;
+            slow = false;
+            return new WebBrowser.Ran(WebBrowser.Ran.LATE, "", "it took longer than a minute");
+        }
+        if (held) return new WebBrowser.Ran(1, "", "terminal-browser: tab 1 of browser 77-1 is stopped until a question in tab 1 of browser 12-1 is answered: \"Delete it, Ann?\"\n"
+            + "answer it with: terminal-browser action --browser 12-1 --tab 1 -- dialog accept\n            or: terminal-browser action --browser 12-1 --tab 1 -- dialog dismiss");
+        if (in == null && words.contains("status")) {
+            try {
+                WebBrowser.Ran told = new WebBrowser.Ran(0, new JSONObject().put("success", true).put("data", new JSONObject().put("hasDialog", dialog != null).put("type", "confirm").put("message", dialog == null ? "" : dialog)).toString(), "");
+                if (afterAsked != null) afterAsked.run();
+                afterAsked = null;
+                return told;
+            } catch (JSONException e) {
+                throw new AssertionError(e);
+            }
+        }
+        if (in == null && words.contains("dialog")) {
+            assertTrue("only then on the command line, where other programs can read it", early);
+            done.add(String.join(" ", words.subList(words.indexOf("dialog"), words.size())));
+            boolean asked = dialog != null;
+            dialog = null;
+            early = false;
+            return new WebBrowser.Ran(asked ? 0 : 1, "", asked ? "" : "No dialog is showing");
+        }
         if (in == null) return new WebBrowser.Ran(0, "{}", "");
+        if (early) return new WebBrowser.Ran(1, "", "terminal-browser: A JavaScript confirm dialog is blocking the page: \"" + dialog + "\". Resolve it with `dialog accept` or `dialog dismiss`, then retry.");
         if (late > 0) {
             late--;
             return new WebBrowser.Ran(1, "", "terminal-browser: agent-browser does not see terminal browser tab 1 (" + url + ") yet");
@@ -164,8 +212,8 @@ final class WebFake implements WebBrowser.Program {
                 else result.put("output", new JSONObject().put("content", "Added mug"));
                 break;
             case "dialog":
-                if (first.equals("status")) result.put("hasDialog", dialog != null).put("message", dialog == null ? "" : dialog).put("type", "confirm");
-                else dialog = null;
+                if (dialog == null) return out.put("success", false).put("error", "No dialog is showing").put("result", JSONObject.NULL);
+                dialog = null;
                 break;
             case "click":
                 Runnable does = this.does.get(first.substring(1));

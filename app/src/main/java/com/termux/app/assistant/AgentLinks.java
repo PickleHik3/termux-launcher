@@ -40,6 +40,12 @@ final class AgentLinks {
         @NonNull AgentLink.Starter starter(long chatId);
 
         void end(@NonNull Process process);
+
+        /** What an agent is to know of where it answers, besides its own instructions; null for nothing. */
+        @Nullable
+        default String tells() {
+            return null;
+        }
     }
 
     private final Programs programs;
@@ -74,15 +80,19 @@ final class AgentLinks {
     AgentEnd turn(@NonNull StartedAgent agent, @NonNull File folder, @NonNull String text, @NonNull AgentHost host,
                   @NonNull Consumer<Runnable> stops) throws IOException {
         AgentLink link;
+        String tells = programs.tells();
         synchronized (this) {
             ScheduledFuture<?> end = ends.remove(agent.chatId);
             if (end != null) end.cancel(false);
             link = links.get(agent.chatId);
         }
-        if (link == null || !link.alive()) {
+        // It learns that when it starts.
+        boolean knows = link != null && java.util.Objects.equals(link.told(), tells);
+        if (link != null && !knows) link.close();
+        if (link == null || !knows || !link.alive()) {
             File program = programs.find(agent.kind);
             if (program == null) throw new IOException(agent.kind.title + " is not installed.");
-            link = AgentLink.start(agent.kind, program, folder, agent.model, agent.session, own, programs.starter(agent.chatId), programs::end);
+            link = AgentLink.start(agent.kind, program, folder, agent.model, agent.session, own, tells, programs.starter(agent.chatId), programs::end);
             synchronized (this) {
                 links.put(agent.chatId, link);
                 kinds.put(agent.chatId, agent.kind);

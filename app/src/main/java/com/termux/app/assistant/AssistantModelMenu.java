@@ -136,6 +136,8 @@ final class AssistantModelMenu {
         boolean chosen;
         /** One of the phone's own, by its id. */
         @Nullable String local;
+        /** One of the service's, by its id. */
+        @Nullable String online;
         @Nullable Runnable tap;
 
         Row(@NonNull String name) {
@@ -418,6 +420,7 @@ final class AssistantModelMenu {
             for (int i = 0; i < ids.size(); i++) {
                 String id = ids.get(i);
                 Row row = new Row(names.get(i));
+                row.online = id;
                 row.chosen = remote && id.equals(online.current);
                 if (row.chosen) row.icon = R.drawable.ic_rl_check;
                 row.tap = () -> host.chooseOnline(id);
@@ -433,7 +436,24 @@ final class AssistantModelMenu {
         }
         rows.add(local(c, models.gemmaE2b, !remote && AssistantModelStatus.sameModel(chosen, models.gemmaE2b.modelId), R.string.assistant_model_e2b_desc));
         rows.add(local(c, models.gemmaE4b, !remote && AssistantModelStatus.sameModel(chosen, models.gemmaE4b.modelId), R.string.assistant_model_e4b_desc));
+        if (!agents.all.isEmpty()) usedFirst(rows, rows.indexOf(heading) + 1);
         return rows;
+    }
+
+    /**
+     * Under the agents the model in use, or that was before an agent was, is the first one, from {@code from} on. In its place
+     * among a service's hundreds the list would go to it once the service has said what it has: away from the agents, and under
+     * a finger that is on one.
+     */
+    private void usedFirst(@NonNull List<Row> rows, int from) {
+        String used = models.defaultModel.modelId;
+        boolean remote = AssistantModelPresenter.isRemote(used);
+        for (int i = from; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            if (remote ? !online.current.equals(row.online) : row.local == null || !AssistantModelStatus.sameModel(used, row.local)) continue;
+            rows.add(from, rows.remove(i));
+            return;
+        }
     }
 
     /** What models were last called, in the order they were asked for. */

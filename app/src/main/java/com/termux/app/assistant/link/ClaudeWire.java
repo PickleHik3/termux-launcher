@@ -51,6 +51,7 @@ final class ClaudeWire extends AgentWire {
             "--settings", json("permissions", json("ask", ASKS)).toString(), "--disallowedTools", NOT_HERE));
         if (start.model != null) Collections.addAll(out, "--model", start.model);
         if (start.session != null) Collections.addAll(out, "--resume", start.session);
+        if (start.told != null) Collections.addAll(out, "--append-system-prompt", start.told);
         return out;
     }
 

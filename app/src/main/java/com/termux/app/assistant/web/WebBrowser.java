@@ -22,6 +22,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.regex.Pattern;
 
 /**
  * The chats' hidden browsers, one for each chat that opened a page. It is named in every command, so nothing is ever
@@ -48,6 +49,8 @@ public final class WebBrowser {
 
     /** How a command ended, and what it printed. */
     public static final class Ran {
+        /** The {@link #exit} of one that was ended because it took too long. */
+        public static final int LATE = -2;
         public final int exit;
         @NonNull public final String out, err;
 
@@ -59,8 +62,15 @@ public final class WebBrowser {
     }
 
     /** What could not be done, for the model. */
-    static final class Failed extends Exception {
+    static class Failed extends Exception {
         Failed(@NonNull String why) {
+            super(why);
+        }
+    }
+
+    /** What may have been done, but took too long to tell. */
+    private static final class Late extends Failed {
+        Late(@NonNull String why) {
             super(why);
         }
     }
@@ -114,8 +124,14 @@ public final class WebBrowser {
     private static final List<List<String>> GLANCE = Arrays.asList(LOOK.get(2), LOOK.get(3), LOOK.get(4), LOOK.get(6), LOOK.get(7));
     /** How often the page is looked at again when what was seen was not where the browser is. */
     private static final int LOOKS_MORE = 2;
-    private static final long IDLE_MS = 5 * 60_000L;
+    private static final long IDLE_MS = 5 * 60_000L, SOON_MS = 10_000L;
     private static final String ID = "browser id: ", UNSEEN = "does not see terminal browser tab";
+    /**
+     * How the browser refuses everything but {@code dialog}: a box of the page's that its helper cannot answer, as it came up before
+     * it did; and one in another page of the same site, which the browser runs in one with this. The page's own words follow.
+     */
+    private static final Pattern ASKS = Pattern.compile("(?m)^terminal-browser: A JavaScript \\w+ dialog is blocking the page"),
+        HELD = Pattern.compile("(?m)^terminal-browser: tab \\d+ of browser \\S+ (?:is stopped|does not answer while it loads, perhaps) until a question in tab ");
 
     private final Program program;
     private final LongSupplier clock;
@@ -210,7 +226,19 @@ public final class WebBrowser {
         Tab tab = needed(chatId);
         List<List<String>> all = new ArrayList<>(commands);
         all.addAll(look);
-        List<JSONObject> answers = batch(chatId, tab, all, cancelled);
+        List<JSONObject> answers;
+        try {
+            answers = batch(chatId, tab, all, cancelled);
+        } catch (Late e) {
+            // A box that came up meanwhile can hold all of it up, here or in another page of the site. It may hold this up too, so not for long.
+            long until = clock.getAsLong() + SOON_MS;
+            try {
+                if (question(chatId, tab, () -> cancelled.getAsBoolean() || clock.getAsLong() > until) == null) throw e;
+            } catch (Failed why) {
+                throw clock.getAsLong() > until ? e : why;
+            }
+            answers = Collections.emptyList();
+        }
         String failed = null;
         for (int i = 0; i < commands.size() && failed == null; i++) failed = problem(answers, i);
         Map<String, JSONObject> told = seen(look, answers.subList(Math.min(commands.size(), answers.size()), answers.size()));
@@ -219,6 +247,9 @@ public final class WebBrowser {
             told = seen(LOOK, batch(chatId, tab, LOOK, cancelled));
         }
         tab.question = told.containsKey("snapshot") ? null : question(chatId, tab, cancelled);
+        // The browser knows the address where its helper is let do nothing.
+        JSONObject its = tab.question == null || told.containsKey("tab") ? null : listed(tab, cancelled);
+        if (its != null) told.put("tab", its);
         WebPage before = tab.page, now = told.isEmpty() && tab.question == null ? before : new WebPage(told, before, !tab.mine);
         if (now != null && (before == null || !now.isAt(before.url))) tab.cursor = null;
         tab.page = now;
@@ -302,9 +333,30 @@ public final class WebBrowser {
 
     @Nullable
     private Question question(long chatId, Tab tab, BooleanSupplier cancelled) throws IOException, Failed {
-        List<JSONObject> answers = batch(chatId, tab, Collections.singletonList(Arrays.asList("dialog", "status")), cancelled);
-        JSONObject box = answers.isEmpty() ? null : answers.get(0).optJSONObject("result");
-        return box == null || !box.optBoolean("hasDialog") ? null : new Question(box.optString("message"), "prompt".equals(box.optString("type")));
+        Ran ran = act(tab, Arrays.asList("dialog", "status", "--json"), null, cancelled);
+        try {
+            JSONObject box = new JSONObject(ran.out.trim()).optJSONObject("data");
+            return box == null || !box.optBoolean("hasDialog") ? null : new Question(box.optString("message"), "prompt".equals(box.optString("type")));
+        } catch (JSONException e) {
+            throw silent(chatId, tab, ran);
+        }
+    }
+
+    /** Answers what the page asks, with {@code text} where it asks for words, and looks at it. */
+    void answer(long chatId, boolean yes, @NonNull String text, @NonNull BooleanSupplier cancelled) throws IOException, Failed {
+        Tab tab = needed(chatId);
+        List<String> words = !yes ? Arrays.asList("dialog", "dismiss") : text.isEmpty() ? Arrays.asList("dialog", "accept") : Arrays.asList("dialog", "accept", text);
+        boolean taken = true;
+        try {
+            List<JSONObject> done = batch(chatId, tab, Collections.singletonList(words), cancelled);
+            // A box its helper does not know takes its answer only by itself. Another may have come up by now.
+            if (done.isEmpty()) taken = (!yes || tab.question != null && stillAsks(chatId, tab.question, cancelled)) && act(tab, words, null, cancelled).exit == 0;
+            else taken = problem(done, 0) == null;
+        } catch (Late e) {
+            // Never again: another box may be open by now, which nobody has read.
+        }
+        step(chatId, Collections.emptyList(), cancelled);
+        if (!taken && tab.question == null) throw new Failed("The page asks nothing any more, and the answer was not used. Look again.");
     }
 
     @NonNull
@@ -319,27 +371,46 @@ public final class WebBrowser {
     private List<JSONObject> batch(long chatId, Tab tab, List<List<String>> commands, BooleanSupplier cancelled) throws IOException, Failed {
         JSONArray in = new JSONArray();
         for (List<String> each : commands) in.put(new JSONArray(each));
-        List<String> words = Arrays.asList("action", "--browser", tab.id, "--", "batch", "--json");
-        Ran ran = program.run(tab.mine, words, in.toString(), cancelled);
-        // Its helper may hear of a new tab a little late. Nothing was done then.
-        for (int more = 0; more < 2 && ran.exit != 0 && ran.err.contains(UNSEEN) && !cancelled.getAsBoolean(); more++) ran = program.run(tab.mine, words, in.toString(), cancelled);
-        tab.usedMs = clock.getAsLong();
-        if (cancelled.getAsBoolean()) throw new Failed("Stopped.");
+        Ran ran = act(tab, Arrays.asList("batch", "--json"), in.toString(), cancelled);
         try {
             JSONArray out = new JSONArray(ran.out.trim());
             List<JSONObject> answers = new ArrayList<>();
             for (int i = 0; i < out.length(); i++) answers.add(out.getJSONObject(i));
             return answers;
         } catch (JSONException e) {
-            // Its time was up, or Android ended it.
-            if (ran.err.contains("no browser ") || ran.err.contains("no terminal browsers")) {
-                synchronized (this) {
-                    tabs.remove(chatId, tab);
-                }
-                throw new Failed("The page was closed meanwhile. Open it again.");
-            }
-            throw new Failed("The browser did not answer" + said(ran));
+            // None of them was done.
+            if (ASKS.matcher(ran.err).find()) return Collections.emptyList();
+            throw silent(chatId, tab, ran);
         }
+    }
+
+    /** Has the browser do {@code words} in the page it shows. */
+    private Ran act(Tab tab, List<String> words, @Nullable String in, BooleanSupplier cancelled) throws IOException, Failed {
+        List<String> all = new ArrayList<>(Arrays.asList("action", "--browser", tab.id, "--"));
+        all.addAll(words);
+        Ran ran = program.run(tab.mine, all, in, cancelled);
+        // Its helper may hear of a new tab a little late. Nothing was done then.
+        for (int more = 0; more < 2 && ran.exit != 0 && ran.err.contains(UNSEEN) && !cancelled.getAsBoolean(); more++) ran = program.run(tab.mine, all, in, cancelled);
+        tab.usedMs = clock.getAsLong();
+        if (cancelled.getAsBoolean()) throw new Failed("Stopped.");
+        return ran;
+    }
+
+    /** Why the browser gave no answer that can be read: its time was up, or Android ended it. */
+    private Failed silent(long chatId, Tab tab, Ran ran) {
+        // It names the command that answers for them, which is not the model's to give.
+        if (HELD.matcher(ran.err).find()) {
+            return new Failed("Another open page of this site asks something, and this one stands still until that is answered. "
+                + "It may be the user's own or another chat's, so it is not yours to answer: tell the user, or call close and go on without this page.");
+        }
+        if (ran.err.contains("no browser ") || ran.err.contains("no terminal browsers")) {
+            synchronized (this) {
+                tabs.remove(chatId, tab);
+            }
+            return new Failed("The page was closed meanwhile. Open it again.");
+        }
+        String why = "The browser did not answer" + said(ran);
+        return ran.exit == Ran.LATE ? new Late(why) : new Failed(why);
     }
 
     @Nullable
@@ -425,7 +496,8 @@ public final class WebBrowser {
     /** Uses the browser, which closes by itself else; false when it is gone. */
     private boolean staysOpen(Tab tab) {
         try {
-            return program.run(tab.mine, Arrays.asList("action", "--browser", tab.id, "--", "tab", "list"), null, () -> false).exit == 0;
+            Ran ran = program.run(tab.mine, Arrays.asList("action", "--browser", tab.id, "--", "dialog", "status"), null, () -> false);
+            return ran.exit == 0 || HELD.matcher(ran.err).find();
         } catch (IOException e) {
             return false;
         }

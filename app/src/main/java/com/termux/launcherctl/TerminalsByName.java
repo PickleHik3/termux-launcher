@@ -74,6 +74,13 @@ public interface TerminalsByName {
     @Nullable
     String refusal(@NonNull Context app, @NonNull String caller, @NonNull List<String> words, @Nullable String cwd, @NonNull BooleanSupplier gone);
 
+    /**
+     * Has the page of the chat {@code caller} answers in do {@code args}, as the Assistant's browser tool takes them. What it
+     * asks the person about it asks itself, and waits for them.
+     */
+    @NonNull
+    Answer browse(@NonNull Context app, @NonNull String caller, @NonNull JSONObject args, @NonNull BooleanSupplier gone) throws JSONException;
+
     /** The settings {@code query} is about, one a line; "" for none. */
     @NonNull
     String settingsAbout(@NonNull SettingsRegistry settings, @NonNull String query);

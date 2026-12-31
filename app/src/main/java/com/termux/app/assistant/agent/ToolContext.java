@@ -61,7 +61,7 @@ public final class ToolContext {
         this.sandbox = null;
     }
 
-    private ToolContext(ToolContext from, File workDir, File imageDir, Sandbox sandbox) {
+    private ToolContext(ToolContext from, File workDir, File imageDir, Sandbox sandbox, BooleanSupplier cancelled) {
         this.sandbox = sandbox;
         this.chatId = from.chatId;
         this.answerId = from.answerId;
@@ -69,7 +69,7 @@ public final class ToolContext {
         this.ownDir = from.ownDir;
         this.outputDir = from.outputDir;
         this.home = from.home;
-        this.cancelled = from.cancelled;
+        this.cancelled = cancelled;
         this.progress = from.progress;
         this.activated = from.activated;
         this.asks = from.asks;
@@ -79,19 +79,26 @@ public final class ToolContext {
     /** The same, keeping the pictures a tool shows the model in {@code folder}. */
     @NonNull
     public ToolContext keepingImagesIn(@Nullable File folder) {
-        return new ToolContext(this, workDir, folder, sandbox);
+        return new ToolContext(this, workDir, folder, sandbox, cancelled);
     }
 
     /** The same, working in a folder of the user's: paths and commands start there, and it is not the chat's own. */
     @NonNull
     public ToolContext startingIn(@NonNull File folder) {
-        return new ToolContext(this, folder, imageDir, sandbox);
+        return new ToolContext(this, folder, imageDir, sandbox, cancelled);
+    }
+
+    /** The same, stopped also once {@code gone}: nobody waits for the tool any more. */
+    @NonNull
+    public ToolContext unless(@NonNull BooleanSupplier gone) {
+        BooleanSupplier stopped = cancelled;
+        return new ToolContext(this, workDir, imageDir, sandbox, () -> stopped.getAsBoolean() || gone.getAsBoolean());
     }
 
     /** The same, with its commands and paths in {@code sandbox}. */
     @NonNull
     public ToolContext within(@NonNull Sandbox sandbox) {
-        return new ToolContext(this, workDir, imageDir, sandbox);
+        return new ToolContext(this, workDir, imageDir, sandbox, cancelled);
     }
 
     /** Why no file tool gets at {@code path} now, in words for the model; null when one does, and for no path. */

@@ -301,6 +301,8 @@ final class CommandRisk {
      */
     private static Risk launcher(String[] rest, List<String> named, Ground here) {
         if (named.isEmpty() || asksHelp(rest)) return Risk.READ;
+        // It judges each step itself, by what is on the page, and asks about it: nothing of that is in these words.
+        if (rest[0].equals("browser")) return Risk.READ;
         String group = named.get(0);
         String verb = named.size() > 1 ? named.get(1) : "";
         if (group.equals("root") && verb.equals("reboot") || group.equals("action") && hasLike(rest, "device\\.restart.*")) return PhoneRisk.restarts(rest, here);

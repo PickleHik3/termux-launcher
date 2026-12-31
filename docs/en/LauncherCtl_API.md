@@ -83,7 +83,7 @@ remote page points its own hostname at `127.0.0.1` so the browser treats the API
 ## Endpoint Reference
 <!-- asked: how do i see all available api routes | i cannot find a route to restart the launcher | api route list -->
 
-The complete route surface is below. Besides the On-device AI routes there are app launch, the command palette's actions, the terminals by name, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
+The complete route surface is below. Besides the On-device AI routes there are app launch, the command palette's actions, the terminals by name, the web page of an agent's chat, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
 
 ### Health and discovery
 <!-- asked: how do i test that the server is reachable | the health check endpoint returns an error | server health check -->
@@ -187,6 +187,20 @@ At most 12 of these requests are answered at once, those that wait included.
 with a NUL behind it, as the body, with `caller` and `cwd` in the query. It answers `{"ok": true}` when it may go
 on, once the user has agreed where the Assistant has to ask, and 403 `not_allowed` when not. For any other caller
 it answers at once.
+
+### A web page for an agent's chat
+<!-- asked: browser api for agents | v1 browser | let claude code open a web page through the api -->
+
+`POST /v1/browser` does one step on the web page of a chat, for the coding agent that answers in it on the
+[Assistant page](On_Device_AI.md#chat-with-claude-code-codex-opencode-or-pi). `chat` says which chat it is: the value of
+`$LAUNCHERCTL_CHAT`, which only programs of that chat are given. `launcherctl browser` is this route, and
+`launcherctl browser --help` says what each step does. The body has the `action` (`open`, `look`, `click`, `type`, `choose`,
+`enter`, `scroll`, `back`, `wait`, `picture`, `answer`, `use`, `show`, `close`) and what that takes: `url` and `mine`; `find`
+and `part`; `element`, `what`, `text`, `option`; `to`; `seconds`; `yes`; `name` and `args`; `why`; and `does` for what comes of it.
+
+The answer comes once the step is done, and once the user has agreed where they are asked. It has the page as `text`, and
+the path of a `picture`. With `"format": "text"` it is the text, then one last line with the exit code. The refusals are
+`no_chat` (404) without a `chat` that is being answered in, `switched_off` (409), and `not_done` (409) with the reason.
 
 ### Workspaces, windows and panes
 <!-- asked: how do i open a new terminal pane from a script | i get activity not running when trying to use panes | terminal pane api -->
@@ -1022,7 +1036,7 @@ Limits are per-route, not global, so heavy generation traffic does not starve un
 | `POST /v1/apps/launch` | 30 |
 | `GET /v1/apps` | 60 |
 | `POST /v1/auth/rotate` | 5 |
-| `GET /v1/terminals`, `POST /v1/ask`, and each verb of `POST /v1/terminals/{name}/…` | 240 each |
+| `GET /v1/terminals`, `POST /v1/ask`, `POST /v1/browser`, and each verb of `POST /v1/terminals/{name}/…` | 240 each |
 | `GET /v1/workspaces`, `GET /v1/windows`, `GET /v1/panes`, `GET /v1/panes/{id}`, `POST /v1/panes/{id}/write`, `GET /v1/panes/{id}/text`, `POST /v1/panes/{id}/wait`, `POST /v1/panes/{id}/text-field` | 240 |
 | `POST /v1/panes`, `POST /v1/windows` | 30 |
 | `POST /v1/panes/{id}/focus`, `POST /v1/panes/{id}/resize`, `POST /v1/windows/{id}/focus`, `POST /v1/workspaces/{id}/focus` | 120 |

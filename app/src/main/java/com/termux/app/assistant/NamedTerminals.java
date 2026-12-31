@@ -307,6 +307,12 @@ public final class NamedTerminals implements TerminalsByName {
 
     @NonNull
     @Override
+    public Answer browse(@NonNull Context app, @NonNull String caller, @NonNull JSONObject args, @NonNull BooleanSupplier gone) throws JSONException {
+        return LauncherctlBrowser.does(app, caller, args, gone);
+    }
+
+    @NonNull
+    @Override
     public String settingsAbout(@NonNull SettingsRegistry settings, @NonNull String query) {
         return AssistantLauncherTool.found(settings, query);
     }
