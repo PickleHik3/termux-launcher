@@ -291,9 +291,6 @@ final class Conversation {
     interface Observer {
         void onChanged(@NonNull Change change);
 
-        /** The newest chats, those being deleted left out. */
-        void onRecent(@NonNull List<AssistantChat> latest);
-
         void onChatList(@NonNull ChatList list);
 
         /** A question was handed over: {@code accepted} false means it was not taken and goes back to the field. */
@@ -404,7 +401,10 @@ final class Conversation {
 
     /** The Chats list or its History page: grouped chats, a preview each, whether any chat exists at all, and the query. */
     static final class ChatList {
-        @NonNull final List<AssistantChatGroups.Item> items;
+        /** The newest first. */
+        @NonNull final List<AssistantChat> found;
+        /** How many older ones stand on the History page; 0 on it, and in a search. */
+        final int older;
         @NonNull final Map<Long, Preview> previews;
         final boolean anyChats;
         @NonNull final String query;
@@ -414,13 +414,14 @@ final class Conversation {
         @NonNull final List<AssistantChatStore.End> ends;
         @NonNull final Map<Long, AssistantChat> chats;
 
-        ChatList(@NonNull List<AssistantChatGroups.Item> items, @NonNull Map<Long, Preview> previews,
+        ChatList(@NonNull List<AssistantChat> found, int older, @NonNull Map<Long, Preview> previews,
                  boolean anyChats, @NonNull String query, boolean history,
                  @NonNull List<AssistantChatStore.End> ends, @NonNull Map<Long, AssistantChat> chats) {
             this.ends = ends;
             this.chats = chats;
             this.history = history;
-            this.items = items;
+            this.found = found;
+            this.older = older;
             this.previews = previews;
             this.anyChats = anyChats;
             this.query = query;
@@ -432,7 +433,6 @@ final class Conversation {
         void onEnd(long messageId, @Nullable String state, boolean noMatchCard);
     }
 
-    static final int RECENT = 5;
     private static final int PREVIEW_LIMIT = 200;
 
     private final Store store;
@@ -540,7 +540,6 @@ final class Conversation {
         }
         runner.addListener(runnerListener);
         reload();
-        loadRecent();
     }
 
     /** The page left the screen: the engine is no longer listened to, and a delete still waiting is made final. */
@@ -679,7 +678,6 @@ final class Conversation {
     }
 
     private void onChatsChanged() {
-        loadRecent();
         changed(Change.LISTS);
         reload();
     }
@@ -727,7 +725,6 @@ final class Conversation {
         startedNew();
         switchTo(-1L);
         readNext();
-        loadRecent();
         changed(Change.THREAD);
     }
 
@@ -1076,7 +1073,6 @@ final class Conversation {
             switchTo(-1L);
             readNext();
         }
-        loadRecent();
         changed(Change.LISTS);
         if (open) changed(Change.THREAD);
     }
@@ -1090,7 +1086,6 @@ final class Conversation {
             switchTo(deletedOpen);
             reload();
         }
-        loadRecent();
         changed(Change.LISTS);
         return true;
     }
@@ -1130,7 +1125,6 @@ final class Conversation {
                 }
             });
         });
-        loadRecent();
         changed(Change.LISTS);
     }
 
@@ -1140,18 +1134,6 @@ final class Conversation {
     }
 
     // ----------------------------------------------------------------------------- lists
-
-    /** The newest chats, to the observer's {@code onRecent}. */
-    void loadRecent() {
-        final Set<Long> gone = deleted;
-        io.execute(() -> {
-            List<AssistantChat> latest = newest(RECENT, gone);
-            main.execute(() -> {
-                Observer o = observer;
-                if (o != null) o.onRecent(latest);
-            });
-        });
-    }
 
     /** The newest {@code n} chats but for those {@code gone}. */
     @NonNull
@@ -1169,7 +1151,7 @@ final class Conversation {
 
     /**
      * The newest {@link AssistantChatGroups#NEWEST} chats with the way to the older ones, or with {@code history} those
-     * older ones, grouped, with a preview each, to the observer's {@code onChatList}. A {@code query} looks
+     * older ones, with a preview each, to the observer's {@code onChatList}. A {@code query} looks
      * in every chat from the list, and in the older ones from their page.
      */
     void loadChats(@NonNull String query, boolean history) {
@@ -1194,17 +1176,9 @@ final class Conversation {
             Map<Long, Preview> previews = new HashMap<>();
             int limit = Math.min(chats.size(), PREVIEW_LIMIT);
             for (int i = 0; i < limit; i++) previews.put(chats.get(i).id, previewOf(chats.get(i).id, query));
-            List<AssistantChatGroups.Item> items;
-            if (query.isEmpty()) {
-                items = AssistantChatGroups.build(chats, clock.getAsLong(), TimeZone.getDefault());
-            } else {
-                items = new ArrayList<>();
-                for (AssistantChat chat : chats) items.add(new AssistantChatGroups.Item(null, chat));
-            }
-            if (older > 0) items.add(new AssistantChatGroups.Item(older));
             // A line on what an older one said, whose row stands with the newest now.
             for (AssistantChatStore.End end : ends) if (byId.containsKey(end.chatId)) previews.computeIfAbsent(end.chatId, id -> previewOf(id, query));
-            ChatList list = new ChatList(items, previews, any, query, history, ends, byId);
+            ChatList list = new ChatList(chats, older, previews, any, query, history, ends, byId);
             main.execute(() -> {
                 Observer o = observer;
                 if (o != null) o.onChatList(list);

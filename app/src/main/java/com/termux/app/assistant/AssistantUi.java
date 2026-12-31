@@ -77,16 +77,20 @@ final class AssistantUi {
             p.success = ContextCompat.getColor(view.getContext(), R.color.termux_chip_done);
             boolean dark = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > .5;
             p.grounds(dark);
-            if (!dark) p.bubble = role(view, com.google.android.material.R.attr.colorSurfaceContainerLowest, 0xFFFFFFFF);
             return p;
         }
 
-        /** What the chat's bubbles and cards stand on, of the roles this has; {@code dark}: the words on them are pale. */
+        /** What the chat's bubbles and cards stand on: more glass on the page's. {@code dark}: the words on them are pale. */
         void grounds(boolean dark) {
-            bubble = androidx.core.graphics.ColorUtils.blendARGB(surfaceHigh, surfaceHighest, .5f);
-            stepLook = surfaceHigh;
+            bubble = dark ? ColorUtils.setAlphaComponent(onSurface, 28) : 0xC7FFFFFF;
+            stepLook = dark ? fill() : 0x8FFFFFFF;
             marks(dark);
         }
+
+        /** The ink as a ground: under a field, a row or a pill, and stronger under a button; and as a hairline. */
+        int fill() { return ColorUtils.setAlphaComponent(onSurface, 23); }
+        int fillStrong() { return ColorUtils.setAlphaComponent(onSurface, 38); }
+        int hair() { return ColorUtils.setAlphaComponent(onSurface, 36); }
 
         /** Amber and red say the same whatever the theme's accent is, so they are no roles of it. */
         void marks(boolean dark) {
@@ -176,7 +180,7 @@ final class AssistantUi {
     }
 
     static void body(@NonNull TextView v, int color) {
-        type(v, 16f, 24f, false, color);
+        type(v, 16.5f, 24f, false, color);
     }
 
     static void bodySmall(@NonNull TextView v, int color) {
@@ -193,6 +197,15 @@ final class AssistantUi {
 
     static void meta(@NonNull TextView v, int color) {
         type(v, 12f, 16f, false, color);
+    }
+
+    /** A row of a card, and what it says small. */
+    static void row(@NonNull TextView v, int color) {
+        type(v, 16.5f, 22f, false, color);
+    }
+
+    static void rowSmall(@NonNull TextView v, int color) {
+        type(v, 14f, 19f, false, color);
     }
 
     @NonNull

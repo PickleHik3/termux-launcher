@@ -18,6 +18,8 @@
     <string name="assistant_empty_heading">¿En qué puedo ayudarte?</string>
     <string name="assistant_all_chats">Todos los chats</string>
     <string name="assistant_composer_hint">Pregunta lo que quieras</string>
+    <string name="assistant_composer_hint_changes">Di qué hay que cambiar</string>
+    <string name="assistant_back_to_chat">Volver al chat</string>
     <string name="assistant_send">Enviar</string>
     <string name="assistant_stop">Detener</string>
     <string name="assistant_dictate">Dictado</string>
@@ -68,6 +70,7 @@
     <string name="assistant_share_stop">Dejar de compartir %1$s</string>
     <string name="assistant_add_title">Adjuntar</string>
     <string name="assistant_add_terminal">Terminal</string>
+    <string name="assistant_whose_agent">Agente</string>
     <string name="assistant_add_file">Archivo</string>
     <string name="assistant_add_file_blind">%1$s no admite archivos</string>
     <string name="assistant_add_folder">Carpeta del proyecto</string>
@@ -146,16 +149,6 @@
     <string name="assistant_work_lines">%1$d líneas añadidas, %2$d quitadas</string>
     <string name="assistant_work_changed_since">%1$s había cambiado desde entonces. Aplicar lo recupera.</string>
     <string name="assistant_work_not_put_back">No se pudo restaurar %1$s</string>
-    <plurals name="assistant_file_lines">
-        <item quantity="one">%1$d línea</item>
-        <item quantity="many">%1$d líneas</item>
-        <item quantity="other">%1$d líneas</item>
-    </plurals>
-    <plurals name="assistant_files_more">
-        <item quantity="one">%1$d archivo más</item>
-        <item quantity="many">%1$d archivos más</item>
-        <item quantity="other">%1$d archivos más</item>
-    </plurals>
     <string name="assistant_file_folder">Terminal en su carpeta</string>
     <string name="assistant_file_no_app">Ninguna aplicación abre %1$s</string>
     <string name="assistant_file_gone">%1$s ya no está</string>

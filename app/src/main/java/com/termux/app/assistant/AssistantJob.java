@@ -161,6 +161,13 @@ public final class AssistantJob {
             return path.isEmpty() ? null : path;
         }
 
+        /** What it took from its file and gave it, a line each; "" for a step that touches none. */
+        @NonNull
+        String change() {
+            int first = file() == null ? -1 : command.trim().indexOf('\n');
+            return first < 0 ? "" : command.trim().substring(first + 1);
+        }
+
         /** That file was there: {@code write} says of one that all of it goes. */
         boolean edits() {
             return command.startsWith("edit ") || command.contains("\n- ");
@@ -393,20 +400,71 @@ public final class AssistantJob {
         return new AssistantJob(next);
     }
 
-    /**
-     * The files its steps made or changed, in that order, by their paths: how many lines one has that was not there
-     * before, as the steps left it, and -1 for one that was.
-     */
-    @NonNull
-    java.util.Map<String, Integer> files() {
-        java.util.Map<String, Integer> files = new java.util.LinkedHashMap<>();
-        for (Step step : steps) {
-            if (step.path == null || step.state != State.DONE || step.failed()) continue;
-            Integer lines = files.get(step.path);
-            boolean there = lines == null ? step.edits() : lines < 0;
-            files.put(step.path, there ? -1 : Math.max(0, (lines == null ? 0 : lines) + Math.max(0, step.plus) - Math.max(0, step.minus)));
+    /** A file its steps made or changed: how many lines that gave it and took from it, all of them, and the way back. */
+    static final class Change {
+        @NonNull final String path;
+        final int plus, minus;
+        /** Lines that begin with "+ " or "- ". */
+        @NonNull final String diff;
+        /** The steps that can put back what the file was before them, in the order they were taken; and those that did. */
+        @NonNull final List<Integer> stands, isBack;
+
+        private Change(@NonNull String path, int plus, int minus, @NonNull String diff, @NonNull List<Integer> stands, @NonNull List<Integer> isBack) {
+            this.path = path;
+            this.plus = plus;
+            this.minus = minus;
+            this.diff = diff;
+            this.stands = stands;
+            this.isBack = isBack;
         }
-        return files;
+
+        /** The file is what it was before the answer. */
+        boolean isUndone() {
+            return stands.isEmpty() && !isBack.isEmpty();
+        }
+
+        /** The steps to turn round, in that order, for the file to go back, or to what the answer made of it once it {@link #isUndone()}. */
+        @NonNull
+        List<Integer> turns() {
+            if (isUndone()) return isBack;
+            List<Integer> turns = new ArrayList<>(stands);
+            Collections.reverse(turns);
+            return turns;
+        }
+
+        @NonNull
+        private Change and(@NonNull Step step, int index) {
+            List<Integer> still = new ArrayList<>(stands), turned = new ArrayList<>(isBack);
+            if (step.earlier != null) (step.earlier.isBack ? turned : still).add(index);
+            String more = step.change();
+            return new Change(path, plus + Math.max(0, step.plus), minus + Math.max(0, step.minus),
+                diff.isEmpty() || more.isEmpty() ? diff + more : diff + "\n" + more, still, turned);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof Change)) return false;
+            Change c = (Change) o;
+            return path.equals(c.path) && plus == c.plus && minus == c.minus && isBack.equals(c.isBack) && stands.equals(c.stands) && diff.equals(c.diff);
+        }
+
+        @Override
+        public int hashCode() {
+            return path.hashCode();
+        }
+    }
+
+    /** The files its steps made or changed, each once, in the order they were first touched. */
+    @NonNull
+    List<Change> changes() {
+        java.util.Map<String, Change> changes = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < steps.size(); i++) {
+            Step step = steps.get(i);
+            if (step.path == null || step.state != State.DONE || step.failed()) continue;
+            Change so = changes.get(step.path);
+            changes.put(step.path, (so != null ? so : new Change(step.path, 0, 0, "", Collections.emptyList(), Collections.emptyList())).and(step, i));
+        }
+        return new ArrayList<>(changes.values());
     }
 
     /** The job as an ended answer leaves it: nothing still asks or runs. */

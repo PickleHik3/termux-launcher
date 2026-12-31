@@ -36,6 +36,9 @@ final class AssistantChatView extends LinearLayout {
 
         /** The questions of this chat, to go to one; asked for at {@code at}. */
         void onQuestions(@NonNull View at);
+
+        /** What an answer changed is seen in the chat's place, or no longer. */
+        void onReviews(boolean on);
     }
 
     /** The chat's room at its sides, dp. */
@@ -398,6 +401,7 @@ final class AssistantChatView extends LinearLayout {
         // It stands over words.
         jump.setBackground(new AssistantGlass(p, AssistantGlass.Body.CARD, JUMP_DP / 2f, density));
         adapter.setPalette(p);
+        refreshChanges();
     }
 
     void showEmpty(boolean show) {
@@ -407,6 +411,56 @@ final class AssistantChatView extends LinearLayout {
             requestLayout();
         }
         AssistantUi.setVisible(empty, show);
+    }
+
+    // ------------------------------------------------------------------------------ what was changed
+
+    private static final long TURN_MS = 180L;
+    /** All an answer changed; null while the chat is seen. */
+    @Nullable private AssistantChangesView changes;
+
+    boolean isReviewing() { return changes != null; }
+
+    /** All that the answer {@code messageId} changed, in the chat's place, from the file at {@code path} on. */
+    void showChanges(long messageId, @NonNull String path, @NonNull AssistantChangesView.Listener does) {
+        List<AssistantJob.Change> all = adapter.changesOf(messageId);
+        if (all.isEmpty() || changes != null) return;
+        changes = new AssistantChangesView(getContext(), does);
+        changes.setPadding(thread.getPaddingLeft(), thread.getPaddingTop(), thread.getPaddingRight(), thread.getPaddingBottom());
+        threadFrame.addView(changes, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        changes.show(messageId, all, path, palette);
+        turn(changes, 0f, 1f, null);
+        turn(thread, 1f, 0f, () -> thread.setVisibility(INVISIBLE));
+        placeLine();
+        updateJump();
+        if (listener != null) listener.onReviews(true);
+    }
+
+    /** The chat again, where it was read. */
+    void closeChanges() {
+        AssistantChangesView gone = changes;
+        if (gone == null) return;
+        changes = null;
+        thread.setVisibility(VISIBLE);
+        turn(thread, 0f, 1f, null);
+        turn(gone, 1f, 0f, () -> threadFrame.removeView(gone));
+        placeLine();
+        updateJump();
+        if (listener != null) listener.onReviews(false);
+    }
+
+    private static void turn(@NonNull View view, float from, float to, @Nullable Runnable then) {
+        view.animate().cancel();
+        view.setAlpha(from);
+        view.animate().alpha(to).setDuration(TURN_MS).withEndAction(then).start();
+    }
+
+    /** The rows are new: an answer that is there no more has no changes to see. */
+    private void refreshChanges() {
+        if (changes == null) return;
+        List<AssistantJob.Change> all = adapter.changesOf(changes.messageId());
+        if (all.isEmpty()) closeChanges();
+        else changes.show(changes.messageId(), all, null, palette);
     }
 
     /** Whether the chosen model runs on the phone: the empty chat says so. */
@@ -526,7 +580,7 @@ final class AssistantChatView extends LinearLayout {
     private void placeLine() {
         if (thread.hasPendingAdapterUpdates()) return;
         int high = line.getHeight(), at = -1, shown = 0;
-        View first = inChat && high > 0 ? thread.getChildAt(0) : null;
+        View first = inChat && changes == null && high > 0 ? thread.getChildAt(0) : null;
         int from = first == null ? -1 : thread.getChildLayoutPosition(first);
         if (from >= 0) {
             at = adapter.questionBefore(from);
@@ -650,6 +704,7 @@ final class AssistantChatView extends LinearLayout {
         // Nothing is laid out again for this.
         if (!thread.hasPendingAdapterUpdates()) held = null;
         placeHeld();
+        refreshChanges();
     }
 
     /** The first row that shows clear of the thread's fade, or -1. */
@@ -681,7 +736,7 @@ final class AssistantChatView extends LinearLayout {
 
     /** It has its place all the time: come into sight in the middle of a layout it would not get one. */
     private void showJump(boolean shown) {
-        jump.setVisibility(shown ? VISIBLE : INVISIBLE);
+        jump.setVisibility(shown && changes == null ? VISIBLE : INVISIBLE);
     }
 
     /** About how much of the chat is below what is seen. */

@@ -53,7 +53,8 @@ public class AssistantPageView extends PaneContentFrame
     private final int[] hitLocation = new int[2];
     private final PaneRim rim = new PaneRim();
     private final AssistantChatView chat;
-    private final AssistantChatsView chats;
+    /** Over the page while a card stands on it. */
+    private final View dim;
     private final AssistantPageController controller;
     private final PageHost host;
     private AssistantUi.Palette palette;
@@ -126,23 +127,31 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void unfold(@NonNull AssistantRows.Row row, boolean unfold) { holder[0].unfold(row, unfold); }
             @Nullable @Override public java.io.File fileNamed(@NonNull String said, @NonNull java.util.Collection<String> made) { return holder[0].fileNamed(said, made); }
             @Override public void openFile(@NonNull java.io.File file) { holder[0].openFile(file); }
-            @Override public void openFolderOf(@NonNull java.io.File file) { holder[0].openFolderOf(file); }
+            @Override public void showChanges(long messageId, @NonNull String path) { holder[0].showChanges(messageId, path); }
+            @Override public void onFile(@NonNull View at, @NonNull java.io.File file) { holder[0].onFile(at, file); }
             @Override public void swapEarlier(long messageId, int step) { holder[0].swapEarlier(messageId, step); }
             @Override public void showTerminal() { holder[0].showTerminal(); }
             @Override public void goToWorkspace(int pane) { holder[0].goToWorkspace(pane); }
         });
-        chats = new AssistantChatsView(context, palette);
         screen = new com.termux.app.assistant.screen.ScreenSkin(context);
         addView(screen, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         cabinet = new AssistantCabinet(context);
         addView(cabinet, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
+        if (host.frames() != null) chat.setFrames(host.frames());
         addView(chat, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        addView(chats, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        dim = new View(context);
+        dim.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        dim.setVisibility(INVISIBLE);
+        addView(dim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        controller = new AssistantPageController(context, this, host, this, chat, chats, palette);
+        controller = new AssistantPageController(context, this, host, this, chat, new AssistantPageController.Shade() {
+            @Override public void setShaded(boolean shaded) { shade(shaded); }
+
+            @NonNull @Override public AssistantGlass.Body cardBody() { return slabWorn ? AssistantGlass.Body.CARD : AssistantGlass.Body.SOLID; }
+        }, palette);
         holder[0] = controller;
         applyStyle(null);
         // The views were made with the theme's roles; the first dress always reaches them.
@@ -459,7 +468,7 @@ public class AssistantPageView extends PaneContentFrame
         else readPast();
         System.arraycopy(past, 0, pastSeen, 0, 4);
         int w = getWidth() + past[0] + past[2], h = getHeight() + past[1] + past[3];
-        for (View each : new View[] {glass, veil}) {
+        for (View each : new View[] {glass, veil, dim}) {
             if (each.getVisibility() == GONE) continue;
             each.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
             each.layout(-past[0], -past[1], getWidth() + past[2], getHeight() + past[3]);
@@ -475,6 +484,52 @@ public class AssistantPageView extends PaneContentFrame
         boolean cuts = sides && by > 0;
         glass.setClipBounds(cuts ? trim : null);
         veil.setClipBounds(cuts ? trim : null);
+        dim.setClipBounds(cuts ? trim : null);
+    }
+
+    private static final long SHADE_MS = 220L;
+
+    /** A card is over the page: all of it but the field, which stands before it in the Dock, is darker. */
+    private void shade(boolean shaded) {
+        if (shaded) {
+            int colour = AssistantInk.shade(palette);
+            dim.setBackground(framed ? AssistantUi.fill(colour, veilRadiusPx) : new android.graphics.drawable.ColorDrawable(colour));
+            if (dim.getVisibility() != VISIBLE) dim.setAlpha(0f);
+            dim.setVisibility(VISIBLE);
+        }
+        dim.animate().cancel();
+        dim.animate().alpha(shaded ? 1f : 0f).setDuration(SHADE_MS).withEndAction(shaded ? null : () -> dim.setVisibility(INVISIBLE)).start();
+    }
+
+    /** The parents that cut the page at the wall's edges, while it is let past them. */
+    private final java.util.List<ViewGroup> opened = new java.util.ArrayList<>();
+    /** It is laid out past the wall's foot, for the way of the keyboard. */
+    private boolean pastWall;
+    private boolean inSight;
+
+    /** See {@link #pastWall}. */
+    void setPastWall(boolean past) {
+        if (pastWall == past) return;
+        pastWall = past;
+        openParents();
+    }
+
+    /**
+     * In sight, the sheet goes under Android's clock and to the screen's foot, and a page laid out past the wall shows
+     * there; with it gone the parents cut their other pages again.
+     */
+    private void openParents() {
+        if (!inSight || !pastWall && (framed || !framedKnown)) {
+            for (ViewGroup each : opened) each.setClipChildren(true);
+            opened.clear();
+            return;
+        }
+        for (android.view.ViewParent at = getParent(); at instanceof ViewGroup; at = at.getParent()) {
+            ViewGroup each = (ViewGroup) at;
+            if (!each.getClipChildren()) continue;
+            each.setClipChildren(false);
+            opened.add(each);
+        }
     }
 
     private void setFramed(boolean framed) {
@@ -482,6 +537,7 @@ public class AssistantPageView extends PaneContentFrame
         framedKnown = true;
         this.framed = framed;
         setClipChildren(framed);
+        openParents();
         requestLayout();
     }
 
@@ -495,7 +551,7 @@ public class AssistantPageView extends PaneContentFrame
     /** Whether one of the page's text fields holds focus, which is when the launcher's keyboard types into it. */
     @Override
     public boolean isTyping() {
-        return chat.composer().isTyping() || chats.isSearchTyping() || controller != null && controller.cardField() != null;
+        return chat.composer().isTyping() || controller != null && controller.cardField() != null;
     }
 
     /**
@@ -508,8 +564,7 @@ public class AssistantPageView extends PaneContentFrame
         if (fieldKeys == null) {
             AssistantComposer composer = chat.composer();
             fieldKeys = new AssistantFieldKeys(
-                () -> controller.cardField() != null ? controller.cardField() : chats.isSearchTyping() ? chats.search()
-                    : composer.isTyping() ? composer.field() : null,
+                () -> controller.cardField() != null ? controller.cardField() : composer.isTyping() ? composer.field() : null,
                 field -> { if (field == composer.field()) composer.submit(); },
                 com.termux.app.terminal.ClipboardText.forContext(getContext()));
         }
@@ -561,7 +616,7 @@ public class AssistantPageView extends PaneContentFrame
         if (liveSlabs != null) liveSlabs.declare(out);
     }
 
-    /** Back closes the Chats list first; false when there is nothing for it to do. */
+    /** False when there is nothing for Back to do. */
     public boolean handleBack() {
         return controller.handleBack();
     }
@@ -571,6 +626,8 @@ public class AssistantPageView extends PaneContentFrame
         super.onVisibilityAggregated(isVisible);
         if (controller == null) return;
         // The pane's glass entry and blur frame follow the page's visibility, as a Home widget's.
+        inSight = isVisible;
+        openParents();
         if (isVisible != shownDressed) {
             shownDressed = isVisible;
             applyStyle(style);
@@ -599,6 +656,8 @@ public class AssistantPageView extends PaneContentFrame
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         getViewTreeObserver().removeOnGlobalLayoutListener(moved);
+        inSight = false;
+        openParents();
         skin.unwatchSystem();
         // Detached: the frame is put down and the slab gives its entry back; the next attach
         // dresses it again.

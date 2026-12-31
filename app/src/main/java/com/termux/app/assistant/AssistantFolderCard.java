@@ -44,7 +44,7 @@ import java.util.Set;
  * A tap on a folder takes it; the arrow at its end shows what is in it.
  */
 final class AssistantFolderCard {
-    private static final float WIDTH_DP = 340f, SIDE_DP = 20f, ROW_DP = 48f, ICON_DP = 22f, MOST_DP = 424f;
+    private static final float WIDTH_DP = 330f, SIDE_DP = 20f, ROW_DP = 50f, ICON_DP = 22f, MOST_DP = 424f;
     /** As many folders used before, or in a terminal, are offered. */
     private static final int FEW = 5;
     private static final int MOST_FOUND = 60;
@@ -209,6 +209,12 @@ final class AssistantFolderCard {
         // The card's focus is its own to begin with: a search nobody tapped would bring the keyboard over the list.
         content.setFocusableInTouchMode(true);
         content.addView(searchBox(c, p));
+        View line = new View(c);
+        line.setBackgroundColor(p.hair());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, AssistantUi.dp(c, 1)));
+        int side = AssistantUi.dp(c, SIDE_DP);
+        lp.setMargins(side, 0, side, AssistantUi.dp(c, 4));
+        content.addView(line, lp);
         RecyclerView list = (RecyclerView) LayoutInflater.from(c).inflate(R.layout.assistant_model_list, content, false);
         list.setLayoutManager(new LinearLayoutManager(c));
         list.setItemAnimator(null);
@@ -216,14 +222,14 @@ final class AssistantFolderCard {
         content.addView(list);
         EditText field = search;
         rows = now = first;
-        card.showTyping(content, at, WIDTH_DP, c.getString(R.string.assistant_add_folder), p, host::onKeyboard, () -> {
+        card.show(new AssistantPopupCard.Card(content, at, WIDTH_DP, c.getString(R.string.assistant_add_folder), p).types(host::onKeyboard).gone(() -> {
             if (this.content != content) return;
             content.removeCallbacks(look);
             this.content = null;
             this.list = null;
             if (search == field) search = null;
             finder = null;
-        });
+        }));
         this.content = content;
         this.list = list;
         search = field;
@@ -233,9 +239,8 @@ final class AssistantFolderCard {
     private View searchBox(@NonNull Context c, @NonNull AssistantUi.Palette p) {
         LinearLayout box = new LinearLayout(c);
         box.setGravity(Gravity.CENTER_VERTICAL);
-        int high = AssistantUi.dp(c, 48), inset = AssistantUi.dp(c, 10);
-        box.setBackground(AssistantUi.fill(ColorUtils.setAlphaComponent(p.onSurface, 20), high / 2f));
-        box.setPaddingRelative(AssistantUi.dp(c, 14), 0, 0, 0);
+        int high = AssistantUi.dp(c, 54);
+        box.setPaddingRelative(AssistantUi.dp(c, SIDE_DP + 1), 0, AssistantUi.dp(c, 6), 0);
         ImageView mark = new ImageView(c);
         mark.setImageResource(R.drawable.ic_assistant_search);
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -243,7 +248,7 @@ final class AssistantFolderCard {
         box.addView(mark, new LinearLayout.LayoutParams(AssistantUi.dp(c, 20), AssistantUi.dp(c, 20)));
         EditText field = new EditText(c);
         field.setBackground(null);
-        AssistantUi.body(field, p.onSurface);
+        AssistantUi.row(field, p.onSurface);
         field.setHint(R.string.assistant_folder_search);
         field.setHintTextColor(p.onSurfaceVariant);
         field.setSingleLine(true);
@@ -251,7 +256,7 @@ final class AssistantFolderCard {
         field.setShowSoftInputOnFocus(false);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        field.setPaddingRelative(AssistantUi.dp(c, 12), 0, 0, 0);
+        field.setPaddingRelative(AssistantUi.dp(c, 17), 0, 0, 0);
         box.addView(field, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         ImageButton clear = AssistantUi.iconButton(c, R.drawable.ic_assistant_close, R.string.assistant_search_clear, p.onSurfaceVariant, 20f);
         clear.setVisibility(View.GONE);
@@ -272,7 +277,7 @@ final class AssistantFolderCard {
         field.setOnClickListener(v -> host.searches(true));
         search = field;
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, high);
-        lp.setMargins(inset, inset, inset, AssistantUi.dp(c, 6));
+        lp.topMargin = AssistantUi.dp(c, 5);
         box.setLayoutParams(lp);
         return box;
     }
@@ -438,7 +443,8 @@ final class AssistantFolderCard {
             row.addView(inside, new LinearLayout.LayoutParams(AssistantUi.dp(c, 56), AssistantUi.dp(c, ROW_DP)));
             rule = new View(c);
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, AssistantUi.dp(c, 0.8f)));
-            rp.topMargin = rp.bottomMargin = AssistantUi.dp(c, 4);
+            int at = AssistantUi.dp(c, SIDE_DP), over = AssistantUi.dp(c, 6);
+            rp.setMargins(at, over, at, over);
             whole.addView(rule, rp);
         }
 
@@ -454,7 +460,7 @@ final class AssistantFolderCard {
             if (p == null) return;
             Context c = itemView.getContext();
             AssistantUi.setVisible(rule, row.isLine());
-            rule.setBackgroundColor(p.outlineVariant);
+            rule.setBackgroundColor(p.hair());
             AssistantUi.setVisible((View) folder.getParent(), !row.isLine());
             if (row.isLine()) return;
             boolean none = row.folder == null;
@@ -462,11 +468,11 @@ final class AssistantFolderCard {
             @DrawableRes int mark = row.back ? R.drawable.ic_assistant_back : R.drawable.ic_symbol_folder;
             icon.setImageResource(mark);
             ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(p.onSurface));
-            ImageViewCompat.setImageTintList(check, ColorStateList.valueOf(p.primary));
+            ImageViewCompat.setImageTintList(check, ColorStateList.valueOf(p.success));
             AssistantUi.setVisible(check, row.chosen);
-            if (none) AssistantUi.body(name, p.onSurfaceVariant);
-            else if (row.back) AssistantUi.typeWeight(name, 16f, 22f, 600, p.onSurface);
-            else AssistantUi.body(name, p.onSurface);
+            AssistantUi.type(name, none ? 14f : 15f, 22f, false, none ? p.onSurfaceVariant : p.onSurface);
+            // What is typed in a terminal looks as it does there.
+            if (!none) name.setTypeface(android.graphics.Typeface.MONOSPACE);
             // A path is told by its end.
             name.setEllipsize(TextUtils.TruncateAt.START);
             name.setText(marked(row, p));
@@ -492,7 +498,7 @@ final class AssistantFolderCard {
             if (row.to <= row.from) return row.name;
             SpannableString out = new SpannableString(row.name);
             out.setSpan(new ForegroundColorSpan(p.primary), row.from, row.to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            out.setSpan(new TypefaceSpan("sans-serif-medium"), row.from, row.to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), row.from, row.to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             return out;
         }
     }

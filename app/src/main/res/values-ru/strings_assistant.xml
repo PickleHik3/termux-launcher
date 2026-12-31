@@ -18,6 +18,8 @@
     <string name="assistant_empty_heading">Чем помочь?</string>
     <string name="assistant_all_chats">Все чаты</string>
     <string name="assistant_composer_hint">Спросите что угодно</string>
+    <string name="assistant_composer_hint_changes">Скажите, что изменить</string>
+    <string name="assistant_back_to_chat">Назад к чату</string>
     <string name="assistant_send">Отправить</string>
     <string name="assistant_stop">Остановить</string>
     <string name="assistant_dictate">Диктовка</string>
@@ -68,6 +70,7 @@
     <string name="assistant_share_stop">Больше не делиться: %1$s</string>
     <string name="assistant_add_title">Прикрепить</string>
     <string name="assistant_add_terminal">Терминал</string>
+    <string name="assistant_whose_agent">Агент</string>
     <string name="assistant_add_file">Файл</string>
     <string name="assistant_add_file_blind">%1$s не принимает файлы</string>
     <string name="assistant_add_folder">Папка проекта</string>
@@ -147,18 +150,6 @@
     <string name="assistant_work_lines">Добавлено строк: %1$d, удалено: %2$d</string>
     <string name="assistant_work_changed_since">Файл %1$s с тех пор изменился. «Применить» вернёт эти изменения.</string>
     <string name="assistant_work_not_put_back">Не удалось вернуть %1$s</string>
-    <plurals name="assistant_file_lines">
-        <item quantity="one">%1$d строка</item>
-        <item quantity="few">%1$d строки</item>
-        <item quantity="many">%1$d строк</item>
-        <item quantity="other">%1$d строки</item>
-    </plurals>
-    <plurals name="assistant_files_more">
-        <item quantity="one">Ещё %1$d файл</item>
-        <item quantity="few">Ещё %1$d файла</item>
-        <item quantity="many">Ещё %1$d файлов</item>
-        <item quantity="other">Ещё %1$d файла</item>
-    </plurals>
     <string name="assistant_file_folder">Терминал в его папке</string>
     <string name="assistant_file_no_app">Здесь нечем открыть %1$s</string>
     <string name="assistant_file_gone">Файла %1$s больше нет</string>

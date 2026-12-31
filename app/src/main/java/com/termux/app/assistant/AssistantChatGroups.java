@@ -2,9 +2,6 @@ package com.termux.app.assistant;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
-
-import com.termux.R;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -13,68 +10,75 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 
 /**
- * The Chats list's day groups and time labels (sheet 05). Today is since midnight, Yesterday the
- * day before, This week the five days before that, Earlier everything older. Pure and given its
- * clock, so the boundaries are tested.
+ * What the Chats card lists, in its order, and what a chat's row says of its day. Today is since midnight, the week the six
+ * days before that. Pure and given its clock, so the boundaries are tested.
  */
 public final class AssistantChatGroups {
 
-    public enum Group {
-        /** What waits for the user (ADR 0085), over the days. */
-        NEEDS(R.string.assistant_group_needs),
-        FINISHED(R.string.assistant_group_finished),
-        TODAY(R.string.assistant_group_today),
-        YESTERDAY(R.string.assistant_group_yesterday),
-        WEEK(R.string.assistant_group_week),
-        EARLIER(R.string.assistant_group_earlier);
+    enum Day { TODAY, YESTERDAY, WEEK, EARLIER }
 
-        @StringRes public final int label;
-
-        Group(int label) {
-            this.label = label;
-        }
-    }
-
-    /** As many of the newest chats stand in the Chats list; the older ones are on its History page. */
+    /** As many of the newest chats stand in the card; the older ones are on its History page. */
     static final int NEWEST = 15;
 
-    /** A header or a chat of the list, or the way to the older chats at its end. */
-    public static final class Item {
-        @Nullable public final Group header;
-        @Nullable public final AssistantChat chat;
-        /** One that waits for the user. */
+    /** A row of the card: one that waits for the user, a chat, the way to the older chats, or the line between two groups. */
+    static final class Item {
+        /** A question, or one that ended while the user looked elsewhere. */
         @Nullable final AssistantInboxRow.Shown waits;
+        @Nullable final AssistantChat chat;
+        /** What the chat does now; null for one at rest. */
+        @Nullable final String does;
         /** How many chats the History page holds, for the row that leads there; 0 for any other. */
         final int older;
 
-        Item(@Nullable Group header, @Nullable AssistantChat chat) {
-            this.header = header;
-            this.chat = chat;
-            this.waits = null;
-            this.older = 0;
-        }
-
-        private Item(@NonNull AssistantInboxRow.Shown waits) {
-            this.header = null;
-            this.chat = null;
+        private Item(@Nullable AssistantInboxRow.Shown waits, @Nullable AssistantChat chat, @Nullable String does, int older) {
             this.waits = waits;
-            this.older = 0;
+            this.chat = chat;
+            this.does = does;
+            this.older = older;
         }
 
-        /** The row that leads to the {@code older} chats. */
-        Item(int older) {
-            this.header = null;
-            this.chat = null;
-            this.waits = null;
-            this.older = older;
+        boolean isLine() {
+            return waits == null && chat == null && older == 0;
         }
     }
 
     private AssistantChatGroups() {
+    }
+
+    /**
+     * What asks, what works and what ended, over a line the other {@code chats}, the newest first, and the way to the
+     * {@code older} ones. A chat stands there once.
+     *
+     * @param does what those at work do, by chat, the one that began first first; {@code byId} knows them
+     */
+    @NonNull
+    static List<Item> list(@NonNull List<AssistantInboxRow.Shown> waiting, @NonNull Map<Long, String> does, @NonNull Map<Long, AssistantChat> byId,
+                           @NonNull List<AssistantChat> chats, int older) {
+        List<Item> out = new ArrayList<>(), ended = new ArrayList<>();
+        Set<Long> there = new HashSet<>();
+        for (AssistantInboxRow.Shown each : waiting) {
+            (each.row.needs ? out : ended).add(new Item(each, null, null, 0));
+            there.add(each.row.chatId);
+        }
+        for (Map.Entry<Long, String> each : does.entrySet()) {
+            AssistantChat chat = byId.get(each.getKey());
+            if (chat != null && there.add(chat.id)) out.add(new Item(null, chat, each.getValue(), 0));
+        }
+        out.addAll(ended);
+        boolean over = !out.isEmpty();
+        for (AssistantChat chat : chats) {
+            if (there.contains(chat.id)) continue;
+            if (over) out.add(new Item(null, null, null, 0));
+            over = false;
+            out.add(new Item(null, chat, null, 0));
+        }
+        if (older > 0) out.add(new Item(null, null, null, older));
+        return out;
     }
 
     /** Whole days from {@code thenMs}'s date to {@code nowMs}'s, in {@code zone}. */
@@ -95,64 +99,22 @@ public final class AssistantChatGroups {
     }
 
     @NonNull
-    public static Group groupOf(long updatedMs, long nowMs, @NonNull TimeZone zone) {
+    static Day dayOf(long updatedMs, long nowMs, @NonNull TimeZone zone) {
         int days = daysAgo(updatedMs, nowMs, zone);
-        if (days <= 0) return Group.TODAY;
-        if (days == 1) return Group.YESTERDAY;
-        if (days <= 6) return Group.WEEK;
-        return Group.EARLIER;
+        if (days <= 0) return Day.TODAY;
+        if (days == 1) return Day.YESTERDAY;
+        if (days <= 6) return Day.WEEK;
+        return Day.EARLIER;
     }
 
-    /** {@code chats} newest first, with a header before each group that has any. */
+    /** The time today, "Yesterday" as {@code yesterday} says it, the weekday in the week, and the date before (with the year when not this one). */
     @NonNull
-    public static List<Item> build(@NonNull List<AssistantChat> chats, long nowMs, @NonNull TimeZone zone) {
-        List<Item> items = new ArrayList<>(chats.size() + 4);
-        Group current = null;
-        for (AssistantChat chat : chats) {
-            Group group = groupOf(chat.updatedMs, nowMs, zone);
-            if (group != current) {
-                items.add(new Item(group, null));
-                current = group;
-            }
-            items.add(new Item(null, chat));
-        }
-        return items;
-    }
-
-    /** {@code items} with what waits for the user over them; a chat that is there is not among the days too. */
-    @NonNull
-    static List<Item> under(@NonNull List<AssistantInboxRow.Shown> waiting, @NonNull List<Item> items) {
-        if (waiting.isEmpty()) return items;
-        List<Item> out = new ArrayList<>(items.size() + waiting.size() + 2);
-        Set<Long> there = new HashSet<>();
-        Group group = null;
-        for (AssistantInboxRow.Shown each : waiting) {
-            Group its = each.row.needs ? Group.NEEDS : Group.FINISHED;
-            if (its != group) out.add(new Item(group = its, null));
-            out.add(new Item(each));
-            there.add(each.row.chatId);
-        }
-        Item day = null;
-        for (Item item : items) {
-            if (item.header != null) {
-                day = item;
-            } else if (item.chat == null || !there.contains(item.chat.id)) {
-                if (day != null && item.chat != null) out.add(day);
-                if (item.chat != null) day = null;
-                out.add(item);
-            }
-        }
-        return out;
-    }
-
-    /** hh:mm today and yesterday, the weekday this week, d MMM earlier (with the year when not this one). */
-    @NonNull
-    public static String timeLabel(long updatedMs, long nowMs, @NonNull TimeZone zone, @NonNull Locale locale,
-                                   boolean is24Hour) {
-        Group group = groupOf(updatedMs, nowMs, zone);
+    static String timeLabel(long updatedMs, long nowMs, @NonNull TimeZone zone, @NonNull Locale locale, boolean is24Hour, @NonNull String yesterday) {
+        Day day = dayOf(updatedMs, nowMs, zone);
         String pattern;
-        if (group == Group.TODAY || group == Group.YESTERDAY) pattern = is24Hour ? "HH:mm" : "h:mm a";
-        else if (group == Group.WEEK) pattern = "EEE";
+        if (day == Day.YESTERDAY) return yesterday;
+        if (day == Day.TODAY) pattern = is24Hour ? "HH:mm" : "h:mm a";
+        else if (day == Day.WEEK) pattern = "EEE";
         else {
             Calendar then = Calendar.getInstance(zone);
             then.setTimeInMillis(updatedMs);

@@ -323,7 +323,6 @@ final class ConversationFakes {
 
         @Override public void onChanged(@NonNull Conversation.Change change) { changes.add(change); }
 
-        @Override public void onRecent(@NonNull List<AssistantChat> latest) { recent = latest; }
 
         @Override public void onChatList(@NonNull Conversation.ChatList l) { list = l; }
 

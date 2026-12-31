@@ -18,6 +18,8 @@
     <string name="assistant_empty_heading">Wobei kann ich helfen?</string>
     <string name="assistant_all_chats">Alle Chats</string>
     <string name="assistant_composer_hint">Frag irgendetwas</string>
+    <string name="assistant_composer_hint_changes">Sag, was sich ändern soll</string>
+    <string name="assistant_back_to_chat">Zurück zum Chat</string>
     <string name="assistant_send">Senden</string>
     <string name="assistant_stop">Stoppen</string>
     <string name="assistant_dictate">Diktat</string>
@@ -68,6 +70,7 @@
     <string name="assistant_share_stop">%1$s nicht mehr teilen</string>
     <string name="assistant_add_title">Anhängen</string>
     <string name="assistant_add_terminal">Terminal</string>
+    <string name="assistant_whose_agent">Agent</string>
     <string name="assistant_add_file">Datei</string>
     <string name="assistant_add_file_blind">%1$s nimmt keine Dateien an</string>
     <string name="assistant_add_folder">Projektordner</string>
@@ -145,14 +148,6 @@
     <string name="assistant_work_lines">%1$d Zeilen hinzugefügt, %2$d entfernt</string>
     <string name="assistant_work_changed_since">%1$s war inzwischen geändert. „Anwenden“ holt das zurück.</string>
     <string name="assistant_work_not_put_back">%1$s konnte nicht wiederhergestellt werden</string>
-    <plurals name="assistant_file_lines">
-        <item quantity="one">%1$d Zeile</item>
-        <item quantity="other">%1$d Zeilen</item>
-    </plurals>
-    <plurals name="assistant_files_more">
-        <item quantity="one">%1$d weitere Datei</item>
-        <item quantity="other">%1$d weitere Dateien</item>
-    </plurals>
     <string name="assistant_file_folder">Terminal in seinem Ordner</string>
     <string name="assistant_file_no_app">Keine App hier öffnet %1$s</string>
     <string name="assistant_file_gone">%1$s ist nicht mehr da</string>

@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.termux.R;
 import com.termux.ai.TaiModelNames;
 import com.termux.app.assistant.link.CodingAgent;
+import com.termux.app.page.ModelMark;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,12 +36,15 @@ import java.util.Set;
 import java.util.Map;
 
 /**
- * A raised card at the model's name: how full the open chat is, with the way to the AI settings, and under it
- * the models that can answer, in one list. Those of the online service stand as it lists them, then the two for
- * the phone. A row has a second line only where there is something to say of the model.
+ * The card at the model's name: how full the open chat is, with the way to the AI settings; under it who can answer, in one
+ * list; and at its foot how long an online model thinks. First stand the models that were used, then the coding agents and
+ * the phone's own, and under a line the rest of what the online service has, which may be hundreds. A row has a second line
+ * only where there is something to say of the model.
  */
 final class AssistantModelMenu {
-    private static final float WIDTH_DP = 288f, SIDE_DP = 20f, ROW_DP = 48f, ICON_DP = 20f, TOUCH_DP = 48f;
+    private static final float WIDTH_DP = 300f, SIDE_DP = 20f, ROW_DP = 50f, ICON_DP = 20f, TOUCH_DP = 48f;
+    /** As many of the used models stand over the agents. */
+    private static final int USED = 4;
 
     interface Host {
         @NonNull Map<String, AssistantModelPresenter.Failure> failures();
@@ -66,6 +70,11 @@ final class AssistantModelMenu {
 
         /** The first page of Settings' AI. */
         void openAiSettings();
+
+        /** How long an online model thinks, as the setting has it ({@code assistant.thinking}). */
+        @NonNull String thinking();
+
+        void setThinking(@NonNull String value);
     }
 
     /** The online service as the menu shows it. */
@@ -100,6 +109,16 @@ final class AssistantModelMenu {
             return new ArrayList<>(rows);
         }
 
+        /** Those over the agents: the one in use, if {@code chosen}, and those used before, while the service has them. */
+        @NonNull
+        List<String> first(boolean chosen) {
+            LinkedHashSet<String> rows = new LinkedHashSet<>();
+            if (chosen || used.isEmpty()) rows.add(current);
+            for (String id : used) if (rows.size() < USED && (all == null || all.isEmpty() || all.contains(id))) rows.add(id);
+            rows.remove("");
+            return new ArrayList<>(rows);
+        }
+
         /** The service was asked and does not say what it has: another model is typed in Settings. */
         boolean saysNothing() {
             return all != null && all.isEmpty();
@@ -131,8 +150,10 @@ final class AssistantModelMenu {
         @DrawableRes int icon;
         /** What the icon at the end stands for, where that is what a tap does; 0 for nothing to say. */
         int does;
-        /** It is no model; it is the heading over them. */
-        boolean quiet, heading;
+        /** It is no model; it is the line between two groups. */
+        boolean quiet, line;
+        /** Whose it is, said at its end: an agent, or the phone's own. */
+        int whose;
         boolean chosen;
         /** One of the phone's own, by its id. */
         @Nullable String local;
@@ -160,8 +181,9 @@ final class AssistantModelMenu {
     @NonNull private Map<String, AssistantModelPresenter.Failure> madeWith = Collections.emptyMap();
     /** The open chat's numbers; null while nothing is known of it. */
     @Nullable private AssistantChatMeter.Reading chat;
-    private LinearLayout numbers, words;
-    private Bar bar;
+    private LinearLayout numbers;
+    private LinearLayout thinks;
+    @Nullable private ModelMark ring;
     private TextView taken, cost;
 
     AssistantModelMenu(@NonNull AssistantPopupCard card, @NonNull Host host) {
@@ -191,21 +213,24 @@ final class AssistantModelMenu {
         this.chat = chat;
         content.addView(context(context));
         if (about != null) content.addView(about);
-        content.addView(line(context));
+        content.addView(line(context), under(context));
         RecyclerView list = (RecyclerView) LayoutInflater.from(context).inflate(R.layout.assistant_model_list, content, false);
         list.setLayoutManager(new LinearLayoutManager(context));
         list.setItemAnimator(null);
         rows = rows(context);
         list.setAdapter(new Rows());
         content.addView(list);
+        thinks = thinking(context);
+        content.addView(thinks);
         this.content = content;
         this.list = list;
         showNumbers();
-        card.showScrolling(content, at, WIDTH_DP, context.getString(R.string.assistant_model_sheet_title), p, () -> {
+        AssistantUi.setVisible(thinks, thinksOnline());
+        card.show(new AssistantPopupCard.Card(content, at, WIDTH_DP, context.getString(R.string.assistant_model_sheet_title), p).scrolls().gone(() -> {
             if (this.content != content) return;
             this.content = null;
             this.list = null;
-        });
+        }));
         showChosen();
     }
 
@@ -293,99 +318,114 @@ final class AssistantModelMenu {
     private void remake() {
         if (list == null) return;
         rows = rows(list.getContext());
+        AssistantUi.setVisible(thinks, thinksOnline());
         list.getAdapter().notifyDataSetChanged();
         card.refit();
     }
 
     // ------------------------------------------------------------------------------- the chat
 
-    /** The heading with the way to the AI settings; under it how full the chat is, what that is in tokens, and its cost. */
+    /** How full the chat is, in tokens, with what it cost under that, and the way to the AI settings. */
     @NonNull
     private View context(@NonNull Context c) {
-        int side = AssistantUi.dp(c, SIDE_DP);
-        LinearLayout block = new LinearLayout(c);
-        block.setOrientation(LinearLayout.VERTICAL);
         LinearLayout top = new LinearLayout(c);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = AssistantUi.text(c);
-        AssistantUi.typeWeight(title, 16f, 22f, 600, palette.onSurface);
-        if (agents.chosen != null) title.setText(agents.chosen.title);
-        else title.setText(R.string.assistant_context);
-        ViewCompat.setAccessibilityHeading(title, true);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tp.setMarginStart(side);
-        top.addView(title, tp);
-        ImageButton settings = AssistantUi.iconButton(c, R.drawable.ic_rl_settings, R.string.assistant_ai_settings, palette.onSurfaceVariant,
-            ICON_DP, TOUCH_DP);
+        int side = AssistantUi.dp(c, SIDE_DP);
+        // The settings' picture ends where those of the rows do.
+        top.setPaddingRelative(side, AssistantUi.dp(c, 6), AssistantUi.dp(c, SIDE_DP - (TOUCH_DP - ICON_DP) / 2f), 0);
+        numbers = new LinearLayout(c);
+        numbers.setOrientation(LinearLayout.VERTICAL);
+        taken = AssistantUi.text(c);
+        AssistantUi.rowSmall(taken, palette.onSurfaceVariant);
+        taken.setGravity(Gravity.CENTER_VERTICAL);
+        taken.setCompoundDrawablePadding(AssistantUi.dp(c, 9));
+        ring = new ModelMark(c);
+        ring.setBounds(0, 0, ring.getIntrinsicWidth(), ring.getIntrinsicHeight());
+        numbers.addView(taken);
+        cost = AssistantUi.text(c);
+        AssistantUi.rowSmall(cost, palette.onSurfaceVariant);
+        cost.setPaddingRelative(ring.getIntrinsicWidth() + taken.getCompoundDrawablePadding(), 0, 0, 0);
+        numbers.addView(cost);
+        top.addView(numbers, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageButton settings = AssistantUi.iconButton(c, R.drawable.ic_rl_settings, R.string.assistant_ai_settings, palette.onSurface, ICON_DP, TOUCH_DP);
         settings.setOnClickListener(v -> {
             card.dismiss();
             host.openAiSettings();
         });
-        // Its picture ends where those of the rows do.
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sp.setMarginEnd(AssistantUi.dp(c, SIDE_DP - (TOUCH_DP - ICON_DP) / 2f));
-        top.addView(settings, sp);
-        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        op.topMargin = AssistantUi.dp(c, 4);
-        block.addView(top, op);
-
-        numbers = new LinearLayout(c);
-        numbers.setOrientation(LinearLayout.VERTICAL);
-        numbers.setPadding(side, 0, side, AssistantUi.dp(c, 4));
-        // The line under it says the same in words.
-        bar = new Bar(c, palette.primary, quietFill());
-        bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AssistantUi.dp(c, 4));
-        bp.bottomMargin = AssistantUi.dp(c, 8);
-        numbers.addView(bar, bp);
-        words = new LinearLayout(c);
-        taken = AssistantUi.text(c);
-        AssistantUi.bodySmall(taken, palette.onSurfaceVariant);
-        words.addView(taken);
-        cost = AssistantUi.text(c);
-        AssistantUi.bodySmall(cost, palette.onSurfaceVariant);
-        words.addView(cost);
-        numbers.addView(words);
-        block.addView(numbers);
-        return block;
+        top.addView(settings);
+        return top;
     }
 
     private void showNumbers() {
-        AssistantUi.setVisible(numbers, chat != null);
-        if (chat == null) return;
         Context c = numbers.getContext();
+        // With no numbers it says whose card it is.
+        boolean known = chat != null;
+        taken.setCompoundDrawablesRelative(known ? ring : null, null, null, null);
+        AssistantUi.setVisible(cost, known && AssistantChatMeter.cost(chat.spent, c.getResources().getConfiguration().getLocales().get(0)) != null);
+        if (!known) {
+            AssistantUi.setText(taken, agents.chosen != null ? agents.chosen.title : c.getString(R.string.assistant_model_sheet_title));
+            return;
+        }
         java.util.Locale locale = c.getResources().getConfiguration().getLocales().get(0);
-        bar.set(chat.context.percent() / 100f);
+        ring.set(com.termux.app.page.PageDock.Model.READY, Math.round(chat.context.percent()), palette.onSurface, palette.primary);
         AssistantUi.setText(taken, c.getString(R.string.assistant_context_of, AssistantChatMeter.tokens(chat.context.usedTokens, locale),
             AssistantChatMeter.tokens(chat.context.windowTokens, locale)));
         String spent = AssistantChatMeter.cost(chat.spent, locale);
-        AssistantUi.setVisible(cost, spent != null);
         // Not all of it has a price that is known, or its tokens were guessed.
         if (spent != null) AssistantUi.setText(cost, chat.spent.unpriced > 0 ? c.getString(R.string.assistant_cost_least, spent)
             : chat.spent.estimated > 0 ? c.getString(R.string.assistant_cost_about, spent) : spent);
-        // One row, the cost at its end; in large text, where that is too narrow, one under the other.
-        float both = taken.getPaint().measureText(taken.getText().toString())
-            + (spent == null ? 0f : AssistantUi.dp(c, 12) + cost.getPaint().measureText(cost.getText().toString()));
-        boolean row = both <= AssistantUi.dp(c, WIDTH_DP - 2 * SIDE_DP);
-        words.setOrientation(row ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        taken.setLayoutParams(row ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    }
-
-    /** For what lies under words or a line without being one. */
-    private int quietFill() {
-        return ColorUtils.setAlphaComponent(palette.onSurface, 40);
     }
 
     @NonNull
     private View line(@NonNull Context c) {
         View line = new View(c);
-        line.setBackgroundColor(palette.outlineVariant);
+        line.setBackgroundColor(palette.hair());
+        return line;
+    }
+
+    @NonNull
+    private static LinearLayout.LayoutParams under(@NonNull Context c) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, AssistantUi.dp(c, 1)));
         int side = AssistantUi.dp(c, SIDE_DP);
-        lp.setMargins(side, AssistantUi.dp(c, 8), side, 0);
-        line.setLayoutParams(lp);
-        return line;
+        lp.setMargins(side, AssistantUi.dp(c, 4), side, AssistantUi.dp(c, 4));
+        return lp;
+    }
+
+    // ------------------------------------------------------------------------------- how long it thinks
+
+    /** An online model answers: how long it thinks is the user's to say. */
+    private boolean thinksOnline() {
+        return online != null && online.ready && agents.chosen == null && models != null && AssistantModelPresenter.isRemote(models.defaultModel.modelId);
+    }
+
+    @NonNull
+    private LinearLayout thinking(@NonNull Context c) {
+        LinearLayout block = new LinearLayout(c);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.addView(line(c), under(c));
+        LinearLayout top = new LinearLayout(c);
+        int side = AssistantUi.dp(c, SIDE_DP);
+        top.setPadding(side, AssistantUi.dp(c, 8), side, 0);
+        TextView name = AssistantUi.text(c), value = AssistantUi.text(c);
+        AssistantUi.rowSmall(name, palette.onSurfaceVariant);
+        AssistantUi.rowSmall(value, palette.onSurface);
+        name.setText(R.string.assistant_set_thinking_title);
+        top.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        top.addView(value);
+        block.addView(top);
+        List<String> values = java.util.Arrays.asList(c.getResources().getStringArray(R.array.assistant_set_thinking_values));
+        String[] words = c.getResources().getStringArray(R.array.assistant_set_thinking_entries);
+        AssistantStepSlider slider = new AssistantStepSlider(c, palette, c.getString(R.string.assistant_set_thinking_title), words);
+        slider.setStep(Math.max(0, values.indexOf(host.thinking())));
+        value.setText(words[slider.getProgress()]);
+        slider.setOnStep(step -> {
+            value.setText(words[step]);
+            host.setThinking(values.get(step));
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AssistantUi.dp(c, 46));
+        lp.bottomMargin = AssistantUi.dp(c, 6);
+        block.addView(slider, lp);
+        return block;
     }
 
     // ------------------------------------------------------------------------------- the models
@@ -397,62 +437,49 @@ final class AssistantModelMenu {
         String chosen = agents.chosen != null ? "" : models.defaultModel.modelId;
         boolean remote = AssistantModelPresenter.isRemote(chosen);
         List<Row> rows = new ArrayList<>();
-        if (!agents.all.isEmpty()) {
-            Row over = new Row(c.getString(R.string.assistant_agents_header));
-            over.heading = true;
-            rows.add(over);
-        }
+        List<String> first = online.ready ? online.first(remote) : Collections.emptyList();
+        if (online.ready) addOnline(rows, first, remote);
+        else rows.add(leads(c.getString(R.string.assistant_model_set_up_online)));
         for (CodingAgent agent : agents.all) {
             Row row = new Row(agent.title);
+            row.whose = R.string.assistant_whose_agent;
             row.chosen = agent == agents.chosen;
             if (row.chosen) row.icon = R.drawable.ic_rl_check;
             if (agents.signedOut.contains(agent)) row.told = c.getString(R.string.assistant_agent_not_signed_in);
             row.tap = () -> host.chooseAgent(agent);
             rows.add(row);
         }
-        Row heading = new Row(c.getString(R.string.tai_sources_header));
-        heading.heading = true;
-        rows.add(heading);
-        if (!online.ready) {
-            rows.add(leads(c.getString(R.string.assistant_model_set_up_online)));
-        } else {
-            List<String> ids = online.shown(), names = named(ids);
-            for (int i = 0; i < ids.size(); i++) {
-                String id = ids.get(i);
-                Row row = new Row(names.get(i));
-                row.online = id;
-                row.chosen = remote && id.equals(online.current);
-                if (row.chosen) row.icon = R.drawable.ic_rl_check;
-                row.tap = () -> host.chooseOnline(id);
-                rows.add(row);
-            }
-            if (online.all == null) {
-                Row loading = new Row(c.getString(R.string.tai_remote_model_loading));
-                loading.quiet = true;
-                rows.add(loading);
-            } else if (online.saysNothing()) {
-                rows.add(leads(c.getString(R.string.assistant_model_all)));
-            }
-        }
         rows.add(local(c, models.gemmaE2b, !remote && AssistantModelStatus.sameModel(chosen, models.gemmaE2b.modelId), R.string.assistant_model_e2b_desc));
         rows.add(local(c, models.gemmaE4b, !remote && AssistantModelStatus.sameModel(chosen, models.gemmaE4b.modelId), R.string.assistant_model_e4b_desc));
-        if (!agents.all.isEmpty()) usedFirst(rows, rows.indexOf(heading) + 1);
+        if (!online.ready) return rows;
+        List<String> rest = online.shown();
+        rest.removeAll(new java.util.HashSet<>(first));
+        if (!rest.isEmpty() || online.all == null || online.saysNothing()) {
+            Row line = new Row("");
+            line.line = true;
+            rows.add(line);
+        }
+        addOnline(rows, rest, remote);
+        if (online.all == null) {
+            Row loading = new Row(c.getString(R.string.tai_remote_model_loading));
+            loading.quiet = true;
+            rows.add(loading);
+        } else if (online.saysNothing()) {
+            rows.add(leads(c.getString(R.string.assistant_model_all)));
+        }
         return rows;
     }
 
-    /**
-     * Under the agents the model in use, or that was before an agent was, is the first one, from {@code from} on. In its place
-     * among a service's hundreds the list would go to it once the service has said what it has: away from the agents, and under
-     * a finger that is on one.
-     */
-    private void usedFirst(@NonNull List<Row> rows, int from) {
-        String used = models.defaultModel.modelId;
-        boolean remote = AssistantModelPresenter.isRemote(used);
-        for (int i = from; i < rows.size(); i++) {
-            Row row = rows.get(i);
-            if (remote ? !online.current.equals(row.online) : row.local == null || !AssistantModelStatus.sameModel(used, row.local)) continue;
-            rows.add(from, rows.remove(i));
-            return;
+    private void addOnline(@NonNull List<Row> rows, @NonNull List<String> ids, boolean remote) {
+        // Named with all the others, once: some services have hundreds.
+        List<String> all = online.shown(), names = named(all);
+        for (String id : ids) {
+            int at = all.indexOf(id);
+            Row row = new Row(at < 0 ? com.termux.ai.TaiModelNames.of(Collections.singletonList(id)).get(0) : names.get(at));
+            row.chosen = remote && id.equals(online.current);
+            if (row.chosen) row.icon = R.drawable.ic_rl_check;
+            row.tap = () -> host.chooseOnline(id);
+            rows.add(row);
         }
     }
 
@@ -496,6 +523,7 @@ final class AssistantModelMenu {
         String id = model.modelId;
         Row row = new Row(c.getString(AssistantModelPresenter.fullName(id)));
         row.local = id;
+        row.whose = R.string.tai_answer_local;
         row.chosen = chosen;
         AssistantModelPresenter.Failure failure = host.failures().get(id);
         AssistantModelStatus.Kind kind = model.state.kind;
@@ -548,50 +576,27 @@ final class AssistantModelMenu {
 
         @Override
         public int getItemViewType(int position) {
-            return rows.get(position).heading ? 1 : 0;
+            return rows.get(position).line ? 1 : 0;
         }
 
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
-            return type == 1 ? new RecyclerView.ViewHolder(new Heading(parent.getContext())) { } : new Line(parent.getContext());
+            if (type == 0) return new Line(parent.getContext());
+            View line = line(parent.getContext());
+            line.setLayoutParams(new RecyclerView.LayoutParams(under(parent.getContext())));
+            return new RecyclerView.ViewHolder(line) { };
         }
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             if (holder instanceof Line) ((Line) holder).show(rows.get(position));
-            else ((Heading) holder.itemView).show(rows.get(position).name, position > 0);
         }
     }
 
-    /** The name over a group, under a line where another group stands before it. */
-    private final class Heading extends LinearLayout {
-        private final View line;
-        private final TextView name;
-
-        Heading(@NonNull Context c) {
-            super(c);
-            setOrientation(VERTICAL);
-            line = line(c);
-            addView(line);
-            name = AssistantUi.text(c);
-            AssistantUi.type(name, 13f, 18f, true, palette.onSurfaceVariant);
-            int side = AssistantUi.dp(c, SIDE_DP);
-            name.setPadding(side, AssistantUi.dp(c, 16), side, AssistantUi.dp(c, 4));
-            ViewCompat.setAccessibilityHeading(name, true);
-            addView(name);
-            setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-
-        void show(@NonNull String words, boolean after) {
-            AssistantUi.setVisible(line, after);
-            name.setText(words);
-        }
-    }
-
-    /** The view of a model's row: its name, whether it is one of the phone's, a second line, and an icon at the end. */
+    /** The view of a row: its name over a second line, whose it is, and an icon at the end. */
     private final class Line extends RecyclerView.ViewHolder {
-        private final TextView name, second, local;
+        private final TextView name, second, whose;
         private final ImageView icon;
 
         Line(@NonNull Context c) {
@@ -608,22 +613,14 @@ final class AssistantModelMenu {
             // In large text one line would cut two models down to the same word.
             name.setMaxLines(2);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            // As wide as the two are: only a name too long for the row gives way to the capsule.
-            LinearLayout named = new LinearLayout(c);
-            named.setGravity(Gravity.CENTER_VERTICAL);
-            named.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            local = AssistantUi.text(c);
-            AssistantUi.meta(local, palette.onSurfaceVariant);
-            local.setText(R.string.tai_answer_local);
-            local.setSingleLine(true);
-            local.setBackground(AssistantUi.fill(quietFill(), AssistantUi.dp(c, 100)));
-            int in = AssistantUi.dp(c, 8), thin = AssistantUi.dp(c, 2);
-            local.setPadding(in, thin, in, thin);
-            named.addView(local, after(c, 8));
-            words.addView(named, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            words.addView(name);
             second = AssistantUi.text(c);
             words.addView(second);
             row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            whose = AssistantUi.text(c);
+            AssistantUi.rowSmall(whose, palette.onSurfaceVariant);
+            whose.setSingleLine(true);
+            row.addView(whose, after(c, 12));
             icon = new ImageView(c);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             LinearLayout.LayoutParams ip = after(c, 12);
@@ -640,19 +637,20 @@ final class AssistantModelMenu {
 
         void show(@NonNull Row row) {
             Context c = itemView.getContext();
-            AssistantUi.body(name, row.quiet ? palette.onSurfaceVariant : palette.onSurface);
+            AssistantUi.row(name, row.quiet ? palette.onSurfaceVariant : palette.onSurface);
             AssistantUi.setText(name, row.name);
             AssistantUi.setVisible(second, row.told != null);
             if (row.told != null) {
-                AssistantUi.bodySmall(second, row.wrong ? palette.error : palette.onSurfaceVariant);
+                AssistantUi.rowSmall(second, row.wrong ? palette.error : palette.onSurfaceVariant);
                 AssistantUi.setText(second, row.told);
             }
-            AssistantUi.setVisible(local, row.local != null);
+            AssistantUi.setVisible(whose, row.whose != 0);
+            if (row.whose != 0) whose.setText(row.whose);
             AssistantUi.setVisible(icon, row.icon != 0);
             if (row.icon != 0) {
                 icon.setImageResource(row.icon);
                 ImageViewCompat.setImageTintList(icon,
-                    ColorStateList.valueOf(row.chosen && row.does == 0 ? palette.primary : palette.onSurfaceVariant));
+                    ColorStateList.valueOf(row.chosen && row.does == 0 ? palette.success : palette.onSurfaceVariant));
             }
             itemView.setSelected(row.chosen);
             itemView.setBackground(row.tap == null ? null
@@ -665,37 +663,6 @@ final class AssistantModelMenu {
             });
             itemView.setClickable(row.tap != null);
             ViewCompat.replaceAccessibilityAction(itemView, AccessibilityActionCompat.ACTION_CLICK, row.does == 0 ? null : c.getString(row.does), null);
-        }
-    }
-
-    /** A line that is full from its start as far as {@code part}. */
-    private static final class Bar extends View {
-        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final int full, track;
-        private float part;
-
-        Bar(@NonNull Context context, int full, int track) {
-            super(context);
-            this.full = full;
-            this.track = track;
-        }
-
-        void set(float part) {
-            this.part = Math.max(0f, Math.min(1f, part));
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(@NonNull android.graphics.Canvas canvas) {
-            float w = getWidth(), h = getHeight(), r = h / 2f;
-            paint.setColor(track);
-            canvas.drawRoundRect(0f, 0f, w, h, r, r, paint);
-            if (part <= 0f) return;
-            // Never less than its own round ends.
-            float end = Math.max(h, w * part);
-            boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
-            paint.setColor(full);
-            canvas.drawRoundRect(rtl ? w - end : 0f, 0f, rtl ? w : end, h, r, r, paint);
         }
     }
 }

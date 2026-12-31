@@ -334,7 +334,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
                 over = false;
                 off = was.top - moved - top;
                 cut = was.top + piece.getHeight() - was.bottom;
-                if (cut < 0f && !(piece instanceof AssistantWorkView && ((AssistantWorkView) piece).rolls())) {
+                if (cut < 0f) {
                     // It closed: what stood at its lower end goes as a piece does that is gone.
                     if (picture != null && cut <= -1f) leftOver.add(new Seen(was.bottom + cut, was.bottom));
                     cut = 0f;

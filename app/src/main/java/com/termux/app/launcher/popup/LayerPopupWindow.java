@@ -85,6 +85,7 @@ public final class LayerPopupWindow extends PopupWindow {
     private long mOutsideDownTime = -1L;
     @Nullable private Runnable mOnImeMoved;
     @Nullable private PressTest mBeneath;
+    @Nullable private java.util.function.BooleanSupplier mOnBack;
 
     /** Asked of a press at a point of the screen. */
     public interface PressTest {
@@ -151,6 +152,16 @@ public final class LayerPopupWindow extends PopupWindow {
      */
     public void setBeneath(@Nullable PressTest beneath) {
         mBeneath = beneath;
+    }
+
+    /** Asked before Back closes the popup: true when it had a step of its own to take. Null for none. */
+    public void setOnBack(@Nullable java.util.function.BooleanSupplier step) {
+        mOnBack = step;
+    }
+
+    /** Back is this popup's: a step in it, or it closes. */
+    void back() {
+        if (mOnBack == null || !mOnBack.getAsBoolean()) dismiss();
     }
 
     /** Whether a press there, off the card, is what is beneath's, though the popup is focusable. */
@@ -664,7 +675,7 @@ public final class LayerPopupWindow extends PopupWindow {
         public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
             if (mShowing && LayerPopupWindow.this.isFocusable() && event.getKeyCode() == KeyEvent.KEYCODE_BACK
                 && hasFocus()) {
-                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) dismiss();
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) back();
                 return true;
             }
             return super.dispatchKeyEvent(event);

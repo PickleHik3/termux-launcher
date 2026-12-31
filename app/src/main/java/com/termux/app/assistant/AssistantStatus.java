@@ -284,13 +284,23 @@ public final class AssistantStatus implements AssistantEngine.Listener {
 
     @NonNull
     private Doing does(@Nullable Conversation.Runner runner, @NonNull DockAssistant.State state) {
-        if (state == DockAssistant.State.REST) return NOTHING;
-        long of = chat();
+        return state == DockAssistant.State.REST ? NOTHING : does(runner, chat());
+    }
+
+    /** What the chat {@code of} does, or how it ended. */
+    @NonNull
+    private Doing does(@Nullable Conversation.Runner runner, long of) {
         Conversation.Live live = runner == null ? null : runner.live(of);
         if (live == null) {
             String words = endWords.get(of);
             return new Doing(of, null, null, false, words == null ? "" : words);
         }
+        return does(of, live);
+    }
+
+    /** What a chat that is being answered does. */
+    @NonNull
+    static Doing does(long of, @NonNull Conversation.Live live) {
         AssistantJob.Step plan = live.job == null ? null : live.job.plan();
         String list = plan == null || plan.command.trim().isEmpty() ? null : plan.command.trim();
         AssistantJob.Step last = live.job == null ? null : live.job.last();

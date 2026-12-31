@@ -72,7 +72,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         this.place = place;
         status = AssistantStatus.shared();
         inbox = () -> host.waiting(AssistantInbox.shared().needs());
-        card = new AssistantPopupCard(bar, true);
+        card = AssistantPopupCard.onDock(bar);
         context = bar.getContext();
         line = new AssistantDockLine(context, new AssistantAskView.Answers() {
             @Override public void answer(long message, int step, @NonNull AssistantApprovals.Answer answer) {
@@ -128,11 +128,8 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
             line.ask(question(asks));
         } else {
             AssistantStatus.Doing doing = status.doing();
-            String[] at = doing.plan == null ? new String[0] : AssistantPlanView.at(doing.plan);
-            boolean planned = doing.plan != null && !AssistantPlanView.name(doing.plan).isEmpty();
-            boolean typed = !planned && doing.step != null && doing.step.isCommand();
-            line.say(shown, planned ? AssistantPlanView.name(doing.plan) : words(doing), typed,
-                at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]));
+            boolean typed = !planned(doing) && doing.step != null && doing.step.isCommand();
+            line.say(shown, words(doing), typed, count(context, doing));
         }
         place.setLine(line);
     }
@@ -141,7 +138,34 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     private String words(@NonNull AssistantStatus.Doing doing) {
         if (shown == DockAssistant.State.FAILED) return context.getString(R.string.dock_assistant_failed);
         if (shown == DockAssistant.State.DONE) return doing.ended.isEmpty() ? context.getString(R.string.dock_assistant_done) : doing.ended;
-        return doing.begins ? context.getString(R.string.assistant_status_thinking) : does(context, doing.step);
+        return does(context, doing);
+    }
+
+    private static boolean planned(@NonNull AssistantStatus.Doing doing) {
+        return doing.plan != null && !AssistantPlanView.name(doing.plan).isEmpty();
+    }
+
+    /** How far it is with its checklist, "4 of 5"; "" with none. */
+    @NonNull
+    private static String count(@NonNull Context context, @NonNull AssistantStatus.Doing doing) {
+        String[] at = doing.plan == null ? new String[0] : AssistantPlanView.at(doing.plan);
+        return at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]);
+    }
+
+    @NonNull
+    private static String does(@NonNull Context context, @NonNull AssistantStatus.Doing doing) {
+        return planned(doing) ? AssistantPlanView.name(doing.plan)
+            : doing.begins ? context.getString(R.string.assistant_status_thinking) : does(context, doing.step);
+    }
+
+    /** What the chat does, as its row on the Chats card says it: "4 of 5, Run the tests". */
+    @NonNull
+    static String does(@NonNull Context context, @NonNull Conversation.Runner runner, long chat) {
+        Conversation.Live live = runner.live(chat);
+        if (live == null) return context.getString(R.string.dock_assistant_works);
+        AssistantStatus.Doing doing = AssistantStatus.does(chat, live);
+        String count = count(context, doing), does = does(context, doing);
+        return count.isEmpty() ? does : count + ", " + does;
     }
 
     /** What {@code step} does, in one line, as the Dock and the page's foot say it; null for none yet. */
@@ -201,12 +225,12 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         open = asks;
         int turned = context.getResources().getConfiguration().orientation;
         status.setCardOpen(true, false);
-        card.show(new Fitted(context, view), at, beside, WIDTH_DP, context.getString(R.string.dock_assistant_asks), palette, () -> {
+        card.show(new AssistantPopupCard.Card(new Fitted(context, view), at, WIDTH_DP, context.getString(R.string.dock_assistant_asks), palette).beside(beside).gone(() -> {
             // Closed with no answer: it waits on. Closed because the phone was turned it was not put off.
             if (open != asks) return;
             open = null;
             status.setCardOpen(false, turned == context.getResources().getConfiguration().orientation);
-        });
+        }));
     }
 
     /** Down because it was answered, or there is nothing left to answer. */

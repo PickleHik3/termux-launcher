@@ -423,6 +423,34 @@ final class AssistantComposer extends FrameLayout {
         refreshLine();
     }
 
+    /** On the page with nothing of the Dock round it. */
+    boolean standsFree() {
+        return free != null;
+    }
+
+    /** The row the user types in, with the way to the chats: a card stands over it, or in its place. */
+    @NonNull View foot() { return foot; }
+
+    @NonNull View capsule() { return capsule; }
+
+    /** A card is over the page: the pills over the line are out of its way, and with {@code all} so is the line, which it stands in the place of. */
+    void setUnderCard(boolean under, boolean all) {
+        fade(foot, under && all);
+        if (chipScroll.getParent() == column) fade(chipScroll, under);
+    }
+
+    private static void fade(@NonNull View view, boolean away) {
+        view.animate().cancel();
+        view.animate().alpha(away ? 0f : 1f).setDuration(LINE_MS).start();
+    }
+
+    /** The card with what can be added is open: the + is the × that closes it. */
+    void setAttaching(boolean open) {
+        share.animate().cancel();
+        if (ReducedMotion.isEnabled(getContext())) share.setRotation(open ? 45f : 0f);
+        else share.animate().rotation(open ? 45f : 0f).setDuration(200L).setInterpolator(AssistantThreadRide.CURVE).start();
+    }
+
     /** Free of any plate: the pieces' glass is their own. */
     private boolean isFree() {
         return free != null || !docked;
@@ -579,7 +607,19 @@ final class AssistantComposer extends FrameLayout {
 
     /** What the empty field is for. */
     private void dressHint() {
-        field.setHint(ask.asksToChoose() ? R.string.assistant_composer_hint_choice : R.string.assistant_composer_hint);
+        field.setHint(ask.asksToChoose() ? R.string.assistant_composer_hint_choice
+            : reviewing ? R.string.assistant_composer_hint_changes : R.string.assistant_composer_hint);
+    }
+
+    /** All that an answer changed stands over the field: the button beside it goes back to the chat, and the field says what to change. */
+    private boolean reviewing;
+
+    void setReviewing(boolean reviewing) {
+        if (this.reviewing == reviewing) return;
+        this.reviewing = reviewing;
+        dressHint();
+        dressChats();
+        refreshLine();
     }
 
     /** Whether the round button ends the answer, with nothing typed: the user who is to choose may say it there instead. */
@@ -738,12 +778,14 @@ final class AssistantComposer extends FrameLayout {
     private static final int WAITS_DP = 20;
 
     private void dressChats() {
-        int waiting = free == null ? 0 : free.waiting;
+        int waiting = free == null || reviewing ? 0 : free.waiting;
+        chats.setImageResource(reviewing ? R.drawable.ic_assistant_back : R.drawable.ic_assistant_chats);
+        chats.setTooltipText(getContext().getString(reviewing ? R.string.assistant_back_to_chat : R.string.assistant_chats_button));
         AssistantUi.setVisible(waits, waiting > 0);
         waits.setText(waiting > 9 ? "9+" : String.format(java.util.Locale.getDefault(), "%d", waiting));
         chats.setContentDescription(waiting > 0
             ? getResources().getQuantityString(R.plurals.assistant_chats_button_asks, waiting, waiting)
-            : getContext().getString(R.string.assistant_chats_button));
+            : getContext().getString(reviewing ? R.string.assistant_back_to_chat : R.string.assistant_chats_button));
     }
 
     /** The capsule and the round button beside it. */
@@ -1036,11 +1078,11 @@ final class AssistantComposer extends FrameLayout {
     /** What stands in the line for what is written, and what the round button does. */
     private void refreshLine() {
         boolean text = hasText(), says = saysWork(), asks = takesFoot();
-        AssistantUi.setVisible(share, alone && shares);
+        AssistantUi.setVisible(share, alone && shares && !reviewing);
         AssistantUi.setVisible(model, alone);
-        AssistantUi.setVisible(chatsHold, alone && isFree() && (free == null || free.chats) && !asks);
+        AssistantUi.setVisible(chatsHold, alone && (reviewing || isFree() && (free == null || free.chats)) && !asks);
         // Over a Dock's rows they keep their room: its edge would move with every answer.
-        AssistantUi.setVisible(chipScroll, !isFree() || !says && !asks);
+        AssistantUi.setVisible(chipScroll, !isFree() || !says && !asks && !reviewing);
         dressWork();
         int over = Math.max(0, (linePx() - field.getLineHeight()) / 2);
         int in = AssistantUi.dp(this, share.getVisibility() == VISIBLE ? 4 : 18);

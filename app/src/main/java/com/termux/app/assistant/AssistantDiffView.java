@@ -43,13 +43,13 @@ final class AssistantDiffView extends HorizontalScrollView {
         setBackgroundColor(dark ? 0x2E000000 : 0x73FFFFFF);
         lines.gives = p.success;
         lines.takes = p.stepLoseInk;
-        lines.setTextColor(p.onSurfaceVariant);
+        lines.setTextColor(p.onSurface);
         SpannableStringBuilder said = new SpannableStringBuilder(diff);
         for (int from = 0; from < said.length(); ) {
             int to = diff.indexOf('\n', from);
             if (to < 0) to = diff.length();
             int ink = lines.ink(diff.charAt(Math.min(from, diff.length() - 1)));
-            if (ink != 0) said.setSpan(new ForegroundColorSpan(ink), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (ink != 0) said.setSpan(new ForegroundColorSpan(ink), from, from + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             from = to + 1;
         }
         if (!said.toString().contentEquals(lines.getText())) scrollTo(0, 0);
@@ -62,7 +62,7 @@ final class AssistantDiffView extends HorizontalScrollView {
 
         Lines(@NonNull Context context) {
             super(context);
-            AssistantUi.type(this, 12f, 18f, false, 0);
+            AssistantUi.type(this, 12f, 19f, false, 0);
             setTypeface(AssistantMarkdownViews.mono());
             setTextDirection(View.TEXT_DIRECTION_LTR);
             setHorizontallyScrolling(true);

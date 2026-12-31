@@ -67,7 +67,7 @@ final class AssistantAskView extends LinearLayout {
 
     /** How far in from its sides the buttons stand, dp. */
     static final int SIDE_DP = 12;
-    private static final int MARK_DP = 20, WORDS_DOWN_DP = 2;
+    private static final int MARK_DP = 24, WORDS_DOWN_DP = 2;
     private static final float ANSWER_SP = 14f;
     /** The answers of a choice stand apart from the ends as the buttons do, and this far from each other. */
     private static final int CHOICE_DP = 48, CHOICE_GAP_DP = 3, CHOICE_RADIUS_DP = 12, CHOICE_SIDE_DP = 14, STOP_DP = 40;
@@ -122,7 +122,7 @@ final class AssistantAskView extends LinearLayout {
         LayoutParams pp = wide();
         pp.bottomMargin = AssistantUi.dp(context, 2);
         words.addView(place, pp);
-        command = AssistantUi.mono(context, 13f);
+        command = AssistantUi.mono(context, 14f);
         title = new LinearLayout(context);
         chooses = AssistantUi.text(context);
         // The first line's middle is the button's, and there is as much room without one.
@@ -391,7 +391,9 @@ final class AssistantAskView extends LinearLayout {
         setPadding(side, AssistantUi.dp(this, 5 + over), side, AssistantUi.dp(this, low ? 5 : 8));
         // Beside the first line, however large the words are.
         android.graphics.Paint.FontMetrics first = (place.getVisibility() == VISIBLE ? place : command).getPaint().getFontMetrics();
-        mark.setTranslationY(Math.max(0f, AssistantUi.dp(this, WORDS_DOWN_DP) + (first.descent - first.ascent - AssistantUi.dp(this, MARK_DP)) / 2f));
+        float middle = AssistantUi.dp(this, WORDS_DOWN_DP) + (first.descent - first.ascent) / 2f - AssistantUi.dp(this, MARK_DP) / 2f;
+        mark.setTranslationY(middle);
+        end.setTranslationY(middle - AssistantUi.dp(this, WORDS_DOWN_DP));
         ((LayoutParams) answers.getLayoutParams()).topMargin = AssistantUi.dp(this, low ? 2 : 6);
         block.leastPx = AssistantUi.dp(this, asksToChoose() ? low ? LEAST_CHOICE_LOW_DP : LEAST_CHOICE_DP : low ? LEAST_LOW_DP : LEAST_DP);
         block.setFadingEdgeLength(AssistantUi.dp(this, low ? 7 : 28));

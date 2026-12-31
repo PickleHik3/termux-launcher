@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
@@ -116,6 +117,14 @@ final class AssistantChatActions {
             } : null, speed <= 0 ? "" : context.getString(R.string.assistant_speed_tps, String.format(java.util.Locale.getDefault(), "%d", speed)));
         }
         card.show(list.view, held.at, WIDTH_DP, context.getString(R.string.assistant_answer_actions), host.palette(), null);
+    }
+
+    /** What else can be done with a file an answer changed; {@code open} null for one no app here shows. */
+    void onFile(@NonNull View at, @NonNull String name, @Nullable Runnable open, @NonNull Runnable folder) {
+        AssistantCardList list = new AssistantCardList(context, host.palette());
+        if (open != null) row(list, R.drawable.ic_ms_description, R.string.action_hyperlink_open, open);
+        row(list, R.drawable.ic_ms_terminal, R.string.assistant_file_folder, folder);
+        card.show(list.view, AssistantPopupCard.Anchor.of(at), WIDTH_DP, name, host.palette(), null);
     }
 
     private void row(@NonNull AssistantCardList list, @androidx.annotation.DrawableRes int icon, @androidx.annotation.StringRes int name, @NonNull Runnable does) {

@@ -244,6 +244,13 @@ final class AssistantInk {
         return BuiltinWidgetStyle.atTone(palette.surface, AssistantGlass.isDark(palette) ? SCRIM_DARK : SCRIM_LIGHT);
     }
 
+    /** What darkens the page under a card, on both sides: the page's hue, near black. */
+    @ColorInt
+    static int shade(@NonNull AssistantUi.Palette palette) {
+        boolean dark = AssistantGlass.isDark(palette);
+        return ColorUtils.setAlphaComponent(BuiltinWidgetStyle.atTone(palette.surface, dark ? 1d : 13d), dark ? 140 : 72);
+    }
+
     /** What stands on it reads this much of it: its least. */
     static int scrimAlpha(boolean dark) {
         return dark ? SCRIM_DARK_ALPHAS[1] : SCRIM_LIGHT_ALPHAS[1];

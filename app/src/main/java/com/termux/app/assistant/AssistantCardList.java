@@ -20,7 +20,7 @@ import com.termux.R;
 
 /** What stands in one of the page's cards ({@link AssistantPopupCard}): a title, a line on it, and rows with an icon to tap. */
 final class AssistantCardList {
-    private static final float SIDE_DP = 20f, ROW_DP = 48f, ICON_DP = 22f, FOOT_DP = 40f;
+    private static final float SIDE_DP = 20f, ROW_DP = 50f, ICON_DP = 22f, FOOT_DP = 40f;
 
     @NonNull final LinearLayout view;
     @NonNull private final AssistantUi.Palette palette;
@@ -35,7 +35,7 @@ final class AssistantCardList {
     @NonNull
     AssistantCardList title(@NonNull String words) {
         TextView title = AssistantUi.text(view.getContext());
-        AssistantUi.typeWeight(title, 16f, 22f, 600, palette.onSurface);
+        AssistantUi.typeWeight(title, 16.5f, 22f, 600, palette.onSurface);
         title.setText(words);
         title.setSingleLine(true);
         // A path is told by its end.
@@ -50,26 +50,11 @@ final class AssistantCardList {
     @NonNull
     AssistantCardList note(@NonNull String words) {
         TextView note = AssistantUi.text(view.getContext());
-        AssistantUi.bodySmall(note, palette.onSurfaceVariant);
+        AssistantUi.rowSmall(note, palette.onSurfaceVariant);
         note.setText(words);
         int side = AssistantUi.dp(view, SIDE_DP);
         note.setPadding(side, 0, side, AssistantUi.dp(view, 8));
         view.addView(note, wide());
-        return this;
-    }
-
-    /** A row for a chat: its title, what it says in the accent under that, null for nothing, and small at its end. */
-    @NonNull
-    AssistantCardList chat(@NonNull String title, @Nullable String says, @NonNull String end, @NonNull Runnable tap) {
-        LinearLayout row = add(0, title, says, palette.primary, tap);
-        if (end.isEmpty()) return this;
-        TextView last = AssistantUi.text(view.getContext());
-        AssistantUi.type(last, 13f, 18f, false, palette.onSurfaceVariant);
-        last.setSingleLine(true);
-        last.setText(end);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMarginStart(AssistantUi.dp(view, 12));
-        row.addView(last, lp);
         return this;
     }
 
@@ -81,7 +66,7 @@ final class AssistantCardList {
      */
     @NonNull
     AssistantCardList row(@DrawableRes int icon, @NonNull String name, @Nullable String says, @DrawableRes int end, @Nullable Runnable tap) {
-        LinearLayout row = add(icon, name, says, palette.onSurfaceVariant, tap);
+        LinearLayout row = add(icon, name, says, tap);
         if (end != 0) {
             LinearLayout.LayoutParams ep = size();
             ep.setMarginStart(AssistantUi.dp(view, 12));
@@ -91,20 +76,9 @@ final class AssistantCardList {
         return this;
     }
 
-    /** A row that begins something, in the accent. */
     @NonNull
-    AssistantCardList accented(@DrawableRes int icon, @NonNull String name, @NonNull Runnable tap) {
-        add(icon, name, null, 0, palette.primary, tap);
-        return this;
-    }
-
-    @NonNull
-    private LinearLayout add(@DrawableRes int icon, @NonNull String name, @Nullable String says, int saysColour, @Nullable Runnable tap) {
-        return add(icon, name, says, saysColour, tap == null ? palette.onSurfaceVariant : palette.onSurface, tap);
-    }
-
-    @NonNull
-    private LinearLayout add(@DrawableRes int icon, @NonNull String name, @Nullable String says, int saysColour, int colour, @Nullable Runnable tap) {
+    private LinearLayout add(@DrawableRes int icon, @NonNull String name, @Nullable String says, @Nullable Runnable tap) {
+        int colour = tap == null ? palette.onSurfaceVariant : palette.onSurface;
         Context c = view.getContext();
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -115,15 +89,15 @@ final class AssistantCardList {
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView title = AssistantUi.text(c);
-        AssistantUi.body(title, colour);
+        AssistantUi.row(title, colour);
         title.setSingleLine(true);
-        // A chat's title is read from its start; a path or a file's name is told by its end too.
-        title.setEllipsize(icon == 0 ? TextUtils.TruncateAt.END : TextUtils.TruncateAt.MIDDLE);
+        // A path or a file's name is told by its end too.
+        title.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         title.setText(name);
         words.addView(title);
         if (says != null) {
             TextView second = AssistantUi.text(c);
-            AssistantUi.bodySmall(second, saysColour);
+            AssistantUi.rowSmall(second, palette.onSurfaceVariant);
             second.setText(says);
             words.addView(second);
         }
@@ -145,7 +119,7 @@ final class AssistantCardList {
     AssistantCardList words(@NonNull String said, @NonNull Runnable tap) {
         Context c = view.getContext();
         TextView row = AssistantUi.text(c);
-        AssistantUi.body(row, palette.onSurface);
+        AssistantUi.row(row, palette.onSurface);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setSingleLine(true);
         row.setEllipsize(TextUtils.TruncateAt.END);
@@ -163,9 +137,10 @@ final class AssistantCardList {
     @NonNull
     AssistantCardList rule() {
         View line = new View(view.getContext());
-        line.setBackgroundColor(palette.outlineVariant);
+        line.setBackgroundColor(palette.hair());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, AssistantUi.dp(view, 0.8f)));
-        lp.topMargin = lp.bottomMargin = AssistantUi.dp(view, 4);
+        int side = AssistantUi.dp(view, SIDE_DP), over = AssistantUi.dp(view, 6);
+        lp.setMargins(side, over, side, over);
         view.addView(line, lp);
         return this;
     }
