@@ -129,7 +129,7 @@ public class OtherAgentsTest {
             @Override public void onChatsChanged() {
             }
 
-            @Override public void onEnded(long chatId, long messageId, @NonNull String state) {
+            @Override public void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
                 ended.add(chatId + " " + state);
             }
         });

@@ -358,6 +358,12 @@ final class LiveAnswer {
         return text.length() == 0 ? said.toString() : said + "\n\n" + text;
     }
 
+    /** What it said after its last step; nothing for a summary, whose lines are the model's to the app. */
+    @NonNull
+    synchronized String saidLast() {
+        return missed != null ? "" : text.toString();
+    }
+
     /** What it has done so far; null for an answer that takes no steps. */
     @Nullable
     AssistantJob job() {

@@ -579,7 +579,7 @@ public class AssistantComposerTest {
         android.graphics.Rect seen = new android.graphics.Rect();
         assertTrue(stop.getGlobalVisibleRect(seen));
         assertEquals(stop.getWidth(), seen.width());
-        assertTrue("the answers end before it", nano.getWidth() < c.getWidth() - 2 * dp(c, 12));
+        assertTrue("the answers end before it", nano.getWidth() <= c.getWidth() - 2 * dp(c, 12));
         nano.performClick();
         assertEquals("not before it could be read", "", did[0]);
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2));

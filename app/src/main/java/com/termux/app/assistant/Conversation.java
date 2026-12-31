@@ -613,11 +613,6 @@ final class Conversation {
         return chatId;
     }
 
-    /** Whether any answer runs, in any chat. */
-    boolean isGenerating() {
-        return !runner.generatingChats().isEmpty();
-    }
-
     /** Whether the open chat is being answered. */
     boolean isGeneratingHere() {
         return chatId > 0 && runner.isGenerating(chatId);

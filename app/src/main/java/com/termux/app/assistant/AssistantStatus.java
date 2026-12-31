@@ -99,9 +99,6 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     @Nullable private Listener listener;
     @NonNull private DockAssistant now = DockAssistant.REST;
     @NonNull private Doing doing = NOTHING;
-    /** What the answers being written have said, by chat, with where their last step stands in it. */
-    private final Map<Long, String> saying = new HashMap<>();
-    private final Map<Long, Integer> saidBefore = new HashMap<>();
     /** The first words of the answers of {@link #ends}, by chat. */
     private final Map<Long, String> endWords = new HashMap<>();
 
@@ -216,7 +213,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     }
 
     @Override
-    public void onEnded(long chatId, long messageId, @NonNull String state) {
+    public void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
         boolean rests = refused.remove(messageId) != null;
         putOff.remove(messageId);
         // Tried again it is the same message, and its steps count from one.
@@ -224,12 +221,10 @@ public final class AssistantStatus implements AssistantEngine.Listener {
         DockAssistant.State end = AssistantMessage.STATE_ERROR.equals(state) ? DockAssistant.State.FAILED
             : AssistantMessage.STATE_COMPLETE.equals(state) && !rests ? DockAssistant.State.DONE : null;
         ends.remove(chatId);
-        String said = saying.remove(chatId);
-        Integer before = saidBefore.remove(chatId);
         endWords.remove(chatId);
         if (end != null) {
             ends.put(chatId, end);
-            if (end == DockAssistant.State.DONE && said != null) endWords.put(chatId, FirstWords.of(said, before == null ? 0 : before));
+            if (end == DockAssistant.State.DONE) endWords.put(chatId, FirstWords.of(said));
         }
         main.removeCallbacks(seen);
         if (onPage && !ends.isEmpty()) main.postDelayed(seen, SEEN_MS);
@@ -250,10 +245,6 @@ public final class AssistantStatus implements AssistantEngine.Listener {
             long message = live == null ? 0L : live.messageId;
             AssistantJob job = live == null ? null : live.job;
             int steps = job == null ? 0 : job.steps.size();
-            if (live != null && live.text != null) {
-                saying.put(id, live.text);
-                saidBefore.put(id, steps == 0 ? 0 : Math.max(0, job.last().at));
-            }
             Integer until = refused.get(message);
             if (until != null && steps > until) refused.remove(message);
             if (job != null && job.asks() && !(answered == message && answeredStep == steps)) {

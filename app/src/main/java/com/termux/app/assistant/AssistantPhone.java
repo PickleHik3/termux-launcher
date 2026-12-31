@@ -110,7 +110,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
     }
 
     @Override
-    public void onEnded(long chatId, long messageId, @NonNull String state) {
+    public void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
         if (!control.ended(chatId)) return;
         failed = AssistantMessage.STATE_ERROR.equals(state);
         away.execute(control::letGo);

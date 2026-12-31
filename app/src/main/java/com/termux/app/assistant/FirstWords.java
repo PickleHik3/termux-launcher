@@ -14,11 +14,11 @@ final class FirstWords {
     private FirstWords() {
     }
 
-    /** Of {@code text} what comes after its first {@code from} characters, which were there before the last step; "" for nothing. */
+    /** "" where it says nothing in words. */
     @NonNull
-    static String of(@NonNull String text, int from) {
+    static String of(@NonNull String text) {
         boolean code = false;
-        for (String line : text.substring(Math.min(from, text.length())).split("\n")) {
+        for (String line : text.split("\n")) {
             String said = line.trim();
             if (said.startsWith("```")) {
                 code = !code;

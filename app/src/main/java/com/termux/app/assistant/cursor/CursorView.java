@@ -18,7 +18,6 @@ public final class CursorView extends View {
 
     private final CursorSign sign = new CursorSign();
     private final int size;
-    @NonNull private DockAssistant.State state = DockAssistant.State.REST;
     private final Runnable next = this::invalidate;
 
     public CursorView(@NonNull Context context, float sizeDp) {
@@ -29,14 +28,8 @@ public final class CursorView extends View {
     }
 
     public void show(@NonNull DockAssistant.State state, int colour) {
-        this.state = state;
         sign.show(state, colour, SystemClock.uptimeMillis(), isMotionOff(getContext()));
         invalidate();
-    }
-
-    @NonNull
-    public DockAssistant.State state() {
-        return state;
     }
 
     /** Whether the user, or Android, wants nothing to move by itself. */

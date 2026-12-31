@@ -113,8 +113,11 @@ public final class AssistantEngine implements Conversation.Runner {
         default void onHandled(long chatId, @NonNull String text) {
         }
 
-        /** An answer ended, as {@code state} ({@link AssistantMessage}) says; before its last {@link #onMessageChanged}. */
-        default void onEnded(long chatId, long messageId, @NonNull String state) {
+        /**
+         * An answer ended, as {@code state} ({@link AssistantMessage}) says; before its last {@link #onMessageChanged}.
+         * {@code said} is what it said after its last step.
+         */
+        default void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
         }
     }
 
@@ -1521,7 +1524,7 @@ public final class AssistantEngine implements Conversation.Runner {
         clear(g);
         // One that ends while the chat that started it is at work is that chat's to hear of, and not the user's yet.
         if (!started || !isGenerating(other.parent)) notifier.execute(() -> {
-            for (Listener l : listeners) l.onEnded(g.chatId, g.live.messageId(), ended);
+            for (Listener l : listeners) l.onEnded(g.chatId, g.live.messageId(), ended, g.live.saidLast());
         });
         notifyMessage(g.chatId, g.live.messageId());
         notifyChats();

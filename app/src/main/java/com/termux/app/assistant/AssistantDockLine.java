@@ -104,9 +104,10 @@ final class AssistantDockLine extends FrameLayout {
         AssistantUi.setVisible(opens, !works);
         // Its steps are not called out one by one; that it ended is.
         row.setAccessibilityLiveRegion(works ? ACCESSIBILITY_LIVE_REGION_NONE : ACCESSIBILITY_LIVE_REGION_POLITE);
-        row.setContentDescription(getContext().getString(R.string.assistant_title) + ". " + getContext().getString(works ? R.string.dock_assistant_works
-            : now == DockAssistant.State.FAILED ? R.string.dock_assistant_failed : R.string.dock_assistant_done) + ". " + words
-            + (step.isEmpty() ? "" : ". " + step));
+        String went = getContext().getString(works ? R.string.dock_assistant_works
+            : now == DockAssistant.State.FAILED ? R.string.dock_assistant_failed : R.string.dock_assistant_done);
+        row.setContentDescription(getContext().getString(R.string.assistant_title) + ". " + went
+            + (went.equals(words) ? "" : ". " + words) + (step.isEmpty() ? "" : ". " + step));
         if (another) dressSign();
     }
 

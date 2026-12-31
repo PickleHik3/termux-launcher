@@ -78,7 +78,7 @@ public class AssistantInboxTest {
     private void ends(long chat, String state) {
         runner.ends();
         runner.job = null;
-        inbox.onEnded(chat, chat * 10, state);
+        inbox.onEnded(chat, chat * 10, state, "");
     }
 
     private String rows() {
@@ -356,7 +356,7 @@ public class AssistantInboxTest {
         asks(5, 50, "make");
         ShadowLooper.idleMainLooper(AssistantNotices.WORK_MS, TimeUnit.MILLISECONDS);
         runner.alsoAnswering(-1, 0, null);
-        inbox.onEnded(6, 60, AssistantMessage.STATE_COMPLETE);
+        inbox.onEnded(6, 60, AssistantMessage.STATE_COMPLETE, "");
         assertEquals(Arrays.asList("Chat 5 asks make", "Chat 6 works, of 1", "Chat 6 ended, of 1"), shade);
     }
 
