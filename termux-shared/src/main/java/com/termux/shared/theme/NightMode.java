@@ -1,12 +1,16 @@
 package com.termux.shared.theme;
 
+import android.content.Context;
+import android.content.res.Configuration;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
 import com.termux.shared.logger.Logger;
 
 /**
- * The modes used by to decide night mode for themes.
+ * The modes used by to decide night mode for themes, and the one answer to whether it is day or night: nothing else
+ * reads or writes the night bits of a {@link Configuration}.
  */
 public enum NightMode {
 
@@ -57,6 +61,53 @@ public enum NightMode {
     /** Whether this mode wears the night theme whatever the system says (Dark and Black). */
     public boolean forcesNight() {
         return this == TRUE || this == BLACK;
+    }
+
+    /**
+     * Whether what {@code context} draws wears the night theme. Ask with an activity's or a view's context: the
+     * application's and a service's have the phone's mode, which an app pinned to one mode does not wear (see
+     * {@link #worn}).
+     */
+    public static boolean isNight(@NonNull Context context) {
+        return isNight(context.getResources().getConfiguration());
+    }
+
+    public static boolean isNight(@NonNull Configuration configuration) {
+        return (configuration.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** {@code configuration} in night or in day, whichever it was; a copy. */
+    @NonNull
+    public static Configuration forced(@NonNull Configuration configuration, boolean night) {
+        Configuration forced = new Configuration(configuration);
+        forced.uiMode = (forced.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+            | (night ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+        return forced;
+    }
+
+    /**
+     * The phone's {@code configuration} with the day or night the app wears.
+     *
+     * <p>{@code termux.properties}' {@code night-mode} can pin the app to day or night, and an activity pins it with
+     * {@code setLocalNightMode}, so a flip of the phone moves the application's configuration without moving a single
+     * colour the app displays. What is derived with no activity to ask has to be derived from this instead.
+     */
+    @NonNull
+    public static Configuration worn(@NonNull Configuration configuration) {
+        NightMode mode = getAppNightMode();
+        return mode == SYSTEM ? configuration : forced(configuration, mode.forcesNight());
+    }
+
+    /**
+     * Night or day and nothing else, to lay over a context that goes on following the phone in the rest, a turned
+     * screen too ({@code applyOverrideConfiguration}).
+     */
+    @NonNull
+    public static Configuration only(boolean night) {
+        Configuration only = new Configuration();
+        only.fontScale = 0f;
+        only.uiMode = night ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        return only;
     }
 
     /**

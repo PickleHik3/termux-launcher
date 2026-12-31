@@ -4050,6 +4050,9 @@ public final class AppDrawerContentView extends FrameLayout
      */
     private int takeOverpull(int dyUnconsumed, int type) {
         if (type != ViewCompat.TYPE_TOUCH || dyUnconsumed >= 0) return 0;
+        // The end of a gesture of this view's own is what lets the grid spring back. A second finger on
+        // the grid while the first holds the letters has none, and the grid would stay where it was pulled.
+        if (!mGestureActive) return 0;
         if (mNestedCloseActive || mPolicy.isClosing()) return 0;
         mOverpullRawPx = Math.max(0f, mOverpullRawPx - dyUnconsumed);
         applyOverpull(dampedOverpullPx(mOverpullRawPx, overpullMaxPx()));

@@ -12,6 +12,8 @@ import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 
+import com.termux.view.ContrastFloor;
+
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -593,7 +595,7 @@ public final class ChromeInk {
     @VisibleForTesting
     void setWholePictureForTest(@Nullable Rect whole) {
         mWholePictureOverride = whole == null ? null : new Rect(whole);
-        mCache.forgetWholePicture();
+        forgetPicture();
     }
     @NonNull private final int[] mTmpRootLocation = new int[2];
     @NonNull private final int[] mTmpRootScratch = new int[2];
@@ -981,15 +983,15 @@ public final class ChromeInk {
     /**
      * What the terminal's text stands on across the pane band: the mean of the panes' flat glass —
      * wallpaper, the launcher's dim, each pane's tint — opaque. Read only, never samples: before
-     * any pane has been measured it is the ground {@link #seedPaneGround} carried over from the
-     * last run, and failing that the mode's nominal glass under {@code tint}, the same guess every
+     * any pane has been measured it is the mode's nominal glass under {@code tint}, the same guess every
      * band starts from. Independent of the palette, so a palette built on it cannot feed
      * back into it.
      *
      * @param tint the pane's tint as drawn, alpha included, for the nominal answer
      */
     @ColorInt
-    public int terminalPaneGround(@ColorInt int tint) {
+    @androidx.annotation.VisibleForTesting
+    int terminalPaneGround(@ColorInt int tint) {
         readMode();
         if (Color.alpha(mPaneGround) != 0) return mPaneGround;
         return OnGlass.backdrop(mCache.fallbackWallpaper(), mDimColor, tint);
@@ -1004,20 +1006,10 @@ public final class ChromeInk {
      * @param tint the pane's tint as drawn, alpha included, for the nominal answer
      */
     @ColorInt
-    public int terminalPaneSurface(@ColorInt int tint) {
+    @androidx.annotation.VisibleForTesting
+    int terminalPaneSurface(@ColorInt int tint) {
         if (Color.alpha(mPaneSurface) != 0) return mPaneSurface;
         return terminalPaneGround(tint);
-    }
-
-    /**
-     * The ground a previous run measured, answered by {@link #terminalPaneGround} until a pane is
-     * measured in this one, so a launch does not start from the nominal glass. Ignored once a pane
-     * has been measured, and for a transparent {@code ground}. Tells no listener: nothing was
-     * measured.
-     */
-    public void seedPaneGround(@ColorInt int ground) {
-        if (Color.alpha(mPaneGround) != 0 || Color.alpha(ground) == 0) return;
-        mPaneGround = OnGlass.opaque(ground);
     }
 
     /**
@@ -1027,7 +1019,8 @@ public final class ChromeInk {
      * inside whatever pass asked about the pane, a draw included, so it must only post. Null
      * removes it.
      */
-    public void setOnTerminalPaneGroundChanged(@Nullable Runnable listener) {
+    @androidx.annotation.VisibleForTesting
+    void setOnTerminalPaneGroundChanged(@Nullable Runnable listener) {
         mOnPaneGroundChanged = listener;
     }
 
@@ -1084,15 +1077,15 @@ public final class ChromeInk {
     @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mWidgets =
         new java.util.LinkedHashMap<>(MAX_WIDGET_ANSWERS, 0.75f, true);
 
-    /** Windows remembered at once: a split, a resize or the keyboard each make a rect; the eldest goes. */
-    static final int MAX_WINDOW_ANSWERS = 8;
+    /** Windows remembered at once: a split, a resize or the keyboard each make a box; the eldest goes. */
+    static final int MAX_WINDOW_ANSWERS = 16;
     /** Raised cards remembered at once ({@link #raisedInk}): the few that can be open together. */
     static final int MAX_RAISED_ANSWERS = 8;
     @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mRaised =
         new java.util.LinkedHashMap<>(MAX_RAISED_ANSWERS, 0.75f, true);
 
-    /** Each window's wallpaper by its rect, apart from the widgets' so a window never evicts a widget. */
-    @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mWindows =
+    /** What was read of each window's box on the picture ({@link #windowRead}), eldest first. */
+    @NonNull private final java.util.LinkedHashMap<Rect, WindowRead> mWindows =
         new java.util.LinkedHashMap<>(MAX_WINDOW_ANSWERS, 0.75f, true);
 
     /**
@@ -1214,31 +1207,109 @@ public final class ChromeInk {
     }
 
     /**
-     * The wallpaper under a Trmx window at {@code rootRect} under the dim there, opaque: what the
-     * window's contrast floor is measured on ({@code PaneInkFloor}). Memoised on the rect beside
-     * the widgets' answers, so a window dressed again where it stood samples nothing; a new
-     * wallpaper, dim or palette ({@link #invalidate}) reads it afresh. {@link Color#TRANSPARENT}
-     * while nothing can be read there.
+     * {@link #widgetWallpaper} for a terminal's text on that widget: with Adaptive legibility on, the part that
+     * {@code foreground} reads worst on ({@link #windowTextWallpaper}).
      */
     @ColorInt
-    public int windowWallpaper(@NonNull Rect rootRect) {
-        readMode();
-        WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
-        if (!answer.sampled) return Color.TRANSPARENT;
-        return OnGlass.backdrop(answer.wallpaper, windowDimUnder(rootRect), Color.TRANSPARENT);
+    public int widgetTextWallpaper(@NonNull Rect rootRect, @ColorInt int foreground) {
+        if (!isAdaptive()) return widgetWallpaper(rootRect);
+        int worst = windowTextWallpaper(rootRect, foreground);
+        return Color.alpha(worst) == 0 ? widgetWallpaper(rootRect)
+            : OnGlass.backdrop(worst, mSurfaces.homeGround(), Color.TRANSPARENT);
     }
 
     /**
-     * {@link #windowWallpaper} without a dim: what every window in {@code rootRect} stands on, as
-     * the Workspace's dim leaves the windows out, whichever page is in front. While nothing can be
-     * read there (a live wallpaper, a frame still being prepared) it is the system's description
-     * of the wallpaper; always opaque.
+     * The mean of the whole wallpaper as glass shows it, opaque, whatever Adaptive legibility says: what the one
+     * palette of all terminals is measured on, and what a window stands on while the switch is off.
+     * {@link Color#TRANSPARENT} while nothing can be read (a live wallpaper, a frame still being prepared).
      */
     @ColorInt
-    public int wallpaperBehindWindows(@NonNull Rect rootRect) {
+    public int wholeWallpaper() {
         readMode();
-        WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
-        return OnGlass.backdrop(answer.wallpaper, Color.TRANSPARENT, Color.TRANSPARENT);
+        return mCache.wholeMean();
+    }
+
+    /** Whether each item reads the wallpaper behind itself (Adaptive legibility), not one mean for all. */
+    public boolean isAdaptive() {
+        readMode();
+        return mAdaptive;
+    }
+
+    /** What to take the wallpaper for where {@link #wholeWallpaper} read nothing: the system's description of it. */
+    @ColorInt
+    public int describedWallpaper() {
+        readMode();
+        return OnGlass.opaque(mCache.fallbackWallpaper());
+    }
+
+    /**
+     * The wallpaper a window's glass stands on, opaque: the whole picture's mean, or with Adaptive legibility on
+     * the mean of {@code inPicture}, the window's box on the picture. No tint of the launcher's is mixed in.
+     * {@link Color#TRANSPARENT} while nothing can be read.
+     */
+    @ColorInt
+    public int windowWallpaper(@NonNull Rect inPicture) {
+        WindowRead read = windowRead(inPicture);
+        return read == null ? wholeWallpaper() : read.mean;
+    }
+
+    /**
+     * {@link #windowWallpaper} for the text on that window: with Adaptive legibility on, the grey as light as the
+     * darkest or the lightest of {@code inPicture}, whichever {@code foreground} reads worse on, so that a line
+     * reads wherever in the window it stands. A fiftieth of the window at either end does not count.
+     */
+    @ColorInt
+    public int windowTextWallpaper(@NonNull Rect inPicture, @ColorInt int foreground) {
+        WindowRead read = windowRead(inPicture);
+        if (read == null) return wholeWallpaper();
+        return ContrastFloor.contrast(read.darkest, foreground) < ContrastFloor.contrast(read.lightest, foreground)
+            ? read.darkest : read.lightest;
+    }
+
+    /** One window's box on the picture as its glass shows it: greys as light as its two ends, and its mean colour. */
+    private static final class WindowRead {
+        @ColorInt final int darkest;
+        @ColorInt final int lightest;
+        @ColorInt final int mean;
+
+        WindowRead(@ColorInt int darkest, @ColorInt int lightest, @ColorInt int mean) {
+            this.darkest = darkest;
+            this.lightest = lightest;
+            this.mean = mean;
+        }
+    }
+
+    /**
+     * What {@code inPicture} is like; null with Adaptive legibility off, or while nothing can be read there. Kept
+     * for as long as the picture is ({@link #forgetPicture}): the box is one on the picture, so no change of page,
+     * dim or palette moves what was read, and a window that slides in is not read again.
+     */
+    @Nullable
+    private WindowRead windowRead(@NonNull Rect inPicture) {
+        readMode();
+        if (!mAdaptive || inPicture.isEmpty()) return null;
+        WindowRead read = mWindows.get(inPicture);
+        if (read != null) return read;
+        GlassBackdropCache.Lightness raw = mCache.sampleLightnessUncached(inPicture);
+        if (raw == null) return null;
+        Bitmap frame = residentFrame();
+        read = new WindowRead(
+            throughGlass(frame, com.google.android.material.color.utilities.ColorUtils.argbFromLstar(raw.p2)),
+            throughGlass(frame, com.google.android.material.color.utilities.ColorUtils.argbFromLstar(raw.p98)),
+            throughGlass(frame, OnGlass.opaque(raw.meanColor)));
+        if (mWindows.size() >= MAX_WINDOW_ANSWERS) {
+            java.util.Iterator<Rect> eldest = mWindows.keySet().iterator();
+            eldest.next();
+            eldest.remove();
+        }
+        mWindows.put(new Rect(inPicture), read);
+        return read;
+    }
+
+    /** What was read of the picture is stale: another picture, or its frames in another scheme. */
+    private void forgetPicture() {
+        mCache.forgetWholePicture();
+        mWindows.clear();
     }
 
     /**
@@ -1371,7 +1442,7 @@ public final class ChromeInk {
     /** The shared frames went: everything measured from them is stale. */
     public void framesCleared() {
         mFramesGeneration++;
-        mCache.forgetWholePicture();
+        forgetPicture();
         invalidate();
         if (mOnFramesCleared != null) mOnFramesCleared.run();
     }
@@ -2928,7 +2999,6 @@ public final class ChromeInk {
         mVotes.clear();
         mPanes.clear();
         mWidgets.clear();
-        mWindows.clear();
         mRaised.clear();
         for (Contract contract : mContracts.values()) {
             contract.veil = Color.TRANSPARENT;
@@ -3090,7 +3160,7 @@ public final class ChromeInk {
         // this round: no flash, and no crash. Without the description, bare text over a light
         // wallpaper kept the dark theme's pale ink (editor-redesign §8).
         mCache.setFallbackWallpaper(WallpaperInk.fallbackWallpaper(base, hint));
-        if (schemeMoved) mCache.forgetWholePicture();
+        if (schemeMoved) forgetPicture();
         invalidate(!otherMoved);
         if (scopeMoved) {
             // The wallpaper every correction reads from changed (a rect or the whole picture):
@@ -3201,16 +3271,22 @@ public final class ChromeInk {
                 ? GlassBackdropCache.sampleBitmapRegion(frame, mTmpSampleRect, grid)
                 : sampleThroughSoftwareCopy(frame, mTmpSampleRect, grid);
             if (Color.alpha(raw) == 0) return GlassBackdropCache.UNREADABLE;
-            // The program colours the raw frame as it draws it (#321): measure what it shows.
-            if (mBlurCache.glassColourOnDraw() && mBlurCache.radiusDpOf(frame) > 0) {
-                raw = glassColour(raw);
-            }
-            return frostColor(raw);
+            return throughGlass(frame, raw);
         } catch (Throwable ignored) {
             // A Sampler never throws: a band that cannot be read is a band that keeps the mode's
             // nominal glass and asks again next frame.
             return GlassBackdropCache.UNREADABLE;
         }
+    }
+
+    /** {@code raw}, read off {@code frame}, as the glass shows it. */
+    @ColorInt
+    private int throughGlass(@Nullable Bitmap frame, @ColorInt int raw) {
+        // The program colours the raw frame as it draws it (#321): measure what it shows.
+        if (frame != null && mBlurCache.glassColourOnDraw() && mBlurCache.radiusDpOf(frame) > 0) {
+            raw = glassColour(raw);
+        }
+        return frostColor(raw);
     }
 
     /**

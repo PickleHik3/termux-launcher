@@ -683,6 +683,19 @@ public class OtherAgentsTest {
         assertEquals("say Back", puppet.told.get(puppet.told.size() - 1));
     }
 
+    /** A message that comes before the end of the last program was read goes to a new one, not to the one that is gone. */
+    @Test
+    public void aMessageRightAfterTheProgramEndedStartsANewOne() throws Exception {
+        StartedAgent one = begin("one", "say x");
+        untilEnded(one.chatId);
+        puppet.endsUnread = true;
+        for (PuppetAgent.Its each : puppet.running) each.destroy();
+        assertTrue(engine.send(one.chatId, "say Back"));
+        untilEnded(one.chatId);
+        assertEquals(home + " session-1", puppet.starts.get(puppet.starts.size() - 1));
+        assertEquals("say Back", puppet.told.get(puppet.told.size() - 1));
+    }
+
     @Test
     public void aChatThatIsDeletedTakesItsAgentsAlong() throws Exception {
         StartedAgent its = begin("one", "say x");

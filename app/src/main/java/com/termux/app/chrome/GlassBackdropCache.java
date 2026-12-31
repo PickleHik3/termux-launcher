@@ -242,6 +242,10 @@ public final class GlassBackdropCache {
             return blurRadiusDp < 0 ? sampler.sampleWallpaper(rect)
                 : sampler.sampleWallpaper(rect, blurRadiusDp);
         }
+        return readWholeMean(sampler);
+    }
+
+    private int readWholeMean(@NonNull Sampler sampler) {
         Rect whole = wholePicture();
         if (whole.isEmpty()) return UNREADABLE;
         if (Color.alpha(mWholeMean) == 0) {
@@ -250,6 +254,17 @@ public final class GlassBackdropCache {
             mWholeMean = read;
         }
         return mWholeMean;
+    }
+
+    /**
+     * The mean of the whole picture, opaque, adaptive or not; {@link #UNREADABLE} while nothing can be read. The
+     * one already read is answered while frozen too: it costs no read.
+     */
+    @ColorInt
+    public int wholeMean() {
+        if (mSampler == null || mScope == null || frozen() && Color.alpha(mWholeMean) == 0) return UNREADABLE;
+        int read = readWholeMean(mSampler);
+        return Color.alpha(read) == 0 ? UNREADABLE : OnGlass.opaque(read);
     }
 
     public void setFreeze(@Nullable Freeze freeze) {

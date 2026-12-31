@@ -464,9 +464,8 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /**
      * What the terminal's default text stands on, which the palette's contrast is measured
      * against: {@link android.graphics.Color#TRANSPARENT} while the terminal stands on its own
-     * opaque background, otherwise the opaque composite a translucent pane shows — wallpaper, the
-     * launcher's dim, the pane's tint — averaged over the panes, one palette serving them all.
-     * Cheap: it reads what the chrome last measured and never samples.
+     * opaque background, otherwise what a window shows, its own background at the Windows Opacity
+     * over the mean of the wallpaper: one palette serves them all.
      */
     default int terminalTextGround() {
         return android.graphics.Color.TRANSPARENT;
@@ -483,34 +482,16 @@ public interface TerminalHost extends SoftKeyboardPolicy {
         return null;
     }
 
-    /**
-     * What the terminal's default text really stands on, which its contrast floor is held against
-     * ({@code TerminalView#setContrastBackdrop}): {@link android.graphics.Color#TRANSPARENT} while
-     * the terminal stands on its own opaque background, otherwise {@link #terminalTextGround()}
-     * with the panes' legibility veil over it. Cheap: it reads what the chrome last measured.
-     */
-    default int terminalTextSurface() {
-        return android.graphics.Color.TRANSPARENT;
-    }
-
     /** Whether the panes' text is held pale: never darkened to reach its contrast floor. */
     default boolean terminalInkHeldPale() {
         return false;
     }
 
     /**
-     * Runs {@code listener} whenever {@link #terminalTextGround()} or
-     * {@link #terminalTextSurface()} may have moved: a wallpaper,
-     * opacity or tint change, a pane resized by the keyboard or a split. It can run from inside a
-     * draw, so it must only post. Null removes it.
+     * Runs {@code listener} whenever {@link #terminalTextGround()} may have moved with the wallpaper.
+     * It can run from inside a draw, so it must only post. Null removes it.
      */
     default void setTerminalTextGroundListener(@Nullable Runnable listener) {}
-
-    /**
-     * The ground a previous run measured, for {@link #terminalTextGround()} to answer until a pane
-     * is measured in this one; transparent when none ever was, and the nominal glass stands in.
-     */
-    default void seedTerminalTextGround(int ground) {}
 
     boolean toggleCursorTrail();
 

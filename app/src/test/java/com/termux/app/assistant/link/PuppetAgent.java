@@ -36,6 +36,8 @@ public final class PuppetAgent implements AgentLink.Starter {
     /** The folder each program was started in, and the conversation it took up. */
     public final List<String> starts = new CopyOnWriteArrayList<>();
     public final List<Its> running = new CopyOnWriteArrayList<>();
+    /** One that ends keeps its output open, as when the end has not been read yet. */
+    public volatile boolean endsUnread;
     private final Map<String, CountDownLatch> gates = new ConcurrentHashMap<>();
     private final Map<String, CountDownLatch> held = new ConcurrentHashMap<>();
     private int sessions;
@@ -220,6 +222,7 @@ public final class PuppetAgent implements AgentLink.Starter {
             ended = true;
             running.remove(this);
             interrupted.countDown();
+            if (endsUnread) return;
             for (PipedOutputStream each : new PipedOutputStream[] {toOut, toErr}) {
                 try {
                     each.close();

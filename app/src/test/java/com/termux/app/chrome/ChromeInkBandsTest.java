@@ -12,6 +12,7 @@ import android.os.Build;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.terminal.PaneGlass;
@@ -88,6 +89,14 @@ public class ChromeInkBandsTest {
             // The keyboard is measured row by row too: every row of it is the same wallpaper.
             if (KEYBOARD_RECT.contains(rect)) return keyboard;
             return other;
+        }
+
+        @Nullable @Override
+        public GlassBackdropCache.Lightness sampleLightness(@NonNull Rect rect) {
+            int colour = sampleWallpaper(rect);
+            if (Color.alpha(colour) == 0) return null;
+            double tone = com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(colour);
+            return new GlassBackdropCache.Lightness(tone, tone, tone, colour);
         }
     }
 
@@ -405,40 +414,35 @@ public class ChromeInkBandsTest {
         for (int i = 0; i < 40; i++) ink.windowWallpaper(new android.graphics.Rect(0, i, 100, 200 + i));
         assertEquals(2, ink.widgetAnswerCountForTests());
         assertEquals(ChromeInk.MAX_WINDOW_ANSWERS, ink.windowAnswerCountForTests());
-        ink.invalidate();
+        ink.framesCleared();
         assertEquals(0, ink.windowAnswerCountForTests());
     }
 
-    /**
-     * A window stands inside its hole in the Wallpaper tint: its floor is measured on the ground
-     * as the strip draws it, not on the tint a glass over it would show.
-     */
+    /** A window stands inside its hole in the Workspaces' tint: no tint counts for it. */
     @Test
-    public void aWindowsWallpaperLeavesTheGlassTintOut() {
+    public void aWindowsWallpaperLeavesTheTintOut() {
         Rect window = new Rect(40, 300, 500, 700);
-        surfaces.frontGround = Color.TRANSPARENT;
         int bare = ink.windowWallpaper(window);
-        ink.invalidate();
+        ink.framesCleared();
         surfaces.frontGround = 0xCC000000;
-        surfaces.windowGround = Color.TRANSPARENT;
-        assertEquals("the glass's tint is left out", bare, ink.windowWallpaper(window));
-        ink.invalidate();
         surfaces.windowGround = 0xCC000000;
-        assertTrue("the ground as drawn is what counts", bare != ink.windowWallpaper(window));
+        assertEquals(bare, ink.windowWallpaper(window));
     }
 
-    /** A live wallpaper is never read: the terminal's text is judged on what the system says it is. */
+    /** A live wallpaper is never read; a frame that lands is asked about again. */
     @Test
-    public void anUnreadableWallpaperBehindWindowsIsTheSystemsDescriptionOfIt() {
+    public void theWholeWallpaperIsReadOnceAFrameLands() {
         surfaces.wallpaperHint = 0xFFC8D27A;
+        ink.setWholePictureForTest(WIDGET_A);
         wallpaper.widgetA = GlassBackdropCache.UNREADABLE;
-        assertEquals(0xFFC8D27A, ink.wallpaperBehindWindows(WIDGET_A));
+        assertEquals(Color.TRANSPARENT, ink.wholeWallpaper());
+        assertEquals(0xFFC8D27A, ink.describedWallpaper());
         int[] asked = {0};
         ink.setOnWallpaperMoved(() -> asked[0]++);
         wallpaper.widgetA = 0xFF102030;
         ink.onBlurFrameReady();
         assertEquals("a frame landing asks again", 1, asked[0]);
-        assertEquals(0xFF102030, ink.wallpaperBehindWindows(WIDGET_A));
+        assertEquals(0xFF102030, ink.wholeWallpaper());
     }
 
     /**

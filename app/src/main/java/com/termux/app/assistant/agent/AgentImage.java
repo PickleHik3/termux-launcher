@@ -152,6 +152,7 @@ public final class AgentImage {
     private static final List<String> PHONE_KINDS = java.util.Arrays.asList("heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1", "avif", "avis");
 
     /** Whether the file is a picture of a kind no service takes but this phone can read, so that {@link #copy} makes a JPEG of it. */
+    @androidx.annotation.ChecksSdkIntAtLeast(api = android.os.Build.VERSION_CODES.P)
     private static boolean isPhoneKind(File file) throws IOException {
         String said = head(file);
         return android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P && said.length() >= 12

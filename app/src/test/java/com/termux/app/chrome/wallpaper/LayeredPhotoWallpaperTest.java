@@ -663,6 +663,24 @@ public class LayeredPhotoWallpaperTest {
         assertEquals(java.util.Arrays.asList("hold", "want"), glass.calls);
     }
 
+    /** The picture comes to its edge a third of the way through a step, and the page slides on. */
+    @Test
+    public void aPictureThatEndsBeforeThePageDoesStillGetsItsGlass() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = layeredWithGlass(glass);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        int[] extents = {0, 0, 1000, 0};
+        glass.atRest = false;
+        module.place(view, 43f, PageKind.HOME, 1080, 2400, extents);
+        glass.quiet();
+        // Every frame places the layers, moved or not; the last one lands the page.
+        module.place(view, 43f, PageKind.HOME, 1080, 2400, extents);
+        glass.atRest = true;
+        glass.quiet();
+        assertEquals(java.util.Arrays.asList("hold", "want"), glass.calls);
+        assertEquals(module.toldGlassKey(), glass.lastWanted());
+    }
+
     @Test
     public void aCheckThatComesEarlyWaitsForThePanToStandStill() throws IOException {
         FakeGlass glass = new FakeGlass();

@@ -1322,8 +1322,8 @@ public final class WallpaperLiveHost {
     }
 
     /**
-     * The notification made {@code motion} the wallpaper (a paste or its Undo), the one apply
-     * outside Done. It becomes what this sheet opened with, so neither Done nor closing without it
+     * {@code motion} became the wallpaper outside Done: from the notification (a paste or its
+     * Undo), or a photo set by command. It becomes what this sheet opened with, so neither Done nor closing without it
      * writes the old choice back; an editor open on the pasted shader goes to the list, as after
      * Apply, so no stale draft is left to save over it.
      */

@@ -26,6 +26,7 @@ import com.termux.app.chrome.CornerBracket;
 import com.termux.app.chrome.CornerZones;
 import com.termux.app.chrome.GrabHandle;
 import com.termux.app.chrome.HandleLongPress;
+import com.termux.app.touch.OneFinger;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.util.Collections;
@@ -172,6 +173,9 @@ public final class FloatingKeyboardFrame extends FrameLayout {
     private float mResizeWidthScale = Float.NaN;
     private float mResizeHeightScale = Float.NaN;
     private boolean mResizing;
+    /** The finger on the grip and the one on the handle: another on the keyboard moves neither. */
+    private final OneFinger mGripFinger = new OneFinger();
+    private final OneFinger mHandleFinger = new OneFinger();
     private int mResizeStartContentWidthPx;
     private int mResizeStartWidthPx;
     private int mResizeStartKeyboardHeightPx;
@@ -574,19 +578,19 @@ public final class FloatingKeyboardFrame extends FrameLayout {
 
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent event) {
-        switch (event.getActionMasked()) {
+        switch (mGripFinger.read(event)) {
             case MotionEvent.ACTION_DOWN:
-                if (!isInGripZone(event.getX(), event.getY())) break;
-                beginResize(event);
+                if (!isInGripZone(mGripFinger.x(), mGripFinger.y())) break;
+                beginResize();
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (!mResizing) break;
-                resizeTo(event, false);
+                resizeTo(false);
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 if (!mResizing) break;
-                resizeTo(event, true);
+                resizeTo(true);
                 endResize();
                 return true;
             default:
@@ -595,10 +599,10 @@ public final class FloatingKeyboardFrame extends FrameLayout {
         return super.onTouchEvent(event);
     }
 
-    private void beginResize(@NonNull MotionEvent event) {
+    private void beginResize() {
         mResizing = true;
-        mDragStartRawX = event.getRawX();
-        mDragStartRawY = event.getRawY();
+        mDragStartRawX = mGripFinger.rawX();
+        mDragStartRawY = mGripFinger.rawY();
         mDragStartXPx = mPositionXPx;
         mResizeStartWidthPx = getWidth();
         // Travel is what the frame is not, so the two together are the room it floats in.
@@ -618,9 +622,9 @@ public final class FloatingKeyboardFrame extends FrameLayout {
         invalidate();
     }
 
-    private void resizeTo(@NonNull MotionEvent event, boolean committed) {
-        int deltaXPx = Math.round(event.getRawX() - mDragStartRawX);
-        int deltaYPx = Math.round(event.getRawY() - mDragStartRawY);
+    private void resizeTo(boolean committed) {
+        int deltaXPx = Math.round(mGripFinger.rawX() - mDragStartRawX);
+        int deltaYPx = Math.round(mGripFinger.rawY() - mDragStartRawY);
         float widthScale = FloatingKeyboardGeometry.widthScaleForResize(mResizeStartWidthScale,
             deltaXPx, mResizeStartContentWidthPx, minWidthPx(getContext()),
             TERMUX_APP.MIN_IN_APP_KEYBOARD_FLOATING_WIDTH_SCALE,
@@ -704,20 +708,21 @@ public final class FloatingKeyboardFrame extends FrameLayout {
     }
 
     private boolean onHandleTouch(@NonNull MotionEvent event) {
-        switch (event.getActionMasked()) {
+        int action = mHandleFinger.read(event);
+        switch (action) {
             case MotionEvent.ACTION_DOWN:
-                if (!isInMoveZone(event.getX(), event.getY())) return false;
-                mMove.begin(event.getRawX(), event.getRawY(), mPositionXPx, mPositionYPx);
-                mHeldCorner = moveCornerAt(event.getX());
+                if (!isInMoveZone(mHandleFinger.x(), mHandleFinger.y())) return false;
+                mMove.begin(mHandleFinger.rawX(), mHandleFinger.rawY(), mPositionXPx, mPositionYPx);
+                mHeldCorner = moveCornerAt(mHandleFinger.x());
                 // The handle itself (not a corner): lit while held, a tap puts the keyboard away,
                 // a long press opens its popup, and only a drag moves the card.
                 mOnBar = mHeldCorner == CornerZones.NONE
-                    && isOnBar(event.getX(), getWidth(), dp(mHandleBarWidthDp), mTouchSlop);
+                    && isOnBar(mHandleFinger.x(), getWidth(), dp(mHandleBarWidthDp), mTouchSlop);
                 mBarMoved = false;
                 mLongPress.reset();
                 if (mOnBar) {
-                    mBarDownRawX = event.getRawX();
-                    mBarDownRawY = event.getRawY();
+                    mBarDownRawX = mHandleFinger.rawX();
+                    mBarDownRawY = mHandleFinger.rawY();
                     mHandleBar.setHeld(true);
                     mLongPress.arm();
                     mTimer.postDelayed(mLongPressDue, mLongPressMs);
@@ -729,13 +734,13 @@ public final class FloatingKeyboardFrame extends FrameLayout {
                 if (mOnBar) {
                     // A press that opened the popup is no drag; a still one is no move yet.
                     if (mLongPress.fired()) return true;
-                    float dx = event.getRawX() - mBarDownRawX;
-                    float dy = event.getRawY() - mBarDownRawY;
+                    float dx = mHandleFinger.rawX() - mBarDownRawX;
+                    float dy = mHandleFinger.rawY() - mBarDownRawY;
                     mLongPress.moved(dx, dy, mTouchSlop);
                     if (!mBarMoved && dx * dx + dy * dy <= mTouchSlop * mTouchSlop) return true;
                     mBarMoved = true;
                 }
-                moveTo(event, false);
+                moveTo(false);
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
@@ -745,12 +750,12 @@ public final class FloatingKeyboardFrame extends FrameLayout {
                 boolean bar = mOnBar;
                 if (bar && !mBarMoved) {
                     // A release far from the down is a drag whether or not a move came before it.
-                    float dx = event.getRawX() - mBarDownRawX;
-                    float dy = event.getRawY() - mBarDownRawY;
+                    float dx = mHandleFinger.rawX() - mBarDownRawX;
+                    float dy = mHandleFinger.rawY() - mBarDownRawY;
                     mBarMoved = dx * dx + dy * dy > mTouchSlop * mTouchSlop;
                 }
                 boolean tap = bar && !mBarMoved && !mLongPress.fired()
-                    && event.getActionMasked() == MotionEvent.ACTION_UP;
+                    && action == MotionEvent.ACTION_UP;
                 boolean popup = bar && mLongPress.fired();
                 if (bar) {
                     mOnBar = false;
@@ -759,7 +764,7 @@ public final class FloatingKeyboardFrame extends FrameLayout {
                     mHandleBar.setHeld(false);
                 }
                 // Only a drag places the card: a tap or a long press leaves it where it is.
-                if (!tap && !popup && (!bar || mBarMoved)) moveTo(event, true);
+                if (!tap && !popup && (!bar || mBarMoved)) moveTo(true);
                 invalidate();
                 if (tap) {
                     mHandle.playSoundEffect(android.view.SoundEffectConstants.CLICK);
@@ -773,8 +778,8 @@ public final class FloatingKeyboardFrame extends FrameLayout {
         }
     }
 
-    private void moveTo(@NonNull MotionEvent event, boolean committed) {
-        applyPositionPx(mMove.x(event.getRawX()), mMove.y(event.getRawY()));
+    private void moveTo(boolean committed) {
+        applyPositionPx(mMove.x(mHandleFinger.rawX()), mMove.y(mHandleFinger.rawY()));
         if (mListener != null)
             mListener.onFrameMoved(mPositionXPx, mPositionYPx, committed);
     }

@@ -24,7 +24,7 @@ import java.util.stream.Stream;
  * relative to {@code com/termux}, for example {@code app/chrome/ChromeRenderer.java}; comments and
  * string literals are blanked before any pattern runs.
  */
-final class SourceRules {
+public final class SourceRules {
 
     /** Rank in the import direction: window, glass, page, then every element. */
     static int rank(String node) {
@@ -64,7 +64,7 @@ final class SourceRules {
     private SourceRules() {}
 
     /** Every java file under {@code comTermux}, keyed by path relative to it. */
-    static Map<String, String> load(Path comTermux) throws IOException {
+    public static Map<String, String> load(Path comTermux) throws IOException {
         Map<String, String> sources = new TreeMap<>();
         try (Stream<Path> files = Files.walk(comTermux)) {
             for (Path file : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
@@ -76,7 +76,7 @@ final class SourceRules {
     }
 
     /** Source with comments and string and char literals blanked (newlines kept). */
-    static String code(String text) {
+    public static String code(String text) {
         StringBuilder out = new StringBuilder(text.length());
         int i = 0, n = text.length();
         while (i < n) {

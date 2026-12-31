@@ -3342,7 +3342,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * layout on the grid, else the front's. A rail keeps today's rail and the front's rows.
      */
     @Nullable
-    private ControlBarRows placedRows() {
+    ControlBarRows placedRows() {
         return mStaged && mStageRows != null && !mKit.form.isRail() ? mStageRows : mRows;
     }
 

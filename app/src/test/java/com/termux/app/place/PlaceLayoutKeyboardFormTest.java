@@ -80,9 +80,9 @@ public class PlaceLayoutKeyboardFormTest {
     /** Every page the keyboard is worn on: Home, a Workspace's terminal, the AI page. */
     private static final PageKind[] PAGES = {PageKind.HOME, PageKind.TERMINAL, PageKind.ASSISTANT};
 
-    /** The Keyboard card's own path: the keyboard's options on the page edit mode was opened over. */
-    private static KeyboardOptions card(PlaceLayoutStore store, PageKind opened) {
-        return new KeyboardOptions(store, opened, P);
+    /** The Keyboard card's own path. */
+    private static KeyboardOptions card(PlaceLayoutStore store) {
+        return new KeyboardOptions(store, P);
     }
 
     /** Every page wears {@code form}, the card reads it, and the keyboard room agrees. */
@@ -94,23 +94,18 @@ public class PlaceLayoutKeyboardFormTest {
             assertEquals(why + " room on " + page, form != KeyboardForm.FLOATING,
                 com.termux.app.tiling.KeyboardRoom.takesRoom(true,
                     worn == KeyboardForm.FLOATING, false));
-            assertEquals(why + " card on " + page, form, card(store, page).form());
+            assertEquals(why + " card on " + page, form, card(store).form());
         }
     }
 
-    /**
-     * The form is the one keyboard's: the card writes it from Home, a Workspace's terminal or the
-     * AI page, and every page wears it, the keyboard room with them.
-     */
+    /** The form is the one keyboard's: the card writes it, and every page wears it, the keyboard room with them. */
     @Test
-    public void theCardFromAnyPageWritesTheOneFormEveryPageWears() {
+    public void theCardWritesTheOneFormEveryPageWears() {
         PlaceLayoutStore store = store();
-        for (PageKind opened : PAGES) {
-            card(store, opened).setForm(KeyboardForm.FLOATING);
-            assertEveryPageWears("Floating from " + opened, store, KeyboardForm.FLOATING);
-            card(store, opened).setForm(KeyboardForm.DOCKED);
-            assertEveryPageWears("Docked from " + opened, store, KeyboardForm.DOCKED);
-        }
+        card(store).setForm(KeyboardForm.FLOATING);
+        assertEveryPageWears("Floating", store, KeyboardForm.FLOATING);
+        card(store).setForm(KeyboardForm.DOCKED);
+        assertEveryPageWears("Docked", store, KeyboardForm.DOCKED);
     }
 
     /** 1.x's split keyboard is gone: one stored, or in a layout file, is the docked keyboard. */
@@ -125,17 +120,16 @@ public class PlaceLayoutKeyboardFormTest {
     @Test
     public void editModeRevertFromAWorkspacePutsTheFormBack() {
         PlaceLayoutStore store = store();
-        // The card's form as the launcher keys it: through the page in front.
         com.termux.app.editmode.EditSession.Keyed keyed =
             new com.termux.app.editmode.EditSession.Keyed() {
                 @Override public Object get(String key) {
                     return KEYBOARD_FORM.equals(key)
-                        ? card(store, PageKind.TERMINAL).form().storageValue() : null;
+                        ? card(store).form().storageValue() : null;
                 }
 
                 @Override public void set(String key, Object value) {
                     if (KEYBOARD_FORM.equals(key))
-                        card(store, PageKind.TERMINAL).setForm(
+                        card(store).setForm(
                             KeyboardForm.parse((String) value, KeyboardForm.DOCKED));
                 }
             };
