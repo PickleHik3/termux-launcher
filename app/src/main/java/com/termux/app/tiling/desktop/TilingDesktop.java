@@ -705,20 +705,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return workspace != null && workspace.isEmpty();
     }
 
-    /** The Workspace last in front (by number, as it stood then), 0 before any was; never the Display place. */
-    private int mLastWorkspace;
+    /** The Workspace last in front, none before any was; never the Display place. */
+    private final RememberedWorkspace mLastWorkspace = new RememberedWorkspace();
     /** A Float of Home took the focus since a Workspace was in front. */
     private boolean mHomeFloatLast;
 
     private void noteLastWorkspace() {
         int front = currentLevel();
-        if (front > 0 && front != mStack.displayPlaceNumber()) mLastWorkspace = front;
+        if (front > 0 && front != mStack.displayPlaceNumber()) mLastWorkspace.set(mStack, front);
         if (front > 0) mHomeFloatLast = false;
     }
 
-    /** The Workspace last in front, or 0 when none has been; it may since have gone or renumbered. */
+    /** The Workspace last in front by its number now, or 0 when none has been; it may since have gone. */
     public int lastWorkspace() {
-        return mLastWorkspace;
+        return mLastWorkspace.number(mStack);
     }
 
     /** How many Workspaces there are, the waiting one included. */
@@ -1041,7 +1041,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public long lastFocusedPaneId() {
         long front = mStack.focusedPaneId();
         if (front != TilingStack.NO_PANE && (isWorkspaceInFront() || mHomeFloatLast)) return front;
-        TilingWorkspace last = mStack.workspace(mLastWorkspace);
+        TilingWorkspace last = mStack.workspace(lastWorkspace());
         TilingPane focused = last == null ? null : last.focusedPane();
         return focused == null ? front : focused.id();
     }
@@ -1221,10 +1221,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return false;
         int before = currentLevel();
         if (!mStack.moveWorkspace(from, to)) return false;
-        // The Workspace the user was last in before Home keeps its identity, not its number.
-        if (mLastWorkspace == from) mLastWorkspace = to;
-        else if (from < to && mLastWorkspace > from && mLastWorkspace <= to) mLastWorkspace--;
-        else if (from > to && mLastWorkspace >= to && mLastWorkspace < from) mLastWorkspace++;
         mView.workspaceMoved(from, to);
         afterRearrange(before);
         return true;
@@ -1234,13 +1230,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public int addDisplayPlace(int number) {
         if (mDestroyed) return 0;
         int before = currentLevel();
-        long last = lastWorkspaceUid();
         int at = mStack.addDisplayPlace(number);
         if (at == 0) return 0;
         // The X11 display shows in the place, not as a pane (ADR 0055 §2): an open one moves in.
         TilingPane display = mStack.firstOfKind(PaneKind.DISPLAY);
         if (display != null) mStack.moveIntoDisplayPlace(display.id());
-        followLastWorkspace(last);
         afterRearrange(before);
         // Moving the display in may have emptied a Workspace before the place: its number now.
         return mStack.displayPlaceNumber();
@@ -1250,22 +1244,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public boolean removeDisplayPlace() {
         if (mDestroyed) return false;
         int before = currentLevel();
-        long last = lastWorkspaceUid();
         if (!mStack.removeDisplayPlace()) return false;
-        followLastWorkspace(last);
         afterRearrange(before);
         return true;
-    }
-
-    /** Who {@link #mLastWorkspace} names, so it follows that Workspace as places come and go; 0 for none. */
-    private long lastWorkspaceUid() {
-        TilingWorkspace last = mStack.workspace(mLastWorkspace);
-        return last == null ? 0 : last.uid();
-    }
-
-    private void followLastWorkspace(long uid) {
-        int now = uid == 0 ? 0 : mStack.numberOfUid(uid);
-        if (now > 0) mLastWorkspace = now;
     }
 
     /**
@@ -1793,19 +1774,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     // ---- past the screen's edges (Beyond) ---------------------------------------------------------
 
     /**
-     * The Workspace the Assistant stands beside ({@link TilingWorkspace#uid}), 0 for Home's row. From leaving that
-     * Workspace until Home's row stands on a page of Home's own again.
+     * The Workspace the Assistant stands beside, none for Home's row. From leaving that Workspace until Home's row
+     * stands on a page of Home's own again; the Assistant stays where it is when that Workspace closes.
      */
-    private long mAssistantBy;
-    /** Its number, last seen: the Assistant stays where it is when that Workspace closes. */
-    private int mAssistantByNumber;
+    private final RememberedWorkspace mAssistantBy = new RememberedWorkspace();
 
     /** The Workspace the Assistant stands beside, by its number; 0 beside Home. Means nothing while Home's row is elsewhere. */
     public int assistantStandsBy() {
-        if (mAssistantBy == 0L) return 0;
-        int number = mStack.numberOfUid(mAssistantBy);
-        if (number == 0) number = Math.min(mAssistantByNumber, mStack.reachableCount());
-        mAssistantByNumber = number;
+        int number = mAssistantBy.number(mStack);
+        if (number > mStack.reachableCount()) {
+            // It closed at the end of the row: beside the last one there is.
+            number = mStack.reachableCount();
+            mAssistantBy.set(mStack, number);
+        }
         // Beside Home, Workspace 1 ends Home's own row.
         return mAxis.sideways() && number <= 1 ? 0 : number;
     }
@@ -1817,23 +1798,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** The Assistant, out of sight now, stands beside Workspace {@code number}. */
     private void standAssistantBy(int number) {
-        TilingWorkspace workspace = mStack.workspace(number);
-        mAssistantBy = workspace == null ? 0L : workspace.uid();
-        mAssistantByNumber = number;
+        mAssistantBy.set(mStack, number);
         mHost.homeRow().turnToAssistant();
     }
 
     /** The Assistant in front of an activity made anew stands beside Workspace {@code number} again. */
     public void restoreAssistantBy(int number) {
-        TilingWorkspace workspace = mDestroyed || number <= 0 ? null : mStack.workspace(number);
-        if (workspace == null) return;
-        mAssistantBy = workspace.uid();
-        mAssistantByNumber = number;
+        if (!mDestroyed && number > 0 && mStack.workspace(number) != null) mAssistantBy.set(mStack, number);
     }
 
     /** Home's row stands on a page of Home's own: the Assistant is beside Home again. */
     public void onRowOnHome() {
-        mAssistantBy = 0L;
+        mAssistantBy.forget();
     }
 
     /** What lies {@code direction} ({@link Windows#LEFT} to {@link Windows#DOWN}) of the place in front. */
@@ -3091,7 +3067,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             shells.add(shell);
         }
         int before = currentLevel();
-        long last = lastWorkspaceUid();
         // The waiting Workspace becomes theirs with the first of them.
         int number = mStack.workspaceCount();
         long[] ids = new long[terminals.size()];
@@ -3117,7 +3092,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         mWindows.put(workspace, Windows.focus(state, ids[lead]));
         if (number > 1 && mStack.moveWorkspace(number, 1)) mView.workspaceMoved(number, 1);
-        followLastWorkspace(last);
         afterRearrange(before);
         Opened opened = new Opened(workspace.uid(), ids);
         for (int i = 0; i < ids.length; i++) if (!terminals.get(i).command.isEmpty()) opened.mCommands.add(ids[i]);
@@ -3378,8 +3352,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 int front = currentLevel();
                 if (front > 0 && front != display) return true;
                 int count = mStack.reachableCount();
-                if (mLastWorkspace > 0 && mLastWorkspace <= count && mLastWorkspace != display)
-                    return goToLevel(mLastWorkspace);
+                int last = lastWorkspace();
+                if (last > 0 && last <= count && last != display) return goToLevel(last);
                 for (int number = 1; number <= count; number++)
                     if (number != display) return goToLevel(number);
                 return false;
@@ -7191,7 +7165,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // Home's own top row stands elsewhere and hides the line: the Workspaces keep the band their
         // row gives, so a crossing to Home resizes no shell (the row never resizes the shell).
         // Before any Workspace was in front the band told on Home is theirs, worked out ahead.
-        if (!atBottom && mTitleLineBand != null && mLastWorkspace > 0 && mStack.current().isHome()) return;
+        if (!atBottom && mTitleLineBand != null && lastWorkspace() > 0 && mStack.current().isHome()) return;
         android.graphics.Rect held = atBottom ? mDockLineBand : mTitleLineBand;
         float corner = atBottom ? mDockLineCornerPx : mTitleLineCornerPx;
         if (java.util.Objects.equals(band, held) && cornerPx == corner) return;

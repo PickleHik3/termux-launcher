@@ -10098,6 +10098,63 @@ public class TilingDesktopTest {
         assertTrue(desktop.isNavigating());
     }
 
+    /** The Workspace last in front is who it is, however the numbers move while Home is in front (#564). */
+    @Test public void theLastWorkspaceStaysTheSameOneWhileTheNumbersMove() {
+        TilingDesktop desktop = start();
+        for (int mix = 0; mix < 40; mix++) {
+            Random random = new Random(20270101L + mix);
+            long last = 0;
+            StringBuilder steps = new StringBuilder("mix " + mix + ":");
+            for (int step = 0; step < 25; step++) {
+                TilingStack stack = desktop.stack();
+                int many = stack.workspaceCount();
+                switch (random.nextInt(6)) {
+                    case 0: {
+                        int to = 1 + random.nextInt(many);
+                        steps.append(" go").append(to);
+                        desktop.goTo(Place.workspace(to));
+                        break;
+                    }
+                    case 1:
+                        steps.append(" home");
+                        desktop.goTo(Place.home(0));
+                        break;
+                    case 2: {
+                        int in = 1 + random.nextInt(many);
+                        steps.append(" open").append(in);
+                        stack.openIn(Place.workspace(in), PaneSpec.shell(null), false);
+                        desktop.onRoomChanged();
+                        break;
+                    }
+                    case 3: {
+                        List<TilingPane> panes = desktop.workspacePanes(1 + random.nextInt(many));
+                        if (panes.isEmpty()) break;
+                        long gone = panes.get(random.nextInt(panes.size())).id();
+                        steps.append(" close").append(stack.placeOf(gone).workspaceNumber());
+                        desktop.closeShellPaneNow(gone);
+                        break;
+                    }
+                    case 4: {
+                        int from = 1 + random.nextInt(many), to = 1 + random.nextInt(many);
+                        steps.append(" move").append(from).append('-').append(to);
+                        desktop.moveWorkspace(from, to);
+                        break;
+                    }
+                    default:
+                        steps.append(" display");
+                        if (stack.displayPlaceNumber() > 0) desktop.removeDisplayPlace();
+                        else desktop.addDisplayPlace(1 + random.nextInt(many));
+                        break;
+                }
+                idle();
+                int front = desktop.isWorkspaceInFront() ? desktop.stack().current().workspaceNumber() : 0;
+                if (front > 0 && front != desktop.stack().displayPlaceNumber()) last = desktop.stack().workspace(front).uid();
+                int number = last == 0 ? 0 : desktop.stack().numberOfUid(last);
+                if (number > 0) assertEquals(steps.toString(), number, desktop.lastWorkspace());
+            }
+        }
+    }
+
     /** The keyboard a place gets depends on whether Home was in front before it: the commit says so (#564). */
     @Test public void aCommitSaysWhetherHomeWasInFrontBeforeIt() {
         TilingDesktop desktop = start();
