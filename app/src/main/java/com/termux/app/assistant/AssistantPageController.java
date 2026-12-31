@@ -914,6 +914,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         String plan = step == null || step.command.trim().isEmpty() ? null : step.command.trim();
         String[] at = plan == null ? new String[0] : AssistantPlanView.at(plan);
         boolean asks = snap.job != null && snap.job.asks();
+        // The field asks for their own words then.
+        if (asks && snap.job.last().kind == AssistantJob.Kind.CHOICE) return new AssistantComposer.Work("", "", plan, false, 0L);
         return new AssistantComposer.Work(at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]),
             asks ? context.getString(R.string.assistant_work_asks) : plan != null ? AssistantPlanView.name(plan) : answerStatus(snap),
             plan, !snap.liveThinking.trim().isEmpty(), asks ? 0L : snap.startedMs);
@@ -1475,6 +1477,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
+    public void onChoice(long messageId, int step, @NonNull String choice) {
+        forceFollow |= AssistantStatus.shared().choose(messageId, step, choice);
+    }
+
+    @Override
     public void goToWorkspace(int pane) {
         TerminalSession shell = AssistantShells.shared().paneShell(conversation.snapshot().chatId, pane);
         if (shell != null) AssistantShells.shared().openInWorkspace(shell);
@@ -1497,6 +1504,24 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             AppNotice.show(context, context.getString(outcome == com.termux.app.assistant.agent.tools.EarlierFiles.Outcome.FAILED
                 ? R.string.assistant_work_not_put_back : R.string.assistant_work_changed_since, file.getName()));
         });
+    }
+
+    @Nullable
+    @Override
+    public java.io.File fileNamed(@NonNull String said, @NonNull java.util.Collection<String> made) {
+        return AssistantFiles.named(said, made, conversation::leads);
+    }
+
+    @Override
+    public void openFile(@NonNull java.io.File file) {
+        AssistantFiles.open(context, file);
+    }
+
+    @Override
+    public void openFolderOf(@NonNull java.io.File file) {
+        java.io.File folder = file.getParentFile();
+        if (folder == null || !folder.isDirectory()) AppNotice.show(context, context.getString(R.string.assistant_file_gone, file.getName()));
+        else AssistantShells.shared().goTo(folder);
     }
 
     @Override

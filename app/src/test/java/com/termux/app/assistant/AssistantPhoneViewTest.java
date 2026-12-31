@@ -77,5 +77,6 @@ public class AssistantPhoneViewTest {
         @Override public void touchedElsewhere(boolean finger) { }
         @Override public void redress() { }
         @Override public void answer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) { }
+        @Override public void choose(long messageId, int step, @NonNull String choice) { }
     }
 }

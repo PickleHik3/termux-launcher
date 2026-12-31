@@ -101,14 +101,48 @@ public final class AssistantMarkdown {
         }
     }
 
+    /** Files that words name. */
+    interface Paths {
+        /** The file {@code said} names, null for none that is there. */
+        @Nullable java.io.File file(@NonNull String said);
+
+        void open(@NonNull java.io.File file);
+    }
+
+    /** Opens the file it stands for, where a link opens a page. */
+    static final class FileSpan extends android.text.style.ClickableSpan {
+        private final java.io.File file;
+        private final Paths paths;
+
+        FileSpan(@NonNull java.io.File file, @NonNull Paths paths) {
+            this.file = file;
+            this.paths = paths;
+        }
+
+        @Override public void onClick(@NonNull android.view.View view) {
+            paths.open(file);
+        }
+
+        /** Its colours are the style's. */
+        @Override public void updateDrawState(@NonNull android.text.TextPaint paint) {
+        }
+    }
+
     /** What the inline spans are drawn with. */
     public static final class Style {
         public final int codeBackground;
         public final int codeInk;
         public final int link;
         @Nullable public final Typeface mono;
+        /** The files the words may name; null where none opens. */
+        @Nullable final Paths paths;
 
         public Style(int codeBackground, int codeInk, int link, @Nullable Typeface mono) {
+            this(codeBackground, codeInk, link, mono, null);
+        }
+
+        Style(int codeBackground, int codeInk, int link, @Nullable Typeface mono, @Nullable Paths paths) {
+            this.paths = paths;
             this.codeBackground = codeBackground;
             this.codeInk = codeInk;
             this.link = link;
@@ -335,7 +369,9 @@ public final class AssistantMarkdown {
                     else out.setSpan(new TypefaceSpan("monospace"), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     out.setSpan(new RelativeSizeSpan(0.875f), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     out.setSpan(new BackgroundColorSpan(style.codeBackground), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    out.setSpan(new ForegroundColorSpan(style.codeInk), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    java.io.File file = style.paths == null ? null : style.paths.file(s.substring(i + 1, close));
+                    if (file != null) link(out, start, new FileSpan(file, style.paths), style);
+                    else out.setSpan(new ForegroundColorSpan(style.codeInk), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     i = close + 1;
                     continue;
                 }
@@ -372,12 +408,13 @@ public final class AssistantMarkdown {
                 int end = mid < 0 ? -1 : s.indexOf(')', mid + 2);
                 if (mid > i + 1 && end > mid + 2 && end < to) {
                     String url = s.substring(mid + 2, end).trim();
-                    if (url.startsWith("http://") || url.startsWith("https://")) {
+                    boolean web = url.startsWith("http://") || url.startsWith("https://");
+                    java.io.File file = web || style.paths == null ? null : style.paths.file(url);
+                    if (web || file != null) {
                         int start = out.length();
-                        render(out, s, i + 1, mid, style);
-                        out.setSpan(new URLSpan(url), start, out.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                        out.setSpan(new ForegroundColorSpan(style.link), start, out.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                        out.setSpan(new UnderlineSpan(), start, out.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        // One link: a path among its words leads nowhere else.
+                        render(out, s, i + 1, mid, style.paths == null ? style : new Style(style.codeBackground, style.codeInk, style.link, style.mono));
+                        link(out, start, web ? new URLSpan(url) : new FileSpan(file, style.paths), style);
                         i = end + 1;
                         continue;
                     }
@@ -386,6 +423,13 @@ public final class AssistantMarkdown {
             out.append(c);
             i++;
         }
+    }
+
+    /** What was written from {@code start} on leads somewhere. */
+    private static void link(@NonNull SpannableStringBuilder out, int start, @NonNull android.text.style.ClickableSpan to, @NonNull Style style) {
+        out.setSpan(to, start, out.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.setSpan(new ForegroundColorSpan(style.link), start, out.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.setSpan(new UnderlineSpan(), start, out.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     /** The index of the {@code marker} that closes an emphasis opened before {@code from}, or -1. */

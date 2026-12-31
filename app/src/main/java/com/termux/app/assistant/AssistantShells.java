@@ -578,6 +578,27 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         type(host, shell, command, instead, there && !starts ? 0L : FRESH_PROMPT_MS);
     }
 
+    /** Goes to a terminal of the user's that stands at its prompt in {@code folder}, or to a new one there. Main thread. */
+    void goTo(@NonNull java.io.File folder) {
+        Host host = hostRef.get();
+        if (host == null) return;
+        for (OpenTerminal each : host.openTerminals()) {
+            String at = promptOf(host, each.shell) == null ? null : each.shell.getCwd();
+            if (at != null && isSame(folder, new java.io.File(at)) && host.openInWorkspace(each.shell)) return;
+        }
+        TerminalSession made = host.shellsReady() ? host.createShell(false, folder.getPath(), null, null) : null;
+        // One nobody can go to is not left running.
+        if (made != null && !host.openInWorkspace(made)) host.killShell(made);
+    }
+
+    private static boolean isSame(@NonNull java.io.File one, @NonNull java.io.File other) {
+        try {
+            return one.getCanonicalPath().equals(other.getCanonicalPath());
+        } catch (java.io.IOException e) {
+            return one.equals(other);
+        }
+    }
+
     /**
      * A shell says that it takes a paste as one piece when it stands at its prompt. So do programs, tmux in a start-up
      * file for one, which hand the lines on one by one: it is looked at each time who is there, and last just before it.

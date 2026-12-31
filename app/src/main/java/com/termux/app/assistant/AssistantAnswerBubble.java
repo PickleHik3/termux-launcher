@@ -47,7 +47,11 @@ final class AssistantAnswerBubble extends ViewGroup {
     /** How long a selection that is made anew, as by Select all, has no toolbar. */
     private static final long ANEW_MS = 300L;
 
+    /** What it made stands this far from the bubble's edges, and from its words where nothing else is between, dp. */
+    private static final int MADE_SIDE_DP = 8, MADE_OVER_DP = 2;
+
     final LinearLayout column, end;
+    final AssistantFilesView made;
     final TextView took;
     final ImageButton copy, more;
     private final Touched touched;
@@ -64,9 +68,11 @@ final class AssistantAnswerBubble extends ViewGroup {
     /** Where {@link #end} stands: beside the words, with its middle there, or from there down. */
     private boolean beside;
     private int endAt;
+    private int madeAt;
 
-    AssistantAnswerBubble(@NonNull Context context, @NonNull Touched touched) {
+    AssistantAnswerBubble(@NonNull Context context, @NonNull Touched touched, @NonNull AssistantFilesView made) {
         super(context);
+        this.made = made;
         this.touched = touched;
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         column = new LinearLayout(context);
@@ -85,6 +91,7 @@ final class AssistantAnswerBubble extends ViewGroup {
         end.addView(copy, new LinearLayout.LayoutParams(AssistantUi.dp(context, WIDE_DP), AssistantUi.dp(context, HIGH_DP)));
         end.addView(more, new LinearLayout.LayoutParams(AssistantUi.dp(context, WIDE_DP), AssistantUi.dp(context, HIGH_DP)));
         addView(end);
+        addView(made);
     }
 
     // ------------------------------------------------------------------------------ layout
@@ -120,8 +127,17 @@ final class AssistantAnswerBubble extends ViewGroup {
                 high = endAt + end.getMeasuredHeight();
                 wide = Math.max(wide, end.getMeasuredWidth());
             }
-            if (says && wide != words.getMeasuredWidth()) words.measure(MeasureSpec.makeMeasureSpec(wide, MeasureSpec.EXACTLY), free);
         }
+        if (made.getVisibility() != GONE) {
+            // Names have as much room as there is.
+            if (bounded) wide = most;
+            int side = AssistantUi.dp(this, MADE_SIDE_DP);
+            made.measure(MeasureSpec.makeMeasureSpec(wide - 2 * side, bounded ? MeasureSpec.EXACTLY : MeasureSpec.UNSPECIFIED), free);
+            madeAt = high + (ends && !beside ? 0 : AssistantUi.dp(this, MADE_OVER_DP));
+            high = madeAt + made.getMeasuredHeight() + side;
+            wide = Math.max(wide, made.getMeasuredWidth() + 2 * side);
+        }
+        if (says && wide != words.getMeasuredWidth()) words.measure(MeasureSpec.makeMeasureSpec(wide, MeasureSpec.EXACTLY), free);
         setMeasuredDimension(wide, high);
     }
 
@@ -159,6 +175,8 @@ final class AssistantAnswerBubble extends ViewGroup {
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         View words = words();
         if (words.getVisibility() != GONE) words.layout(0, 0, r - l, words.getMeasuredHeight());
+        int side = AssistantUi.dp(this, MADE_SIDE_DP);
+        if (made.getVisibility() != GONE) made.layout(side, madeAt, side + made.getMeasuredWidth(), madeAt + made.getMeasuredHeight());
         if (end.getVisibility() == GONE) return;
         int wide = end.getMeasuredWidth(), high = end.getMeasuredHeight();
         int left = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? 0 : r - l - wide, top = beside ? endAt - high / 2 : endAt;
@@ -222,6 +240,7 @@ final class AssistantAnswerBubble extends ViewGroup {
     /** The block at {@code y}, or the nearest; -1 where it has none. */
     private int blockAt(float y) {
         int at = -1;
+        if (made.getVisibility() != GONE && y >= madeAt) return at;
         for (int i = 0; i < column.getChildCount() && (at < 0 || column.getChildAt(i).getTop() <= y); i++) at = i;
         return at;
     }

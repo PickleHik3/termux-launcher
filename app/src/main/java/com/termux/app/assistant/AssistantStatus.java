@@ -138,11 +138,19 @@ public final class AssistantStatus implements AssistantEngine.Listener {
 
     /** The user's word on a step, from the page or the Dock; false when that one does not wait for it. */
     boolean answer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
-        if (!approvals.answer(messageId, step, answer)) return false;
+        return approvals.answer(messageId, step, answer) && answered(messageId, step, answer == AssistantApprovals.Answer.REFUSE);
+    }
+
+    /** What the user chose where a step has them choose; as {@link #answer}. */
+    boolean choose(long messageId, int step, @NonNull String choice) {
+        return approvals.choose(messageId, step, choice) && answered(messageId, step, false);
+    }
+
+    private boolean answered(long messageId, int step, boolean no) {
         // The engine says so a moment later.
         answered = messageId;
         answeredStep = step;
-        if (answer == AssistantApprovals.Answer.REFUSE) refused.put(messageId, step);
+        if (no) refused.put(messageId, step);
         else cheers++;
         read();
         return true;

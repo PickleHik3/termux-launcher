@@ -26,4 +26,19 @@ public class AssistantJobTest {
         assertTrue(last.tookMs >= 0L);
         assertEquals(last.tookMs, AssistantJob.fromJson(ended.toJson()).last().tookMs);
     }
+
+    private static AssistantJob file(AssistantJob job, String command, String path, AssistantJob.State state, int plus, int minus) {
+        return job.with(command, AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.FILE, 0, false).lastIn(path)
+            .lastCounts(plus, minus).lastBecame(state, state == AssistantJob.State.DONE ? 0 : null, "");
+    }
+
+    @Test
+    public void whatWasMadeHasItsLinesAndWhatWasThereHasNone() {
+        AssistantJob job = file(AssistantJob.NONE, "write a.md", "/h/a.md", AssistantJob.State.DONE, 5, 0);
+        job = file(job, "edit b.md\n- x\n+ y", "/h/b.md", AssistantJob.State.DONE, 1, 1);
+        job = file(job, "edit a.md\n- x\n+ y\n+ z", "/h/a.md", AssistantJob.State.DONE, 2, 1);
+        job = file(job, "write c.md", "/h/c.md", AssistantJob.State.REFUSED, 3, 0);
+        job = job.with("ls", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.LOOK, 0, false).lastBecame(AssistantJob.State.DONE, 0, "");
+        assertEquals("{/h/a.md=6, /h/b.md=-1}", AssistantJob.fromJson(job.toJson()).files().toString());
+    }
 }

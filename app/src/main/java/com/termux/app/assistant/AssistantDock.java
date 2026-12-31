@@ -95,9 +95,16 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     }
 
     private void ask(@NonNull AssistantStatus.Asked asks, @NonNull AssistantPopupCard.Anchor at, boolean beside) {
-        AssistantAskView view = new AssistantAskView(context, (message, step, answer) -> {
-            close();
-            status.answer(message, step, answer);
+        AssistantAskView view = new AssistantAskView(context, new AssistantAskView.Answers() {
+            @Override public void answer(long message, int step, @NonNull AssistantApprovals.Answer answer) {
+                close();
+                status.answer(message, step, answer);
+            }
+
+            @Override public void choose(long message, int step, @NonNull String choice) {
+                close();
+                status.choose(message, step, choice);
+            }
         });
         AssistantUi.Palette palette = AssistantUi.Palette.read(view);
         view.setPalette(palette);

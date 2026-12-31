@@ -128,6 +128,9 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void openChats() { holder[0].openChats(); }
             @Override public void openTerminal() { holder[0].openTerminal(); }
             @Override public void unfold(@NonNull AssistantRows.Row row, boolean unfold) { holder[0].unfold(row, unfold); }
+            @Nullable @Override public java.io.File fileNamed(@NonNull String said, @NonNull java.util.Collection<String> made) { return holder[0].fileNamed(said, made); }
+            @Override public void openFile(@NonNull java.io.File file) { holder[0].openFile(file); }
+            @Override public void openFolderOf(@NonNull java.io.File file) { holder[0].openFolderOf(file); }
             @Override public void swapEarlier(long messageId, int step) { holder[0].swapEarlier(messageId, step); }
             @Override public void showTerminal() { holder[0].showTerminal(); }
             @Override public void goToWorkspace(int pane) { holder[0].goToWorkspace(pane); }

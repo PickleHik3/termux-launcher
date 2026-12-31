@@ -28,7 +28,7 @@ import java.util.List;
 public class AssistantShellsTest {
 
     /** Reads lines as bash does: an open quote goes on at a second prompt, ctrl+c drops it. */
-    private static final class Bash extends TerminalSession {
+    private static class Bash extends TerminalSession {
         final TerminalEmulator emulator = new TerminalEmulator(this, false, 60, 20, 10, 20, 2000, null);
         final List<String> ran = new ArrayList<>();
         private final StringBuilder line = new StringBuilder();
@@ -1311,5 +1311,43 @@ public class AssistantShellsTest {
         open.add(new OpenTerminal(last, "bash", 1, null));
         shells.typeAtPrompt("ls", () -> { });
         assertFalse(last.killed);
+    }
+
+    private static Bash in(String folder) {
+        Bash bash = new Bash(true, 0) {
+            @Override public String getCwd() { return folder; }
+        };
+        bash.print(PASTES_WHOLE);
+        return bash;
+    }
+
+    @Test
+    public void toAFolderItGoesWhereAPromptStandsInItAlready() throws Exception {
+        String folder = java.nio.file.Files.createTempDirectory("there").toString();
+        opens = true;
+        shells.attach(host);
+        Bash busy = in(folder), there = in(folder);
+        busy.inFront = true;
+        open.add(new OpenTerminal(busy, "vim", 1, null));
+        open.add(new OpenTerminal(in("/"), "bash", 2, null));
+        open.add(new OpenTerminal(there, "bash", 3, null));
+        shells.goTo(new java.io.File(folder + "/../" + new java.io.File(folder).getName()));
+        assertEquals(java.util.Collections.singletonList(there), wentTo);
+        assertTrue("no new one", asked.isEmpty());
+
+        open.remove(2);
+        Bash fresh = in(folder);
+        next.add(fresh);
+        shells.goTo(new java.io.File(folder));
+        assertEquals("the user's own shell", java.util.Collections.singletonList(false), asked);
+        assertEquals(java.util.Arrays.asList(there, fresh), wentTo);
+
+        // One nobody can be shown is not left behind.
+        opens = false;
+        Bash lost = in(folder);
+        next.add(lost);
+        room = 1;
+        shells.goTo(new java.io.File(folder));
+        assertTrue(lost.killed);
     }
 }

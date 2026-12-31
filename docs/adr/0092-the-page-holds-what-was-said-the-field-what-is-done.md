@@ -9,8 +9,7 @@ amends: 0090 §2 (no small face at the chat's end), §3 (making something has no
 The developer asked for a review of the chat with fresh eyes, and of the row under an answer said: "i dont like the
 bottom row with the face and the copy share buttons". Used on a phone, the chat also showed tables as bars and dashes, a
 failed command that looked like one that worked, and long answers that ended with their start two screens up. They
-chose all of the following from drawings over real screens. It is built in five parts; where the code is not there yet,
-it still does what 0090 says.
+chose all of the following from drawings over real screens.
 
 ## Decision
 
@@ -40,8 +39,19 @@ it still does what 0090 says.
    to come, the Dock folds to its field; reading up, the end, another chat and leaving the page bring its rows back. It
    stays whole beside the page, and for who explores the screen by touch. As the page gets taller or shorter, the line at
    its top holds.
-6. **A choice the Assistant asks for opens over the field**, as a command's question does.
-7. **Files are things.** One it made stands in the answer, and paths open.
+6. **A choice the Assistant asks for opens over the field**, as a command's question does: the question, and two to six
+   answers to tap, each with a line on what it means where the model gives one. The empty field says "Or say it yourself"
+   and its button is the microphone; what is sent then is the answer. So the stop is a small sign beside the question.
+   The answer waits as long as the user takes. Afterwards the question stands in the answer's words and what was tapped in
+   a bubble of the user's, though not in the list of their questions; a choice nobody made is a question with no reply.
+   The Dock's card has the same answers; the Chats list and the notification have the question, and lead to the chat. The
+   model has a tool for it, `ask_user`, and is told not to use it for permission.
+7. **Files are things.** One an answer made stands in its bubble under the words: name, how many lines, and a terminal sign
+   that goes to its folder, to a prompt that stands there already or a new one. Three, and the rest behind one row. A file
+   that was there before is not listed; it opens from its step, beside "Put back". A path in an answer is a link when that
+   file is there, looked up where the chat works, once the answer is written. A tap opens the file in the user's app for it,
+   which may write to it; what is text goes as text, since few editors ask for a script's or a list's own type. Only files
+   the Assistant's own tools wrote are known, not what a command or another agent left.
 8. **A command in an answer is one row**: all of it to be read, a button that types it in a terminal, and Copy. It is
    typed at the prompt of the terminal the user looked at last, or in a new one when a program runs there, and never
    entered: a model can be wrong, and Enter is the user's. A shell that would take several lines as entered gets none
@@ -60,5 +70,6 @@ it still does what 0090 says.
 
 - **Nothing at all under an answer**, with everything behind a hold: nobody would know that they can copy.
 - **Buttons for what fits the answer** ("Open greet.py", "Run it"): a row again.
+- **Folders as links**: Android has no app that all phones open one with, and the terminal sign goes there.
 - **The faces Round and Cursor, and none**: Round is many apps' face, Cursor is stern and has no room for moods, and
   without one a failure has no expression.

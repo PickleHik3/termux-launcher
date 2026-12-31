@@ -27,12 +27,19 @@ import java.util.List;
  */
 final class AssistantMarkdownViews {
 
-    /** What can be done with a code block. */
-    interface CodeActions {
+    /** What can be done with a code block, and with a file the words name. */
+    interface CodeActions extends AssistantMarkdown.Paths {
         void copy(@NonNull String code);
 
         /** Types {@code command} in a terminal of the user's; they press Enter. */
         default void toTerminal(@NonNull String command) {
+        }
+
+        @Nullable @Override default java.io.File file(@NonNull String said) {
+            return null;
+        }
+
+        @Override default void open(@NonNull java.io.File file) {
         }
     }
 
@@ -71,7 +78,7 @@ final class AssistantMarkdownViews {
         column.setTag(quiet);
         column.setClipToPadding(false);
         AssistantMarkdown.Style style = new AssistantMarkdown.Style(palette.surfaceHighest, palette.onSurface,
-            palette.primary, mono());
+            palette.primary, mono(), code);
         for (int i = 0; i < blocks.size(); i++) {
             AssistantMarkdown.Block block = blocks.get(i);
             View existing = i < column.getChildCount() ? column.getChildAt(i) : null;

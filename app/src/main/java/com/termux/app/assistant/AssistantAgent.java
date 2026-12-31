@@ -19,6 +19,7 @@ import com.termux.app.assistant.agent.knowledge.AgentMemory;
 import com.termux.app.assistant.agent.knowledge.ProjectTrust;
 import com.termux.app.assistant.agent.tools.PlanTool;
 import com.termux.app.assistant.agent.tools.RememberTool;
+import com.termux.app.assistant.agent.tools.AskTool;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.EditTool;
 import com.termux.app.assistant.agent.tools.FindTool;
@@ -122,6 +123,10 @@ final class AssistantAgent {
         AgentKnowledge knowledge = new AgentKnowledge(home, new ProjectTrust(chats), new AgentMemory(home, chats::memoryOn));
         tools.add(new RememberTool(knowledge.memory()));
         tools.add(new PlanTool());
+        tools.add(new AskTool(context -> {
+            AssistantAgentTurn turn = AssistantAgentTurn.live(context.chatId);
+            return turn == null ? null : turn.choice();
+        }));
         // What runs beside a chat's commands or on the phone would reach around the sandbox.
         ToolRegistry inSandbox = tools.view(java.util.Collections.emptyList(), name -> true);
         inSandbox.add(new ToolSearchTool(inSandbox));
@@ -292,6 +297,15 @@ final class AssistantAgent {
     @NonNull
     File folder(long chatId) {
         return new File(home, ".assistant/chats/" + chatId);
+    }
+
+    /** The file {@code path} names to the tools of the chat, which works in {@code project} or, for null, in its own folder. */
+    @NonNull
+    File leads(long chatId, @Nullable String project, boolean boxed, @NonNull String path) {
+        ToolContext context = new ToolContext(chatId, 0L, folder(chatId), outputs(chatId), home, () -> false, piece -> { }, java.util.Collections.emptySet());
+        if (project != null) context = context.startingIn(new File(project));
+        if (boxed) context = intoSandbox(context, project == null ? null : new File(project));
+        return context.resolve(path);
     }
 
     /** Where the whole of an output too long for the model is kept. The app's own to clear, unlike {@link #folder}. */

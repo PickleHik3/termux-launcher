@@ -6,4 +6,8 @@
     <cache-path name="scenes" path="scenes/" />
     <!-- A chat of the Assistant's being shared as a file (AssistantChatActions). -->
     <cache-path name="chats" path="chats/" />
+    <!-- Files the Assistant's answers made and name (AssistantFiles): each is given when it is tapped, and by itself. -->
+    <files-path name="home" path="home/" />
+    <files-path name="usr" path="usr/" />
+    <external-path name="storage" path="." />
 </paths>

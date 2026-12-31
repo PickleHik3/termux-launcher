@@ -51,6 +51,7 @@ final class AssistantStepLook {
     private static int icon(@NonNull AssistantJob.Kind kind) {
         switch (kind) {
             case PLAN: return R.drawable.ic_ms_checklist;
+            case CHOICE: return R.drawable.ic_ms_help;
             case FILE: return R.drawable.ic_ms_description;
             case SETTING: return R.drawable.ic_ms_tune;
             case LOOK: return R.drawable.ic_ms_search;

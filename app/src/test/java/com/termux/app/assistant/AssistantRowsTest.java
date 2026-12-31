@@ -704,4 +704,63 @@ public class AssistantRowsTest {
         }
         return told.toString();
     }
+
+    private static AssistantJob choice(AssistantJob job, int at, AssistantJob.State state, String chosen) {
+        job = job.with("Which one?\nVim\nNano\tSmall", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.CHOICE, at, false);
+        return state == AssistantJob.State.ASKING ? job.lastAsks(true, null) : job.lastBecame(state, null, chosen);
+    }
+
+    /** ADR 0092 §6: what was asked stands in the answer's words, and what was tapped as the user's. */
+    @Test
+    public void whatTheUserChoseStandsAsWhatTheySaid() {
+        AssistantRows.Context context = new AssistantRows.Context();
+        String text = "I look.\n\nI build.\n\nDone.";
+        AssistantJob job = step(choice(step(AssistantJob.NONE, "ls", 7), 7, AssistantJob.State.DONE, "Nano"), "make", 17);
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "set it up"), worked(text, AssistantMessage.STATE_COMPLETE, job)), -1, context);
+        assertEquals("~[I look., ls] | Which one? | > Nano | ~[I build., make] | Done.", asked(rows));
+        assertTrue(rows.get(2).asks);
+        assertTrue(rows.get(3).picked);
+        // What can be done with the answer stands once, at its end.
+        for (AssistantRows.Row row : rows) assertEquals(row == rows.get(rows.size() - 1), row.copyShare || row.retry);
+
+        // Their own words come as any that are sent into an answer.
+        job = step(choice(step(AssistantJob.NONE, "ls", 7), 7, AssistantJob.State.DONE, ""), "make", 17);
+        context.steered = sent(new AssistantEngine.Steered("neither", 7, 2, Collections.emptyList()));
+        rows = build(Arrays.asList(user(1, "set it up"), worked(text, AssistantMessage.STATE_COMPLETE, job)), -1, context);
+        assertEquals("~[I look., ls] | Which one? | > neither | ~[I build., make] | Done.", asked(rows));
+        assertFalse(rows.get(3).picked);
+    }
+
+    @Test
+    public void aChoiceIsAskedByTheFieldAndStandsWhereNobodyMadeIt() {
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.generatingId = 2L;
+        context.liveText = "I look.";
+        context.job = choice(step(AssistantJob.NONE, "ls", 7), 7, AssistantJob.State.ASKING, "");
+        List<AssistantMessage> live = Arrays.asList(user(1, "set it up"), answer(2, "", AssistantMessage.STATE_STREAMING, null));
+        String waits = asked(build(live, -1, context));
+        assertTrue(waits, waits.contains("ls") && !waits.contains("Which one?"));
+        context.job = choice(step(AssistantJob.NONE, "ls", 7), 7, AssistantJob.State.RUNNING, "Vim");
+        String chosen = asked(build(live, -1, context));
+        assertTrue(chosen, chosen.endsWith("Which one? | > Vim"));
+
+        AssistantJob stopped = choice(step(AssistantJob.NONE, "ls", 7), 7, AssistantJob.State.REFUSED, "");
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "set it up"), worked("I look.", AssistantMessage.STATE_STOPPED, stopped)), -1, new AssistantRows.Context());
+        assertTrue(asked(rows), asked(rows).endsWith("] | Which one?"));
+        assertTrue("the answer ends with it", rows.get(rows.size() - 1).asks && rows.get(rows.size() - 1).copyShare);
+    }
+
+    @Test
+    public void anAnswerThatIsWrittenHasTheFilesItMade() {
+        AssistantJob job = AssistantJob.NONE.with("write a.md", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.FILE, 0, false)
+            .lastIn("/h/a.md").lastCounts(3, 0).lastBecame(AssistantJob.State.DONE, 0, "");
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "go"), worked("Done.", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
+        assertEquals("{/h/a.md=3}", rows.get(rows.size() - 1).files.toString());
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.generatingId = 2L;
+        context.liveText = "Done.";
+        context.job = job;
+        rows = build(Arrays.asList(user(1, "go"), answer(2, "", AssistantMessage.STATE_STREAMING, null)), -1, context);
+        for (AssistantRows.Row row : rows) assertTrue(row.files.isEmpty());
+    }
 }

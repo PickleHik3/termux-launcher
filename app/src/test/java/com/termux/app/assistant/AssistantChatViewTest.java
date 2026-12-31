@@ -1162,4 +1162,77 @@ public class AssistantChatViewTest {
         }
         return null;
     }
+
+    /** ADR 0092 \u00a77: what the answer made stands in its bubble; what it only changed, or is gone, does not. */
+    @Test
+    public void whatAnAnswerMadeStandsUnderItsWords() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("made").toFile();
+        List<String> did = new ArrayList<>();
+        AssistantThreadAdapter.Actions actions = new AssistantThreadAdapter.Actions() {
+            @Override public void copy(@NonNull String text) { }
+            @Override public void retry(long messageId) { }
+            @Override public void openFile(@NonNull java.io.File file) { did.add("open " + file.getName()); }
+            @Override public void openFolderOf(@NonNull java.io.File file) { did.add("go " + file.getName()); }
+            @Override public java.io.File fileNamed(@NonNull String said, @NonNull java.util.Collection<String> made) {
+                return AssistantFiles.named(said, made, path -> null);
+            }
+        };
+        AssistantJob job = AssistantJob.NONE;
+        String[] names = {"site/index.html", "docs/index.html", "a.css", "b.js", "c.md", "gone.txt", "changed.txt"};
+        for (String name : names) {
+            java.io.File file = new java.io.File(dir, name);
+            file.getParentFile().mkdirs();
+            if (!name.startsWith("gone")) assertTrue(file.createNewFile());
+            boolean edits = name.startsWith("changed");
+            job = job.with((edits ? "edit " : "write ") + name + (edits ? "\n- x\n+ y" : ""), AssistantJob.State.RUNNING, null, 0, false,
+                AssistantJob.Kind.FILE, 0, false).lastIn(file.getPath()).lastCounts(edits ? 1 : 4, edits ? 1 : 0).lastBecame(AssistantJob.State.DONE, 0, "");
+        }
+        AssistantChatView chat = new AssistantChatView(themed(), AssistantUi.Palette.read(new View(themed())), actions);
+        org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(chat);
+        AssistantMessage answer = new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "It is in `c.md`.", AssistantMessage.STATE_COMPLETE, null, 2,
+            null, null, null, null, null, null, null, job.toJson());
+        float d = chat.getResources().getDisplayMetrics().density;
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "go"), answer), -1, new AssistantRows.Context()));
+        layout(chat, Math.round(360 * d), Math.round(900 * d));
+        AssistantAnswerBubble bubble = bubble(chat.thread());
+        AssistantFilesView made = bubble.made;
+        assertEquals("three, and that there are more", 4, made.getChildCount());
+        assertEquals("site/index.html, 4 lines", made.getChildAt(0).getContentDescription());
+        assertEquals("docs/index.html, 4 lines", made.getChildAt(1).getContentDescription());
+        assertEquals("a.css, 4 lines", made.getChildAt(2).getContentDescription());
+        assertTrue("within the bubble", made.getLeft() > 0 && made.getRight() < bubble.getWidth() && made.getBottom() < bubble.getHeight());
+        assertTrue("under what the answer ends with", made.getTop() >= bubble.end.getBottom() - AssistantUi.dp(made, 10));
+        made.getChildAt(2).performClick();
+        ((ViewGroup) made.getChildAt(2)).getChildAt(3).performClick();
+        TextView words = (TextView) bubble.column.getChildAt(0);
+        ((android.text.Spanned) words.getText()).getSpans(0, words.length(), AssistantMarkdown.FileSpan.class)[0].onClick(words);
+        assertEquals(Arrays.asList("open a.css", "go a.css", "open c.md"), did);
+        made.getChildAt(3).performClick();
+        assertEquals("all but the one that is gone and the one that was there", 5, made.getChildCount());
+        layout(chat, Math.round(360 * d), Math.round(900 * d));
+        assertTrue(made.getBottom() < bubble.getHeight());
+    }
+
+    /** What the user was to choose and what they said to it are one: they stand at the top together, and a tap was no question. */
+    @Test
+    public void aChoiceStandsWithItsAnswerAndIsNoQuestionOfTheUsers() {
+        AssistantJob job = AssistantJob.NONE.with("Which one?\nVim\nNano", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.CHOICE, 4, false)
+            .lastBecame(AssistantJob.State.DONE, 0, "Nano");
+        AssistantThreadAdapter adapter = worked(ran(job, AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "")).adapter();
+        int chose = adapter.asked() + 1;
+        assertTrue("the question leads in", adapter.leadsIn(chose - 1));
+        assertTrue(adapter.isQuestion(chose));
+        assertEquals("of the question it answers", 0, adapter.askedBy(chose));
+        assertEquals(java.util.Collections.singletonList("build it"), new ArrayList<>(adapter.questions(themed()).values()));
+    }
+
+    /** What a step wrote opens from the step too, beside the way back. */
+    @Test
+    public void aStepsFileOpensFromIt() throws Exception {
+        java.io.File file = java.io.File.createTempFile("app", ".js");
+        AssistantJob job = alone(AssistantJob.Kind.FILE, "edit app.js\n- old\n+ new", AssistantJob.State.DONE, "").lastCounts(1, 1).lastIn(file.getPath());
+        assertTrue(said(worked(job), "edit app.js").contains(" | - old\n+ new | Open"));
+        assertTrue(file.delete());
+        assertFalse(said(worked(job), "edit app.js").contains("Open"));
+    }
 }

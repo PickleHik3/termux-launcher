@@ -87,6 +87,9 @@ final class AssistantComposer extends FrameLayout {
         /** What they say to a step the agent asks about. */
         default void onAnswer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) { }
 
+        /** What they chose where a step has them choose. */
+        default void onChoice(long messageId, int step, @NonNull String choice) { }
+
         /** The field took (true) or lost (false) focus, or was tapped: the launcher's keyboard follows. */
         void onFieldFocused(boolean focused);
 
@@ -152,8 +155,17 @@ final class AssistantComposer extends FrameLayout {
         column.setOrientation(LinearLayout.VERTICAL);
         addView(column, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        ask = new AssistantAskView(context, (messageId, step, answer) -> {
-            if (listener != null) listener.onAnswer(messageId, step, answer);
+        ask = new AssistantAskView(context, new AssistantAskView.Answers() {
+            @Override public void answer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
+                if (listener != null) listener.onAnswer(messageId, step, answer);
+            }
+
+            @Override public void choose(long messageId, int step, @NonNull String choice) {
+                if (listener != null) listener.onChoice(messageId, step, choice);
+            }
+        });
+        ask.setOnStop(() -> {
+            if (listener != null) listener.onStop();
         });
         column.addView(ask, wide());
         notice = new AssistantNoticeView(context, palette);
@@ -293,7 +305,7 @@ final class AssistantComposer extends FrameLayout {
         button.setOnClickListener(v -> {
             if (listener == null) return;
             if (hasText()) submit();
-            else if (generating) listener.onStop();
+            else if (stops()) listener.onStop();
             else if (!sending) listener.onMic();
         });
         share.setOnClickListener(v -> {
@@ -439,7 +451,19 @@ final class AssistantComposer extends FrameLayout {
     void setQuestion(@Nullable AssistantAskView.Question question) {
         if (!ask.ask(question)) return;
         refreshPanel();
+        dressHint();
         refreshLine();
+    }
+
+    /** What the empty field is for. */
+    private void dressHint() {
+        field.setHint(ask.asksToChoose() ? R.string.assistant_composer_hint_choice : pictures.isEmpty() ? R.string.assistant_composer_hint
+            : pictures.size() == 1 ? R.string.assistant_composer_hint_picture : R.string.assistant_composer_hint_pictures);
+    }
+
+    /** Whether the round button ends the answer, with nothing typed: the user who is to choose may say it there instead. */
+    private boolean stops() {
+        return generating && !ask.asksToChoose();
     }
 
     /** What the page has to say, before any offer; null for nothing. */
@@ -516,8 +540,7 @@ final class AssistantComposer extends FrameLayout {
         boolean asksAnew = pictures.size() != this.pictures.size();
         this.pictures = new java.util.ArrayList<>(pictures);
         fillExtras();
-        if (asksAnew) field.setHint(pictures.isEmpty() ? R.string.assistant_composer_hint
-            : pictures.size() == 1 ? R.string.assistant_composer_hint_picture : R.string.assistant_composer_hint_pictures);
+        if (asksAnew) dressHint();
     }
 
     private void fillExtras() {
@@ -825,7 +848,7 @@ final class AssistantComposer extends FrameLayout {
         }
         if (field.getPaddingStart() != by || field.getPaddingTop() != over) field.setPaddingRelative(by, over, AssistantUi.dp(this, 4), over);
         // One button: what is typed can be sent while an answer is written, and with nothing typed it stops that.
-        boolean stops = generating && !text, sends = text || sending && !generating;
+        boolean stops = stops() && !text, sends = text || sending && !generating;
         int does = stops ? 1 : sends ? 2 : 3;
         // Asked at every letter, and it changes at the first.
         if (does == buttonDoes) return;

@@ -48,8 +48,8 @@ public interface AgentTool {
         return path instanceof String ? name() + " " + path : name();
     }
 
-    /** The file this call writes over, before it is made; null for a tool that writes over none, and where there is none yet. */
-    @Nullable default java.io.File writesOver(@NonNull JSONObject args, @NonNull ToolContext context) {
+    /** The file this call makes or changes; null for a tool that does neither. */
+    @Nullable default java.io.File changes(@NonNull JSONObject args, @NonNull ToolContext context) {
         return null;
     }
 

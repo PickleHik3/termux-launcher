@@ -261,10 +261,11 @@ each app. Tap an app's line to open its notification.
 On the Assistant's page the Dock holds the text field, and under it **Chats**, **New chat**, **Add**,
 **Search** and the model that answers. Tap the model's name to choose another.
 
-- **While you type** only the field is left over the keyboard. The paper clip at its start is
-  [**Add**](#give-the-assistant-a-terminal-a-picture-or-a-folder), and until you write something the model's name is at its end.
-- **What the Assistant asks you opens in the field**: whether to run a command, what went wrong with an answer, or
-  an offer. Tap **×** to put an offer or an error away.
+- **While you type** only the field is left over the keyboard. The paper clip in it is
+  [**Add**](#give-the-assistant-a-terminal-a-picture-or-a-folder), and until you write something the model's name is beside it.
+- **While you read down a long answer** the Dock folds to the field. Scroll up, or go to the end, and its buttons are back.
+- **What the Assistant asks you opens in the field**: whether to run a command, [which way to go](#read-an-answer-and-open-what-it-made),
+  what went wrong with an answer, or an offer. Tap **×** to put an offer or an error away.
 - **Arrange the rest** as on any Dock: [**Edit Dock**](Dock.md#arrange-the-dock) has a page for it, **Assistant**. Add your
   apps, the open windows or a clock, or take buttons away. The text field stays.
 - **In landscape** the field stands at the foot of the page, and the buttons are on the Dock at the side.
@@ -307,7 +308,7 @@ and you stay where you are unless you ask it to take you there.
   chat. **Go to** under the answer takes you back there.
 - **What it did stands where it did it**, between what it said before and after. Tap a step to see
   all of it and what it printed. A long piece of work folds to one line above the answer once it is done,
-  such as "7 steps": tap it to open them. **Open in Workspace** makes its terminal one of yours; that chat
+  such as "Ran 7 commands": tap it to open them. A step that changed a file has **Put back**. **Open in Workspace** makes its terminal one of yours; that chat
   can still use it.
 - **A long job can have a checklist.** While the Assistant works, a line such as "2/5 Write the report" stands over
   its newest steps: tap it for the whole list. The model decides when one is worth keeping; you can also ask
@@ -620,6 +621,19 @@ and **×** puts it back into the text field.
 
 **Stop** is on the same button while the text field is empty. What had not gone in comes back into the field.
 
+## Read an answer and open what it made
+<!-- asked: where is the file the assistant made | open a file from the assistant | go to the folder the assistant works in | the assistant asks me to choose | jump to an earlier question in a long chat -->
+
+An answer opens at its start, with your question over it. The arrow at the lower right goes to the end of the chat.
+**Hold the arrow** for a list of your questions, and tap one to go to it.
+
+- **A file the Assistant made** stands under its answer. Tap it to open it in another app, or tap the terminal sign to
+  go to a terminal in its folder. What a command made is not listed.
+- **An underlined path** in an answer opens that file.
+- **A file it changed** opens from the step that changed it.
+- **When it needs you to decide**, it asks a question with a few answers over the text field. Tap one, or write or say
+  something else. The small square beside the question ends the answer instead.
+
 ## Use a command from an answer
 <!-- asked: how do i run the command the assistant gave me | copy code from the assistant | put a command in the terminal | does the assistant run commands by itself -->
 
@@ -644,8 +658,9 @@ The gear beside it opens **Settings › AI**. The older part of a long chat is s
 
 - **Hold a message of yours** and tap **Go back to here**. Its text comes back into the field, in a new chat that
   has everything before it. **Copy** copies it.
-- **The share button under an answer** offers **Share this answer**, **Export the chat**, which makes a Markdown
-  file of it, and **New chat from here**, which goes on from that answer in a new chat.
+- **Hold an answer**, or tap the three dots at its end, for **Share this answer**, **Export the chat**, which makes a
+  Markdown file of it, and **New chat from here**, which goes on from that answer in a new chat. **Try again** and
+  **Select text** are there too.
 
 The chat you started from stays as it is, in **Chats**.
 
