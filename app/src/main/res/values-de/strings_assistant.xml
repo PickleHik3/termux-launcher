@@ -6,7 +6,6 @@
     <string name="assistant_title">Assistent</string>
     <string name="assistant_chip_ready">Chat-Modell: %1$s, bereit</string>
     <string name="assistant_chip_full">Chat-Modell: %1$s, bereit. %2$d%% des Kontexts sind belegt</string>
-    <string name="assistant_context">Kontext</string>
     <string name="assistant_ai_settings">KI-Einstellungen</string>
     <string name="assistant_context_of">%1$s von %2$s Tokens</string>
     <string name="assistant_cost_about">Etwa %1$s</string>
@@ -16,7 +15,6 @@
     <string name="assistant_chip_none">Chat-Modell: keines</string>
     <string name="assistant_chip_no_model">Kein Modell</string>
     <string name="assistant_empty_heading">Wobei kann ich helfen?</string>
-    <string name="assistant_all_chats">Alle Chats</string>
     <string name="assistant_composer_hint">Frag irgendetwas</string>
     <string name="assistant_composer_hint_changes">Sag, was sich ändern soll</string>
     <string name="assistant_back_to_chat">Zurück zum Chat</string>
@@ -51,7 +49,6 @@
     <string name="assistant_thinking_hide">Gedanken ausblenden</string>
     <string name="assistant_copy">Kopieren</string>
     <string name="assistant_try_again">Erneut versuchen</string>
-    <string name="assistant_face_ready">Assistent, bereit</string>
     <string name="assistant_card_not_now">Nicht jetzt</string>
     <string name="assistant_card_not_applied">Nicht angewendet</string>
     <string name="assistant_idle_subline">Läuft auf diesem Handy. Nichts verlässt es.</string>
@@ -87,7 +84,6 @@
     <string name="assistant_files_coming">Eine Datei wird noch gelesen</string>
     <string name="assistant_message_actions">Aktionen für die Nachricht</string>
     <string name="assistant_work_step">%1$s von %2$s</string>
-    <string name="assistant_work_asks">Wartet auf dich</string>
     <string name="assistant_select_text">Text auswählen</string>
     <string name="assistant_ask_about">Dazu fragen</string>
     <string name="assistant_answer_actions">Aktionen für diese Antwort</string>
@@ -265,8 +261,6 @@
     <string name="assistant_search_clear">Suche löschen</string>
     <string name="assistant_group_today">Heute</string>
     <string name="assistant_group_yesterday">Gestern</string>
-    <string name="assistant_group_week">Diese Woche</string>
-    <string name="assistant_group_earlier">Früher</string>
     <string name="assistant_current_chat">Aktueller Chat</string>
     <string name="assistant_delete">Löschen</string>
     <string name="assistant_delete_title">Diesen Chat löschen?</string>

@@ -178,6 +178,7 @@ final class AnswerTurns {
         }
     }
 
+    @androidx.annotation.VisibleForTesting
     boolean isPlaced(@NonNull Generation g) {
         synchronized (lock) {
             return g.placed;

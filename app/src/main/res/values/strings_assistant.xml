@@ -7,7 +7,6 @@
     <string name="assistant_title">Assistant</string>
     <string name="assistant_chip_ready">Chat model: %1$s, ready</string>
     <string name="assistant_chip_full">Chat model: %1$s, ready. %2$d%% of its context is used</string>
-    <string name="assistant_context">Context</string>
     <string name="assistant_ai_settings">AI settings</string>
     <string name="assistant_context_of">%1$s of %2$s tokens</string>
     <string name="assistant_cost_about">About %1$s</string>
@@ -17,7 +16,6 @@
     <string name="assistant_chip_none">Chat model: none</string>
     <string name="assistant_chip_no_model">No model</string>
     <string name="assistant_empty_heading">What can I help with?</string>
-    <string name="assistant_all_chats">All chats</string>
     <string name="assistant_composer_hint">Ask anything</string>
     <!-- In the field under all the changes an answer made to files. -->
     <string name="assistant_composer_hint_changes">Say what to change</string>
@@ -54,7 +52,6 @@
     <string name="assistant_thinking_hide">Hide thinking</string>
     <string name="assistant_copy">Copy</string>
     <string name="assistant_try_again">Try again</string>
-    <string name="assistant_face_ready">Assistant, ready</string>
     <string name="assistant_card_not_now">Not now</string>
     <string name="assistant_card_not_applied">Not applied</string>
     <string name="assistant_idle_subline">Runs on this phone. Nothing leaves it.</string>
@@ -91,7 +88,6 @@
     <string name="assistant_files_coming">A file is still being read</string>
     <string name="assistant_message_actions">Message actions</string>
     <string name="assistant_work_step">%1$s of %2$s</string>
-    <string name="assistant_work_asks">Waits for you</string>
     <string name="assistant_select_text">Select text</string>
     <string name="assistant_ask_about">Ask about this</string>
     <string name="assistant_answer_actions">Actions for this answer</string>
@@ -271,8 +267,6 @@
     <string name="assistant_search_clear">Clear search</string>
     <string name="assistant_group_today">Today</string>
     <string name="assistant_group_yesterday">Yesterday</string>
-    <string name="assistant_group_week">This week</string>
-    <string name="assistant_group_earlier">Earlier</string>
     <string name="assistant_current_chat">Current chat</string>
     <string name="assistant_delete">Delete</string>
     <string name="assistant_delete_title">Delete this chat?</string>

@@ -3,7 +3,6 @@
 <resources>
     <string name="assistant_agents_title">Outros agentes</string>
     <string name="assistant_agents_line">Converse com Claude Code, Codex, OpenCode ou pi na página do Assistente, ou deixe o Assistente passar trabalho para eles.</string>
-    <string name="assistant_agents_header">Agentes</string>
     <string name="assistant_agents_installed">Instalados</string>
     <string name="assistant_agents_none">Nenhum</string>
     <string name="assistant_agent_open">abrir o chat dele</string>

@@ -56,12 +56,6 @@ public enum FrameStep {
      * backdrop's layer offsets, which no scene owns.
      */
     WALL_TILT,
-    /**
-     * The Dot face's tick ({@code PipelineFaceClock}): the director samples and invalidates its
-     * views once a frame while the face moves, asking for the next frame itself; at rest it is
-     * never asked, so it costs nothing. Writes no view property a scene owns.
-     */
-    ASSISTANT_FACE,
 
     /**
      * A Linux window on its own layer ({@code LinuxLayers}): armed while a window is promoted
@@ -73,7 +67,7 @@ public enum FrameStep {
 
     /**
      * The Assistant's chat ({@code AssistantChatView}): armed while the page is attached, it reads before every
-     * drawn frame where that frame's layout put the bubbles and the face, and draws those that moved on their
+     * drawn frame where that frame's layout put the bubbles, and draws those that moved on their
      * way there. It asks for a frame only while something moves: at rest it costs nothing.
      */
     ASSISTANT_THREAD,

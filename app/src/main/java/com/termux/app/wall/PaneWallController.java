@@ -87,6 +87,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mAssistantStage.show(view);
     }
 
+    @androidx.annotation.VisibleForTesting
     public boolean isAssistantLent() {
         return mBorrower != null;
     }

@@ -15,7 +15,6 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
-import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 import androidx.core.widget.ImageViewCompat;
@@ -157,8 +156,6 @@ final class AssistantModelMenu {
         boolean chosen;
         /** One of the phone's own, by its id. */
         @Nullable String local;
-        /** One of the service's, by its id. */
-        @Nullable String online;
         @Nullable Runnable tap;
 
         Row(@NonNull String name) {

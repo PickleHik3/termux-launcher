@@ -82,9 +82,6 @@ final class AssistantComposer extends FrameLayout {
         /** Puts the picture at {@code path} in {@code view}. */
         default void showPicture(@NonNull android.widget.ImageView view, @NonNull String path) { }
 
-        /** What the answer being written thinks is to be seen in the chat, or no more. */
-        default void onThoughts() { }
-
         /** The model's name was tapped. */
         default void onModel(@NonNull View at) { }
 

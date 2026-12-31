@@ -151,6 +151,8 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void setShaded(boolean shaded) { shade(shaded); }
 
             @NonNull @Override public AssistantGlass.Body cardBody() { return slabWorn ? AssistantGlass.Body.CARD : AssistantGlass.Body.SOLID; }
+
+            @Override public void setCardLies(@Nullable android.graphics.RectF at, float cornerPx) { cutUnderCard(at, cornerPx); }
         }, palette);
         holder[0] = controller;
         applyStyle(null);
@@ -167,7 +169,6 @@ public class AssistantPageView extends PaneContentFrame
     private boolean fieldDocked;
     /** The Dock is not drawn, and the field stands on the page's own ground. */
     private boolean free;
-    @Nullable private com.termux.app.page.PageDock.Free carries;
     private int dockInk;
     private int dockAccent;
 
@@ -197,7 +198,6 @@ public class AssistantPageView extends PaneContentFrame
 
         @Override public void free(@Nullable com.termux.app.page.PageDock.Free carried) {
             free = carried != null;
-            carries = carried;
             if (inDock == null) chat.composer().setFree(carried);
             dressField();
         }
@@ -616,6 +616,30 @@ public class AssistantPageView extends PaneContentFrame
         glass.setClipBounds(cuts ? trim : null);
         veil.setClipBounds(cuts ? trim : null);
         dim.setClipBounds(cuts ? trim : null);
+    }
+
+    private final android.graphics.Path underCard = new android.graphics.Path();
+    private final int[] corner = new int[2];
+
+    /** Through a card's glass the ground is seen, and none of the chat's words: they would be read among the card's own. */
+    private void cutUnderCard(@Nullable android.graphics.RectF inWindow, float cornerPx) {
+        underCard.rewind();
+        if (inWindow != null) {
+            getLocationInWindow(corner);
+            underCard.addRoundRect(inWindow.left - corner[0], inWindow.top - corner[1], inWindow.right - corner[0], inWindow.bottom - corner[1],
+                cornerPx, cornerPx, android.graphics.Path.Direction.CW);
+        }
+        invalidate();
+    }
+
+    @Override
+    protected boolean drawChild(@NonNull android.graphics.Canvas canvas, View child, long drawingTime) {
+        if (child != chat || underCard.isEmpty()) return super.drawChild(canvas, child, drawingTime);
+        int whole = canvas.save();
+        canvas.clipOutPath(underCard);
+        boolean more = super.drawChild(canvas, child, drawingTime);
+        canvas.restoreToCount(whole);
+        return more;
     }
 
     private static final long SHADE_MS = 220L;

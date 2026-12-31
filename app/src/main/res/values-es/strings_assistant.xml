@@ -6,7 +6,6 @@
     <string name="assistant_title">Asistente</string>
     <string name="assistant_chip_ready">Modelo del chat: %1$s, listo</string>
     <string name="assistant_chip_full">Modelo del chat: %1$s, listo. Contexto usado: %2$d%%</string>
-    <string name="assistant_context">Contexto</string>
     <string name="assistant_ai_settings">Ajustes de IA</string>
     <string name="assistant_context_of">%1$s de %2$s tokens</string>
     <string name="assistant_cost_about">Unos %1$s</string>
@@ -16,7 +15,6 @@
     <string name="assistant_chip_none">Modelo del chat: ninguno</string>
     <string name="assistant_chip_no_model">Sin modelo</string>
     <string name="assistant_empty_heading">¿En qué puedo ayudarte?</string>
-    <string name="assistant_all_chats">Todos los chats</string>
     <string name="assistant_composer_hint">Pregunta lo que quieras</string>
     <string name="assistant_composer_hint_changes">Di qué hay que cambiar</string>
     <string name="assistant_back_to_chat">Volver al chat</string>
@@ -51,7 +49,6 @@
     <string name="assistant_thinking_hide">Ocultar el razonamiento</string>
     <string name="assistant_copy">Copiar</string>
     <string name="assistant_try_again">Reintentar</string>
-    <string name="assistant_face_ready">Asistente, listo</string>
     <string name="assistant_card_not_now">Ahora no</string>
     <string name="assistant_card_not_applied">Sin aplicar</string>
     <string name="assistant_idle_subline">Se ejecuta en este teléfono. Nada sale de él.</string>
@@ -87,7 +84,6 @@
     <string name="assistant_files_coming">Todavía se está leyendo un archivo</string>
     <string name="assistant_message_actions">Acciones del mensaje</string>
     <string name="assistant_work_step">%1$s de %2$s</string>
-    <string name="assistant_work_asks">Te espera</string>
     <string name="assistant_select_text">Seleccionar texto</string>
     <string name="assistant_ask_about">Preguntar sobre esto</string>
     <string name="assistant_answer_actions">Acciones para esta respuesta</string>
@@ -274,8 +270,6 @@
     <string name="assistant_search_clear">Borrar búsqueda</string>
     <string name="assistant_group_today">Hoy</string>
     <string name="assistant_group_yesterday">Ayer</string>
-    <string name="assistant_group_week">Esta semana</string>
-    <string name="assistant_group_earlier">Antes</string>
     <string name="assistant_current_chat">Chat actual</string>
     <string name="assistant_delete">Eliminar</string>
     <string name="assistant_delete_title">¿Eliminar este chat?</string>

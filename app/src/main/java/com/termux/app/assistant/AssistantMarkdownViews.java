@@ -187,10 +187,6 @@ final class AssistantMarkdownViews {
         else AssistantUi.body(text, p.onSurface);
     }
 
-    static boolean isListItem(@NonNull View block) {
-        return AssistantMarkdown.Kind.LIST_ITEM.name().equals(block.getTag(R.id.assistant_block_kind));
-    }
-
     /** All of {@code blocks} as one text, about as they stand in a column, to select in; {@code starts} gets where each begins, and the end. */
     @NonNull
     static CharSequence whole(@NonNull Context context, @NonNull List<AssistantMarkdown.Block> blocks, @NonNull AssistantUi.Palette p, @NonNull int[] starts) {

@@ -412,9 +412,9 @@ Assistant works on up to four chats at the same time. Each has its own answer, t
 **Chats** starts with what waits for you, from the Assistant's chats and from coding agents such as Claude Code or
 Codex in your terminals.
 
-- **Needs you** has the questions. When the Assistant wants to run a command you read it there and tap **Run** or
+- **Questions** come first, with a **!**. When the Assistant wants to run a command you read it there and tap **Run** or
   **Don't run**. Tap a row to go to its chat or terminal.
-- **Finished** has the chats and agents that ended while you looked elsewhere.
+- **What ended** while you looked elsewhere comes next, with a check, or with a cross where it failed.
 - **The number on the Chats button** counts what needs you, without the chat you are looking at.
 - **A row goes away** when you answer or look. Swipe it off to be rid of it sooner, or hold it for **Later**: in an
   hour, this evening or tomorrow. The chat or terminal itself stays, and a new question brings the row back. Holding a

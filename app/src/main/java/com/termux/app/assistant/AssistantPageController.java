@@ -15,7 +15,6 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.InputMethodManager;
 
 import androidx.annotation.NonNull;
@@ -38,7 +37,6 @@ import com.termux.app.page.Page;
 import com.termux.app.page.PageDock;
 import com.termux.app.page.PageHost;
 import com.termux.terminal.TerminalSession;
-import com.termux.app.ReducedMotion;
 import com.termux.app.assistant.link.CodingAgent;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.termux.TaiPreferencesFragment;
@@ -192,6 +190,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantPopupCard.Under under = new AssistantPopupCard.Under() {
             @NonNull @Override public AssistantGlass.Body body() { return shade.cardBody(); }
             @Override public void onCard() { AssistantPageController.this.onCard(); }
+            @Override public void cardLies(@Nullable android.graphics.RectF at, float cornerPx) { shade.setCardLies(at, cornerPx); }
         };
         popup = new AssistantPopupCard(page, under);
         chatsPopup = new AssistantPopupCard(page, under);
@@ -981,13 +980,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         staysPut = false;
     }
 
-    /** The answer being written has no row for them before its first word: they come at the chat's end, which is where they are read. */
-    @Override
-    public void onThoughts() {
-        long id = conversation.snapshot().generatingId;
-        if (id != 0L) toggleThoughts(id);
-    }
-
     private void shareTerminal(@NonNull AssistantPopupCard.Anchor at) {
         AssistantModelStatus.Snapshot model = snapshot;
         sharePicker.show(AssistantShells.shared().toShare(sharingChat()),
@@ -1566,6 +1558,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         void setShaded(boolean shaded);
 
         @NonNull AssistantGlass.Body cardBody();
+
+        /** See {@link AssistantPopupCard.Under#cardLies}. */
+        void setCardLies(@Nullable android.graphics.RectF at, float cornerPx);
     }
 
     @NonNull private final Shade shade;
@@ -1692,6 +1687,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         backTo = 0L;
     }
 
+    @androidx.annotation.VisibleForTesting
     boolean chatsOpen() { return chatsCard.isOpen(); }
 
     @Override

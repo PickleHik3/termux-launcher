@@ -298,7 +298,6 @@ final class AssistantChatView extends LinearLayout {
     private final AssistantDockFit fit = new AssistantDockFit();
     /** A card of the chat's, in the thread's place; null for none. And how tall that may be, px. */
     @Nullable private View card;
-    private boolean cardCovers;
     private int cardMost;
     /** So much more at once while an answer is written: about three lines. */
     private static final int GROWS_DP = 72;
@@ -329,8 +328,6 @@ final class AssistantChatView extends LinearLayout {
 
     private static final int DOCK_SIDE_DP = 14;
 
-    boolean isInDock() { return inDock != null; }
-
     /** {@code view} stands where the thread does, {@code covers}: in the field's place too; null: the thread again. */
     void setCard(@Nullable View view, boolean covers, int mostPx) {
         if (card == view) return;
@@ -340,7 +337,6 @@ final class AssistantChatView extends LinearLayout {
             removeView(card);
         }
         card = view;
-        cardCovers = covers;
         cardMost = mostPx;
         if (view != null) addView(view, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         AssistantUi.setVisible(foot, view == null || !covers);
@@ -631,6 +627,7 @@ final class AssistantChatView extends LinearLayout {
 
     boolean isEmptyShown() { return empty.getVisibility() == VISIBLE; }
 
+    @androidx.annotation.VisibleForTesting
     boolean isSublineShown() { return isEmptyShown() && empty.saysOnDevice(); }
 
     /** The offer to sum up the new notifications: how many and since when, both empty for none. */

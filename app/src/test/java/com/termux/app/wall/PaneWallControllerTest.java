@@ -508,6 +508,46 @@ public class PaneWallControllerTest {
         assertSame(page, registry.front());
     }
 
+    @Test public void theDockHasThePagesOneViewUntilThePageIsGoneTo() {
+        aiPageAndHomes(2);
+        controller.goTo(PageKind.HOME, false);
+        View page = controller.assistantView();
+        assertSame(wall, page.getParent());
+        FrameLayout dock = new FrameLayout(activity);
+        int[] asked = {0};
+        View lent = controller.lendAssistant(() -> {
+            asked[0]++;
+            dock.removeAllViews();
+            controller.takeBackAssistant();
+        });
+        assertSame(page, lent);
+        assertNull("it is off the wall", page.getParent());
+        assertEquals(View.VISIBLE, page.getVisibility());
+        dock.addView(page);
+        assertTrue(controller.isAssistantLent());
+
+        controller.goToAssistantPage(false);
+        assertEquals("the wall asked for it once", 1, asked[0]);
+        assertFalse(controller.isAssistantLent());
+        assertSame(wall, page.getParent());
+        assertEquals(PageKind.ASSISTANT, controller.currentPage());
+    }
+
+    @Test public void aPageTurnedOffWhileItIsLentIsLetGoOf() {
+        aiPageAndHomes(2);
+        controller.goTo(PageKind.HOME, false);
+        FrameLayout dock = new FrameLayout(activity);
+        dock.addView(controller.lendAssistant(() -> {
+            dock.removeAllViews();
+            controller.takeBackAssistant();
+        }));
+        host.aiPage = false;
+        controller.refreshPages();
+        assertEquals(0, dock.getChildCount());
+        assertFalse(controller.isAssistantLent());
+        assertNull(controller.lendAssistant(() -> { }));
+    }
+
     @Test public void theHomePressAndAColdStartLandOnTheAiPageWhereItIsHome() {
         WallPages.Result added = WallPagesMigration.seed("home", 0, "home", 2, false)
             .add(PageKind.ASSISTANT, 1, null);

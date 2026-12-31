@@ -376,7 +376,7 @@ final class ReadingDrawer {
             case MODEL_LINE:
                 if (mModel != null) mModel.draw(canvas, cell, mLineEndPx);
                 break;
-            case ASSISTANT_FACE:
+            case ASSISTANT_SIGN:
             case ASSISTANT_WORDS:
                 if (mAssistant != null) {
                     mAssistant.draw(canvas, cell, form == DockItemForm.Form.ASSISTANT_WORDS, android.os.SystemClock.uptimeMillis());

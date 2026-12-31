@@ -6,7 +6,6 @@
     <string name="assistant_title">Assistente</string>
     <string name="assistant_chip_ready">Modelo do chat: %1$s, pronto</string>
     <string name="assistant_chip_full">Modelo do chat: %1$s, pronto. Contexto usado: %2$d%%</string>
-    <string name="assistant_context">Contexto</string>
     <string name="assistant_ai_settings">Configurações de IA</string>
     <string name="assistant_context_of">%1$s de %2$s tokens</string>
     <string name="assistant_cost_about">Cerca de %1$s</string>
@@ -16,7 +15,6 @@
     <string name="assistant_chip_none">Modelo do chat: nenhum</string>
     <string name="assistant_chip_no_model">Sem modelo</string>
     <string name="assistant_empty_heading">Como posso ajudar?</string>
-    <string name="assistant_all_chats">Todos os chats</string>
     <string name="assistant_composer_hint">Pergunte algo</string>
     <string name="assistant_composer_hint_changes">Diga o que mudar</string>
     <string name="assistant_back_to_chat">Voltar ao chat</string>
@@ -51,7 +49,6 @@
     <string name="assistant_thinking_hide">Ocultar pensamento</string>
     <string name="assistant_copy">Copiar</string>
     <string name="assistant_try_again">Tentar de novo</string>
-    <string name="assistant_face_ready">Assistente, pronto</string>
     <string name="assistant_card_not_now">Agora não</string>
     <string name="assistant_card_not_applied">Não aplicado</string>
     <string name="assistant_idle_subline">Roda neste celular. Nada sai dele.</string>
@@ -87,7 +84,6 @@
     <string name="assistant_files_coming">Um arquivo ainda está sendo lido</string>
     <string name="assistant_message_actions">Ações da mensagem</string>
     <string name="assistant_work_step">%1$s de %2$s</string>
-    <string name="assistant_work_asks">Espera por você</string>
     <string name="assistant_select_text">Selecionar texto</string>
     <string name="assistant_ask_about">Perguntar sobre isto</string>
     <string name="assistant_answer_actions">Ações para esta resposta</string>
@@ -274,8 +270,6 @@
     <string name="assistant_search_clear">Limpar busca</string>
     <string name="assistant_group_today">Hoje</string>
     <string name="assistant_group_yesterday">Ontem</string>
-    <string name="assistant_group_week">Esta semana</string>
-    <string name="assistant_group_earlier">Antes</string>
     <string name="assistant_current_chat">Chat atual</string>
     <string name="assistant_delete">Excluir</string>
     <string name="assistant_delete_title">Excluir este chat?</string>

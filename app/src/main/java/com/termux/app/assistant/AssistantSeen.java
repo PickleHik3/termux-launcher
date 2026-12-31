@@ -16,18 +16,12 @@ public final class AssistantSeen {
 
     /** The terminals in sight. */
     @NonNull final List<OpenTerminal> terminals;
-    /** How many panes are in sight, those included; 0 on Home. */
-    final int panes;
-    /** Something in sight is no terminal: a picture is being taken. */
-    final boolean pictured;
     @Nullable private File picture;
     @Nullable private Consumer<File> waits;
     private boolean forgotten;
 
-    public AssistantSeen(@NonNull List<OpenTerminal> terminals, int panes, boolean pictured) {
+    public AssistantSeen(@NonNull List<OpenTerminal> terminals) {
         this.terminals = new ArrayList<>(terminals);
-        this.panes = Math.max(panes, terminals.size());
-        this.pictured = pictured;
     }
 
     /** The picture is there; null when none could be taken. */

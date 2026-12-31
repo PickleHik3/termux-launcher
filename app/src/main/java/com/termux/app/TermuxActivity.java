@@ -5665,11 +5665,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public int roomPx() { return dockChatRoomPx(); }
             @Override public boolean keyboardUp() { return isInAppKeyboardShown() || isImeVisible(); }
             @NonNull @Override public com.termux.app.assistant.AssistantSeen sees() {
-                View root = getWindow().getDecorView();
                 boolean home = mTilingDesktop == null || !mTilingDesktop.isWorkspaceInFront();
                 return com.termux.app.assistant.AssistantSight.look(TermuxActivity.this,
-                    mTilingDesktop == null ? java.util.Collections.emptyList() : mTilingDesktop.inSight(), mAssistantShells.openTerminals(),
-                    home, new Rect(0, 0, root.getWidth(), root.getHeight()));
+                    mTilingDesktop == null ? java.util.Collections.emptyList() : mTilingDesktop.inSight(), mAssistantShells.openTerminals(), home);
             }
             @Override public void chatChanged(boolean open) {
                 if (mInAppKeyboard != null) mInAppKeyboard.setTextFieldHoldsFocus(isFrontPageFieldTyping());

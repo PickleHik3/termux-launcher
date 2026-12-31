@@ -386,7 +386,7 @@ public final class AssistantRows {
             boolean changed = card != null && card.isApplied();
             switch (state) {
                 case AssistantMessage.STATE_STREAMING:
-                    // Before its first word an answer is the field's line and the face, no row.
+                    // Before its first word an answer is the field's line, no row.
                     if (!text.isEmpty() || !thinking.isEmpty()) {
                         rows.add(new Row(Type.ANSWER, m.id, text, true, false, false, false, null, false, key));
                     }

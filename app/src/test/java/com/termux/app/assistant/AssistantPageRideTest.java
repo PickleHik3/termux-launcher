@@ -3,11 +3,9 @@ package com.termux.app.assistant;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.app.Application;
-import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -23,7 +21,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
-import java.time.Duration;
 
 /** The Assistant page's foot riding the keyboard, and the Chats list sliding over the chat. */
 @RunWith(RobolectricTestRunner.class)

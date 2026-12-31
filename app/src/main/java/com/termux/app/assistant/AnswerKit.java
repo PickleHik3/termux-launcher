@@ -5,7 +5,6 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.ai.TaiCallerRequests;
 import com.termux.ai.TaiRemoteProvider;
 import com.termux.app.assistant.agent.tools.EarlierFiles;
 import com.termux.app.assistant.extensions.AssistantExtensions;

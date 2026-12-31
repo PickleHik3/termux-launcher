@@ -76,11 +76,6 @@ final class ConversationFakes {
             return m == null ? Collections.<AssistantMessage>emptyList() : new ArrayList<>(m);
         }
 
-        @Nullable @Override public AssistantMessage message(long messageId) {
-            for (List<AssistantMessage> l : messages.values()) for (AssistantMessage m : l) if (m.id == messageId) return m;
-            return null;
-        }
-
         @Override public void deleteChat(long chatId) {
             if (chatId == stuck) throw new IllegalStateException("no room");
             chats.remove(chatId);
@@ -104,8 +99,6 @@ final class ConversationFakes {
         long generatingMessage;
         AssistantJob job;
         boolean ready = true;
-        /** What {@link #calls} held when stop was asked, to show what came before it. */
-        List<String> beforeStop;
         /** The chats deleted for good, each with whether its files went too. */
         final List<String> gone = new ArrayList<>();
 
@@ -265,7 +258,6 @@ final class ConversationFakes {
         }
 
         @Override public void stop(long chatId) {
-            beforeStop = new ArrayList<>(calls);
             calls.add("stop " + chatId);
             generating = false;
         }
@@ -317,7 +309,6 @@ final class ConversationFakes {
     static class Observer implements Conversation.Observer {
         final List<Conversation.Change> changes = new ArrayList<>();
         final List<String> sent = new ArrayList<>();
-        List<AssistantChat> recent = Collections.emptyList();
         Conversation.ChatList list;
 
         @Override public void onChanged(@NonNull Conversation.Change change) { changes.add(change); }

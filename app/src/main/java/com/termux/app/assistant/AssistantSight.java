@@ -36,12 +36,12 @@ public final class AssistantSight {
     }
 
     /**
-     * What is in sight now, {@code area} of the window. {@code open}: the user's terminals as the Assistant names them.
+     * What is in sight now. {@code open}: the user's terminals as the Assistant names them.
      * {@code place}: something stands there besides panes, as Home's widgets do.
      */
     @NonNull
     public static AssistantSeen look(@NonNull Activity activity, @NonNull List<TilingDesktop.InSight> panes, @NonNull List<OpenTerminal> open,
-                                     boolean place, @NonNull Rect area) {
+                                     boolean place) {
         List<OpenTerminal> terminals = new ArrayList<>();
         List<View> frames = new ArrayList<>();
         int read = 0;
@@ -56,14 +56,15 @@ public final class AssistantSight {
             }
         }
         boolean pictured = place || read < panes.size();
-        AssistantSeen seen = new AssistantSeen(terminals, panes.size(), pictured);
-        if (pictured) take(activity, frames, new Rect(area), seen, 0);
+        AssistantSeen seen = new AssistantSeen(terminals);
+        if (pictured) take(activity, frames, seen, 0);
         return seen;
     }
 
-    private static void take(@NonNull Activity activity, @NonNull List<View> frames, @NonNull Rect area, @NonNull AssistantSeen seen, int tried) {
+    private static void take(@NonNull Activity activity, @NonNull List<View> frames, @NonNull AssistantSeen seen, int tried) {
         View root = activity.getWindow().peekDecorView();
-        if (root == null || !area.intersect(0, 0, root.getWidth(), root.getHeight())) {
+        Rect area = root == null ? new Rect() : new Rect(0, 0, root.getWidth(), root.getHeight());
+        if (area.isEmpty()) {
             seen.picture(null);
             return;
         }
@@ -71,7 +72,7 @@ public final class AssistantSight {
         for (View frame : frames) {
             if (tried >= TRIES || isCurrent(frame)) continue;
             // It was asked to come back into the window's own picture.
-            main.postDelayed(() -> take(activity, frames, area, seen, tried + 1), LinuxWindowTexture.retryMs());
+            main.postDelayed(() -> take(activity, frames, seen, tried + 1), LinuxWindowTexture.retryMs());
             return;
         }
         float scale = Math.min(1f, (float) MOST_PX / Math.max(area.width(), area.height()));

@@ -17,7 +17,6 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.PaneContentFrame;
-import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
 /**
@@ -105,15 +104,6 @@ final class AssistantTerminalWindow extends FrameLayout implements HostedFloatSl
     @Nullable
     TerminalSession shell() {
         return shell;
-    }
-
-    /** Where column {@code col} of row {@code row} is, own px. */
-    float textX(@NonNull TerminalEmulator emulator, float col) {
-        return TEXT_INSET_DP * density + col * emulator.getCellWidthPixels();
-    }
-
-    float textY(@NonNull TerminalEmulator emulator, float row) {
-        return (HEADER_DP + TEXT_INSET_DP) * density + (row + .5f) * emulator.getCellHeightPixels();
     }
 
     /** How tall it stands in the chat, px; it stays that with the keyboard up, so the shell keeps its lines. */

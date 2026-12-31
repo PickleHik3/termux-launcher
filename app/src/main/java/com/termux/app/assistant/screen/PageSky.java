@@ -57,10 +57,10 @@ final class PageSky {
         return new PageSky(out, n, layer.size * cell * CORE);
     }
 
-    /** Which part of the sky is over the page, in cells from its start: one that leaves the face without a star on its nose. */
+    /** Which part of the sky is over the page, in cells from its start: one with no star where the cursor stands. */
     private static final float PART = 256f;
 
-    /** How bright the sky is where the chat's words stand, of what it is round the face. */
+    /** How bright the sky is where the chat's words stand, of what it is round the cursor. */
     static final float WORDS = .4f;
 
     /**

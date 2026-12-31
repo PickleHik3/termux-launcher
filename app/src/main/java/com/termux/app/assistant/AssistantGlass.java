@@ -11,7 +11,6 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
-import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
@@ -65,12 +64,6 @@ final class AssistantGlass extends Drawable {
         int[] out = new int[3];
         for (int i = 0; i < out.length; i++) out[i] = ColorUtils.setAlphaComponent(BuiltinWidgetStyle.atTone(p.surfaceHighest, tones[i]), alphas[i]);
         return out;
-    }
-
-    /** What its words are read on at the least, over {@code under}. */
-    @ColorInt
-    static int ground(@NonNull AssistantUi.Palette p, @NonNull Body kind, @ColorInt int under) {
-        return ColorUtils.compositeColors(body(p, kind)[0], ColorUtils.setAlphaComponent(under, 255));
     }
 
     @Override

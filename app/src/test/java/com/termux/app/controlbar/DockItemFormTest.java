@@ -143,10 +143,10 @@ public class DockItemFormTest {
 
     /** The Assistant's face alone on a button's cell and on a square; its words beside it where it is wide. */
     @Test public void theAssistantIsAFaceAndItsWordsWhereItIsWide() {
-        assertEquals(DockItemForm.Form.ASSISTANT_FACE, DockItemForm.of(DockBlock.ASSISTANT, 55f, 1));
+        assertEquals(DockItemForm.Form.ASSISTANT_SIGN, DockItemForm.of(DockBlock.ASSISTANT, 55f, 1));
         assertEquals(DockItemForm.Form.ASSISTANT_WORDS, DockItemForm.of(DockBlock.ASSISTANT, 138f, 1));
-        assertEquals(DockItemForm.Form.ASSISTANT_FACE, DockItemForm.of(DockBlock.ASSISTANT, 55f, 3));
-        assertEquals(DockItemForm.Form.ASSISTANT_FACE, DockItemForm.of(DockBlock.ASSISTANT, 112f, 2));
+        assertEquals(DockItemForm.Form.ASSISTANT_SIGN, DockItemForm.of(DockBlock.ASSISTANT, 55f, 3));
+        assertEquals(DockItemForm.Form.ASSISTANT_SIGN, DockItemForm.of(DockBlock.ASSISTANT, 112f, 2));
         assertEquals(DockItemForm.Form.ASSISTANT_WORDS, DockItemForm.of(DockBlock.ASSISTANT, 190f, 2));
     }
 }

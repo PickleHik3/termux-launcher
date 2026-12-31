@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -80,6 +81,9 @@ public final class AssistantPopupCard {
 
         /** A card came, or the last one went. */
         void onCard();
+
+        /** A card lies at {@code at} of the window on this frame, its corners round by {@code cornerPx}; null: none any more. */
+        void cardLies(@Nullable RectF at, float cornerPx);
     }
 
     /** Holds the cards in itself, as the chat open in the Dock does: they are no windows there, and have no ground of their own. */
@@ -175,6 +179,8 @@ public final class AssistantPopupCard {
 
     /** Where {@link #at} was last. */
     private final Rect from = new Rect(), seen = new Rect();
+    /** Where the card is. */
+    private final Rect stands = new Rect();
 
     /** The owner is the Dock, not the page. */
     private final boolean onDock;
@@ -240,6 +246,8 @@ public final class AssistantPopupCard {
         slab.addView(inside, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) slab.setAccessibilityPaneTitle(next.title);
         Rect place = place();
+        stands.set(place);
+        lying = null;
         PopupWindow card = layered ? new LayerPopupWindow(owner, slab, place.width(), place.height())
             : new PopupWindow(slab, place.width(), place.height(), true);
         if (layered) {
@@ -256,6 +264,7 @@ public final class AssistantPopupCard {
         boolean grows = !onDock && layered && !ReducedMotion.isEnabled(context);
         card.setOnDismissListener(() -> {
             if (popup == card) popup = null;
+            if (under != null && popup == null) under.cardLies(null, 0f);
             if (grows) slab.animate().scaleX(LEAVES).scaleY(LEAVES).setDuration(LEAVE_MS).start();
             if (under != null) under.onCard();
             if (next.gone != null) next.gone.run();
@@ -267,8 +276,12 @@ public final class AssistantPopupCard {
             slab.setPivotY(Math.max(0, Math.min(place.height(), from.centerY() - place.top)));
             slab.setScaleX(SMALL);
             slab.setScaleY(SMALL);
-            slab.animate().scaleX(1f).scaleY(1f).setDuration(GROW_MS).setInterpolator(AssistantThreadRide.CURVE).start();
+            slab.animate().scaleX(1f).scaleY(1f).setDuration(GROW_MS).setInterpolator(AssistantThreadRide.CURVE)
+                .setUpdateListener(a -> {
+                    if (popup == card) lies(slab);
+                }).start();
         }
+        if (layered) lies(slab);
         if (under != null) under.onCard();
     }
 
@@ -292,7 +305,24 @@ public final class AssistantPopupCard {
         if (held != null) held.requestLayout();
         if (popup == null) return;
         Rect place = place();
+        stands.set(place);
         popup.update(place.left, place.top, place.width(), place.height());
+        if (lying != null) lies(lying);
+    }
+
+    /** The card whose place the page knows, and that place without its growing. */
+    @Nullable private View lying;
+    private final RectF lie = new RectF();
+
+    /** Tells the page where the card is on this frame, for the chat not to be read through it. */
+    private void lies(@NonNull View slab) {
+        if (under == null) return;
+        lying = slab;
+        float grown = slab.getScaleX();
+        lie.set(stands);
+        lie.set(lie.left + slab.getPivotX() * (1f - grown), lie.top + slab.getPivotY() * (1f - grown),
+            lie.left + slab.getPivotX() + (lie.width() - slab.getPivotX()) * grown, lie.top + slab.getPivotY() + (lie.height() - slab.getPivotY()) * grown);
+        under.cardLies(lie, AssistantUi.dp(owner.getContext(), PAGE_CORNER_DP) * grown);
     }
 
     private boolean isLayered() {

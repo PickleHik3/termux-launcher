@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.TimeZone;
 import java.util.concurrent.Executor;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
@@ -64,8 +63,6 @@ final class Conversation {
 
         /** The chat's messages, oldest first. */
         @NonNull List<AssistantMessage> messages(long chatId);
-
-        @Nullable AssistantMessage message(long messageId);
 
         void deleteChat(long chatId);
 
@@ -366,10 +363,6 @@ final class Conversation {
             return liveText == null || liveText.isEmpty();
         }
 
-        boolean contains(long messageId) {
-            return find(messageId) != null;
-        }
-
         @Nullable
         AssistantMessage find(long messageId) {
             AssistantMessage found = null;
@@ -428,11 +421,6 @@ final class Conversation {
         }
     }
 
-    /** How a request ended, as the store has it. */
-    interface EndReader {
-        void onEnd(long messageId, @Nullable String state, boolean noMatchCard);
-    }
-
     private static final int PREVIEW_LIMIT = 200;
 
     private final Store store;
@@ -488,8 +476,6 @@ final class Conversation {
     private long waitsChatId = -1L;
     private String waitsTitle = "";
     private boolean awaitingModel;
-    private long stoppedId;
-    private long failedId;
     /** The chats deleted together that can still come back. */
     private Set<Long> deleted = Collections.emptySet();
     /** The one of them that was open, or -1. */
@@ -991,53 +977,13 @@ final class Conversation {
         if (chatId > 0) stop(chatId);
     }
 
-    /** Stops this chat's answer, no other. Its id is noted first, so what comes for it after that is dropped. */
+    /** Stops this chat's answer, no other. */
     void stop(long id) {
-        noteStopped(runner.generatingMessageId(id));
         runner.stop(id);
-    }
-
-    /** The person stopped this answer: no impulse, and a tag that still arrives for it is dropped. */
-    void noteStopped(long messageId) {
-        if (messageId != 0L) stoppedId = messageId;
-    }
-
-    void noteFailed(long messageId) {
-        failedId = messageId;
-    }
-
-    boolean wasStopped(long messageId) {
-        return messageId == stoppedId;
-    }
-
-    boolean hasFailed(long messageId) {
-        return messageId == failedId;
-    }
-
-    /** The answer is tried again: it is no longer stopped or failed. */
-    void forgetEnd(long messageId) {
-        if (stoppedId == messageId) stoppedId = 0L;
-        if (failedId == messageId) failedId = 0L;
     }
 
     boolean retry(long messageId) {
         return runner.retry(messageId);
-    }
-
-    /** Reads how a request ended from the store, off the main thread; false when the read could not be queued. */
-    boolean readEnd(long messageId, @NonNull EndReader reader) {
-        try {
-            io.execute(() -> {
-                AssistantMessage m = store.message(messageId);
-                SettingsCard card = m == null || m.card == null ? null : SettingsCard.fromJson(m.card);
-                final String state = m == null ? null : m.state;
-                final boolean noMatch = card != null && card.kind == SettingsCard.Kind.NO_MATCH;
-                main.execute(() -> reader.onEnd(messageId, state, noMatch));
-            });
-            return true;
-        } catch (RuntimeException rejected) {
-            return false;
-        }
     }
 
     // ------------------------------------------------------------------------ delete, undo

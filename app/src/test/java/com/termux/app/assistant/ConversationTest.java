@@ -457,23 +457,13 @@ public class ConversationTest {
 
     // -------------------------------------------------------------- stop, retry and engine events
 
-    @Test public void stopNotesTheAnswerBeforeTheEngineIsToldToStop() {
+    @Test public void stopTellsTheEngineWhichChat() {
         long id = chatWith("one");
         c.open(id);
         settle();
         runner.answering(id, 77);
         c.stop();
-        assertTrue(c.wasStopped(77));
-        assertEquals(Collections.emptyList(), runner.beforeStop);
         assertEquals("stop " + id, runner.calls.get(0));
-    }
-
-    @Test public void retryForgetsWhatEndedTheAnswer() {
-        c.noteStopped(5);
-        c.noteFailed(5);
-        c.forgetEnd(5);
-        assertFalse(c.wasStopped(5));
-        assertFalse(c.hasFailed(5));
     }
 
     /**
@@ -818,7 +808,6 @@ public class ConversationTest {
         runner.answering(a, 55);
         c.delete(Collections.singleton(a), false);
         assertTrue(runner.calls.contains("stop " + a));
-        assertTrue("a tag racing the stop is dropped", c.wasStopped(55));
     }
 
     @Test public void deletingAnotherChatLeavesTheAnswerRunning() {

@@ -6,7 +6,6 @@
     <string name="assistant_title">Ассистент</string>
     <string name="assistant_chip_ready">Модель чата: %1$s, готова</string>
     <string name="assistant_chip_full">Модель чата: %1$s, готова. Контекст занят на %2$d%%</string>
-    <string name="assistant_context">Контекст</string>
     <string name="assistant_ai_settings">Настройки ИИ</string>
     <string name="assistant_context_of">%1$s из %2$s токенов</string>
     <string name="assistant_cost_about">Около %1$s</string>
@@ -16,7 +15,6 @@
     <string name="assistant_chip_none">Модель чата: нет</string>
     <string name="assistant_chip_no_model">Нет модели</string>
     <string name="assistant_empty_heading">Чем помочь?</string>
-    <string name="assistant_all_chats">Все чаты</string>
     <string name="assistant_composer_hint">Спросите что угодно</string>
     <string name="assistant_composer_hint_changes">Скажите, что изменить</string>
     <string name="assistant_back_to_chat">Назад к чату</string>
@@ -51,7 +49,6 @@
     <string name="assistant_thinking_hide">Скрыть размышление</string>
     <string name="assistant_copy">Копировать</string>
     <string name="assistant_try_again">Повторить</string>
-    <string name="assistant_face_ready">Ассистент готов</string>
     <string name="assistant_card_not_now">Не сейчас</string>
     <string name="assistant_card_not_applied">Не применено</string>
     <string name="assistant_idle_subline">Работает на этом телефоне. Данные его не покидают.</string>
@@ -87,7 +84,6 @@
     <string name="assistant_files_coming">Файл ещё читается</string>
     <string name="assistant_message_actions">Действия с сообщением</string>
     <string name="assistant_work_step">%1$s из %2$s</string>
-    <string name="assistant_work_asks">Ждёт вас</string>
     <string name="assistant_select_text">Выделить текст</string>
     <string name="assistant_ask_about">Спросить об этом</string>
     <string name="assistant_answer_actions">Действия с этим ответом</string>
@@ -283,8 +279,6 @@
     <string name="assistant_search_clear">Очистить поиск</string>
     <string name="assistant_group_today">Сегодня</string>
     <string name="assistant_group_yesterday">Вчера</string>
-    <string name="assistant_group_week">На этой неделе</string>
-    <string name="assistant_group_earlier">Ранее</string>
     <string name="assistant_current_chat">Текущий чат</string>
     <string name="assistant_delete">Удалить</string>
     <string name="assistant_delete_title">Удалить этот чат?</string>

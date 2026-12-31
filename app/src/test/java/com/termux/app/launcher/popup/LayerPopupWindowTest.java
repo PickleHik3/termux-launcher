@@ -31,7 +31,6 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -91,6 +90,23 @@ public class LayerPopupWindowTest {
             idle();
             assertEquals("at " + y, y > 900, popup.isShowing());
         }
+    }
+
+    /** A card with a page of its own in it, such as all chats being selected: Back leaves that first. */
+    @Test
+    public void backIsAStepInTheCardAsLongAsItHasOne() {
+        LayerPopupWindow popup = new LayerPopupWindow(owner, new View(activity), 200, 120);
+        popup.setAnimationStyle(0);
+        popup.showAtLocation(owner, Gravity.TOP | Gravity.LEFT, 40, 300);
+        idle();
+        int[] steps = {1};
+        popup.setOnBack(() -> steps[0]-- > 0);
+        popup.back();
+        idle();
+        assertTrue(popup.isShowing());
+        popup.back();
+        idle();
+        assertFalse(popup.isShowing());
     }
 
     @Test

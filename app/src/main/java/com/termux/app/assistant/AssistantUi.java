@@ -18,7 +18,6 @@ import androidx.core.widget.ImageViewCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
-import com.termux.app.chrome.OnGlass;
 
 /**
  * Sizes, type and colour roles of the Assistant page's views (sheet 01's tokens), in one place so
@@ -260,11 +259,6 @@ final class AssistantUi {
     }
 
     /** For a line of words: the ripple keeps to the line. */
-    @NonNull
-    static android.graphics.drawable.Drawable lineRipple(@NonNull Context context) {
-        return lineRipple(context, 10);
-    }
-
     @NonNull
     static android.graphics.drawable.Drawable lineRipple(@NonNull Context context, int radiusDp) {
         return ripple(context, fill(Color.WHITE, dp(context, radiusDp)));

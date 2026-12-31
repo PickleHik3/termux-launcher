@@ -21,7 +21,6 @@ import com.termux.ai.TaiRemotePresets;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.ai.TaiSettings;
 import com.termux.app.activities.SettingsActivity;
-import com.termux.app.fragments.settings.SettingsValuePreference;
 import com.termux.app.fragments.settings.SliderPreference;
 import com.termux.app.fragments.settings.trmx.TrmxSettings;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;

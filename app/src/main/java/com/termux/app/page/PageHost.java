@@ -46,8 +46,8 @@ public interface PageHost {
     default void hidePhoneKeyboard(@NonNull View view) { }
 
     /**
-     * This window's frame pipeline, which the Assistant's face runs its frames on; null when the
-     * host has none, and the face then never moves.
+     * This window's frame pipeline, which the Assistant's chat moves its bubbles on; null when the
+     * host has none, and they then stand where they are laid.
      */
     @Nullable default FramePipeline frames() { return null; }
 

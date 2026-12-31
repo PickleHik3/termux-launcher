@@ -20,7 +20,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
-import com.termux.app.assistant.agent.tools.PlanTool;
 import com.termux.app.fragments.settings.trmx.TrmxSettings;
 
 import java.util.ArrayList;
