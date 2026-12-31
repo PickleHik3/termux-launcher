@@ -245,7 +245,7 @@ public class EverySurfaceReadsTest {
     }
 
     private static int picker(Case c, int themeInk) {
-        return c.ink.popupInk(new Rect(RECT), c.opacity(), c.base, themeInk);
+        return c.ink.raisedInk(new Rect(RECT), c.opacity(), c.base, themeInk);
     }
 
     @NonNull

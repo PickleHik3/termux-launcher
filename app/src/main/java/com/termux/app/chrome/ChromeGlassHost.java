@@ -72,8 +72,9 @@ public final class ChromeGlassHost {
                 com.termux.app.glass.GlassService service = com.termux.app.glass.GlassService.of(anchor);
                 if (looks == null || service == null) return themeInk;
                 TrmxGlass.Worn worn = looks.wear(Wearer.EDIT_MODE);
+                // Floored glass lays no ground: the page's Wallpaper tint is not under these words.
                 return service.ink(anchor, worn.opacityPercent / 100f,
-                    tintedGlass(TrmxGlassSpecs.hueName(worn)).tintBase(worn.tintAmountPercent), true, themeInk);
+                    tintedGlass(TrmxGlassSpecs.hueName(worn)).tintBase(worn.tintAmountPercent), false, themeInk);
             }
         };
     }
