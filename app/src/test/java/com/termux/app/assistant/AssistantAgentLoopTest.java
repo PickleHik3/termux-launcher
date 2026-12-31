@@ -139,7 +139,7 @@ public class AssistantAgentLoopTest {
             model -> 100_000).feeling(() -> moods));
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
-                AssistantJob job = engine.liveJob(messageId);
+                AssistantJob job = engine.liveJob(chatId);
                 if (job == null || job.isEmpty() || job.last().state != AssistantJob.State.ASKING) return;
                 asked.add(job.last().command);
                 once.add(job.last().once);
@@ -186,7 +186,8 @@ public class AssistantAgentLoopTest {
         List<String> heard = new ArrayList<>();
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
-                if (engine.liveText(messageId) != null) heard.add(engine.isMoodless(messageId) ? "moodless" : "its own");
+                Conversation.Live live = engine.live(chatId);
+                if (live != null && live.text != null) heard.add(live.moodless ? "moodless" : "its own");
             }
             @Override public void onChatsChanged() { }
             @Override public void onMoodTag(long chatId, long messageId, @NonNull com.termux.app.assistant.mood.MoodTag tag) {
@@ -223,7 +224,7 @@ public class AssistantAgentLoopTest {
         List<String> shown = new ArrayList<>(), written = new ArrayList<>();
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
-                AssistantJob live = engine.liveJob(messageId), kept = AssistantJob.fromJson(store.message(messageId).job);
+                AssistantJob live = engine.liveJob(chatId), kept = AssistantJob.fromJson(store.message(messageId).job);
                 if (live == null || live.isEmpty() || live.last().state != AssistantJob.State.RUNNING) return;
                 shown.add(live.last().output);
                 written.add(kept.isEmpty() ? "none" : kept.last().output);

@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentSteer;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -267,8 +268,34 @@ final class SentQuestions {
         chat.changed();
     }
 
-    /** The answer is made anew and forgets the question it kept as {@code step}: that is asked again. The extensions have seen it. */
-    void again(@NonNull JSONObject step) {
+    /** Whether {@code step}, kept with an answer, is a question sent into it. What an extension added is none of the user's. */
+    static boolean isOne(@NonNull JSONObject step) {
+        return AssistantMessage.ROLE_USER.equals(step.optString("role")) && !step.has("_tai_custom");
+    }
+
+    /** The questions among {@code steps}, what an answer kept; null for none. */
+    @NonNull
+    static List<JSONObject> among(@Nullable List<String> steps) {
+        List<JSONObject> out = new ArrayList<>();
+        if (steps == null) return out;
+        for (String json : steps) {
+            try {
+                JSONObject step = new JSONObject(json);
+                if (isOne(step)) out.add(step);
+            } catch (JSONException ignored) {
+                // A step that cannot be read is none.
+            }
+        }
+        return out;
+    }
+
+    /** The answer {@code messageId} is made anew and forgets its steps: what it was asked in them is asked again of the new one. */
+    void askAgain(long messageId) {
+        for (JSONObject step : among(store.agentSteps(chatId).get(messageId))) again(step);
+    }
+
+    /** The extensions have seen it. */
+    private void again(@NonNull JSONObject step) {
         Question question = new Question(step.optString("content"), new ArrayList<>());
         synchronized (disk) {
             question.images = AgentImage.read(step.optJSONArray("_tai_images"));

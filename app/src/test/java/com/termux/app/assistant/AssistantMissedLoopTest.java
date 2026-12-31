@@ -206,8 +206,8 @@ public class AssistantMissedLoopTest {
         sends = true;
         answers = "Now: Sara waits for you\n1: Sara asks about 8 pm\n2";
         whileAnswered = () -> {
-            assertEquals("Sara waits for you", engine.liveText(last().id));
-            assertEquals(1, engine.liveMissed(last().id).apps.size());
+            assertEquals("Sara waits for you", engine.live(last().chatId).text);
+            assertEquals(1, engine.live(last().chatId).missed.apps.size());
             ConversationFakes.stopAll(engine);
         };
         AssistantMessage cut = ask("What did I miss?");

@@ -286,8 +286,7 @@ final class OtherAgents {
     @NonNull
     @WorkerThread
     Stands stands(@NonNull StartedAgent its) {
-        long writing = engine.isGenerating(its.chatId) ? engine.generatingMessageId(its.chatId) : 0L;
-        AssistantJob job = writing == 0L ? null : engine.liveJob(writing);
+        AssistantJob job = engine.liveJob(its.chatId);
         if (job != null && job.last() != null) return new Stands(job.asks() ? State.ASKS : State.RUNNING, "", job.last().command);
         if (engine.isGenerating(its.chatId)) return new Stands(State.RUNNING, "", "");
         AssistantMessage last = last(store, its.chatId);

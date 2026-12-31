@@ -177,8 +177,6 @@ final class ConversationFakes {
 
         @Nullable @Override public StartedAgent agentOf(long chatId) { return agents.get(chatId); }
 
-        @Nullable @Override public StartedAgent answering(long chatId) { return isGenerating(chatId) ? agents.get(chatId) : null; }
-
         /** Where agents' chats are made; null makes none. */
         @Nullable Store store;
 
@@ -290,17 +288,17 @@ final class ConversationFakes {
 
         @Override public boolean isGenerating(long chatId) { return generating && generatingChat == chatId || alsoChat == chatId; }
 
-        @Override public AssistantJob liveJob(long messageId) { return messageId != 0L && messageId == alsoMessage ? alsoJob : generating && messageId == generatingMessage ? job : null; }
-
-        @Override public boolean isMoodless(long messageId) { return moodless && generating && messageId == generatingMessage; }
+        @Nullable @Override public Conversation.Live live(long chatId) {
+            if (!isGenerating(chatId)) return null;
+            boolean also = chatId == alsoChat;
+            return new Conversation.Live(also ? alsoMessage : generatingMessage, "", "", AssistantEngine.AnswerPhase.NONE, 0L,
+                also ? alsoJob : job, null, moodless, agents.get(chatId));
+        }
 
         @Override public long generatingMessageId(long chatId) { return !isGenerating(chatId) ? 0L : chatId == alsoChat ? alsoMessage : generatingMessage; }
 
         @NonNull @Override public Conversation.Waits waits(long messageId) { return waits; }
 
-        @Nullable @Override public String liveText(long messageId) { return generating ? "" : null; }
-
-        @NonNull @Override public AssistantEngine.AnswerPhase answerPhase(long chatId) { return AssistantEngine.AnswerPhase.NONE; }
     }
 
     static final class Memory implements Conversation.Memory {
@@ -349,6 +347,6 @@ final class ConversationFakes {
 
     @NonNull
     static AssistantEngine.AnswerPhase phase(@NonNull AssistantEngine engine) {
-        return answers(engine) ? engine.answerPhase(engine.generatingChats().get(0)) : AssistantEngine.AnswerPhase.NONE;
+        return answers(engine) ? engine.live(engine.generatingChats().get(0)).phase : AssistantEngine.AnswerPhase.NONE;
     }
 }

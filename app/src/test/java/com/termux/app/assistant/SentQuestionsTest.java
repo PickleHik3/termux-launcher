@@ -207,9 +207,11 @@ public class SentQuestionsTest {
     }
 
     @Test
-    public void whatAnAnswerMadeAnewWasAskedIsAskedAgainAndShownToNoExtension() {
+    public void whatAnAnswerMadeAnewWasAskedIsAskedAgainAndShownToNoExtension() throws Exception {
         chat.extensions = true;
-        sent.again(AgentTranscript.steered("!as it was", Collections.emptyList()));
+        store.appendAgentStep(id, answer, new JSONObject().put("role", "assistant").put("content", "words").toString());
+        store.appendAgentStep(id, answer, AgentTranscript.steered("!as it was", Collections.emptyList()).toString());
+        sent.askAgain(answer);
         assertEquals("!as it was", sent.next().get(0).typed);
         assertTrue(chat.handled.isEmpty());
     }
