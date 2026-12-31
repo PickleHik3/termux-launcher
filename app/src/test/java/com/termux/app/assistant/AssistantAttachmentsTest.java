@@ -97,22 +97,24 @@ public class AssistantAttachmentsTest {
     /** One another app calls {@code name} and says to be of {@code type}. */
     private Uri document(String at, String name, String type) {
         Uri uri = Uri.parse("content://papers/" + at);
-        org.robolectric.fakes.RoboCursor row = new org.robolectric.fakes.RoboCursor();
-        row.setColumnNames(java.util.Collections.singletonList(android.provider.OpenableColumns.DISPLAY_NAME));
-        row.setResults(new Object[][] {{name}});
-        shadowOf(app.getContentResolver()).setCursor(uri, row);
         shadowOf(app.getContentResolver()).registerInputStream(uri, new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}));
-        org.robolectric.Robolectric.setupContentProvider(Papers.class, "papers").type = type;
+        Papers papers = org.robolectric.Robolectric.setupContentProvider(Papers.class, "papers");
+        papers.type = type;
+        papers.name = name;
         return uri;
     }
 
     /** Another app's files. */
     public static final class Papers extends android.content.ContentProvider {
-        String type;
+        String type, name;
 
         @Override public boolean onCreate() { return true; }
         @Override public String getType(@NonNull Uri uri) { return type; }
-        @Override public android.database.Cursor query(@NonNull Uri uri, String[] columns, String where, String[] with, String order) { return null; }
+        @Override public android.database.Cursor query(@NonNull Uri uri, String[] columns, String where, String[] with, String order) {
+            android.database.MatrixCursor row = new android.database.MatrixCursor(new String[] {android.provider.OpenableColumns.DISPLAY_NAME});
+            row.addRow(new Object[] {name});
+            return row;
+        }
         @Override public Uri insert(@NonNull Uri uri, android.content.ContentValues values) { return null; }
         @Override public int delete(@NonNull Uri uri, String where, String[] with) { return 0; }
         @Override public int update(@NonNull Uri uri, android.content.ContentValues values, String where, String[] with) { return 0; }
