@@ -20,11 +20,12 @@ import java.util.List;
 public class OneFingerTest {
 
     private final List<String> heard = new ArrayList<>();
+    private OneFinger finger;
     private Fingers fingers;
 
     @Before
     public void setUp() {
-        OneFinger finger = new OneFinger();
+        finger = new OneFinger();
         fingers = new Fingers(new View(RuntimeEnvironment.getApplication()) {
             @Override public boolean onTouchEvent(MotionEvent event) {
                 int action = finger.read(event);
@@ -61,6 +62,18 @@ public class OneFingerTest {
         fingers.down(0, 10, 10).down(1, 500, 500).cancel();
         fingers.down(0, 10, 10).down(1, 500, 500).up(0).cancel();
         assertHeard("DOWN 10,10", "CANCEL 10,10", "DOWN 10,10", "UP 10,10");
+    }
+
+    /** A touch that began in another view, whichever of its events comes first, with another finger resting before it. */
+    @Test
+    public void aTouchTakenOverFollowsTheFingerThatStoodThere() {
+        finger.joinNext(12, 12);
+        fingers.held(1, 10, 10).down(0, 500, 500).move(1, 20, 20).up(1).move(0, 600, 600).up(0);
+        assertHeard("MOVE 20,20", "UP 20,20");
+        heard.clear();
+        finger.joinNext(12, 12);
+        fingers.held(0, 500, 500).held(1, 10, 10).up(1).move(0, 600, 600).up(0);
+        assertHeard("UP 10,10");
     }
 
     @Test
