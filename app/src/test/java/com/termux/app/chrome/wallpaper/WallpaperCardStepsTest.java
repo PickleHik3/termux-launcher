@@ -15,12 +15,14 @@ import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.slider.Slider;
 import com.termux.app.chrome.wallpaper.WallpaperCardRig.Page;
 import com.termux.app.journal.EditJournal;
 
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -39,11 +41,13 @@ import java.util.Map;
 import java.util.TreeSet;
 
 /**
- * Every control of the Wallpaper card's pages: what it stores or puts on screen is one step of edit
- * mode's journal, and Undo puts it back. The frame rate was stored with no step, so Undo, Revert and
- * Done did not know of it (2026-12-31). Edit mode's own cards and the Dock's are swept by {@code
- * EditCardsSweepTest} and {@code DockCardsSweepTest}; the Fonts page, which the Workspace card opens,
- * is a page of Settings and makes no steps.
+ * The controls of the Wallpaper card's pages, with a shader of the user's playing and open in the
+ * editor: what one stores or puts on screen is one step of edit mode's journal, and Undo puts it
+ * back. The frame rate was stored with no step, so Undo, Revert and Done did not know of it
+ * (2026-12-31). Edit mode's own cards and the Dock's are swept by {@code EditCardsSweepTest} and
+ * {@code DockCardsSweepTest}, Depth effects have {@code DepthEffectsTest}; the Fonts page, which the
+ * Workspace card opens, is a page of Settings and makes no steps. Not seen here: the editor on a new
+ * or a bundled shader, a photo in the editor, a video chosen, and what is greyed out.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.TIRAMISU, qualifiers = "w411dp-h891dp-xxhdpi", application = Application.class)
@@ -54,7 +58,7 @@ public class WallpaperCardStepsTest {
     private static final Map<String, String> WITHOUT_A_STEP = new HashMap<>();
     static {
         WITHOUT_A_STEP.put("EDITOR / Apply",
-            "the shader's text is saved over the old one: Undo plays what played before, the text stays");
+            "it saves the shader itself, over what it was: no Undo brings the old text and settings back");
         WITHOUT_A_STEP.put("EDITOR / Delete", "a deleted shader is gone, as the question before it says");
         WITHOUT_A_STEP.put("PHOTO / Also set as phone wallpaper", "where Done sets a picture, not a part of the look");
         WITHOUT_A_STEP.put("EDITOR / Also set as phone wallpaper", "the same switch, in the shader's editor");
@@ -64,17 +68,27 @@ public class WallpaperCardStepsTest {
 
     private Activity mActivity;
     private EditJournal mJournal;
+    @Nullable private WallpaperCardRig mCard;
     /** The controls that stored something or changed the screen, and those of them that may do so without a step. */
     private final TreeSet<String> mChanging = new TreeSet<>();
+    private final TreeSet<String> mWorked = new TreeSet<>();
     private final TreeSet<String> mExcused = new TreeSet<>();
     private final List<String> mRed = new ArrayList<>();
 
+    /** The card anew on {@code page}: the settings, the shaders and the journal as a visit finds them. */
     @NonNull
     private WallpaperCardRig open(@NonNull Page page) throws Exception {
+        close();
         mJournal = new EditJournal();
-        WallpaperCardRig card = new WallpaperCardRig(mActivity, tmp.newFolder(), mJournal);
-        card.show(page);
-        return card;
+        mCard = new WallpaperCardRig(mActivity, tmp.newFolder(), mJournal);
+        mCard.show(page);
+        return mCard;
+    }
+
+    @After
+    public void close() throws Exception {
+        if (mCard != null) mCard.close();
+        mCard = null;
     }
 
     @Test
@@ -89,6 +103,9 @@ public class WallpaperCardStepsTest {
             "SHADER / Rain", "SHADER / Back to photo", "EDITOR / Back to photo"}) {
             assertTrue(control + " among " + mChanging, mChanging.contains(control));
         }
+        for (String control : new String[] {"EDITOR / Speed", "EDITOR / Warp", "EDITOR / 60 fps", "EDITOR / Keep moving"}) {
+            assertTrue(control + " among " + mWorked, mWorked.contains(control));
+        }
     }
 
     /** Works every control of {@code page}, and says yes to the question one asks. */
@@ -99,6 +116,7 @@ public class WallpaperCardStepsTest {
             String control = page + " / " + name;
             View view = card.controls().get(name);
             assertNotNull(control, view);
+            mWorked.add(control);
             Map<String, String> before = card.state();
             ShadowDialog.reset();
             if (view instanceof Slider) drag((Slider) view);
@@ -129,10 +147,8 @@ public class WallpaperCardStepsTest {
                 // Nothing came of it but perhaps a slider's place: the next control takes the same card.
                 continue;
             }
-            card.close();
             card = open(page);
         }
-        card.close();
     }
 
     /** Moves the thumb off its value, from the middle of the track to a quarter from its other end. */

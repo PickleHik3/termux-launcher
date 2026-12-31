@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +17,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.slider.Slider;
 import com.termux.R;
@@ -34,6 +36,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,6 +62,7 @@ public final class WallpaperCardRig {
     private final FakeEditEnv mEnv;
     private final FakeWallpaperPort mPort = new FakeWallpaperPort();
     private final EditWallpaper mWallpaper;
+    private final WallpaperPickerPage mPicker;
     private final WallpaperLiveHost mHost;
     private final FrameLayout mRoot;
     private final View mAlsoPhone;
@@ -77,6 +81,10 @@ public final class WallpaperCardRig {
         ShaderStore.writeVideoRate(mStore, 30);
         ShaderStore.apply(activity, mStore, WallpaperMotion.shader("0waves"));
 
+        // The gallery's list as just read, with nothing in it: the page asks the web for it otherwise.
+        ReflectionHelpers.setStaticField(ShaderListPage.class, "sIndex", Collections.emptyList());
+        ReflectionHelpers.setStaticField(ShaderListPage.class, "sIndexAt", SystemClock.elapsedRealtime());
+
         mEnv = new FakeEditEnv(folder);
         mWallpaper = new EditWallpaper(new PendingWallpaper(mPort), mEnv, () -> { });
         mWallpaper.attach(journal);
@@ -84,22 +92,22 @@ public final class WallpaperCardRig {
         Files.write(recent.toPath(), new byte[] {1});
         ContextThemeWrapper themed =
             new ContextThemeWrapper(activity, R.style.Theme_TermuxActivity_DayNight_NoActionBar);
-        WallpaperPickerPage picker = new WallpaperPickerPage(themed, mWallpaper.slots(new Slots(recent)),
+        mPicker = new WallpaperPickerPage(themed, mWallpaper.slots(new Slots(recent)),
             new WallpaperPickerPage.Listener() {
                 @Override public void onPickPhoto(@NonNull WallpaperSlots.Slot slot,
                                                   @NonNull WallpaperPickerPage.ReturnState back) { }
                 @Override public void onApplied(@NonNull WallpaperSlots.Slot slot,
                                                 @NonNull WallpaperSlots.Choice choice) { }
             }, () -> { });
-        mHost = new WallpaperLiveHost(themed, picker, () -> { });
-        picker.forCard();
+        mHost = new WallpaperLiveHost(themed, mPicker, () -> { });
+        mPicker.forCard();
         mHost.forCard(EditRows.KIT, () -> { });
         mHost.setStepRecorder(mWallpaper::recordMotion, mWallpaper::recordOther);
         mWallpaper.setPhotoTries(mHost.photoTries());
         mRoot = new FrameLayout(activity);
         mRoot.addView(mHost.root());
         // The card shows this row under the pages.
-        mAlsoPhone = picker.alsoPhoneRow();
+        mAlsoPhone = mPicker.alsoPhoneRow();
         if (mAlsoPhone != null) mRoot.addView(mAlsoPhone);
     }
 
@@ -152,10 +160,10 @@ public final class WallpaperCardRig {
         assertNotNull("the pencil of Waves: " + controls().keySet(), pencil);
         pencil.performClick();
         settle();
-        // Read by the editor a moment later: a text with every slider the editor has.
+        // Read by the editor a moment later: a text that brings up every slider and the colours.
         ((EditText) mRoot.findViewById(R.id.shader_code)).setText(
             "uniform float uWarp; // @param \"Warp\" 0 1 0.2\n"
-            + "void mainImage(out vec4 c, in vec2 p) { c = vec4(iTime * tlIntensity * uWarp); }");
+            + "void mainImage(out vec4 c, in vec2 p) { c = vec4(tlColor0 * iTime * tlIntensity * uWarp, 1.0); }");
         ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
     }
 
@@ -173,7 +181,9 @@ public final class WallpaperCardRig {
 
     private void walk(@NonNull View view, @NonNull Map<String, View> out) {
         if (!view.isShown()) return;
-        boolean control = view instanceof Slider || view instanceof CompoundButton || view.hasOnClickListeners();
+        // A pill of a group listens to no click of its own: its group hears that it was chosen.
+        boolean control = view instanceof Slider || view instanceof CompoundButton || view.hasOnClickListeners()
+            || view instanceof MaterialButton && view.getParent() instanceof MaterialButtonToggleGroup;
         CharSequence said = said(view);
         // A switch that says nothing is its row's, which takes the same tap.
         if (view.isEnabled() && control && (said != null || !(view instanceof CompoundButton))) {
@@ -223,7 +233,10 @@ public final class WallpaperCardRig {
         for (String id : shaders()) {
             // A bundled shader's own copy, made to play it; it goes again with the visit.
             if (ShippedShaders.isUntouched(mActivity, id)) continue;
-            out.put("shader " + id, ShaderStore.readText(ShaderStore.sourceFile(mActivity, id)));
+            String[] files = ShaderStore.shaderDir(mActivity, id).list();
+            if (files != null) Arrays.sort(files);
+            out.put("shader " + id, ShaderStore.readText(ShaderStore.sourceFile(mActivity, id)) + " with "
+                + ShaderStore.readText(ShaderStore.metaFile(mActivity, id)) + " in " + Arrays.toString(files));
         }
         WallpaperMotion tried = ScenePreview.motion();
         out.put("plays", String.valueOf(tried != null ? tried : ShaderStore.readMotion(mStore)));
@@ -240,11 +253,15 @@ public final class WallpaperCardRig {
         return out;
     }
 
-    /** Edit mode is left without keeping what was changed. */
+    /** Edit mode is left without keeping what was changed, and its window goes. */
     public void close() throws Exception {
         mWallpaper.leaving(false);
         mWallpaper.attach(null);
         mHost.release();
+        mPicker.release();
         settle();
+        mWallpaper.release();
+        settle();
+        ReflectionHelpers.setStaticField(ShaderListPage.class, "sIndex", null);
     }
 }
