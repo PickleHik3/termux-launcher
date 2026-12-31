@@ -517,7 +517,7 @@ public final class ChromeInk {
     @Nullable private GlassBackdropCache.Freeze mMeasureFreeze;
 
     /** The glass store's crossing, or the freeze set by {@link #setMeasureFreeze}. */
-    private boolean measuringStopped() {
+    boolean measuringStopped() {
         if (mLegibility != null && mLegibility.crossing()) return true;
         return mMeasureFreeze != null && mMeasureFreeze.frozen();
     }

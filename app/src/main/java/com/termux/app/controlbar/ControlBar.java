@@ -2837,6 +2837,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (behind) {
             syncPeekGlass(false);
             mKeyboardPeek.setGlass(null);
+            inkKeyboardPeek();
         } else {
             restyle(false);
         }
@@ -3650,10 +3651,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * again on that page's face (ADR 0029 section 9), its glass left as it is.
      */
     public void reink() {
-        // First, for the inks below are the case's where one is worn.
-        if (mRetroCase != null) mRetroCase.readGround();
         mFeed.inks.refresh();
         mFeed.tint.refresh();
+        // After them: they end a crossing, in which nothing is read.
+        if (mRetroCase != null) mRetroCase.readGround();
         recoat();
     }
 
@@ -3663,8 +3664,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     private void inkKeyboardPeek() {
-        // The strip is the keyboard's slab, which can be more or less see-through than the bar.
-        com.termux.app.chrome.RetroCase worn = mRetroCase == null ? null : mRetroCase.keyboardInFront();
+        // The card is the keyboard's slab, which can be more or less see-through than the bar; on Docked's one sheet
+        // it is the bar's.
+        com.termux.app.chrome.RetroCase worn = mRetroCase == null ? null
+            : mSheetBehind ? mRetroCase.inFront() : mRetroCase.keyboardInFront();
         mKeyboardPeek.setInks(worn == null ? mHost.ink() : worn.ink, lampAccent(), worn);
     }
 

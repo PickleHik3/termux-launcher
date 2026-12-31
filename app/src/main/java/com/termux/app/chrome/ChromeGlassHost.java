@@ -90,17 +90,20 @@ public final class ChromeGlassHost {
         return inCase(glass(Wearer.SHEET, radiusPx, anchor, false), radiusPx, anchor, RetroCaseSkin.Slab.BARS, false);
     }
 
-    /** Tells {@code skin} what lies under its slabs, for print to read there; {@code worn} is a slab's glass. */
-    private void tellGround(@NonNull RetroCaseSkin skin, @NonNull TrmxGlass.Worn worn) {
+    /** Tells {@code skin} what lies under its slabs, for print to read there; what it was told stands in a crossing. */
+    private void tellGround(@NonNull RetroCaseSkin skin) {
         View bar = mSurfaces.controlBarView();
-        if (bar == null || bar.getWidth() == 0) return;
+        TrmxLookStore looks = mSurfaces.trmxLooks();
+        if (bar == null || bar.getWidth() == 0 || looks == null || mChrome.ink().measuringStopped()) return;
+        TrmxGlass.Worn worn = looks.wear(Wearer.DOCK);
         int[] at = new int[2];
         bar.getLocationOnScreen(at);
         int right = at[0] + bar.getWidth();
         // With no picture of the wallpaper to be had, a slab covers it as the glass does.
         boolean pictured = mSurfaces.wallpaperStillPossible() || sceneFrameStands(worn.blurDp, worn.opacityPercent);
         skin.setGround(pictured ? 0 : TrmxGlass.BARE_COVER_OPACITY_PERCENT,
-            under(at[0], at[1], right, at[1] + bar.getHeight()), under(at[0], 0, right, Math.round(TOP_DP * density())),
+            under(at[0], at[1], right, at[1] + bar.getHeight()),
+            under(0, 0, bar.getRootView().getWidth(), Math.round(TOP_DP * density())),
             mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
     }
 
@@ -197,7 +200,7 @@ public final class ChromeGlassHost {
         RetroCaseSkin.Slab slab = wearer == Wearer.DOCK ? RetroCaseSkin.Slab.BARS : RetroCaseSkin.Slab.KEYBOARD;
         RetroCaseSkin skin = mSurfaces.retroCase();
         if (skin != null) {
-            skin.setGroundReader(() -> tellGround(skin, worn));
+            skin.setGroundReader(() -> tellGround(skin));
             skin.readGround();
             skin.setOpacity(slab, opacityPercent);
         }
