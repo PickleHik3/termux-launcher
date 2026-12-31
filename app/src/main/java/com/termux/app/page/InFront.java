@@ -7,9 +7,8 @@ import java.util.function.Supplier;
 
 /**
  * What the user sees: a Workspace, or the page of Home's row the wall stands on. The one place that puts the two
- * together, as the wall knows nothing of the Workspaces and stays on its page behind them: Home when they were
- * reached from Home, the Assistant's page when they were reached from there. So the wall's page alone never says
- * what is in front; {@link #behind} asks for it by name.
+ * together, as the wall knows nothing of the Workspaces and stays on a page behind them. So the wall's page alone
+ * never says what is in front; {@link #behind} asks for it by name.
  *
  * <p>It keeps nothing: the wall and the tiling stack are read at each ask. Main thread only.
  */
@@ -43,7 +42,15 @@ public final class InFront {
         return !workspace() && behind() == page;
     }
 
-    /** The page the wall stands on, in front or behind a Workspace: where leaving the Workspace for Home's row leads. */
+    /**
+     * Whether Home has to be put behind the Workspace in front, now that it rests. Home always waits there, wherever
+     * the Workspace was opened from, so that going up from Workspace 1 leads to Home.
+     */
+    public boolean homeIsToWait() {
+        return workspace() && behind() == PageKind.ASSISTANT;
+    }
+
+    /** The page the wall stands on, in front or behind a Workspace: what shows as the Workspace is moved away. */
     @NonNull
     public PageKind behind() {
         return mWall.get();

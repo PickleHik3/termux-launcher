@@ -120,6 +120,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         /** Whether shells may be started now: the launcher's start has settled. */
         boolean shellsReady();
 
+        /** The place in front, and its panes, have come to rest where they stand. */
+        default void atRest() {}
+
         /** The running shell with handle {@code handle}, or null. */
         @Nullable TerminalSession liveShell(@NonNull String handle);
 
@@ -528,6 +531,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             () -> pictureOrdinal(mStack.current()));
         int background = TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND];
         mView.setGroundColor(ColorUtils.blendARGB(background | 0xFF000000, 0xFF000000, 0.35f));
+        mView.setRestListener(this::onPanesAtRest);
         mView.moveTo(currentLevel(), false);
         mHandler.postDelayed(mReplayBackstop, LINUX_REPLAY_BACKSTOP_MS);
         if (!mRelaunch.isEmpty()) armRelaunchBackstop(mRelaunch.panes());
@@ -3223,7 +3227,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * again (round 5 review P2-3). Null stops.
      */
     public void setRestListener(@Nullable Runnable listener) {
-        mView.setRestListener(listener);
+        mRestListener = listener;
+    }
+
+    @Nullable private Runnable mRestListener;
+
+    private void onPanesAtRest() {
+        if (mDestroyed) return;
+        mHost.atRest();
+        Runnable listener = mRestListener;
+        if (listener != null) listener.run();
     }
 
     /** A pane as it stands on screen, its name with it: edit mode's outlines (round 5). */

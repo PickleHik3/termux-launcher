@@ -26789,6 +26789,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (column.getVisibility() != visibility) column.setVisibility(visibility);
         }
 
+        @Override public void atRest() {
+            // Out of sight behind the Workspace, so at once: nothing of it slides.
+            if (mInFront.homeIsToWait() && mPaneWallController != null)
+                mPaneWallController.goToHomePageAt(mHomeSeam.index(), false);
+        }
+
         @Override public boolean shellsReady() {
             return trmxShellsReady();
         }
