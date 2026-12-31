@@ -23,6 +23,8 @@ public interface PaneSurfaceStyle {
     default boolean paneBorderEnabled() { return false; }
     /** The shared pre-blurred wallpaper frame at the configured radius, or null for none. */
     @Nullable android.graphics.Bitmap paneGlassBlurFrame();
+    /** The radius that frame is blurred at, dp. */
+    int paneGlassBlurDp();
     /** That frame's rect in screen coordinates. */
     @NonNull android.graphics.Rect paneGlassBlurFrameRect();
     /** Vibrancy filter applied to the frost, shared with every other glass surface. */

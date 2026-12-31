@@ -1165,8 +1165,6 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
 
     @Nullable
     private Bitmap obtainFlat(int blurRadiusDp, @NonNull View wallpaperFrame) {
-        // The wallpaper scene's live frame is blurred at the radius glass is asking for.
-        com.termux.app.chrome.scene.LiveSceneFrame.noteBlurRadius(blurRadiusDp);
         mLastAskedMs.put(blurRadiusDp, mClockMs.getAsLong());
         Rect frameRect = mSource.wallpaperFrameRect();
         boolean managedSource = mSource.useManagedWallpaperSource();

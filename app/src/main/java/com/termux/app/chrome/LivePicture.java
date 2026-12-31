@@ -274,7 +274,8 @@ public final class LivePicture implements GlassPicture {
      * keep the frame it had. Asked again by every plan, as a pane's Live slab asks in its draw.
      */
     void followScene() {
-        com.termux.app.chrome.scene.LiveSceneFrame.noteDrawn(mSceneRedraw);
+        com.termux.app.chrome.scene.LiveSceneFrame.noteDrawn(mSceneRedraw,
+            Math.round(mRadiusPx / mSurface.getResources().getDisplayMetrics().density));
     }
 
     /**

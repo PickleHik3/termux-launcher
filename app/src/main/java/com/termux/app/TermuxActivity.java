@@ -3927,9 +3927,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return obtainTerminalPaneGlassFrame();
             }
 
+            @Override public int paneGlassBlurDp() {
+                return mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0;
+            }
+
             @Override public boolean paneGlassCrossfade() {
-                int radiusDp = mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0;
-                return mChrome.blurCache().isCrossfadedRadius(radiusDp)
+                return mChrome.blurCache().isCrossfadedRadius(paneGlassBlurDp())
                     && !ReducedMotion.isEnabled(TermuxActivity.this);
             }
 

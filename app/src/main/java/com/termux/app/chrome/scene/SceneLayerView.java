@@ -241,6 +241,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     private volatile boolean mDark;
     private volatile int mAccent, mSurface, mOnSurface;
     private volatile int mLookGen;
+    /** Moves when the glass wants its frame at another blur: a scene at rest draws it once more. */
+    private volatile int mGlassBlurGen;
+    @NonNull private final Runnable mGlassBlurMoved = () -> {
+        mGlassBlurGen++;
+        wake();
+    };
     private static final com.termux.terminal.DebugChoice SHADER_GUARD = new com.termux.terminal.DebugChoice(
         SceneFramePolicy.PROP_SHADER_GUARD, "on", com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
     private static final com.termux.terminal.DebugChoice GLASS_DIV = new com.termux.terminal.DebugChoice(
@@ -303,6 +309,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         }
         getLocationOnScreen(mScreenLoc);
         LiveSceneFrame.setRoot(getRootView());
+        LiveSceneFrame.setBlurListener(mGlassBlurMoved);
         LiveSceneFrame.setRect(mScreenLoc[0], mScreenLoc[1], mScreenLoc[0] + getWidth(),
             mScreenLoc[1] + getHeight());
     }
@@ -659,6 +666,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         @Nullable private ShaderSafety.Quality mDrawQuality;
         @Nullable private ShaderSafety.Quality mSeenQuality;
         private int mSeenLookGen = -1;
+        private int mSeenGlassBlurGen;
         private int mSeenKnobsGen = -1;
         private int mSeenPanGen = -1;
         private long mSourceMtime = Long.MIN_VALUE;
@@ -758,6 +766,11 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 mSeenKnobsGen = mKnobsGen;
                 mSurfaceBlank = true;
             }
+            // The glass pass holds still while the user types, so its new blur waits for that too.
+            if (!typing && mGlassBlurGen != mSeenGlassBlurGen) {
+                mSeenGlassBlurGen = mGlassBlurGen;
+                mSurfaceBlank = true;
+            }
             long wakeAt = mWakeAtMs;
             if (wakeAt != mSeenWakeAtMs) {
                 mSeenWakeAtMs = wakeAt;
@@ -819,7 +832,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                     : SceneFramePolicy.nextCallbackDelayMs(false, period, mLastDrawNs, nowNs);
                 if (delayMs > 0L) choreographer().postFrameCallbackDelayed(mFrame, delayMs);
                 else choreographer().postFrameCallback(mFrame);
-            } else if (held && motion && !powerHold && !heavyHold && awake) {
+            } else if (held && motion && !powerHold && !heavyHold
+                && (awake || mGlassBlurGen != mSeenGlassBlurGen)) {
                 // Typing: sleep until the hold ends, then pick the motion back up.
                 mPosted = true;
                 choreographer().postFrameCallbackDelayed(mFrame, Math.max(1L, holdUntil - nowMs));
@@ -830,7 +844,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 // A wake or Keep moving set during this frame found the flag still up and posted
                 // nothing: they are looked at again like a touch record.
                 if (!mRing.isEmpty() || mWakeAtMs != mSeenWakeAtMs || mKeepMoving != mWake.keepMoving()
-                    || mKnobsGen != mSeenKnobsGen) {
+                    || mKnobsGen != mSeenKnobsGen || (!typing && mGlassBlurGen != mSeenGlassBlurGen)) {
                     start();
                 }
             }

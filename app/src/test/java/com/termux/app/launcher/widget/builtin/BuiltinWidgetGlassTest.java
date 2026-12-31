@@ -113,6 +113,7 @@ public class BuiltinWidgetGlassTest {
     private static PaneSurfaceStyle glass(boolean active, @Nullable Bitmap frame, int cornersDp) {
         return new PaneSurfaceStyle() {
             @Override public boolean isPaneGlassActive() { return active; }
+            @Override public int paneGlassBlurDp() { return 0; }
             @Override public Bitmap paneGlassBlurFrame() { return frame; }
             @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(0, 0, 100, 200); }
             @Override public android.graphics.ColorFilter paneGlassFrostFilter() { return null; }
@@ -414,6 +415,7 @@ public class BuiltinWidgetGlassTest {
         @Override public int tinted(int ground) { return ground | 0x40; }
 
         @Override public boolean isPaneGlassActive() { return look.isPaneGlassActive(); }
+        @Override public int paneGlassBlurDp() { return look.paneGlassBlurDp(); }
         @Override public Bitmap paneGlassBlurFrame() { return look.paneGlassBlurFrame(); }
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return look.paneGlassBlurFrameRect(); }
         @Override public android.graphics.ColorFilter paneGlassFrostFilter() { return null; }

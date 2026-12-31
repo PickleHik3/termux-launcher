@@ -64,6 +64,15 @@ public class WallpaperBlurCacheTest {
     }
 
     @Test
+    public void askingForAPictureHasNoSayInTheShadersBlur() {
+        // The pane style asks for one at Terminal background blur on every restyle and nothing draws
+        // it: that ask blurred the glass over a shader wallpaper by turns at its blur and the windows'.
+        int before = com.termux.app.chrome.scene.LiveSceneFrame.blurRadiusDp();
+        cache.obtain(before + 8, wallpaperFrame);
+        assertEquals(before, com.termux.app.chrome.scene.LiveSceneFrame.blurRadiusDp());
+    }
+
+    @Test
     public void theLeastRecentlyUsedRadiusIsEvictedAtTheCap() {
         for (int radius : new int[] {4, 8, 12, 16, 20, 24, 28, 32}) cache.obtain(radius, wallpaperFrame);
         assertEquals(WallpaperBlurCache.MAX_CACHED_WALLPAPER_BLUR_RADII, cache.residentRadiiCount());
