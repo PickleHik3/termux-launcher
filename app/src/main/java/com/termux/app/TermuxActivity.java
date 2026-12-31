@@ -29115,6 +29115,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (desktop == null) return out.put("front", "none");
             out.put("front", desktop.front().toString());
             out.put("display", desktop.displayPlaceNumber());
+            out.put("answers", answers(desktop));
             org.json.JSONArray workspaces = new org.json.JSONArray();
             for (int number = 1; number <= desktop.workspaceCount(); number++) {
                 org.json.JSONArray panes = new org.json.JSONArray();
@@ -29127,6 +29128,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 workspaces.put(new org.json.JSONObject().put("number", number).put("panes", panes));
             }
             return out.put("workspaces", workspaces);
+        }
+
+        /** What each holder of the place in front says now, for a script that holds them against each other (issue 564). */
+        @NonNull
+        private org.json.JSONObject answers(@NonNull com.termux.app.tiling.desktop.TilingDesktop desktop)
+                throws org.json.JSONException {
+            org.json.JSONObject out = new org.json.JSONObject();
+            out.put("moving", desktop.pagesAreMoving()
+                || mPaneWallController != null && mPaneWallController.wall().isMoving());
+            out.put("place", placeInFront().name());
+            out.put("wall", currentWallPage().name());
+            out.put("wallCommitted", String.valueOf(mPages.committedKind()));
+            out.put("wallChrome", mLastWallPage.name());
+            out.put("wallSettled", settledWallPage().name());
+            out.put("homeCommitted", mFrontCommittedHome);
+            out.put("homePageInFront", homePageInFront());
+            out.put("assistantInFront", aiPagePlace().inFront());
+            out.put("displayInFront", isDisplayWindowInFront());
+            out.put("lastWorkspace", desktop.lastWorkspace());
+            out.put("homePageOfStack", desktop.front().homePage());
+            out.put("homePageOfWall", mHomeSeam.pageInFront());
+            out.put("homePageOfKeyboard", mHomeKeyboardPageId);
+            out.put("shell", shellOnScreen() != null);
+            return out;
         }
 
         @Override
