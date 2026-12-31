@@ -260,7 +260,7 @@ public class DesktopMixTest {
             for (int i = 0; i < 3; i++) Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700));
         }
 
-        /** Adds each side with a window beside the one in view where the screen does not drag to it. */
+        /** Drags the screen to the window at each side of the one in view, and adds a drag that ends elsewhere. */
         void drags(@NonNull String when, @NonNull List<String> red) {
             Place front = desktop.stack().current();
             if (front.isHome() || !view().hasPage(front.workspaceNumber())) return;
@@ -270,12 +270,22 @@ public class DesktopMixTest {
             if (Float.isNaN(seen) || view().getWidth() > view().getHeight()) return;
             for (int step = -1; step <= 1; step += 2) {
                 float beside = seen + step;
-                if (beside < 0f || beside > page.mPicture.stops().length - 1) continue;
+                if (beside < 0f || beside > page.picture().stops().length - 1) continue;
                 com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
-                if (!screen.begin(true, step) || !screen.canStep(step))
-                    red.add("\n" + when + ": no drag from window " + seen + " to " + beside + " after " + done);
-                screen.cancel();
+                screen.begin(true, step);
+                float commit = screen.commitPx();
+                screen.follow(-2f * step * commit, commit);
+                screen.end(-2f * step * commit, 0f, commit);
                 settle();
+                did("drag " + step);
+                float now = desktop.columnAt(front.workspaceNumber());
+                if (now != beside) {
+                    red.add("\n" + when + ": a drag from window " + seen + " to " + beside + " ends at " + now + " after " + done);
+                    return;
+                }
+                // A maximised pane there has the room to itself: no row to drag on.
+                if (Float.isNaN(page.windowInView())) return;
+                seen = now;
             }
         }
 

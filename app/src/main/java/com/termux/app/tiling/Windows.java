@@ -752,9 +752,9 @@ public final class Windows {
         }
         State state = new State(windows, NONE, before.first, toArray(trail));
         if (shownFocus != null) {
-            // Focus that moved brings its pane into view; focus that stayed leaves pushes as they are.
-            state = shownFocus == previousFocus ? state.derive(state.windows, shownFocus, state.first)
-                : focus(state, shownFocus);
+            // Focus that moved brings its pane into view; focus that stayed leaves pushes as they are. Either is the
+            // one used last: a pane that traded places or joined tabs may stand behind another in the visits.
+            state = used(state, shownFocus, shownFocus != previousFocus);
         }
         return withFirst(state, metrics.shown());
     }
@@ -875,6 +875,12 @@ public final class Windows {
      */
     @NonNull
     public static State focus(@NonNull State state, long id) {
+        return used(state, id, true);
+    }
+
+    /** Focus on {@code id}, first in its window and in the trail; brought fully into view with {@code pins}. */
+    @NonNull
+    private static State used(@NonNull State state, long id, boolean pins) {
         int b = state.windowOf(id);
         if (b < 0) return state.derive(state.windows, NONE, state.first);
         Window window = state.windows.get(b);
@@ -882,7 +888,7 @@ public final class Windows {
         recent.add(id);
         for (long r : window.recent) if (r != id) recent.add(r);
         List<Window> windows = new ArrayList<>(state.windows);
-        windows.set(b, window.derive(pinToward(window.root, id), toArray(recent)));
+        windows.set(b, window.derive(pins ? pinToward(window.root, id) : window.root, toArray(recent)));
         // The window's visit comes first; each other window keeps its order, once.
         List<Long> trail = new ArrayList<>();
         trail.add(id);

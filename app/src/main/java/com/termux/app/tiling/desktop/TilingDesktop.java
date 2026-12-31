@@ -4148,7 +4148,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TilingWorkspace workspace = mStack.workspace(level);
         Windows.State state = workspace == null ? null : mWindows.get(workspace);
         if (state == null) return 0;
-        return Math.max(0, state.windowOf(state.front(metrics())));
+        // Asked on frames of a slide: the room is measured only where a Float has the focus.
+        return Math.max(0, state.windowOf(state.focused != Windows.NONE ? state.focused : state.front(metrics())));
     }
 
     /**
@@ -5521,7 +5522,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (number == current && fullScreen != null) {
                 frontWindow = frontLined = fullScreen.id();
             } else if (number == current && !fills) {
-                frontWindow = windowInFront(shownNow.front, state.front(metrics), shown, live, lands, scroll, viewport.width);
+                frontWindow = windowInFront(shownNow.front, state.front(metrics), shown, live, scroll, viewport.width);
                 // Under a focused Float too: its ground and line are what the screen shows round it.
                 if (bareIds.contains(frontWindow)) frontLined = frontWindow;
             }
@@ -5687,10 +5688,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * ({@link Windows.State#front}) while it is held, else the held one nearest the screen.
      */
     private long windowInFront(long front, long under, @NonNull ScrollingLayoutPolicy.Layout shown, @NonNull Set<Long> live,
-                               boolean lands, float scroll, float width) {
+                               float scroll, float width) {
         if (front != TilingStack.NO_PANE) return front;
-        // A Float landing from full screen is held as a pane till it floats: it is not the one behind it.
-        if (live.contains(under) && !(lands && under == mFloatLands)) return under;
+        if (live.contains(under)) return under;
         // The windows beside the one on screen are held too: the nearest is it.
         long found = TilingStack.NO_PANE;
         float nearest = Float.MAX_VALUE;
