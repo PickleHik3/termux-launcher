@@ -12826,6 +12826,47 @@ public class TilingDesktopTest {
         assertEquals(Place.home(0), desktop.stack().current());
     }
 
+    /**
+     * Home is put behind a Workspace once that one rests. Going to a window its row does not stand on makes the row
+     * jump, which is a rest of its own, while the Assistant's page still slides away (review, 2026-12-31).
+     */
+    @Test public void theHostHearsRestOnlyOnceThePlaceInFrontStands() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        long first = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        host.restsOf = desktop;
+        host.motion = true;
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+        try {
+            assertTrue(desktop.focusPane(first));
+            for (int frame = 0; frame < 5; frame++)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertTrue("the slide is under way", ((TilingDesktopView) desktop.view()).isMoving());
+            assertEquals("not yet", Collections.emptyList(), host.rests);
+            for (int frame = 0; frame < 60; frame++)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertTrue("once it stands", host.rests.contains(Place.workspace(1) + " still"));
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+        for (boolean motion : new boolean[] {false, true}) {
+            host.motion = motion;
+            desktop.run(TilingInput.Command.UP);
+            idle();
+            host.rests.clear();
+            desktop.run(TilingInput.Command.DOWN);
+            idle();
+            assertTrue("without a slide too", host.rests.contains(Place.workspace(1) + " still"));
+        }
+    }
+
     /** What the wallpaper is told as the windows move: "slides", or "stands" for one that has another number at once. */
     private static List<String> windowsTold(@NonNull TilingDesktop desktop) {
         List<String> told = new ArrayList<>();
@@ -13338,6 +13379,14 @@ public class TilingDesktopTest {
             homeTravel = travel;
             homeAway = travel >= 1f;
             leastHomeTravel = Math.min(leastHomeTravel, travel);
+        }
+
+        /** What was in front and whether it stood still, each time the place in front came to rest. */
+        final List<String> rests = new ArrayList<>();
+        @Nullable TilingDesktop restsOf;
+        @Override public void atRest() {
+            TilingDesktopView view = restsOf == null ? null : (TilingDesktopView) restsOf.view();
+            if (view != null) rests.add(restsOf.stack().current() + (view.isMoving() ? " moving" : " still"));
         }
 
         /** The least Home travel seen since it was last reset: below 1, Home showed. */

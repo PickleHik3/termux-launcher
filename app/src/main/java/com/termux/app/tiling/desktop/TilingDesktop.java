@@ -120,7 +120,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         /** Whether shells may be started now: the launcher's start has settled. */
         boolean shellsReady();
 
-        /** The place in front, and its panes, have come to rest where they stand. */
+        /** The place in front has come to rest: nothing of the one before it shows. */
         default void atRest() {}
 
         /** The running shell with handle {@code handle}, or null. */
@@ -3234,7 +3234,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     private void onPanesAtRest() {
         if (mDestroyed) return;
-        mHost.atRest();
+        // A row of windows that jumps says so too, with the place it is in still on its way.
+        if (mView.standsOn(currentLevel())) mHost.atRest();
         Runnable listener = mRestListener;
         if (listener != null) listener.run();
     }
