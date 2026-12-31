@@ -32,7 +32,9 @@ The launcher is a stack of places:
   time. A window holds one or more **panes**.
 - A **pane** is one shell or one Linux app; both are the same kind of tile. See
   [Workspaces, windows and panes](Panes_Windows_And_Sessions.md).
-- The **AI page** (off by default) stands to the left of Home page 1. See
+- The **AI page** (off by default) stands to the left of Home page 1 and of every Workspace: swipe right
+  on a Workspace's first window to open it, and back to return to that Workspace. It is one page, with the
+  same chats everywhere. Up and down on it go to the Workspaces above and below the one you came from. See
   [On-device AI](On_Device_AI.md).
 - The **Display** (optional) is a place of its own among the Workspaces for Linux apps' screen. See
   [The Linux display](X11_Display.md).

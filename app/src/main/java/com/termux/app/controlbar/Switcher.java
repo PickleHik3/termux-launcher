@@ -195,6 +195,10 @@ public final class Switcher {
 
     /** The screen went with a finger and stays where it now is: a screen reader is told where. */
     void sayFront(@NonNull View bar) {
+        if (mHost.aiPage().inFront()) {
+            bar.announceForAccessibility(mActivity.getString(R.string.switcher_ai_page));
+            return;
+        }
         for (StackOverviewModel.Row row : StackOverviewModel.of(mHost.stack(), mHost::titleOf).rows()) {
             if (row.front) bar.announceForAccessibility(label(mActivity, row));
         }

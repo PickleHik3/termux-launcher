@@ -3,7 +3,7 @@
      English is the declaration's own text, word for word; a name another text already had is not repeated here. -->
 <resources>
     <string name="setting_home_ai_page_name">AI page</string>
-    <string name="setting_home_ai_page_line">Adds the Assistant as a page to the left of your first Home page.</string>
+    <string name="setting_home_ai_page_line">Adds the Assistant as a page to the left of Home and your Workspaces.</string>
     <string name="setting_home_label_size_line">How large the names under Home\'s icons and folders are.</string>
     <string name="setting_home_label_two_lines_line">Lets a long name under a Home icon take a second line.</string>
     <string name="setting_home_label_shadow_line">Puts a soft shadow under Home\'s names, so they read on a light wallpaper.</string>

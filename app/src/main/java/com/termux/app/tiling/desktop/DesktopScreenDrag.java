@@ -140,7 +140,9 @@ final class DesktopScreenDrag implements ScreenDrag {
         if (step == 0) return false;
         switch (mMoves) {
             case PLACES: return leads(step);
-            case WINDOWS: return mDesk.paneBeside(step) != Windows.NONE;
+            case WINDOWS:
+                long beside = mDesk.paneBeside(step);
+                return beside == Windows.EDGE ? leads(step) : beside != Windows.NONE;
             case PAGES: return mPages != null && mPages.canTurn(step);
             default: return false;
         }

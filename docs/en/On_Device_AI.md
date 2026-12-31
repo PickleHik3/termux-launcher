@@ -318,7 +318,7 @@ and you stay where you are unless you ask it to take you there.
   for it.
 
 **Settings › AI › Assistant** has the rest: the **AI page** switch, which adds the Assistant as a
-page left of Home's first page, and what it **Runs on**. With an online model it also shows what the Assistant
+page left of Home and your Workspaces, and what it **Runs on**. With an online model it also shows what the Assistant
 may do, what it uses ([memory, skills, projects](#teach-the-assistant-and-let-it-remember) and
 [extensions](#add-extensions-to-the-assistant)) and how it answers. A change there counts from the next answer, and only for answers from an
 online model.

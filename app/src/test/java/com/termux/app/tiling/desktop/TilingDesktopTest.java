@@ -12950,6 +12950,31 @@ public class TilingDesktopTest {
         assertEquals(0f, view.pageAt(2).getTranslationY(), 0f);
     }
 
+    /** Past the last window lies nothing: no tick, no lean, and the marks stay (review, 2026-12-31). */
+    @Test public void aDragPastTheLastWindowHasNowhereToGo() throws Exception {
+        TilingDesktop desktop = besideTheAssistant(3, 2);
+        List<Float> shares = new ArrayList<>();
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        desktop.setScreenDragWatcher(new com.termux.app.tiling.ScreenDrag.Watcher() {
+            @Override public void onScreenDragged(boolean sideways, int step, float share) { shares.add(share); }
+            @Override public void onScreenDragEnded(boolean sideways, int step) {}
+        });
+        for (boolean assistant : new boolean[] {true, false}) {
+            host.assistant = assistant;
+            assertTrue("the row gives a little", screen.begin(true, 1));
+            assertFalse(screen.canStep(1));
+            screen.follow(-300f, screen.commitPx());
+            assertEquals(0, screen.end(-300f, 0f, screen.commitPx()));
+            idle();
+            assertEquals("W2", inFront(desktop));
+        }
+        assertEquals(java.util.Arrays.asList(0f, 0f), shares);
+        host.assistant = true;
+        assertTrue(screen.begin(true, 1));
+        assertTrue("the other way the Assistant stands", screen.canStep(-1));
+        screen.cancel();
+    }
+
     /** The Workspace it stands beside closes: the Assistant stays, beside the one that has its place now. */
     @Test public void theAssistantStaysWhenItsWorkspaceCloses() throws Exception {
         TilingDesktop desktop = besideTheAssistant(4, 4);

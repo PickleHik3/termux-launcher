@@ -933,7 +933,8 @@ public final class PaneWallLayout extends ViewGroup
             // A keyboard still settling from a swipe lands before the wall moves.
             settleKeyboardRevealNow();
             mDragging = true;
-            mElsewhere = mListener == null ? null : mListener.dragElsewhere(mCurrent);
+            // A slide the finger catches stays the wall's: it has yet to come to rest.
+            mElsewhere = mListener == null || mOffsetPx != 0f ? null : mListener.dragElsewhere(mCurrent);
             mElsewhereBegan = false;
             if (mElsewhere != null) {
                 getLocationOnScreen(mElsewhereAt);

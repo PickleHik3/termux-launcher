@@ -123,4 +123,51 @@ public class SwitcherWindowsTest {
         assertEquals(Collections.singletonList(Place.home(2)), went);
         assertEquals("the page turns at once, not with a second slide", Collections.singletonList(2), settled);
     }
+
+    /** From the Assistant beside a Workspace a flick goes by the desktop's rule, not to Home's page 1. */
+    @Test public void aFlickFromTheAssistantBesideAWorkspaceGoesBackThere() {
+        boolean[] front = {true};
+        boolean[] beside = {true};
+        List<Place> went = new ArrayList<>();
+        List<CharSequence> said = new ArrayList<>();
+        TilingStack home = TilingStack.empty(2);
+        home.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        home.goTo(Place.home(0));
+        Activity activity = (Activity) bar.getContext();
+        View speaking = new View(activity) {
+            @Override public void announceForAccessibility(CharSequence text) { said.add(text); }
+        };
+        Switcher from = new Switcher(activity, new Switcher.Host() {
+            @NonNull @Override public TilingStack stack() { return home; }
+            @Override public boolean goTo(@NonNull Place place) { went.add(place); return home.goTo(place); }
+            @NonNull @Override public com.termux.app.page.AiPageReach aiPage() {
+                return new com.termux.app.page.AiPageReach() {
+                    @Override public boolean shows() { return true; }
+                    @Override public boolean inFront() { return front[0]; }
+                    @Override public boolean behind() { return front[0]; }
+                    @Override public boolean besideWorkspace() { return beside[0]; }
+                    @Override public boolean show() { return true; }
+                };
+            }
+            @Override public boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
+                stepped.add("step " + dir);
+                front[0] = false;
+                return home.goTo(Place.workspace(1));
+            }
+        });
+        String assistant = activity.getString(com.termux.R.string.switcher_ai_page);
+        from.sayFront(speaking);
+        assertEquals("a finger that brought it says its name", Collections.singletonList(assistant), said);
+
+        from.flick(speaking, JoystickSteps.Dir.RIGHT);
+        assertEquals(Collections.singletonList("step RIGHT"), stepped);
+        assertEquals(Place.workspace(1), home.current());
+        assertEquals(Collections.emptyList(), went);
+
+        front[0] = true;
+        beside[0] = false;
+        home.goTo(Place.home(0));
+        from.flick(speaking, JoystickSteps.Dir.RIGHT);
+        assertEquals("beside Home it is Home's first page", Collections.singletonList(Place.home(0)), went);
+    }
 }

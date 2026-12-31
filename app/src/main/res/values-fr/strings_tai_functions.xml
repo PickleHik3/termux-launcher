@@ -28,7 +28,7 @@
     <string name="tai_fn_name_read_aloud">Lire à voix haute</string>
     <string name="tai_fn_name_app_categories">Catégories d’applis</string>
     <string name="tai_fn_name_embeddings">Recherche par le sens</string>
-    <string name="tai_fn_line_assistant">Une page de discussion à gauche de l’accueil</string>
+    <string name="tai_fn_line_assistant">Une page de discussion à gauche de l’accueil et de vos Workspaces</string>
     <string name="tai_fn_line_voice_typing">Parlez au lieu de taper</string>
     <string name="tai_fn_line_tidy_dictation">Nettoie ce que vous avez dit</string>
     <string name="tai_fn_line_read_aloud">Lit du texte à voix haute</string>

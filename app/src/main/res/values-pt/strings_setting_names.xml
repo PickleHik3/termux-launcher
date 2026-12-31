@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="setting_home_ai_page_name">Página de IA</string>
-    <string name="setting_home_ai_page_line">Adiciona o Assistente como uma página à esquerda da primeira página do Início.</string>
+    <string name="setting_home_ai_page_line">Adiciona o Assistente como uma página à esquerda do Início e dos seus Workspaces.</string>
     <string name="setting_home_label_size_line">O tamanho dos nomes sob os ícones e as pastas do Início.</string>
     <string name="setting_home_label_two_lines_line">Deixa um nome longo sob um ícone do Início ocupar uma segunda linha.</string>
     <string name="setting_home_label_shadow_line">Põe uma sombra suave nos nomes do Início, para ler sobre um papel de parede claro.</string>

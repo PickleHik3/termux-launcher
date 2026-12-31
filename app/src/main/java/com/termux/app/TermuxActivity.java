@@ -19219,6 +19219,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * becomes the layout, the keyboard the page wants and the content's room among it.
      */
     private void settlePlaceChrome(@NonNull com.termux.app.page.PageKind page) {
+        if (page == com.termux.app.page.PageKind.HOME && mTilingDesktop != null) mTilingDesktop.onRowOnHome();
         // A landing still waiting for its post lands first, so this settle reads it done.
         flushLandedFrameSettle();
         Trace.beginSection("Wall.settleChrome");
@@ -20446,7 +20447,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // already travelled there with the slide; this is where what they showed
         // becomes the layout.
         mSettledWallPage = page;
-        if (page == com.termux.app.page.PageKind.HOME && mTilingDesktop != null) mTilingDesktop.onRowOnHome();
         settlePlaceChrome(page);
         if (page == com.termux.app.page.PageKind.HOME) showNoticesOnHomeArrival();
         restoreInAppKeyboardTypingClaim();
