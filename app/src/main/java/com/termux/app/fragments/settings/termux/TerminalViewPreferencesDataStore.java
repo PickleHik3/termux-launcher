@@ -67,7 +67,6 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
         switch (key) {
             case "terminal_cursor_trail_style":
                 mPreferences.setTerminalCursorTrailStyle(value);
-                TermuxActivity.requestTermuxActivityStylingOnNextResume(mContext, false);
                 break;
             case "terminal_engine":
                 // Read when a pane is opened; open panes keep their engine.
