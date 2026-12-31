@@ -24,9 +24,6 @@ final class AssistantAttachCard {
         /** Who answers in the chat. */
         @NonNull Answers answers();
 
-        /** The model's readable name. */
-        @NonNull String modelName();
-
         void chooseModel(@NonNull AssistantPopupCard.Anchor at);
 
         void addFile();
@@ -67,8 +64,7 @@ final class AssistantAttachCard {
         AssistantCardList list = new AssistantCardList(c, p).title(title);
         Answers answers = host.answers();
         if (answers == Answers.PLAIN_MODEL) {
-            list.note(c.getString(R.string.assistant_add_words_only, host.modelName()))
-                .row(R.drawable.ic_ms_auto_awesome, c.getString(R.string.assistant_choose_model), null, 0, () -> host.chooseModel(at));
+            list.row(R.drawable.ic_ms_auto_awesome, c.getString(R.string.assistant_choose_model), null, 0, () -> host.chooseModel(at));
         } else {
             list.row(R.drawable.ic_rl_file, c.getString(R.string.assistant_add_file), null, 0, () -> {
                 card.dismiss();

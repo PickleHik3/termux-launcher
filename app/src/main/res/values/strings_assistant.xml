@@ -69,7 +69,6 @@
     <string name="assistant_share_chip">%1$s · %2$s</string>
     <string name="assistant_share_stop">Stop sharing %1$s</string>
     <string name="assistant_add_title">Attach</string>
-    <string name="assistant_add_words_only">%1$s reads only what you write. An online model can also use files, terminals and folders.</string>
     <string name="assistant_add_terminal">Terminal</string>
     <string name="assistant_add_file">File</string>
     <string name="assistant_add_file_blind">%1$s takes no files</string>

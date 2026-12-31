@@ -67,7 +67,6 @@
     <string name="assistant_share_chip">%1$s · %2$s</string>
     <string name="assistant_share_stop">%1$s nicht mehr teilen</string>
     <string name="assistant_add_title">Anhängen</string>
-    <string name="assistant_add_words_only">%1$s liest nur, was du schreibst. Ein Online-Modell kann auch Dateien, Terminals und Ordner nutzen.</string>
     <string name="assistant_add_terminal">Terminal</string>
     <string name="assistant_add_file">Datei</string>
     <string name="assistant_add_file_blind">%1$s nimmt keine Dateien an</string>
