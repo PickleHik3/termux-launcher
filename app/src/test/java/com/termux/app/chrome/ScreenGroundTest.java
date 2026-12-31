@@ -19,8 +19,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.page.PageKind;
-import com.termux.app.tiling.desktop.BareGround;
-import com.termux.app.tiling.desktop.StackMotion;
 import com.termux.app.wall.PaneWallLayout;
 import com.termux.app.window.FramePipeline;
 import com.termux.app.window.FrameStep;
@@ -48,11 +46,12 @@ public class ScreenGroundTest {
 
     /** The Workspaces' tint at 40 percent, and Home's at 20. */
     private static final int WORKSPACE = 0x66000000, HOME = 0x33000000;
+    private static final long MOVE_MS = 260L;
     private static final Rect ABOVE = new Rect(0, 0, 400, 40);
 
     private final FakeWindow window = new FakeWindow();
     private final FramePipeline frames = new FramePipeline();
-    private final ScreenGround ground = new ScreenGround(window, frames);
+    private final ScreenGround ground = new ScreenGround(window, window, frames);
     private GroundStripView strip;
 
     @Before public void setUp() {
@@ -85,7 +84,7 @@ public class ScreenGroundTest {
     }
 
     private static void runFade() {
-        pass(StackMotion.MOVE_MS * 2);
+        pass(MOVE_MS * 2);
     }
 
     @Test public void homeAndTheWorkspacesWearTheirOwnTint() {
@@ -109,7 +108,7 @@ public class ScreenGroundTest {
 
     private ScreenGround windowWithout() {
         window.wallpaper = false;
-        return new ScreenGround(window, new FramePipeline());
+        return new ScreenGround(window, window, new FramePipeline());
     }
 
     @Test public void theTintComesWithTheWorkspaceAndIsReadOnlyAtRest() {
@@ -128,7 +127,7 @@ public class ScreenGroundTest {
 
     @Test public void aBareWindowsGroundFadesInAndIsReadOnceThere() {
         onWorkspace();
-        ground.setWindow(BareGround.shell(0x80112233, 12), true);
+        ground.setWindow(BareGround.shell(0x80112233, 12), true, MOVE_MS);
         assertTrue(ground.isBare());
         assertEquals("the fade starts from the tint", WORKSPACE, strip.stackGround());
         assertEquals(Collections.singletonList("turned"), window.heard);
@@ -141,11 +140,11 @@ public class ScreenGroundTest {
 
     @Test public void aFadeTurnedBackGoesOnFromWhereItStands() {
         onWorkspace();
-        ground.setWindow(BareGround.shell(0x80112233, 12), true);
-        pass(StackMotion.MOVE_MS / 2);
+        ground.setWindow(BareGround.shell(0x80112233, 12), true, MOVE_MS);
+        pass(MOVE_MS / 2);
         int half = strip.bareGlassAlpha();
         assertTrue("part way: " + half, half > 0 && half < 255);
-        ground.setWindow(BareGround.shell(0x80112233, 12), false);
+        ground.setWindow(BareGround.shell(0x80112233, 12), false, MOVE_MS);
         assertEquals(half, strip.bareGlassAlpha());
         runFade();
         assertEquals(0, strip.bareGlassAlpha());
@@ -155,13 +154,13 @@ public class ScreenGroundTest {
 
     @Test public void theWindowsGlassIsBuiltOnceAndAgainWhenItsFrameIsAnother() {
         onWorkspace();
-        ground.setWindow(BareGround.shell(0, 12), true);
+        ground.setWindow(BareGround.shell(0, 12), true, MOVE_MS);
         runFade();
         assertEquals(1, window.built);
         ground.redressGlass();
-        ground.setWindow(null, false);
+        ground.setWindow(null, false, MOVE_MS);
         runFade();
-        ground.setWindow(BareGround.shell(0, 12), true);
+        ground.setWindow(BareGround.shell(0, 12), true, MOVE_MS);
         runFade();
         assertEquals("kept while Home was in front", 1, window.built);
         window.frame = newFrame();
@@ -170,22 +169,22 @@ public class ScreenGroundTest {
         ground.forgetGlass();
         ground.redressGlass();
         assertEquals("a window wears it: it is not let go", 2, window.built);
-        ground.setWindow(null, false);
+        ground.setWindow(null, false, MOVE_MS);
         runFade();
         ground.forgetGlassUnless(frame -> frame == window.frame);
-        ground.setWindow(BareGround.shell(0, 12), true);
+        ground.setWindow(BareGround.shell(0, 12), true, MOVE_MS);
         runFade();
         assertEquals("its frame is held", 2, window.built);
-        ground.setWindow(null, false);
+        ground.setWindow(null, false, MOVE_MS);
         runFade();
         ground.forgetGlassUnless(frame -> false);
-        ground.setWindow(BareGround.shell(0, 12), true);
+        ground.setWindow(BareGround.shell(0, 12), true, MOVE_MS);
         assertEquals("its frame went", 3, window.built);
     }
 
     @Test public void theColourUnderALinuxWindowIsReadByTheBarStandingOnIt() {
         onWorkspace();
-        ground.setWindow(BareGround.shell(0, 0), true);
+        ground.setWindow(BareGround.shell(0, 0), true, MOVE_MS);
         runFade();
         window.heard.clear();
         ground.setUnderWindow(0xFFE0E0E0, 0, 1f, 0f, 0xFFE0E0E0);
@@ -208,7 +207,7 @@ public class ScreenGroundTest {
 
     @Test public void aGlassOverABlurrierWindowIsTakenAtItsBlur() {
         onWorkspace();
-        ground.setWindow(BareGround.shell(0, 20), false);
+        ground.setWindow(BareGround.shell(0, 20), false, MOVE_MS);
         assertEquals("a split's reaches the chrome", 20, ground.blurUnder(8, true));
         assertEquals("and nothing else", 8, ground.blurUnder(8, false));
         assertEquals(30, ground.blurUnder(30, true));
@@ -220,7 +219,7 @@ public class ScreenGroundTest {
         return Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
     }
 
-    private static final class FakeWindow implements ScreenGround.Host {
+    private static final class FakeWindow implements ScreenGround.Host, ScreenGround.Glass {
         final List<String> heard = new ArrayList<>();
         final int base = 0xFF101820;
         boolean wallpaper = true;
@@ -228,7 +227,7 @@ public class ScreenGroundTest {
         int built;
 
         @Override public boolean wallpaperShows() { return wallpaper; }
-        @Override public boolean wallpaperSampleable() { return wallpaper; }
+        @Override public boolean sampleable() { return wallpaper; }
         @Override public boolean liveBlur() { return false; }
         @Override public int workspaceTintPercent() { return 40; }
         @Override public int homeTintPercent() { return 20; }
@@ -240,11 +239,11 @@ public class ScreenGroundTest {
             into.set(0, 700, 400, 800);
             return true;
         }
-        @Nullable @Override public GlassStack.Spec glassSpec(@NonNull BareGround ground) {
+        @Nullable @Override public GlassStack.Spec spec(@NonNull BareGround ground) {
             return SheetGlass.trmxSpec(0f, null, ground.blurDp, ground.glassTintPercent, 3, true);
         }
-        @Nullable @Override public Bitmap glassFrame(int blurDp) { return frame; }
-        @NonNull @Override public Drawable glass(@NonNull BareGround ground, @NonNull View anchor, @Nullable Bitmap frame) {
+        @Nullable @Override public Bitmap frame(int blurDp) { return frame; }
+        @NonNull @Override public Drawable build(@NonNull BareGround ground, @NonNull View anchor, @Nullable Bitmap frame) {
             built++;
             return new ColorDrawable();
         }

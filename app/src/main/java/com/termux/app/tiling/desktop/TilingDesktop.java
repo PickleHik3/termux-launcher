@@ -15,6 +15,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.termux.R;
+import com.termux.app.chrome.BareGround;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.PaneRequest;
 import com.termux.app.terminal.TerminalFocus;

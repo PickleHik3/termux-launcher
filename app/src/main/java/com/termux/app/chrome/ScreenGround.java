@@ -16,8 +16,6 @@ import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.page.PageKind;
 import com.termux.app.terminal.TerminalSurfacePolicy;
-import com.termux.app.tiling.desktop.BareGround;
-import com.termux.app.tiling.desktop.StackMotion;
 import com.termux.app.wall.PaneWallLayout;
 import com.termux.app.wall.PaneWallPolicy;
 import com.termux.app.window.FramePipeline;
@@ -43,9 +41,6 @@ public final class ScreenGround {
         /** Whether the wallpaper shows behind everything (Show wallpaper). */
         boolean wallpaperShows();
 
-        /** Whether there is a wallpaper picture glass may sample. */
-        boolean wallpaperSampleable();
-
         /** Whether glass is drawn from a Live picture, which sees the ground at any blur. */
         boolean liveBlur();
 
@@ -70,15 +65,6 @@ public final class ScreenGround {
         /** Writes where the control bar stands on screen; false without one. Allocates nothing. */
         boolean barRect(@NonNull Rect into);
 
-        /** The glass a pane wears as {@code ground} says; null before it can be told. */
-        @Nullable GlassStack.Spec glassSpec(@NonNull BareGround ground);
-
-        /** The stored frame that glass samples now; null while it bakes. */
-        @Nullable Bitmap glassFrame(int blurDp);
-
-        /** That glass built on {@code frame}, aimed at {@code anchor}. */
-        @NonNull Drawable glass(@NonNull BareGround ground, @NonNull View anchor, @Nullable Bitmap frame);
-
         /** The window in front turned bare or got its frame back. */
         void onBareTurned();
 
@@ -89,9 +75,25 @@ public final class ScreenGround {
         void onGroundRead();
     }
 
+    /** The glass the panes wear on the stored frame, which a bare window's screen wears too. */
+    public interface Glass {
+        /** Whether there is a wallpaper picture glass may sample. */
+        boolean sampleable();
+
+        /** What a pane wearing {@code ground} has for glass; null before it can be told. */
+        @Nullable GlassStack.Spec spec(@NonNull BareGround ground);
+
+        /** The stored frame that glass samples now; null while it bakes. */
+        @Nullable Bitmap frame(int blurDp);
+
+        /** That glass built on {@code frame}, aimed at {@code anchor}. */
+        @NonNull Drawable build(@NonNull BareGround ground, @NonNull View anchor, @Nullable Bitmap frame);
+    }
+
     private static final int MAX_CELLS = 8;
 
     @NonNull private final Host mHost;
+    @NonNull private final Glass mPaneGlass;
     @NonNull private final FramePipeline mFrames;
     @Nullable private GroundStripView mStrip;
     @Nullable private PaneWallLayout mWall;
@@ -132,8 +134,9 @@ public final class ScreenGround {
     private boolean mReadLive;
     @NonNull private final Rect mBarRect = new Rect();
 
-    public ScreenGround(@NonNull Host host, @NonNull FramePipeline frames) {
+    public ScreenGround(@NonNull Host host, @NonNull Glass paneGlass, @NonNull FramePipeline frames) {
         mHost = host;
+        mPaneGlass = paneGlass;
         mFrames = frames;
         frames.bind(FrameStep.WORKSPACE_GROUND, this::follow);
     }
@@ -297,8 +300,11 @@ public final class ScreenGround {
 
     // ---- the window in front
 
-    /** The window in front wears {@code ground}, and stands {@code bare}; null for no window. */
-    public void setWindow(@Nullable BareGround ground, boolean bare) {
+    /**
+     * The window in front wears {@code ground}, and stands {@code bare}; null for no window. Turning
+     * bare or framed takes the {@code moveMs} the window's own motion does.
+     */
+    public void setWindow(@Nullable BareGround ground, boolean bare, long moveMs) {
         BareGround nowBare = bare ? ground : null;
         if (BareGround.same(mBare, nowBare) && BareGround.same(mWindow, ground)) return;
         boolean turned = (mBare != null) != (nowBare != null);
@@ -308,7 +314,7 @@ public final class ScreenGround {
         GroundStripView strip = shown();
         if (strip == null) return;
         if (turned && ValueAnimator.areAnimatorsEnabled()) {
-            fade(strip, nowBare != null);
+            fade(strip, nowBare != null, moveMs);
             return;
         }
         if (!turned && ground != null && mFade != null) {
@@ -339,10 +345,9 @@ public final class ScreenGround {
 
     /**
      * The screen around the window turning bare ({@code in}) or framed cross-fades between the
-     * Wallpaper tint and the window's glass and ground, over the window's own motion
-     * ({@link StackMotion#MOVE_MS}); what stands at the end is {@link #wear}'s.
+     * Wallpaper tint and the window's glass and ground; what stands at the end is {@link #wear}'s.
      */
-    private void fade(@NonNull GroundStripView strip, boolean in) {
+    private void fade(@NonNull GroundStripView strip, boolean in, long ms) {
         // A fade still running is turned back where it stands: the next goes on from there, as
         // the window's frames go on from where the turned-back slide left them.
         ValueAnimator running = mFade;
@@ -367,7 +372,7 @@ public final class ScreenGround {
         // The window's frame grows or shrinks meanwhile: the holes follow it frame by frame.
         arm();
         ValueAnimator fade = ValueAnimator.ofFloat(0f, 1f);
-        fade.setDuration(StackMotion.moveMs(strip.getContext()));
+        fade.setDuration(ms);
         fade.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
             strip.setStackGround(GroundBands.lerp(from, to, t));
@@ -417,8 +422,8 @@ public final class ScreenGround {
      */
     private void dressGlass(@NonNull GroundStripView strip) {
         BareGround window = mWindow;
-        boolean sampleable = mHost.wallpaperSampleable();
-        GlassStack.Spec spec = window == null || !window.wearsGlass() || !sampleable ? null : mHost.glassSpec(window);
+        boolean sampleable = mPaneGlass.sampleable();
+        GlassStack.Spec spec = window == null || !window.wearsGlass() || !sampleable ? null : mPaneGlass.spec(window);
         if (spec == null) {
             // With Home in front the glass is kept, for the next Workspace wears it again rather than
             // one built in the first frame of its slide (5 ms on pong). Its panes hold the same frame;
@@ -428,13 +433,13 @@ public final class ScreenGround {
             strip.setBareGlass(null, 0, 0);
             return;
         }
-        Bitmap frame = mHost.glassFrame(window.blurDp);
+        Bitmap frame = mPaneGlass.frame(window.blurDp);
         // The tint's hue is not in the spec: its ink, which carries it, keys the glass too.
         if (mGlass == null || !spec.equals(mGlassSpec) || frame != mGlassFrame || window.glassInk != mGlassInk) {
             mGlassSpec = spec;
             mGlassFrame = frame;
             mGlassInk = window.glassInk;
-            mGlass = mHost.glass(window, strip, frame);
+            mGlass = mPaneGlass.build(window, strip, frame);
         }
         strip.setBareGlass(mGlass, window.blurDp, window.glassInk);
     }

@@ -5035,11 +5035,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     // ---- what stands behind the windows
 
     /** The ground behind the windows: every page's, a Workspace's tint, and what a bare window lays round it. */
-    private final com.termux.app.chrome.ScreenGround mGround = new com.termux.app.chrome.ScreenGround(new GroundHost(), mFrames);
+    private final com.termux.app.chrome.ScreenGround mGround =
+        new com.termux.app.chrome.ScreenGround(new GroundHost(), new GroundGlass(), mFrames);
+
+    /** The panes' own glass, for the screen round a bare window. */
+    private final class GroundGlass implements com.termux.app.chrome.ScreenGround.Glass {
+        @Override public boolean sampleable() { return wallpaperSampleable(); }
+
+        @Nullable @Override public com.termux.app.chrome.GlassStack.Spec spec(@NonNull com.termux.app.chrome.BareGround ground) {
+            return mPreferences == null || mChrome == null ? null
+                : paneGlassSpec(0f, ground.blurDp, ground.glassTintPercent, false);
+        }
+
+        @Nullable @Override public Bitmap frame(int blurDp) { return paneGlassFrame(blurDp); }
+
+        @NonNull @Override public Drawable build(@NonNull com.termux.app.chrome.BareGround ground, @NonNull View anchor,
+                                                 @Nullable Bitmap frame) {
+            return storedPaneGlass(0f, anchor, ground.blurDp, ground.glassTintPercent, frame, false);
+        }
+    }
 
     private final class GroundHost implements com.termux.app.chrome.ScreenGround.Host {
         @Override public boolean wallpaperShows() { return shouldUseWallpaperPassthroughMode(); }
-        @Override public boolean wallpaperSampleable() { return TermuxActivity.this.wallpaperSampleable(); }
         @Override public boolean liveBlur() { return mLiveBlur; }
 
         @Override public int workspaceTintPercent() {
@@ -5071,19 +5088,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             into.set(mControlBarAt[0], mControlBarAt[1], mControlBarAt[0] + bar.getWidth(),
                 mControlBarAt[1] + bar.getHeight());
             return true;
-        }
-
-        @Nullable @Override public com.termux.app.chrome.GlassStack.Spec glassSpec(
-                @NonNull com.termux.app.tiling.desktop.BareGround ground) {
-            return mPreferences == null || mChrome == null ? null
-                : paneGlassSpec(0f, ground.blurDp, ground.glassTintPercent, false);
-        }
-
-        @Nullable @Override public Bitmap glassFrame(int blurDp) { return paneGlassFrame(blurDp); }
-
-        @NonNull @Override public Drawable glass(@NonNull com.termux.app.tiling.desktop.BareGround ground,
-                                                 @NonNull View anchor, @Nullable Bitmap frame) {
-            return storedPaneGlass(0f, anchor, ground.blurDp, ground.glassTintPercent, frame, false);
         }
 
         /** The Workspace card's rows for frames dim or light up as the window turns bare or framed. */
@@ -25206,8 +25210,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTilingDesktop.setTitleLineShare(mControlBar::followTitleLine);
         mTilingDesktop.setBareGroundSink(new com.termux.app.tiling.desktop.TilingDesktop.BareGroundSink() {
             @Override
-            public void wear(@Nullable com.termux.app.tiling.desktop.BareGround ground, boolean bare) {
-                mGround.setWindow(ground, bare);
+            public void wear(@Nullable com.termux.app.chrome.BareGround ground, boolean bare) {
+                mGround.setWindow(ground, bare, com.termux.app.tiling.desktop.StackMotion.moveMs(TermuxActivity.this));
             }
 
             @Override
