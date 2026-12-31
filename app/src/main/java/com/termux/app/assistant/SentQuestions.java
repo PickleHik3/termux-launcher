@@ -23,7 +23,7 @@ import java.util.function.Predicate;
  * back when a picture of it cannot be read), an extension that dealt with it, or the chat as a held question
  * ({@link #end}). It stands in the store all that time, so that a process that ends loses none.
  *
- * <p>Any thread may call. {@link #next}, {@link #kept}, {@link #again} and {@link #end} are the answer's own.
+ * <p>Any thread may call. {@link #next}, {@link #kept}, {@link #askAgain} and {@link #end} are the answer's own.
  */
 final class SentQuestions {
     /** The chat the answer is in, as its questions need it. Told of what became of them on the caller's thread. */
@@ -291,18 +291,19 @@ final class SentQuestions {
 
     /** The answer {@code messageId} is made anew and forgets its steps: what it was asked in them is asked again of the new one. */
     void askAgain(long messageId) {
-        for (JSONObject step : among(store.agentSteps(chatId).get(messageId))) again(step);
-    }
-
-    /** The extensions have seen it. */
-    private void again(@NonNull JSONObject step) {
-        Question question = new Question(step.optString("content"), new ArrayList<>());
+        List<Question> again = new ArrayList<>();
         synchronized (disk) {
-            question.images = AgentImage.read(step.optJSONArray("_tai_images"));
-            question.heard = true;
-            store(question);
+            for (JSONObject step : among(store.agentSteps(chatId).get(messageId))) {
+                Question question = new Question(step.optString("content"), new ArrayList<>());
+                question.images = AgentImage.read(step.optJSONArray("_tai_images"));
+                // The extensions have seen it.
+                question.heard = true;
+                store(question);
+                again.add(question);
+            }
             synchronized (waiting) {
-                waiting.add(question);
+                // They were asked before what waits now.
+                waiting.addAll(0, again);
             }
         }
     }

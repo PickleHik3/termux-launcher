@@ -618,6 +618,17 @@ public class ConversationTest {
         assertTrue(store.chats.containsKey(back));
     }
 
+    /** It comes back to the list, so nobody lets go of what they keep of it. */
+    @Test public void aChatThatCannotBeDeletedKeepsWhatIsItsOwn() {
+        long goes = chatWith("one", "two"), stays = chatWith("x", "y");
+        store.stuck = stays;
+        c.delete(new java.util.LinkedHashSet<>(java.util.Arrays.asList(goes, stays)), true);
+        c.commitDelete();
+        settle();
+        assertEquals(Collections.singletonList(goes + " with files"), runner.gone);
+        assertEquals(Collections.singletonList(stays), listedNow());
+    }
+
     @Test public void theListsLeaveOutTheChatWaitingToBeDeleted() {
         long a = chatWith("one", "two");
         long b = chatWith("x", "y");

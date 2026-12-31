@@ -55,7 +55,7 @@ import java.util.function.Supplier;
  * (the page shows Stop). Chats answer side by side, up to {@link #MOST_ONLINE} with an online model and
  * one on the phone, whose memory holds one model at work; a question past that waits and is answered in
  * its turn ({@link #waits}). The answer is saved at most every {@link #PERSIST_INTERVAL_MS} and once more at
- * the end; {@link #liveText} has the text as it is right now. Listeners are called on the main
+ * the end; {@link #live} has the text as it is right now. Listeners are called on the main
  * thread.
  */
 public final class AssistantEngine implements Conversation.Runner {
@@ -562,6 +562,13 @@ public final class AssistantEngine implements Conversation.Runner {
     public Conversation.Live live(long chatId) {
         Generation g = turns.in(chatId);
         return g == null ? null : g.live.live(turns.isPlaced(g) && kit.moodLine(g.modelId) == null, g.other);
+    }
+
+    @Nullable
+    @Override
+    public AssistantJob liveJob(long chatId) {
+        Generation g = turns.in(chatId);
+        return g == null ? null : g.live.job();
     }
 
     @NonNull

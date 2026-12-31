@@ -288,7 +288,7 @@ final class LiveAnswer {
         store.setThinking(messageId, left, ms);
     }
 
-    /** It is made another way: nothing it said, thought or did in this round stays. */
+    /** It is made another way: nothing it thought or did stays, and the words it goes on with stand below those it said. */
     void startOver() {
         endRound();
         turn = null;

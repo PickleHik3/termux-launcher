@@ -85,6 +85,8 @@ final class ChatRemoval {
         inLine.execute(() -> {
             if (gone.get()) main.execute(() -> {
                 gone(chatId, files);
+                // Again: who counts what is kept counted some of it still.
+                inLine.execute(chats::changed);
                 // An agent's chat is part of the one that started it.
                 for (StartedAgent each : its) delete(each.chatId, files);
             });
@@ -117,9 +119,9 @@ final class ChatRemoval {
             inLine.execute(() -> {
                 onDisk(store::compact);
                 AssistantStorage storage = this.storage;
-                if (storage == null) return;
-                clearGone(storage);
-                if (files) removeFiles(() -> storage.clearGone(AssistantStorage.Kind.FILES));
+                if (storage != null) clearGone(storage);
+                chats.changed();
+                if (files && storage != null) removeFiles(() -> storage.clearGone(AssistantStorage.Kind.FILES));
             });
         }));
     }

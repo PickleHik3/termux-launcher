@@ -225,6 +225,32 @@ public class AssistantStorageTest {
         }
     }
 
+    /** The Storage page counts again when it hears that chats changed, and it stays open after the last of it. */
+    @Test
+    public void whoCountsWhatIsKeptIsToldAfterTheLastOfItWent() throws Exception {
+        for (boolean all : new boolean[] {false, true}) {
+            List<Runnable> line = new ArrayList<>(), main = new ArrayList<>();
+            AssistantEngine engine = new AssistantEngine(store, (body, sink) -> null, () -> 4096, Runnable::run, line::add, main::add,
+                clock::get, null, new AssistantCards(), () -> "remote/model");
+            engine.setImages(pictures);
+            engine.setStorage(storage, planned::add);
+            long its = store.createChat(4);
+            file(pictures, its + "/a.jpg", 7);
+            List<Long> counted = new ArrayList<>();
+            engine.addListener(new AssistantEngine.Listener() {
+                @Override public void onMessageChanged(long chatId, long messageId) { }
+
+                @Override public void onChatsChanged() {
+                    counted.add(storage.read().bytes(Kind.PICTURES));
+                }
+            });
+            if (all) engine.deleteAllChats(false);
+            else engine.deleteChat(its, false);
+            while (!line.isEmpty() || !main.isEmpty()) (line.isEmpty() ? main : line).remove(0).run();
+            assertEquals("all " + all, 0L, (long) counted.get(counted.size() - 1));
+        }
+    }
+
     /** A chat that cannot be taken out is still in the list: what is of it stays with it. */
     @Test
     public void aPhoneWithNoRoomLeftKeepsTheChatWhole() throws Exception {

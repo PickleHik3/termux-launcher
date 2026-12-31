@@ -96,6 +96,20 @@ public class AssistantSteeringTest extends AgentHarness {
         assertTrue(waiting().isEmpty());
     }
 
+    /** Asked again without tools, an answer takes no questions: what went into the first try is asked after it. */
+    @Test
+    public void anAnswerMadeAgainWithoutToolsLosesNoQuestion() throws Exception {
+        replies.add(says("Let me see.").during(steering("and this")));
+        replies.add(refusesTools().during(steering("then that")));
+        for (String words : new String[] {"One.", "Two.", "Three."}) replies.add(says(words));
+
+        assertTrue(engine.send(chat, "go"));
+
+        assertEquals(List.of("user complete go", "assistant complete Let me see.\n\nOne.", "user complete and this", "assistant complete Two.",
+            "user complete then that", "assistant complete Three."), rows());
+        assertTrue(waiting().isEmpty());
+    }
+
     @Test
     public void stopLeavesItAsAHeldQuestionAndNoCallWithoutAResult() throws Exception {
         replies.add(calls("bash", "{\"command\":\"echo one\"}", "bash", "{\"command\":\"echo two\"}").during(() -> {

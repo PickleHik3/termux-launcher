@@ -40,7 +40,7 @@ final class Generation {
     final Set<Long> started = new HashSet<>();
     /** Who started the agent stopped it, and need not be told. */
     volatile boolean quiet;
-    /** It has one of the places there are. Guarded by the engine's lock. */
+    /** It has one of the places there are. Guarded by the lock of {@link AnswerTurns}. */
     boolean placed;
     /** The extensions were hashed and loaded for its question: the answer does not do it again. */
     boolean extensionsLoaded;

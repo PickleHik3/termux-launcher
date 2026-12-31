@@ -35,6 +35,8 @@ final class ConversationFakes {
         long nextMessage = 100;
         long now = 1000;
         boolean refuseCreate;
+        /** The chat that cannot be deleted, as with no room left; 0 for none. */
+        long stuck;
         /** How often a chat's messages were read. */
         int reads;
         /** The chat of an agent, and the one that started it. */
@@ -80,6 +82,7 @@ final class ConversationFakes {
         }
 
         @Override public void deleteChat(long chatId) {
+            if (chatId == stuck) throw new IllegalStateException("no room");
             chats.remove(chatId);
             messages.remove(chatId);
             startedBy.remove(chatId);
