@@ -11990,6 +11990,64 @@ public class TilingDesktopTest {
         assertEquals(330f, desktop.stack().pane(2).floatBox().height, 0.6f);
     }
 
+    /** Emulator, 12-31: the gap dragged up ran down to a second finger, and stayed there. */
+    @Test public void aSecondFingerDoesNotTakeAGap() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        int before = top.getHeight();
+        float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+        int[] below = inRoot(frame(desktop, 2));
+        float x = below[0] + 40f;
+        float y = below[1] - 2f;
+        new com.termux.app.touch.Fingers(root).down(0, x, y).move(0, x, y - slop - 1f).move(0, x, y - slop - 100f)
+            .down(1, x, y + 500f).up(0).move(1, x, y + 520f).up(1);
+        idle();
+        assertEquals("where the first finger left it", before - 100f, frame(desktop, 1).getHeight(), 2f);
+    }
+
+    /** Emulator, 12-31: a carried pane's pill ran to a second finger, and would drop where that one lifted. */
+    @Test public void aSecondFingerDoesNotTakeACarriedPane() {
+        float[] at = new float[3];
+        TilingDesktop desktop = tearTab(2, false, at);
+        TilingDesktopView.PaneFrame target = frame(desktop, 3);
+        int[] in = inRoot(target);
+        float tx = in[0] + target.getWidth() / 2f;
+        float ty = in[1] + target.getHeight() * 0.92f;
+        com.termux.app.touch.Fingers fingers = new com.termux.app.touch.Fingers(root)
+            .held(0, at[0], at[1]).move(0, tx, ty).move(0, tx, ty).down(1, 40f, 300f);
+        assertTrue("another finger ends nothing", desktop.isNavigating());
+        fingers.up(0);
+        assertFalse("the first finger's lift drops it", desktop.isNavigating());
+        assertEquals("beside window 3, where that finger was", 3, desktop.stack().workspace(1).groups().size());
+        fingers.move(1, 60f, 320f).up(1);
+        landSlides();
+        idle();
+        assertEquals(3, desktop.stack().workspace(1).groups().size());
+        assertFalse(desktop.isNavigating());
+    }
+
+    @Test public void aSecondFingerDoesNotTakeAPanInNavigation() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.toggleNavigation();
+        idle();
+        View strip = (View) frame(desktop, 1).getParent();
+        com.termux.app.touch.Fingers fingers = new com.termux.app.touch.Fingers(root)
+            .down(0, 300f, 1000f).move(0, 450f, 1000f).move(0, 640f, 1000f).down(1, 900f, 1400f).up(0);
+        idle();
+        float settled = strip.getTranslationX();
+        float place = (Float) fieldOf(view(desktop), "mPosition");
+        fingers.move(1, 700f, 1300f).move(1, 400f, 900f);
+        assertEquals("the first finger's lift ended the pan", settled, strip.getTranslationX(), 0f);
+        assertEquals(place, (Float) fieldOf(view(desktop), "mPosition"), 0f);
+        fingers.up(1);
+        idle();
+        assertTrue(desktop.isNavigating());
+    }
+
     @Test public void aDragOnAFloatsSideOrBottomEdgeMovesItToo() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

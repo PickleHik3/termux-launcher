@@ -16,6 +16,8 @@ public final class OneFinger {
     public static final int NOT_ITS = -1;
 
     private int mId = MotionEvent.INVALID_POINTER_ID;
+    private boolean mDown;
+    private boolean mJoins;
     private float mX;
     private float mY;
     private float mRawX;
@@ -24,12 +26,14 @@ public final class OneFinger {
     /** What {@code event} is to the touch's own finger: down, move, up, cancel or {@link #NOT_ITS}. */
     public int read(@NonNull MotionEvent event) {
         int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) {
+        if (action == MotionEvent.ACTION_DOWN || mJoins) {
             mId = event.getPointerId(0);
+            mDown = true;
+            mJoins = false;
             stand(event, 0);
-            return action;
+            if (action == MotionEvent.ACTION_DOWN) return action;
         }
-        if (mId == MotionEvent.INVALID_POINTER_ID) return NOT_ITS;
+        if (!mDown) return NOT_ITS;
         switch (action) {
             case MotionEvent.ACTION_POINTER_UP:
                 if (event.getPointerId(event.getActionIndex()) != mId) return NOT_ITS;
@@ -46,8 +50,18 @@ public final class OneFinger {
         if (index >= 0) stand(event, index);
         // Its lift was lost: the touch is over, and where it ended nobody knows.
         else action = MotionEvent.ACTION_CANCEL;
-        if (action != MotionEvent.ACTION_MOVE) mId = MotionEvent.INVALID_POINTER_ID;
+        mDown = action == MotionEvent.ACTION_MOVE;
         return action;
+    }
+
+    /** The touch under way began in another view and goes on here: the next event's first finger is the one. */
+    public void joinNext() {
+        mJoins = true;
+    }
+
+    /** The finger's pointer id, for a {@link android.view.VelocityTracker}; still its own as it lifts. */
+    public int id() {
+        return mId;
     }
 
     private void stand(@NonNull MotionEvent event, int index) {

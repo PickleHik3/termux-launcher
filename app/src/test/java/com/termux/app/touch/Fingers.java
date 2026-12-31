@@ -28,6 +28,13 @@ public final class Fingers {
         return send(mDown.size() == 1 ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_POINTER_DOWN, id);
     }
 
+    /** The finger is down already, from touches sent before these. */
+    @NonNull public Fingers held(int id, float x, float y) {
+        mSince = mAt = SystemClock.uptimeMillis();
+        mDown.put(id, new float[] {x, y});
+        return this;
+    }
+
     @NonNull public Fingers move(int id, float x, float y) {
         mDown.put(id, new float[] {x, y});
         return send(MotionEvent.ACTION_MOVE, id);
