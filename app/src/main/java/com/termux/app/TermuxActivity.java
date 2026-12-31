@@ -11211,6 +11211,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTerminalView == null || mPreferences == null)
             return;
         mTerminalView.setSplitChar(searchPrefixChar());
+        if (mPaneController == null) return;
+        for (TerminalView view : mPaneController.allPaneViews()) view.setSplitChar(searchPrefixChar());
     }
 
     public void addTermuxActivityRootViewGlobalLayoutListener() {
@@ -12212,9 +12214,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void setDrift(boolean on) {
                 if (mPreferences == null || on == mPreferences.isWallpaperParallaxEnabled()) return;
                 mPreferences.setWallpaperParallaxEnabled(on);
-                // A photo that moves stands larger, for the room it needs.
-                mChrome.onWallpaperChanged();
-                updateTerminalGlassFrost();
             }
 
             @Override public boolean coloursFromWallpaper() {
@@ -12491,8 +12490,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             mPreferences.setTerminalCursorTrailStyle(text.substring(4));
                         }
                         mPreferences.setTerminalCursorTrailEnabled(on);
-                        applyTrailStyleAndRetroEffect();
-                        applyCursorTrailEnabledToPanes();
                         break;
                     }
                     case FONT: {
@@ -12517,8 +12514,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case EFFECT_CURVE:
                     case EFFECT_ASSISTANT:
                         com.termux.app.editmode.EffectSettings.write(mPreferences, key, value);
-                        applyTrailStyleAndRetroEffect();
-                        applyCursorTrailEnabledToPanes();
                         break;
                     // The rim is the windows' look: their listener dresses them again.
                     case RIM: mPreferences.setTrmxWindowsRimShown((Integer) value != 0); break;
@@ -12538,8 +12533,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         else if (COMPOSITE.equals(key)) mPreferences.setTerminalRetroCompositeEnabled((Integer) value != 0);
                         else if (IDLE_ANIMATIONS.equals(key)) mPreferences.setIdleAnimationsEnabled((Integer) value != 0);
                         else mPreferences.setIdleTearRate((String) value);
-                        applyTrailStyleAndRetroEffect();
-                        applyCursorTrailEnabledToPanes();
                         break;
                     case FULL_SCREEN: applyFullScreenSetting((Integer) value != 0); break;
                     case ADAPTIVE_LEGIBILITY:
@@ -12554,18 +12547,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (applyPlaceSizes()) applySizedSurfaces();
                         break;
                     case KEY_CORNERS:
-                        // Own corners, or -1 to follow Global's again; the keys show it at once.
+                        // Own corners, or -1 to follow Global's again.
                         mPreferences.setInAppKeyboardOwnKeyCornersDp((Integer) value);
-                        if (mInAppKeyboard != null) mInAppKeyboard.previewSurfaceEditorKeyCornerRadiusDp(
-                            trmxKeyboardLook().keyCornerRadiusDp(mPreferences.getInAppKeyboardOwnKeyCornersDp()));
                         break;
-                    case KEY_SPACING: {
-                        float scale = (Integer) value / 10f;
-                        mPreferences.setInAppKeyboardKeyMarginScale(scale);
-                        if (mInAppKeyboard != null) mInAppKeyboard.previewSurfaceEditorKeyMarginScale(
-                            mPreferences.getInAppKeyboardKeyMarginScale());
-                        break;
-                    }
+                    case KEY_SPACING: mPreferences.setInAppKeyboardKeyMarginScale((Integer) value / 10f); break;
                     case KEYBOARD_FORM:
                         // The form is the orientation's, like the height; the arrangement runs again.
                         setKeyboardFormForCurrentPlace(PlaceLayout.KeyboardForm.parse((String) value,
@@ -18712,13 +18697,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Flip the cursor trail preference and apply it to every live pane. Returns the value it moved to,
-     * which can differ from what the views do while the device is in power save mode.
+     * Flip the cursor trail preference; every live pane follows it (ScreenRefresh). Returns the value it
+     * moved to, which can differ from what the views do while the device is in power save mode.
      */
     boolean toggleCursorTrail() {
         boolean enabled = !mPreferences.isTerminalCursorTrailEnabled();
         mPreferences.setTerminalCursorTrailEnabled(enabled);
-        applyCursorTrailEnabledToPanes();
         return enabled;
     }
 
@@ -18742,8 +18726,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Re-read the padding-fill preference into every live pane, the way {@link #toggleCursorTrail()}
-     * does for the cursor trail. Called from {@link #reloadActivityStyling}, which a Settings change
+     * Re-read the padding-fill preference into every live pane, the way
+     * {@link #applyCursorTrailEnabledToPanes()} does for the cursor trail. Called from {@link #reloadActivityStyling}, which a Settings change
      * to the preference reaches through {@link #requestTermuxActivityStylingOnNextResume} — right
      * away if this activity is in front, otherwise on its next resume.
      */
@@ -18757,7 +18741,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Push the cursor trail style and the terminal effect into the pane controller (kitty.conf
      * {@code custom_shaders} still wins for the trail inside it), and the effect's screen over the
      * whole Workspace ({@link com.termux.app.chrome.RetroStage}). Called when the controller is
-     * created, from edit mode's live preview and from {@link #reloadActivityStyling}.
+     * created, when one of their settings is written and from {@link #reloadActivityStyling}.
      */
     private void applyTrailStyleAndRetroEffect() {
         if (mPreferences == null)
@@ -25113,6 +25097,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case APP_ICONS:
                 applyAppIconSettings();
+                break;
+            case TERMINALS:
+                applyTrailStyleAndRetroEffect();
+                applyCursorTrailEnabledToPanes();
+                break;
+            case SEARCH_PREFIX:
+                applySearchPrefix();
+                break;
+            case KEYS:
+                if (mInAppKeyboard == null) break;
+                mInAppKeyboard.previewSurfaceEditorKeyMarginScale(mPreferences.getInAppKeyboardKeyMarginScale());
+                mInAppKeyboard.previewSurfaceEditorKeyCornerRadiusDp(
+                    trmxKeyboardLook().keyCornerRadiusDp(mPreferences.getInAppKeyboardOwnKeyCornersDp()));
+                break;
+            case CAMERA:
+                syncControlBarPlacement();
+                // The camera's box is worked out with the insets.
+                if (mTermuxActivityRootView != null) ViewCompat.requestApplyInsets(mTermuxActivityRootView);
+                break;
+            case WALLPAPER:
+                if (mChrome == null) break;
+                mChrome.onWallpaperChanged();
+                updateTerminalGlassFrost();
                 break;
             case EDIT_COLOURS:
                 mEditModePanes.forgetScheme();

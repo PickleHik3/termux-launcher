@@ -246,14 +246,16 @@ public class ConfigCommandTest {
     @Test
     public void exportAnswersTheFileAsTextAndApplyingItBackChangesNothing() throws Exception {
         store.putInt("status_bar_cutout_margin", 12);
+        store.putString("terminal_contrast_level", "harder");
         String file = handle("{\"op\":\"export\"}").getString(ConfigCommand.TEXT);
         assertTrue(file, file.contains("cutout.inset = 12"));
 
         store.putInt("status_bar_cutout_margin", 9);
+        store.putString("terminal_contrast_level", "softer");
         JSONObject applied = handle(new JSONObject().put("op", "apply").put("text", file).toString());
         assertTrue(applied.toString(), applied.getBoolean("ok"));
         assertEquals("12", registry.get("cutout.inset"));
-        assertEquals(1, applied.getInt("changed"));
+        assertEquals(2, applied.getInt("changed"));
         assertTrue(refreshed.contains(SettingRefresh.RESTYLE));
     }
 

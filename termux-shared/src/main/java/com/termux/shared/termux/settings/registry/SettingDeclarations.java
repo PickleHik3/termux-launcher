@@ -89,7 +89,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration CURSOR_TRAIL = SettingDeclaration.bool(
         "motion.cursor_trail", SettingDeclaration.Store.APP_PREFERENCES, "terminal_cursor_trail",
-        true, SettingRefresh.RESTYLE).described("Cursor trail",
+        true, SettingRefresh.LISTENER).described("Cursor trail",
         "Draws a trail behind the terminal's cursor as it moves.")
         .saidAs("the cursor leaves a streak", "my phone feels slow", "turn off the cursor effect")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -98,7 +98,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration WALLPAPER_PARALLAX = SettingDeclaration.bool(
         "motion.wallpaper_parallax", SettingDeclaration.Store.APP_PREFERENCES, "wallpaper_parallax",
-        true, SettingRefresh.RESTYLE).described("Wallpaper parallax",
+        true, SettingRefresh.LISTENER).described("Wallpaper parallax",
         "Moves the wallpaper a little as pages and windows slide.")
         .saidAs("swiping between pages is laggy", "the wallpaper moves when I swipe",
             "my phone feels slow");
@@ -176,7 +176,7 @@ public final class SettingDeclarations {
         Arrays.asList("none", "crt", "crt_green", "crt_amber", "crt_material", "tft", "starfield"),
         Arrays.asList("none", "crt", "crt_green", "crt_amber", "crt_material", "tft", "starfield"),
         "none",
-        false, SettingRefresh.RESTYLE).described("Terminal effect",
+        false, SettingRefresh.LISTENER).described("Terminal effect",
         "Gives the terminal an old monitor look, stars in its glass, or none.")
         .saidAs("I don't like the retro screen effect", "the screen looks like an old TV",
             "remove the scanlines", "I want a retro look")
@@ -188,7 +188,7 @@ public final class SettingDeclarations {
         "terminal.control_style", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS,
         Arrays.asList("graphite", "ink", "stone"), Arrays.asList("graphite", "ink", "stone"),
-        TERMUX_APP.DEFAULT_TERMINAL_RETRO_CONTROLS, false, SettingRefresh.RESTYLE)
+        TERMUX_APP.DEFAULT_TERMINAL_RETRO_CONTROLS, false, SettingRefresh.LISTENER)
         .described("Control style", "How the Dock, keyboard and search look with a CRT effect.")
         .saidAs("make the keyboard pale with the CRT effect", "I want the CRT controls all black")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -198,7 +198,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration TERMINAL_EFFECT_STRENGTH = SettingDeclaration.integer(
         "terminal.effect_strength", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERMINAL_RETRO_STRENGTH, 0, 100, 5,
-        TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH, SettingRefresh.RESTYLE)
+        TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH, SettingRefresh.LISTENER)
         .described("Effect strength", "How strong the terminal effect looks, in percent.")
         .saidAs("make the scanlines weaker", "the retro effect is too strong")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -208,7 +208,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration TERMINAL_EFFECT_CURVE = SettingDeclaration.integer(
         "terminal.effect_curve", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERMINAL_RETRO_CURVE, 0, 100, 5,
-        TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_CURVE, SettingRefresh.RESTYLE)
+        TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_CURVE, SettingRefresh.LISTENER)
         .described("Screen curve", "How far a CRT effect bends the terminal, in percent.")
         .saidAs("make the CRT screen flat", "the terminal text is bent")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -218,7 +218,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration TERMINAL_EFFECT_ASSISTANT = SettingDeclaration.bool(
         "terminal.effect_assistant", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERMINAL_RETRO_ASSISTANT, TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_ASSISTANT,
-        SettingRefresh.RESTYLE).described("Effect on the Assistant",
+        SettingRefresh.LISTENER).described("Effect on the Assistant",
         "Shows the terminal effect on the Assistant's page too.")
         .saidAs("make the assistant look like an old TV", "stars on the assistant page",
             "no scanlines on the assistant")
@@ -350,7 +350,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration SEARCH_PREFIX_ENABLED = SettingDeclaration.bool(
         "drawer.search_prefix_enabled", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_input_char_enabled", true, SettingRefresh.RESTYLE).described(
+        "app_launcher_input_char_enabled", true, SettingRefresh.LISTENER).described(
         "Search apps from the terminal", "Type the prefix in the terminal to search your apps.")
         .saidAs("typing the search character in the terminal gets in my way",
             "turn off app search from the terminal");
@@ -491,7 +491,7 @@ public final class SettingDeclarations {
         "cutout.mode", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MODE, Arrays.asList("automatic", "custom"),
         Arrays.asList(TERMUX_APP.STATUS_BAR_CUTOUT_AUTO, TERMUX_APP.STATUS_BAR_CUTOUT_CUSTOM),
-        "automatic", false, SettingRefresh.RESTYLE).described("Camera cutout",
+        "automatic", false, SettingRefresh.LISTENER).described("Camera cutout",
         "Keeps clear of the camera where the phone reports it, or where you place it.")
         .saidAs("the camera covers the bar", "something is hidden under the camera",
             "my phone reports the camera in the wrong place");
@@ -502,7 +502,7 @@ public final class SettingDeclarations {
         "cutout.inset", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MARGIN, TERMUX_APP.MIN_STATUS_BAR_CUTOUT_MARGIN,
         TERMUX_APP.MAX_STATUS_BAR_CUTOUT_MARGIN, 2, TERMUX_APP.DEFAULT_STATUS_BAR_CUTOUT_MARGIN,
-        SettingRefresh.RESTYLE).described("Room around the camera",
+        SettingRefresh.LISTENER).described("Room around the camera",
         "How much space is kept clear around the camera cutout, in dp.")
         .saidAs("things sit too close to the camera", "leave more room around the camera");
 
@@ -923,7 +923,7 @@ public final class SettingDeclarations {
         "keyboard.key_corners", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS, TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL,
         TERMUX_APP.MAX_IN_APP_KEYBOARD_OWN_KEY_CORNERS, 1, TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL,
-        SettingRefresh.RESTYLE).described("Key corners",
+        SettingRefresh.LISTENER).described("Key corners",
         "How round the launcher keyboard's keys are, in dp; -1 follows Global's Corners.")
         .saidAs("make the keys square", "the keys are too round", "round the keyboard keys more")
         .notOffered().resetBy(SettingDeclaration.ResetGroup.APPEARANCE);

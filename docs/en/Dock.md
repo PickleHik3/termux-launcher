@@ -74,6 +74,8 @@ followed by a mark per window that draws the window's own split small, the windo
 filled with the accent.
 
 - **Tap a number** to go to that Workspace.
+- **Tap the Assistant's icon** before the window marks to open the AI page beside this Workspace. It
+  shows while the AI page is on.
 - **Tap a window mark**, or slide along the marks, to change window. **Hold** a mark for that
   window's card: **Rename** and **Close**.
 - **Hold the Workspace's own number** for its menu: **Auto tile**, **Fit panes** and **Save Workspace**.

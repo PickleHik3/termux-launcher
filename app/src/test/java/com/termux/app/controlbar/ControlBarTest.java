@@ -263,6 +263,24 @@ public class ControlBarTest {
         assertEquals(Arrays.asList("ai", "home 0"), calls);
     }
 
+    /** In a Workspace the same mark stands before the windows while there is an Assistant page, and opens it. */
+    @Test public void theAssistantMarkBeforeTheWindowsFollowsThePageAndOpensIt() {
+        boolean[] on = {true};
+        bar.setAiPage(new com.termux.app.page.AiPageReach() {
+            @Override public boolean shows() { return on[0]; }
+            @Override public boolean inFront() { return false; }
+            @Override public boolean behind() { return false; }
+            @Override public boolean show() { calls.add("ai"); return true; }
+        });
+        bar.onFrontChanged();
+        assertTrue(((ControlBarView) bar.view()).rows().assistantFirst);
+        bar.onAssistantMark();
+        assertEquals(Collections.singletonList("ai"), calls);
+        on[0] = false;
+        bar.onFrontChanged();
+        assertFalse(((ControlBarView) bar.view()).rows().assistantFirst);
+    }
+
     @NonNull private Place front = Place.workspace(1);
 
     private final class FakeDesktop implements ControlBar.Desktop {
