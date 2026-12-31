@@ -173,6 +173,31 @@ public class NotificationCardSurfaceTest {
     }
 
     @Test
+    public void swipe_aSecondFingerDoesNotThrowTheCardAway() {
+        int[] fired = new int[1];
+        SwipeDismissFrame frame = layoutFrame(300, 100);
+        frame.setOnDismiss(() -> fired[0]++);
+
+        new com.termux.app.touch.Fingers(frame).down(0, 10f, 50f).move(0, 60f, 50f)
+            .down(1, 250f, 50f).up(0).move(1, 260f, 50f).up(1);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(0, fired[0]);
+        assertEquals("back where it was", 0f, frame.getTranslationX(), 0f);
+    }
+
+    @Test
+    public void swipe_takenAwayPastTheThresholdBringsTheCardBack() {
+        int[] fired = new int[1];
+        SwipeDismissFrame frame = layoutFrame(300, 100);
+        frame.setOnDismiss(() -> fired[0]++);
+
+        new com.termux.app.touch.Fingers(frame).down(0, 10f, 50f).move(0, 210f, 50f).cancel();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(0, fired[0]);
+        assertEquals(0f, frame.getTranslationX(), 0f);
+    }
+
+    @Test
     public void swipe_ignoresAVerticalDrag() {
         SwipeDismissFrame frame = layoutFrame(300, 100);
         frame.onInterceptTouchEvent(down(0f, 0f));

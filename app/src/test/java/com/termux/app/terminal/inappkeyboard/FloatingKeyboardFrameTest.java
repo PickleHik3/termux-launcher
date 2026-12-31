@@ -578,6 +578,20 @@ public class FloatingKeyboardFrameTest {
         assertEquals(100f / 300f, store.floatingKeyboardX(PlaceOrientation.LANDSCAPE), 1e-6f);
     }
 
+    /** The first finger's lift keeps the size it stood at; one still on the keys does not size the card. */
+    @Test
+    public void aSecondFingerOnTheKeysDoesNotTakeTheGrip() {
+        floatAndLayout();
+        FloatingKeyboardFrame frame = controller.frame();
+
+        new com.termux.app.touch.Fingers(frame).down(0, 8, 400).move(0, -92, 400)
+            .down(1, 400, 100).up(0).move(1, 410, 90).up(1);
+        assertFalse(frame.isResizing());
+        assertEquals(1, fakeHost.resizeCommits);
+        assertEquals(0.7f, fakeHost.widthScale, 1e-6f);
+        assertEquals(1f, fakeHost.heightScale, 1e-6f);
+    }
+
     @Test
     public void theWidthDragStopsAtTheHostWidthAndAtTheKeyboardFloor() {
         floatAndLayout();

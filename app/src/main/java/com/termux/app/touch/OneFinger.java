@@ -1,0 +1,78 @@
+package com.termux.app.touch;
+
+import android.view.MotionEvent;
+
+import androidx.annotation.NonNull;
+
+/**
+ * A touch as the finger that began it lives it. A view that presses, drags or holds with one finger
+ * switches on {@link #read} in place of the event's own action: that finger's lift ends the touch where
+ * it stood, also while others stay down, and no other finger moves it or takes it over. Every touch
+ * read here ends exactly once, with {@code ACTION_UP} or {@code ACTION_CANCEL}.
+ */
+public final class OneFinger {
+
+    /** The event is another finger's, or this one's touch is over: nothing to do. */
+    public static final int NOT_ITS = -1;
+
+    private int mId = MotionEvent.INVALID_POINTER_ID;
+    private float mX;
+    private float mY;
+    private float mRawX;
+    private float mRawY;
+
+    /** What {@code event} is to the touch's own finger: down, move, up, cancel or {@link #NOT_ITS}. */
+    public int read(@NonNull MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            mId = event.getPointerId(0);
+            stand(event, 0);
+            return action;
+        }
+        if (mId == MotionEvent.INVALID_POINTER_ID) return NOT_ITS;
+        switch (action) {
+            case MotionEvent.ACTION_POINTER_UP:
+                if (event.getPointerId(event.getActionIndex()) != mId) return NOT_ITS;
+                action = MotionEvent.ACTION_UP;
+                break;
+            case MotionEvent.ACTION_MOVE:
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                break;
+            default:
+                return NOT_ITS;
+        }
+        int index = event.findPointerIndex(mId);
+        if (index >= 0) stand(event, index);
+        // Its lift was lost: the touch is over, and where it ended nobody knows.
+        else action = MotionEvent.ACTION_CANCEL;
+        if (action != MotionEvent.ACTION_MOVE) mId = MotionEvent.INVALID_POINTER_ID;
+        return action;
+    }
+
+    private void stand(@NonNull MotionEvent event, int index) {
+        mX = event.getX(index);
+        mY = event.getY(index);
+        // getRawX(int) is Android 10's.
+        mRawX = event.getRawX() + mX - event.getX();
+        mRawY = event.getRawY() + mY - event.getY();
+    }
+
+    /** Where the finger is, or was as it lifted, in the view. */
+    public float x() {
+        return mX;
+    }
+
+    public float y() {
+        return mY;
+    }
+
+    /** The same on the screen, for a view that moves with the finger. */
+    public float rawX() {
+        return mRawX;
+    }
+
+    public float rawY() {
+        return mRawY;
+    }
+}

@@ -61,6 +61,7 @@ import com.termux.app.tiling.navigation.NavigationDrop;
 import com.termux.app.tiling.navigation.NavigationEdgePan;
 import com.termux.app.tiling.navigation.NavigationGesture;
 import com.termux.app.tiling.navigation.NavigationSettle;
+import com.termux.app.touch.OneFinger;
 import com.termux.app.wall.BorderDrag;
 import com.termux.app.wall.BorderGrabber;
 import com.termux.app.wall.EdgeChevrons;
@@ -8671,6 +8672,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private static final int DRAG_MOVE = 1;
         private static final int DRAG_RESIZE = 2;
 
+        /** The finger that holds the Float; another on it changes nothing. */
+        @NonNull private final OneFinger mFinger = new OneFinger();
         final long mPaneId;
         @NonNull final PaneFrame mContent;
         /** Its titlebar: drawn over its top (or bottom) edge; a drag on it moves the Float. */
@@ -9089,9 +9092,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         public boolean onTouchEvent(MotionEvent ev) {
             // A press on the body that no content took is still the Float's: nothing under it sees it.
             if (mDrag == DRAG_NONE) return true;
-            switch (ev.getActionMasked()) {
+            switch (mFinger.read(ev)) {
                 case MotionEvent.ACTION_MOVE:
-                    drag(ev.getRawX() - mDownRawX, ev.getRawY() - mDownRawY);
+                    drag(mFinger.rawX() - mDownRawX, mFinger.rawY() - mDownRawY);
                     return true;
                 case MotionEvent.ACTION_UP: {
                     removeCallbacks(mBarHold);
@@ -9099,7 +9102,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     mDownOnBar = false;
                     FloatGeometry.Box box = mDragging ? mDragged : null;
                     endDrag();
-                    if (tap) mBar.tapAt(ev.getX());
+                    if (tap) mBar.tapAt(mFinger.x());
                     if (box != null && !box.equals(mBox)) {
                         mBox = box;
                         // The offset stays until the new margins are laid out (onLayout).
