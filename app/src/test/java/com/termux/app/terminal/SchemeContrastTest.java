@@ -263,7 +263,6 @@ public class SchemeContrastTest {
         @androidx.annotation.NonNull @Override public android.content.Context context() { return FakeTerminalHost.testContext(); }
         @Override public TermuxAppSharedPreferences preferences() { return host.preferences(); }
         @Override public int textGround() { return ground; }
-        @Override public com.termux.app.chrome.ChromeInk.Polarity bandPolarity() { return null; }
         @Override public boolean isLauncher() { return launcher; }
         @Override public boolean isVisible() { return visible; }
         @Override public void onPaletteChanged() { told++; }

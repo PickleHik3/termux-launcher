@@ -68,7 +68,7 @@ public final class PaneGroundTint {
         return mix.tintBase(panes.tintHue, panes.tintAmountPercent, surface);
     }
 
-    /** The terminal palette's default foreground, the ink a terminal pane's veil is solved for. */
+    /** The terminal palette's default foreground, the ink a pane's lift is solved for. */
     public static int paletteForeground() {
         return TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND];
     }

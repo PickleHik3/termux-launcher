@@ -107,7 +107,7 @@ public class InkAnswerGoldenTest {
     private static WidgetInkSource source(@NonNull ChromeInk ink) {
         return new WidgetInkSource() {
             @NonNull @Override public ChromeInk.Polarity widgetPolarity() {
-                return ink.bandPolarity();
+                return ink.widgetPolarity();
             }
 
             @Override public boolean widgetFrameReady() {

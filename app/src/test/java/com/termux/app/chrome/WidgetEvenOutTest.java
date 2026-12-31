@@ -70,7 +70,7 @@ public class WidgetEvenOutTest {
         });
         EvenOut.Ceiling[] ceilings = MaterialTerminalColorScheme.evenOutCeilings(
             RuntimeEnvironment.getApplication(), LEVEL);
-        ink.setEvenOutPolicy(new ChromeInk.EvenOutPolicy(LEVEL, ceilings[0], ceilings[1],
+        ink.setEvenOutStage(new ChromeInk.EvenOutPolicy(LEVEL, ceilings[0], ceilings[1],
             ChromeInk.Polarity.PALE_INK));
     }
 
@@ -118,7 +118,7 @@ public class WidgetEvenOutTest {
 
     @Test
     public void noTerminalStageNoMatrix() {
-        ink.setEvenOutPolicy(null);
+        ink.setEvenOutStage(null);
         widget(RIGHT, 100);
         assertNull(ink.widgetEvenOutMatrix(RIGHT));
     }

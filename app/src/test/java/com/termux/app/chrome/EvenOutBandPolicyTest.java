@@ -5,7 +5,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
-
 import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
 
 import org.junit.Test;
@@ -91,7 +90,7 @@ public class EvenOutBandPolicyTest {
     }
 
     @Test
-    public void bandPolarityKeepsItsSideWhileThatReaches() {
+    public void aBandKeepsItsSideWhileThatReaches() {
         ChromeInk.Polarity pale = ChromeInk.Polarity.PALE_INK;
         ChromeInk.Polarity dark = ChromeInk.Polarity.DARK_INK;
         assertSame(pale, ChromeInk.onePolarity(pale, 0d, 0d));
