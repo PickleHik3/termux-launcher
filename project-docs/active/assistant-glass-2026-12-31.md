@@ -45,15 +45,30 @@ notification; every swipe on the Dock; the user's own buttons on the page's Dock
 
 ## Steps
 
-- [ ] A. Calling it over a place: the Dock button, a key, Search, Android's assistant gesture
-- [ ] B. The cursor, and the face gone
-- [ ] C. The line and the question in every Dock
-- [ ] D. The page: ground, foot, cards
-- [ ] E. The chat inside the Dock's glass
-- [ ] F. The thread, and all changes
-- [ ] G. Another app, the notification, the share icon, the setting that goes
+- [x] A. Calling it over a place: the Dock button, a key, Search, Android's assistant gesture
+- [x] B. The cursor, and the face gone
+- [x] C. The line and the question in every Dock
+- [x] D. The page: ground, foot, cards
+- [x] E. The chat inside the Dock's glass
+- [x] F. The thread, and all changes
+- [x] G. Another app, the notification, the share icon, the setting that goes
 - [ ] H. Docs, translations, decision record, tests, emulator in dark and light, frames
 
 ## Taken from feat/assistant-on-dock
 
-Nothing yet.
+By hand, single pieces, none of its commits:
+
+- the wall lends its Assistant page to another place and takes it back (`PaneWallController`)
+- what the terminals in sight show, for the question of a call: `AssistantSeen`, `AssistantSight`,
+  `TilingDesktop.InSight`; and whether a model takes pictures, `AssistantEngine.seesPictures`
+- Android's assistant gesture: `AssistantCallActivity`, `AssistantEntry.ACTION_CALL_ASSISTANT`, the manifest entry
+- the action `assistant.call` with its names and search words in six languages, and its place in the action list, the keys
+  and the guide
+- how the controller begins and ends a call, and takes the shared screen back where nothing was asked
+- step 10 of the Back order
+
+## Other than drawn
+
+- Stop over another app stays at the top. At the lower right it lies over that app's own Send and add buttons.
+- A side Dock has no line: a question opens in a card at the Dock's button, a call goes to the page.
+- A page Dock with apps or a clock in it is drawn as it was, under the field.
