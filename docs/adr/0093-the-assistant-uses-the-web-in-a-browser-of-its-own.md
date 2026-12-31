@@ -59,6 +59,8 @@ A click by a place in a picture, uploads and scripts run in the page are left ou
   the user's to answer.
 - A frame in a page can be stopped the same way. The rest of the page works, and in the Assistant's own profile the list says
   in the frame's place that it does not answer. Such a page never finishes loading, nor does one with a picture that never
-  comes: it opens after about 40 s, and each look at it takes about 13 s (measured on the hub phone, 2026-12-31).
+  comes. All of a page is waited for once, up to 5 s as it is opened by its address and up to 8 s elsewhere, and 1 s in each
+  look after that: 18 s to open and 6 s for a look with a stopped frame, 9 s and 3 s with such a picture (measured on the hub
+  phone, 2026-12-31).
 - The store builds the browser for the Termux edition only. Elsewhere the switch is not shown unless the program is there.
 - Downloads go to `~/.assistant/web/downloads`, or in the user's own profile where theirs go. Nobody is asked about them.

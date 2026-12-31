@@ -34,6 +34,8 @@ public final class WebFake implements WebBrowser.Program {
     /** Every command that did something, and every start of the program. */
     public final List<String> done = new ArrayList<>();
     final List<String> started = new ArrayList<>();
+    /** What of the page was waited for, and how long at most. */
+    final List<String> waited = new ArrayList<>();
     @Nullable String missing, dialog;
     boolean dies, attached, atWork;
     /** The box came up before the browser's helper did; one in another page of the site stops this one. */
@@ -180,6 +182,12 @@ public final class WebFake implements WebBrowser.Program {
         if (!verb.equals("wait") && !verb.equals("tab") && !verb.equals("get") && !verb.equals("eval") && !verb.equals("snapshot") && !verb.equals("webmcp") && !(verb.equals("dialog") && first.equals("status"))
             || verb.equals("webmcp") && first.equals("invoke") || verb.equals("wait") && first.matches("\\d{4,}")) done.add(command.join(" ").replace("\"", ""));
         switch (verb) {
+            case "wait":
+                if (!first.equals("--load")) break;
+                waited.add(command.getString(2) + " " + command.getString(4));
+                if (command.getString(2).equals("load") && url.contains("unfinished"))
+                    return out.put("success", false).put("error", "Operation timed out. The page may still be loading or the element may not exist.").put("result", JSONObject.NULL);
+                break;
             case "goto":
                 if (first.contains("nowhere")) return out.put("success", false).put("error", "Navigation failed: net::ERR_NAME_NOT_RESOLVED").put("result", JSONObject.NULL);
                 if (!first.contains("silent")) url = first;

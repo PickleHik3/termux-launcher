@@ -24,7 +24,10 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
 import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** What the model may do on the web, what the user is asked, and what is never done, on scripted pages. */
@@ -358,6 +361,33 @@ public class WebToolTest {
         assertTrue(told, !told.startsWith("error") && told.contains("All words") && told.contains("(this frame does not answer)"));
         told = does("action", "open", "url", SHOP + "silent");
         assertTrue("it is still the page before", told.startsWith("error: Not done: Operation timed out.") && told.contains("All words"));
+    }
+
+    @Test
+    public void whatNeverComesIsWaitedForOnce() throws Exception {
+        web.pages.put(SHOP + "unfinished", "- link \"On\" [ref=e1]\n- link \"Next\" [ref=e2]");
+        web.pages.put(SHOP + "unfinished/2", "- link \"On\" [ref=e1]");
+        web.does.put("e1", () -> web.url = SHOP);
+        web.does.put("e2", () -> web.url = SHOP + "unfinished/2");
+        List<String> brief = Arrays.asList("domcontentloaded 8000", "load 1000"), whole = Collections.singletonList("load 8000");
+        does("action", "open", "url", SHOP + "unfinished");
+        assertEquals("the browser waits itself as it opens a page", brief, web.waited);
+        web.waited.clear();
+        does("action", "look");
+        assertEquals(brief, web.waited);
+        web.waited.clear();
+        does("action", "click", "element", "e2");
+        assertEquals("the words of the page it goes on to are waited for", brief, web.waited);
+        web.waited.clear();
+        does("action", "look");
+        assertEquals("and then all of it, once", whole, web.waited);
+        web.waited.clear();
+        does("action", "look");
+        assertEquals(brief, web.waited);
+        assertTrue(does("action", "click", "element", "e1").contains("Blue mug"));
+        web.waited.clear();
+        does("action", "look");
+        assertEquals(whole, web.waited);
     }
 
     @Test
