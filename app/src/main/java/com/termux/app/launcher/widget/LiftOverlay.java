@@ -127,6 +127,14 @@ public final class LiftOverlay {
         drawn.invalidateSelf();
     }
 
+    /** Hides the picture while the item is in the edit bar's bin, so the lit bin shows. */
+    public void setPictureHidden(boolean hidden) {
+        StackedPicture drawn = picture;
+        if (drawn == null) return;
+        drawn.setAlpha(hidden ? 0 : 255);
+        drawn.invalidateSelf();
+    }
+
     /**
      * Puts {@code kinds} up just above {@code place} (at the window's foot for null), dressed as
      * the notice pill {@code dress} wears. Returns where they are, or null when there is no window

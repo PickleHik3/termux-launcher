@@ -4339,6 +4339,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         carriedCell = cell;
         // An icon lifted while it is still growing in stands at rest, hidden, under the finger.
         cell.animate().cancel();
+        cell.setScaleX(1f);
+        cell.setScaleY(1f);
         cell.setAlpha(0f);
     }
 
@@ -4456,8 +4458,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return;
         }
         WidgetCellView cell = pane.grid().cellForId(edit.appWidgetId);
-        // An icon's picture is the overlay's while its targets are up, and its cell stays hidden.
-        if (cell == null || cell == carriedCell) return;
+        if (cell == null) return;
+        if (cell == carriedCell) {
+            // An icon's picture is the overlay's while its targets are up, and its cell stays hidden.
+            if (liftOverlay != null) liftOverlay.setPictureHidden(over);
+            return;
+        }
         float scale = over ? IN_BIN_SCALE : 1f, alpha = over ? 0f : 1f;
         cell.animate().cancel();
         if (moves) {
