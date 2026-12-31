@@ -41,7 +41,6 @@
     <string name="assistant_stopped">Gestoppt</string>
     <string name="assistant_speed_tps">%1$s Tok/s</string>
     <string name="assistant_speed_seconds">%1$s s</string>
-    <string name="assistant_speed_desc_both">%1$s Tokens pro Sekunde, %2$s Sekunden</string>
     <string name="assistant_speed_desc_time">%1$s Sekunden</string>
     <string name="assistant_thinking_live">Denkt nach…</string>
     <string name="assistant_thought">Nachgedacht</string>
@@ -49,7 +48,6 @@
     <string name="assistant_thinking_show">Gedanken zeigen</string>
     <string name="assistant_thinking_hide">Gedanken ausblenden</string>
     <string name="assistant_copy">Kopieren</string>
-    <string name="assistant_share">Teilen</string>
     <string name="assistant_try_again">Erneut versuchen</string>
     <string name="assistant_face_ready">Assistent, bereit</string>
     <string name="assistant_card_not_now">Nicht jetzt</string>

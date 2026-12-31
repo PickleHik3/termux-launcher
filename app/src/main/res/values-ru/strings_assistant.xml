@@ -41,7 +41,6 @@
     <string name="assistant_stopped">Остановлено</string>
     <string name="assistant_speed_tps">%1$s ток/с</string>
     <string name="assistant_speed_seconds">%1$s с</string>
-    <string name="assistant_speed_desc_both">%1$s токенов в секунду, %2$s с</string>
     <string name="assistant_speed_desc_time">%1$s с</string>
     <string name="assistant_thinking_live">Думает…</string>
     <string name="assistant_thought">Размышление</string>
@@ -49,7 +48,6 @@
     <string name="assistant_thinking_show">Показать размышление</string>
     <string name="assistant_thinking_hide">Скрыть размышление</string>
     <string name="assistant_copy">Копировать</string>
-    <string name="assistant_share">Поделиться</string>
     <string name="assistant_try_again">Повторить</string>
     <string name="assistant_face_ready">Ассистент готов</string>
     <string name="assistant_card_not_now">Не сейчас</string>
