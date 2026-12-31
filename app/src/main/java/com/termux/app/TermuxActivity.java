@@ -18236,7 +18236,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                 }
                 if (mEditWallpaper != null) {
-                    liveHost.setStepRecorder(mEditWallpaper::recordMotion);
+                    liveHost.setStepRecorder(mEditWallpaper::recordMotion, mEditWallpaper::recordOther);
                     mEditWallpaper.setPhotoTries(liveHost.photoTries());
                 }
             }
