@@ -191,7 +191,6 @@
         <item quantity="many">%1$d с ошибкой</item>
         <item quantity="other">%1$d с ошибкой</item>
     </plurals>
-    <string name="assistant_status_asking">Ждёт вашего ответа</string>
     <string name="assistant_code">Код</string>
     <string name="assistant_code_to_terminal">Ввести в терминале</string>
     <string name="assistant_copied">Скопировано</string>

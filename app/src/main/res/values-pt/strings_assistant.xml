@@ -183,7 +183,6 @@
         <item quantity="many">%1$d falharam</item>
         <item quantity="other">%1$d falharam</item>
     </plurals>
-    <string name="assistant_status_asking">Aguardando sua resposta</string>
     <string name="assistant_code">Código</string>
     <string name="assistant_code_to_terminal">Digitar em um terminal</string>
     <string name="assistant_copied">Copiado</string>

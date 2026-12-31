@@ -175,7 +175,6 @@
         <item quantity="one">%1$d Fehler</item>
         <item quantity="other">%1$d Fehler</item>
     </plurals>
-    <string name="assistant_status_asking">Wartet auf deine Antwort</string>
     <string name="assistant_code">Code</string>
     <string name="assistant_code_to_terminal">In ein Terminal schreiben</string>
     <string name="assistant_copied">Kopiert</string>
