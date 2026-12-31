@@ -13,7 +13,7 @@ import java.util.Objects;
 
 /**
  * What the thread shows, worked out from the stored messages and the engine's state (sheet 01):
- * your messages, answers with their actions, the "Working on it" line, the question waiting for the
+ * your messages, answers with their actions, the line of what it does, the question waiting for the
  * model, error rows, and the divider where the model stops seeing the chat. Pure: no views, so the
  * states are tested here and the adapter only draws a row.
  */

@@ -537,7 +537,7 @@ If you have Claude Code, Codex, OpenCode or pi in Termux, you can talk with it o
 model and no API key for that: it answers with its own account. This is new and may not work well yet, so turn it on first
 in **Settings › AI › Experimental › Other agents**.
 
-Tap the model's name on the Dock. The agents you have stand at the top of the list, under **Agents**. New chats are held with
+Tap the model's name over the text field. The agents you have stand at the top of the list. New chats are held with
 the one you pick until you pick another agent or a model. A chat that has begun stays with whom it began.
 
 **Sign in.** When Claude Code or Codex is not signed in, it says so above your message, with a **Sign in** button. For OpenCode
@@ -683,7 +683,7 @@ Code has the colours of your terminal's theme. Swipe sideways over long code or 
 <!-- asked: how many tokens has this chat used | what does a chat cost | what is the ring next to the model's name -->
 
 With an online model the ring beside the model's name fills as the chat takes up what the model can read at
-once. Tap the name: **Context** shows how many tokens that is and, where the price is known, what the chat has cost.
+once. Tap the name: the top of the card shows how many tokens that is and, where the price is known, what the chat has cost.
 The gear beside it opens **Settings › AI**. The older part of a long chat is summed up for the model by itself, as
 **Summarise long chats** in the Assistant's settings says. You still see every message.
 

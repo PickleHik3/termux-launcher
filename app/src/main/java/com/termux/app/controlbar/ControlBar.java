@@ -2062,6 +2062,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return restRows(DockLayoutKind.TERMINAL).layoutDp(typing);
     }
 
+    /** {@link #workspaceLayoutDp} with nothing of the Assistant's in it: the rows as the user left them. */
+    float workspaceRestDp(boolean typing) {
+        DockLayout layout = drawnLayout(DockLayoutKind.TERMINAL);
+        return DockButtonRows.of(layout == null ? null : layout.atRest(), ControlBarPlacement.Place.WORKSPACE).layoutDp(typing);
+    }
+
     /** {@link #workspaceLayoutDp}, beside the Workspaces in landscape: the side Dock's width at its size. */
     float workspaceRailDp(boolean typing) {
         return restRows(DockLayoutKind.TERMINAL).railDp(typing, mRailScale);

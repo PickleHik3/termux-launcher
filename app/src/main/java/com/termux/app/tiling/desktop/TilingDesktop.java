@@ -1745,7 +1745,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float[] cell = cellSize();
         Windows.Metrics metrics = new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
             MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]).withLinuxAlone(mLook.linuxAppsAlone())
-            .withPassing(laidSearchGrowthPx()).withLeast(this::leastWidthOf);
+            .withPassing(laidSearchGrowthPx() - laidDockTakesPx()).withLeast(this::leastWidthOf);
         boolean terminals = mLook.frameSinglePane();
         boolean displays = mLook.frameSingleDisplay();
         // A window of one tile that keeps no frame fills the screen: it reaches past the room to the bare
@@ -6260,6 +6260,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mKeyboardUpRoomBottom = mRoom.bottom + (opening ? changePx : 0);
         mKeyboardDownRoomWidth = mKeyboardUpRoomWidth = mRoom.width();
         mKeyboardDownSearchGrowthPx = mKeyboardUpSearchGrowthPx = mSearchGrowthPx;
+        mKeyboardDownDockTakesPx = mDockTakes == null ? 0 : mDockTakes.px(!opening);
     }
 
     /** Whether the running move opens the keyboard. */
@@ -7194,6 +7195,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** See {@link #setSearchGrowthPx}. */
     private int mSearchGrowthPx;
 
+    /** Says how much of the Workspaces' height the Dock has for a while only. */
+    public interface DockTakes {
+        /** As they are laid out, or with {@code ahead} after the pass under way, px. */
+        int px(boolean ahead);
+    }
+
+    @Nullable private DockTakes mDockTakes;
+    /** What it had in the room as it is, and in the room last seen with the keyboard down, px. */
+    private int mDockTakesPx;
+    private int mKeyboardDownDockTakesPx;
+
+    /** The panes keep lying the way they lay while the Dock has {@code takes}' height for the Assistant's chat. */
+    public void setDockTakes(@Nullable DockTakes takes) {
+        mDockTakes = takes;
+    }
+
+    private int laidDockTakesPx() {
+        return roomOverKeyboard() && downRoomBottom(0) > mRoom.bottom ? mKeyboardDownDockTakesPx : mDockTakesPx;
+    }
+
     /**
      * Scrollback search now gives the Workspaces {@code px} of height, its strip being shorter than
      * the Dock it stands in for, or takes it away (negative). The panes keep lying the way they lay.
@@ -7309,7 +7330,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float laidHeight = mRoom.height();
         // While it takes room no page draws below the view's bottom, however it slides (SlideFloor).
         mView.setKeyboardTakesRoom(keyboardTakesRoom());
+        mDockTakesPx = mDockTakes == null ? 0 : mDockTakes.px(mRoomAheadPx != 0);
         if (!roomOverKeyboard()) {
+            mKeyboardDownDockTakesPx = mDockTakesPx;
             mKeyboardDownRoomHeight = laidHeight;
             mKeyboardDownRoomWidth = mRoom.width();
             mKeyboardDownSearchGrowthPx = mSearchGrowthPx;

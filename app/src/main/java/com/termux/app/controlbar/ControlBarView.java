@@ -2802,6 +2802,19 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mFieldSets && morphing();
     }
 
+    private boolean mSetAwaited;
+
+    /** {@link #fieldSets} holds: what ends on the card is told once it no longer does, however the way ended. */
+    void awaitSet() {
+        mSetAwaited = true;
+    }
+
+    private void tellSet() {
+        if (!mSetAwaited || fieldSets()) return;
+        mSetAwaited = false;
+        notifyMorphBounds();
+    }
+
     /** Whether the card shows no row under the page's field, as while typing. */
     boolean fieldAlone() {
         return mButtonRows.gridRows(placedTyping()).isEmpty();
@@ -5672,6 +5685,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 invalidateOutline();
                 notifyMorphBounds();
             }
+            tellSet();
             return;
         }
         ControlBarRows rows = mRows;
@@ -5725,6 +5739,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidateOutline();
         // Riding the keyboard the bounds hold either end's rows: nothing to lay out.
         if (!ridesRows()) notifyMorphBounds();
+        tellSet();
     }
 
     /**
@@ -5934,16 +5949,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     @Nullable private ValueAnimator mMorphAnimator;
 
-    /** The morph's time is up: it lands, and a shrinking bar's bounds, or the panes over a grown field, follow now, once. */
+    /** The morph's time is up: it lands, and a shrinking bar's bounds follow now, once. */
     private void morphEnded() {
         ControlBarMorph.Run morph = mMorph;
         if (morph == null) return;
-        boolean follows = mFieldSets || getHeight() != (int) Math.ceil(morph.targetPx());
+        boolean shrinks = getHeight() != (int) Math.ceil(morph.targetPx());
         morph.land();
         endMorphDrawing();
         invalidateOutline();
         invalidate();
-        if (follows) notifyMorphBounds();
+        if (shrinks) notifyMorphBounds();
+        tellSet();
     }
 
     /** Lands any morph at once: the fail-safe when frames stop (detached). */
@@ -5956,6 +5972,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         endMorphDrawing();
         invalidateOutline();
         if (was) notifyMorphBounds();
+        tellSet();
     }
 
     private void endMorphDrawing() {

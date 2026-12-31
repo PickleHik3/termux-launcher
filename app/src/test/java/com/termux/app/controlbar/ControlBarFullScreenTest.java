@@ -845,6 +845,8 @@ public class ControlBarFullScreenTest {
         lay(host);
         layout.sync();
         lay(host);
+        int[] told = {0};
+        bar.setMorphListener(() -> told[0]++);
         int whole = workspaces.getHeight();
 
         line.addView(new View(activity));
@@ -854,13 +856,17 @@ public class ControlBarFullScreenTest {
         lay(host);
         assertTrue("the card is on its way", bar.barView().fieldSets());
         assertEquals("the panes keep their room", whole, workspaces.getHeight());
+        assertEquals(0, layout.assistantTakesPx(false));
+        int asked = told[0];
 
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         assertFalse(bar.barView().fieldSets());
+        assertTrue("the layout is asked for the room then", told[0] > asked);
         layout.sync();
         lay(host);
         int over = workspaces.getHeight();
         assertTrue("and end on it once it stands: " + over, over <= whole - 150);
+        assertEquals("and are told whose room it is", whole - over, layout.assistantTakesPx(false));
 
         line.layout(0, 0, 400, 60);
         bar.fieldSized();
