@@ -12,6 +12,8 @@ import android.graphics.Rect;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,6 +23,7 @@ import com.termux.app.TermuxActivity;
 import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.MotionLog;
 import com.termux.app.chrome.wallpaper.HomeWallpaper;
+import com.termux.app.chrome.wallpaper.LiveWallpaperApplier;
 import com.termux.app.chrome.wallpaper.WallpaperSlots;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.notice.AppNotice;
@@ -702,11 +705,13 @@ final class DeviceControlRoutes {
      * What the picker does once its Home apply finishes, for a set that reached Home: the picture
      * is ours again, so wallpaper mode goes on and the launcher re-dresses through the picker's
      * own in-place apply (now if on screen, else on its next resume). A recreate only when the
-     * mode switched on; one while it was already on closed an open Look editor.
+     * mode switched on; one while it was already on closed an open Look editor. A shader or a video
+     * ends, as it does under the picker's Apply: it would play on over the photo.
      */
     @VisibleForTesting
     static void homeWallpaperLanded(@NonNull Context app, int flags) {
         if ((flags & WallpaperManager.FLAG_SYSTEM) == 0) return;
+        new Handler(Looper.getMainLooper()).post(() -> LiveWallpaperApplier.photoChosen(app));
         TermuxActivity.onHomeWallpaperApplied(app, true);
     }
 
