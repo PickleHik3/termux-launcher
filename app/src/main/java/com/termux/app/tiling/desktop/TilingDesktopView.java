@@ -8454,8 +8454,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mShellDressed && mWornGround == argb) return;
             mShellDressed = true;
             mWornGround = argb;
+            tellBarsItsGround();
             learnGrownGround();
             if (mWornGroundListener != null) mWornGroundListener.run();
+        }
+
+        /** The titlebar eases out into the ground the window wears: its own, and its Float's. */
+        private void tellBarsItsGround() {
+            int ground = dragGroundColour();
+            if (mTabBar != null && mTabBar.setGround(ground)) {
+                mTabBar.prepare();
+                invalidate();
+            }
+            if (getParent() instanceof FloatFrame) ((FloatFrame) getParent()).contentGrounded(ground);
         }
 
         /** What a screen effect multiplies this pane's ground by, RGB; white for nothing. */
@@ -8926,9 +8937,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRim.setBounds(0, 0, w, h);
             // A small Float clamps its corner: the bar's pill and name keep clear of it.
             if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), paneTint(this)) | mBar.setCase(mRetroCase)) invalidate();
-            if (mBar.setGround(mContent.dragGroundColour())) invalidate();
+            contentGrounded(mContent.dragGroundColour());
             mRim.setCornerRadius(floatRadiusPx());
             mBar.prepare();
+        }
+
+        /** Its window wears {@code ground} now: the titlebar eases out into it. */
+        private void contentGrounded(int ground) {
+            if (!mBar.setGround(ground)) return;
+            mBar.prepare();
+            invalidate();
         }
 
         /** The titlebar's side changed: the bar and its content's margin swap sides, its controls open the other way. */
