@@ -23,8 +23,9 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import com.termux.R;
 import com.termux.app.event.SystemEventReceiver;
+import com.termux.app.terminal.SessionReports;
+import com.termux.app.terminal.ShellScreen;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
-import com.termux.app.terminal.TermuxTerminalSessionServiceClient;
 import com.termux.shared.termux.plugins.TermuxPluginUtils;
 import com.termux.shared.data.IntentUtils;
 import com.termux.shared.net.uri.UriUtils;
@@ -40,7 +41,6 @@ import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
-import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.notification.NotificationUtils;
 import com.termux.shared.android.PermissionUtils;
@@ -50,7 +50,6 @@ import com.termux.shared.shell.command.ExecutionCommand.Runner;
 import com.termux.shared.shell.command.ExecutionCommand.ShellCreateMode;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
-import com.termux.terminal.TerminalSessionClient;
 import java.io.BufferedReader;
 import java.io.FileInputStream;
 import java.io.InputStreamReader;
@@ -88,25 +87,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
 
-    /**
-     * The full implementation of the {@link TerminalSessionClient} interface to be used by {@link TerminalSession}
-     * that holds activity references for activity related functions.
-     * Note that the service may often outlive the activity, so need to clear this reference.
-     */
-    private TermuxTerminalSessionActivityClient mTermuxTerminalSessionActivityClient;
-
-    /**
-     * Every activity client currently attached, so a second activity instance (a launch on another
-     * display) coming and going hands the sessions back to the first instead of to nobody.
-     */
-    private final com.termux.app.terminal.TerminalSessionClientRoster<TermuxTerminalSessionActivityClient>
-        mActivityClientRoster = new com.termux.app.terminal.TerminalSessionClientRoster<>();
-
-    /**
-     * The basic implementation of the {@link TerminalSessionClient} interface to be used by {@link TerminalSession}
-     * that does not hold activity references and only a service reference.
-     */
-    private final TermuxTerminalSessionServiceClient mTermuxTerminalSessionServiceClient = new TermuxTerminalSessionServiceClient(this);
+    /** The one client of every shell here, and the activities open on them. */
+    private final SessionReports mReports = new SessionReports(this);
 
     /**
      * Termux app shared properties manager, loaded from termux.properties
@@ -285,11 +267,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         Logger.logVerbose(LOG_TAG, "onUnbind");
         if (ACTION_KEEP.equals(intent.getAction())) return false;
         // Since we cannot rely on {@link TermuxActivity.onDestroy()} to always complete,
-        // we unset clients here as well if it failed, so that we do not leave service and session
-        // clients with references to the activity. onUnbind means the last activity is gone, so
-        // every attached client goes.
-        for (TermuxTerminalSessionActivityClient client : detachAllActivityClients())
-            unsetTermuxTerminalSessionClient(client);
+        // we let go of it here as well if it failed. onUnbind means the last activity is gone.
+        mReports.detachAll();
         // Only rebuilt (a font size, a language): the next one binds in a moment, and a service that
         // stopped meanwhile for having no shell yet would close it.
         if (sActivityReturns) {
@@ -670,7 +649,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     }
 
     private void tellWakeLock() {
-        TermuxTerminalSessionActivityClient client = mTermuxTerminalSessionActivityClient;
+        TermuxTerminalSessionActivityClient client = mReports.launcher();
         if (client != null) client.onWakeLockChanged();
     }
 
@@ -968,7 +947,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             if (environment == null) environment = new HashMap<>();
             environment.put(TermuxShellEnvironment.ENV_LAUNCHER_WELCOME, "1");
         }
-        TermuxSession newTermuxSession = TermuxSession.execute(this, executionCommand, getTermuxTerminalSessionClient(), this, new TermuxShellEnvironment(), environment, executionCommand.isPluginExecutionCommand);
+        TermuxSession newTermuxSession = TermuxSession.execute(this, executionCommand, mReports, this, new TermuxShellEnvironment(), environment, executionCommand.isPluginExecutionCommand);
         sound.onNeed();
         if (newTermuxSession == null) {
             Logger.logError(LOG_TAG, "Failed to execute new TermuxSession command for:\n" + executionCommand.getCommandIdAndLabelLogString());
@@ -991,8 +970,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (executionCommand.isPluginExecutionCommand)
             mShellManager.mPendingPluginExecutionCommands.remove(executionCommand);
         // Notify the activity that the sessions list has been updated if it is in the foreground
-        if (mTermuxTerminalSessionActivityClient != null)
-            mTermuxTerminalSessionActivityClient.termuxSessionListNotifyUpdated();
+        tellSessionList();
         updateNotification();
         // The first session may arrive before the activity has styled itself (upstream's case, a
         // service started ahead of its activity), so it still asks for a styling pass. Every later
@@ -1035,8 +1013,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         termuxSession.killIfExecuting(this, false);
         mShellManager.mTermuxSessions.remove(termuxSession);
         termuxSession.getTerminalSession().release();
-        if (mTermuxTerminalSessionActivityClient != null)
-            mTermuxTerminalSessionActivityClient.termuxSessionListNotifyUpdated();
+        tellSessionList();
         updateNotification();
         return index;
     }
@@ -1056,8 +1033,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             termuxSession.getTerminalSession().release();
             // Notify the activity that the sessions list has been updated if it is in the
             // foreground
-            if (mTermuxTerminalSessionActivityClient != null)
-                mTermuxTerminalSessionActivityClient.termuxSessionListNotifyUpdated();
+            tellSessionList();
         }
         updateNotification();
     }
@@ -1084,30 +1060,31 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      */
     private void handleSessionAction(int sessionAction, TerminalSession newTerminalSession) {
         Logger.logDebug(LOG_TAG, "Processing sessionAction \"" + sessionAction + "\" for session \"" + newTerminalSession.mSessionName + "\"");
+        TermuxTerminalSessionActivityClient launcher = mReports.launcher();
         switch(sessionAction) {
             case TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY:
                 setCurrentStoredTerminalSession(newTerminalSession);
-                if (mTermuxTerminalSessionActivityClient != null)
-                    mTermuxTerminalSessionActivityClient.setCurrentSession(newTerminalSession);
+                if (launcher != null)
+                    launcher.setCurrentSession(newTerminalSession);
                 startTermuxActivity();
                 break;
             case TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_KEEP_CURRENT_SESSION_AND_OPEN_ACTIVITY:
                 if (getTermuxSessionsSize() == 1)
                     setCurrentStoredTerminalSession(newTerminalSession);
-                if (mTermuxTerminalSessionActivityClient != null)
-                    mTermuxTerminalSessionActivityClient.adoptSessionQuietly(newTerminalSession);
+                if (launcher != null)
+                    launcher.adoptSessionQuietly(newTerminalSession);
                 startTermuxActivity();
                 break;
             case TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_DONT_OPEN_ACTIVITY:
                 setCurrentStoredTerminalSession(newTerminalSession);
-                if (mTermuxTerminalSessionActivityClient != null)
-                    mTermuxTerminalSessionActivityClient.setCurrentSession(newTerminalSession);
+                if (launcher != null)
+                    launcher.setCurrentSession(newTerminalSession);
                 break;
             case TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_KEEP_CURRENT_SESSION_AND_DONT_OPEN_ACTIVITY:
                 if (getTermuxSessionsSize() == 1)
                     setCurrentStoredTerminalSession(newTerminalSession);
-                if (mTermuxTerminalSessionActivityClient != null)
-                    mTermuxTerminalSessionActivityClient.adoptSessionQuietly(newTerminalSession);
+                if (launcher != null)
+                    launcher.adoptSessionQuietly(newTerminalSession);
                 break;
             default:
                 Logger.logError(LOG_TAG, "Invalid sessionAction: \"" + sessionAction + "\". Force using default sessionAction.");
@@ -1134,63 +1111,29 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         }
     }
 
-    /**
-     * If {@link TermuxActivity} has not bound to the {@link TermuxService} yet or is destroyed, then
-     * interface functions requiring the activity should not be available to the terminal sessions,
-     * so we just return the {@link #mTermuxTerminalSessionServiceClient}. Once {@link TermuxActivity} bind
-     * callback is received, it should call {@link #setTermuxTerminalSessionClient} to set the
-     * {@link TermuxService#mTermuxTerminalSessionActivityClient} so that further terminal sessions are directly
-     * passed the {@link TermuxTerminalSessionActivityClient} object which fully implements the
-     * {@link TerminalSessionClient} interface.
-     *
-     * @return Returns the {@link TermuxTerminalSessionActivityClient} if {@link TermuxActivity} has bound with
-     * {@link TermuxService}, otherwise {@link TermuxTerminalSessionServiceClient}.
-     */
-    public synchronized TermuxTerminalSessionClientBase getTermuxTerminalSessionClient() {
-        if (mTermuxTerminalSessionActivityClient != null)
-            return mTermuxTerminalSessionActivityClient;
-        else
-            return mTermuxTerminalSessionServiceClient;
+    /** The cursor a new emulator starts with, from termux.properties. */
+    public int terminalCursorStyle() {
+        return mProperties.getTerminalCursorStyle();
     }
 
-    /**
-     * This should be called when {@link TermuxActivity#onServiceConnected} is called to set the
-     * {@link TermuxService#mTermuxTerminalSessionActivityClient} variable and update the {@link TerminalSession}
-     * and {@link TerminalEmulator} clients in case they were passed {@link TermuxTerminalSessionServiceClient}
-     * earlier.
-     *
-     * @param termuxTerminalSessionActivityClient The {@link TermuxTerminalSessionActivityClient} object that fully
-     * implements the {@link TerminalSessionClient} interface.
-     */
-    public synchronized void setTermuxTerminalSessionClient(TermuxTerminalSessionActivityClient termuxTerminalSessionActivityClient) {
+    /** Tells the launcher the list of shells changed. */
+    private void tellSessionList() {
+        TermuxTerminalSessionActivityClient launcher = mReports.launcher();
+        if (launcher != null) launcher.termuxSessionListNotifyUpdated();
+    }
+
+    /** {@code screen} opened: from now on it hears the shells it shows. */
+    public void attachScreen(@NonNull ShellScreen screen) {
         sActivityReturns = false;
-        mActivityClientRoster.attach(termuxTerminalSessionActivityClient);
-        applyActivityClient(termuxTerminalSessionActivityClient);
-    }
-
-    /** Point every session at {@code client}, or at the headless service client when null. */
-    private void applyActivityClient(@Nullable TermuxTerminalSessionActivityClient client) {
-        mTermuxTerminalSessionActivityClient = client;
-        TermuxTerminalSessionClientBase target = client != null ? client : mTermuxTerminalSessionServiceClient;
-        for (int i = 0; i < mShellManager.mTermuxSessions.size(); i++) mShellManager.mTermuxSessions.get(i).getTerminalSession().updateTerminalSessionClient(target);
-    }
-
-    private synchronized List<TermuxTerminalSessionActivityClient> detachAllActivityClients() {
-        return mActivityClientRoster.detachAll();
+        mReports.attach(screen);
     }
 
     /**
-     * This should be called when {@link TermuxActivity} has been destroyed and in {@link #onUnbind(Intent)}
-     * so that the {@link TermuxService} and {@link TerminalSession} and {@link TerminalEmulator}
-     * clients do not hold an activity references.
+     * {@code screen} is going, so that neither the service nor a shell keeps an activity that is
+     * gone. {@link #onUnbind(Intent)} does it too, for an activity that never got to say so.
      */
-    public synchronized void unsetTermuxTerminalSessionClient(TermuxTerminalSessionActivityClient termuxTerminalSessionActivityClient) {
-        boolean wasCurrent = mTermuxTerminalSessionActivityClient == termuxTerminalSessionActivityClient;
-        TermuxTerminalSessionActivityClient next = mActivityClientRoster.detach(termuxTerminalSessionActivityClient);
-        // A departing non-current client (a second instance that never took over) changes nothing;
-        // a departing current one hands the sessions to whoever attached before it, or to nobody.
-        if (wasCurrent || next != mTermuxTerminalSessionActivityClient)
-            applyActivityClient(next);
+    public void detachScreen(@NonNull ShellScreen screen) {
+        mReports.detach(screen);
     }
 
     /** Where a tap on the session notification goes: the launcher as it is, nothing opened. */
@@ -1275,7 +1218,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * Terminal, and the activity finishes when this service stops. False with no activity attached.
      */
     private boolean activityKeepsServiceWhenEmpty() {
-        TermuxTerminalSessionActivityClient client = mTermuxTerminalSessionActivityClient;
+        TermuxTerminalSessionActivityClient client = mReports.launcher();
         return client != null && client.keepsServiceWhenEmpty();
     }
 

@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
@@ -9,7 +8,6 @@ import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
@@ -48,11 +46,11 @@ import java.util.Map;
 import java.util.Properties;
 
 /**
- * The {@link TerminalSessionClient} implementation that may require an {@link Activity} for its
- * interface methods, which it reaches through {@link TerminalHost} rather than through the activity
- * itself.
+ * The launcher as a {@link ShellScreen}: what the shells in its Workspaces and on its Home pages
+ * say reaches it through {@link SessionReports}, and it reaches the activity through
+ * {@link TerminalHost} rather than directly.
  */
-public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionClientBase {
+public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionClientBase implements ShellScreen {
 
     @NonNull private final Context mContext;
 
@@ -154,7 +152,29 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public TermuxTerminalSessionActivityClient(@NonNull Context context, @NonNull TerminalHost host) {
         this.mContext = context;
         this.mHost = host;
-        this.mSignals = new ShellSignals(context, host, new ShellSignals.Notices() {
+        this.mSignals = new ShellSignals(context, new ShellSignals.Screen() {
+            @Override public boolean isVisible() {
+                return mHost.isVisible();
+            }
+
+            @Override @Nullable public TerminalSession shellInFront() {
+                return mHost.shellInFront();
+            }
+
+            @Override @Nullable public String windowKey(@NonNull TerminalSession session) {
+                TerminalPaneController panes = mHost.paneController();
+                TerminalPaneController.Window window = panes == null ? null : panes.windowOf(session);
+                return window == null ? null : "w" + window.id;
+            }
+
+            @Override public void noteAttention(@NonNull TerminalSession session) {
+                mHost.noteShellAttention(session);
+            }
+
+            @Override public void refreshHeaders() {
+                mHost.scheduleHeaderRefresh();
+            }
+
             @Override @Nullable public String describe(@NonNull TerminalSession session) {
                 return toToastTitle(session);
             }
@@ -171,6 +191,31 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 mHost.focusedView().onScreenUpdated();
             }
         };
+    }
+
+    // --- ShellScreen ---
+
+    @Override
+    public boolean isVisible() {
+        return mHost.isVisible();
+    }
+
+    @Override
+    public boolean showsShell(@NonNull TerminalSession session) {
+        if (mHost.viewForSession(session) != null) return true;
+        TerminalPaneController panes = mHost.paneController();
+        return panes != null && panes.windowOf(session) != null;
+    }
+
+    @Override
+    public boolean takesLooseShells() {
+        return true;
+    }
+
+    @Nullable
+    @Override
+    public TerminalSession shellInFront() {
+        return mHost.shellInFront();
     }
 
     /**
@@ -425,7 +470,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // The chips do care: an agent's title is how it says its turn started or ended, so the bar
         // is repainted on the same coalesced beat as output rather than at the next label poll.
         mHost.scheduleHeaderRefresh();
-        com.termux.app.assistant.AssistantShells.shared().onChanged(updatedSession);
         termuxSessionListNotifyUpdated();
     }
 
@@ -479,17 +523,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     @Override
     public void onSessionFinished(@NonNull TerminalSession finishedSession) {
-        // Ahead of everything below: a session that held the in-app keyboard down for a program
-        // running in it (tlstore-ui's `keyboard.hide --hold`) must not leave it stuck down just
-        // because the shell exited instead of asking nicely with `keyboard.show`.
-        TerminalActionDispatcher.getInstance().onSessionFinished(finishedSession);
         mProgramStatusAlerts.forget(finishedSession);
-        mSignals.sessionFinished(finishedSession);
         if (mClipboardConsent != null) mClipboardConsent.onSessionFinished(finishedSession);
         // Before anything below drops its pane: the host reads its status and whether it is the
         // shell on screen.
         mHost.onShellFinished(finishedSession);
-        com.termux.app.assistant.AssistantShells.shared().onChanged(finishedSession);
         // Nothing to paint for a shell that has ended, and no reason to hold it here until the
         // wall next moves.
         // A shell closed just before the activity was built again still tells the old one. Finishing
@@ -896,28 +934,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             updateBackgroundColor();
     }
 
-    @Override
-    public void setTerminalShellPid(@NonNull TerminalSession terminalSession, int pid) {
-        TermuxService service = mHost.service();
-        if (service == null)
-            return;
-        TermuxSession termuxSession = service.getTermuxSessionForTerminalSession(terminalSession);
-        if (termuxSession != null)
-            termuxSession.getExecutionCommand().mPid = pid;
-    }
-
-    @Override
-    public boolean prefersGhosttyEngine() {
-        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences = mHost.preferences();
-        return preferences != null
-            && com.termux.terminal.TerminalEngine.isGhosttyPreference(preferences.getTerminalEngine());
-    }
-
-    @Override
-    public Integer getTerminalCursorStyle() {
-        return mHost.properties().getTerminalCursorStyle();
-    }
-
     /**
      * Load mBellSoundPool
      */
@@ -1240,22 +1256,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         TermuxService service = mHost.service();
         if (service == null)
             return null;
-        final int indexOfSession = service.getIndexOfSession(session);
-        if (indexOfSession < 0)
-            return null;
-        StringBuilder toastTitle = new StringBuilder("[" + (indexOfSession + 1) + "]");
-        String sessionName = mHost.sessions().nameOf(session);
-        if (TextUtils.isEmpty(sessionName)) sessionName = session.mSessionName;
-        if (!TextUtils.isEmpty(sessionName)) {
-            toastTitle.append(" ").append(sessionName);
-        }
-        String title = session.getTitle();
-        if (!TextUtils.isEmpty(title)) {
-            // Space to "[${NR}] or newline after session name:
-            toastTitle.append(TextUtils.isEmpty(sessionName) ? " " : "\n");
-            toastTitle.append(title);
-        }
-        return toastTitle.toString();
+        return ShellTag.of(service, session, mHost.sessions().nameOf(session));
     }
 
     public void checkForFontAndColors() {

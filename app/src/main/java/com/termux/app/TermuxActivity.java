@@ -2661,7 +2661,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A player whose change was missed while the launcher was away shows in the Dock at once.
         com.termux.app.statusbar.TopPaneFeed.requestMediaResync();
         com.termux.launcherctl.LauncherCtlNotificationListener.ensureConnected(this);
-        reclaimTerminalSessionClient();
+        // The launcher on screen last is the one a shell with no place of its own belongs to: another
+        // may have opened since, on a second display.
+        if (mTermuxService != null) mTermuxService.attachScreen(mTermuxTerminalSessionActivityClient);
         resetInheritedImeLayoutState();
         if (mAppShelf != null) {
             mAppShelf.setHostVisible(true);
@@ -9736,7 +9738,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (isChangingConfigurations()) TermuxService.expectActivityBack();
         if (mTermuxService != null) {
             // Do not leave service and session clients with references to activity.
-            mTermuxService.unsetTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
+            mTermuxService.detachScreen(mTermuxTerminalSessionActivityClient);
             mTermuxService = null;
         }
         try {
@@ -10073,24 +10075,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             armArrangementAutosave();
         }
-        // Update the {@link TerminalSession} and {@link TerminalEmulator} clients.
-        mTermuxService.setTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
+        mTermuxService.attachScreen(mTermuxTerminalSessionActivityClient);
         rebuildDrawerSessions();
         // A message tapped in the shade while the launcher was away waits here for its shell.
         deliverPendingShellNotificationTap();
-    }
-
-    /**
-     * A visible activity owns the sessions. Another instance of this activity (a launch on a second
-     * display) may have attached its client after ours, and its departure may have handed the
-     * sessions back to nobody; either way our panes stop hearing about output and repaint only on
-     * the cursor blink. Coming back on screen is the moment to take them back.
-     */
-    private void reclaimTerminalSessionClient() {
-        if (mTermuxService == null || mTermuxTerminalSessionActivityClient == null) return;
-        if (mTermuxService.getTermuxTerminalSessionClient() == mTermuxTerminalSessionActivityClient) return;
-        Logger.logDebug(LOG_TAG, "Reclaiming the terminal session client on start");
-        mTermuxService.setTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
     }
 
     private void startBootstrapAndSession(@Nullable Intent intent) {
