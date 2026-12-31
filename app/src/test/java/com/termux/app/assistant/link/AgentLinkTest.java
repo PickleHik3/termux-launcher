@@ -305,7 +305,7 @@ public class AgentLinkTest {
     public void oneThatEndedAndLeftSomethingRunningIsNotAlive() throws Exception {
         Process leaves = new ProcessBuilder("sh", "-c", "sleep 20 & exit 0").start();
         List<Process> killed = new java.util.concurrent.CopyOnWriteArrayList<>();
-        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, own.getRoot(), null, (argv, folder, more) -> leaves, killed::add);
+        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, null, own.getRoot(), null, (argv, folder, more) -> leaves, killed::add);
         assertTrue(leaves.waitFor(10, java.util.concurrent.TimeUnit.SECONDS));
         assertFalse(link.alive());
         assertEquals("what it left ends too", Collections.singletonList(leaves), killed);
@@ -316,7 +316,7 @@ public class AgentLinkTest {
     public void whatAnEndedOneLeftEndsAlsoOnceItsEndWasRead() throws Exception {
         Process leaves = new ProcessBuilder("sh", "-c", "sleep 20 >/dev/null 2>&1 & exit 0").start();
         List<Process> killed = new java.util.concurrent.CopyOnWriteArrayList<>();
-        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, own.getRoot(), null, (argv, folder, more) -> leaves, killed::add);
+        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, null, own.getRoot(), null, (argv, folder, more) -> leaves, killed::add);
         assertEquals(AgentEnd.How.FAILED, link.turn("Hello", new Notes(true)).how);
         killed.clear();
         assertFalse(link.alive());
