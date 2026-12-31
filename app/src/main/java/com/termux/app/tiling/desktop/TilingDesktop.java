@@ -3603,7 +3603,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 ? TilingInput.paneNumbered(mStack.workspace(currentLevel()), pane) : TilingStack.NO_PANE;
             return id != TilingStack.NO_PANE && focusPane(id);
         }
-        TilingInput.Command command = TilingInput.forTool(tool, isWorkspaceInFront());
+        TilingInput.Command command = frontAssistantBy() > 0 ? TilingInput.forToolBesideWorkspace(tool)
+            : TilingInput.forTool(tool, isWorkspaceInFront());
         if (command == TilingInput.Command.NONE) return false;
         // Float and Pin say when they changed nothing, so a caller can tell (launcherctl, a binding).
         if (command == TilingInput.Command.FLOAT) return toggleFrontFloat();
