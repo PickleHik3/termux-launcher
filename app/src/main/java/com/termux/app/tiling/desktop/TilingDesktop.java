@@ -1533,6 +1533,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     private void afterRearrange(int levelBefore) {
         if (mView.isResizingGap()) endDragOnChange();
+        // Another Workspace may be in front under the same number.
+        noteLastWorkspace();
         if (currentLevel() != levelBefore) placeChanged();
         else focusChanged();
     }

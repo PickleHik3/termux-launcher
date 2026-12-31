@@ -7,7 +7,7 @@ import com.termux.app.tiling.TilingWorkspace;
 
 /**
  * A Workspace kept in mind by who it is ({@link TilingWorkspace#uid}): its number changes as others come, go and move.
- * Once it has closed, the number it had last stands in for it.
+ * Once it has closed, the number it was last asked under stands in for it.
  */
 final class RememberedWorkspace {
     private long mUid;
@@ -25,7 +25,7 @@ final class RememberedWorkspace {
         mNumber = 0;
     }
 
-    /** Its number now; the one it had last where it has closed, which may be past the end; 0 for none in mind. */
+    /** Its number now; where it has closed the last one this gave, which may be past the end; 0 for none in mind. */
     int number(@NonNull TilingStack stack) {
         int now = mUid == 0L ? 0 : stack.numberOfUid(mUid);
         if (now > 0) mNumber = now;

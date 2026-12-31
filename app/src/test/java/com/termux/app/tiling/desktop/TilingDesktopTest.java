@@ -10146,7 +10146,7 @@ public class TilingDesktopTest {
             for (int step = 0; step < 25; step++) {
                 TilingStack stack = desktop.stack();
                 int many = stack.workspaceCount();
-                switch (random.nextInt(6)) {
+                switch (random.nextInt(7)) {
                     case 0: {
                         int to = 1 + random.nextInt(many);
                         steps.append(" go").append(to);
@@ -10178,6 +10178,16 @@ public class TilingDesktopTest {
                         desktop.moveWorkspace(from, to);
                         break;
                     }
+                    case 5: {
+                        // A pane carried away: the Workspace it leaves empty goes, and another may take its number.
+                        List<TilingPane> panes = desktop.workspacePanes(1 + random.nextInt(many));
+                        if (panes.isEmpty()) break;
+                        long carried = panes.get(random.nextInt(panes.size())).id();
+                        int to = 1 + random.nextInt(many);
+                        steps.append(" pane").append(stack.placeOf(carried).workspaceNumber()).append('-').append(to);
+                        desktop.movePane(carried, Place.workspace(to));
+                        break;
+                    }
                     default:
                         steps.append(" display");
                         if (stack.displayPlaceNumber() > 0) desktop.removeDisplayPlace();
@@ -10191,6 +10201,31 @@ public class TilingDesktopTest {
                 if (number > 0) assertEquals(steps.toString(), number, desktop.lastWorkspace());
             }
         }
+    }
+
+    /** The Workspace in front empties into the next one, which takes its number: that one was in front last (#564). */
+    @Test public void aWorkspaceThatTakesTheNumberInFrontIsTheLastOne() {
+        TilingDesktop desktop = start();
+        TilingStack stack = desktop.stack();
+        assertTrue(desktop.goTo(Place.workspace(1)));
+        long only = desktop.workspacePanes(1).get(0).id();
+        for (int in = 2; in <= 3; in++) {
+            stack.openIn(Place.workspace(in), PaneSpec.shell(null), false);
+            desktop.onRoomChanged();
+        }
+        assertTrue(desktop.goTo(Place.workspace(1)));
+        idle();
+        assertEquals("alone in Workspace 1", 1, desktop.workspacePanes(1).size());
+
+        assertTrue(desktop.movePane(only, Place.workspace(2)));
+        idle();
+        long joined = stack.workspace(stack.placeOf(only).workspaceNumber()).uid();
+        assertEquals("it came along under the same number", 1, stack.current().workspaceNumber());
+        desktop.goTo(Place.home(0));
+        desktop.moveWorkspace(1, 2);
+        idle();
+        assertEquals(2, stack.numberOfUid(joined));
+        assertEquals(2, desktop.lastWorkspace());
     }
 
     /** The keyboard a place gets depends on whether Home was in front before it: the commit says so (#564). */
