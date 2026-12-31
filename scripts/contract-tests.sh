@@ -38,6 +38,7 @@ APP_CONTRACTS=(
     com.termux.app.settings.SettingsCorpusTest
     com.termux.app.settings.SettingsReferenceTest
     com.termux.app.settings.ListenerSettingsHaveAReaderTest
+    com.termux.app.settings.EverySettingReachesTheScreenTest
     com.termux.app.fragments.settings.MigratedKeysReachTheRegistryTest
     com.termux.app.fragments.settings.SettingsRegistryScreensTest
     com.termux.app.upgrade.TrmxUpgradeFatesTest

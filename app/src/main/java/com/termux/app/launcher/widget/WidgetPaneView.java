@@ -220,11 +220,6 @@ public final class WidgetPaneView extends FrameLayout
     private Listener listener;
     private boolean reducedMotion;
     /**
-     * General › Animation speed's multiplier; 0 is Off, the instant cut. Any other speed stretches
-     * the settle's spring as it does the wall's ({@code AnimationSpeed.springTime}).
-     */
-    private float motionScale = 1f;
-    /**
      * Where the page's content stands off its rest, in px, positive to the right: the finger's
      * drag and the settle move this, and {@link #applyContentShift} draws it.
      */
@@ -519,13 +514,6 @@ public final class WidgetPaneView extends FrameLayout
         if (!watched) lastTapUpMs = -1;
     }
 
-    /**
-     * General › Animation speed's multiplier on a page's settle (0 for Off). Read when the launcher
-     * comes to the front; a motion under way keeps what it started with.
-     */
-    public void setPageMotion(float speedMultiplier) {
-        motionScale = Math.max(0f, speedMultiplier);
-    }
     @NonNull public WidgetGridView grid() { return grid; }
 
     /**
@@ -1660,9 +1648,12 @@ public final class WidgetPaneView extends FrameLayout
         animateContentTranslationX(velocityPxPerSec);
     }
 
-    /** Reduce motion, or Animation speed at Off: the page lands at once. */
+    /**
+     * Reduce motion, or Animation speed at Off: the page lands at once. Any other speed stretches the settle's spring as
+     * it does the wall's ({@code AnimationSpeed.springTime}).
+     */
     private boolean instantMotion() {
-        return reducedMotion || motionScale <= 0f;
+        return reducedMotion || AnimationSpeed.isOff(getContext());
     }
 
     private void setContentTranslationX(float value) {
