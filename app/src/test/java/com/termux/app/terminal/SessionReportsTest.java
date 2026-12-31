@@ -12,7 +12,6 @@ import android.os.Looper;
 import android.service.notification.StatusBarNotification;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.app.TermuxService;
 import com.termux.shared.termux.TermuxConstants;
@@ -57,7 +56,6 @@ public class SessionReportsTest {
         @Override public boolean isVisible() { return visible; }
         @Override public boolean showsShell(@NonNull TerminalSession session) { return shows.contains(session); }
         @Override public boolean takesLooseShells() { return launcher; }
-        @Nullable @Override public TerminalSession shellInFront() { return null; }
         @Override public void onTitleChanged(@NonNull TerminalSession session) { heard.add("title"); }
         @Override public void onBell(@NonNull TerminalSession session) { heard.add("bell"); }
         @Override public String onReadTextFromClipboard(@NonNull TerminalSession session) { return "read here"; }
@@ -176,7 +174,7 @@ public class SessionReportsTest {
         message(other);
         assertEquals(2, shade());
 
-        new SessionReports(service).onSessionFinished(shell);
+        new SessionReports(service, session -> { }).onSessionFinished(shell);
         assertEquals(1, shade());
     }
 
@@ -199,7 +197,7 @@ public class SessionReportsTest {
 
     @Test
     public void theLauncherIsTheOneOpenedLast() throws Exception {
-        SessionReports reports = new SessionReports(service);
+        SessionReports reports = new SessionReports(service, session -> { });
         assertNull(reports.launcher());
         FakeTerminalHost host = new FakeTerminalHost(FakeTerminalHost.testContext(), FakeTerminalHost.testProperties());
         TermuxTerminalSessionActivityClient launcher =

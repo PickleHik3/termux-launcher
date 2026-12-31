@@ -188,12 +188,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         return true;
     }
 
-    @Nullable
-    @Override
-    public TerminalSession shellInFront() {
-        return mHost.shellInFront();
-    }
-
     /**
      * Should be called when onCreate() is called
      */

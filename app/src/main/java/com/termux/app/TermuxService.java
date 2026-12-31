@@ -88,7 +88,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private final Handler mHandler = new Handler(Looper.getMainLooper());
 
     /** The one client of every shell here, and the activities open on them. */
-    private final SessionReports mReports = new SessionReports(this);
+    private final SessionReports mReports = new SessionReports(this,
+        session -> com.termux.app.assistant.AssistantShells.shared().onChanged(session));
 
     /**
      * Termux app shared properties manager, loaded from termux.properties

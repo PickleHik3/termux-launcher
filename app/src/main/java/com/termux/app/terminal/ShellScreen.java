@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
@@ -21,7 +20,4 @@ public interface ShellScreen extends TerminalSessionClient {
 
     /** Whether a shell that has its place nowhere belongs here: the launcher's answer is yes. */
     boolean takesLooseShells();
-
-    /** The shell the user is looking at here, or null. */
-    @Nullable TerminalSession shellInFront();
 }

@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.TermuxService;
-import com.termux.app.assistant.AssistantShells;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
@@ -34,6 +33,7 @@ import java.util.function.Consumer;
 public final class SessionReports extends TermuxTerminalSessionClientBase {
 
     @NonNull private final TermuxService mService;
+    @NonNull private final Consumer<TerminalSession> mListing;
 
     /** The activities open now, the last opened at the end. Copied on write: a report may close one. */
     private final List<ShellScreen> mScreens = new CopyOnWriteArrayList<>();
@@ -41,8 +41,10 @@ public final class SessionReports extends TermuxTerminalSessionClientBase {
     /** Speaks for a shell while no activity is open; built at the first need. */
     @Nullable private ShellSignals mSignals;
 
-    public SessionReports(@NonNull TermuxService service) {
+    /** @param listing told of a shell whose name changed or that ended, for a list that names it */
+    public SessionReports(@NonNull TermuxService service, @NonNull Consumer<TerminalSession> listing) {
         mService = service;
+        mListing = listing;
     }
 
     // --- Activities ---
@@ -146,7 +148,7 @@ public final class SessionReports extends TermuxTerminalSessionClientBase {
         tell(session, screen -> screen.onTitleChanged(session));
         // The Assistant's list of shared terminals names them by their titles; it is the launcher's.
         ShellScreen launcher = lastTakingLooseShells();
-        if (launcher != null && launcher.isVisible()) AssistantShells.shared().onChanged(session);
+        if (launcher != null && launcher.isVisible()) mListing.accept(session);
     }
 
     @Override
@@ -200,7 +202,7 @@ public final class SessionReports extends TermuxTerminalSessionClientBase {
     public void onSessionFinished(@NonNull TerminalSession session) {
         TerminalActionDispatcher.getInstance().onSessionFinished(session);
         signals().sessionFinished(session);
-        AssistantShells.shared().onChanged(session);
+        mListing.accept(session);
         tell(session, screen -> screen.onSessionFinished(session));
     }
 
