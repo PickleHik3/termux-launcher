@@ -34,6 +34,8 @@ public class TerminalNotifierTest {
 
     private boolean visible;
     private Object front;
+    /** paneA stands in no window: no launcher is open. */
+    private boolean loose;
     private int pgid = 100;
     private String programName = "claude";
     /** When true, name lookups wait in {@link #pending} until {@link #answer()}. */
@@ -53,6 +55,7 @@ public class TerminalNotifierTest {
             @Override public boolean isLauncherVisible() { return visible; }
             @Nullable @Override public Object frontPane() { return front; }
             @NonNull @Override public String windowKey(@NonNull Object pane) {
+                if (loose && pane == paneA) return "sa";
                 return pane == paneA || pane == paneA2 ? "wa" : "wb";
             }
             @Nullable @Override public String windowLabel(@NonNull Object pane) {
@@ -243,6 +246,19 @@ public class TerminalNotifierTest {
         ProgramStatusStore working = store(WORKING, "k", "", "", "");
         raise(working, "k");
         assertEquals(1, posted.size());
+    }
+
+    @Test
+    public void aNoticeIsStillThePanesOnceTheLauncherClosed() {
+        notifier.kitty(paneA, msg("build", "x", "y", -1));
+        loose = true;
+        // An update leaves one notice, not two.
+        notifier.kitty(paneA, msg("build", "x", "z", -1));
+        assertEquals(Collections.singletonList("wa"), cancelled);
+        loose = false;
+        notifier.kittyClose(paneA, "build");
+        assertEquals(java.util.Arrays.asList("wa", "sa"), cancelled);
+        assertEquals(0, records.size());
     }
 
     @Test

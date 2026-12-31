@@ -26,9 +26,9 @@ from its own glass.
    hears of the shells it shows. What is drawn goes to every one that shows the shell; what is asked
    once (a bell, a message, the clipboard) goes to one, the one in sight. A shell shown nowhere
    belongs to the launcher opened last.
-3. There is one palette, `TerminalPalette`, and one activity decides it: the launcher opened last,
-   whose glass the text stands on. While no launcher is open the terminal that is decides. The
-   others wear the palette and hold their own text to its contrast when they draw it.
+3. There is one palette, `TerminalPalette`, and one activity decides it: the launcher, whose
+   glass the text stands on; of two, the one in sight, then the one opened last. While no launcher is
+   open the terminal that is decides. The others wear the palette and hold their own text to its contrast when they draw it.
 4. The clipboard is still read and written only while an activity is on screen.
 
 ## Consequences

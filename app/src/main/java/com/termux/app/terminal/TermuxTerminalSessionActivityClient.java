@@ -1270,6 +1270,10 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return true;
         }
 
+        @Override public boolean isVisible() {
+            return mHost.isVisible();
+        }
+
         @Override public void onPaletteChanged() {
             for (com.termux.view.TerminalView view : mHost.paneViews()) view.invalidate();
             applyTextBackdropToPanes();

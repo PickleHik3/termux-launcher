@@ -27,6 +27,7 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Properties;
@@ -60,6 +61,8 @@ public final class TerminalPalette {
         /** Whether it is the launcher, whose glass the palette is measured on before anything else. */
         boolean isLauncher();
 
+        boolean isVisible();
+
         /** The palette is another: draw again. */
         void onPaletteChanged();
     }
@@ -72,6 +75,9 @@ public final class TerminalPalette {
 
     /** The activities open now, the last opened at the end; held weakly, should one never say it closed. */
     private final List<WeakReference<Wearer>> mWearers = new ArrayList<>();
+
+    /** The one whose first palette is still to be built. */
+    @NonNull private WeakReference<Wearer> mOpening = new WeakReference<>(null);
 
     private int mMaterialSignature;
     /** The ink the live palette wears, so the next build keeps it near the crossover. */
@@ -114,7 +120,9 @@ public final class TerminalPalette {
         // Until a pane is sampled, the text stands on the ground the last run measured, and keeps
         // the ink it wore there: the first palette of a launch is then the one the first sample
         // confirms, not one it flips.
-        if (!known && decider() == wearer) mInk = MaterialTerminalColorScheme.lastGroundPolarity(wearer.context());
+        if (known) return;
+        mOpening = new WeakReference<>(wearer);
+        if (decider() == wearer) mInk = MaterialTerminalColorScheme.lastGroundPolarity(wearer.context());
     }
 
     public void close(@NonNull Wearer wearer) {
@@ -138,18 +146,33 @@ public final class TerminalPalette {
         return decider() == wearer;
     }
 
+    /** A launcher before any other, then one in sight, then the last opened. */
     @Nullable
     private Wearer decider() {
-        Wearer last = null;
-        for (Wearer each : open()) if (last == null || each.isLauncher() || !last.isLauncher()) last = each;
-        return last;
+        Wearer found = null;
+        for (Wearer each : open()) if (found == null || rank(each) >= rank(found)) found = each;
+        return found;
+    }
+
+    private static int rank(@NonNull Wearer wearer) {
+        return (wearer.isLauncher() ? 2 : 0) + (wearer.isVisible() ? 1 : 0);
     }
 
     // --- Building it ---
 
-    /** Builds the palette on what {@code asker} stands on, unless another decides, and hands it to every shell. */
+    /**
+     * Builds the palette on what {@code asker} stands on and hands it to every shell. When another
+     * decides it, that one looks whether anything moved instead.
+     */
     public void apply(@NonNull Wearer asker) {
-        if (!decides(asker)) return;
+        boolean decides = decides(asker);
+        boolean opening = mOpening.get() == asker;
+        mOpening.clear();
+        if (!decides) {
+            refresh(asker);
+            return;
+        }
+        int[] worn = TerminalColors.COLOR_SCHEME.mDefaultColors.clone();
         TermuxAppSharedPreferences preferences = asker.preferences();
         Context context = asker.context();
         try {
@@ -210,7 +233,8 @@ public final class TerminalPalette {
             if (!dynamic) mSchemeSignature = schemeSignature(
                 com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences),
                 asker.textGround());
-            resetShells();
+            // Colours a program set are its own: an activity that opens on the same palette leaves them.
+            if (!opening || !Arrays.equals(worn, TerminalColors.COLOR_SCHEME.mDefaultColors)) resetShells();
             // A reset repaints nothing by itself: the emulator's onColorsChanged only reaches the
             // window background. Most doors here redraw the window anyway; edit mode's Legibility
             // does not, so each activity is told, whoever asked.
@@ -228,8 +252,10 @@ public final class TerminalPalette {
      * every session, and two file writes that open shells watch.
      */
     public void refresh(@NonNull Wearer asker) {
-        TermuxAppSharedPreferences preferences = asker.preferences();
-        if (preferences == null || !decides(asker)) return;
+        // A setting changed in any of them is seen by the one that decides.
+        if (!decides(asker)) asker = decider();
+        TermuxAppSharedPreferences preferences = asker == null ? null : asker.preferences();
+        if (preferences == null) return;
         Context context = asker.context();
         if (!preferences.isTerminalDynamicColorsEnabled()) {
             // A fixed scheme is re-read and re-contrasted only when the file, the level or (away

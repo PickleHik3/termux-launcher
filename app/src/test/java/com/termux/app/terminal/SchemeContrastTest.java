@@ -184,7 +184,17 @@ public class SchemeContrastTest {
         emulator[0] = new TerminalEmulator(session, false, 20, 5, 10, 20, 100, client);
         assertEquals(stale, emulator[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
 
-        new TerminalPalette(() -> Collections.singletonList(session)).apply(wearer(true, Color.TRANSPARENT));
+        TerminalPalette palette = new TerminalPalette(() -> Collections.singletonList(session));
+        palette.apply(wearer(true, Color.TRANSPARENT));
+        assertEquals(0xffffffff, emulator[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
+
+        // Colours a program set since then are its own: another activity opening leaves them.
+        emulator[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = stale;
+        Wearer next = wearer(true, Color.TRANSPARENT);
+        palette.apply(next);
+        assertEquals(stale, emulator[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
+        // Asked for outright (a reload of the styling), they go.
+        palette.apply(next);
         assertEquals(0xffffffff, emulator[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
     }
 
@@ -218,6 +228,17 @@ public class SchemeContrastTest {
         palette.apply(launcher);
         assertEquals("and gives it back to the one on top again", 0xffffffff, foreground());
 
+        // One put away leaves it to the one in sight.
+        launcher.visible = false;
+        TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND] = 0xff123456;
+        palette.apply(second);
+        assertEquals(0xffffffff, foreground());
+        // A setting changed in one that does not decide is seen by the one that does.
+        launcher.visible = true;
+        launcher.host.preferences().setTerminalContrastLevel(TerminalContrastLevel.SOFTER.value);
+        palette.refresh(second);
+        assertNotEquals(0xffffffff, foreground());
+
         palette.close(launcher);
         palette.close(second);
         TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND] = 0xff123456;
@@ -230,6 +251,7 @@ public class SchemeContrastTest {
         final boolean launcher;
         final int ground;
         int told;
+        boolean visible = true;
 
         Wearer(FakeTerminalHost host, boolean launcher, int ground) {
             this.host = host;
@@ -242,6 +264,7 @@ public class SchemeContrastTest {
         @Override public int textGround() { return ground; }
         @Override public com.termux.app.chrome.ChromeInk.Polarity bandPolarity() { return null; }
         @Override public boolean isLauncher() { return launcher; }
+        @Override public boolean isVisible() { return visible; }
         @Override public void onPaletteChanged() { told++; }
     }
 
