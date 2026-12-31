@@ -114,9 +114,15 @@ pub extern "system" fn Java_com_termux_ai_PhononNative_speak(
     })
 }
 
+/// Closes the model. The engine's worker threads live on, each with its own packed copies of the
+/// weights, which nothing else drops (about 26 MB a time, up to 256 MB): they go here.
 #[no_mangle]
-pub extern "system" fn Java_com_termux_ai_PhononNative_close(_env: JNIEnv, _class: JClass, handle: jlong) {
-    if handle != 0 {
-        drop(unsafe { Box::from_raw(handle as *mut Synth) });
-    }
+pub extern "system" fn Java_com_termux_ai_PhononNative_close(mut env: JNIEnv, _class: JClass, handle: jlong) {
+    guarded(&mut env, (), |_| {
+        if handle != 0 {
+            drop(unsafe { Box::from_raw(handle as *mut Synth) });
+            xn::threadpool::dispatch(|_, _| gemm::packed_cache::clear());
+        }
+        Ok(())
+    })
 }

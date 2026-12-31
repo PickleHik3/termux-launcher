@@ -506,6 +506,7 @@ public final class TaiSpeech {
     @Nullable
     private JSONObject decideTtsLoad(@NonNull MultiBackendTaiRuntime router, @NonNull TaiModelSpec spec) throws JSONException {
         if (router.residency().isResident(TaiResidency.Kind.TTS, spec.id)) return null;
+        router.closeReplacedVoice(spec);
         TaiDeviceCapabilities device = TaiDeviceCapabilities.detect(manager.appContext);
         List<TaiResidency.Entry> residents = router.residency().snapshot();
         long available = TaiResidency.creditedAvailable(manager.availableMemory(device), residents, TaiResidency.Kind.TTS, spec.backend);

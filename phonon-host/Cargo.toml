@@ -14,6 +14,8 @@ crate-type = ["cdylib"]
 # Without its `hub` feature: the engine reads files the app downloaded and has no network code.
 ptts = { version = "=0.10.2", default-features = false, features = ["hf"] }
 xn = { version = "=0.2.17", default-features = false }
+# The one the engine uses: for dropping its packed weights when a model closes.
+gemm = { package = "xn-gemm", version = "=0.20.2" }
 jni = "0.21.1"
 
 [profile.release]

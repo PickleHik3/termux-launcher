@@ -54,6 +54,16 @@ public class MultiBackendTaiRuntimeChatUnloadTest {
     }
 
     @Test
+    public void onlyAnotherEnginesVoiceIsClosedBeforeALoadIsWeighed() throws Exception {
+        router.closeReplacedVoice(TaiTtsWiringTest.voiceModel(TaiModelCatalog.KITTEN_TTS_NANO_ID));
+        assertTrue(router.residency().isResident(TaiResidency.Kind.TTS, "kitten-model"));
+
+        router.closeReplacedVoice(TaiTtsWiringTest.voiceModel(TaiModelCatalog.PHONON_TTS_ID));
+        assertFalse(router.residency().isResident(TaiResidency.Kind.TTS, "kitten-model"));
+        assertTrue(router.residency().isResident(TaiResidency.Kind.STT, "whisper-model"));
+    }
+
+    @Test
     public void aDifferentChatModelLoadedSinceIsLeftAlone() throws Exception {
         liteRt.state = loaded("assistant-model", false);
 

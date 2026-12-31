@@ -75,7 +75,7 @@ public class TaiTtsWiringTest {
         assertNull(TaiTtsModels.withVoice(null, Collections.<TaiModelSpec>emptyList(), "Rosie"));
     }
 
-    private static TaiModelSpec voiceModel(String id) throws Exception {
+    static TaiModelSpec voiceModel(String id) throws Exception {
         return TaiModelSpec.fromJson(new JSONObject().put("id", id).put("localPath", "/models/" + id)
             .put("architecture", TaiModelCatalog.get(id).architecture));
     }

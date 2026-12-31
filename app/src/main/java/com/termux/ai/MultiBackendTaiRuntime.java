@@ -579,6 +579,11 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
         return phonon ? phononTts : kittenTts;
     }
 
+    /** Closes the voice {@code model} takes over from, so that what it held is free before the load is weighed. */
+    void closeReplacedVoice(@NonNull TaiModelSpec model) {
+        ttsFor(model);
+    }
+
     static boolean isTextToSpeechModel(@NonNull TaiModelSpec model) {
         String path = model.localPath == null ? "" : model.localPath.toLowerCase(Locale.ROOT);
         return model.capabilities.contains(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH)

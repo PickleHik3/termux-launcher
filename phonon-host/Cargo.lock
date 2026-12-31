@@ -1047,6 +1047,7 @@ dependencies = [
  "jni",
  "ptts",
  "xn",
+ "xn-gemm",
 ]
 
 [[package]]

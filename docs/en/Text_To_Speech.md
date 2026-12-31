@@ -105,7 +105,7 @@ Spoke 3 sentences (4.2 s) as Jasper; first sound after 0.9 s.
 ```
 
 Ctrl-C stops the voice as well as the command, and a stopped reading prints
-`Stopped after 1 sentence.` (with Phonon just `Stopped.`). Put `--json` first (`tai --json speak …`) for the raw answer.
+`Stopped.` Put `--json` first (`tai --json speak …`) for the raw answer.
 
 ### Speaking as an agent talks
 <!-- asked: How do I hear an agent speak as it types its answer? | Long agent answers start speaking before they finish. | agent speak output -->
