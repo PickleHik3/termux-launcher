@@ -76,6 +76,22 @@ public class VoiceActivityDetectorTest {
     }
 
     @Test
+    public void theOpenSegmentIsThePhraseSoFarAndNothingBetweenPhrases() {
+        VoiceActivityDetector vad = detector(600, 10);
+        vad.feed(quiet(30), 30 * FRAME);
+        org.junit.Assert.assertNull(vad.openSegment());
+        vad.feed(tone(20), 20 * FRAME);
+        short[] first = vad.openSegment();
+        assertEquals("the quiet before it and what was said", 30, frames(first));
+        vad.feed(tone(10), 10 * FRAME);
+        assertEquals(40, frames(vad.openSegment()));
+        assertTrue("looking closes nothing", segments.isEmpty());
+        vad.feed(quiet(30), 30 * FRAME);
+        assertEquals(1, segments.size());
+        org.junit.Assert.assertNull(vad.openSegment());
+    }
+
+    @Test
     public void aPauseClosesTheSegmentWithPreRollAndTail() {
         VoiceActivityDetector vad = detector(600, 10);
         vad.feed(quiet(30), 30 * FRAME);       // 900 ms of room tone settles the floor

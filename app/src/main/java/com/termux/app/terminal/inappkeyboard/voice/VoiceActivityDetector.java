@@ -201,6 +201,12 @@ public final class VoiceActivityDetector {
         if (inSpeech) closeSegment();
     }
 
+    /** The segment still being spoken, up to now, or null when none is (or too little of it is voiced to be one). */
+    @Nullable
+    short[] openSegment() {
+        return inSpeech && voicedFrames >= minVoicedFrames ? concat(0, frames.size()) : null;
+    }
+
     /** Whether frames are currently judged by Silero rather than by energy. */
     boolean decidesBySilero() {
         return speech != null && !speech.failed();

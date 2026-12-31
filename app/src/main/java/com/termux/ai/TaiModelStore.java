@@ -195,7 +195,7 @@ public final class TaiModelStore {
             if (!config.isFile()) return null;
             path = config.getAbsolutePath();
         } else {
-            File pkg = firstLiteRtPackage(dir);
+            File pkg = TinyAsrPacks.MODEL_ID.equals(id) ? TinyAsrPacks.mainFile(dir) : firstLiteRtPackage(dir);
             if (pkg == null) return null;
             path = pkg.getAbsolutePath();
         }
@@ -207,7 +207,7 @@ public final class TaiModelStore {
                 localModelSize(dir), new LinkedHashSet<>(entry.sourceCapabilities), true, null,
                 entry.backend, entry.format, entry.architecture, entry.quantization,
                 entry.endpointContextWindow, entry.sourceContextWindow, entry.defaultMaxOutputTokens,
-                entry.recommendedRamGb, entry.sha256, endpointCapabilities,
+                entry.recommendedRamGb, hashOf(entry, path), endpointCapabilities,
                 TaiModelSpec.toolModeFor(entry.backend, endpointCapabilities));
             return isModelReadable(spec) ? spec : null;
         } catch (IllegalArgumentException e) {
@@ -543,7 +543,7 @@ public final class TaiModelStore {
             sourceContextWindow = entry.sourceContextWindow;
             defaultMaxOutputTokens = entry.defaultMaxOutputTokens;
             recommendedRamGb = entry.recommendedRamGb;
-            sha256 = entry.sha256;
+            sha256 = hashOf(entry, path);
         }
         if (entry == null && !declaredCapabilities.isEmpty()) {
             capabilities.clear();
@@ -704,10 +704,18 @@ public final class TaiModelStore {
             entry.sourceContextWindow,
             entry.defaultMaxOutputTokens,
             entry.recommendedRamGb,
-            entry.sha256,
+            hashOf(entry, spec.localPath),
             endpointCapabilities,
             TaiModelSpec.toolModeFor(entry.backend, endpointCapabilities)
         );
+    }
+
+    /** The hash of the model file at {@code path}: the entry's, but TinyASR's is whichever pack is here. */
+    @Nullable
+    private static String hashOf(@NonNull TaiModelCatalog.CatalogEntry entry, @Nullable String path) {
+        TinyAsrPacks.Pack pack = path == null || !TinyAsrPacks.MODEL_ID.equals(entry.modelId) ? null
+            : TinyAsrPacks.packOf(new File(path).getName());
+        return pack == null ? entry.sha256 : pack.sha256(0);
     }
 
     /**
@@ -717,9 +725,14 @@ public final class TaiModelStore {
      * without declared sidecars counts its own file alone.
      */
     long installedSize(@NonNull String modelId, @NonNull File path) {
+        File parent = path.getParentFile();
+        if (TinyAsrPacks.MODEL_ID.equals(modelId) && parent != null) {
+            long packs = 0L;
+            for (String id : TinyAsrPacks.installed(parent)) packs += TinyAsrPacks.pack(id).bytes();
+            if (packs > 0L) return packs;
+        }
         long total = localModelSize(path);
         TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(modelId);
-        File parent = path.getParentFile();
         if (entry == null || entry.sidecars.isEmpty() || !path.isFile() || parent == null) return total;
         for (TaiModelCatalog.CatalogEntry.Sidecar sidecar : entry.sidecars) {
             File file = new File(parent, sidecar.localName);

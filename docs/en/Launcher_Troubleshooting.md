@@ -254,8 +254,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
   **Microphone access denied**. To allow it later, open Android's app settings for Termux
   Launcher → **Permissions** → **Microphone**.
 - **Nothing heard.** Start speaking just after the sound, hold the phone nearer, and avoid single
-  very short words. If you speak softly, set **Mic sensitivity** to **High**. In a noisy room try a
-  **Small** Whisper model.
+  very short words. If you speak softly, set **Mic sensitivity** to **High**. In a noisy room try
+  **Parakeet**.
 - **Phrases appear that you did not say.** On **Mic sensitivity: High**, a TV or people nearby can
   be heard. Set it back to **Normal**.
 - **Media playing.** Dictation does not pause music or videos, and the microphone hears them, so
@@ -263,8 +263,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 - **The dictation stops when the keyboard hides.** A dictation from the voice key belongs to the
   keyboard. Use the **Dictation** key to dictate with the keyboard down.
 - **Memory.** A speech model and a cleanup model can be loaded at once. If the runtime runs short,
-  the dictation stops with **Dictation stopped: …**. Close other apps, use a **Base** Whisper
-  model, or turn **Tidy dictation** off. A shorter **Unload after** frees the speech model sooner
+  the dictation stops with **Dictation stopped: …**. Close other apps, use
+  **TinyASR**, the smallest model, or turn **Tidy dictation** off. A shorter **Unload after** frees the speech model sooner
   between dictations.
 - **The text is "Kept as heard" every time.** Check that **Tidy dictation** is on and that the tick under
   **Runs on** on its page is before a model (on a phone with 6 GB of RAM or less, Automatic means **Raw

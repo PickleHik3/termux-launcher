@@ -375,7 +375,7 @@ public class TaiFunctionRowsTest {
         assertFalse(TaiFunctionRows.suggested(small, E2B, true));
         assertFalse(TaiFunctionRows.suggested(small, E4B, true));
         // A speech model is still suggested there.
-        assertTrue(TaiFunctionRows.suggested(small, TaiTierPolicy.WHISPER_BASE, false));
+        assertTrue(TaiFunctionRows.suggested(small, com.termux.ai.TinyAsrPacks.MODEL_ID, false));
         assertTrue(TaiFunctionRows.suggested(env(12, 34, GpuPath.YES), E2B, true));
     }
 
@@ -397,6 +397,20 @@ public class TaiFunctionRowsTest {
         // A leftover vision tool model is in the list but never shown.
         assertFalse(ids.contains("depth-anything-3-small"));
         assertFalse(ids.contains("u2net"));
+    }
+
+    @Test
+    public void threeSpeechModelsAreOfferedOnEveryPhone() {
+        List<TaiFunctionRows.CatalogItem> whole = new ArrayList<>();
+        for (com.termux.ai.TaiModelCatalog.CatalogEntry entry : com.termux.ai.TaiModelCatalog.speechEntries().values()) {
+            whole.add(new TaiFunctionRows.CatalogItem(new ModelInfo(entry.modelId, entry.sizeBytes, entry.capabilities, entry.backend)));
+        }
+        for (Env env : new Env[] {env(4, 34, GpuPath.YES), env(12, 34, GpuPath.YES)}) {
+            assertEquals(new HashSet<>(Arrays.asList(com.termux.ai.TinyAsrPacks.MODEL_ID,
+                com.termux.ai.TaiModelCatalog.PARAKEET_REDUX_ID, "whisper-acft-small")),
+                new HashSet<>(idsOf(TaiFunctionRows.getModels(env, whole, Collections.<String>emptySet())
+                    .get(TaiFunctionRows.Group.SPEECH))));
+        }
     }
 
     /** Add a model lists what the policy suggests on this phone first, then the rest, each in the groups' order. */

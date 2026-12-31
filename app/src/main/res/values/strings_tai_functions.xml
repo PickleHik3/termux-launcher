@@ -97,6 +97,5 @@
     <string name="tai_fn_gpu_check">Check the GPU</string>
     <string name="tai_fn_gpu_check_summary">It may run models 3 to 4 times faster than the CPU. The check takes a few minutes.</string>
     <string name="tai_fn_speed_value">%1$s×</string>
-    <string name="tai_fn_window_value">%1$d seconds</string>
     <string name="tai_fn_device_tier">Tier %1$d</string>
 </resources>

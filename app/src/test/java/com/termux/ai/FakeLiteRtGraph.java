@@ -30,6 +30,7 @@ final class FakeLiteRtGraph implements LiteRtGraph {
     int loadedThreads;
     int loads;
     int closes;
+    @NonNull Runnable onClose = () -> { };
 
     @NonNull
     FakeLiteRtGraph input(@NonNull String signature, @NonNull String name, @NonNull ElementType type, int... shape) {
@@ -127,6 +128,7 @@ final class FakeLiteRtGraph implements LiteRtGraph {
     @Override
     public void close() {
         closes++;
+        onClose.run();
     }
 
     @NonNull
