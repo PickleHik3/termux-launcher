@@ -192,8 +192,9 @@ final class AssistantComposer extends FrameLayout {
         path.setSingleLine(true);
         // As much of a path at any size of text, within the row on a phone held upright.
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
-        path.setMaxWidth(Math.min(Math.round(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 220, screen)),
-            Math.min(screen.widthPixels, screen.heightPixels) - AssistantUi.dp(context, 120)));
+        // Asked for the text's own size: Android makes large ones grow by less.
+        float larger = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 14, screen) / (14 * screen.density);
+        path.setMaxWidth(Math.min(AssistantUi.dp(context, 220 * larger), Math.min(screen.widthPixels, screen.heightPixels) - AssistantUi.dp(context, 120)));
         // A path is told by its end.
         path.setEllipsize(TextUtils.TruncateAt.START);
         path.setCompoundDrawablePadding(AssistantUi.dp(context, 8));
