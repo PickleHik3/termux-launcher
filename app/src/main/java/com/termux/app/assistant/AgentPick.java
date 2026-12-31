@@ -7,7 +7,7 @@ import com.termux.app.assistant.link.CodingAgent;
 
 import java.util.Objects;
 
-/** Who answers in the user's chats when it is a coding agent: which one, with which model, and how hard that thinks (ADR 0097). */
+/** Who answers in the user's chats when it is a coding agent: which one, with which model, and how hard that thinks (ADR 0098). */
 final class AgentPick {
     @NonNull final CodingAgent kind;
     /** In the agent's own words, as {@link com.termux.app.assistant.link.AgentModel} has them; null for the agent's choice. */

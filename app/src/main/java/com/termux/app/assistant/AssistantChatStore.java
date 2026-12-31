@@ -171,7 +171,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("CREATE TABLE IF NOT EXISTS agent_runs (chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, "
                 + "kind TEXT NOT NULL, name TEXT NOT NULL, model TEXT, session TEXT, parent INTEGER NOT NULL DEFAULT 0, news INTEGER NOT NULL DEFAULT 0)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_runs_parent ON agent_runs(parent)");
-            // How hard it is to think (ADR 0097).
+            // How hard it is to think (ADR 0098).
             addColumn(opened, "agent_runs", "effort", "TEXT");
             // The number that is kept for the user's next new chat: one row at most.
             opened.execSQL("CREATE TABLE IF NOT EXISTS next_chat (id INTEGER PRIMARY KEY)");

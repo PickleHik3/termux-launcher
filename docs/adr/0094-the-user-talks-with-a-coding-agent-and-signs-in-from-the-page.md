@@ -16,7 +16,7 @@ settings) is as in t3code, its own.
 ## Decision
 
 *Point 1's place in the list, and "a pick in one that has begun opens a new chat" for another model of the same agent, are replaced by
-[ADR 0097](0097-every-model-stands-in-one-list.md).*
+[ADR 0098](0098-every-model-stands-in-one-list.md).*
 
 1. **The agents stand in the model list**, above the models, while "Other agents" is on, and only those that are installed.
    What is picked answers in new chats from then on, also after a restart. A chat stays with whom it began: a pick in one that

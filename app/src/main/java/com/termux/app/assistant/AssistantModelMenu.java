@@ -39,7 +39,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A raised card at the model's name (ADR 0097): how full the open chat is, with the way to the AI settings; how hard the model
+ * A raised card at the model's name (ADR 0098): how full the open chat is, with the way to the AI settings; how hard the model
  * in use thinks; and every model that can answer, in one list with a search under it. The ones used last come first, then those
  * of the coding agents the user is signed in with, the phone's own, and those of the online service. At the end of each row a
  * glyph says where its model comes from. A row has a second line only where there is something to say of the model.

@@ -64,7 +64,7 @@ on the app server (read the same day) describes it for use inside other products
 never permitted for commercial or hosted services, that a local or open-source app that does so may go on, and that
 "Sign in with ChatGPT" is recommended instead. The launcher does none of this: the user has signed in with Codex itself.
 Whether that covers a ChatGPT plan used from here is not said there. Names stand in plain text, without logos (replaced by
-[ADR 0097](0097-every-model-stands-in-one-list.md)).
+[ADR 0098](0098-every-model-stands-in-one-list.md)).
 
 ## Limits
 

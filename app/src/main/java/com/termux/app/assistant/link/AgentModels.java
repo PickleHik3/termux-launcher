@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * How a coding agent is asked which models its user can have it answer with, and what it says to that (ADR 0097). No model is
+ * How a coding agent is asked which models its user can have it answer with, and what it says to that (ADR 0098). No model is
  * asked anything. Claude Code starts none of the user's hooks and servers for it; pi keeps their extensions, which may bring models.
  */
 public final class AgentModels {
