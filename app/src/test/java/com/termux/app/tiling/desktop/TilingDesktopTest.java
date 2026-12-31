@@ -11962,6 +11962,34 @@ public class TilingDesktopTest {
         assertEquals(Place.home(0), desktop.stack().placeOf(id));
     }
 
+    /** The first finger's lift puts the Float down, or sizes it, where it stood; one still on it changes nothing. */
+    @Test public void aSecondFingerDoesNotTakeAFloat() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.toggleFrontFloat();
+        desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 300f, 300f));
+        idle();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        float density = activity.getResources().getDisplayMetrics().density;
+        float x = left(floating) + 4f * density;
+        float y = top(floating) + 150f * density;
+        new com.termux.app.touch.Fingers(root).down(0, x, y).move(0, x + 30f * density, y)
+            .down(1, x + 200f * density, y + 100f * density).up(0).move(1, x + 210f * density, y + 110f * density).up(1);
+        idle();
+        assertEquals("moved by the first finger", 50f, desktop.stack().pane(2).floatBox().left, 0.6f);
+        assertEquals("and by nothing else", 40f, desktop.stack().pane(2).floatBox().top, 0.6f);
+
+        floating = floatFrame(desktop, 2);
+        x = left(floating) + floating.getWidth() - 8f * density;
+        y = top(floating) + floating.getHeight() - 8f * density;
+        new com.termux.app.touch.Fingers(root).down(0, x, y).move(0, x + 40f * density, y + 30f * density)
+            .down(1, x - 100f * density, y - 100f * density).up(0).move(1, x - 110f * density, y - 110f * density).up(1);
+        idle();
+        assertEquals("sized by the first finger", 340f, desktop.stack().pane(2).floatBox().width, 0.6f);
+        assertEquals(330f, desktop.stack().pane(2).floatBox().height, 0.6f);
+    }
+
     @Test public void aDragOnAFloatsSideOrBottomEdgeMovesItToo() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

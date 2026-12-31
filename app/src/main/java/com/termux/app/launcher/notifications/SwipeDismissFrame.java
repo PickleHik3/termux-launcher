@@ -10,6 +10,8 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.touch.OneFinger;
+
 /**
  * Wraps a notification card so a horizontal drag past a third of its width dismisses it, while a
  * vertical or short drag falls through to the card's own clickable content (the message body, reply
@@ -24,6 +26,7 @@ public final class SwipeDismissFrame extends FrameLayout {
 
     private boolean mSwipeEnabled = true;
     private boolean mDragging;
+    private final OneFinger mFinger = new OneFinger();
     private float mDownRawX;
     private float mDownRawY;
     @Nullable private Runnable mOnDismiss;
@@ -48,35 +51,40 @@ public final class SwipeDismissFrame extends FrameLayout {
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
         if (!mSwipeEnabled) return false;
-        switch (ev.getActionMasked()) {
+        switch (mFinger.read(ev)) {
             case MotionEvent.ACTION_DOWN:
-                mDownRawX = ev.getRawX();
-                mDownRawY = ev.getRawY();
+                mDownRawX = mFinger.rawX();
+                mDownRawY = mFinger.rawY();
                 mDragging = false;
                 break;
             case MotionEvent.ACTION_MOVE:
-                if (!mDragging) {
-                    float dx = ev.getRawX() - mDownRawX;
-                    float dy = ev.getRawY() - mDownRawY;
-                    int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
-                    if (Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.15f) {
-                        mDragging = true;
-                    }
-                }
-                if (mDragging) return true;
-                break;
+                return claimed();
             default:
                 break;
         }
         return false;
     }
 
+    /** Whether the finger has gone sideways far enough to swipe; the list round the card then leaves it alone. */
+    private boolean claimed() {
+        if (mDragging) return true;
+        float dx = mFinger.rawX() - mDownRawX;
+        float dy = mFinger.rawY() - mDownRawY;
+        int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        mDragging = Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.15f;
+        if (mDragging && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+        return mDragging;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
         if (!mSwipeEnabled) return false;
-        switch (ev.getActionMasked()) {
+        int action = mFinger.read(ev);
+        switch (action) {
             case MotionEvent.ACTION_MOVE: {
-                float dx = ev.getRawX() - mDownRawX;
+                // A card with nothing to tap in it brings its moves here, not to the intercept.
+                if (!claimed()) return true;
+                float dx = mFinger.rawX() - mDownRawX;
                 setTranslationX(dx);
                 int width = getWidth();
                 if (width > 0) setAlpha(Math.max(0.2f, 1f - Math.abs(dx) / width));
@@ -86,7 +94,8 @@ public final class SwipeDismissFrame extends FrameLayout {
             case MotionEvent.ACTION_CANCEL: {
                 float dx = getTranslationX();
                 int width = getWidth();
-                if (mDragging && shouldDismiss(dx, width)) {
+                // Only the finger's own lift throws it away: a touch taken away brings it back.
+                if (action == MotionEvent.ACTION_UP && mDragging && shouldDismiss(dx, width)) {
                     animate().translationX(dx > 0 ? width : -width).alpha(0f)
                         .setDuration(160L)
                         .setInterpolator(new AccelerateInterpolator())
