@@ -95,10 +95,12 @@ public class X11GpuSetupScriptTest {
 
     /** A second run at once is refused; a pid left by a run long gone, or now another program's, is not, and says nothing. */
     @Test public void onlyALiveRunOfTheScriptRefusesAnother() throws Exception {
-        String asks = function("already_running") + "asks() { echo $1 > $TMPDIR/pid; already_running $TMPDIR/pid && echo running || echo free; }\n";
+        // Until it has its own name, a program started here still wears this bash's command line, which names the script.
+        String asks = function("already_running") + "asks() { echo $1 > $TMPDIR/pid; already_running $TMPDIR/pid && echo running || echo free; }\n"
+            + "named() { for i in {1..200}; do grep -q \"^$2\" /proc/$1/cmdline && return; sleep 0.05; done; echo \"never named $2\"; }\n";
         assertEquals("free\nfree\nfree\nrunning", bash(asks + "already_running $TMPDIR/none && echo running || echo free\n"
-            + "asks 99999999\n(exec -a other sleep 20) & asks $!; kill $!\n"
-            + "(exec -a termux-x11-gpu-setup sleep 20) & sleep 0.5; asks $!; kill $!"));
+            + "asks 99999999\n(exec -a other sleep 20) & named $! other; asks $!; kill $!\n"
+            + "(exec -a termux-x11-gpu-setup sleep 20) & named $! termux-x11-gpu-setup; asks $!; kill $!"));
     }
 
     /**

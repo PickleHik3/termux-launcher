@@ -3598,7 +3598,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 ? TilingInput.paneNumbered(mStack.workspace(currentLevel()), pane) : TilingStack.NO_PANE;
             return id != TilingStack.NO_PANE && focusPane(id);
         }
-        TilingInput.Command command = TilingInput.forTool(tool, isWorkspaceInFront());
+        TilingInput.Command command = frontAssistantBy() > 0 ? TilingInput.forToolBesideWorkspace(tool)
+            : TilingInput.forTool(tool, isWorkspaceInFront());
         if (command == TilingInput.Command.NONE) return false;
         // Float and Pin say when they changed nothing, so a caller can tell (launcherctl, a binding).
         if (command == TilingInput.Command.FLOAT) return toggleFrontFloat();
@@ -4497,10 +4498,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         TilingDesktopView.Page page = mView.pageAt(currentLevel());
         Windows.State state = mWindows.get(workspace);
-        if (state == null || zone.column < 0 || zone.column >= page.mEdges.size()) return;
+        if (state == null || zone.column < 0 || zone.column >= page.picture().edges().size()) return;
         mGapBase = state;
-        mGapEdge = page.mEdges.get(zone.column);
-        mGapScaleY = page.edgeScaleY();
+        mGapEdge = page.picture().edges().get(zone.column);
+        mGapScaleY = page.picture().edgeScaleY();
         mGapWorkspace = workspace;
         mGapZone = zone;
         mGapDelta = 0f;
@@ -4606,8 +4607,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed || workspace == null || zone.kind != TilingInput.Zone.Kind.EDGE) return;
         Windows.State state = mWindows.get(workspace);
         TilingDesktopView.Page page = mView.pageAt(currentLevel());
-        if (state == null || zone.column < 0 || zone.column >= page.mEdges.size()) return;
-        mWindows.put(workspace, Windows.unpush(state, page.mEdges.get(zone.column)));
+        if (state == null || zone.column < 0 || zone.column >= page.picture().edges().size()) return;
+        mWindows.put(workspace, Windows.unpush(state, page.picture().edges().get(zone.column)));
         render();
         scheduleSave();
     }
@@ -5396,8 +5397,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mView.setLevelBounds(mHasHome ? 0 : 1, mStack.reachableCount(), mStack.lastOccupiedWorkspace());
         int oneNumber = mStack.workspaceOneNumber();
         TilingWorkspace one = mStack.workspace(oneNumber);
-        mView.setWorkspaceOne(oneNumber, one != null && one.isEmpty());
-        mView.setDisplayLevel(mStack.displayPlaceNumber());
         // Live pane residency: the places that hold views are the centre's ring with its band
         // and dwell, worked out here, at a render, never per frame.
         mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, new HashSet<>(mLandingLevels));
@@ -5439,7 +5438,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // The Display place's pane fills it with no header: a place, not a pane (ADR 0055).
             boolean fills = workspace.isDisplayPlace() && fullScreen == null;
             // Full screen stood at the row's start: left, the row is back where it was, with no slide there.
-            boolean leftFullScreen = page.mFullScreen && fullScreen == null;
+            boolean leftFullScreen = page.picture().fullScreen() && fullScreen == null;
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
             float slid = (mNavigating || mView.pointerPanning()) && fullScreen == null
                 ? mView.panScroll(number) : Float.NaN;
@@ -5490,24 +5489,23 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             long floating = lands ? mFloatLands
                 : fullScreen != null && fullScreen.isFloat() ? fullScreen.id() : TilingStack.NO_PANE;
             TilingPane floats = mStack.pane(floating);
-            page.setFloatPane(floating, floats != null && floats.isPinned(), floatsBeneath(floats, workspace));
             // Until it lands it shows what is behind it, as a Float does: only at rest is it a tile to its glass.
             if (floating != TilingStack.NO_PANE && mView.floatOnItsWay(number)) noteFloat(floating, number);
-            page.setViewport(fullScreen != null, shownNow.anyBare);
-            page.setPanes((lands ? withLandingFloat(shown, scroll) : shown).frames(), fullScreen != null ? 0f : scroll,
-                fullScreen != null ? fullScreen.id() : lands && mStack.focusedPaneId() == mFloatLands ? mFloatLands
-                    : state.focused, live,
-                number == current && !mView.isResizingGap()
+            ScrollingLayoutPolicy.Layout frames = (lands ? withLandingFloat(shown, scroll) : shown).frames();
+            boolean noPane = frames.placements.isEmpty();
+            page.show(new PagePicture(shownNow, frames, fullScreen != null ? 0f : scroll,
+                    fullScreen != null ? fullScreen.id() : lands && mStack.focusedPaneId() == mFloatLands ? mFloatLands
+                        : state.focused,
+                    floating, floats != null && floats.isPinned(), floatsBeneath(floats, workspace),
+                    TilingLivePolicy.showsNewTerminal(number, oneNumber, one != null && one.isEmpty() && noPane),
+                    workspace.isDisplayPlace() && noPane),
+                live, number == current && !mView.isResizingGap()
                     && fullScreen == null && !leftFullScreen && Float.isNaN(slid));
-            // A swipe holds the strip under the finger: what shows follows its offset, not the rest's.
+            // A swipe holds the strip under the finger: what shows follows its offset, not the rest's. Asked once the
+            // page is laid out: a pane that closed under the finger, or another mode, ended it.
             float heldScroll = page.heldSwipeScroll();
             if (!Float.isNaN(heldScroll)) markAway(shown.frames(), heldScroll, viewport.width);
-            page.setCovers(shownNow.covers());
             if (number == current) frontFoldTabs = shownNow.tabs();
-            // A row that hides its neighbours (folded, maximised, full screen) has none to drag into.
-            page.setRowMode(shownNow.mode);
-            // Each window clips its own panes; the edges between them carry the handles (ADR 0048).
-            page.setWindows(shownNow.windows, shownNow.clips, shownNow.edges, shownNow.edgeScaleY);
             Set<Long> bareIds = new HashSet<>(shownNow.bare);
             // A full-screen pane is bare too: its ground runs on to the screen's edges, behind the camera.
             if (fullScreen != null) bareIds.add(fullScreen.id());
@@ -7096,7 +7094,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (bend > 0f) {
             // A bare pane stands at the bare room's corner, a full-screen one at the full room's, and goes
             // on under a camera at its left; a swipe moves it, not where it belongs.
-            RectF room = mView.pageAt(mBareFrontPage).mFullScreen ? mFullRoom : mBareRoom;
+            RectF room = mView.pageAt(mBareFrontPage).picture().fullScreen() ? mFullRoom : mBareRoom;
             mView.getLocationOnScreen(mBareCurveAt);
             float x = mBareCurveAt[0] + room.left - mSideLeftPx;
             float y = mBareCurveAt[1] + room.top;

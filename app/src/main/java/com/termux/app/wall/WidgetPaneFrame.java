@@ -876,11 +876,18 @@ public final class WidgetPaneFrame extends PaneContentFrame
             ((com.termux.app.launcher.widget.WidgetPaneView) mGrid).grid()
                 .setCellCornerRadius(PaneGlass.radiusPx(look, density));
         }
-        // The labels, the hint and the page dots read the wallpaper under them through the same
-        // Look, so a new wallpaper, dim or mode reaches them on the pass that reaches the widgets.
+        inkOnWallpaper();
+    }
+
+    /**
+     * What this page writes straight on the wallpaper reads it again, through the Look its widgets wear: the labels,
+     * the hint, and Home's grabber, which stands over the dock where the dock shows no dashes. A new wallpaper, dim or
+     * mode reaches them on the pass that reaches the widgets; Contrast and "Keep text readable" dress no page.
+     */
+    public void inkOnWallpaper() {
         if (mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView)
             ((com.termux.app.launcher.widget.WidgetPaneView) mGrid).refreshWallpaperInk();
-        // So does Home's grabber, which stands over the dock where the dock shows no dashes.
+        PaneSurfaceStyle look = widgetGlassStyle();
         if (look instanceof com.termux.app.chrome.WidgetInkSource) {
             for (android.view.ViewParent p = getParent(); p != null; p = p.getParent()) {
                 if (p instanceof PaneWallLayout) {

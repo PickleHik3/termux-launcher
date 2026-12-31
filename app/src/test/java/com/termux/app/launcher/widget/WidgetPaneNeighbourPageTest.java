@@ -46,7 +46,6 @@ public class WidgetPaneNeighbourPageTest {
             @Override public void captureWidgetSurfaceOrigin() { }
             @Override public void restoreWidgetSurfaceOrigin() { }
         });
-        pane.setPageMotion(1f);
         controller.setCurrentPage(0);
         shadowOf(Looper.getMainLooper()).idle();
     }

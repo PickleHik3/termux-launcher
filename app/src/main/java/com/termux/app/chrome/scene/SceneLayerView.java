@@ -534,6 +534,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         updateRun();
     }
 
+    /** Lazy mode was switched. A layer that rests for it reads its gates no more, so it is told. */
+    void onLazyModeChanged() {
+        mGateAtMs = Long.MIN_VALUE;
+        kick();
+    }
+
     private void refreshGates(long nowMs) {
         if (mGateAtMs != Long.MIN_VALUE && nowMs - mGateAtMs < GATE_REFRESH_MS && nowMs >= mGateAtMs) {
             return;
