@@ -160,7 +160,6 @@ com.termux.app.assistant.AssistantChatView.bandHeightPx()
 com.termux.app.assistant.AssistantChatView.botCellDp()
 com.termux.app.assistant.AssistantChatView.isSublineShown()
 com.termux.app.assistant.AssistantChatView.recentRowCount()
-com.termux.app.assistant.AssistantEngine.Generation.finishSeen
 com.termux.app.assistant.AssistantEngine.new(AssistantChatStore, ChatTransport, WindowSource, Executor, Executor, Executor, LongSupplier)
 com.termux.app.assistant.AssistantEngine.new(AssistantChatStore, ChatTransport, WindowSource, Executor, Executor, Executor, LongSupplier, Supplier, AssistantCards)
 com.termux.app.assistant.AssistantEngine.setHelp(Supplier)
