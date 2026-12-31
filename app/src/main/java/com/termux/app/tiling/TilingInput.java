@@ -122,6 +122,28 @@ public final class TilingInput {
         }
     }
 
+    /**
+     * {@link #forTool} on the Assistant beside a Workspace. No pane is in front, but the steps go on from there, as
+     * the swipes do: the next window is that Workspace, on the pane it was left on; up and down are the places above
+     * and below it.
+     */
+    @NonNull
+    public static Command forToolBesideWorkspace(@Nullable String tool) {
+        Command inWorkspace = forTool(tool, true);
+        switch (inWorkspace) {
+            case WINDOW_NEXT:
+                return Command.RIGHT;
+            case RIGHT:
+            case UP:
+            case DOWN:
+            case WORKSPACE_UP:
+            case WORKSPACE_DOWN:
+                return inWorkspace;
+            default:
+                return forTool(tool, false);
+        }
+    }
+
     /** The Workspace number 1…15 that {@code tool} ({@code workspace.go.N}) goes to, or 0 for another tool. */
     public static int workspaceToGo(@Nullable String tool) {
         return numbered(ToolAliases.canonical(tool), LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX);

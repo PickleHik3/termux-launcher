@@ -193,7 +193,7 @@ public class TrmxConfTest {
 
     @Test
     public void changesReachTheApplierOnlyWhenTheWholeFileLands() {
-        sync("terminal.contrast = harder\n");
+        sync("theme.mode = dark\n");
         assertFalse(refreshed.isEmpty());
     }
 

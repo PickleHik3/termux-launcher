@@ -33,6 +33,7 @@ public final class TerminalColoursAdapter implements SettingAdapter {
     public static final SettingDeclaration DECLARATION = SettingDeclaration.choice(ID,
         SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED,
         TerminalColours.values(), TerminalColours.values(), TerminalColours.WALLPAPER, false,
+        // A reload: the launcher's own colours come from the terminal's, in every part.
         SettingRefresh.THEME).described("Colour scheme",
         "The terminal's colours: from the wallpaper, your own colors.properties, or a built-in scheme.")
         .saidAs("I want dracula colours", "change the terminal colours", "use a dark colour scheme",
