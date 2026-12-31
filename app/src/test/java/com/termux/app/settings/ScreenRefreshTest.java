@@ -72,6 +72,13 @@ public class ScreenRefreshTest {
     }
 
     @Test
+    public void howFarWordsStandOutIsReadAgainBeforeEditModeShowsIt() {
+        store.edit().putString(TERMUX_APP.KEY_TERMINAL_CONTRAST_LEVEL, "harder")
+            .putBoolean(TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, true).commit();
+        assertEquals(Arrays.asList(Part.READING, Part.EDIT_CARD), ran());
+    }
+
+    @Test
     public void whatNoPartShowsRefreshesOnlyEditModesCard() {
         store.edit().putInt("app_launcher_something_else", 1).commit();
         assertEquals(Collections.singletonList(Part.EDIT_CARD), ran());

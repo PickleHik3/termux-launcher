@@ -115,6 +115,18 @@ public class ControlBarAzRowTest {
         assertEquals(before, row.getTop() + row.getTranslationY(), 1f);
     }
 
+    /** The letters stand on the Dock's glass: whatever has the Dock read its ink again has them read theirs. */
+    @Test public void theLettersHearWheneverTheDocksInkMayBeAnother() {
+        int[] heard = {0};
+        bar.setAzInkListener(() -> heard[0]++);
+        bar.reink();
+        assertEquals("another ground or page under it", 1, heard[0]);
+        bar.restyle();
+        assertEquals("another Look", 2, heard[0]);
+        bar.retroCaseTurned();
+        assertEquals("its case came to the front", 3, heard[0]);
+    }
+
     /** Measures and lays the bar out as the pane would, so the grid places its cells. */
     private void lay() {
         ControlBarView view = (ControlBarView) bar.view();
