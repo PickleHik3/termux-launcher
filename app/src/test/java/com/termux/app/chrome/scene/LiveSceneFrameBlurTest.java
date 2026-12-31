@@ -26,6 +26,7 @@ public class LiveSceneFrameBlurTest {
 
     @Before
     public void setUp() {
+        LiveSceneFrame.clear();
         LiveSceneFrame.setBlurListener(() -> mMoved++);
         frameDrawnBy(mDock, 25);
         mMoved = 0;

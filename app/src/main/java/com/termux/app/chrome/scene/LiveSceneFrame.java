@@ -196,6 +196,8 @@ public final class LiveSceneFrame {
     /** Main thread: the scene is gone; glass is back on the still frame and told so now. */
     public static void clear() {
         sBlurListener = null;
+        main().removeCallbacks(SETTLE_BLUR);
+        sSettlePosted = false;
         sReadable.drop();
         sFrame = null;
         sSweep = true;

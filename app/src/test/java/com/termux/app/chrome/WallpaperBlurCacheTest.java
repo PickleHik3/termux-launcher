@@ -70,6 +70,7 @@ public class WallpaperBlurCacheTest {
     public void askingForAPictureHasNoSayInTheShadersBlur() {
         // The pane style asks for one at Terminal background blur on every restyle and nothing draws
         // it: that ask blurred the glass over a shader wallpaper by turns at its blur and the windows'.
+        LiveSceneFrame.clear();
         LiveSceneFrame.Surface window = () -> { };
         LiveSceneFrame.noteDrawn(window, 25);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
