@@ -4200,7 +4200,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     final class Page extends FrameLayout implements com.termux.app.chrome.LiveBackdrop.Container {
         @NonNull final Map<Long, PaneFrame> mFrames = new HashMap<>();
         /** What the page draws, whole, as the desktop last worked it out: the page keeps no part of it beside it. */
-        @NonNull private PagePicture mPicture = PagePicture.NONE;
+        @NonNull PagePicture mPicture = PagePicture.NONE;
         @NonNull private final TilingTabStrip.Listener mTabListener = new TilingTabStrip.Listener() {
             @Override
             public void onTabPressed(long paneId) {

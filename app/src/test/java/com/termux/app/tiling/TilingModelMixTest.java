@@ -15,7 +15,6 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -178,8 +177,6 @@ public class TilingModelMixTest {
 
         private TilingStack mStack = TilingStack.empty(1);
         private final Map<TilingWorkspace, Windows.State> mBook = new IdentityHashMap<>();
-        /** The tile focused last on each Workspace, by number, as the desktop remembers it. */
-        private final Map<Integer, Long> mLastTile = new HashMap<>();
 
         Run(int seed) {
             mSeed = seed;
@@ -235,7 +232,6 @@ public class TilingModelMixTest {
             for (int n = 1; n <= mStack.workspaceCount(); n++) {
                 Windows.State state = PaneDrop.windowsOf(mStack.workspace(n), mBook, mMetrics);
                 next.put(mStack.workspace(n), state);
-                if (state.focused != Windows.NONE) mLastTile.put(n, state.focused);
             }
             mBook.clear();
             mBook.putAll(next);
@@ -251,8 +247,7 @@ public class TilingModelMixTest {
             long heir;
             if (pane.isFloat()) {
                 if (showsAFloatBut(workspace, id)) return TilingStack.NO_PANE;
-                Long last = mLastTile.get(place.workspaceNumber());
-                heir = Windows.landingUnderFloat(state, last == null ? Windows.NONE : last, mMetrics);
+                heir = state.front(mMetrics);
             } else {
                 TileGroup group = groupOf(workspace, id);
                 if (group == null || !withTabs && sharesATab(group)) return TilingStack.NO_PANE;
@@ -515,7 +510,6 @@ public class TilingModelMixTest {
             mStack = copyOf(mStack);
             mStack.heir = this::heirOf;
             mBook.clear();
-            mLastTile.clear();
             layOut();
             same(Rule.SAME_AFTER_RESTART, before);
         }
