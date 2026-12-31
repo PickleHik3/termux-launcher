@@ -55,6 +55,7 @@ public class ControlBarTest {
         bar.setAiPage(new com.termux.app.page.AiPageReach() {
             @Override public boolean shows() { return true; }
             @Override public boolean inFront() { return true; }
+            @Override public boolean behind() { return true; }
             @Override public boolean show() { return true; }
         });
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false));
@@ -158,6 +159,7 @@ public class ControlBarTest {
         bar.setAiPage(new com.termux.app.page.AiPageReach() {
             @Override public boolean shows() { return true; }
             @Override public boolean inFront() { return false; }
+            @Override public boolean behind() { return false; }
             @Override public boolean show() { calls.add("ai"); return true; }
         });
         bar.onFrontChanged();

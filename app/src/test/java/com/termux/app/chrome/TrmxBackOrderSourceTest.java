@@ -132,7 +132,9 @@ public class TrmxBackOrderSourceTest {
         assertTrue(page > 0 && end > page);
         String step = text.substring(page, end);
         assertTrue("asked only with the AI page in front", step.contains("aiPagePlace().inFront()"));
-        assertTrue("not when a Workspace covers the AI page", step.contains("!mTilingDesktop.isWorkspaceInFront()"));
+        // InFront.assistant() is false behind a Workspace (InFrontTest); this is that it is the one asked.
+        assertTrue("not when a Workspace covers the AI page",
+            text.contains("@Override public boolean inFront() { return mInFront.assistant(); }"));
         assertTrue("the page's own Back runs", step.contains(".handleBack();"));
         assertTrue("then Back is spent", step.indexOf("return true;") > step.indexOf(".handleBack();"));
     }

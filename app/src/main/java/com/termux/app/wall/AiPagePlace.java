@@ -29,8 +29,11 @@ public final class AiPagePlace implements AiPageReach {
         /** Whether the wall lays an Assistant page out now, by its own rule. */
         boolean laidOut();
 
-        /** Whether the Assistant page is the page in front. */
+        /** Whether the Assistant page is in front, with no Workspace over it. */
         boolean inFront();
+
+        /** Whether the wall stands on the Assistant page, in front or behind a Workspace. */
+        boolean behind();
 
         /**
          * Goes to the Assistant page's cell: the wall lays it out first and Home's row comes
@@ -56,6 +59,11 @@ public final class AiPagePlace implements AiPageReach {
     @Override
     public boolean inFront() {
         return shows() && host.inFront();
+    }
+
+    @Override
+    public boolean behind() {
+        return shows() && host.behind();
     }
 
     @Override
