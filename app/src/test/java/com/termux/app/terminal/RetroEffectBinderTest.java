@@ -291,7 +291,14 @@ public class RetroEffectBinderTest {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences settings =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(activity, false);
         settings.setIdleTearRate("rare");
-        RetroEffectBinder binder = new RetroEffectBinder(pane, whole);
+        // No test window is in sight, and the glitches play only in one that is.
+        View seen = new View(activity) {
+            @Override public int getWindowVisibility() {
+                return View.VISIBLE;
+            }
+        };
+        root.addView(seen, new FrameLayout.LayoutParams(200, 300));
+        RetroEffectBinder binder = new RetroEffectBinder(seen, whole);
         binder.setStyle(PaneRetroStyle.CRT);
         binder.setAmbient(true);
         long rare = binder.mNextAmbientTear;

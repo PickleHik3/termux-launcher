@@ -53,6 +53,10 @@ public final class ScreenRefresh {
         TERMINALS,
         /** The character that starts app search in a terminal. */
         SEARCH_PREFIX,
+        /** The room kept round the camera: by a bar at the side, and by what stands along the screen's top. */
+        CAMERA,
+        /** Home's wallpaper and the glass that shows it: a photo that moves stands larger. */
+        WALLPAPER,
         /** The terminals' colours as edit mode draws them. */
         EDIT_COLOURS,
         /**
@@ -98,6 +102,10 @@ public final class ScreenRefresh {
             TERMUX_APP.KEY_TERMINAL_RETRO_COMPOSITE, SettingDeclarations.IDLE_ANIMATIONS.key,
             SettingDeclarations.IDLE_TEAR_RATE.key, TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL,
             TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL_STYLE}) on(key, Part.TERMINALS);
+        for (String key : new String[] {TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MODE, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MARGIN,
+            TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_X, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_Y,
+            TERMUX_APP.KEY_STATUS_BAR_CUTOUT_SCALE}) on(key, Part.CAMERA);
+        on(SettingDeclarations.WALLPAPER_PARALLAX.key, Part.WALLPAPER);
         on(TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR, Part.SEARCH_PREFIX);
         on(TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR_ENABLED, Part.SEARCH_PREFIX);
     }

@@ -98,7 +98,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration WALLPAPER_PARALLAX = SettingDeclaration.bool(
         "motion.wallpaper_parallax", SettingDeclaration.Store.APP_PREFERENCES, "wallpaper_parallax",
-        true, SettingRefresh.RESTYLE).described("Wallpaper parallax",
+        true, SettingRefresh.LISTENER).described("Wallpaper parallax",
         "Moves the wallpaper a little as pages and windows slide.")
         .saidAs("swiping between pages is laggy", "the wallpaper moves when I swipe",
             "my phone feels slow");
@@ -491,7 +491,7 @@ public final class SettingDeclarations {
         "cutout.mode", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MODE, Arrays.asList("automatic", "custom"),
         Arrays.asList(TERMUX_APP.STATUS_BAR_CUTOUT_AUTO, TERMUX_APP.STATUS_BAR_CUTOUT_CUSTOM),
-        "automatic", false, SettingRefresh.RESTYLE).described("Camera cutout",
+        "automatic", false, SettingRefresh.LISTENER).described("Camera cutout",
         "Keeps clear of the camera where the phone reports it, or where you place it.")
         .saidAs("the camera covers the bar", "something is hidden under the camera",
             "my phone reports the camera in the wrong place");
@@ -502,7 +502,7 @@ public final class SettingDeclarations {
         "cutout.inset", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MARGIN, TERMUX_APP.MIN_STATUS_BAR_CUTOUT_MARGIN,
         TERMUX_APP.MAX_STATUS_BAR_CUTOUT_MARGIN, 2, TERMUX_APP.DEFAULT_STATUS_BAR_CUTOUT_MARGIN,
-        SettingRefresh.RESTYLE).described("Room around the camera",
+        SettingRefresh.LISTENER).described("Room around the camera",
         "How much space is kept clear around the camera cutout, in dp.")
         .saidAs("things sit too close to the camera", "leave more room around the camera");
 

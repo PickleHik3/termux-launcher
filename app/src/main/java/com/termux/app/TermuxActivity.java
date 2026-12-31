@@ -12123,9 +12123,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void setDrift(boolean on) {
                 if (mPreferences == null || on == mPreferences.isWallpaperParallaxEnabled()) return;
                 mPreferences.setWallpaperParallaxEnabled(on);
-                // A photo that moves stands larger, for the room it needs.
-                mChrome.onWallpaperChanged();
-                updateTerminalGlassFrost();
             }
 
             @Override public boolean coloursFromWallpaper() {
@@ -24998,6 +24995,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case SEARCH_PREFIX:
                 applySearchPrefix();
+                break;
+            case CAMERA:
+                syncControlBarPlacement();
+                // The camera's box is worked out with the insets.
+                if (mTermuxActivityRootView != null) ViewCompat.requestApplyInsets(mTermuxActivityRootView);
+                break;
+            case WALLPAPER:
+                if (mChrome == null) break;
+                mChrome.onWallpaperChanged();
+                updateTerminalGlassFrost();
                 break;
             case EDIT_COLOURS:
                 mEditModePanes.forgetScheme();
