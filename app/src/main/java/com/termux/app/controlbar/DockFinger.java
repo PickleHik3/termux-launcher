@@ -19,6 +19,8 @@ final class DockFinger {
         BUTTONS(DockSwipePolicy.Start.OPEN),
         /** Home's page dots or numbers, or a Workspace's window marks. */
         MARKS(DockSwipePolicy.Start.MARKS),
+        /** The Assistant's icon before a Workspace's window marks. */
+        ASSISTANT(DockSwipePolicy.Start.OPEN),
         /** The "+n" after a Dock item's window marks. */
         MARKS_MORE(DockSwipePolicy.Start.OPEN),
         /** The marks' row beside the marks, while a swipe on the Dock does not move: a swipe steps one window. */

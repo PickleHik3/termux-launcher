@@ -43,6 +43,15 @@ public final class WindowPips {
 
     private WindowPips() {}
 
+    /**
+     * What stands before the windows takes of an item {@code roomPx} long, {@code cellPx} and the gap to
+     * them; nothing where that would leave no room for one window ({@code leastPx}).
+     */
+    public static float leadPx(float roomPx, float cellPx, float leastPx, float gapPx) {
+        float lead = cellPx + gapPx;
+        return roomPx - lead >= leastPx ? lead : 0f;
+    }
+
     /** How the Open windows item shows a window, by the room it has (spec dock-item-sizes-and-forms-2026-12-12). */
     public enum Form {
         /** A round pip: the split picture or the app glyph alone. */
