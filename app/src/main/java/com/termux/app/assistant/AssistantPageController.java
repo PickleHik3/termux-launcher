@@ -2241,7 +2241,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     public void setThinking(@Nullable String level) {
         StartedAgent now = conversation.snapshot().agent;
         if (now != null) {
-            answersWith(new AgentPick(now.kind, now.model, level));
+            AgentPick next = new AgentPick(now.kind, now.model, level), later = agentSettings.picked();
+            // An older chat with another model than new ones have: the level is that chat's alone.
+            boolean its = conversation.snapshot().chatId > 0L && (later == null || later.kind != now.kind || !java.util.Objects.equals(later.model, now.model));
+            if (its) conversation.setAgentPick(next);
+            else answersWith(next);
             modelMenu.onAgents(agentsNow());
         } else {
             SettingsRegistry.Change change = registry().set(SettingDeclarations.ASSISTANT_THINKING.id,

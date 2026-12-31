@@ -30,6 +30,8 @@ final class OpenCodeWire extends AgentWire {
     /** What a method nobody has is answered with. */
     private static final int NO_METHOD = -32601;
     private static final int NONE = -1;
+    /** Its word for no effort, whatever the model has. */
+    private static final String NO_EFFORT = "default";
 
     private final Map<String, AgentCall> calls = new HashMap<>();
     private final Set<String> begun = new HashSet<>(), allowed = new HashSet<>();
@@ -117,6 +119,8 @@ final class OpenCodeWire extends AgentWire {
         interrupted = false;
         if (session.isEmpty()) {
             waits = text;
+            // Stopped before all was said to it: the rest is said now.
+            if (!opened.isEmpty() && option == NONE) ready();
             return;
         }
         prompt = ++asked;
@@ -156,15 +160,18 @@ final class OpenCodeWire extends AgentWire {
             String more = text(in(error, "data"), "message");
             // Without an effort of that name, and in a version that takes no options, it answers all the same.
             boolean fine = id == option && (!"model".equals(options.element()[0]) || error.optInt("code") == NO_METHOD);
+            if (!fine && id == option) option = NONE;
             if (!fine) return interrupted ? AgentEnd.STOPPED : AgentEnd.failed(more.isEmpty() ? text(error, "message") : more);
         }
         if (id == SESSION) {
             String named = text(result, "sessionId");
             opened = named.isEmpty() && start.session != null ? start.session : named;
             host.session(opened);
-            // A conversation that goes on has the model it had; and an effort is no setting, but said to each.
+            // A conversation that goes on has the model it had; and an effort is no setting, but said to each. Without a word
+            // of it, a new one begins at the model's lowest, and one that goes on keeps the last.
             if (start.session != null && start.model != null) options.add(new String[] {"model", start.model});
-            if (start.effort != null) options.add(new String[] {"effort", start.effort});
+            String effort = start.effort != null ? start.effort : start.model != null ? NO_EFFORT : null;
+            if (effort != null) options.add(new String[] {"effort", effort});
             return ready();
         }
         if (id == option) {
@@ -182,6 +189,7 @@ final class OpenCodeWire extends AgentWire {
     /** Says the next of {@link #options}, or asks what waits once all are said. */
     @Nullable
     private AgentEnd ready() throws IOException {
+        option = NONE;
         if (interrupted) return AgentEnd.STOPPED;
         String[] next = options.peek();
         if (next != null) {
@@ -189,7 +197,6 @@ final class OpenCodeWire extends AgentWire {
             send("id", option, "method", "session/set_config_option", "params", json("sessionId", opened, "configId", next[0], "value", next[1]));
             return null;
         }
-        option = NONE;
         String text;
         synchronized (this) {
             session = opened;

@@ -63,14 +63,21 @@ final class AssistantLevels extends HorizontalScrollView {
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         }
         for (int i = 0; i < row.getChildCount(); i++) dress((TextView) row.getChildAt(i), i == chosen);
-        if (!same) addOnLayoutChangeListener(new OnLayoutChangeListener() {
+        // One at the edge stands half in its fade.
+        if (same) smoothScrollTo(middle(), 0);
+        else addOnLayoutChangeListener(new OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View v, int left, int top, int right, int bottom, int wasLeft, int wasTop, int wasRight, int wasBottom) {
                 removeOnLayoutChangeListener(this);
-                View at = row.getChildAt(AssistantLevels.this.chosen);
-                if (at != null) scrollTo(at.getLeft() - (getWidth() - at.getWidth()) / 2, 0);
+                scrollTo(middle(), 0);
             }
         });
+    }
+
+    /** Where the chosen one stands in the middle, as far as the row goes. */
+    private int middle() {
+        View at = row.getChildAt(chosen);
+        return at == null ? getScrollX() : Math.max(0, Math.min(row.getWidth() - getWidth(), at.getLeft() - (getWidth() - at.getWidth()) / 2));
     }
 
     @NonNull

@@ -13,7 +13,8 @@ import java.util.List;
 
 /** The models the user chose last, the newest first: the model list begins with them, wherever each comes from. */
 final class UsedModels {
-    static final int MOST = 5;
+    /** The one in use, and five before it. */
+    static final int MOST = 6;
     private static final String FILE = "assistant_models_used", USED = "used";
 
     private final SharedPreferences store;

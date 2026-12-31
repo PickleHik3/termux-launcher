@@ -27,7 +27,7 @@ public final class AgentModels {
     /** OpenCode's {@code service/model}, on a line of its own over what it says of that model. */
     private static final Pattern OPENCODE_ID = Pattern.compile("[^\\s/{}\"]+/[^\\s{}\"]+");
     /** What pi has for every model that thinks, and what only for one that names it. */
-    private static final List<String> PI_LEVELS = Arrays.asList("off", "minimal", "low", "medium", "high", "xhigh", "max");
+    static final List<String> PI_LEVELS = Arrays.asList("off", "minimal", "low", "medium", "high", "xhigh", "max");
     private static final List<String> PI_NAMED = Arrays.asList("xhigh", "max");
 
     private AgentModels() {

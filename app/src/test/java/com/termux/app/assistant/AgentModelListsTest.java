@@ -98,11 +98,11 @@ public class AgentModelListsTest {
         assertEquals("one it does not list is called by its id", "Gone Model", lists.nameOf(OPEN, "a/gone-model"));
     }
 
-    @Test public void theFiveUsedLastAreKept() {
+    @Test public void theOneInUseAndFiveBeforeItAreKept() {
         UsedModels used = new UsedModels(androidx.test.core.app.ApplicationProvider.getApplicationContext());
         for (int i = 0; i < 7; i++) used.use(UsedModels.online("m" + i));
         used.use(UsedModels.of(CodingAgent.CLAUDE, "opus"));
         used.use(UsedModels.online("m5"));
-        assertEquals(Arrays.asList("online m5", "claude opus", "online m6", "online m4", "online m3"), used.all());
+        assertEquals(Arrays.asList("online m5", "claude opus", "online m6", "online m4", "online m3", "online m2"), used.all());
     }
 }

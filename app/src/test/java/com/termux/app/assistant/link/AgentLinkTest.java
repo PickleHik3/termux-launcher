@@ -353,6 +353,73 @@ public class AgentLinkTest {
         assertEquals("and nothing was asked", said, sent.size());
     }
 
+    /** A new one would begin at the lowest, and one that goes on would keep what was chosen before. */
+    @Test
+    public void openCodeIsToldThatNoEffortIsChosen() throws Exception {
+        for (String session : new String[] {null, "s1"}) {
+            OpenCodeWire wire = new OpenCodeWire(new AgentWire.Start(new File("/work"), "a/two", null, session, 0, null), own.getRoot());
+            List<JSONObject> sent = new ArrayList<>();
+            wire.out = sent::add;
+            wire.open();
+            // Its conversation may stand before anything is asked.
+            wire.read(answer(2, "result", "{\"sessionId\":\"s1\"}"), new Notes(true));
+            int said = sent.size();
+            wire.ask("Hello");
+            assertEquals("not said twice", said, sent.size());
+            if (session != null) wire.read(answer(sent.get(said - 1).getInt("id"), "result", "{}"), new Notes(true));
+            JSONObject told = sent.get(sent.size() - 1);
+            assertEquals("{\"configId\":\"effort\",\"sessionId\":\"s1\",\"value\":\"default\"}", option(told));
+            wire.read(answer(told.getInt("id"), "result", "{}"), new Notes(true));
+            assertEquals("session/prompt", sent.get(sent.size() - 1).getString("method"));
+        }
+    }
+
+    /** Its program is kept, and has not heard what it is to answer with. */
+    @Test
+    public void openCodeStoppedWhileItOpensAnswersTheNextMessage() throws Exception {
+        OpenCodeWire wire = new OpenCodeWire(new AgentWire.Start(new File("/work"), "a/two", "high", "s1", 0, null), own.getRoot());
+        List<JSONObject> sent = new ArrayList<>();
+        wire.out = sent::add;
+        wire.open();
+        wire.ask("Hello");
+        wire.interrupt();
+        assertEquals(AgentEnd.How.STOPPED, wire.read(answer(2, "result", "{}"), new Notes(true)).how);
+        wire.ask("Again");
+        assertEquals("a/two", sent.get(sent.size() - 1).getJSONObject("params").getString("value"));
+        wire.interrupt();
+        assertEquals(AgentEnd.How.STOPPED, wire.read(answer(sent.get(sent.size() - 1).getInt("id"), "result", "{}"), new Notes(true)).how);
+        wire.ask("Once more");
+        assertEquals("high", sent.get(sent.size() - 1).getJSONObject("params").getString("value"));
+        assertNull(wire.read(answer(sent.get(sent.size() - 1).getInt("id"), "result", "{}"), new Notes(true)));
+        JSONObject asked = sent.get(sent.size() - 1);
+        assertEquals("session/prompt", asked.getString("method"));
+        assertTrue(asked + "", asked.toString().contains("Once more"));
+    }
+
+    /** It would keep the level that was chosen before. */
+    @Test
+    public void piGoesBackToItsOwnEffort() throws Exception {
+        File home = own.newFolder("home"), settings = new File(home, ".pi/agent/settings.json");
+        assertFalse("a new one begins with its own", pi(null, null, home).contains("--thinking"));
+        assertEquals("medium", effort(pi(null, "s1", home)));
+        assertTrue(settings.getParentFile().mkdirs());
+        java.nio.file.Files.write(settings.toPath(), "{\"defaultThinkingLevel\":\"low\",\"modelThinkingLevels\":{\"a/two\":\"xhigh\"}}".getBytes());
+        assertEquals("xhigh", effort(pi(null, "s1", home)));
+        java.nio.file.Files.write(settings.toPath(), "{\"defaultThinkingLevel\":\"low\"}".getBytes());
+        assertEquals("low", effort(pi(null, "s1", home)));
+        java.nio.file.Files.write(settings.toPath(), "{\"defaultThinkingLevel\":\"--so\"}".getBytes());
+        assertEquals("medium", effort(pi(null, "s1", home)));
+        assertEquals("high", effort(pi("high", "s1", home)));
+    }
+
+    private static List<String> pi(@Nullable String effort, @Nullable String session, File home) {
+        return new PiWire(new AgentWire.Start(new File("/work"), "a/two", effort, session, 0, null), new File("/asks"), new File("/tells"), home).words();
+    }
+
+    private static String effort(List<String> words) {
+        return words.get(words.indexOf("--thinking") + 1);
+    }
+
     private static JSONObject answer(int id, String what, String said) throws Exception {
         return new JSONObject().put("id", id).put(what, new JSONObject(said));
     }

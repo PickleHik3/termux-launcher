@@ -30,6 +30,11 @@ public final class AgentLink {
     /** Starts a program that is to run on its own, in a group of its own. */
     public interface Starter {
         @NonNull Process start(@NonNull List<String> argv, @NonNull File folder, @NonNull Map<String, String> more) throws IOException;
+
+        /** The home folder of what it starts, with the settings the user gave it; null where nobody can say. */
+        @Nullable default File home() {
+            return null;
+        }
     }
 
     /** What an agent that was asked to stop gets to do so. */
@@ -87,7 +92,7 @@ public final class AgentLink {
             // Another one may be reading it.
             if (!file.isFile() || !java.util.Arrays.equals(text, Files.readAllBytes(file.toPath()))) Files.write(file.toPath(), text);
         }
-        AgentWire wire = agent.wire(start, own);
+        AgentWire wire = agent.wire(start, own, starter.home());
         List<String> argv = new ArrayList<>();
         argv.add(program.getPath());
         argv.addAll(wire.words());

@@ -111,6 +111,33 @@ public class AssistantPageBackTest {
         agents.setOn(false);
     }
 
+    @Test public void aLevelInAnOlderChatIsNotTheNewOnes() throws Exception {
+        android.content.Context app = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+        OtherAgentSettings agents = new OtherAgentSettings(app);
+        agents.setOn(true);
+        com.termux.app.assistant.link.CodingAgent codex = com.termux.app.assistant.link.CodingAgent.CODEX;
+        StartedAgent older = AssistantChatStore.getInstance(app).startAgent(new AgentPick(codex, "gpt-6.3-astra", null), "", 0L, null, 1L);
+        AssistantPageView view = page();
+        view.controllerForTest().onShown();
+        AgentPick[] now = {null, new AgentPick(codex, "gpt-6.1-terra", "low"), new AgentPick(codex, "gpt-6.3-astra", "low")};
+        String[] levels = {"high", "medium", "xhigh"}, seen = {"High", "Medium", "Extra high"};
+        for (int i = 0; i < now.length; i++) {
+            agents.setPicked(now[i]);
+            view.controllerForTest().showChat(older.chatId);
+            for (int waits = 0; waits < 200 && !says(view, "Astra"); waits++) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper();
+                Thread.sleep(10L);
+            }
+            view.controllerForTest().setThinking(levels[i]);
+            assertTrue(seen[i], says(view, seen[i]));
+            AgentPick then = i == 2 ? new AgentPick(codex, "gpt-6.3-astra", "xhigh") : now[i];
+            assertEquals(i == 2 ? "it is what new ones have too" : "what new ones have stays", then, agents.picked());
+        }
+        view.controllerForTest().onHidden();
+        agents.setPicked(null);
+        agents.setOn(false);
+    }
+
     private static boolean says(View view, String words) {
         if (view instanceof android.widget.TextView && words.contentEquals(((android.widget.TextView) view).getText())) return true;
         if (view.getContentDescription() != null && view.getContentDescription().toString().contains(words)) return true;

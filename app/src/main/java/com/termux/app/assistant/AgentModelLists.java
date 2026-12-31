@@ -253,17 +253,26 @@ final class AgentModelLists {
                 }
             });
             List<String> said = new ArrayList<>();
+            boolean ended = false;
             // It stays open until the answer is there: some end with it at once.
             try (OutputStream in = process.getOutputStream();
                  BufferedReader out = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String line : AgentModels.says(agent)) in.write((line + "\n").getBytes(StandardCharsets.UTF_8));
                 in.flush();
                 int chars = 0;
-                for (String line; chars < MOST_CHARS && (line = out.readLine()) != null; ) {
+                while (chars < MOST_CHARS) {
+                    String line = out.readLine();
+                    ended = line == null;
+                    if (ended) break;
                     chars += line.length();
                     said.add(line);
-                    if (AgentModels.answers(agent, line)) break;
+                    if (AgentModels.answers(agent, line)) return said;
                 }
+                // All it said is the answer, where it came to its end.
+                if (!ended || process.waitFor() != 0) throw new IOException("It did not say all of them");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException(e);
             } finally {
                 if (process.isAlive()) bash.end(process);
             }

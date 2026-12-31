@@ -327,7 +327,9 @@ public class OtherAgentsTest {
         assertTrue(engine.send(own, "say Three"));
         until("it answered", () -> puppet.told.size() == 3 && !engine.isGenerating(own));
         assertEquals(puppet.starts + "", 2, puppet.starts.size());
-        assertTrue(puppet.starts + "", puppet.starts.get(1).contains(" session-") && puppet.starts.get(1).contains("sonnet"));
+        assertTrue(puppet.starts + "", puppet.starts.get(1).contains(" session-"));
+        List<String> words = puppet.startedWith.get(1);
+        assertEquals("sonnet high", words.get(words.indexOf("--model") + 1) + " " + words.get(words.indexOf("--effort") + 1));
     }
 
     /** Codex reads its account when it starts, and a program stays for two minutes: "Try again" would fail again. */
