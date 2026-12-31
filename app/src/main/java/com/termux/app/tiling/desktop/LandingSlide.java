@@ -156,11 +156,8 @@ final class LandingSlide {
         way.frame.setSlideBox(PaneStand.cutBetween(way.from, way.to, t, left, top, right, bottom, mCutNow) ? mCutNow : null);
     }
 
-    /** The windows the page was given while the slide ran; applied when it ends. */
-    @Nullable private List<Windows.Box> mBoxes;
-    @Nullable private Map<Long, Windows.Box> mClips;
-    @Nullable private List<Windows.Edge> mEdges;
-    private float mEdgeScaleY = 1f;
+    /** The page laid its windows out while the slide ran: they are applied to its frames when it ends. */
+    private boolean mHeldWindows;
     /** The gaps, and their handles ({@link TilingDesktopView.Page#handlesNow}), before the first render the slide holds. */
     @Nullable List<Windows.Edge> mGapsStood;
     @Nullable float[] mHandlesStood;
@@ -248,8 +245,7 @@ final class LandingSlide {
             mLeaving.add(way);
             startLeavingCut(way);
         }
-        if (before.mBoxes != null && before.mClips != null && before.mEdges != null)
-            holdWindows(before.mBoxes, before.mClips, before.mEdges, before.mEdgeScaleY);
+        if (before.mHeldWindows) holdWindows();
         mAimLeaving = true;
     }
 
@@ -291,8 +287,7 @@ final class LandingSlide {
     private LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host, boolean split,
                          @Nullable Map<TilingDesktopView.PaneFrame, PaneStand> from, boolean ride) {
         mRide = ride;
-        mEdgeScaleFrom = page.edgeScaleY();
-        mEdgeScaleY = mEdgeScaleFrom;
+        mEdgeScaleFrom = page.picture().edgeScaleY();
         this.page = page;
         mArmedAtDrawing = page.getDrawingTime();
         mCarried = carried;
@@ -426,17 +421,11 @@ final class LandingSlide {
 
     /** The page's room narrows from a bare window's, or full screen's, at the end: until then the frames slide in from its edges. */
     private boolean mNarrowsAtEnd;
-    /** Whether it narrows to a bare window's. */
-    private boolean mBareAtLast;
 
-    /**
-     * Whether the page keeps the wider room it has until this slide, armed for this render, ends;
-     * {@code bare}: a bare window's room comes then, not the framed panes'.
-     */
-    boolean holdRoom(boolean bare) {
+    /** Whether the page keeps the wider room it has until this slide, armed for this render, ends. */
+    boolean holdRoom() {
         if (!mSplit || mEnded || !recording() && !mNarrowsAtEnd) return false;
         mNarrowsAtEnd = true;
-        mBareAtLast = bare;
         return true;
     }
 
@@ -815,7 +804,7 @@ final class LandingSlide {
 
     /** What the gaps between the panes are shortened by where the ride stands. */
     float edgeScaleNow() {
-        return mEdgeScaleFrom + (mEdgeScaleY - mEdgeScaleFrom) * mT;
+        return mEdgeScaleFrom + (page.picture().edgeScaleY() - mEdgeScaleFrom) * mT;
     }
 
     /**
@@ -1092,12 +1081,10 @@ final class LandingSlide {
     }
 
     /** The page's windows as the render set them: a frame on its way goes from the cut it had to its new window's. */
-    void holdWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Windows.Box> clips,
-                     @NonNull List<Windows.Edge> edges, float edgeScaleY) {
-        mBoxes = boxes;
-        mClips = clips;
-        mEdges = edges;
-        mEdgeScaleY = edgeScaleY;
+    void holdWindows() {
+        mHeldWindows = true;
+        List<Windows.Box> boxes = page.picture().windows();
+        Map<Long, Windows.Box> clips = page.picture().clips();
         for (int i = 0; i < mWays.size(); i++) {
             Way way = mWays.get(i);
             Windows.Box clip = clips.get(way.frame.mPaneId);
@@ -1288,13 +1275,10 @@ final class LandingSlide {
         }
         letLeavingGo();
         showFloats(1f);
-        if (mNarrowsAtEnd) page.setViewport(false, mBareAtLast);
+        if (mNarrowsAtEnd) page.layViewport(false);
         if (mRide) settleTexts();
         page.landHandles();
-        List<Windows.Box> boxes = mBoxes;
-        Map<Long, Windows.Box> clips = mClips;
-        List<Windows.Edge> edges = mEdges;
-        if (boxes != null && clips != null && edges != null) page.setWindows(boxes, clips, edges, mEdgeScaleY);
+        if (mHeldWindows) page.layWindows();
         mHost.slideEnded(this);
     }
 
