@@ -300,13 +300,15 @@ public class EveryDoorChangesTheSameTest {
                 java.util.Collections.shuffle(order, random);
                 org.json.JSONArray changes = new org.json.JSONArray();
                 List<SettingsCard.Item> items = new ArrayList<>();
+                List<String> wanted = new ArrayList<>();
+                Map<String, String> atCall = values(ids);
                 for (String id : order.subList(0, 1 + random.nextInt(3))) {
                     SettingDeclaration d = registry.declaration(id);
                     String shown = registry.shown(id);
                     String value = shown.equals("true") ? "false" : "true";
                     changes.put(new JSONObject().put("id", id).put("value", value));
                     items.add(new SettingsCard.Item(id, d.title, shown, value, shown, value));
-                    asked.add(d.title);
+                    wanted.add(id);
                     what.append(", ").append(id).append('=').append(value);
                 }
                 what.append(';');
@@ -319,8 +321,18 @@ public class EveryDoorChangesTheSameTest {
                     cards.put(7, SettingsCard.changes(items, new ArrayList<>()));
                     assertTrue(what.toString(), cards.apply(7, registry, LauncherSettings.applier()));
                 }
+                for (String id : wanted) {
+                    // An agent may not change Live blur by itself; it can still move along, unlisted.
+                    SettingDeclaration d = registry.declaration(id);
+                    if (d.mayOffer && !registry.get(id).equals(atCall.get(id))) asked.add(d.title);
+                }
             }
             SettingsCard card = cards.get(7);
+            if (card == null) {
+                assertTrue(what + ": nothing was written", asked.isEmpty());
+                assertEquals(what.toString(), before, values(ids));
+                continue;
+            }
             for (String title : asked) assertTrue(what + ": " + title + " is not on " + card.summary(), card.summary().contains(title));
             assertTrue(what.toString(), cards.undo(7, registry, LauncherSettings.applier()));
             assertEquals(what.toString(), before, values(ids));

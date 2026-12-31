@@ -152,9 +152,11 @@ public final class AssistantLauncherTool implements AgentTool {
         if (asked.size() > CHANGES_MOST) return ToolResult.error("At most " + CHANGES_MOST + " changes at once. Nothing was changed.");
         StringBuilder out = new StringBuilder();
         List<SettingsCard.Item> written = new ArrayList<>();
+        List<String> granted = new ArrayList<>();
         boolean refused = false;
         for (Asked one : asked) {
             Planned planned = plan(settings, one);
+            if (planned.change != null || planned.already) granted.add(one.id);
             if (planned.already && AssistantCards.askedForToo(written, one.id) != written) {
                 out.append(one.id).append(": changed already, as said above.\n");
                 continue;
@@ -181,7 +183,7 @@ public final class AssistantLauncherTool implements AgentTool {
             written = AssistantCards.joined(written, made.items);
         }
         // One that another change took where it was asked to go is on the card like the rest.
-        for (Asked one : asked) written = AssistantCards.askedForToo(written, one.id);
+        for (String id : granted) written = AssistantCards.askedForToo(written, id);
         if (!written.isEmpty()) {
             keep(answerId, written);
             boolean along = false;
