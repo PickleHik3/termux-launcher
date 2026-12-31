@@ -239,7 +239,8 @@ final class AssistantComposer extends FrameLayout {
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
         // Asked for the text's own size: Android makes large ones grow by less.
         float larger = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 14, screen) / (14 * screen.density);
-        path.setMaxWidth(Math.min(AssistantUi.dp(context, 220 * larger), Math.min(screen.widthPixels, screen.heightPixels) - AssistantUi.dp(context, 120)));
+        int row = Math.min(screen.widthPixels, screen.heightPixels) - AssistantUi.dp(context, 120);
+        path.setMaxWidth(Math.min(AssistantUi.dp(context, 220 * larger), row));
         // A path is told by its end.
         path.setEllipsize(TextUtils.TruncateAt.START);
         path.setCompoundDrawablePadding(AssistantUi.dp(context, 8));
@@ -254,7 +255,7 @@ final class AssistantComposer extends FrameLayout {
         model.setGravity(Gravity.CENTER_VERTICAL);
         model.setSingleLine(true);
         model.setEllipsize(TextUtils.TruncateAt.END);
-        model.setMaxWidth(AssistantUi.dp(context, MODEL_MOST_DP));
+        model.setMaxWidth(Math.min(AssistantUi.dp(context, MODEL_MOST_DP * larger), row));
         model.setMinHeight(AssistantUi.dp(context, CHIP_DP));
         model.setCompoundDrawablePadding(AssistantUi.dp(context, 8));
         model.setVisibility(GONE);
@@ -1106,7 +1107,8 @@ final class AssistantComposer extends FrameLayout {
         else removeCallbacks(tick);
     }
 
-    private static final int MODEL_MOST_DP = 190;
+    /** Room for a name and the level after it, at the usual size of text. */
+    private static final int MODEL_MOST_DP = 250;
 
     // ------------------------------------------------------------------------------- the line
 
