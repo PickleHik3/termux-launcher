@@ -3,10 +3,8 @@ package com.termux.app.settings;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.fragments.settings.trmx.TrmxSettingsTree;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
-import com.termux.shared.termux.settings.registry.SettingRefresh;
 
 import org.junit.Test;
 
@@ -27,13 +25,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * No setting may outlive what it controls. Each row of Settings is read by the launcher itself, so
- * removing the last reader of one turns this red until its row goes too.
- *
- * <p>The applier refreshes nothing for a setting that declares {@link SettingRefresh#LISTENER} or
- * {@link SettingRefresh#NONE}, so somebody else must read it. The check is a source scan: the stored key, or its
- * declaration's, must appear in a launcher or preferences source outside the registry and the
- * Settings rows, the reader that picks the value up. That a listener is there for the first kind is
+ * No setting may outlive what it controls. Each is read by the launcher itself, so removing the last reader of one turns
+ * this red until the setting goes too. The check is a source scan; that a change also reaches the screen is
  * {@link EverySettingReachesTheScreenTest}'s.
  */
 public class ListenerSettingsHaveAReaderTest {
@@ -42,35 +35,14 @@ public class ListenerSettingsHaveAReaderTest {
     private static final Set<String> READ_BY_NOBODY = new HashSet<>(Arrays.asList("status.battery", "status.media",
         "status.weather", "notifications.badge_style", "home.quick_reply_swipe"));
 
-    @Test
-    public void everySettingTheApplierLeavesAloneIsReadByTheLauncher() throws IOException {
-        List<String> texts = new ArrayList<>();
-        for (Path source : sources()) texts.add(read(source));
-        Map<String, String> names = declarationNames();
-        List<String> problems = new ArrayList<>();
-        for (SettingDeclaration declaration : SettingDeclarations.ALL) {
-            if (declaration.refresh != SettingRefresh.LISTENER && declaration.refresh != SettingRefresh.NONE) continue;
-            if (READ_BY_NOBODY.contains(declaration.id)) {
-                assertFalse(declaration.id + " changes nothing, so nobody may offer it", declaration.mayOffer);
-                continue;
-            }
-            boolean read = false;
-            String byName = "SettingDeclarations." + names.get(declaration.id) + ".key";
-            for (String text : texts) read |= text.contains("\"" + declaration.key + "\"") || text.contains(byName);
-            if (!read) problems.add(declaration.id + " declares " + declaration.refresh + " but nothing reads "
-                + declaration.key);
-        }
-        assertTrue(String.join("\n", problems), problems.isEmpty());
-    }
-
     /**
-     * Every launcher preference with a row in Settings is read outside Settings: by its key, its
-     * constant, its declaration, or an accessor of the preferences that reads it. A constant or an
-     * accessor nothing calls does not count, nor does a comment that names one. (Live windows while swiping kept its row, its constant
+     * Every launcher preference that can be set, in Settings or by its id, is read outside Settings: by its key, its
+     * constant, its declaration, or an accessor of the preferences that reads it. A constant or an accessor nothing
+     * calls does not count, nor does a comment that names one. (Live windows while swiping kept its row, its constant
      * and its accessor for ten days after the code that read it was deleted.)
      */
     @Test
-    public void everySettingWithARowIsReadOutsideSettings() throws IOException {
+    public void everySettingIsReadOutsideSettings() throws IOException {
         String constants = "";
         String accessors = "";
         StringBuilder launcher = new StringBuilder();
@@ -95,15 +67,18 @@ public class ListenerSettingsHaveAReaderTest {
         }
 
         Map<String, String> declarationNames = declarationNames();
-        Set<String> shown = new HashSet<>(TrmxSettingsTree.settingIds());
         List<String> problems = new ArrayList<>();
         int checked = 0;
         for (SettingDeclaration declaration : SettingDeclarations.ALL) {
-            if (!shown.contains(declaration.id)
-                || declaration.store != SettingDeclaration.Store.APP_PREFERENCES) continue;
+            if (declaration.store != SettingDeclaration.Store.APP_PREFERENCES) continue;
             checked++;
+            if (READ_BY_NOBODY.contains(declaration.id)) {
+                assertFalse(declaration.id + " changes nothing, so nobody may offer it", declaration.mayOffer);
+                continue;
+            }
             Set<String> reads = new HashSet<>(namesOfKey.getOrDefault(declaration.key, new HashSet<>()));
-            // An accessor may read through another one.
+            // An accessor may read by the declaration, or through another accessor.
+            reads.add(declarationNames.get(declaration.id));
             boolean grew = true;
             while (grew) {
                 grew = false;
@@ -117,13 +92,12 @@ public class ListenerSettingsHaveAReaderTest {
                     }
                 }
             }
-            boolean read = launcher.indexOf("\"" + declaration.key + "\"") >= 0
-                || words.contains(declarationNames.get(declaration.id));
+            boolean read = launcher.indexOf("\"" + declaration.key + "\"") >= 0;
             for (String word : reads) read |= words.contains(word);
-            if (!read) problems.add(declaration.id + " has a row in Settings, but nothing outside Settings reads "
+            if (!read) problems.add(declaration.id + " can be set, but nothing outside Settings reads "
                 + declaration.key);
         }
-        assertTrue("no rows checked", checked > 0);
+        assertTrue("no settings checked", checked > 0);
         assertTrue(String.join("\n", problems), problems.isEmpty());
     }
 

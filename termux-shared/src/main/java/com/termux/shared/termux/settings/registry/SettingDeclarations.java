@@ -315,15 +315,15 @@ public final class SettingDeclarations {
         "notifications.badge_style", SettingDeclaration.Store.APP_PREFERENCES,
         "app_launcher_notification_badge_style", Arrays.asList("dot", "count"),
         Arrays.asList("dot", "count"), "dot", false, SettingRefresh.NONE).described(
-        "Notification badge", "The old menu's badge. It changes nothing: an app icon with notifications shows a dot.")
+        "Notification badge", "The old menu's badge. It changes nothing: Notification dots decides whether app icons show a dot.")
         .saidAs("I want to see how many notifications", "the dot is not enough").notOffered();
 
-    /** The old menu's switch; the Dock's apps always have their swipe up. Kept as {@link #NOTIFICATION_BADGE_STYLE} is. */
+    /** The old menu's switch; a swipe up on a Dock app with a dot never asks it. Kept as {@link #NOTIFICATION_BADGE_STYLE} is. */
     @NonNull
     public static final SettingDeclaration QUICK_REPLY_SWIPE = SettingDeclaration.bool(
         "home.quick_reply_swipe", SettingDeclaration.Store.APP_PREFERENCES,
         "app_launcher_quick_reply_swipe", true, SettingRefresh.NONE).described(
-        "Quick reply swipe", "The old menu's switch. It changes nothing: the Dock's apps always answer a swipe up.")
+        "Quick reply swipe", "The old menu's switch. It changes nothing: a swipe up on a Dock app with a dot works without it.")
         .saidAs("I swipe up by accident", "icons open a reply when I swipe").notOffered();
 
     @NonNull
