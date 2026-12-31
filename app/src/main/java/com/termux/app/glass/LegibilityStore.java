@@ -74,6 +74,17 @@ public final class LegibilityStore {
         return ((long) kind << 32) | (id & 0xFFFFFFFFL);
     }
 
+    /** Stands for a page's kind where a Workspace is in front; no page has it. */
+    private static final int WORKSPACE = Integer.MAX_VALUE;
+
+    /**
+     * The key of a Workspace whose part of the picture lies {@code acrossPx}, {@code downPx} along: the part is
+     * all that tells two of them apart, as they stand on one ground.
+     */
+    public static long workspaceKey(int acrossPx, int downPx) {
+        return pageKey(WORKSPACE, 31 * downPx + acrossPx);
+    }
+
     // ---------------------------------------------------------------------- triggers
 
     /** The wallpaper changed (or its frames were cleared): every correction is stale. */

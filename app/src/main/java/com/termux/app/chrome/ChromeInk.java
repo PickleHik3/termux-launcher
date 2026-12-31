@@ -956,7 +956,7 @@ public final class ChromeInk {
         readMode();
         Rect root = new Rect();
         toRootSpace(screenRect, root);
-        WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, root);
+        WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, inPicture(root));
         if (!answer.sampled) return Color.TRANSPARENT;
         float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
         int tint = ground == Ground.NONE ? Color.TRANSPARENT
@@ -992,7 +992,7 @@ public final class ChromeInk {
         readMode();
         Rect root = new Rect();
         toRootSpace(screenRect, root);
-        int read = sampleWallpaper(root, DEFAULT_FRAME);
+        int read = sampleWallpaper(inPicture(root), DEFAULT_FRAME);
         if (Color.alpha(read) == 0) read = mHintColor;
         return Color.alpha(read) == 0 ? Color.TRANSPARENT
             : OnGlass.backdrop(OnGlass.opaque(read), mSurfaces.groundUnder(root), Color.TRANSPARENT);
@@ -1237,14 +1237,14 @@ public final class ChromeInk {
             memo = new BandEvenOut();
             mBandEvenOut.put(band, memo);
         }
-        android.graphics.ColorMatrix matrix = mapEvenOut(memo, policy, mTmpEvenOutRect,
+        android.graphics.ColorMatrix matrix = mapEvenOut(memo, policy, inPicture(mTmpEvenOutRect),
             framed ? Color.TRANSPARENT : pageGround, tint, true);
         Polarity mapped = mMappedPolarity;
         if (mapped == null) return;
         boolean moved = !java.util.Arrays.equals(matrix == null ? null : matrix.getArray(),
             memo.matrix == null ? null : memo.matrix.getArray());
         memo.polarity = mapped;
-        memo.rect.set(mTmpEvenOutRect);
+        memo.rect.set(inPicture(mTmpEvenOutRect));
         memo.generation = mCache.generation();
         memo.measured = true;
         memo.policy = policy;
@@ -1263,7 +1263,7 @@ public final class ChromeInk {
         int dim = groundDim(framed, dimUnder(band, rootRect));
         int tint = OnGlass.withAlpha(baseOf(glass), ChromePolicy.dockGlassBaseAlpha(glass.opacity));
         boolean sameDress = memo.measured && memo.tint == tint && samePolicy(memo.policy, policy);
-        if (sameDress && memo.generation == mCache.generation() && memo.rect.equals(rootRect)
+        if (sameDress && memo.generation == mCache.generation() && memo.rect.equals(inPicture(rootRect))
                 && memo.dim == dim) {
             return memo.matrix;
         }
@@ -1275,12 +1275,12 @@ public final class ChromeInk {
             mEvenOutHeldMoved = true;
             return memo.matrix;
         }
-        android.graphics.ColorMatrix matrix = mapEvenOut(memo, policy, rootRect, dim, tint, false);
+        android.graphics.ColorMatrix matrix = mapEvenOut(memo, policy, inPicture(rootRect), dim, tint, false);
         Polarity mapped = mMappedPolarity;
         if (mapped != null) memo.polarity = mapped;
         boolean moved = !java.util.Arrays.equals(matrix == null ? null : matrix.getArray(),
             memo.matrix == null ? null : memo.matrix.getArray());
-        memo.rect.set(rootRect);
+        memo.rect.set(inPicture(rootRect));
         memo.generation = mCache.generation();
         memo.measured = mapped != null;
         memo.policy = policy;
@@ -1295,7 +1295,7 @@ public final class ChromeInk {
     }
 
     /**
-     * The even-out of a band over {@code rootRect} standing on {@code dim} wearing {@code tint},
+     * The even-out of a band over {@code inPicture}, its spot on the picture, standing on {@code dim} wearing {@code tint},
      * seeded with the side {@code memo} was last mapped on. Writes nothing but
      * {@link #mMappedPolarity}: the side it mapped on, null when the wallpaper there is unread
      * (and the answer null). {@code pastFreeze} reads the wallpaper while a crossing has the
@@ -1304,11 +1304,11 @@ public final class ChromeInk {
     @Nullable
     private android.graphics.ColorMatrix mapEvenOut(@Nullable BandEvenOut memo,
                                                     @NonNull EvenOutPolicy policy,
-                                                    @NonNull Rect rootRect, @ColorInt int dim,
+                                                    @NonNull Rect inPicture, @ColorInt int dim,
                                                     @ColorInt int tint, boolean pastFreeze) {
         mMappedPolarity = null;
         GlassBackdropCache.Lightness lightness = pastFreeze
-            ? mCache.sampleLightnessPastFreeze(rootRect) : mCache.sampleLightnessUncached(rootRect);
+            ? mCache.sampleLightnessPastFreeze(inPicture) : mCache.sampleLightnessUncached(inPicture);
         if (lightness == null) return null;
         // The limit is met on the composited ground (frost, dim, the band's
         // base layer at its opacity), and a side the chain cannot reach is not chosen over one
@@ -1499,7 +1499,7 @@ public final class ChromeInk {
         // part of the tint that gets composited over this, so counting it here too would apply it
         // twice and pick the worst row off a band a shade lighter than the one being drawn.
         // Through the band's even-out where it has one: the ink is solved on the ground drawn.
-        int wallpaper = evened(band, mCache.wallpaperUnder(band, screenRect));
+        int wallpaper = evened(band, mCache.wallpaperUnder(band, inPicture(screenRect)));
         int under = OnGlass.backdrop(wallpaper, bandDim(band, screenRect), Color.TRANSPARENT);
         // The band's flat glass: wallpaper, the launcher's dim, the base layer in its tinted
         // colour. No light model, so the polarity vote is the same number whichever ink is
@@ -1553,7 +1553,7 @@ public final class ChromeInk {
         // evened ground, as the pane's palette is.
         bandEvenOutMatrix(band, null);
         mRowGround = mProbing ? mProbeGround : dimUnder(band, contract.rect);
-        int wallpaper = evened(band, mCache.wallpaperUnder(band, contract.rect));
+        int wallpaper = evened(band, mCache.wallpaperUnder(band, inPicture(contract.rect)));
         int under = OnGlass.backdrop(wallpaper, bandDim(band, contract.rect), Color.TRANSPARENT);
         vote(band, OnGlass.composite(OnGlass.withAlpha(baseColor, baseAlpha), under));
         int top = GlassLightModel.topSheenAlpha(glass.opacity);
@@ -1562,7 +1562,7 @@ public final class ChromeInk {
         // Measured row by row, not on the band's mean: a keyboard's bottom row can stand on
         // wallpaper far darker (or paler) than the band's average, and a promise made on the mean
         // is broken there. The veil is bought on the row where the ink reads worst on its cap.
-        int[] rows = evenedRows(band, rowWallpapers(band, contract.rect));
+        int[] rows = evenedRows(band, rowWallpapers(band, inPicture(contract.rect)));
         boolean ownCaps = contract.secondCap != contract.cap;
         int ink = contract.darkInk;
         int secondInk = contract.secondInk;
@@ -1702,7 +1702,7 @@ public final class ChromeInk {
         boolean pale = polarity() == Polarity.PALE_INK;
         if (OnGlass.ratio(ink, OnGlass.opaque(baseColor)) > OnGlass.ratio(ink, backdrop)) {
             OnGlass.Resolution own =
-                mCache.resolveOn(band, screenRect, backdrop, ink, ink, baseColor, target, pale,
+                mCache.resolveOn(band, inPicture(screenRect), backdrop, ink, ink, baseColor, target, pale,
                     veilCeiling255(OnGlass.withAlpha(baseColor, baseAlpha)));
             if (Color.alpha(own.veil) >= floorAlpha) return own;
             return OnGlass.resolveUnder(backdrop, OnGlass.withAlpha(baseColor, floorAlpha), ink,
@@ -1889,39 +1889,28 @@ public final class ChromeInk {
     /**
      * The face {@code band}'s content would stand on under {@code screenRect} wearing a glass that
      * is not the one the band was told ({@link #noteBandGlass}): {@code opacity} (0..1) of
-     * {@code tintBase}, over the wallpaper and the dim. For the page a crossing will arrive on,
-     * measured at rest so the crossing only blends it. Reads and tells the band nothing; transparent
+     * {@code tintBase}, over the wallpaper and the dim. Reads and tells the band nothing; transparent
      * until the wallpaper under the band has been sampled.
      */
     @ColorInt
     public int faceUnderGlass(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
                               float opacity, @ColorInt int tintBase) {
-        readMode();
-        toRootSpace(screenRect, mTmpRootRect);
-        return faceUnderGlassOn(band, opacity, tintBase, bandDim(band, mTmpRootRect));
+        return faceUnderGlass(band, screenRect, mAcrossPx, mDownPx, opacity, tintBase);
     }
 
     /**
-     * Prototype #283: {@link #faceUnderGlass} over {@code pageGround}, another page's ground, for
-     * a band whose glass shows the page's ground: the face the band will show at that page's rest,
-     * measured from here, so a crossing toward it lands on the face it drifted to.
+     * {@link #faceUnderGlass} for another place than the one in front, where the picture stands {@code acrossPx},
+     * {@code downPx} along: for the page a crossing will arrive on, measured at rest so the crossing only blends it.
      */
     @ColorInt
     public int faceUnderGlass(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
-                              float opacity, @ColorInt int tintBase, @ColorInt int pageGround) {
+                              int acrossPx, int downPx, float opacity, @ColorInt int tintBase) {
         readMode();
         toRootSpace(screenRect, mTmpRootRect);
-        int dim = dimHidden(glassFor(band)) ? Color.TRANSPARENT : pageGround;
-        return faceUnderGlassOn(band, opacity, tintBase, dim);
-    }
-
-    @ColorInt
-    private int faceUnderGlassOn(@NonNull GlassBackdropCache.Band band, float opacity,
-                                 @ColorInt int tintBase, @ColorInt int dim) {
-        int wallpaper = mCache.wallpaperUnder(band, mTmpRootRect);
+        int wallpaper = mCache.wallpaperUnder(band, inPicture(mTmpRootRect, acrossPx, downPx));
         if (!mCache.hasSample(band)) return Color.TRANSPARENT;
         float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
-        return WallpaperInk.faceOf(evened(band, wallpaper), dim, tintBase, clamped);
+        return WallpaperInk.faceOf(evened(band, wallpaper), bandDim(band, mTmpRootRect), tintBase, clamped);
     }
 
     /**
@@ -2036,7 +2025,7 @@ public final class ChromeInk {
         int veil = resolveBand(band, contract).veil;
         BandGlass glass = glassFor(band);
         mRowGround = dimUnder(band, contract.rect);
-        int[] rows = evenedRows(band, rowWallpapers(band, contract.rect));
+        int[] rows = evenedRows(band, rowWallpapers(band, inPicture(contract.rect)));
         return facesOn(glass, veil, rows);
     }
 
@@ -2075,31 +2064,33 @@ public final class ChromeInk {
     public int probeEitherToneUnderGlass(@NonNull GlassBackdropCache.Band band, float opacity,
                                          @ColorInt int tintBase, @NonNull int[] facesOut) {
         readMode();
-        return eitherToneUnderGlass(band, opacity, tintBase, facesOut);
+        return eitherToneUnderGlass(band, opacity, tintBase, facesOut, mAcrossPx, mDownPx);
     }
 
     /**
      * {@link #probeEitherToneUnderGlass(GlassBackdropCache.Band, float, int, int[])} over
      * {@code pageGround}, the page's ground the arriving page's band will stand on (#283: its
-     * glass shows the ground beneath it), so a crossing's legends blend toward what the landing
+     * glass shows the ground beneath it), and where the picture stands {@code acrossPx},
+     * {@code downPx} along for that page, so a crossing's legends blend toward what the landing
      * measures there. Records nothing, as the probe without a ground.
      */
     public int probeEitherToneUnderGlass(@NonNull GlassBackdropCache.Band band, float opacity,
                                          @ColorInt int tintBase, @NonNull int[] facesOut,
-                                         @ColorInt int pageGround) {
+                                         @ColorInt int pageGround, int acrossPx, int downPx) {
         readMode();
         mProbing = true;
         mProbeGround = pageGround;
         mProbeVotes.clear();
         try {
-            return eitherToneUnderGlass(band, opacity, tintBase, facesOut);
+            return eitherToneUnderGlass(band, opacity, tintBase, facesOut, acrossPx, downPx);
         } finally {
             mProbing = false;
         }
     }
 
     private int eitherToneUnderGlass(@NonNull GlassBackdropCache.Band band, float opacity,
-                                     @ColorInt int tintBase, @NonNull int[] facesOut) {
+                                     @ColorInt int tintBase, @NonNull int[] facesOut,
+                                     int acrossPx, int downPx) {
         Contract c = mContracts.get(band);
         if (c == null || !c.seen || !c.fixedInk || !c.eitherTone || !mCache.hasSample(band)) return 0;
         BandGlass real = glassFor(band);
@@ -2120,7 +2111,7 @@ public final class ChromeInk {
         int top = GlassLightModel.topSheenAlpha(g.opacity);
         int mid = GlassLightModel.midSheenAlpha(g.opacity);
         int foot = GlassLightModel.footAlpha(g.opacity, g.withFoot);
-        int[] rows = evenedRows(band, rowWallpapers(band, c.rect));
+        int[] rows = evenedRows(band, rowWallpapers(band, inPicture(c.rect, acrossPx, downPx)));
         boolean ownCaps = c.secondCap != c.cap;
         double dark = bareMargin(g, rows, c.darkInk, c.secondInk, c, ownCaps, baseColor, baseAlpha,
             top, mid, foot, target);
@@ -2155,12 +2146,12 @@ public final class ChromeInk {
     }
 
     /**
-     * The wallpaper under each row of {@code rootRect}, remembered per band for that rect and the
+     * The wallpaper under each row of {@code inPicture}, a spot on the picture, remembered per band for that rect and the
      * cache's generation. A row that cannot be read yet stands in with the band's whole sample and
      * is asked again next time, as the band's own sample heals.
      */
     @NonNull
-    private int[] rowWallpapers(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
+    private int[] rowWallpapers(@NonNull GlassBackdropCache.Band band, @NonNull Rect inPicture) {
         RowSamples rows = mRows.get(band);
         if (rows == null) {
             rows = new RowSamples();
@@ -2169,16 +2160,16 @@ public final class ChromeInk {
         // Read off the frame the band is drawn at (noteBandBlur) where it said; until that frame
         // is resident, off the default one, and asked again next time.
         int radius = glassFor(band).blurRadiusDp;
-        if (rows.sampled && rows.generation == mCache.generation() && rows.rect.equals(rootRect)
+        if (rows.sampled && rows.generation == mCache.generation() && rows.rect.equals(inPicture)
                 && rows.blurRadiusDp == radius)
             return rows.wallpaper;
-        int whole = mCache.wallpaperUnder(band, rootRect);
+        int whole = mCache.wallpaperUnder(band, inPicture);
         boolean all = mCache.hasSample(band);
         boolean standIn = false;
-        int height = rootRect.height();
+        int height = inPicture.height();
         for (int i = 0; i < FACE_ROWS; i++) {
-            mTmpRowRect.set(rootRect.left, rootRect.top + height * i / FACE_ROWS,
-                rootRect.right, rootRect.top + height * (i + 1) / FACE_ROWS);
+            mTmpRowRect.set(inPicture.left, inPicture.top + height * i / FACE_ROWS,
+                inPicture.right, inPicture.top + height * (i + 1) / FACE_ROWS);
             int read = radius >= 0 ? mCache.sampleUncached(mTmpRowRect, radius)
                 : GlassBackdropCache.UNREADABLE;
             if (radius >= 0 && Color.alpha(read) == 0) {
@@ -2195,7 +2186,7 @@ public final class ChromeInk {
                 rows.wallpaper[i] = read;
             }
         }
-        rows.rect.set(rootRect);
+        rows.rect.set(inPicture);
         rows.generation = mCache.generation();
         rows.blurRadiusDp = radius;
         rows.sampled = all;
@@ -2208,7 +2199,7 @@ public final class ChromeInk {
     @ColorInt
     private int flatFace(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
         BandGlass glass = glassFor(band);
-        return WallpaperInk.faceOf(evened(band, mCache.wallpaperUnder(band, rootRect)),
+        return WallpaperInk.faceOf(evened(band, mCache.wallpaperUnder(band, inPicture(rootRect))),
             bandDim(band, rootRect), baseOf(glass),
             glass.opacity);
     }
@@ -2228,6 +2219,48 @@ public final class ChromeInk {
         // drawn in none — which is exactly what a mid-tone wallpaper produced: an ink toned for a
         // veiled band, over a band that was never veiled, at 1.7:1.
         return resolved.veil;
+    }
+
+    // ------------------------------------------------------------------ the part of the picture
+
+    /** The part of the picture that the place in front rests on, as {@link WallpaperParallax} gives it. */
+    private int mAcrossPx;
+    private int mDownPx;
+    @NonNull private final Rect mTmpPictureRect = new Rect();
+
+    /**
+     * The picture came to rest with the screen's corner at {@code acrossPx}, {@code downPx} of it: what stands on
+     * the screen is read there from now on, and not while a slide is under way. Whether it is another part than
+     * before, so that whoever draws on the screen has to choose its ink again.
+     */
+    public boolean standOn(int acrossPx, int downPx) {
+        if (mAcrossPx == acrossPx && mDownPx == downPx) return false;
+        mAcrossPx = acrossPx;
+        mDownPx = downPx;
+        return true;
+    }
+
+    /** How far into the picture the screen's left edge lies where the place in front rests, px. */
+    public int acrossPx() {
+        return mAcrossPx;
+    }
+
+    /** How far down the picture the screen's top edge lies there, px. */
+    public int downPx() {
+        return mDownPx;
+    }
+
+    /** {@code rootRect}, a spot on the screen, on the picture: what the wallpaper is read at. One scratch rect. */
+    @NonNull
+    private Rect inPicture(@NonNull Rect rootRect) {
+        return inPicture(rootRect, mAcrossPx, mDownPx);
+    }
+
+    @NonNull
+    private Rect inPicture(@NonNull Rect rootRect, int acrossPx, int downPx) {
+        mTmpPictureRect.set(rootRect);
+        mTmpPictureRect.offset(acrossPx, downPx);
+        return mTmpPictureRect;
     }
 
     // ------------------------------------------------------------------ root space

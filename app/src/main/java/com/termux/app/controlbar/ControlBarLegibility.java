@@ -59,33 +59,30 @@ public final class ControlBarLegibility {
         return store.recordFace(page, LegibilityBand.DOCK, left, top, right, bottom, look, face);
     }
 
-    /** Measures the face under the bar's glass at a rect of the wallpaper's frame. */
-    public interface RectMeasure {
+    /** Measures the face under the bar's glass where the picture stands {@code acrossPx}, {@code downPx} along. */
+    public interface PartMeasure {
         @ColorInt
-        int faceUnderGlass(int left, int top, int right, int bottom);
+        int faceUnderGlass(int acrossPx, int downPx);
     }
 
     /**
-     * {@link #face} for a page that stands {@code panPx} into a panning wallpaper's frame (a Home
-     * page's own place on the row, {@code WallMap#acrossPx}): measured, and kept, at the bar's
-     * rect shifted there, so each Home page reads its own wallpaper and not the one under the page
-     * in front (review P2, 11-28: Home 2 kept Home 1's face). 0 for a wallpaper that does not pan.
+     * {@link #face} for a place whose part of the picture lies {@code acrossPx}, {@code downPx} along
+     * ({@code WallMap}): measured, and kept, there, so each place reads its own wallpaper and not the one under
+     * the place in front (review P2, 11-28: Home 2 kept Home 1's face). 0 for a wallpaper that stands still.
      */
     @ColorInt
     public static int face(@NonNull LegibilityStore store, long page, int left, int top, int right,
-                           int bottom, int look, float panPx, @NonNull RectMeasure measure) {
-        int pan = Math.round(panPx);
-        return face(store, page, left + pan, top, right + pan, bottom, look,
-            () -> measure.faceUnderGlass(left + pan, top, right + pan, bottom));
+                           int bottom, int look, int acrossPx, int downPx, @NonNull PartMeasure measure) {
+        return face(store, page, left + acrossPx, top + downPx, right + acrossPx, bottom + downPx, look,
+            () -> measure.faceUnderGlass(acrossPx, downPx));
     }
 
-    /** {@link #prepare} at {@code page}'s own place on a panning wallpaper ({@link #face(LegibilityStore, long, int, int, int, int, int, float, RectMeasure)}). */
+    /** {@link #prepare} at {@code page}'s own part of the picture, as {@link #face(LegibilityStore, long, int, int, int, int, int, int, int, PartMeasure)}. */
     public static boolean prepare(@NonNull LegibilityStore store, long page, int left, int top,
-                                  int right, int bottom, int look, float panPx,
-                                  @NonNull RectMeasure measure) {
-        int pan = Math.round(panPx);
-        return prepare(store, page, left + pan, top, right + pan, bottom, look,
-            () -> measure.faceUnderGlass(left + pan, top, right + pan, bottom));
+                                  int right, int bottom, int look, int acrossPx, int downPx,
+                                  @NonNull PartMeasure measure) {
+        return prepare(store, page, left + acrossPx, top + downPx, right + acrossPx, bottom + downPx, look,
+            () -> measure.faceUnderGlass(acrossPx, downPx));
     }
 
     /**

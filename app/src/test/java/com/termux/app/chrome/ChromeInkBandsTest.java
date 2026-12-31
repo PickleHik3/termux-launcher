@@ -164,6 +164,50 @@ public class ChromeInkBandsTest {
         assertEquals(Color.TRANSPARENT, ink.bandVeil(GlassBackdropCache.Band.KEYBOARD));
     }
 
+    // ------------------------------------------------------------------ the part of the picture
+
+    /** The larger wallpaper: the place in front rests on a part of it, and a band is read there. */
+    @Test
+    public void aBandIsReadOnThePartOfThePictureThePlaceInFrontRestsOn() {
+        assertEquals("Home's part", 0xFF000000 | DARK_WALLPAPER, dockFace());
+        // One Workspace down and one window to the right the picture is light under the same spot.
+        Rect there = new Rect(DOCK_RECT);
+        there.offset(135, 240);
+        GlassBackdropCache.Sampler under = rect -> there.contains(rect) ? LIGHT_WALLPAPER : DARK_WALLPAPER;
+        ink.backdrops().setSampler(under);
+        assertEquals(DARK_WALLPAPER, dockFace());
+        assertTrue(ink.standOn(135, 240));
+        assertEquals("read again with nothing else dropped", LIGHT_WALLPAPER, dockFace());
+        assertFalse("the same part", ink.standOn(135, 240));
+        assertEquals("and Home's from here", DARK_WALLPAPER,
+            ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, DOCK_RECT, 0, 0, 0f, NIGHT_BASE));
+        assertTrue(ink.standOn(0, 0));
+        assertEquals(DARK_WALLPAPER, dockFace());
+    }
+
+    private int dockFace() {
+        return ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, DOCK_RECT, ink.acrossPx(), ink.downPx(), 0f,
+            NIGHT_BASE);
+    }
+
+    /** The keyboard's rows go with it, and the ground over the picture is still the screen's. */
+    @Test
+    public void theKeyboardsRowsGoWithThePartToo() {
+        List<Rect> asked = new ArrayList<>();
+        ink.backdrops().setSampler(rect -> {
+            asked.add(new Rect(rect));
+            return DARK_WALLPAPER;
+        });
+        ink.standOn(270, 480);
+        ink.onFixedInk(GlassBackdropCache.Band.KEYBOARD, KEYBOARD_RECT, TERMINAL_FG, TERMINAL_FG, 0xFF2B2930,
+            OnGlass.TARGET_BODY_TEXT);
+        ink.bandFaces(GlassBackdropCache.Band.KEYBOARD);
+        Rect there = new Rect(KEYBOARD_RECT);
+        there.offset(270, 480);
+        assertFalse(asked.isEmpty());
+        for (Rect rect : asked) assertTrue(rect + " in " + there, there.contains(rect));
+    }
+
     // ------------------------------------------------------------------ the coherence rule
 
     /** And so does the keyboard. */

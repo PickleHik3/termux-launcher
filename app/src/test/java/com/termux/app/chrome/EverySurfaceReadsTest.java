@@ -189,7 +189,7 @@ public class EverySurfaceReadsTest {
     }
 
     private static void dock(Case c, Texts out) {
-        int face = c.ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(RECT), c.opacity(), c.base);
+        int face = c.ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(RECT), 0, 0, c.opacity(), c.base);
         out.add("label", ControlBarLegibility.ink(face, c.theme(com.google.android.material.R.attr.colorOnSurface),
             c.ink.target(OnGlass.TARGET_BODY_TEXT)), c.ground());
     }
@@ -200,7 +200,7 @@ public class EverySurfaceReadsTest {
      */
     private static void widget(Case c, Texts out) {
         c.ink.setFrontHome(() -> true);
-        c.ink.voteDock(c.ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(RECT), c.opacity(), c.base));
+        c.ink.voteDock(c.ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(RECT), 0, 0, c.opacity(), c.base));
         boolean dark = c.ink.widgetPolarity() == ChromeInk.Polarity.PALE_INK;
         int tint = OnGlass.withAlpha(c.base, Math.round(c.opacity() * 255f));
         int text = BuiltinWidgetStyle.textInkOn(c.context, dark);
