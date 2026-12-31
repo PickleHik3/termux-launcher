@@ -79,7 +79,6 @@ public class AssistantChatViewTest {
         rc.sending = Arrays.asList("just sent");
         List<AssistantRows.Row> rows = AssistantRows.build(messages, 2, rc);
         chat.adapter().submit(rows);
-        chat.setRecent(Arrays.asList(new AssistantChatView.Recent(1, "A chat", "Today")));
         layout(chat, 1080, 2000);
         // Every row type is in the list the adapter holds, and the list laid out some of them.
         assertEquals(rows.size(), chat.adapter().getItemCount());
@@ -831,7 +830,8 @@ public class AssistantChatViewTest {
             for (int i = 0; i < 80; i++) drag(chat.thread(), 100);
             String last = longOne ? "line 59" : "yes";
             int foot = topOf(chat, last);
-            if (longOne) assertTrue("its end is at the page's foot: " + foot, foot > h - 120 * d);
+            // Over the field, which has the chat's folder over its line.
+            if (longOne) assertTrue("its end is at the page's foot: " + foot, foot > h - 164 * d);
             else assertEquals("a short one has the room", top, topOf(chat, "And this?"));
             layout(chat, w, h);
             assertEquals("and stays there", foot, topOf(chat, last));
@@ -1128,17 +1128,6 @@ public class AssistantChatViewTest {
         layout(chat, w, h);
         assertTrue(chat.botCellDp() > 0f);
         assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
-    }
-
-    @Test
-    public void recentChatsShowAtMostThreeRowsAndNoneWithoutChats() {
-        AssistantChatView chat = newChat();
-        chat.setRecent(Arrays.asList(
-            new AssistantChatView.Recent(1, "A", "Today"), new AssistantChatView.Recent(2, "B", "Today"),
-            new AssistantChatView.Recent(3, "C", "Today"), new AssistantChatView.Recent(4, "D", "Today")));
-        assertEquals(3, chat.recentRowCount());
-        chat.setRecent(new ArrayList<>());
-        assertEquals(0, chat.recentRowCount());
     }
 
     @Test

@@ -70,6 +70,29 @@ public class LayerPopupWindowTest {
         if (controller != null) controller.close();
     }
 
+    /** A card with a field in it: the launcher's own keyboard beneath types into it, and any other press closes it. */
+    @Test
+    public void aPressOnWhatItLeavesBeneathGoesThereAndTheCardStays() {
+        LayerPopupWindow popup = new LayerPopupWindow(owner, new View(activity), 200, 120);
+        popup.setAnimationStyle(0);
+        popup.setFocusable(true);
+        popup.setBeneath((rawX, rawY) -> rawY > 900);
+        popup.showAtLocation(owner, Gravity.TOP | Gravity.LEFT, 40, 300);
+        idle();
+        long now = SystemClock.uptimeMillis();
+        for (float y : new float[] {1000, 200}) {
+            MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 500, y, 0);
+            boolean taken = sheets.dispatchTouchEvent(down);
+            down.recycle();
+            assertEquals("at " + y, y < 900, taken);
+            MotionEvent up = MotionEvent.obtain(now, now + 10, MotionEvent.ACTION_UP, 500, y, 0);
+            sheets.dispatchTouchEvent(up);
+            up.recycle();
+            idle();
+            assertEquals("at " + y, y > 900, popup.isShowing());
+        }
+    }
+
     @Test
     public void itStandsInTheSheetsLayerAtTheWindowsCoordinates() {
         View content = new View(activity);

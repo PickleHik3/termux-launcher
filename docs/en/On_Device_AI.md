@@ -258,11 +258,14 @@ each app. Tap an app's line to open its notification.
 ## The Assistant's Dock
 <!-- asked: where is the new chat button | where do i change the assistant's model | the assistant's title bar is gone | change the buttons under the assistant | add my apps to the assistant's page | where do i type to the assistant -->
 
-On the Assistant's page the Dock holds the text field, and under it **Chats**, **New chat**, **Add**,
-**Search** and the model that answers. Tap the model's name to choose another.
+On the Assistant's page the Dock holds the text field, and under it **Chats**, **Attach** and the model that answers.
+Tap the model's name to choose another.
 
+- **Chats** opens a card with your newest chats, those that wait for your answer first, and with **All chats** and
+  **New chat**.
+- **The folder over the field** is where the chat works. [Tap it to choose another](#choose-the-folder-a-chat-works-in).
 - **While you type** only the field is left over the keyboard. The paper clip in it is
-  [**Add**](#give-the-assistant-a-terminal-a-picture-or-a-folder), and until you write something the model's name is beside it.
+  [**Attach**](#attach-a-file-or-a-terminal), and until you write something the model's name is beside it.
 - **While you read down a long answer** the Dock folds to the field. Scroll up, or go to the end, and its buttons are back.
 - **What the Assistant asks you opens in the field**: whether to run a command, [which way to go](#read-an-answer-and-open-what-it-made),
   what went wrong with an answer, or an offer. Tap **×** to put an offer or an error away.
@@ -383,7 +386,7 @@ An extension cannot ask you a question of its own yet: it gets no answer.
 ## Ask in several chats at once
 <!-- asked: can the assistant answer two chats at the same time | why does my question wait | what does waiting for another chat mean | how many chats can work at once -->
 
-Ask something, start another chat with **New chat** and ask there too: with an [online model](#online-model) the
+Ask something, start another chat (**Chats**, then **New chat**) and ask there too: with an [online model](#online-model) the
 Assistant works on up to four chats at the same time. Each has its own answer, terminal and **Stop**.
 
 - **The Chats list says what each is doing**: **Working**, **Waits for your answer** or **Waiting**.
@@ -414,8 +417,8 @@ are separate in Android's settings. Agents in terminals send [notifications of t
 ## Find and delete chats
 <!-- asked: where are my old chats | how do I delete a chat | delete several chats at once | clear the assistant's history | find something I asked before -->
 
-The **Chats** button on the [Assistant's Dock](#the-assistants-dock) shows your 15 newest chats. **History** at the end of
-the list opens the older ones.
+Tap **Chats** on the [Assistant's Dock](#the-assistants-dock), then **All chats**. It shows your 15 newest chats.
+**History** at the end of the list opens the older ones.
 
 - **Find a chat**: **Search chats** looks in the titles and the messages of all your chats.
 - **Delete some**: hold a chat to select it, tap others to add them, then tap the trash can.
@@ -451,12 +454,14 @@ phone charges and nobody uses it. If you had the Assistant before this page came
 sign-ins and keys, instructions, memory, skills, extensions, answers about projects, usage totals and AI models stay,
 and so does everything else in your home folder.
 
-## Give the Assistant a terminal, a picture or a folder
-<!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal | send a photo to the assistant | ask about a screenshot | make the assistant work in my project | does the assistant read AGENTS.md of my project -->
+## Attach a file or a terminal
+<!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal | send a photo to the assistant | ask about a screenshot | give the assistant a pdf | attach a file to a chat -->
 
-Tap **Add** on the Dock, or the paper clip in the text field while you type. It needs an online model that can
-run commands. What you add stands above your message; tap its **×** to take it back.
+Tap **Attach** on the Dock, or the paper clip in the text field while you type. It needs an online model that can
+run commands. What you attach stands above your message; tap its **×** to take it back.
 
+- **File**: pick up to eight files of any kind, then write what you want to know. The model sees a picture as it is. Any other
+  file, and a picture for a model that takes none, is copied into the chat's folder, where the Assistant can open it.
 - **Terminal**: something went wrong in a terminal you have open? Pick it, then ask. It is shared with that chat
   only, until you close the terminal or the launcher restarts.
   - **What it shows is sent** to the model's server with each question, about its last hundred lines.
@@ -464,13 +469,30 @@ run commands. What you add stands above your message; tap its **×** to take it 
     covers only that terminal. What you had half typed at its prompt is cleared first. Inside `ssh`, `tmux`
     or a container the launcher cannot see the prompt, so leave the line empty there.
   - **Go to** under the answer takes you to the terminal.
-- **Picture**: pick up to eight, then write what you want to know. It is greyed out for a model that takes no
-  pictures.
-- **Project folder**: the chat's commands start in that folder. The Assistant asks before it writes over or deletes
-  a file of yours there. When the folder has instructions of its own, such as an `AGENTS.md` or skills, the text
-  field asks whether to use them. Say **Use** only for a project you trust: the Assistant follows them like your
-  own words. **Use** for a folder that holds several projects counts for all of them. Change your answer in
-  **Settings › AI › Assistant › Projects**.
+
+## Choose the folder a chat works in
+<!-- asked: make the assistant work in my project | where does the assistant save files | change the assistant's folder | project folder for a chat | does the assistant read AGENTS.md of my project -->
+
+The folder of a chat stands over its text field. A new chat has a folder of its own, such as
+`~/.assistant/chats/42`, and its commands start there.
+
+Tap the folder to choose another. The card lists the folders you used and those of your open terminals, then the ones in your
+home folder; the arrow beside one looks inside it. **Search folders** at the top finds a folder anywhere in your home folder by
+its name, or by a part of its path with a `/` in it. A coding agent keeps the folder it began in.
+
+The Assistant asks before it writes over or deletes a file of yours there. When the folder has instructions of its own, such as
+an `AGENTS.md` or skills, the text field asks whether to use them. Say **Use** only for a project you trust: the Assistant
+follows them like your own words. **Use** for a folder that holds several projects counts for all of them. Change your answer
+in **Settings › AI › Assistant › Projects**.
+
+## Share something with the Assistant
+<!-- asked: share a web page with the assistant | send a file from another app to the assistant | the assistant is not in the share menu | ask the assistant about a photo from my gallery -->
+
+Tap **Share** in any app and choose **Assistant**. Text, links, pictures and files of any kind go to a new chat, where they wait
+in the text field. Nothing is sent until you tap Send.
+
+**Assistant** is in the share menu while its page is on: **Settings › AI › Assistant › AI page**. **Trmx Launcher** in the same
+menu saves what you share to `~/downloads`.
 
 ## Let a chat work in a sandbox
 <!-- asked: run the assistant's commands apart from my termux | sandbox for the assistant | let ai install packages without touching my setup | use alpine linux packages with the assistant | is the sandbox safe | delete the sandbox | command refused because the sandbox is not set up -->
@@ -479,10 +501,10 @@ A chat can run its commands in a separate Linux folder instead of your Termux. U
 Linux programs Termux does not have, and throw all of it away afterwards. This is new and may not work well yet, so
 turn it on first in **Settings › AI › Experimental › Sandbox**.
 
-Then tap **Add** in a chat and pick **Work in a sandbox**. The first time, the launcher sets it up: it downloads
+Then tap **Attach** in a chat and pick **Work in a sandbox**. The first time, the launcher sets it up: it downloads
 Alpine Linux, about 8 MB. **Sandbox** then stands above your message; tap its **×** to take the chat out again.
 
-- **What the chat's commands see** is the Linux folder, the chat's own folder and the **Project folder** you gave it.
+- **What the chat's commands see** is the Linux folder, the chat's own folder and the [folder you chose for it](#choose-the-folder-a-chat-works-in).
   The rest of your home is not there. What the Assistant changes in your project is changed for good: it asks before
   it writes over or deletes a file of yours, as everywhere.
 - **What it installs stays** for every chat that works in the sandbox. Inside the sandbox it deletes without asking.
@@ -519,7 +541,8 @@ launcher does not see your password and keeps nothing of the sign-in. If you use
 set that up with the agent's own command in a terminal.
 
 - **It asks before it acts**, as the Assistant does, and **Ask before** holds for it.
-- **Project folder** in **Add** is where it works. Choose it before your first message: it stays for the whole chat.
+- **The folder over the text field** is where it works. [Choose it](#choose-the-folder-a-chat-works-in) before your first
+  message: it stays for the whole chat.
 - **Open in terminal**, in the card at its name, goes on with the same conversation in the agent's own window.
 - **It can use web pages** once **Web browser** is on too, on the same Experimental page. It has the Assistant's browser, with
   [the same rules and questions](#let-the-assistant-use-the-web), and what a page shows is sent to the agent's service.

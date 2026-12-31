@@ -293,10 +293,18 @@ final class AssistantAgent {
         return window.apply(modelId);
     }
 
+    /** Where the chats' own folders are, in home. */
+    static final String CHATS = ".assistant/chats";
+
     /** The chat's own folder, under the Assistant's hidden one in home; made by the first tool that needs it. */
     @NonNull
     File folder(long chatId) {
-        return new File(home, ".assistant/chats/" + chatId);
+        return folder(home, chatId);
+    }
+
+    @NonNull
+    static File folder(@NonNull File home, long chatId) {
+        return new File(home, CHATS + "/" + chatId);
     }
 
     /** The file {@code path} names to the tools of the chat, which works in {@code project} or, for null, in its own folder. */

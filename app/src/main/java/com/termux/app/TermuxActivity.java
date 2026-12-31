@@ -1514,6 +1514,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean keyboardUp() {
             return mInAppKeyboard != null && mInAppKeyboard.isVisible() || mLastDispatchedImeBottomPx > 0;
         }
+        @Override public boolean onKeyboard(float rawX, float rawY) {
+            return mInAppKeyboard != null && mInAppKeyboard.isVisible()
+                && viewContainsScreenPoint(findViewById(R.id.inapp_keyboard_container), rawX, rawY);
+        }
         @Override public boolean launcherKeyboard() { return isInAppKeyboardEnabled(); }
         @Override public com.termux.app.window.FramePipeline frames() { return mFrames; }
         @Override public com.termux.app.page.PageDock dock() { return mPageDock; }
@@ -2853,6 +2857,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         scheduleTrmxMarks();
         if (mShellWatch != null) mShellWatch.start();
         com.termux.app.assistant.AssistantInbox.shared().setInFront(true);
+        // Settings may have switched the page, or Home, on or off meanwhile.
+        offerAssistantShare();
         if (mPractice != null || com.termux.app.setup.practice.PracticeCoach.isOn()) practice().setInFront(true);
         mHomePress.onResume();
         askForRefusedWallpaper();
@@ -6067,16 +6073,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         intent.setAction(null);
         long chat = intent.getLongExtra(com.termux.app.assistant.AssistantEntry.EXTRA_CHAT, 0L);
         intent.removeExtra(com.termux.app.assistant.AssistantEntry.EXTRA_CHAT);
+        com.termux.app.assistant.AssistantEntry.Shared shared = com.termux.app.assistant.AssistantEntry.takeShared(intent);
         Runnable open = () -> {
             openAssistant();
-            View page = mPaneWallController == null ? null : mPaneWallController.assistantView();
-            if (chat != 0L && page instanceof com.termux.app.assistant.AssistantPageView)
-                ((com.termux.app.assistant.AssistantPageView) page).showChat(chat);
+            View view = mPaneWallController == null ? null : mPaneWallController.assistantView();
+            if (!(view instanceof com.termux.app.assistant.AssistantPageView)) return;
+            com.termux.app.assistant.AssistantPageView page = (com.termux.app.assistant.AssistantPageView) view;
+            if (shared != null) page.share(shared);
+            else if (chat != 0L) page.showChat(chat);
         };
         // A cold start delivers the intent before the wall is laid out.
         View root = findViewById(R.id.activity_termux_root_view);
         if (root != null) root.post(open);
         else open.run();
+    }
+
+    /** The Assistant is in Android's share sheet while the wall has its page. */
+    private void offerAssistantShare() {
+        if (mPaneWallController != null)
+            com.termux.app.assistant.AssistantShareActivity.offer(this, mPaneWallController.laysOutAssistant());
     }
 
     /** The id of the Assistant page, or -1 while the wall has none. */
@@ -22305,6 +22320,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The AI page (ADR 0043) from Settings, terl.conf or launcherctl: placed and laid out.
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_AI_PAGE.equals(key)) {
                 if (mPaneWallController != null) mPaneWallController.refreshPages();
+                offerAssistantShare();
                 // The bar's pages pill gains or drops the Assistant mark (#485).
                 if (mControlBar != null) mControlBar.onFrontChanged();
                 return;

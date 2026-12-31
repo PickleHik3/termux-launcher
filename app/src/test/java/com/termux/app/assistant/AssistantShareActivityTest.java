@@ -1,0 +1,80 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Application;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+
+/** What another app shares with the Assistant, on its way to the launcher. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class AssistantShareActivityTest {
+    private static final Uri ONE = Uri.parse("content://photos/1"), TWO = Uri.parse("content://photos/2");
+
+    private static Intent passedOn(Intent shared, Bundle state) {
+        ActivityController<AssistantShareActivity> controller = Robolectric.buildActivity(AssistantShareActivity.class, shared).create(state);
+        assertTrue("it shows nothing", controller.get().isFinishing());
+        return shadowOf(controller.get()).getNextStartedActivity();
+    }
+
+    @Test
+    public void wordsAndFilesReachTheLauncherWithTheRightToReadThem() {
+        Intent shared = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putExtra(Intent.EXTRA_TEXT, " look ")
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, new ArrayList<>(Arrays.asList(ONE, TWO)));
+        Intent on = passedOn(shared, null);
+        assertEquals("com.termux.app.TermuxActivity", on.getComponent().getClassName());
+        assertEquals(AssistantEntry.ACTION_OPEN_ASSISTANT, on.getAction());
+        assertNotEquals(0, on.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        AssistantEntry.Shared read = AssistantEntry.takeShared(on);
+        assertNotNull(read);
+        assertEquals("look", read.text);
+        assertEquals(Arrays.asList(ONE, TWO), read.files);
+        assertNull("it is there once", AssistantEntry.takeShared(on));
+    }
+
+    @Test
+    public void aLinkAloneOrAFileAloneIsEnoughAndNothingIsNothing() {
+        AssistantEntry.Shared link = AssistantEntry.takeShared(passedOn(
+            new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://example.org"), null));
+        assertEquals("https://example.org", link.text);
+        assertTrue(link.files.isEmpty());
+        AssistantEntry.Shared file = AssistantEntry.takeShared(passedOn(
+            new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, ONE), null));
+        assertEquals("", file.text);
+        assertEquals(Collections.singletonList(ONE), file.files);
+        assertNull(passedOn(new Intent(Intent.ACTION_SEND).setType("text/plain"), null));
+        assertNull("not one that is no file address", passedOn(
+            new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, "content://photos/1"), null));
+    }
+
+    /** Android builds it again with the intent it began with, which was passed on then. */
+    @Test
+    public void whatWasPassedOnIsNotPassedOnAgain() {
+        assertNull(passedOn(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "a"), new Bundle()));
+    }
+
+    /** A chat opened from a notification carries nothing shared. */
+    @Test
+    public void openingAChatSharesNothing() {
+        assertNull(AssistantEntry.takeShared(AssistantEntry.chat(RuntimeEnvironment.getApplication(), 4)));
+    }
+}

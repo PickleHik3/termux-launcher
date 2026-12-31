@@ -18,5 +18,4 @@
     <!-- The word under the Float pane button's icon: about ten letters fit. -->
     <string name="dock_caption_float">Float pane</string>
     <!-- The word under the Share a terminal button's icon, a terminal: about ten letters fit. -->
-    <string name="dock_caption_share_terminal">Add</string>
 </resources>

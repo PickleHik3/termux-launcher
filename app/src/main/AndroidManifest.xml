@@ -268,6 +268,28 @@
             tools:targetApi="o">
         </activity>
 
+        <!-- What is shared with the Assistant begins a new chat. Enabled while the wall has its page
+             (AssistantShareActivity.offer), as android:enabled has no say in what the user switches. -->
+        <activity
+            android:name=".app.assistant.AssistantShareActivity"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_assistant"
+            android:label="@string/control_bar_kind_assistant"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <activity-alias
             android:name=".app.api.file.FileShareReceiverActivity"
             android:exported="true"

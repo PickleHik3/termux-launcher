@@ -107,8 +107,10 @@ public final class AgentTranscript {
         addUser(text, Collections.emptyList());
     }
 
-    /** A question with pictures. */
-    public void addUser(@NonNull String text, @NonNull List<AgentImage> images) {
+    /** A question with pictures, and with files whose places it is told. */
+    public void addUser(@NonNull String said, @NonNull List<AgentImage> with) {
+        String text = AgentImage.told(said, with);
+        List<AgentImage> images = AgentImage.sent(with);
         JSONObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
         if (last != null && "user".equals(last.optString("role"))) {
             put(last, "content", last.optString("content") + "\n\n" + text);
@@ -155,7 +157,7 @@ public final class AgentTranscript {
     private void joinSteered(String text, List<AgentImage> images) {
         JSONObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
         if (last != null && "user".equals(last.optString("role"))) addUser(text, images);
-        else messages.add(pictured(put(message("user", text), STEERED, true), images));
+        else messages.add(pictured(put(message("user", AgentImage.told(text, images)), STEERED, true), AgentImage.sent(images)));
     }
 
     /** An earlier answer's words, from a chat that kept no more of it. */

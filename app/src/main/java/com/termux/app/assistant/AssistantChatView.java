@@ -40,9 +40,7 @@ import java.util.List;
 final class AssistantChatView extends LinearLayout {
 
     interface Listener {
-        void onOpenRecent(long chatId);
-
-        /** Summarise, on the offer over the recent chats. */
+        /** Summarise, on the offer of the empty chat. */
         void onSumUp();
 
         /** The user reads on, down the chat, or does not any more: the Dock's rows make room meanwhile. */
@@ -52,24 +50,8 @@ final class AssistantChatView extends LinearLayout {
         void onQuestions(@NonNull View at);
     }
 
-    /** The most Recent chats rows the empty state shows. */
-    static final int MAX_RECENT = 3;
-
     /** The chat's room at its sides, dp. */
     static final int SIDE_DP = 16;
-
-    /** A row of the empty state's Recent chats. */
-    static final class Recent {
-        final long id;
-        @NonNull final String title;
-        @NonNull final String when;
-
-        Recent(long id, @NonNull String title, @NonNull String when) {
-            this.id = id;
-            this.title = title;
-            this.when = when;
-        }
-    }
 
     private final RecyclerView thread;
     private final AssistantThreadLayout layout;
@@ -78,8 +60,6 @@ final class AssistantChatView extends LinearLayout {
     private final LinearLayout empty;
     private final TextView heading;
     private final TextView subline;
-    private final TextView railLabel;
-    private final AssistantRail recentRows;
     private final FrameLayout missedOffer;
     private String missedTitle = "", missedSince = "";
     private final ScrollView emptyScroll;
@@ -103,7 +83,6 @@ final class AssistantChatView extends LinearLayout {
     private boolean inChat;
     private AssistantUi.Palette palette;
     @Nullable private Listener listener;
-    private List<Recent> recent = java.util.Collections.emptyList();
 
     AssistantChatView(@NonNull Context context, @NonNull AssistantUi.Palette palette,
                       @NonNull AssistantThreadAdapter.Actions actions) {
@@ -207,23 +186,6 @@ final class AssistantChatView extends LinearLayout {
         LayoutParams op = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         op.setMargins(m16, AssistantUi.dp(context, 20), m16, 0);
         empty.addView(missedOffer, op);
-        railLabel = AssistantUi.text(context);
-        railLabel.setText(R.string.assistant_recent_chats);
-        railLabel.setSingleLine(true);
-        railLabel.setEllipsize(TextUtils.TruncateAt.END);
-        LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        // Over the words of the lines under it, as "7 steps" stands over an answer's steps.
-        lp.setMarginStart(m16 + AssistantUi.dp(context, AssistantRail.WORDS_DP));
-        lp.setMarginEnd(m16);
-        // The block centres what it holds, which moves a child whose two margins differ.
-        lp.gravity = Gravity.START;
-        lp.topMargin = AssistantUi.dp(context, 16);
-        lp.bottomMargin = AssistantUi.dp(context, 8);
-        empty.addView(railLabel, lp);
-        recentRows = new AssistantRail(context);
-        LayoutParams rp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rp.setMargins(m16, 0, m16, 0);
-        empty.addView(recentRows, rp);
         // The block scrolls when it does not fit (large font, a short room); it stays at the bottom otherwise.
         emptyScroll = new ScrollView(context) {
             @Override protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
@@ -559,11 +521,17 @@ final class AssistantChatView extends LinearLayout {
         long time = ride.clock(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
         ride.frame(time);
         face.frame(time);
+        eachFrame.run();
         if (!laidOut) return;
         laidOut = false;
         updateJump();
         placeLine();
     }
+
+    private Runnable eachFrame = () -> { };
+
+    /** {@code follow} runs with each frame of the page, for what stands over the field. */
+    void setEachFrame(@NonNull Runnable follow) { eachFrame = follow; }
 
     /** The window's frames, which what moves here goes with. */
     void setFrames(@NonNull FramePipeline pipeline) {
@@ -710,7 +678,6 @@ final class AssistantChatView extends LinearLayout {
         AssistantUi.typeWeight(heading, 26f, 32f, 600, p.onSurface);
         heading.setLetterSpacing(-0.01f);
         AssistantUi.bodySmall(subline, p.onSurfaceVariant);
-        AssistantUi.meta(railLabel, p.onSurfaceVariant);
         // Light ink on a dark page shows at less than dark ink on a light one.
         boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > 0.5;
         sheet.setColors(androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurface, lightInk ? 26 : 33), p.primary);
@@ -721,7 +688,6 @@ final class AssistantChatView extends LinearLayout {
         disc.setStroke(AssistantUi.dp(this, 1), p.outlineVariant);
         jump.setBackground(disc);
         adapter.setPalette(p);
-        setRecent(recent);
         fillMissed();
     }
 
@@ -770,34 +736,7 @@ final class AssistantChatView extends LinearLayout {
 
     boolean isSublineShown() { return emptyScroll.getVisibility() == VISIBLE && subline.getVisibility() == VISIBLE; }
 
-    int recentRowCount() { return recentRows.getChildCount(); }
-
-    // ------------------------------------------------------------------------------ recent
-
-    void setRecent(@NonNull List<Recent> cards) {
-        recent = cards;
-        Context context = getContext();
-        recentRows.removeAllViews();
-        recentRows.dress(true, true, palette);
-        int shown = Math.min(MAX_RECENT, cards.size());
-        AssistantUi.setVisible(railLabel, shown > 0);
-        AssistantUi.setVisible(recentRows, shown > 0);
-        for (int i = 0; i < shown; i++) {
-            Recent card = cards.get(i);
-            LinearLayout row = idleLine(card.title, "", () -> {
-                if (listener != null) listener.onOpenRecent(card.id);
-            });
-            TextView when = AssistantUi.text(context);
-            AssistantUi.meta(when, palette.onSurfaceVariant);
-            when.setSingleLine(true);
-            when.setEllipsize(TextUtils.TruncateAt.END);
-            when.setMaxWidth(AssistantUi.dp(context, 160));
-            when.setText(card.when);
-            row.addView(when, atEnd());
-            row.setContentDescription(card.title + ", " + card.when);
-            recentRows.addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-    }
+    // ------------------------------------------------------------------------------ the offer
 
     /** A line of the empty chat, with no box, as an answer's steps have none; {@code under} is small below it, or empty. */
     @NonNull
@@ -854,7 +793,7 @@ final class AssistantChatView extends LinearLayout {
         LinearLayout row = idleLine(missedTitle, missedSince, () -> {
             if (listener != null) listener.onSumUp();
         });
-        // It stands alone, with an icon as a lone step has one, where the other lines have their circle.
+        // With an icon, as a lone step has one.
         android.widget.ImageView bell = new android.widget.ImageView(context);
         bell.setImageResource(R.drawable.ic_ms_notifications);
         bell.setColorFilter(palette.onSurfaceVariant);

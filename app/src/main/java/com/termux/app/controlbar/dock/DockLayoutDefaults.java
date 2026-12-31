@@ -306,11 +306,11 @@ public final class DockLayoutDefaults {
 
     /** The Assistant's buttons, in the order they stand. */
     private static final List<String> ASSISTANT_ACTIONS = Collections.unmodifiableList(java.util.Arrays.asList(
-        "assistant.chats", "assistant.new_chat", "assistant.share_terminal", ControlBarToolOrder.id(ControlBarTool.SEARCH)));
+        "assistant.chats", "assistant.share_terminal"));
 
     /**
-     * The Assistant's page, under its text field: Chats, New chat, Share a terminal and Search on one plate, and the
-     * model at the end. Gone while you type: the field stands alone then.
+     * The Assistant's page, under its text field: Chats and Attach on one plate, and the model at the end. Gone while
+     * you type: the field stands alone then.
      */
     @NonNull
     public static DockLayout assistant() {

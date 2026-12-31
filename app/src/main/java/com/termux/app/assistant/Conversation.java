@@ -42,8 +42,13 @@ final class Conversation {
 
     /** The saved chats. {@link AssistantChatStore} is the production adapter; any thread may call it. */
     interface Store {
-        /** A new empty chat; its id, or -1 when it could not be made. */
+        /** A new empty chat, with the id of {@link #nextChatId}; its id, or -1 when it could not be made. */
         long createChat(long nowMs);
+
+        /** The id the next chat of the user's will have; -1 where nobody can say. */
+        default long nextChatId() {
+            return -1L;
+        }
 
         @Nullable AssistantChat chat(long id);
 
@@ -80,7 +85,7 @@ final class Conversation {
         /** Starts the answer to {@code text}; false when the chat already has one running or the text is empty. */
         boolean send(long chatId, @NonNull String text);
 
-        /** {@link #send(long, String)} with picture files. */
+        /** {@link #send(long, String)} with files. */
         default boolean send(long chatId, @NonNull String text, @NonNull List<File> images) {
             return images.isEmpty() && send(chatId, text);
         }
@@ -88,7 +93,7 @@ final class Conversation {
         /** Keeps the question until the model can answer it and the chat's own answer has ended. */
         boolean hold(long chatId, @NonNull String text);
 
-        /** {@link #hold(long, String)} with picture files. */
+        /** {@link #hold(long, String)} with files. */
         default boolean hold(long chatId, @NonNull String text, @NonNull List<File> images) {
             return images.isEmpty() && hold(chatId, text);
         }
@@ -304,6 +309,8 @@ final class Conversation {
         @NonNull List<AssistantEngine.Sent> queued = Collections.emptyList();
         /** The folder of the user's the chat works in; null for its own. */
         @Nullable String folder;
+        /** The id its own folder is named by, that of the chat to come included; -1 until that is read. */
+        long ownId = -1L;
         /** The chat's commands run in the sandbox. */
         boolean sandbox;
         /** The coding agent that answers here, or is to in the chat to come; null where the Assistant does. */
@@ -421,7 +428,7 @@ final class Conversation {
         void onEnd(long messageId, @Nullable String state, boolean noMatchCard);
     }
 
-    private static final int RECENT = 3;
+    static final int RECENT = 5;
     private static final int PREVIEW_LIMIT = 200;
 
     private final Store store;
@@ -442,6 +449,8 @@ final class Conversation {
     @Nullable private Observer observer;
 
     private long chatId = -1L;
+    /** The id the chat to come will have; -1 until it is read. */
+    private long nextId = -1L;
     private List<AssistantMessage> messages = Collections.emptyList();
     private Map<Long, List<AssistantEngine.Steered>> steered = Collections.emptyMap();
     /** What waited to be steered in when {@link #steered} was read: none is on its way to its place and in neither. */
@@ -556,6 +565,7 @@ final class Conversation {
         }
         now.beginning = beginning > 0;
         now.folder = folder;
+        now.ownId = chatId > 0L ? chatId : nextId;
         now.sandbox = sandbox;
         now.agent = chatId > 0 ? agent : next == null ? null : StartedAgent.toCome(next);
         now.startedIn = startedIn;
@@ -700,10 +710,24 @@ final class Conversation {
         memory.save(id);
     }
 
+    /** Reads the id the chat to come will have, where it is not known yet. */
+    private void readNext() {
+        if (nextId > 0L) return;
+        io.execute(() -> {
+            long next = store.nextChatId();
+            main.execute(() -> {
+                if (next == nextId) return;
+                nextId = next;
+                if (chatId <= 0) changed(Change.THREAD);
+            });
+        });
+    }
+
     /** An empty chat: the next question makes it. */
     void newChat() {
         startedNew();
         switchTo(-1L);
+        readNext();
         loadRecent();
         changed(Change.THREAD);
     }
@@ -734,6 +758,7 @@ final class Conversation {
             List<AssistantEngine.Sent> waits = id > 0 ? runner.queued(id) : Collections.<AssistantEngine.Sent>emptyList();
             String works = id > 0 ? runner.folder(id) : null;
             boolean boxed = id > 0 && runner.inSandbox(id);
+            long next = id > 0 ? -1L : store.nextChatId();
             StartedAgent answers = id > 0 ? runner.agentOf(id) : null;
             AssistantChat parent = answers == null || answers.parent <= 0L ? null : store.chat(answers.parent);
             Map<Long, Work> broken = id > 0 ? runner.offWork(id) : Collections.<Long, Work>emptyMap();
@@ -754,10 +779,12 @@ final class Conversation {
             final long named = waiting == null ? -1L : runner.waits(waiting.id).chatId;
             AssistantChat namedChat = named > 0 ? store.chat(named) : null;
             main.execute(() -> {
+                if (id <= 0) nextId = next;
                 if (seq != loadSeq) return;
                 if (id > 0 && chat == null) {
                     // The chat is gone (deleted elsewhere): back to an empty one.
                     switchTo(-1L);
+                    readNext();
                 } else {
                     messages = loaded;
                     steered = asked;
@@ -812,7 +839,7 @@ final class Conversation {
         send(text, Collections.emptyList());
     }
 
-    /** {@link #send(String)} with picture files. */
+    /** {@link #send(String)} with files. */
     void send(@NonNull String text, @NonNull List<File> images) {
         if (chatId > 0) {
             dispatch(chatId, text, images);
@@ -828,8 +855,11 @@ final class Conversation {
             // Before its first question: that one is answered there already. Never outside the sandbox when it was to be in it.
             final long id = made >= 0 && boxed && !runner.setInSandbox(made, true) ? -1L : made;
             boolean there = id >= 0 && works != null && (with != null || runner.setFolder(id, works));
+            // For the chat after this one: its folder is then known as soon as it is there.
+            long after = store.nextChatId();
             main.execute(() -> {
                 beginning--;
+                nextId = after;
                 if (id < 0) {
                     Observer asked = observer;
                     // The conversation of an agent stays in the folder it begins in: not in another than the user meant.
@@ -1043,7 +1073,10 @@ final class Conversation {
         // whose question waits for the place this frees.
         runner.setAside(deleted, true);
         for (long id : deleted) if (runner.isGenerating(id)) stop(id);
-        if (open) switchTo(-1L);
+        if (open) {
+            switchTo(-1L);
+            readNext();
+        }
         loadRecent();
         changed(Change.LISTS);
         if (open) changed(Change.THREAD);

@@ -209,7 +209,7 @@ public class AssistantPageRideTest {
         AssistantChatsView chats = first(view, AssistantChatsView.class);
         assertNotNull(chat);
         assertNotNull(chats);
-        org.junit.Assert.assertTrue(view.dockAction("assistant.chats"));
+        view.showChat(AssistantEntry.CHATS);
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(AssistantPageController.CHATS_SLIDE_MS + 50));
         assertEquals("the chat moved out a page's width", WIDTH, chat.getTranslationX(), 0.5f);
         assertEquals("the list stands in its place", 0f, chats.getTranslationX(), 0.5f);

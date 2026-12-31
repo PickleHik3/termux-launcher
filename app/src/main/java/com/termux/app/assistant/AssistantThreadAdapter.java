@@ -567,7 +567,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final float[] radii = new float[8];
         private final float big;
         private final float small;
-        private final AssistantPictures.Strip pictures;
+        private final AssistantAttachments.Strip pictures;
         private final Actions actions;
         private boolean grouped;
         @Nullable private AssistantRows.Row row;
@@ -578,8 +578,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             LinearLayout column = (LinearLayout) itemView;
             column.setOrientation(LinearLayout.VERTICAL);
             column.setGravity(Gravity.END);
-            pictures = new AssistantPictures.Strip(context);
-            column.addView(pictures, AssistantPictures.Strip.under(context));
+            pictures = new AssistantAttachments.Strip(context);
+            column.addView(pictures, AssistantAttachments.Strip.under(context));
             big = AssistantUi.dp(context, 20);
             small = AssistantUi.dp(context, 6);
             text = new CappedTextView(context);
@@ -607,7 +607,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         @Override
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
             this.row = row;
-            pictures.bind(row.pictures, actions::showPicture, p.surfaceHigh);
+            pictures.bind(row.pictures, actions::showPicture, actions::openFile, p);
             // Close at its own side, where the next one stands: 20 20 6 20; later in a group 20 6 6 20.
             boolean rtl = AssistantRail.isRtl(itemView);
             if (rtl) setRadii(radii, grouped ? small : big, big, big, small);
@@ -625,7 +625,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final TextView text;
         private final TextView when;
         private final ImageButton back;
-        private final AssistantPictures.Strip pictures;
+        private final AssistantAttachments.Strip pictures;
         private final Actions actions;
         private final GradientDrawable bubble = new GradientDrawable();
         @Nullable private AssistantRows.Row row;
@@ -636,8 +636,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             column.setOrientation(LinearLayout.VERTICAL);
             column.setGravity(Gravity.END);
             this.actions = actions;
-            pictures = new AssistantPictures.Strip(context);
-            column.addView(pictures, AssistantPictures.Strip.under(context));
+            pictures = new AssistantAttachments.Strip(context);
+            column.addView(pictures, AssistantAttachments.Strip.under(context));
             text = new CappedTextView(context);
             AssistantUi.body(text, 0);
             int h = AssistantUi.dp(context, 14), v = AssistantUi.dp(context, 9);
@@ -668,7 +668,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
             this.row = row;
             Context context = itemView.getContext();
-            pictures.bind(row.pictures, actions::showPicture, p.surfaceHigh);
+            pictures.bind(row.pictures, actions::showPicture, actions::openFile, p);
             bubble.setColor(p.bubble);
             bubble.setStroke(AssistantUi.dp(context, 1.5f), androidx.core.graphics.ColorUtils.setAlphaComponent(p.primary, 150));
             text.setTextColor(p.onSurface);

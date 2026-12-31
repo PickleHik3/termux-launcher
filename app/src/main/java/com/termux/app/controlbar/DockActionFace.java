@@ -98,7 +98,7 @@ public final class DockActionFace {
         if (base.equals(ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL))) {
             return com.termux.R.string.dock_caption_new_terminal;
         }
-        if (base.equals(LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL)) return com.termux.R.string.dock_caption_share_terminal;
+        if (base.equals(LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL)) return com.termux.R.string.assistant_add_title;
         return base.equals("pane.float") ? com.termux.R.string.dock_caption_float : 0;
     }
 

@@ -3,9 +3,6 @@
     <string name="assistant_sandbox_title">Песочница</string>
     <string name="assistant_sandbox_line">Чаты могут работать в отдельной папке Linux.</string>
     <string name="assistant_add_sandbox">Работать в песочнице</string>
-    <string name="assistant_add_sandbox_note">В отдельной папке Linux</string>
-    <string name="assistant_add_sandbox_missing">Ещё не настроена</string>
-    <string name="assistant_add_sandbox_coming">Настраивается</string>
     <string name="assistant_add_terminal_sandbox">Не в песочнице</string>
     <string name="assistant_sandbox_about">Команды этого чата выполняются в собственной папке Linux. Они видят папку этого чата и папку его проекта и больше ничего в вашей домашней папке. Всё, что они установят, остаётся там для всех чатов, работающих в песочнице.\n\nОна отдельная, но не защищённая: не рассчитывайте, что она остановит вредоносную программу.</string>
     <string name="assistant_sandbox_set_up">Настроить</string>
