@@ -77,6 +77,19 @@ public class SettingsApplierTest {
     }
 
     @Test
+    public void aSettingNoScreenShowsRefreshesNothing() {
+        SettingDeclaration unseen = SettingDeclaration.integer("test.unseen",
+            SettingDeclaration.Store.APP_PREFERENCES, "unseen", 0, 10, 1, 5, SettingRefresh.NONE);
+        SettingsRegistry registry = new SettingsRegistry(which -> store, Collections.singletonList(unseen));
+        host.resumed = true;
+        applier.apply(registry.set("test.unseen", "7").change());
+        host.resumed = false;
+        applier.apply(registry.set("test.unseen", "8").change());
+        applier.onLauncherResumed();
+        assertTrue(host.ran.isEmpty());
+    }
+
+    @Test
     public void aRefusalOrNothingRefreshesNothing() {
         host.resumed = true;
         applier.apply(registry.set("cutout.inset", "999").change());
