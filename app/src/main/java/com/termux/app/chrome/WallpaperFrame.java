@@ -43,7 +43,6 @@ public final class WallpaperFrame {
     private final int mSparePx;
     private final int mPanLeftPx;
     private final int mPanDownPx;
-    private final boolean mAnchored;
     @NonNull private final int[] mExtents;
     @NonNull private final float[] mSource;
 
@@ -71,7 +70,6 @@ public final class WallpaperFrame {
                 height, rule, new float[4], layout);
             WallCanvas.frameExtentsInto(layout, panning, stacked, mExtents);
             WallCanvas.frameSourceInto(record.home, height, mExtents, mSource);
-            mAnchored = true;
             mSparePx = panning ? layout.reach[WallCanvas.RIGHT] : 0;
             mPanLeftPx = panning ? layout.reach[WallCanvas.LEFT] : 0;
             mPanDownPx = panning && stacked ? layout.reach[WallCanvas.BOTTOM] : 0;
@@ -85,7 +83,6 @@ public final class WallpaperFrame {
         if (panning && managedWidth > 0 && managedHeight > 0) {
             spanPx = WallParallax.spanPx(managedWidth, managedHeight, width, height);
         }
-        mAnchored = false;
         mSparePx = Math.max(0, spanPx - width);
         mPanLeftPx = 0;
         mPanDownPx = 0;
@@ -163,11 +160,6 @@ public final class WallpaperFrame {
     /** The reach below the home view the stack pans down into; 0 while nothing pans down. */
     public int panDownPx() {
         return mPanDownPx;
-    }
-
-    /** True when the wallpaper has a home view record: the pan is anchored on Home page 1. */
-    public boolean anchored() {
-        return mAnchored;
     }
 
     /**

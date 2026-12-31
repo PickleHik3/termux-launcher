@@ -2380,6 +2380,8 @@ public final class TerminalView extends View {
 
     /** A real mouse's button is down on a program that reads the mouse. */
     private boolean mMousePressed;
+    /** The program was told of that press, and not yet that it came up. */
+    private boolean mMousePressTold;
 
     /** Whether a finger that held, or a real mouse, is the program's mouse now: its drag is nobody else's. */
     public boolean isHoldingMouse() {
@@ -2777,9 +2779,16 @@ public final class TerminalView extends View {
             mSmoothDragActive = mMousePressed = false;
         if (action == MotionEvent.ACTION_CANCEL && !mSmoothFlingActive && !mSmoothSettleActive)
             retireScrollCache();
+        // A press taken away comes up where the pointer last was: a cancel says no place of its own.
+        if (action == MotionEvent.ACTION_CANCEL && mMousePressTold) {
+            mMousePressTold = false;
+            if (mEmulator.isMouseTrackingActive())
+                sendMouseEventAt(TerminalEmulator.MOUSE_LEFT_BUTTON, mMouseMotionLast, false);
+        }
         if (action == MotionEvent.ACTION_DOWN) {
             com.termux.terminal.TouchDownListener.fire();
             mMousePressed = event.isFromSource(InputDevice.SOURCE_MOUSE) && mEmulator.isMouseTrackingActive();
+            mMousePressTold = false;
             mTouchDownX = event.getX();
             mTouchDownY = event.getY();
             mScrollDelivery.reset();
@@ -2807,7 +2816,8 @@ public final class TerminalView extends View {
                 if (!mTapShiftBypass) switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
                     case MotionEvent.ACTION_UP:
-                        sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON, event.getAction() == MotionEvent.ACTION_DOWN);
+                        mMousePressTold = action == MotionEvent.ACTION_DOWN;
+                        sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON, mMousePressTold);
                         break;
                     case MotionEvent.ACTION_MOVE:
                         sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, true);

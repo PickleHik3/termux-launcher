@@ -49,7 +49,8 @@ as you move. It works the same for photos, videos, shaders and Depth effects pho
 ## Parallax
 <!-- asked: how do i stop the background from sliding | my wallpaper does not move when i swipe pages | stop background slide -->
 
-Turning Home's pages slides the wallpaper sideways, and moving down the stack drifts it a little.
+Turning Home's pages, or swiping between a Workspace's windows, slides the wallpaper sideways, and moving down
+the stack drifts it a little. Each page, window and Workspace always shows the same part of the picture.
 **Parallax** on the Wallpaper card (also **Settings → Home → Wallpaper parallax**) turns it off. A
 side the picture does not reach past does not move that way. Only a wallpaper set through the
 launcher moves.

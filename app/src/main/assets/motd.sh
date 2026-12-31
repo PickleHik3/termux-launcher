@@ -24,7 +24,8 @@ case "$cols" in ''|*[!0-9]*|0*) cols=32 ;; esac
 esc=$(printf '\033')
 bold='' reset='' underline='' art=''
 if [ -t 1 ] && [ -z "$NO_COLOR" ] && [ "$TERM" != dumb ]; then
-  bold="$esc[1;36m" reset="$esc[0m" underline="$esc[4:4m"
+  # No colour: this is printed once, and would keep the light theme's colour after a switch to dark.
+  bold="$esc[1m" reset="$esc[0m" underline="$esc[4:4m"
   palette="$HOME/.termux/material-colors.sh"
   [ ! -r "$palette" ] || . "$palette"
   # Accept only the six-digit RGB values from the generated palette.
@@ -35,7 +36,6 @@ if [ -t 1 ] && [ -z "$NO_COLOR" ] && [ "$TERM" != dumb ]; then
     rest=${hex#??}
     red=$((0x${hex%????})) green=$((0x${rest%??})) blue=$((0x${hex#????}))
   }
-  if rgb "$TERMUX_MATERIAL_PRIMARY"; then bold="$esc[1;38;2;${red};${green};${blue}m"; fi
   if [ "$cols" -ge 18 ] && [ "$TERM_PROGRAM" = termux-launcher ] && [ -z "$TMUX$STY" ] &&
      rgb "$TERMUX_MATERIAL_TERMINAL_BACKGROUND"; then
     if [ "$((299 * red + 587 * green + 114 * blue))" -ge 128000 ]; then

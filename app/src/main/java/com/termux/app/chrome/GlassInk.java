@@ -186,7 +186,7 @@ public final class GlassInk {
     /**
      * Of two candidate role colours, the darker one — the on-light ink. Its partner is
      * {@link #paleOf}. Which of a theme's two primaries is the dark one is a fact about the
-     * colours, so it is read off them rather than off {@code isNightThemeActive()}: the mode does
+     * colours, so it is read off them rather than off {@code NightMode#isNight}: the mode does
      * not choose the ink here, {@link ChromeInk#polarity()} does, and it needs both candidates
      * labelled the same way in either mode.
      */

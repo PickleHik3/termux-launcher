@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.WindowManager;
 
@@ -20,7 +19,7 @@ import com.termux.R;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.app.assistant.phone.PhoneControl;
-import com.termux.app.theme.AppOnlyWallpaperColors;
+import com.termux.app.theme.TermuxThemeManager;
 
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -172,7 +171,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
         boolean first = view == null;
         if (view == null) {
             // The launcher's own colours, as its page has them.
-            view = new AssistantPhoneView(AppOnlyWallpaperColors.wrap(new ContextThemeWrapper(app, R.style.Theme_TermuxActivity_DayNight_NoActionBar)), actions);
+            view = new AssistantPhoneView(TermuxThemeManager.launcherTheme(app), actions);
         }
         view.show(state, failed, question);
         fill();

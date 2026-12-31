@@ -781,7 +781,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     /**
      * The stop the Home page at {@code homeIndex} rests on in the wallpaper's row: where the
-     * wallpaper stands under it at its rest ({@link WallParallax#offsetPx}).
+     * wallpaper stands under it at its rest ({@link WallMap#acrossPx}).
      */
     public int homeRowStop(int homeIndex) {
         return TrmxWall.rowIndex(PageKind.HOME, homeIndex, mHome.count(), aiPageLaidOut());

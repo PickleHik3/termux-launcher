@@ -111,7 +111,7 @@ import java.util.concurrent.Executors;
  * handle, and one that is gone opens again in its saved directory.
  */
 public final class TilingDesktop implements TilingDesktopView.Listener, com.termux.app.tiling.DisplayPlaceEdit,
-    LinuxFullScreen {
+    LinuxFullScreen, com.termux.app.wall.WallMap.Windows {
 
     /** What the desktop needs from the activity. */
     public interface Host {
@@ -518,6 +518,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         noteLastWorkspace();
         if (hasHome) syncHomePages();
         mView = new TilingDesktopView(context, this, hasHome);
+        mView.setStripMoved(level -> {
+            if (level == mBareFrontPage) tellTitleLineShare();
+            // Laid out, the row may stand elsewhere at once: the render's end says so.
+            if (level == currentLevel() && !mRendering) tellWindowInView(true);
+        });
         mScreenDrag = new DesktopScreenDrag(new ScreenDragDesk(), mView, mDensity);
         mPictures = new PanePictures(context, mView, mView::frameOf, mView::isMoving,
             () -> pictureOrdinal(mStack.current()));
@@ -4005,10 +4010,78 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         /**
          * The stack stands at {@code position} (a level: 0 Home, n Workspace n) between its top,
          * {@code firstLevel} (Home, or Workspace 1 without Home), and its last Workspace with
-         * panes, {@code lastLevel} ({@code WallCanvas#stackPanPx}). Called as the stack slides
+         * panes, {@code lastLevel}. Called as the stack slides
          * or settles, and when either end changes; only numbers are written.
          */
         void moveStack(float position, int firstLevel, int lastLevel);
+    }
+
+    /** Told that another window of the Workspace in front is in view, or another part of two. */
+    public interface WindowsWatcher {
+        /** {@code slides}: they slide on the screen now; else the one in view has another number at once. */
+        void windowInView(boolean slides);
+    }
+
+    @Nullable private WindowsWatcher mWindowsWatcher;
+    /** The Workspace and its window last told of. */
+    private int mWindowLevelTold;
+    private float mWindowTold;
+
+    public void setWindowsWatcher(@Nullable WindowsWatcher watcher) {
+        mWindowsWatcher = watcher;
+        noteWindowInView();
+    }
+
+    /** A folded Workspace's tab in front, from 0, by its level: every pane is a window of its own there. */
+    @NonNull private final Map<Integer, Integer> mTabInView = new HashMap<>();
+    /** The pane of that tab. */
+    @NonNull private final Map<Integer, Long> mTabInViewPane = new HashMap<>();
+
+    private void noteTabInView(int level, @NonNull ShownLayout.Shown shown) {
+        List<KeyboardFold.Tab> tabs = shown.tabs();
+        for (int i = 0; i < tabs.size(); i++) {
+            if (!tabs.get(i).focused) continue;
+            mTabInView.put(level, i);
+            mTabInViewPane.put(level, tabs.get(i).paneId);
+            return;
+        }
+        // Maximised or full screen out of the fold it is still the same window, with no tabs to count.
+        Long pane = mTabInViewPane.get(level);
+        if (pane == null || shown.mode != ShownLayout.ROW && pane == shown.front) return;
+        mTabInView.remove(level);
+        mTabInViewPane.remove(level);
+    }
+
+    /** The window in view on the Workspace at {@code level}, from 0; between two while they slide. */
+    @Override
+    public float columnAt(int level) {
+        Integer tab = mTabInView.get(level);
+        if (tab != null) return tab;
+        float shown = mView.hasPage(level) ? mView.pageAt(level).windowInView() : Float.NaN;
+        if (!Float.isNaN(shown)) return shown;
+        TilingWorkspace workspace = mStack.workspace(level);
+        Windows.State state = workspace == null ? null : mWindows.get(workspace);
+        if (state == null) return 0f;
+        Long last = state.focused == TilingStack.NO_PANE ? mLastFocusedTile.get(level) : Long.valueOf(state.focused);
+        return last == null ? 0f : Math.max(0, state.windowOf(last));
+    }
+
+    private void tellWindowInView(boolean slides) {
+        if (mDestroyed || !noteWindowInView()) return;
+        WindowsWatcher watcher = mWindowsWatcher;
+        if (watcher != null) watcher.windowInView(slides);
+    }
+
+    /** Notes the window in view; whether the wallpaper is to be told. */
+    private boolean noteWindowInView() {
+        int level = currentLevel();
+        float window = level == 0 ? 0f : columnAt(level);
+        // A new place says so by the stack's move, which reads its windows on every frame. One that came in front
+        // without a slide was read once, before its windows were laid out.
+        boolean another = level == mWindowLevelTold ? window != mWindowTold : mView.position() == level;
+        mWindowLevelTold = level;
+        mWindowTold = window;
+        return another;
     }
 
     @Nullable private StackWatcher mStackWatcher;
@@ -5280,6 +5353,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // A bare pane goes edge to edge folded, and keeps its reach shortened over the keyboard.
             ScrollingLayoutPolicy.Layout shown = shownNow.layout;
             boolean folded = shownNow.mode == ShownLayout.FOLDED;
+            noteTabInView(number, shownNow);
             if (folded) for (ScrollingLayoutPolicy.Placement p : shownNow.row.placements) {
                 if (!shownNow.shows(p.paneId)) mFoldedAway.add(p.paneId);
             }
@@ -5404,6 +5478,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // A closed pane's slot goes; a Float's stays through rendering until it tiles again.
         if (!mFloatSlots.isEmpty()) mFloatSlots.keySet().removeIf(slotId -> mStack.pane(slotId) == null);
         mWindows.putAll(states);
+        tellWindowInView(false);
         // A tile this render does not hold loses its views now (its page or its slot goes).
         Set<Long> heldTiles = new HashSet<>();
         for (Set<Long> ids : liveOn.values()) heldTiles.addAll(ids);
@@ -6969,9 +7044,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     public void setTitleLineShare(@Nullable TitleLineShare share) {
         mTitleLineShare = share;
-        mView.setStripMoved(share == null ? null : level -> {
-            if (level == mBareFrontPage) tellTitleLineShare();
-        });
         tellTitleLineShare();
     }
 

@@ -113,12 +113,10 @@ public final class SceneController implements LatencyProbe.CommitListener {
     private float mPageOffset;
     /** The wall's pan in screens for a framed video; see {@link #setWallPanPx}. */
     private float mWallPanScreens;
-    /** The stack's pan down in screen heights; see {@link #setStackDrift}. */
+    /** The stack's pan down in screen heights; see {@link #setRow}. */
     private float mWallPanDownScreens;
     private boolean mStackDriftOn;
-    private float mStackPosition;
-    private int mStackFirstLevel;
-    private int mStackLastLevel;
+    private float mRow;
     private boolean mAttached;
     @Nullable private SceneInvalTrace mInvalTrace;
     /** The persisted choice as of the last attach or {@link #refresh}; read here, never per touch. */
@@ -560,7 +558,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     /**
-     * The wall's pan in px from Home page 1's view ({@code WallCanvas#anchoredPanPx}, the same
+     * The wall's pan in px from Home page 1's view ({@code WallMap#acrossPx}, the same
      * number a photo's glass samples at), for a framed video: it shows the window that far along
      * its picture. Kept for a layer installed later; nothing to a layer without a framing.
      */
@@ -574,27 +572,25 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     /**
-     * Trmx's stack position, for the scene's own drift down ({@link #stackDriftPx}): a shader's
-     * {@code tlViewOffset.y} and a framed video's drop. The reach comes from the scene on screen,
-     * never from the managed still (an app-only scene installs none), so it is kept here and
-     * applied again when a layer arrives. {@code driftOn} false (Drift off, landscape, reduced
-     * motion, no stack) sends zero.
+     * The row in front ({@code WallMap#row}), for the scene's own pan down ({@link #panDownPx}): a shader's
+     * {@code tlViewOffset.y} and a framed video's drop. The reach comes from the scene on screen, never from the
+     * managed still (an app-only scene installs none), so the row is kept here and applied again when a layer
+     * arrives. {@code driftOn} false (Drift off, landscape, reduced motion) sends zero.
      */
-    public void setStackDrift(boolean driftOn, float position, int firstLevel, int lastLevel) {
+    public void setRow(boolean driftOn, float row) {
+        if (driftOn == mStackDriftOn && row == mRow) return;
         mStackDriftOn = driftOn;
-        mStackPosition = position;
-        mStackFirstLevel = firstLevel;
-        mStackLastLevel = lastLevel;
+        mRow = row;
         applyStackDrift();
     }
 
     /**
-     * The scene's pan down in px for the stack's position: a shader drifts through the standard
-     * reach below, a framed video through the room its framing keeps below its home view (none
-     * for a centre cover), whatever the managed still holds.
+     * The scene's pan down in px on {@code row}: a shader goes down through the standard reach below, a framed
+     * video through the room its framing keeps below its home view (none for a centre cover), whatever the
+     * managed still holds.
      */
-    public static float stackDriftPx(boolean driftOn, boolean video, @Nullable float[] videoHome,
-                                     int heightPx, float position, int firstLevel, int lastLevel) {
+    public static float panDownPx(boolean driftOn, boolean video, @Nullable float[] videoHome, int heightPx,
+                                  float row) {
         if (!driftOn || heightPx <= 0) return 0f;
         int reachPx;
         if (video) {
@@ -605,21 +601,17 @@ public final class SceneController implements LatencyProbe.CommitListener {
         } else {
             reachPx = Math.round(com.termux.app.chrome.HomeViewPolicy.driftReachBelow() * heightPx);
         }
-        return com.termux.app.wall.WallCanvas.stackPanPx(position, firstLevel, lastLevel, reachPx);
+        return com.termux.app.wall.WallMap.downPx(row, heightPx, reachPx);
     }
 
     /**
-     * A scene's own sideways pan in px along the Beside strip, for a scene with no managed still to
-     * borrow a reach from (an app-only shader): the standard reaches ({@code WallCanvas#STANDARD_REACH_LEFT},
-     * {@code STANDARD_REACH_RIGHT}) of a screen {@code widthPx} wide, spread over the strip's stops
-     * by the same rule the picture pans by. {@code driftOn} is Wallpaper Drift on, motion not reduced and
-     * portrait ({@code TermuxActivity#sceneDriftAllowed}, the Below path's gate): off, there is no pan.
+     * A scene's own pan across in px at {@code column} ({@code WallMap#column}), for a scene with no managed still
+     * to borrow a reach from (an app-only shader): the standard reaches of a screen {@code widthPx} wide, by the
+     * rule the picture pans by. {@code driftOn} as {@link #setRow}'s: off, there is no pan.
      */
-    public static float besideScenePanPx(boolean driftOn, int widthPx, float rowPosition, int rowCount, int homeStop,
-                                         float stackPosition, int firstLevel, int lastLevel) {
+    public static float panAcrossPx(boolean driftOn, int widthPx, float column) {
         if (!driftOn || widthPx <= 0) return 0f;
-        return com.termux.app.wall.WallCanvas.besidePanPx(true, rowPosition, rowCount, homeStop,
-            stackPosition, firstLevel, lastLevel,
+        return com.termux.app.wall.WallMap.acrossPx(column, widthPx,
             Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_LEFT * widthPx),
             Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT * widthPx));
     }
@@ -627,8 +619,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
     private void applyStackDrift() {
         SceneLayerView layer = mLayer;
         int heightPx = mActivity.getResources().getDisplayMetrics().heightPixels;
-        float panPx = layer == null ? 0f : stackDriftPx(mStackDriftOn, layer.isVideo(),
-            layer.videoHome(), heightPx, mStackPosition, mStackFirstLevel, mStackLastLevel);
+        float panPx = layer == null ? 0f : panDownPx(mStackDriftOn, layer.isVideo(), layer.videoHome(), heightPx, mRow);
         mWallPanDownScreens = heightPx > 0 ? panPx / heightPx : 0f;
         if (layer != null) layer.setWallPanDown(mWallPanDownScreens);
         ShaderFrontView front = mFront;

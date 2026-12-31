@@ -12,12 +12,7 @@ import androidx.annotation.Nullable;
  * {@link #RIGHT}, {@link #BOTTOM} order. Picture rectangles are in the stored picture's pixels;
  * reach and margins are in screen pixels once the home view is scaled to the screen's height.
  *
- * <p>Two pan rules live here, chosen by whether the wallpaper has a home view record. Without one
- * the wallpaper keeps the rule it always had ({@link WallParallax#offsetPx}: the whole spare is
- * spread over the row from its first page), so no wallpaper stored before the record existed
- * moves. With one the pan is anchored ({@link #anchoredPanPx}): Home page 1 rests on the home
- * view whatever sits to its left, the pages to its right spread the right reach and the pages to
- * its left the left reach.</p>
+ * <p>Which part of the canvas a place shows is {@link WallMap}'s.</p>
  */
 public final class WallCanvas {
 
@@ -30,7 +25,7 @@ public final class WallCanvas {
     public static final float STANDARD_REACH_LEFT = 0.25f;
     /**
      * The standard reach below the home view, in screens: under Trmx the Workspaces stand below
-     * Home and the picture drifts down into it as the stack moves ({@link #stackPanPx}). Home
+     * Home and the picture goes down into it as the stack moves ({@link WallMap#downPx}). Home
      * anchors at the home view, so nothing is kept above it. Every framing keeps it; a stored
      * framing without it is re-fitted on load ({@link #refitVerticalReachInto}).
      */
@@ -231,7 +226,7 @@ public final class WallCanvas {
     /**
      * {@link #frameExtentsInto(Layout, boolean, int[])}, and while {@code stacked} (Trmx's
      * Workspaces below Home) the reach below too, which the stack's pan runs down into
-     * ({@link #stackPanPx}). The reach above is never panned to: Home rests on the home view, the
+     * ({@link WallMap#downPx}). The reach above is never panned to: Home rests on the home view, the
      * top of the stack's travel, so the frame does not hold it.
      */
     public static void frameExtentsInto(@NonNull Layout layout, boolean panning, boolean stacked,
@@ -362,112 +357,6 @@ public final class WallCanvas {
                                     int screenHeight) {
         return Math.max(0, WallParallax.spanPx(pictureWidth, pictureHeight, screenWidth,
             screenHeight) - Math.max(1, screenWidth));
-    }
-
-    /**
-     * The wallpaper's pan for a row position, the one entry both rules go through: anchored on
-     * Home page 1 for a wallpaper with a record, the old spread from the row's first page for one
-     * without ({@code rightPx} is then the legacy spare and {@code leftPx} is ignored).
-     */
-    public static float panPx(boolean anchored, float rowPosition, int rowCount, int anchorIndex,
-                              int leftPx, int rightPx) {
-        if (!anchored) return WallParallax.offsetPx(rowPosition, rowCount, rightPx);
-        return anchoredPanPx(rowPosition, rowCount, anchorIndex, leftPx, rightPx);
-    }
-
-    /**
-     * The anchored pan: zero with Home page 1 ({@code anchorIndex}) at rest, so it always shows
-     * the home view; the pages to its right spread {@code rightPx} evenly (the last rests at the
-     * reach's end), the pages to its left spread {@code leftPx} (the first rests at its end) as a
-     * negative pan. Continuous in the row's live position; a side with no reach or no pages does
-     * not move. Past either end the picture holds.
-     */
-    public static float anchoredPanPx(float rowPosition, int rowCount, int anchorIndex, int leftPx,
-                                      int rightPx) {
-        int last = Math.max(1, rowCount) - 1;
-        if (last <= 0 || Float.isNaN(rowPosition)) return 0f;
-        int anchor = Math.max(0, Math.min(last, anchorIndex));
-        float position = Math.max(0f, Math.min(last, rowPosition));
-        if (position >= anchor) {
-            if (rightPx <= 0 || anchor >= last) return 0f;
-            return (position - anchor) / (last - anchor) * rightPx;
-        }
-        if (leftPx <= 0 || anchor <= 0) return 0f;
-        return -(anchor - position) / anchor * leftPx;
-    }
-
-    /**
-     * The wallpaper's downward pan for the stack's position under Trmx: the stack's top
-     * ({@code firstLevel}: Home, level 0, or Workspace 1 where Trmx has no Home) rests on the home
-     * view, the last Workspace with windows ({@code lastLevel}) at the end of the reach below, and
-     * the Workspaces between spread it evenly; the empty Workspace waiting below the last is out
-     * of reach (the picture holds). The one mapping a drag and a settle both read, since both
-     * write the stack's one position. 0 with no reach or nothing below the top.
-     */
-    public static float stackPanPx(float position, int firstLevel, int lastLevel,
-                                   int reachBelowPx) {
-        if (lastLevel <= firstLevel || reachBelowPx <= 0) return 0f;
-        return anchoredPanPx(position - firstLevel, lastLevel - firstLevel + 1, 0, 0,
-            reachBelowPx);
-    }
-
-    /**
-     * The wallpaper's sideways pan with Trmx's Workspaces beside Home ({@code StackAxis#BESIDE}):
-     * one row of Home's {@code rowCount} pages, then one stop per Workspace with windows up to
-     * {@code lastLevel}, panned by the one rule ({@link #panPx}): the stops right of Home page 1
-     * share the reach to the right (ADR 0047), so no reach is added and no memory either.
-     *
-     * <p>{@code stackPosition} is the stack's level (0 Home, n Workspace n). From Home the row
-     * position runs from {@code rowPosition} (the page in front) to the first stop after the last
-     * Home page as the stack slides to Workspace 1, then one stop per level, so the pan is
-     * continuous. Without Home ({@code firstLevel} 1) the row is the Workspaces alone. Pure.
-     */
-    public static float besidePanPx(boolean anchored, float rowPosition, int rowCount, int anchorIndex,
-                                    float stackPosition, int firstLevel, int lastLevel, int leftPx,
-                                    int rightPx) {
-        int stops = besideStops(rowCount, firstLevel, lastLevel);
-        if (firstLevel >= 1) {
-            return panPx(anchored, stackPosition - firstLevel, stops, 0, leftPx, rightPx);
-        }
-        return panPx(anchored, besideRowPosition(rowPosition, rowCount, stackPosition), stops,
-            anchorIndex, leftPx, rightPx);
-    }
-
-    /** The stops on the Beside strip: Home's pages (none without Home) and one per Workspace up to {@code lastLevel}. */
-    public static int besideStops(int rowCount, int firstLevel, int lastLevel) {
-        int workspaces = Math.max(0, lastLevel - Math.max(firstLevel, 1) + 1);
-        return (firstLevel >= 1 ? 0 : Math.max(1, rowCount)) + workspaces;
-    }
-
-    /** The strip position with Home ahead: the live row position, running on to the first Workspace's stop as the stack leaves Home. */
-    public static float besideRowPosition(float rowPosition, int rowCount, float stackPosition) {
-        int homes = Math.max(1, rowCount);
-        if (stackPosition <= 0f) return rowPosition;
-        if (stackPosition <= 1f) return rowPosition + stackPosition * (homes - rowPosition);
-        return homes - 1 + stackPosition;
-    }
-
-    /**
-     * How far along the Beside strip the view stands, 0 at its first stop and 1 at the last: what a
-     * scene reads as its page offset, so it spans Home's pages and the Workspaces together.
-     */
-    public static float besidePageFraction(float rowPosition, int rowCount, float stackPosition,
-                                           int firstLevel, int lastLevel) {
-        int stops = besideStops(rowCount, firstLevel, lastLevel);
-        float position = firstLevel >= 1 ? stackPosition - firstLevel
-            : besideRowPosition(rowPosition, rowCount, stackPosition);
-        return WallParallax.pageFraction(position, stops);
-    }
-
-    /**
-     * The pan while a hold settles ({@link WallParallax#settlingOffsetPx}), held inside the reach
-     * on both sides; with no left reach it is the old rule exactly.
-     */
-    public static float settlingPanPx(float livePx, float gapPx, float remaining, int leftPx,
-                                      int rightPx) {
-        if (leftPx <= 0) return WallParallax.settlingOffsetPx(livePx, gapPx, remaining, rightPx);
-        float left = Math.max(0f, Math.min(1f, remaining));
-        return Math.max(-leftPx, Math.min(Math.max(0, rightPx), livePx + gapPx * left));
     }
 
     private static double margin(@Nullable float[] fractions, int side) {

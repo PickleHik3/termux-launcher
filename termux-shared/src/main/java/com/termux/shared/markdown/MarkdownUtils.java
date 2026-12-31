@@ -15,7 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import com.google.common.base.Strings;
 import com.termux.shared.R;
-import com.termux.shared.theme.ThemeUtils;
+import com.termux.shared.theme.NightMode;
 import org.commonmark.ext.gfm.strikethrough.Strikethrough;
 import org.commonmark.node.BlockQuote;
 import org.commonmark.node.Code;
@@ -144,7 +144,7 @@ public class MarkdownUtils {
             @Override
             public void configureSpansFactory(@NonNull MarkwonSpansFactory.Builder builder) {
                 // Do not change color for night themes
-                if (!ThemeUtils.isNightModeEnabled(context)) {
+                if (!NightMode.isNight(context)) {
                     builder.// set color for inline code
                     setFactory(Code.class, (configuration, props) -> new Object[] { new BackgroundColorSpan(ContextCompat.getColor(context, R.color.background_markdown_code_inline)) });
                 }

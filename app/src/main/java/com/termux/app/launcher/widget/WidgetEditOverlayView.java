@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.material.M3;
+import com.termux.app.touch.OneFinger;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -97,6 +98,7 @@ public final class WidgetEditOverlayView extends View {
     private boolean verticalResizable;
     @Nullable private Listener listener;
     private Mode mode = Mode.NONE;
+    private final OneFinger finger = new OneFinger();
     @Nullable private WidgetEditPolicy.Handle activeHandle;
     /** The widgets refusing the current ask, or the last one while its tint fades. */
     @NonNull private List<Rect> refusal = Collections.emptyList();
@@ -461,8 +463,9 @@ public final class WidgetEditOverlayView extends View {
 
     @Override public boolean onTouchEvent(@NonNull MotionEvent event) {
         if (!frameVisible || touchOwnedElsewhere) return false;
-        float x = event.getX(), y = event.getY();
-        switch (event.getActionMasked()) {
+        int action = finger.read(event);
+        float x = finger.x(), y = finger.y();
+        switch (action) {
             case MotionEvent.ACTION_DOWN:
                 if ((activeHandle = hitHandle(x, y)) != null) {
                     mode = Mode.RESIZE;
@@ -488,7 +491,7 @@ public final class WidgetEditOverlayView extends View {
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (mode == Mode.MOVE && listener != null) {
-                    listener.onMoveDragMove(event.getRawX(), event.getRawY());
+                    listener.onMoveDragMove(finger.rawX(), finger.rawY());
                 } else if (mode == Mode.RESIZE && listener != null && activeHandle != null) {
                     boolean horizontal = activeHandle == WidgetEditPolicy.Handle.LEFT
                         || activeHandle == WidgetEditPolicy.Handle.RIGHT;
@@ -497,7 +500,7 @@ public final class WidgetEditOverlayView extends View {
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                boolean canceled = event.getActionMasked() == MotionEvent.ACTION_CANCEL;
+                boolean canceled = action == MotionEvent.ACTION_CANCEL;
                 Mode ended = mode;
                 mode = Mode.NONE;
                 activeHandle = null;

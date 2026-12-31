@@ -67,7 +67,7 @@ public final class ControlBarLegibility {
 
     /**
      * {@link #face} for a page that stands {@code panPx} into a panning wallpaper's frame (a Home
-     * page's own place on the row, {@code WallParallax#offsetPx}): measured, and kept, at the bar's
+     * page's own place on the row, {@code WallMap#acrossPx}): measured, and kept, at the bar's
      * rect shifted there, so each Home page reads its own wallpaper and not the one under the page
      * in front (review P2, 11-28: Home 2 kept Home 1's face). 0 for a wallpaper that does not pan.
      */
