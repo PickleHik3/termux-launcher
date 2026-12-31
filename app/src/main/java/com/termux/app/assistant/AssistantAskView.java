@@ -74,7 +74,7 @@ final class AssistantAskView extends LinearLayout {
     /** So far over the end of the answers it stands over the field's round button, which ends an answer at any other time. */
     private static final float OVER_END_DP = SIDE_DP - (48 - STOP_DP) / 2f;
     /** The next question comes in the last one's place: taps meant for that one do nothing yet. */
-    private static final long READ_MS = 700L;
+    static final long READ_MS = 700L;
 
     /** Which of the user's terminals or Workspaces it is for; gone where that is neither. */
     private final TextView place;
@@ -244,7 +244,7 @@ final class AssistantAskView extends LinearLayout {
             fillChoices(q);
             return;
         }
-        boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING, phone = what.isAbroad();
+        boolean changes = changes(what), phone = what.isAbroad();
         AssistantUi.setVisible(place, q.agent != null || !changes && what.kind != AssistantJob.Kind.PROGRAM && what.workspace != null);
         place.setText(q.agent != null ? q.agent : asks(what));
         // A setting is named as Settings names it, not as something typed.
@@ -252,16 +252,45 @@ final class AssistantAskView extends LinearLayout {
         words(what, command);
         if (what.kind == AssistantJob.Kind.FILE && palette != null) command.setText(changed(command.getText()));
         if (phone) command.setText(android.text.TextUtils.concat(command.getText(), quiet("\n" + c.getString(what.kind == AssistantJob.Kind.WEB ? R.string.assistant_web_sent : R.string.assistant_phone_sent, q.model))));
-        run.setText(phone ? R.string.assistant_phone_allow : changes ? R.string.assistant_job_change : R.string.assistant_job_run);
-        refuse.setText(phone ? R.string.assistant_phone_refuse : changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse);
+        run.setText(runs(changes, phone));
+        refuse.setText(refuses(changes, phone));
         AssistantUi.setVisible(allow, !what.once);
         AssistantUi.setVisible(takes, what.takes != null);
-        if (what.takes != null) {
-            takes.setText(c.getString(R.string.assistant_ask_takes, c.getResources().getQuantityString(R.plurals.assistant_storage_file_count, what.takes.files,
-                what.takes.files), android.text.format.Formatter.formatShortFileSize(c, what.takes.bytes)));
-        }
+        if (what.takes != null) takes.setText(takes(c, what));
         dress(what);
         fitScreen();
+    }
+
+    /** {@code q} for the Dock's widget, which asks it with these three answers or leaves it to a place with more room: {@code above} the rows or not. */
+    @NonNull
+    static DockAssistant.Ask forWidget(@NonNull Context c, @NonNull Question q, boolean above) {
+        AssistantJob.Step what = q.what;
+        boolean changes = changes(what), phone = what.isAbroad();
+        // Which place it is for, what a file loses, who sees a page: more than a command and its answers.
+        boolean whole = what.kind != AssistantJob.Kind.COMMAND && what.kind != AssistantJob.Kind.PROGRAM && what.kind != AssistantJob.Kind.SETTING
+            || q.agent != null || what.builds() || what.kind == AssistantJob.Kind.COMMAND && what.workspace != null;
+        return new DockAssistant.Ask(q.messageId, q.step, what.command.trim(), what.isCommand(), what.takes == null ? "" : takes(c, what), what.loses(),
+            c.getString(refuses(changes, phone)), c.getString(runs(changes, phone)), what.once ? "" : c.getString(R.string.assistant_job_allow_chat), whole, above);
+    }
+
+    private static boolean changes(@NonNull AssistantJob.Step what) {
+        return what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING;
+    }
+
+    @androidx.annotation.StringRes
+    private static int runs(boolean changes, boolean phone) {
+        return phone ? R.string.assistant_phone_allow : changes ? R.string.assistant_job_change : R.string.assistant_job_run;
+    }
+
+    @androidx.annotation.StringRes
+    private static int refuses(boolean changes, boolean phone) {
+        return phone ? R.string.assistant_phone_refuse : changes ? R.string.assistant_job_refuse_change : R.string.assistant_job_refuse;
+    }
+
+    @NonNull
+    private static String takes(@NonNull Context c, @NonNull AssistantJob.Step what) {
+        return c.getString(R.string.assistant_ask_takes, c.getResources().getQuantityString(R.plurals.assistant_storage_file_count, what.takes.files,
+            what.takes.files), android.text.format.Formatter.formatShortFileSize(c, what.takes.bytes));
     }
 
     /** The question, and a row for each answer. */

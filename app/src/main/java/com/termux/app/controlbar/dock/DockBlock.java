@@ -66,7 +66,7 @@ public enum DockBlock {
      */
     MODEL("assistant:model", 1, new Kind("model", R.string.dock_item_model, R.drawable.ic_ms_smart_toy)
         .item()),
-    /** The Assistant's face, which shows what it is doing; a tap opens its page, or the question it waits with. */
+    /** The Assistant's cursor, or as much more of what it does as its size holds; a tap calls it, or opens what it has to show. */
     ASSISTANT("assistant:status", 1, new Kind("Assistant", R.string.dock_item_assistant, R.drawable.ic_rl_assistant)
         .sized().item());
 

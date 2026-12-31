@@ -59,13 +59,16 @@ seen. It draws the same scenes as the hint's pictures. Code: `DockCues`, `DockCu
 _Avoid_: animated icon (the icon at rest is still)
 
 **Assistant's widget** (2026-12-29, `assistant:status` in a row line):
-The Assistant's **cursor** on a Dock, which shows what the Assistant is doing in all its chats. One button's cell
-or a square holds the cursor alone, a wide one a word beside it. A question comes before work, and work before an
-end; an end stays until its chat was in view. A tap calls the Assistant over the place in front; with a question or an
-end to show it opens that chat in the Dock. On a side Dock a question opens in a card at the widget.
+What the Assistant is doing in all its chats, on a Dock: its text field, which turns into the job, the question and the
+answer. Its size says how much of that it shows (`DockItemForm`): the **cursor** alone in one cell, a word under it in two
+narrow lines, the step or the answer with Stop or the microphone in a wide line, and at the Dock's whole width also the
+chats, the folder, the model and a question with its answers. A question comes before work, and work before an
+end; an end stays until its chat was in view. A tap calls the Assistant over the place in front; with a question, an end
+or a step to show it opens that chat in the Dock. On a side Dock a question opens in a card at the widget.
+In the top row and in a side Dock it is the cursor and at most a word, with no buttons.
 It took the place of the Go to Assistant button: a stored one is read as the widget, where it stood and as
 wide, once in each Dock. A second one, and one the user named or gave a swipe up, stay buttons.
-Code: `AssistantStatus`, `AssistantDock`, `DockAssistant`, `DockAssistantDrawer`.
+Code: `AssistantStatus`, `AssistantDock`, `DockAssistant`, `DockAssistantLayout`, `DockAssistantDrawer`.
 _Avoid_: AI button, status dot
 
 **Assistant's cursor** (ADR 0099):
@@ -75,7 +78,8 @@ _Avoid_: face, bot, spinner
 
 **Assistant's line** (ADR 0099):
 The one line on top of a Dock in every place but the Assistant's page, while a chat works, asks or has ended unseen
-(`PlaceLine`, `AssistantDockLine`). A question opens in it.
+(`PlaceLine`, `AssistantDockLine`). A question opens in it. It is not there while the **Assistant's widget** in that Dock
+says the same by itself (`ControlBarView.assistantSays`): one with room for words, and for a question one that asks it.
 _Avoid_: job card, pill, banner
 
 **Dock chat** (ADR 0099):

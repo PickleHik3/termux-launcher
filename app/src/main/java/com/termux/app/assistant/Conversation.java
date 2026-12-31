@@ -520,12 +520,16 @@ final class Conversation {
 
     /** The page is on screen: the saved chat opens (once), the engine is listened to, the thread and recent chats are read. */
     void attach() {
-        if (!restored) {
-            restored = true;
-            chatId = memory.load();
-        }
+        restore();
         runner.addListener(runnerListener);
         reload();
+    }
+
+    /** The chat the user had open is known from here on, though the page may not have been on screen since. */
+    void restore() {
+        if (restored) return;
+        restored = true;
+        chatId = memory.load();
     }
 
     /** The page left the screen: the engine is no longer listened to, and a delete still waiting is made final. */

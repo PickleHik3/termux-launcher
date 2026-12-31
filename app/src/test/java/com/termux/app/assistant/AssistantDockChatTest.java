@@ -157,7 +157,7 @@ public class AssistantDockChatTest {
     @Test
     public void withNoPageThereIsNothingToOpen() {
         page = null;
-        assertFalse(chat.call(sees()));
+        assertFalse(chat.call(sees(), page -> { }));
         assertFalse(chat.lookIn(3L));
         assertNull(dock.line);
         assertFalse(chat.onBack());
@@ -166,12 +166,12 @@ public class AssistantDockChatTest {
 
     @Test
     public void aCallWithNothingWrittenGoesWithOneBackAndOneWithWordsKeepsThem() {
-        assertTrue(chat.call(sees()));
+        assertTrue(chat.call(sees(), page -> { }));
         assertTrue(chat.isCalled());
         assertTrue(chat.onBack());
         assertFalse(chat.isOpen());
 
-        assertTrue(chat.call(sees()));
+        assertTrue(chat.call(sees(), page -> { }));
         EditText field = page.controllerForTest() == null ? null : fieldIn(page);
         assertNotNull(field);
         field.setText("why did it fail");
@@ -195,7 +195,7 @@ public class AssistantDockChatTest {
         PretendBash mine = new PretendBash(true, 0), theirs = new PretendBash(true, 0);
         OpenTerminal shared = new OpenTerminal(mine, "notes", 1, null), seen = new OpenTerminal(theirs, "build", 1, null);
         AssistantShells.shared().share(AssistantShells.NEW_CHAT, shared);
-        chat.call(sees(shared, seen));
+        chat.call(sees(shared, seen), page -> { });
         assertEquals(2, AssistantShells.shared().sharedWith(AssistantShells.NEW_CHAT).size());
         chat.close();
         assertEquals("the one the user shared stays", Collections.singletonList(mine), shells());

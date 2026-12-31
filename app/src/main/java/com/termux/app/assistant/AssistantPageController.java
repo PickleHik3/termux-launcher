@@ -638,6 +638,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void beginCall(@NonNull AssistantSeen seen) {
         // Also from a Dock with no room for the field: then it is called on the page.
         calls = true;
+        conversation.restore();
         calledFrom = conversation.openChatId();
         if (calledFrom > 0L) {
             leaveChat();
@@ -743,6 +744,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void renderExtras(@NonNull Conversation.Snapshot snap) {
+        AssistantStatus.shared().setNextFolder(snap.chatId <= 0L ? snap.folder : null);
         String own = ownFolder(snap), folder = snap.folder != null ? snap.folder : own;
         // An agent keeps its folder once it has begun.
         chatView.composer().setExtras(snap.sandbox, folder.isEmpty() ? "" : AssistantFolderCard.shown(folder, home),
@@ -768,6 +770,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     public void onFolder(@NonNull View at) {
         if (conversation.isGeneratingHere()) onFolderRefused();
         else openFolders(onField(at));
+    }
+
+    /** From the Dock's widget: the folder of the chat to come. */
+    void openFolder() {
+        onceStill(() -> onFolder(chatView.composer().folderPill()));
     }
 
     /** The search in an open card, while it is typed into; null else. */

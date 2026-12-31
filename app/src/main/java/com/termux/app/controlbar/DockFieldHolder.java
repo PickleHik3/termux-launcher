@@ -134,6 +134,14 @@ final class DockFieldHolder extends FrameLayout {
         place();
     }
 
+    /** What it said is said elsewhere from now on: it is gone at once, before it says anything else. */
+    void cut() {
+        stands = false;
+        animate().cancel();
+        setAlpha(0f);
+        setVisibility(INVISIBLE);
+    }
+
     /** The bar steps aside for the palette or a search, or comes back, over {@code ms}. */
     void stepAside(boolean aside, long ms) {
         if (this.aside == aside) return;

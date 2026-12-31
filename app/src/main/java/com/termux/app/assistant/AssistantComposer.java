@@ -455,6 +455,8 @@ final class AssistantComposer extends FrameLayout {
 
     @NonNull View capsule() { return capsule; }
 
+    @NonNull View folderPill() { return pill; }
+
     /** A card is over the page: the pills over the line are out of its way, and with {@code all} so is the line, which it stands in the place of. */
     void setUnderCard(boolean under, boolean all) {
         // In the Dock the card stands over the line, not on it.
@@ -1032,12 +1034,12 @@ final class AssistantComposer extends FrameLayout {
         return work != null && !writes && !planOpen && !hasText() && !ask.asks() && !listening && !work.says.isEmpty();
     }
 
-    /** What it is at was tapped: its checklist opens over the line, and the user can write into the answer either way. */
     /** The field takes the keys, and the keyboard comes. */
     void write() {
         type();
     }
 
+    /** What it is at was tapped: its checklist opens over the line, and the user can write into the answer either way. */
     private void tapWork() {
         if (work != null && work.plan != null) openPlan(true);
         else type();

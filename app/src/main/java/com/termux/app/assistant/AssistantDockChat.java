@@ -79,14 +79,14 @@ final class AssistantDockChat implements AssistantPageView.InDock {
         if (page != null) page.dressInDock();
     }
 
-    /** The field, for a question about {@code seen}; false when there is no page for it. */
-    boolean call(@NonNull AssistantSeen seen) {
+    /** The field, for a question about {@code seen}, with {@code first} done there; false when there is no page for it. */
+    boolean call(@NonNull AssistantSeen seen, @NonNull java.util.function.Consumer<AssistantPageView> first) {
         if (page == null && !open(true)) return false;
         page.beginCall(seen);
         seen.whenPictured(picture -> {
             if (page == null || !page.callSees(seen, picture)) seen.forget();
         });
-        page.write();
+        first.accept(page);
         return true;
     }
 

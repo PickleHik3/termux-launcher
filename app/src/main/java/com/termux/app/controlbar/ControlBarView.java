@@ -221,8 +221,23 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return null;
         }
 
-        /** A tap on the Assistant's widget of {@code from}. */
-        default void onAssistant(@NonNull ControlBarView from) {
+        /** The Dock says over its rows what the Assistant does, and calls it out itself. */
+        default boolean assistantLineSays() {
+            return false;
+        }
+
+        /** The bar is as wide as it never was before. */
+        default void onDockWidth() {
+        }
+
+        /** What the Assistant writes a title in. */
+        @NonNull
+        default android.graphics.Typeface assistantSerif() {
+            return android.graphics.Typeface.SERIF;
+        }
+
+        /** A tap on {@code tap} of the Assistant's widget of {@code from}, which shows {@code shown}. */
+        default void onAssistant(@NonNull ControlBarView from, @NonNull DockAssistant.Tap tap, @NonNull DockAssistant shown) {
         }
 
         /** The Notifications item was tapped: on the line of notification {@code key}, or elsewhere (null). */
@@ -1038,8 +1053,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             icon(R.drawable.ic_ms_speed));
         mModelDrawer = new DockModelDrawer(mKit, mTools, icon(R.drawable.ic_assistant_chevron));
         mReadingDrawer.setModelArt(mModelDrawer, icon(R.drawable.ic_ms_smart_toy));
-        mAssistantDrawer = new DockAssistantDrawer(mKit, DockAssistant.REST.words(context), listener::assistantSign);
-        mReadingDrawer.setAssistantArt(mAssistantDrawer);
+        mAssistantDrawer = new DockAssistantDrawer(mKit, context, mTools, new DockAssistantDrawer.Art(icon(R.drawable.ic_assistant_mic),
+            icon(R.drawable.ic_assistant_stop), icon(R.drawable.ic_assistant_up), icon(R.drawable.ic_assistant_chats), icon(R.drawable.ic_symbol_folder)),
+            mModelDrawer, listener::assistantSerif, listener::assistantSign);
         mReadingDrawer.setNoWeatherWords(context.getString(R.string.bw_feeds_weather_empty));
         mReadingDrawer.setItemNames(context.getString(R.string.dock_item_cpu), context.getString(R.string.dock_item_memory),
             context.getString(R.string.dock_item_gpu), context.getString(R.string.dock_item_battery));
@@ -2011,8 +2027,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         cancelGestures();
         boolean frequentComes = frequentPageComes(rows);
         mFieldRides = mPageFolds;
-        mFieldGrows = mPageFolds || rows.fieldDp() > 0f && mButtonRows.fieldDp() > 0f && rows.fieldDp() != mButtonRows.fieldDp();
-        mFieldAsks = rows.fieldDp() != mButtonRows.fieldDp();
+        float had = mButtonRows.fieldDp(mTyping), has = rows.fieldDp(mTyping);
+        mFieldGrows = mPageFolds || has > 0f && had > 0f && has != had;
+        mFieldAsks = has != had;
         mButtonRows = rows;
         mReadingDrawer.setPlayerLeaves(rows.playerLeaves());
         mRail.toStart();
@@ -2489,7 +2506,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mArtFeed.holdDensity(mDeckShown);
         mFrequent.holdArt(mFrequent.onDeck());
         mPicturing = true;
-        mAssistantDrawer.setPicturing(block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT);
         if (block == com.termux.app.controlbar.dock.DockBlock.MEDIA) {
             // With nothing playing the list still shows what the widget looks like.
             mReadingDrawer.setSampleMedia(new com.termux.app.statusbar.TopPaneMediaState("",
@@ -2519,7 +2535,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mArtFeed.holdDensity(false);
             mFrequent.holdArt(false);
             mPicturing = false;
-            mAssistantDrawer.setPicturing(false);
             mReadingDrawer.setSampleMedia(null);
             placeCells();
         }
@@ -2917,12 +2932,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             || placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
             return outlineTopPx() + dp(ControlBarPlacement.PAD_DP);
         }
-        return roomTopPx() + dp(ControlBarPlacement.PAD_DP + mButtonRows.fieldDp()) - heightPx;
+        return roomTopPx() + dp(ControlBarPlacement.PAD_DP + mButtonRows.fieldDp(placedTyping())) - heightPx;
     }
 
     /** The rows show under the field alone, which hangs over them as the card opens or closes. */
     private void cutUnderField(@NonNull Canvas canvas, float top) {
-        float field = dp(mButtonRows.fieldDp());
+        float field = dp(mButtonRows.fieldDp(placedTyping()));
         if (field <= 0f || mStaged) return;
         canvas.clipRect(0f, fieldTopPx(Math.round(field)) + field - top, getWidth(), getHeight() - top);
     }
@@ -6180,6 +6195,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // A new height may round the top spot's corner differently: its glass is dressed again.
         if (mTopSpot != null) mTopSpot.dressGlass();
         place();
+        // After this pass: what the Dock says over its rows is asked for by how wide an item is.
+        if (w != oldw) post(mListener::onDockWidth);
     }
 
     @Nullable private Runnable mPlacedListener;
@@ -7357,13 +7374,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 }
                 if (scrollsTitle(cell)) {
                     drawPlayer(canvas, cell);
+                } else if (cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                    // In the editor the board is the Dock as it is with nothing going on.
+                    mAssistantDrawer.draw(canvas, cell.drawn, DockItemForm.of(cell.block, cell.widthDp, cell.lines), cell.onPlate || glows,
+                        mPicturing || mStaged, android.os.SystemClock.uptimeMillis());
                 } else {
                     mReadingDrawer.drawItem(canvas, cell.block, cell.drawn, cell.widthDp, cell.lines, mGlyphs, time,
                         mDotPackages.size(), cell.paired ? cell.line : null);
                 }
                 if (glows) mKit.endDisplay();
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
-                if (live && cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                if (live && !mStaged && cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
                     long wait = mAssistantDrawer.waitAt(android.os.SystemClock.uptimeMillis());
                     if (wait <= 0L) postInvalidateOnAnimation();
                     else if (wait != DockAssistantSign.STILL) postInvalidateDelayed(wait);
@@ -7499,8 +7520,61 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // Out of sight it goes on too: it is drawn as far as it is then.
         boolean still = ReducedMotion.isEnabled(getContext()) || !ValueAnimator.areAnimatorsEnabled()
             || com.termux.app.AnimationSpeed.isOff(getContext());
-        mAssistantDrawer.set(now, now.words(getContext()), android.os.SystemClock.uptimeMillis(), still);
-        if (here) invalidate();
+        boolean another = now.state != mAssistantDrawer.value().state;
+        mAssistantDrawer.set(now, android.os.SystemClock.uptimeMillis(), still);
+        if (!here) return;
+        invalidate();
+        // Another state has other buttons. Its steps are not called out one by one; that it ended, or asks, is.
+        mAccess.invalidateRoot();
+        if (another && mTopSpot == null && isShown() && now.state != DockAssistant.State.REST && now.state != DockAssistant.State.WORKS
+            && !mListener.assistantLineSays()) announceForAccessibility(now.spoken(getContext()));
+    }
+
+    /** The Assistant's widget, where the bar has one with buttons; null else. */
+    @Nullable
+    private StatusItemCells.Cell assistantCell() {
+        for (int i = 0; i < mStatusItems.count(); i++) {
+            StatusItemCells.Cell cell = mStatusItems.get(i);
+            if (cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) return cell;
+        }
+        return null;
+    }
+
+    /** The buttons of the Assistant's widget now, in the order they are read. */
+    @NonNull
+    private List<DockAssistant.Tap> assistantTaps() {
+        StatusItemCells.Cell cell = assistantCell();
+        return cell == null || mStaged ? Collections.emptyList() : mAssistantDrawer.taps(cell.drawn, cell.widthDp, cell.lines);
+    }
+
+    @Nullable
+    private DockAssistant.Tap assistantTapOf(int id) {
+        int index = id - ASSISTANT_BASE;
+        if (index < 0 || index >= DockAssistant.Tap.values().length) return null;
+        DockAssistant.Tap tap = DockAssistant.Tap.values()[index];
+        return assistantTaps().contains(tap) ? tap : null;
+    }
+
+    /**
+     * What an Assistant's widget {@code item} of the Dock's {@code row} says by itself of {@code now}: the step or the answer, and
+     * a question only where all of that is there to read and to answer. What it cannot say the Dock says over its rows.
+     */
+    boolean assistantSays(@NonNull com.termux.app.controlbar.dock.DockRow row, @NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull DockAssistant now) {
+        if (mKit.form.isRail() || getWidth() <= 0) return false;
+        com.termux.app.controlbar.dock.DockGrid.Span span = new com.termux.app.controlbar.dock.DockGrid(dp(SIDE_PAD_DP), getWidth() - dp(SIDE_PAD_DP),
+            dp(DockButtonRows.CELL_GAP_DP), com.termux.app.controlbar.dock.DockLayout.UNITS).span(item);
+        float air = dp(DockButtonRows.ITEM_AIR_DP), high = DockBands.linesDp(Math.max(1, item.height()), DockBands.STANDARD_DP, DockButtonRows.ROW_GAP_DP);
+        mAssistantRoom.set(0f, 0f, span.to - span.from - 2f * air, dp(high) - 2f * air);
+        DockItemForm.Form form = DockItemForm.of(item.block(), mAssistantRoom.width() / mKit.density, Math.max(1, item.height()));
+        if (now.ask != null) return mAssistantDrawer.holds(now, form, mAssistantRoom);
+        return form != DockItemForm.Form.ASSISTANT_SIGN && form != DockItemForm.Form.ASSISTANT_TALL;
+    }
+
+    @NonNull private final RectF mAssistantRoom = new RectF();
+
+    /** The finger is on this part of the Assistant's widget, or on none. */
+    private void pressAssistant(@Nullable DockAssistant.Tap tap) {
+        if (mAssistantDrawer.press(tap)) invalidate();
     }
 
     /** What the Notifications item lists beyond the bell, as last read. */
@@ -7615,6 +7689,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The tool the finger is on wears the press plate for as long as a lift would still tap it. */
     private void syncToolPress() {
+        if (!mFinger.hasItem()) pressAssistant(null);
         int pressed = mHintUp ? mHintTool : mFinger.hasTool() ? mFinger.index : -1;
         if (mToolPressed == pressed) return;
         mToolPressed = pressed;
@@ -7756,6 +7831,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // A status item of its own: a reading's tap opens its page of the popover.
             mItemTouched = mStatusItems.at(x, y);
             finger.land(DockFinger.On.READING, -1);
+            if (mItemTouched.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                pressAssistant(mAssistantDrawer.tapAt(mItemTouched.drawn, mItemTouched.widthDp, mItemTouched.lines, x, y));
+            }
         } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
             // Home's badge too: its tap opens Overview (review of round 3). The Workspaces reel is the badge's
             // rectangle: its drag and neighbour taps are its own, its hold and its tap on the front station are
@@ -8414,7 +8492,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /**
      * A tap on status item {@code item} at {@code (x, y)}: Now playing's buttons act and elsewhere
      * play or pause, and with its scrolling title it opens its card; a notification line opens its notification and elsewhere the notifications;
-     * Text size steps the text; the Assistant's opens its page or its question; a reading opens its page of the popover. The clock does nothing.
+     * Text size steps the text; the Assistant's has buttons of its own; a reading opens its page of the popover. The clock does nothing.
      */
     private void tapItem(@NonNull StatusItemCells.Cell item, float x, float y) {
         com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
@@ -8428,7 +8506,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.MODEL) {
             mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(MODEL_ACTION), false);
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
-            mListener.onAssistant(this);
+            mListener.onAssistant(this, mAssistantDrawer.tapAt(item.drawn, item.widthDp, item.lines, x, y), mAssistantDrawer.value());
         } else if (kind != null) {
             mListener.onReading(this, kind);
         }
@@ -9476,6 +9554,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     static final int NODE_SPAN = 1000;
     /** A status item (a reading, the clock, Now playing...), from this id on, in placed order. */
     static final int ITEM_BASE = 8000;
+    /** A button of the Assistant's widget, which is one of those items: this id and which {@link DockAssistant.Tap} it is. */
+    static final int ASSISTANT_BASE = 8500;
     /** A Dock button of the button rows (ADR 0051), from this id on, in placed order. */
     static final int BUTTON_BASE = 9000;
     /** An app of the Frequent apps item, from this id on, in its places' order. */
@@ -9590,7 +9670,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
         if (!mStaged) {
             for (int i = 0; i < mStatusItems.count() && i < NODE_SPAN; i++) {
-                if (mStatusItems.get(i).rect.contains(x, y)) return ITEM_BASE + i;
+                StatusItemCells.Cell cell = mStatusItems.get(i);
+                if (!cell.rect.contains(x, y)) continue;
+                if (cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                    DockAssistant.Tap tap = mAssistantDrawer.tapAt(cell.drawn, cell.widthDp, cell.lines, x, y);
+                    if (assistantTaps().contains(tap)) return ASSISTANT_BASE + tap.ordinal();
+                }
+                return ITEM_BASE + i;
             }
         }
         int button = hit(mButtonCells, x, y);
@@ -9804,6 +9890,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 state == com.termux.app.terminal.WindowStateMark.FINISHED
                     ? R.string.window_state_finished : R.string.window_state_attention));
         }
+        DockAssistant.Tap tap = assistantTapOf(id);
+        if (tap != null) return mAssistantDrawer.nameOf(tap);
         if (isItemNode(id)) {
             StatusItemCells.Cell item = itemOfNode(id);
             if (item == null) return null;
@@ -9855,6 +9943,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return true;
         }
         if (isButtonNode(id)) return performButton(id - BUTTON_BASE, false, false);
+        DockAssistant.Tap tap = assistantTapOf(id);
+        if (tap != null) {
+            mItemTouched = assistantCell();
+            mListener.onAssistant(this, tap, mAssistantDrawer.value());
+            return true;
+        }
         if (isItemNode(id)) {
             StatusItemCells.Cell item = itemOfNode(id);
             if (item == null) return false;
@@ -9866,6 +9960,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 DockMediaActs.run(DockMediaLayout.Target.ELSEWHERE, playing);
             } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
                 mListener.onNotifications(null);
+            } else if (item.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                mListener.onAssistant(this, mAssistantDrawer.main(item.drawn, item.widthDp, item.lines), mAssistantDrawer.value());
             } else {
                 tapItem(item, item.rect.centerX(), item.rect.centerY());
             }
@@ -9892,6 +9988,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Nullable
     private RectF boundsOf(int id) {
         if (isButtonNode(id)) return id - BUTTON_BASE < mButtonCells.size() ? mButtonCells.get(id - BUTTON_BASE) : null;
+        DockAssistant.Tap tap = assistantTapOf(id);
+        if (tap != null) return mAssistantDrawer.rectOf(tap);
         if (isItemNode(id)) {
             StatusItemCells.Cell item = itemOfNode(id);
             return item == null ? null : item.rect;
@@ -9988,6 +10086,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             for (int i = 0; i < mFrequent.cells.size(); i++) ids.add(FREQUENT_BASE + i);
             for (int i = 0; i < mButtonItems.size() && i < NODE_SPAN; i++) ids.add(BUTTON_BASE + i);
             for (int i = 0; i < mStatusItems.count() && i < NODE_SPAN; i++) ids.add(ITEM_BASE + i);
+            for (DockAssistant.Tap each : assistantTaps()) ids.add(ASSISTANT_BASE + each.ordinal());
             if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
             if (deckNodeShown()) ids.add(DECK_NODE);
             if ((badgeHoldable() || badgeTappable())) ids.add(BADGE_NODE);

@@ -51,9 +51,13 @@ removed, the whole Dock included.
   - **Sound bars** move with the music behind the scrolling title. They need the microphone permission and are off until you turn them on.
   - **Hide when nothing plays** takes the item away with no music, a minute after you pause, and gives its room to your apps or whatever stands beside it. Music brings it back.
 - **Assistant.** A cursor that shows what the [Assistant](On_Device_AI.md#the-assistant-in-a-workspace-and-on-home) is
-  doing: it turns while it works, is an amber **!** when it needs you and a green check when it is done. In a wide item a
-  word stands beside it. Tap it to ask something where you are, or, with something to see, to open the chat. It took the
-  place of the **Go to Assistant** button.
+  doing: it turns while it works, is an amber **!** when it needs you and a green check when it is done. Tap it to ask
+  something where you are, or, with something to see, to open the chat. The larger you make it, the more it does:
+  - **Wide, on one row**, it is a text field with a microphone. While the Assistant works it shows the step and **Stop**,
+    and at the end how the answer begins.
+  - **Two rows, narrow**, it is a large cursor with a word under it, such as **4 of 5** or **Needs you**.
+  - **As wide as the Dock, on two rows or more**, it also has your chats, the folder and the model. What the Assistant asks
+    you is answered right in it. A command too long to read there opens above your Dock's rows.
 - **Tools.** Search, Keyboard, Trackpad, Navigation (the four-arrow button), New terminal, Overview,
   the drawer, the window menu and more.
 

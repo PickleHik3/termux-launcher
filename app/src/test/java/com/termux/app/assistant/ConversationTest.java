@@ -345,6 +345,18 @@ public class ConversationTest {
         assertEquals("", s.title);
     }
 
+    /** Called over a Workspace before its page was ever on screen: a new chat, and the one before can be gone back to. */
+    @Test public void aNewChatBeforeThePageWasShownStaysNew() {
+        long before = chatWith("one", "two");
+        memory.saved = before;
+        c.restore();
+        assertEquals(before, c.openChatId());
+        c.newChat();
+        c.attach();
+        assertNothingLeftOver();
+        assertEquals(-1L, c.openChatId());
+    }
+
     @Test public void newChatLeavesNothingOfTheLastOne() {
         withOpenChatAndAQuestionJustSent(chatWith("one", "two"));
         c.newChat();

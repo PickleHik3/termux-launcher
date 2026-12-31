@@ -42,6 +42,12 @@ chose from drawings that could be tapped, and then: it turns; bubbles on the pag
    lines, and an arrow that puts it back.
 10. **Over another app Stop has a line round it** that fills: by the checklist where there is one, else by a part of what
     is left with each step, so it is never full before the end.
+11. **The Dock's widget is the same field, as large as the user made it** (`DockAssistant`). It turns into the job, the
+    question and the answer in its own place: what does not fit is left out, and nothing round it moves. "The widget says
+    it, the Dock does not grow": the line of point 5 comes only where no widget in sight has room for the words. A question
+    opens over the rows as before, but for a widget at the Dock's whole width and two lines or more, which asks it itself.
+    It does so only where the command stands there whole and each answer fits; a longer one, and one with something to
+    choose or to read beside it, opens over the rows for that widget too.
 
 ## Consequences
 
@@ -56,5 +62,6 @@ chose from drawings that could be tapped, and then: it turns; bubbles on the pag
 - **Working signs that wink, hop or write**: turning is seen from the side of the eye, and needs no room.
 - **Bubbles in the Dock**, and **text on the page**: the developer took one of each.
 - **A second view of the chat for the Dock**: two of everything, and what is typed in one is not in the other.
+- **A widget that opens an answer row under itself**: the Dock would grow for a question the widget has room for.
 - **The branch `feat/assistant-on-dock`** with a card over the Dock: dropped by the developer. Single pieces were taken
   from it, listed in `project-docs/active/assistant-glass-2026-12-31.md`.

@@ -53,6 +53,8 @@ notification; every swipe on the Dock; the user's own buttons on the page's Dock
 - [x] F. The thread, and all changes
 - [x] G. Another app, the notification, the share icon, the setting that goes
 - [x] H. Docs, translations, decision record, tests, emulator in dark and light
+- [x] I. The Dock's widget at every size (ADR 0099, point 11). Pictures of all sizes and states:
+      `gradle-slot :app:testDebugUnitTest -Preports.renders --tests '*DockAssistantRenderTest'`
 
 Not measured: what the turning cursor costs a phone's battery and frames (the emulator draws too slowly to tell).
 
@@ -73,4 +75,5 @@ By hand, single pieces, none of its commits:
 
 - Stop over another app stays at the top. At the lower right it lies over that app's own Send and add buttons.
 - A side Dock has no line: a question opens in a card at the Dock's button, a call goes to the page.
+- A command too long to read whole in the large widget, or a question with something to choose, opens over the Dock's rows.
 - A page Dock with apps or a clock in it is drawn as it was, under the field.

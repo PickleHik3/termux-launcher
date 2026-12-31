@@ -40,8 +40,13 @@ public final class AssistantStatus implements AssistantEngine.Listener {
         final boolean begins;
         /** How an answer that ended begins, where it says something after its last step; else "". */
         @NonNull final String ended;
+        /** What it said last on its way, and when it began; "" and 0 for neither. */
+        @NonNull final String said;
+        final long sinceMs;
 
-        private Doing(long chatId, @Nullable String plan, @Nullable AssistantJob.Step step, boolean begins, @NonNull String ended) {
+        private Doing(long chatId, @Nullable String plan, @Nullable AssistantJob.Step step, boolean begins, @NonNull String ended, @NonNull String said, long sinceMs) {
+            this.said = said;
+            this.sinceMs = sinceMs;
             this.chatId = chatId;
             this.plan = plan;
             this.step = step;
@@ -50,12 +55,12 @@ public final class AssistantStatus implements AssistantEngine.Listener {
         }
 
         private boolean same(@NonNull Doing o) {
-            return chatId == o.chatId && begins == o.begins && ended.equals(o.ended) && java.util.Objects.equals(plan, o.plan)
+            return chatId == o.chatId && begins == o.begins && sinceMs == o.sinceMs && ended.equals(o.ended) && said.equals(o.said) && java.util.Objects.equals(plan, o.plan)
                 && (step == null ? o.step == null : o.step != null && step.state == o.step.state && step.command.equals(o.step.command));
         }
     }
 
-    private static final Doing NOTHING = new Doing(0L, null, null, false, "");
+    private static final Doing NOTHING = new Doing(0L, null, null, false, "", "", 0L);
 
     /** A step that waits for the user's word. */
     static final class Asked {
@@ -141,6 +146,8 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     void setOnPage(boolean shown) {
         onPage = shown;
         if (shown) forgetEnd();
+        // They may have chosen another model there.
+        else if (listener != null) listener.onDoing();
     }
 
     /** The user has seen how the answers ended. */
@@ -155,6 +162,20 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     @NonNull
     Doing doing() {
         return doing;
+    }
+
+    /** The folder the user gave the chat to come, on the page; null for its own. */
+    @Nullable private String nextFolder;
+
+    void setNextFolder(@Nullable String path) {
+        if (java.util.Objects.equals(nextFolder, path)) return;
+        nextFolder = path;
+        if (listener != null) listener.onDoing();
+    }
+
+    @Nullable
+    String nextFolder() {
+        return nextFolder;
     }
 
     /** Ends the answer the state is of. */
@@ -293,7 +314,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
         Conversation.Live live = runner == null ? null : runner.live(of);
         if (live == null) {
             String words = endWords.get(of);
-            return new Doing(of, null, null, false, words == null ? "" : words);
+            return new Doing(of, null, null, false, words == null ? "" : words, "", 0L);
         }
         return does(of, live);
     }
@@ -305,7 +326,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
         String list = plan == null || plan.command.trim().isEmpty() ? null : plan.command.trim();
         AssistantJob.Step last = live.job == null ? null : live.job.last();
         return new Doing(of, list, last != null && last.kind == AssistantJob.Kind.PLAN ? null : last,
-            last == null && (live.text == null || live.text.trim().isEmpty()), "");
+            last == null && (live.text == null || live.text.trim().isEmpty()), "", live.text == null ? "" : FirstWords.last(live.text), live.startedMs);
     }
 
     private boolean isPutOff(@NonNull Asked question) {

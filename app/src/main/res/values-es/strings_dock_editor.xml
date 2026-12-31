@@ -67,8 +67,13 @@
     <string name="dock_item_assistant">Asistente</string>
     <string name="dock_assistant_works">Trabajando</string>
     <string name="dock_assistant_asks">Te está esperando</string>
+    <string name="dock_assistant_needs">Te necesita</string>
     <string name="dock_assistant_done">Listo</string>
     <string name="dock_assistant_failed">Falló</string>
+    <string name="dock_assistant_ask">Preguntar</string>
+    <string name="dock_assistant_broke_off">La respuesta se cortó</string>
+    <string name="dock_assistant_above">La pregunta está arriba</string>
+    <string name="dock_assistant_minutes">%1$d min</string>
     <string name="dock_item_media">Lo que suena</string>
     <string name="dock_editor_card_text">Texto nuevo</string>
     <string name="dock_editor_text">Texto</string>

@@ -267,6 +267,15 @@ public class AssistantPageView extends PaneContentFrame
         chat.composer().write();
     }
 
+    /** Listens: what is said goes into the field. */
+    void talk() {
+        controller.onMic();
+    }
+
+    void openFolder() {
+        controller.openFolder();
+    }
+
     void beginCall(@NonNull AssistantSeen seen) {
         controller.beginCall(seen);
     }

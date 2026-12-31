@@ -25,4 +25,14 @@ public class FirstWordsTest {
     public void codeRulesAndTablesAreNoWords() {
         assertEquals("It works.", FirstWords.of("```sh\nnpm test\n```\n---\n| a | b |\n|---|---|\nIt works."));
     }
+
+    @Test
+    public void whatItSaidLastIsWholeWhileMoreIsWritten() {
+        assertEquals("The tests pass.", FirstWords.last("I look at the build.\n\nThe tests pass. Now I wri"));
+        assertEquals("nothing whole in the new one yet: the one before stays", "I look at the build.", FirstWords.last("I look at the build.\n\nNow I wri"));
+        assertEquals("a line that is over needs no full stop", "Two files left", FirstWords.last("Two files left\n"));
+        assertEquals("Version 2.4 is out.", FirstWords.last("Version 2.4 is out. It ha"));
+        assertEquals("", FirstWords.last("Now I"));
+        assertEquals("Then:", FirstWords.last("Then:\n```sh\nnpm test.\n"));
+    }
 }

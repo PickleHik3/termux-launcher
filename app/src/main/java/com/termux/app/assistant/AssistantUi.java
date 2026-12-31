@@ -96,10 +96,10 @@ final class AssistantUi {
         /** Amber and red say the same whatever the theme's accent is, so they are no roles of it. */
         void marks(boolean dark) {
             stepOwn = dark ? 0xFF43351B : 0xFFFBE3B4;
-            stepOwnInk = dark ? 0xFFF5C36C : 0xFF6B4700;
+            stepOwnInk = com.termux.app.controlbar.AskInk.waits(dark);
             stepLose = dark ? 0xFF4C272B : 0xFFFFDAD6;
-            stepLoseInk = dark ? 0xFFFFB4AB : 0xFF9C1C17;
-            onStepLose = dark ? 0xFF561E19 : 0xFFFFFFFF;
+            stepLoseInk = com.termux.app.controlbar.AskInk.loses(dark);
+            onStepLose = com.termux.app.controlbar.AskInk.onLoses(dark);
         }
 
         private static int role(View view, int attr, int fallback) {

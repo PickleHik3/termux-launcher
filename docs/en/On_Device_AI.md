@@ -280,9 +280,10 @@ The Dock then turns into the text field. In a Workspace the question goes with w
 tap **×** on **This screen** to leave that out.
 
 - **While it works** there is one line more on top of your Dock, with what it is doing and **Stop**. At the end the line
-  says how it went, until you look.
+  says how it went, until you look. With a wide Assistant item in the Dock the item says that itself, and there is no line.
 - **Tap the line** and the chat opens in the Dock. Tap the terminal, swipe down or go back, and it is a line again.
-- **What it asks you** opens in the Dock too, in every Workspace and on Home. Tap the question to see the chat.
+- **What it asks you** opens in the Dock too, in every Workspace and on Home. Tap the question to see the chat. An Assistant
+  item as wide as the Dock and two rows tall asks it itself.
 - **The button with two arrows** opens the chat on the Assistant's page.
 - **A Dock at the side** has no room for the line. There the Assistant item shows the question, and calling the Assistant
   goes to its page.

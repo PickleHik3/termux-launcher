@@ -2818,6 +2818,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.assistant.AssistantInbox.shared().setInFront(true);
         // Settings may have switched the page, or Home, on or off meanwhile.
         offerAssistantShare();
+        if (mAssistantDock != null) mAssistantDock.refresh();
         if (mPractice != null || com.termux.app.setup.practice.PracticeCoach.isOn()) practice().setInFront(true);
         mHomePress.onResume();
         askForRefusedWallpaper();
