@@ -239,6 +239,44 @@ public class AssistantDockChatTest {
         assertFalse(chat.isOpen());
     }
 
+    /** One finger stays where it was put while another one comes and goes, or swipes. */
+    @Test
+    public void aSecondFingerNeitherTapsNorSwipesItAway() {
+        chat.lookIn(0L);
+        lay();
+        int second = 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT;
+        fingers(MotionEvent.ACTION_DOWN, 0, 500, 300);
+        fingers(MotionEvent.ACTION_POINTER_DOWN | second, 10, 500, 300, 700, 300);
+        fingers(MotionEvent.ACTION_POINTER_UP | second, 30, 500, 300, 700, 300);
+        fingers(MotionEvent.ACTION_UP, 40, 500, 300);
+        lay();
+        assertTrue("two fingers are no tap", chat.isOpen());
+        float top = 2000 - dock.line.getHeight() + 6;
+        fingers(MotionEvent.ACTION_DOWN, 0, 300, top);
+        fingers(MotionEvent.ACTION_POINTER_DOWN | second, 10, 300, top, 700, top);
+        for (int i = 1; i <= 8; i++) fingers(MotionEvent.ACTION_MOVE, 10 + i * 16, 300, top, 700, top + i * 30);
+        // The one that rested lifts: what the other one does after is nobody's.
+        fingers(MotionEvent.ACTION_POINTER_UP, 160, 300, top, 700, top + 240);
+        lay();
+        assertTrue("the first one did not swipe", chat.isOpen());
+    }
+
+    private void fingers(int action, long at, float... xy) {
+        MotionEvent.PointerProperties[] who = new MotionEvent.PointerProperties[xy.length / 2];
+        MotionEvent.PointerCoords[] where = new MotionEvent.PointerCoords[who.length];
+        for (int i = 0; i < who.length; i++) {
+            who[i] = new MotionEvent.PointerProperties();
+            who[i].id = i;
+            where[i] = new MotionEvent.PointerCoords();
+            where[i].x = xy[2 * i];
+            where[i].y = xy[2 * i + 1];
+        }
+        MotionEvent e = MotionEvent.obtain(0, at, action, who.length, who, where, 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+        chat.watch(e);
+        screen.dispatchTouchEvent(e);
+        e.recycle();
+    }
+
     @Test
     public void theWallTakesTheViewWhenItNeedsItAndTheCornerButtonGoesThere() {
         chat.lookIn(0L);

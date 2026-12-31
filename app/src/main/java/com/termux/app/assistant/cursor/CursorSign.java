@@ -65,6 +65,8 @@ public final class CursorSign implements DockAssistantSign {
             // Recoloured with the theme it does not start over.
             if (!changesAt(time)) litFrom = lit;
             litTo = lit;
+            // The user may have turned motion off, or on, since it began.
+            this.still = still;
             return;
         }
         int litNow = litAt(time);

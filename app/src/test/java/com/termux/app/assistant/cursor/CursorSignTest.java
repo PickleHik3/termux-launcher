@@ -61,6 +61,19 @@ public class CursorSignTest {
         assertEquals(DockAssistantSign.STILL, sign.waitAt(ends + CursorSign.CHANGE_MS));
     }
 
+    /** Emulator, 31 Dec: animations turned off between two jobs, and the second one still turned. */
+    @Test
+    public void motionTurnedOffWhileItWorksHoldsIt() {
+        sign.show(State.WORKS, TEAL, 0L, false);
+        long now = 5 * STEP + STEP / 2;
+        assertEquals(0L, sign.waitAt(now));
+        sign.show(State.WORKS, TEAL, now, true);
+        assertEquals(DockAssistantSign.STILL, sign.waitAt(now));
+        assertEquals(sign.turnAt(now), sign.turnAt(now + STEP / 3), 0f);
+        sign.show(State.WORKS, TEAL, now, false);
+        assertEquals(0L, sign.waitAt(now));
+    }
+
     @Test
     public void saidAgainItDoesNotStartOver() {
         sign.show(State.ASKS, AMBER, 1_000L, false);

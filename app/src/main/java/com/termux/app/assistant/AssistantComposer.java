@@ -793,8 +793,9 @@ final class AssistantComposer extends FrameLayout {
         float corner = CHIP_DP / 2f;
         if (inDock && taps) return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.onSurface, 41)), null,
             AssistantUi.fill(android.graphics.Color.WHITE, AssistantUi.dp(this, corner)));
-        android.graphics.drawable.Drawable ground = isFree() && plate == null
-            ? new AssistantGlass(palette, body, corner, getResources().getDisplayMetrics().density)
+        // In a case it is what the field is: a wash of the ink alone left it on the bare wallpaper.
+        android.graphics.drawable.Drawable ground = isFree() && !inDock && plate != null ? plate.get()
+            : isFree() && plate == null ? new AssistantGlass(palette, body, corner, getResources().getDisplayMetrics().density)
             : AssistantUi.fill(ColorUtils.setAlphaComponent(palette.onSurface, 26), AssistantUi.dp(this, corner));
         return !taps ? ground : new android.graphics.drawable.RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.onSurface, 51)), ground,

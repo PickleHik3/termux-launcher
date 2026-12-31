@@ -998,7 +998,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mKindIcons.put(PaneKind.SHELL, icon(R.drawable.ic_ms_terminal));
         mKindIcons.put(PaneKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
         mKindIcons.put(PaneKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
-        mKindIcons.put(PaneKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
+        mKindIcons.put(PaneKind.ASSISTANT, icon(R.drawable.ic_rl_assistant));
         mReadingIcons.put(ReadingKind.CPU, icon(R.drawable.ic_ms_speed));
         mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));

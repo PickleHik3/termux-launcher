@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.page.PlaceLine;
+import com.termux.app.touch.OneFinger;
 
 /**
  * The page's one view while it is open in a place's Dock (ADR 0097), in the room of that one's rows: called, its field
@@ -137,29 +138,34 @@ final class AssistantDockChat implements AssistantPageView.InDock {
 
     // ------------------------------------------------------------------------------- a tap beside it
 
+    private final OneFinger tap = new OneFinger();
     private boolean beside;
     private float downX, downY;
 
     /** Every touch of the window, on its way to who takes it: a tap on the place over the Dock puts the chat away, and is still the place's. */
     void watch(@NonNull MotionEvent ev) {
         if (stage == null) return;
-        switch (ev.getActionMasked()) {
+        // Two fingers are no tap.
+        if (ev.getPointerCount() > 1) beside = false;
+        switch (tap.read(ev)) {
             case MotionEvent.ACTION_DOWN:
                 stage.getLocationInWindow(at);
-                downX = ev.getX();
-                downY = ev.getY();
+                downX = tap.x();
+                downY = tap.y();
                 beside = stage.isLaidOut() && downY < at[1] - AssistantUi.dp(context, 16);
                 break;
             case MotionEvent.ACTION_MOVE:
                 // Scrolling what is over it goes on beside the chat.
-                if (Math.hypot(ev.getX() - downX, ev.getY() - downY) > ViewConfiguration.get(context).getScaledTouchSlop()) beside = false;
+                if (Math.hypot(tap.x() - downX, tap.y() - downY) > ViewConfiguration.get(context).getScaledTouchSlop()) beside = false;
                 break;
             case MotionEvent.ACTION_UP:
                 if (beside && ev.getEventTime() - ev.getDownTime() < ViewConfiguration.getLongPressTimeout()) stage.post(this::close);
                 beside = false;
                 break;
-            default:
+            case MotionEvent.ACTION_CANCEL:
                 beside = false;
+                break;
+            default:
         }
     }
 
@@ -197,6 +203,7 @@ final class AssistantDockChat implements AssistantPageView.InDock {
         private static final int FIRES_DP = 40;
         private final Runnable back;
         private final java.util.function.IntConsumer overEdge;
+        private final OneFinger finger = new OneFinger();
         private float downX, downY;
         /** The finger's way is still open; and it is the way back. */
         private boolean open, goes;
@@ -220,32 +227,41 @@ final class AssistantDockChat implements AssistantPageView.InDock {
 
         @Override
         public boolean onInterceptTouchEvent(@NonNull MotionEvent e) {
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    downX = e.getX();
-                    downY = e.getY();
-                    open = true;
-                    goes = false;
-                    break;
-                case MotionEvent.ACTION_MOVE:
-                    float down = e.getY() - downY, across = Math.abs(e.getX() - downX);
-                    if (!open || Math.max(Math.abs(down), across) <= ViewConfiguration.get(getContext()).getScaledTouchSlop()) break;
-                    open = false;
-                    goes = down > across && !scrollsBack(this, downX, downY);
-                    return goes;
-                default:
-                    open = false;
-            }
-            return false;
+            return follow(e);
         }
 
         @Override
         public boolean onTouchEvent(@NonNull MotionEvent e) {
-            if (goes && e.getActionMasked() == MotionEvent.ACTION_MOVE && e.getY() - downY > AssistantUi.dp(getContext(), FIRES_DP)) {
+            if (follow(e) && finger.y() - downY > AssistantUi.dp(getContext(), FIRES_DP)) {
                 goes = false;
                 post(back);
             }
             return true;
+        }
+
+        /** Whether the finger is on the way back, over a child that takes its touches or over none. */
+        private boolean follow(@NonNull MotionEvent e) {
+            switch (finger.read(e)) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = finger.x();
+                    downY = finger.y();
+                    open = true;
+                    goes = false;
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    float down = finger.y() - downY, across = Math.abs(finger.x() - downX);
+                    if (open && Math.max(Math.abs(down), across) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                        open = false;
+                        goes = down > across && !scrollsBack(this, downX, downY);
+                    }
+                    return goes;
+                case OneFinger.NOT_ITS:
+                    return false;
+                default:
+                    open = false;
+                    goes = false;
+                    return false;
+            }
         }
 
         /** Something under the finger has more over it, or is a text being written, whose caret the finger moves. */
