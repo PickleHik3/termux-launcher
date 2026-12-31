@@ -364,6 +364,23 @@ public class WebToolTest {
     }
 
     @Test
+    public void aServerThatDoesNotAnswerIsNamedAndLeavesOtherPagesFree() throws Exception {
+        String told = does("action", "open", "url", SHOP + "mute");
+        assertTrue(told, told.startsWith("error: Not done: " + SHOP + "mute has not answered yet"));
+        told = does("action", "look");
+        assertTrue(told, told.startsWith("error: The server has not answered yet"));
+        told = does("action", "open", "url", SHOP);
+        assertTrue(told, !told.startsWith("error") && told.contains("Blue mug"));
+        web.does.put("e2", () -> web.url = SHOP + "mute");
+        told = does("action", "click", "element", "e2");
+        assertTrue("where a link leads to it too", told.startsWith("error: The server has not answered yet"));
+        web.pages.put(SHOP + "late", "- heading \"It came\" [level=1, ref=e1]");
+        web.url = SHOP + "late";
+        told = does("action", "look");
+        assertTrue(told, !told.startsWith("error") && told.contains("It came"));
+    }
+
+    @Test
     public void whatNeverComesIsWaitedForOnce() throws Exception {
         web.pages.put(SHOP + "unfinished", "- link \"On\" [ref=e1]\n- link \"Next\" [ref=e2]");
         web.pages.put(SHOP + "unfinished/2", "- link \"On\" [ref=e1]");

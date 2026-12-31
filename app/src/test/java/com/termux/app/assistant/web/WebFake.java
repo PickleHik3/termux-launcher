@@ -178,6 +178,8 @@ public final class WebFake implements WebBrowser.Program {
         JSONObject out = new JSONObject().put("command", command).put("success", true).put("error", JSONObject.NULL);
         String verb = command.getString(0), first = command.optString(1);
         if (dialog != null && !verb.matches("dialog|tab")) return out.put("success", false).put("error", "A JavaScript confirm dialog is blocking the page").put("result", JSONObject.NULL);
+        if (url.contains("mute") && !verb.matches("wait|tab|goto|dialog"))
+            return out.put("success", false).put("error", url + " has not answered yet, and this page cannot be used until it does. Wait and try again, or open another address.").put("result", JSONObject.NULL);
         JSONObject result = new JSONObject();
         if (!verb.equals("wait") && !verb.equals("tab") && !verb.equals("get") && !verb.equals("eval") && !verb.equals("snapshot") && !verb.equals("webmcp") && !(verb.equals("dialog") && first.equals("status"))
             || verb.equals("webmcp") && first.equals("invoke") || verb.equals("wait") && first.matches("\\d{4,}")) done.add(command.join(" ").replace("\"", ""));
@@ -191,6 +193,8 @@ public final class WebFake implements WebBrowser.Program {
             case "goto":
                 if (first.contains("nowhere")) return out.put("success", false).put("error", "Navigation failed: net::ERR_NAME_NOT_RESOLVED").put("result", JSONObject.NULL);
                 if (!first.contains("silent")) url = first;
+                if (first.contains("mute"))
+                    return out.put("success", false).put("error", url + " has not answered yet, and this page cannot be used until it does. Wait and try again, or open another address.").put("result", JSONObject.NULL);
                 if (first.contains("silent") || first.contains("unfinished"))
                     return out.put("success", false).put("error", "Operation timed out. The page may still be loading or the element may not exist.").put("result", JSONObject.NULL);
                 break;

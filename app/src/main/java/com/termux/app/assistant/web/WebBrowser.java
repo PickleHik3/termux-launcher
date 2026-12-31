@@ -106,6 +106,8 @@ public final class WebBrowser {
         volatile boolean shown;
         /** Where a picture or a frame of the page had not come after the whole wait, and may never; null once all of a page came. */
         @Nullable volatile String unfinished;
+        /** The page it goes to has not begun to come, and nothing can be seen or done until it does. */
+        volatile boolean unanswered;
         volatile long usedMs;
 
         Tab(@NonNull String id, boolean mine) {
@@ -133,7 +135,8 @@ public final class WebBrowser {
     /** How often the page is looked at again when what was seen was not where the browser is. */
     private static final int LOOKS_MORE = 2;
     private static final long IDLE_MS = 5 * 60_000L, SOON_MS = 10_000L;
-    private static final String ID = "browser id: ", UNSEEN = "does not see terminal browser tab";
+    private static final String ID = "browser id: ", UNSEEN = "does not see terminal browser tab",
+        UNANSWERED = " has not answered yet, and this page cannot be used until it does.";
     /**
      * How the browser refuses everything but {@code dialog}: a box of the page's that its helper cannot answer, as it came up before
      * it did; and one in another page of the same site, which the browser runs in one with this. The page's own words follow.
@@ -273,7 +276,9 @@ public final class WebBrowser {
         if (now != null && (before == null || !now.isAt(before.url))) tab.cursor = null;
         tab.page = now;
         if (failed != null && tab.question == null) throw new Failed(failed);
-        if (tab.question == null && !told.containsKey("snapshot")) throw new Failed("The page did not answer. Wait, then look again.");
+        if (tab.question == null && !told.containsKey("snapshot")) throw new Failed(tab.unanswered
+            ? "The server has not answered yet, and nothing can be read or done here until it does. Wait, then look again, or open another address."
+            : "The page did not answer. Wait, then look again.");
         return answers.subList(0, Math.min(commands.size(), answers.size()));
     }
 
@@ -287,10 +292,12 @@ public final class WebBrowser {
     private static Map<String, JSONObject> seen(Tab tab, List<List<String>> look, boolean whole, List<JSONObject> answers) {
         Map<String, JSONObject> told = new HashMap<>();
         boolean late = false;
+        tab.unanswered = false;
         for (int i = 0; i < Math.min(look.size(), answers.size()); i++) {
             JSONObject result = answers.get(i).optJSONObject("result");
             boolean done = answers.get(i).optBoolean("success");
             if (done && result != null) told.put(look.get(i).get(look.get(i).get(0).equals("eval") ? 1 : 0), result);
+            if (!done && answers.get(i).optString("error").contains(UNANSWERED)) tab.unanswered = true;
             if (!look.get(i).contains("load")) continue;
             late = isLate(answers.get(i).optString("error"));
             if (done) tab.unfinished = null;
