@@ -30,9 +30,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * A drag that ends takes away the page it made, and the wall that owns Home's pages turns Home to
- * the page beside it there and then, in the middle of the drop: the drop still settles, and
- * nothing is lost.
+ * A drag that ends takes away the page it made, or the one it emptied: the drop still settles, and
+ * nothing is lost. {@code HomePageMixTest} does the same with the wall joined.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
@@ -120,17 +119,66 @@ public class WidgetDropSettleTest {
         }
     }
 
+    /** A finger that holds an item of {@link #pane}, carries it and lets go. */
+    static class Finger {
+        WidgetPaneView pane;
+        WidgetPaneController controller;
+
+        float[] centreOf(int id) {
+            View view = pane.grid().cellForId(id);
+            assertNotNull(view);
+            int[] at = new int[2];
+            view.getLocationOnScreen(at);
+            return new float[] {at[0] + view.getWidth() / 2f, at[1] + view.getHeight() / 2f};
+        }
+
+        /** Edit mode on {@code id} by holding it, the finger still down: the hold is a drag. */
+        void editAndHold(int id) {
+            float[] at = centreOf(id);
+            ReflectionHelpers.callInstanceMethod(controller, "enterEditMode",
+                ClassParameter.from(int.class, id),
+                ClassParameter.from(float.class, at[0]), ClassParameter.from(float.class, at[1]));
+            assertNotNull("edit mode opened", ReflectionHelpers.getField(controller, "edit"));
+        }
+
+        /** The finger moves over {@code target} on the page the drag is over. */
+        void dragTo(@NonNull WidgetCellRect target) {
+            android.graphics.Rect bounds = pane.grid().metrics().boundsFor(target);
+            int[] at = new int[2];
+            pane.getLocationOnScreen(at);
+            float x = at[0] + pane.grid().getLeft() + bounds.exactCenterX();
+            float y = at[1] + pane.grid().getTop() + bounds.exactCenterY();
+            ReflectionHelpers.callInstanceMethod(controller, "moveDrag",
+                ClassParameter.from(float.class, x), ClassParameter.from(float.class, y));
+        }
+
+        /** The finger rests in the trailing edge band until the page turns. */
+        void turnRight() { assertTrue("the page turned", turn(1)); }
+
+        /** The finger rests in an edge band, -1 or 1; whether a page came in. */
+        boolean turn(int direction) {
+            Object edit = ReflectionHelpers.getField(controller, "edit");
+            Object turn = ReflectionHelpers.getField(edit, "turn");
+            ReflectionHelpers.setField(turn, "armed", true);
+            ReflectionHelpers.setField(turn, "edgeDirection", direction);
+            return ReflectionHelpers.callInstanceMethod(controller, "turnDragPage");
+        }
+
+        void release(boolean canceled) {
+            ReflectionHelpers.callInstanceMethod(controller, "endMoveDrag",
+                ClassParameter.from(boolean.class, canceled));
+        }
+    }
+
     /**
      * Home of three pages, the middle one shown: Chrome at (0, 0) there, with Maps beside it when
      * {@code withMaps}; a Clock icon on each of the others.
      */
-    static final class Fixture {
+    static final class Fixture extends Finger {
         final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         final WallOwner owner = new WallOwner();
         final LauncherWidgetRepository repository =
             new LauncherWidgetRepository(new WidgetTestFixtures.Memory(), owner);
-        final WidgetPaneView pane;
-        final WidgetPaneController controller;
         final int chromeId;
         final int mapsId;
 
@@ -167,34 +215,6 @@ public class WidgetDropSettleTest {
             assertNotNull(pane.grid().cellForId(chromeId));
         }
 
-        float[] centreOf(int id) {
-            View view = pane.grid().cellForId(id);
-            assertNotNull(view);
-            int[] at = new int[2];
-            view.getLocationOnScreen(at);
-            return new float[] {at[0] + view.getWidth() / 2f, at[1] + view.getHeight() / 2f};
-        }
-
-        /** Edit mode on {@code id} by holding it, the finger still down: the hold is a drag. */
-        void editAndHold(int id) {
-            float[] at = centreOf(id);
-            ReflectionHelpers.callInstanceMethod(controller, "enterEditMode",
-                ClassParameter.from(int.class, id),
-                ClassParameter.from(float.class, at[0]), ClassParameter.from(float.class, at[1]));
-            assertNotNull("edit mode opened", ReflectionHelpers.getField(controller, "edit"));
-        }
-
-        /** The finger moves over {@code target} on the page the drag is over. */
-        void dragTo(@NonNull WidgetCellRect target) {
-            android.graphics.Rect bounds = pane.grid().metrics().boundsFor(target);
-            int[] at = new int[2];
-            pane.getLocationOnScreen(at);
-            float x = at[0] + pane.grid().getLeft() + bounds.exactCenterX();
-            float y = at[1] + pane.grid().getTop() + bounds.exactCenterY();
-            ReflectionHelpers.callInstanceMethod(controller, "moveDrag",
-                ClassParameter.from(float.class, x), ClassParameter.from(float.class, y));
-        }
-
         /** {@code id} stands at {@code where} on {@code page}, Home shows it, edit mode holds it. */
         void assertSettledOn(int id, int page, @NonNull WidgetCellRect where) {
             LauncherWidgetRecord record = repository.get(id);
@@ -205,21 +225,6 @@ public class WidgetDropSettleTest {
             Object edit = ReflectionHelpers.getField(controller, "edit");
             assertNotNull("edit mode carries on with it selected", edit);
             assertEquals(id, (int) ReflectionHelpers.getField(edit, "appWidgetId"));
-        }
-
-        /** The finger rests in the trailing edge band until the page turns. */
-        void turnRight() {
-            Object edit = ReflectionHelpers.getField(controller, "edit");
-            Object turn = ReflectionHelpers.getField(edit, "turn");
-            ReflectionHelpers.setField(turn, "armed", true);
-            ReflectionHelpers.setField(turn, "edgeDirection", 1);
-            boolean turned = ReflectionHelpers.callInstanceMethod(controller, "turnDragPage");
-            assertEquals("the page turned", true, turned);
-        }
-
-        void release(boolean canceled) {
-            ReflectionHelpers.callInstanceMethod(controller, "endMoveDrag",
-                ClassParameter.from(boolean.class, canceled));
         }
 
         private static Bundle label(String value) {

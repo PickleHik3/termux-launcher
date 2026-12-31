@@ -2868,7 +2868,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             repository.setPages(repository.pageCount(), own);
             // The blank page Home had for want of another goes once a step has put one back.
             if (repository.pageCount() < 2 || repository.trimEmptyPageIds().isEmpty()) return;
-                render();
+            render();
         }
 
         @Override public boolean revertAsStep() {
@@ -4932,7 +4932,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private boolean placeCarried(@NonNull CarryState state,
                                  @NonNull WidgetEditPolicy.Candidate candidate) {
         LauncherWidgetRepository repository = widgets.repository();
-        // The page under the finger was taken away while the widget was in the air.
         // Under edit mode the add (the neighbours it pushed aside with it) is one Undo step.
         EditSnapshot addMark = editModeVisit ? layoutBefore(state.turn) : null;
         List<LauncherWidgetRecord> restore = Collections.emptyList();

@@ -48,11 +48,10 @@ import java.util.function.Predicate;
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
 public class HomePageMixTest {
 
-    private static final class World implements WallFacts {
+    private static final class World extends WidgetDropSettleTest.Finger implements WallFacts {
         final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         final WallPagesStore store = new WallPagesStore(new WallPagesStore.MemoryStorage());
         final LauncherWidgetRepository repository;
-        final WidgetPaneView pane;
         final PaneWallController wall;
         final WidgetPaneController home;
         boolean assistant;
@@ -78,6 +77,7 @@ public class HomePageMixTest {
                 @Override public void restoreWidgetSurfaceOrigin() { }
                 @Override public void onHomePageInFront(int id) { wall.onHomePageInFront(id); }
             });
+            controller = home;
             wall.setHome(new HomeWallSeam(() -> home, store::current, repository::pageIds));
             store.addListener(new WallPagesStore.Listener() {
                 @Override public void onChanged(@NonNull WallPages pages) {
@@ -227,6 +227,25 @@ public class HomePageMixTest {
         assertEquals(PageKind.HOME, world.wall.currentPage());
     }
 
+    /** The page goes in the middle of the drop: were the wall still on it, it would turn and draw Home there and then. */
+    @Test
+    public void aDropOverThePageItMadeSettlesOnItsOwnPage() {
+        World world = on(3, 2);
+        int id = world.repository.recordsOnPage(1).get(0).appWidgetId;
+        world.editAndHold(id);
+        world.turnRight();
+        world.turnRight();
+        assertEquals("the drag made a page", 4, world.count());
+        assertEquals("the wall went along", world.home.homePageId(), world.wallPage());
+        world.release(true);
+        world.idle();
+        assertEquals("the page the drag made went", 3, world.count());
+        Object edit = ReflectionHelpers.getField(world.home, "edit");
+        assertNotNull("the edit session is still open", edit);
+        assertEquals("on the icon", id, (int) ReflectionHelpers.getField(edit, "appWidgetId"));
+        stands(world, 2, "a cancelled drop");
+    }
+
     @Test
     public void inAnyOrderEveryHolderIsOnOnePage() {
         for (int seed = 0; seed < 60; seed++) {
@@ -255,7 +274,7 @@ public class HomePageMixTest {
         int count = world.count();
         int page = random.nextInt(count);
         int id = repository.pageIdAt(page);
-        switch (random.nextInt(14)) {
+        switch (random.nextInt(16)) {
             case 0: case 1:
                 ReflectionHelpers.<WidgetPaneView.Listener>getField(world.pane, "listener").onPageChangeRequested(page);
                 return "turn by a swipe to " + id;
@@ -306,6 +325,24 @@ public class HomePageMixTest {
             case 12:
                 world.wall.goToHomePageOne(false);
                 return "go back to page 1";
+            case 13: case 14: {
+                List<LauncherWidgetRecord> here = repository.recordsOnPage(world.home.homePageIndex());
+                if (here.isEmpty() || world.wallPage() < 0) return "nothing to drag";
+                int item = here.get(0).appWidgetId;
+                world.editAndHold(item);
+                StringBuilder way = new StringBuilder("turn by a drag of ").append(item);
+                for (int turns = random.nextInt(4); turns > 0; turns--) {
+                    int direction = random.nextInt(3) == 0 ? -1 : 1;
+                    if (count < 7 || direction < 0) way.append(world.turn(direction) ? direction < 0 ? " left" : " right" : " no further");
+                }
+                boolean dropped = random.nextBoolean();
+                if (dropped) world.dragTo(WidgetDropSettleTest.cell(random.nextInt(4), 1 + random.nextInt(3)));
+                world.release(!dropped);
+                world.idle();
+                assertNotNull(way + ": still on Home", repository.get(item));
+                ReflectionHelpers.callInstanceMethod(world.home, "exitEditMode");
+                return way + (dropped ? ", dropped" : ", cancelled");
+            }
             default:
                 if (!world.assistant || random.nextInt(3) == 0) {
                     world.assistant = !world.assistant;

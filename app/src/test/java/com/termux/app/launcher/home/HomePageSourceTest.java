@@ -10,6 +10,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
@@ -22,15 +27,41 @@ import java.util.stream.Stream;
  * moved or removed left them on different ones. A new one fails here: ask {@link HomePageInFront}. A plain test, so
  * the contract checks before a merge run it.
  *
- * <p>It goes by the field's name. The wall's own page ({@code PaneWallLayout.mCurrentId}) and the memo of
- * {@code HomePagesKeyboard} are called something else and pass unseen.
+ * <p>It goes by the field's name, in nested classes too: a drag's own {@code page} was one of those copies. The wall's
+ * own page ({@code PaneWallLayout.mCurrentId}) and the memo of {@code HomePagesKeyboard} are called something else and
+ * pass unseen.
  */
 public class HomePageSourceTest {
 
     private static final Pattern FIELD = Pattern.compile(
-        "^ {4}(?:@\\w+\\s+|private |protected |public |static |volatile )*(?:int|Integer)\\s+"
-            + "(\\w*(?:[hH]omePage(?!s)|[hH]ome\\w*PageId|[cC]urrentPage|[dD]rawnPage|[fF]rontPage|[pP]ageInFront|[hH]omeIndex)\\w*)"
-            + "\\s*(?:=|;)", Pattern.MULTILINE);
+        "(?:@\\w+ |private |protected |public |static |volatile )*(?:int|Integer) (\\w+)(?:[ ,=].*)?");
+    private static final Pattern NAMED_LIKE_ONE = Pattern.compile("m?[pP]age(?:Id)?"
+        + "|\\w*(?:[hH]omePage(?!s)|[hH]ome\\w*PageId|[cC]urrentPage|[dD]rawnPage|[fF]rontPage|[pP]ageInFront|[hH]omeIndex)\\w*");
+    private static final Pattern NOT_CODE = Pattern.compile(
+        "/\\*(?s:.*?)\\*/|//[^\\n]*|\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\])*'");
+    private static final Pattern CLASS_HEAD = Pattern.compile(
+        "\\b(?:class|interface|enum)\\s+\\w+|\\bnew\\s+[\\w.<>, ?]+\\([^;]*\\)\\s*$");
+
+    /** The names of a source's fields that can change and are named like a page, nested classes included. */
+    static List<String> pageFields(String source) {
+        String code = NOT_CODE.matcher(source).replaceAll(" ");
+        List<String> found = new ArrayList<>();
+        Deque<Boolean> inClass = new ArrayDeque<>();
+        int start = 0;
+        for (int at = 0; at < code.length(); at++) {
+            char c = code.charAt(at);
+            if (c != '{' && c != '}' && c != ';') continue;
+            String statement = code.substring(start, at).trim().replaceAll("\\s+", " ");
+            start = at + 1;
+            if (c == '{') inClass.push(CLASS_HEAD.matcher(statement).find());
+            else if (c == '}') inClass.poll();
+            else if (Boolean.TRUE.equals(inClass.peek())) {
+                Matcher field = FIELD.matcher(statement);
+                if (field.matches() && NAMED_LIKE_ONE.matcher(field.group(1)).matches()) found.add(field.group(1));
+            }
+        }
+        return found;
+    }
 
     private static Map<String, String> known() {
         Map<String, String> known = new TreeMap<>();
@@ -40,6 +71,9 @@ public class HomePageSourceTest {
         known.put("TermuxActivity.mHomeTerminalPageId", "the page an answer was worked out for");
         // Pages of other things.
         known.put("DockEditorOverlay.mPageInFront", "a page of the Dock editor");
+        known.put("DockEditorController.mPage", "a page of the Dock editor");
+        known.put("DeckDropModel.page", "a page of the Dock's apps");
+        known.put("FrequentDeck.mPage", "a page of the Dock's frequent apps");
         known.put("LinuxWindowsController.frontPageId", "a Linux window's page");
         known.put("TilingDesktop.mBareFrontPage", "the Workspace whose lone window has no frame");
         return known;
@@ -55,13 +89,22 @@ public class HomePageSourceTest {
         try (Stream<Path> files = Files.walk(root)) {
             for (Path file : (Iterable<Path>) files.filter(f -> f.toString().endsWith(".java"))::iterator) {
                 String name = file.getFileName().toString().replace(".java", "");
-                Matcher field = FIELD.matcher(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-                while (field.find()) {
-                    String key = name + "." + field.group(1);
+                for (String field : pageFields(new String(Files.readAllBytes(file), StandardCharsets.UTF_8))) {
+                    String key = name + "." + field;
                     found.put(key, known.getOrDefault(key, "new: ask HomePageInFront instead"));
                 }
             }
         }
         assertEquals("fields that hold a Home page", known, found);
+    }
+
+    @Test
+    public void theCopiesThatWentWouldBeSeen() {
+        assertEquals(Arrays.asList("currentPage", "page", "mPage"), pageFields("class Grid { // { a note\n"
+            + "  private int currentPage;\n"
+            + "  void turn() { int page = 1; String s = \"{ int page;\"; }\n"
+            + "  static final class PageTurn { int page; final int createdPage; PageTurn() { page = 0; } }\n"
+            + "  private int mPage = -1, other;\n"
+            + "}"));
     }
 }
