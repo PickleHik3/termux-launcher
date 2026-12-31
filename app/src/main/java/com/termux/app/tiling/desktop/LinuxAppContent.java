@@ -10,7 +10,8 @@ import androidx.annotation.Nullable;
 /**
  * A Linux app's window content (#419): the app's frame from the Linux windows controller, drawn
  * while its window is live. Parked, the frame goes back to the controller and the app keeps
- * running in the Linux windows host, undrawn; the app takes the keys while its window is focused.
+ * running in the Linux windows host, undrawn; the app takes the keys while its window is focused
+ * ({@link TilingDesktop#focusedLinuxWindow}).
  */
 public final class LinuxAppContent implements TilingPaneContent {
 
@@ -60,23 +61,10 @@ public final class LinuxAppContent implements TilingPaneContent {
         default void openSettings(long linuxId) {}
     }
 
-    /** The host's id of the focused window, which takes the keys; {@link #NO_FOCUS} for none. */
-    public static final long NO_FOCUS = 0L;
-
     @NonNull private final Host mHost;
-    private long mFocusedLinuxId = NO_FOCUS;
 
     public LinuxAppContent(@NonNull Host host) {
         mHost = host;
-    }
-
-    /**
-     * The host's id of the Linux window focused on the desktop now, the one the launcher's
-     * keyboard and a hardware keyboard type into; {@link #NO_FOCUS} while none is. Set before the
-     * host hears of the focus, so the typing claim it settles reads the new owner.
-     */
-    public long focusedLinuxId() {
-        return mFocusedLinuxId;
     }
 
     @Override
@@ -89,15 +77,11 @@ public final class LinuxAppContent implements TilingPaneContent {
 
     @Override
     public void park(long paneId, long contentId) {
-        if (mFocusedLinuxId == contentId) mFocusedLinuxId = NO_FOCUS;
         mHost.release(contentId);
     }
 
     @Override
     public void focus(long paneId, long contentId, boolean focused) {
-        if (focused) mFocusedLinuxId = contentId;
-        // A late unfocus of the window focus has already left keeps the new one's.
-        else if (mFocusedLinuxId == contentId) mFocusedLinuxId = NO_FOCUS;
         mHost.focus(contentId, focused);
     }
 
