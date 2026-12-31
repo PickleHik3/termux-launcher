@@ -11120,6 +11120,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTerminalView == null || mPreferences == null)
             return;
         mTerminalView.setSplitChar(searchPrefixChar());
+        if (mPaneController == null) return;
+        for (TerminalView view : mPaneController.allPaneViews()) view.setSplitChar(searchPrefixChar());
     }
 
     public void addTermuxActivityRootViewGlobalLayoutListener() {
@@ -12400,8 +12402,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             mPreferences.setTerminalCursorTrailStyle(text.substring(4));
                         }
                         mPreferences.setTerminalCursorTrailEnabled(on);
-                        applyTrailStyleAndRetroEffect();
-                        applyCursorTrailEnabledToPanes();
                         break;
                     }
                     case FONT: {
@@ -12426,8 +12426,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case EFFECT_CURVE:
                     case EFFECT_ASSISTANT:
                         com.termux.app.editmode.EffectSettings.write(mPreferences, key, value);
-                        applyTrailStyleAndRetroEffect();
-                        applyCursorTrailEnabledToPanes();
                         break;
                     // The rim is the windows' look: their listener dresses them again.
                     case RIM: mPreferences.setTrmxWindowsRimShown((Integer) value != 0); break;
@@ -12447,8 +12445,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         else if (COMPOSITE.equals(key)) mPreferences.setTerminalRetroCompositeEnabled((Integer) value != 0);
                         else if (IDLE_ANIMATIONS.equals(key)) mPreferences.setIdleAnimationsEnabled((Integer) value != 0);
                         else mPreferences.setIdleTearRate((String) value);
-                        applyTrailStyleAndRetroEffect();
-                        applyCursorTrailEnabledToPanes();
                         break;
                     case FULL_SCREEN: applyFullScreenSetting((Integer) value != 0); break;
                     case ADAPTIVE_LEGIBILITY:
@@ -18610,7 +18606,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     boolean toggleCursorTrail() {
         boolean enabled = !mPreferences.isTerminalCursorTrailEnabled();
         mPreferences.setTerminalCursorTrailEnabled(enabled);
-        applyCursorTrailEnabledToPanes();
         return enabled;
     }
 
@@ -18649,7 +18644,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Push the cursor trail style and the terminal effect into the pane controller (kitty.conf
      * {@code custom_shaders} still wins for the trail inside it), and the effect's screen over the
      * whole Workspace ({@link com.termux.app.chrome.RetroStage}). Called when the controller is
-     * created, from edit mode's live preview and from {@link #reloadActivityStyling}.
+     * created, when one of their settings is written and from {@link #reloadActivityStyling}.
      */
     private void applyTrailStyleAndRetroEffect() {
         if (mPreferences == null)
@@ -24996,6 +24991,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case APP_ICONS:
                 applyAppIconSettings();
+                break;
+            case TERMINALS:
+                applyTrailStyleAndRetroEffect();
+                applyCursorTrailEnabledToPanes();
+                break;
+            case SEARCH_PREFIX:
+                applySearchPrefix();
                 break;
             case EDIT_COLOURS:
                 mEditModePanes.forgetScheme();

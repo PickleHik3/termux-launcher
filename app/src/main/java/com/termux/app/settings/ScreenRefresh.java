@@ -49,6 +49,10 @@ public final class ScreenRefresh {
         HOME_WIDGETS,
         /** The dots on app icons, wherever those show, and the ticks of a finger moving over them. */
         APP_ICONS,
+        /** The terminals' effect with all that is dressed for it, and the streak behind their cursor. */
+        TERMINALS,
+        /** The character that starts app search in a terminal. */
+        SEARCH_PREFIX,
         /** The terminals' colours as edit mode draws them. */
         EDIT_COLOURS,
         /**
@@ -89,6 +93,13 @@ public final class ScreenRefresh {
         on(SettingDeclarations.HOME_NUMERALS.key, Part.HOME_WIDGETS);
         on(SettingDeclarations.NOTIFICATION_DOTS.key, Part.APP_ICONS);
         on(SettingDeclarations.LAUNCHER_VIBRATION.key, Part.APP_ICONS);
+        for (String key : new String[] {TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT, TERMUX_APP.KEY_TERMINAL_RETRO_CONTROLS,
+            TERMUX_APP.KEY_TERMINAL_RETRO_STRENGTH, TERMUX_APP.KEY_TERMINAL_RETRO_CURVE, TERMUX_APP.KEY_TERMINAL_RETRO_ASSISTANT,
+            TERMUX_APP.KEY_TERMINAL_RETRO_COMPOSITE, SettingDeclarations.IDLE_ANIMATIONS.key,
+            SettingDeclarations.IDLE_TEAR_RATE.key, TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL,
+            TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL_STYLE}) on(key, Part.TERMINALS);
+        on(TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR, Part.SEARCH_PREFIX);
+        on(TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR_ENABLED, Part.SEARCH_PREFIX);
     }
 
     private static void on(String key, Part first, Part... more) {

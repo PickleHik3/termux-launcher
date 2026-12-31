@@ -110,12 +110,13 @@ public class ScreenRefreshTest {
 
     /** The other direction: nothing but a part here follows these, so one that is left out saves and changes nothing on screen. */
     @Test
-    public void everySettingOfTheDockTheWindowsAndHomeLeftToListenersHasAPart() {
+    public void everySettingOfTheDockTheWindowsHomeAndTheTerminalsLeftToListenersHasAPart() {
         List<String> none = new ArrayList<>();
         for (SettingDeclaration each : SettingDeclarations.ALL) {
             if (each.refresh != SettingRefresh.LISTENER || each.store != SettingDeclaration.Store.APP_PREFERENCES) continue;
             if (!each.id.matches("(bar|windows)\\..*|linux\\.opacity|terl\\.drawer_tool|home\\.(label.*|folders|lock_layout|numerals)"
-                + "|notifications\\.dots|system\\.launcher_vibration")) continue;
+                + "|notifications\\.dots|system\\.launcher_vibration|motion\\.(cursor_trail|idle_.*)"
+                + "|terminal\\.(effect.*|control_style)|drawer\\.search_prefix.*")) continue;
             if (ScreenRefresh.of(each.key).isEmpty()) none.add(each.id);
         }
         assertEquals(Collections.emptyList(), none);
