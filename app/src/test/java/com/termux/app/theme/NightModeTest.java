@@ -106,6 +106,23 @@ public class NightModeTest {
         assertFalse("the phone is in day", NightMode.isNight(application));
     }
 
+    /** What is laid over a card with no activity: the card still follows a turned phone, its size and its font. */
+    @Test
+    public void onlyDayOrNightLeavesTheRestToThePhone() {
+        for (boolean night : new boolean[] {true, false}) {
+            Configuration only = NightMode.only(night);
+            assertEquals(night, NightMode.isNight(only));
+            Configuration phone = new Configuration(RuntimeEnvironment.getApplication().getResources().getConfiguration());
+            phone.fontScale = 1.3f;
+            phone.orientation = Configuration.ORIENTATION_LANDSCAPE;
+            phone.densityDpi = 480;
+            phone.screenWidthDp = 777;
+            Configuration card = new Configuration(phone);
+            card.updateFrom(only);
+            assertEquals(NightMode.forced(phone, night), card);
+        }
+    }
+
     private static Configuration configuration(int nightMask) {
         Configuration configuration = new Configuration();
         configuration.uiMode = (configuration.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | nightMask;

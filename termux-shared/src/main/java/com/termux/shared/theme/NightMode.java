@@ -99,6 +99,18 @@ public enum NightMode {
     }
 
     /**
+     * Night or day and nothing else, to lay over a context that goes on following the phone in the rest, a turned
+     * screen too ({@code applyOverrideConfiguration}).
+     */
+    @NonNull
+    public static Configuration only(boolean night) {
+        Configuration only = new Configuration();
+        only.fontScale = 0f;
+        only.uiMode = night ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        return only;
+    }
+
+    /**
      * Get {@link NightMode} for {@code name} if found, otherwise {@code null}.
      */
     @Nullable
