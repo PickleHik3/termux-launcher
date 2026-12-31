@@ -34,6 +34,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,7 +46,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Edit mode's Wallpaper card on a journal, for a test: its real pages over the real settings and
- * shader files, opened on a shader that plays, with one recent photo and two shaders of the user's.
+ * shader files, opened on a shader that plays, with two recent photos and two shaders of the user's.
  * Only the photo on the screen and on the phone is a stand-in, and the launcher is not the home app,
  * so the switch for the phone's wallpaper shows.
  */
@@ -80,11 +81,11 @@ public final class WallpaperCardRig {
         mEnv = new FakeEditEnv(folder);
         mWallpaper = new EditWallpaper(new PendingWallpaper(mPort), mEnv, () -> { });
         mWallpaper.attach(journal);
-        File recent = new File(folder, "recent.png");
-        Files.write(recent.toPath(), new byte[] {1});
+        File[] recents = {new File(folder, "recent.png"), new File(folder, "older.png")};
+        for (File recent : recents) Files.write(recent.toPath(), new byte[] {1});
         ContextThemeWrapper themed =
             new ContextThemeWrapper(activity, R.style.Theme_TermuxActivity_DayNight_NoActionBar);
-        WallpaperPickerPage picker = new WallpaperPickerPage(themed, mWallpaper.slots(new Slots(recent)),
+        WallpaperPickerPage picker = new WallpaperPickerPage(themed, mWallpaper.slots(new Slots(Arrays.asList(recents))),
             new WallpaperPickerPage.Listener() {
                 @Override public void onPickPhoto(@NonNull WallpaperSlots.Slot slot,
                                                   @NonNull WallpaperPickerPage.ReturnState back) { }
@@ -109,10 +110,10 @@ public final class WallpaperCardRig {
     }
 
     private final class Slots implements WallpaperPickerPage.Slots {
-        private final File mRecent;
+        private final List<File> mRecents;
 
-        Slots(@NonNull File recent) {
-            mRecent = recent;
+        Slots(@NonNull List<File> recents) {
+            mRecents = recents;
         }
 
         @NonNull @Override public WallpaperSlots.State read() {
@@ -123,7 +124,7 @@ public final class WallpaperCardRig {
                                     @Nullable WallpaperSlots.Callback cb) { }
 
         @NonNull @Override public List<File> recents() {
-            return Collections.singletonList(mRecent);
+            return mRecents;
         }
 
         @Override public boolean isHomeApp() {
