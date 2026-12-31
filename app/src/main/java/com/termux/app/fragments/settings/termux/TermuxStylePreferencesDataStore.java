@@ -144,9 +144,7 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 mPreferences.setAppLauncherAzDoubleTapLockEnabled(value);
                 break;
             case "app_launcher_input_char_enabled":
-                // The running terminals take the new prefix (or none) with the styling sync.
                 mPreferences.setAppLauncherInputCharEnabled(value);
-                scheduleTermuxActivityStylingSync(false);
                 break;
             default:
                 break;
@@ -260,7 +258,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 break;
             case "app_launcher_input_char":
                 mPreferences.setAppLauncherInputChar(value);
-                scheduleTermuxActivityStylingSync(false);
                 break;
             case "app_launcher_az_lock_method":
                 mPreferences.setAppLauncherAzLockMethod(value);

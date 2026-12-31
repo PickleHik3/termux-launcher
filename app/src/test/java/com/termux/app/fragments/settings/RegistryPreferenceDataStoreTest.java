@@ -68,7 +68,7 @@ public class RegistryPreferenceDataStoreTest {
         RegistryPreferenceDataStore store = store(true);
         store.putInt("status_bar_cutout_margin", 12);
         assertEquals(12, store.getInt("status_bar_cutout_margin", 0));
-        assertEquals(Collections.singletonList(SettingRefresh.RESTYLE), refreshed);
+        assertTrue("the screen follows the store by itself (ScreenRefresh)", refreshed.isEmpty());
     }
 
     @Test
