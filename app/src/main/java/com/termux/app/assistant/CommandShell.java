@@ -343,6 +343,7 @@ final class CommandShell {
             }
         }
         AssistantShellText.Place from = main.call(() -> {
+            if (takenBack) return null;
             AssistantShellText.Place at = AssistantShellText.cursor(session.getEmulator());
             Look is = lookNow();
             if (!is.busy()) {
@@ -689,10 +690,12 @@ final class CommandShell {
      */
     @Nullable
     private Look freshPrompt(@NonNull Look at) {
-        main.call(() -> {
+        Boolean dropped = main.call(() -> {
+            if (takenBack) return false;
             session.write("\u0003");
             return true;
         });
+        if (Boolean.FALSE.equals(dropped)) return null;
         long until = MainCalls.now() + PROMPT_MS;
         while (MainCalls.now() < until && MainCalls.sleep(LOOK_MS)) {
             Look is = look();

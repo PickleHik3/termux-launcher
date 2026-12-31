@@ -14,7 +14,7 @@ changes to the user's files and settings (Auto, the default), or only losses (Fu
 _Avoid_: permissions, sandbox
 
 **Assistant's terminal**:
-The shell an online model runs terminal programs in, one a chat, apart from the user's own (`AssistantShells`,
+The shell an online model runs terminal programs in, one a chat, apart from the user's own (`AssistantShells` keeps whose each is, `CommandShell` drives it,
 ADR 0075). While it works the AI page shows it in a window among the dots; "Open in Workspace" makes
 it a pane of the user's. The panes of a Workspace it sets up are the user's from the start. A terminal
 the user shares with a chat stays theirs: the model reads it, and types there on the user's yes.

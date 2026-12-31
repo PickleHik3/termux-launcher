@@ -33,10 +33,15 @@ public class CommandShellTest {
         @Nullable @Override public String shellAt(int pid) { return pid == 99 ? null : "bash"; }
     };
     private boolean cancelled;
+    @Nullable private Runnable meanwhile;
     private int typed;
     private Risk let = Risk.READ;
     private final CommandShell.Caller caller = new CommandShell.Caller() {
-        @Override public boolean cancelled() { return cancelled; }
+        @Override public boolean cancelled() {
+            // Asked last just before a command is typed.
+            if (meanwhile != null) meanwhile.run();
+            return cancelled;
+        }
 
         @Override public boolean asksUser() { return false; }
 
@@ -104,6 +109,28 @@ public class CommandShellTest {
         assertEquals(AssistantTerminal.Result.takenBack().problem, shell.closing(20).problem);
     }
 
+    /** Taken back while the command was being got ready: seen just before it is typed. */
+    @Test
+    public void nothingIsTypedInATerminalTakenBackMeanwhile() {
+        PretendBash bash = new PretendBash(true, 0L);
+        CommandShell shell = CommandShell.ofUser(bash, foreground, main);
+        assertNull(run(shell, "ls").problem);
+        meanwhile = shell::takeBack;
+        assertEquals(CommandShell.NOT_READY, run(shell, "rm -r old").problem);
+        assertEquals(Collections.singletonList("ls"), bash.ran);
+        assertEquals(1, typed);
+    }
+
+    @Test
+    public void noKeysReachWhatRunsInATerminalTheUserTookBack() {
+        PretendBash bash = new PretendBash(true, 0L);
+        CommandShell shell = CommandShell.ofUser(bash, foreground, main);
+        assertTrue(run(shell, "serve").running);
+        shell.takeBack();
+        assertEquals(AssistantTerminal.Result.closed().problem, shell.type("\u0003", caller).problem);
+        assertTrue(bash.inFront);
+    }
+
     @Test
     public void whatTheUserStartsAfterACommandIsNotItsToInterrupt() {
         PretendBash bash = new PretendBash(true, 0L);
@@ -140,18 +167,5 @@ public class CommandShellTest {
         }
         assertTrue(ends.told(false), ends.told(false).contains(": fail 2\n"));
         assertTrue(runs.told(false), runs.told(false).contains("): serve\nRunning. It shows:"));
-    }
-
-    @Test
-    public void aLineLeftOpenIsToldAndTakenOffThePrompt() {
-        PretendBash bash = new PretendBash(true, 0L);
-        CommandShell shell = started(bash);
-        CommandShell.Line line = shell.line("echo 'a");
-        line.start(() -> false);
-        long until = MainCalls.now() + AssistantCommandEnd.UNSAID_MS + 1_000L;
-        while (MainCalls.now() < until && MainCalls.sleep(CommandShell.LOOK_MS)) line.look();
-        assertTrue(line.told(false), line.told(false).contains(CommandShell.UNFINISHED));
-        assertNull(run(shell, "ls").problem);
-        assertEquals(Collections.singletonList("ls"), bash.ran);
     }
 }

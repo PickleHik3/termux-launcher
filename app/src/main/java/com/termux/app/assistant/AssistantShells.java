@@ -1001,9 +1001,16 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     /** See {@link CommandShell#await}: gone too once it is no longer {@code owner}'s {@code pane}. */
     @NonNull
     CommandShell.Came awaitCalled(long owner, int pane, @Nullable String text, long waitMs, @NonNull BooleanSupplier cancelled) {
-        Shell shell = onMain(() -> running(owner, pane));
-        return shell == null ? CommandShell.Came.GONE
-            : shell.at.await(text, waitMs, caller(owner, shell, cancelled), () -> running(owner, pane) == shell);
+        long until = now() + waitMs;
+        java.util.Optional<Shell> found;
+        // No answer from a busy main thread is not a terminal that is gone.
+        while ((found = onMain(() -> java.util.Optional.ofNullable(running(owner, pane)))) == null) {
+            if (cancelled.getAsBoolean() || now() >= until || !sleep(CommandShell.LOOK_MS)) return CommandShell.Came.TIME;
+        }
+        if (!found.isPresent()) return CommandShell.Came.GONE;
+        Shell shell = found.get();
+        return shell.at.await(text, Math.max(0L, until - now()), caller(owner, shell, cancelled),
+            () -> running(owner, pane) == shell);
     }
 
     /** What the last command of {@code pane} printed, all of it that is kept; its last {@code lines} lines when it ran none. */
