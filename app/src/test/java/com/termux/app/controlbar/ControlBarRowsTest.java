@@ -63,6 +63,23 @@ public class ControlBarRowsTest {
     }
 
     @Test
+    public void theAiPageStandsBesideAWorkspaceTooHoweverItsFrontIsPutTogether() {
+        ControlBarFront bare = ControlBarFront.workspace(2, null, Collections.<ControlBarFront.Pane>emptyList(), -1);
+        assertFalse(ControlBarRows.of(bare).assistantFirst);
+        ControlBarFront front = bare.withAiPage(true).named("work").withDisplayLevel(0)
+            .withWindows(Collections.<com.termux.app.tiling.Windows.Shape>emptyList())
+            .withWorkspaces(Collections.<ControlBarFront.Workspace>emptyList())
+            .withFoldTabs(Collections.<ControlBarFront.FoldTab>emptyList());
+        ControlBarRows rows = ControlBarRows.of(front);
+        assertTrue(rows.assistantFirst);
+        assertTrue("its icon is no window", rows.marks.isEmpty());
+        assertTrue(rows.withToolFirst(ControlBarTool.WINDOW_MENU).assistantFirst);
+        assertFalse(rows.equals(ControlBarRows.of(front.withAiPage(false))));
+        // Home has a mark for it in its pill.
+        assertFalse(ControlBarRows.of(ControlBarFront.home(2, 0, true, false).withAiPage(true)).assistantFirst);
+    }
+
+    @Test
     public void noAssistantMarkWhileTheAiPageIsOff() {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.home(2, 1, false, true));
         assertEquals(2, rows.marks.size());
