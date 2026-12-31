@@ -1,0 +1,148 @@
+package com.termux.app.chrome;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import androidx.annotation.NonNull;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.shadows.ShadowChoreographer;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
+
+/** The wallpaper goes with the place in front: under the finger with a slide, by itself without one. */
+@RunWith(RobolectricTestRunner.class)
+public class WallpaperPanTest {
+
+    private static final int W = 1000;
+    private static final int H = 2000;
+
+    private final class Place implements WallpaperPan.Host {
+        float column;
+        float row;
+        int homePages = 3;
+        boolean still;
+        int drawn;
+        // A picture of three screens by two, Home's view in the middle of the top: 500 px to each side, 250 below.
+        final WallpaperFrame frame = WallpaperFrame.of(0, 0, W, H, true, true,
+            new WallCanvasRecord(3 * W, 2 * H, new int[] {W, 0, 2 * W, H}, 0, 0, null), null, 0, 0);
+
+        @Override public float column() { return column; }
+        @Override public float row() { return row; }
+        @Override public int homePages() { return homePages; }
+        @NonNull @Override public WallpaperFrame frame() { return frame; }
+        @Override public int widthPx() { return W; }
+        @Override public int heightPx() { return H; }
+        @Override public boolean reducedMotion() { return still; }
+        @Override public float springTime() { return 1f; }
+        @Override public void placed(float column, float row, boolean across) {}
+        @Override public void redraw(boolean pagesReaimed) { drawn++; }
+    }
+
+    private final Place mPlace = new Place();
+    private final WallpaperParallax mOffset = new WallpaperParallax();
+    private final WallpaperPan mPan = new WallpaperPan(mOffset, mPlace);
+
+    /** The animator's clock moves only as the test moves it. */
+    @Before public void setUp() {
+        ShadowChoreographer.setPaused(true);
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+    }
+
+    private void go(float column, float row) {
+        mPlace.column = column;
+        mPlace.row = row;
+    }
+
+    private static void pass(long ms) {
+        for (long at = 0; at < ms; at += 16) ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS);
+    }
+
+    @Test public void aSlideTakesThePictureAlong() {
+        go(1f, 1f);
+        mPan.follow(false);
+        assertEquals(125f, mOffset.offsetPx(), 0.01f);
+        assertEquals(200f, mOffset.offsetYPx(), 0.01f);
+        assertTrue(mPan.atRest());
+        go(1.5f, 1f);
+        mPan.follow(false);
+        assertEquals(187.5f, mOffset.offsetPx(), 0.01f);
+        assertFalse("half way it is not at rest", mPan.atRest());
+    }
+
+    @Test public void nothingIsDrawnAgainWhereNothingMoved() {
+        go(1f, 0f);
+        mPan.follow(false);
+        int drawn = mPlace.drawn;
+        mPan.follow(false);
+        assertEquals(drawn, mPlace.drawn);
+    }
+
+    @Test public void aWindowClosedBeforeThisOneHasThePictureGlide() {
+        go(3f, 1f);
+        mPan.follow(false);
+        go(2f, 1f);
+        mPan.glide();
+        assertEquals("it starts where it stood", 375f, mOffset.offsetPx(), 1f);
+        assertFalse(mPan.atRest());
+        pass(60);
+        assertTrue("it is on its way: " + mOffset.offsetPx(), mOffset.offsetPx() < 374f && mOffset.offsetPx() > 250f);
+        pass(3000);
+        assertEquals(250f, mOffset.offsetPx(), 0.01f);
+        assertTrue(mPan.atRest());
+    }
+
+    @Test public void aSwipeDuringAGlideTakesThePictureAlong() {
+        go(3f, 0f);
+        mPan.follow(false);
+        go(1f, 0f);
+        mPan.glide();
+        pass(60);
+        float glides = mOffset.offsetPx();
+        go(0.5f, 0f);
+        mPan.follow(false);
+        assertEquals("by what the finger went", glides - 62.5f, mOffset.offsetPx(), 0.01f);
+        pass(3000);
+        assertEquals(62.5f, mOffset.offsetPx(), 0.01f);
+    }
+
+    @Test public void aHomePageLessHasThePictureGlideToo() {
+        go(2f, 0f);
+        mPan.follow(false);
+        go(1f, 0f);
+        mPlace.homePages = 2;
+        mPan.follow(false);
+        assertEquals("no jump", 250f, mOffset.offsetPx(), 1f);
+        pass(3000);
+        assertEquals(125f, mOffset.offsetPx(), 0.01f);
+    }
+
+    @Test public void withMotionReducedItLandsAtOnce() {
+        mPlace.still = true;
+        go(3f, 0f);
+        mPan.follow(false);
+        go(0f, 0f);
+        mPan.glide();
+        assertEquals(0f, mOffset.offsetPx(), 0f);
+        assertTrue(mPan.atRest());
+    }
+
+    @Test public void heldItMovesNoMore() {
+        go(3f, 0f);
+        mPan.follow(false);
+        go(1f, 0f);
+        mPan.glide();
+        mPan.hold();
+        float held = mOffset.offsetPx();
+        pass(3000);
+        mPan.follow(false);
+        mPan.glide();
+        assertEquals(held, mOffset.offsetPx(), 0f);
+    }
+}

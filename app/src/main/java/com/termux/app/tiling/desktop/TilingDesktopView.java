@@ -5276,6 +5276,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return Math.min(1f, share);
         }
 
+        /**
+         * The window in view, from 0, between two while they slide; NaN where one pane has the room to itself and
+         * the row does not stand for its windows (folded, maximised, full screen).
+         */
+        float windowInView() {
+            if (mRowFolded || mWindowLefts.length == 0) return Float.NaN;
+            return com.termux.app.wall.WallMap.windowAt(-mStrip.getTranslationX(), mWindowLefts);
+        }
+
         /** Which panes show at {@code scroll}, as one number: it changes when a pane crosses the viewport's edge. */
         private int visibleSig(float scroll) {
             ScrollingLayoutPolicy.Layout layout = mLayout;

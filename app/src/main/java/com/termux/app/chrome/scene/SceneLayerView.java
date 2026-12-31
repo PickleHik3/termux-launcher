@@ -398,7 +398,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
     /**
      * The view's pan, in screens: how far the pages have moved the wall from the home view,
-     * anchored on Home page 1 ({@code WallCanvas#anchoredPanPx} over the screen's width). It is
+     * anchored on Home page 1 ({@code WallMap#acrossPx} over the screen's width). It is
      * {@code tlViewOffset.x} of a shader and the window of a framed video ({@code Spec#videoHome}).
      * Per frame of a slide: stores a number and, when it moved, asks for one draw, for a framed
      * video and for a shader that declares {@code tlViewOffset}; nothing otherwise.
@@ -419,7 +419,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     }
 
     /**
-     * The stack's pan down under Trmx, in screen heights ({@code WallCanvas#stackPanPx} over the
+     * The stack's pan down under Trmx, in screen heights ({@code WallMap#downPx} over the
      * screen's height): {@code tlViewOffset.y} of a shader and the window's drop for a framed video.
      * Per frame of a move through the stack: as {@link #setWallPan}, one number and one draw.
      */
