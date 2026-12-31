@@ -185,6 +185,7 @@ public final class WallpaperSteps {
             if (e.getValue() != null && chain.contains(e.getValue())) continue;
             mSteps.forget(e.getKey());
             mPhotos.remove(e.getKey());
+            went();
         }
         int from = 0;
         for (int i = 0; i < chain.size(); i++) if (mPhotos.containsValue(chain.get(i))) from = i + 1;
@@ -198,6 +199,7 @@ public final class WallpaperSteps {
     public void abandoned() {
         for (Long token : new ArrayList<>(mPhotos.keySet())) mSteps.forget(token);
         mPhotos.clear();
+        went();
     }
 
     /** The engine dropped its oldest candidate: the oldest photo step goes with it. */
@@ -206,6 +208,12 @@ public final class WallpaperSteps {
         Long oldest = mPhotos.keySet().iterator().next();
         mPhotos.remove(oldest);
         mSteps.forget(oldest);
+        went();
+    }
+
+    /** Steps went without the journal's Undo or Revert: it tells who shows them. */
+    private void went() {
+        if (mJournal != null) mJournal.stepsWent();
     }
 
     /** Edit mode closed (Done or Revert): nothing is left to undo. */
