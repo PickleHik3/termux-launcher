@@ -2,6 +2,9 @@ package com.termux.app.wall;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.tiling.StackAxis;
+import com.termux.app.tiling.StackStep;
+
 /**
  * Which part of the wallpaper a place shows. Every place has a fixed spot, a column and a row, and the spot
  * alone decides: whatever else is open or closed, a place keeps its part of the picture, so the picture tells
@@ -37,16 +40,26 @@ public final class WallMap {
 
     /**
      * The column in front. {@code homeColumn} is Home's row where it stands now: a page from 0, -1 the
-     * Assistant's, between two while they slide. {@code position} is the stack's ({@code 0} Home, {@code n}
-     * Workspace n), between two while it moves.
+     * Assistant's, between two while they slide. {@code position} is the stack's on {@code step}, between two
+     * places while it moves.
      */
-    public static float column(float homeColumn, int homePages, float position, boolean beside,
-                               @NonNull Windows windows) {
-        int level = (int) Math.floor(Math.max(0f, position));
-        float on = Math.max(0f, position) - level;
-        float at = columnOf(level, homeColumn, homePages, beside, windows);
+    public static float column(float homeColumn, int homePages, float position, @NonNull StackStep step,
+                               @NonNull StackAxis axis, @NonNull Windows windows) {
+        int from = (int) Math.floor(Math.max(0f, position));
+        float on = Math.max(0f, position) - from;
+        float at = columnOf(step.levelAt(from, axis), homeColumn, homePages, axis.sideways(), windows);
         if (on == 0f) return at;
-        return at + (columnOf(level + 1, homeColumn, homePages, beside, windows) - at) * on;
+        return at + (columnOf(step.levelAt(from + 1, axis), homeColumn, homePages, axis.sideways(), windows) - at) * on;
+    }
+
+    /** The column of the place at {@code level} at rest: Home's page {@code column}, or a Workspace's window from 0. */
+    public static float columnOf(int level, int column, int homePages, @NonNull StackAxis axis) {
+        return column + (level > 0 && axis.sideways() ? homePages : 0);
+    }
+
+    /** The row of the place at {@code level} at rest; {@code firstLevel} as in {@link #row}. */
+    public static float rowOf(int level, @NonNull StackAxis axis, int firstLevel) {
+        return rowOf(level, 0f, axis.sideways() ? 1 : firstLevel);
     }
 
     private static float columnOf(int level, float homeColumn, int homePages, boolean beside,
@@ -55,9 +68,22 @@ public final class WallMap {
         return (beside ? homePages : 0) + windows.columnAt(level);
     }
 
-    /** The row in front; {@code firstLevel} is the stack's top: 0 Home, or 1 where there is none. */
-    public static float row(float position, int firstLevel, boolean beside) {
-        return Math.max(0f, position - (beside ? 1 : firstLevel));
+    /**
+     * The row in front; {@code firstLevel} is the stack's top: 0 Home, or 1 where there is none. The Assistant has the
+     * row of the Workspace it stands beside, {@code assistantBy} (0: Home's), and gives it up on the way to Home.
+     */
+    public static float row(float homeColumn, int assistantBy, float position, @NonNull StackStep step,
+                            @NonNull StackAxis axis, int firstLevel) {
+        int top = axis.sideways() ? 1 : firstLevel;
+        float home = Math.max(0, assistantBy - top) * Math.max(0f, Math.min(1f, -homeColumn));
+        int from = (int) Math.floor(Math.max(0f, position));
+        float on = Math.max(0f, position) - from;
+        float at = rowOf(step.levelAt(from, axis), home, top);
+        return on == 0f ? at : at + (rowOf(step.levelAt(from + 1, axis), home, top) - at) * on;
+    }
+
+    private static float rowOf(int level, float home, int top) {
+        return level == 0 ? home : Math.max(0, level - top);
     }
 
     /**

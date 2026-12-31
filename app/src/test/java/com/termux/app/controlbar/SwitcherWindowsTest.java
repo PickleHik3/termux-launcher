@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.Place;
+import com.termux.app.tiling.StackWalk;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.PaneSpec;
 
@@ -69,8 +70,8 @@ public class SwitcherWindowsTest {
                 switch (dir) {
                     case LEFT: return stack.focusLeft();
                     case RIGHT: return stack.focusRight();
-                    case UP: return stack.focusUp();
-                    case DOWN: return stack.focusDown();
+                    case UP: return StackWalk.up(stack);
+                    case DOWN: return StackWalk.down(stack);
                     default: return false;
                 }
             }

@@ -1216,6 +1216,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.WallpaperFrame.of(0, 0, 0, 0, false, null, null, 0, 0);
     /** The stack's live position, its top and its last Workspace with panes, as Trmx told them. */
     private float mStackPosition;
+    /** The step {@link #mStackPosition} is read on. */
+    @NonNull private com.termux.app.tiling.StackStep mStackStep =
+        com.termux.app.tiling.StackStep.ofHome(com.termux.app.tiling.StackAxis.BELOW);
     private int mStackFirstLevel;
     private int mStackLastLevel;
     /** Where Trmx's Workspaces stand against Home ({@code workspaces.place}), read when Trmx starts and when it changes. */
@@ -4504,15 +4507,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Where the user is on the map of places, and what shows the wallpaper. */
     private final class WallpaperPanHost implements com.termux.app.chrome.WallpaperPan.Host {
-        @Override public float column() {
+        /** Home's row where it stands now: a page from 0, -1 the Assistant's. */
+        private float homeColumn() {
             com.termux.app.wall.PaneWallController wall = mPaneWallController;
-            float home = wall == null ? 0f : wall.rowPosition() - wall.homeRowStop(0);
-            return mTilingDesktop == null ? home : com.termux.app.wall.WallMap.column(home, homePages(),
-                mStackPosition, mStackAxis.sideways(), mTilingDesktop);
+            return wall == null ? 0f : wall.rowPosition() - wall.homeRowStop(0);
+        }
+
+        @Override public float column() {
+            return mTilingDesktop == null ? homeColumn() : com.termux.app.wall.WallMap.column(homeColumn(),
+                homePages(), mStackPosition, mStackStep, mStackAxis, mTilingDesktop);
         }
 
         @Override public float row() {
-            return com.termux.app.wall.WallMap.row(mStackPosition, mStackFirstLevel, mStackAxis.sideways());
+            return com.termux.app.wall.WallMap.row(homeColumn(),
+                mTilingDesktop == null ? 0 : mTilingDesktop.assistantStandsBy(), mStackPosition, mStackStep,
+                mStackAxis, mStackFirstLevel);
         }
 
         /** Home's pages in its row, without the Assistant's; none where there is no Home. */
@@ -4574,7 +4583,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mStackAxis = axis;
         if (mTilingDesktop != null) mTilingDesktop.setStackAxis(axis);
         mWallpaperPan.follow(false);
-        mGround.onStackMoved(mStackPosition, axis.sideways());
+        mGround.onStackMoved(mStackPosition, mStackStep.side);
     }
 
     /** Whether a scene may drift at all, down or sideways: Wallpaper Drift on, motion not reduced, portrait. */
@@ -18576,10 +18585,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public void toPicture(@NonNull com.termux.app.glass.WindowSpot spot, @NonNull Rect out) {
                 getWallpaperCaptureFrameRect();
-                boolean beside = mStackAxis.sideways();
-                float column = com.termux.app.wall.WallMap.column(spot.column, homePagesInRow(), spot.level, beside,
-                    level -> spot.column);
-                float row = com.termux.app.wall.WallMap.row(spot.level, mStackFirstLevel, beside);
+                float column = com.termux.app.wall.WallMap.columnOf(spot.level, spot.column, homePagesInRow(), mStackAxis);
+                float row = com.termux.app.wall.WallMap.rowOf(spot.level, mStackAxis, mStackFirstLevel);
                 out.set(spot.onScreen);
                 out.offset(Math.round(mWallpaperPan.restPx(column)), Math.round(com.termux.app.wall.WallMap.downPx(
                     row, getResources().getDisplayMetrics().heightPixels, mWallpaperFrame.panDownPx())));
@@ -24288,13 +24295,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (slides) mWallpaperPan.follow(false);
             else mWallpaperPan.glide();
         });
-        mTilingDesktop.setStackWatcher((position, firstLevel, lastLevel) -> {
+        mTilingDesktop.setStackWatcher((position, step, firstLevel, lastLevel) -> {
             mStackPosition = position;
+            mStackStep = step;
             mStackFirstLevel = firstLevel;
             mStackLastLevel = lastLevel;
             mWallpaperPan.follow(false);
             if (mControlBarLayout != null) mControlBarLayout.tellDockCover();
-            mGround.onStackMoved(position, mStackAxis.sideways());
+            mGround.onStackMoved(position, step.side);
             mRetro.sync();
         });
         applyStackAxis(com.termux.app.tiling.StackAxis.read(
@@ -26773,16 +26781,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mPaneController;
         }
 
-        @Override public void moveHome(float travel) {
+        @Override public void moveHome(float travel, @NonNull com.termux.app.tiling.StackStep step) {
             // Home is v1's content column: it goes up by its own height (its bottom reaches under
             // the control bar), so nothing of it jumps at the end of the slide. A translation each
             // step; away, it is INVISIBLE too (no focus into a Home off the screen), set on change.
             View column = findViewById(R.id.terminal_content_column);
             if (column == null) return;
-            // Below it goes up, Beside it goes left (the stack's axis owns which).
-            com.termux.app.tiling.StackAxis axis = mStackAxis;
-            float x = axis.homeShiftXPx(travel, column.getRight());
-            float y = axis.homeShiftYPx(travel, column.getBottom());
+            float x = step.homeShiftXPx(travel, column.getRight());
+            float y = step.homeShiftYPx(travel, column.getBottom());
             if (column.getTranslationX() != x) column.setTranslationX(x);
             if (column.getTranslationY() != y) column.setTranslationY(y);
             int visibility = travel >= 1f ? View.INVISIBLE : View.VISIBLE;

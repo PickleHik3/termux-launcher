@@ -16,6 +16,7 @@ import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.page.PageKind;
 import com.termux.app.terminal.TerminalSurfacePolicy;
+import com.termux.app.tiling.StackStep;
 import com.termux.app.wall.PaneWallLayout;
 import com.termux.app.wall.PaneWallPolicy;
 import com.termux.app.window.FramePipeline;
@@ -108,7 +109,7 @@ public final class ScreenGround {
     private final int[] mCellGrounds = new int[MAX_CELLS];
 
     private float mStackPosition;
-    private boolean mStackSideways;
+    @NonNull private StackStep.Side mStackSide = StackStep.Side.BELOW;
 
     /** What a bare window in front wears, run on to the screen's edges; null for none. */
     @Nullable private BareGround mBare;
@@ -239,7 +240,7 @@ public final class ScreenGround {
         strip.setPosition(current, wall.getWidth(), wall.offsetPx());
         // A fade under way sets the window's glass and ground itself, to the same end.
         if (mFade == null) wear(strip);
-        strip.setStackPosition(mStackPosition, mStackSideways);
+        strip.setStackPosition(mStackPosition, mStackSide);
         strip.setVisibility(View.VISIBLE);
         arm();
         read();
@@ -260,11 +261,11 @@ public final class ScreenGround {
     }
 
     /** Per frame of a stack move: the Wallpaper tint follows the Workspace; nothing is allocated. */
-    public void onStackMoved(float position, boolean sideways) {
+    public void onStackMoved(float position, @NonNull StackStep.Side side) {
         mStackPosition = position;
-        mStackSideways = sideways;
+        mStackSide = side;
         GroundStripView strip = shown();
-        if (strip != null) strip.setStackPosition(position, sideways);
+        if (strip != null) strip.setStackPosition(position, side);
         arm();
         if (strip != null) read();
     }

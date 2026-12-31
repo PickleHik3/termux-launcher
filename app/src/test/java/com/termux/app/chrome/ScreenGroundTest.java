@@ -19,6 +19,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.page.PageKind;
+import com.termux.app.tiling.StackStep;
 import com.termux.app.wall.PaneWallLayout;
 import com.termux.app.window.FramePipeline;
 import com.termux.app.window.FrameStep;
@@ -75,7 +76,7 @@ public class ScreenGroundTest {
 
     private void onWorkspace() {
         ground.dress(true, 0);
-        ground.onStackMoved(1f, false);
+        ground.onStackMoved(1f, StackStep.Side.BELOW);
         window.heard.clear();
     }
 
@@ -115,13 +116,13 @@ public class ScreenGroundTest {
         ground.dress(true, 0);
         assertEquals(HOME, ground.under(ABOVE));
         window.heard.clear();
-        ground.onStackMoved(0.5f, false);
+        ground.onStackMoved(0.5f, StackStep.Side.BELOW);
         assertEquals("between two places nothing is read", Collections.emptyList(), window.heard);
-        ground.onStackMoved(1f, false);
+        ground.onStackMoved(1f, StackStep.Side.BELOW);
         assertEquals(WORKSPACE, ground.under(ABOVE));
         assertEquals(Arrays.asList("changed", "read"), window.heard);
         window.heard.clear();
-        ground.onStackMoved(2f, false);
+        ground.onStackMoved(2f, StackStep.Side.BELOW);
         assertEquals("every Workspace has the same one", Collections.singletonList("read"), window.heard);
     }
 
@@ -191,14 +192,14 @@ public class ScreenGroundTest {
         assertEquals(0xFFE0E0E0, ground.underWindow());
         assertEquals("the bar's ink too", Arrays.asList("changed under the bar", "read"), window.heard);
         assertEquals(0, ground.withoutUnderWindow(ground::underWindow));
-        ground.onStackMoved(0f, false);
+        ground.onStackMoved(0f, StackStep.Side.BELOW);
         assertEquals("not on Home", 0, ground.underWindow());
     }
 
     @Test public void theHolesAreFollowedOnlyWhileTheTintIsInSight() {
         ground.dress(true, 0);
         assertFalse(frames.isArmed(FrameStep.WORKSPACE_GROUND));
-        ground.onStackMoved(1f, false);
+        ground.onStackMoved(1f, StackStep.Side.BELOW);
         assertTrue(frames.isArmed(FrameStep.WORKSPACE_GROUND));
         window.wallpaper = false;
         ground.cover(0xFF000000);
@@ -211,7 +212,7 @@ public class ScreenGroundTest {
         assertEquals("a split's reaches the chrome", 20, ground.blurUnder(8, true));
         assertEquals("and nothing else", 8, ground.blurUnder(8, false));
         assertEquals(30, ground.blurUnder(30, true));
-        ground.onStackMoved(0f, false);
+        ground.onStackMoved(0f, StackStep.Side.BELOW);
         assertEquals(8, ground.blurUnder(8, true));
     }
 
