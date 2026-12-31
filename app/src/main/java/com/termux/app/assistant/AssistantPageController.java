@@ -433,11 +433,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         return one.get(java.util.Calendar.YEAR) == two.get(java.util.Calendar.YEAR);
     }
 
-    @NonNull
-    private String displayTitle(@NonNull AssistantChat chat) {
-        return chat.title.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chat.title;
-    }
-
     // ------------------------------------------------------------------------ render
 
     private void scheduleRender() {
