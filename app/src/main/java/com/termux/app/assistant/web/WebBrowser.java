@@ -198,14 +198,23 @@ public final class WebBrowser {
                 }
             }
         }
-        step(chatId, Collections.singletonList(Arrays.asList("goto", url)), cancelled);
+        WebPage before = tab.page;
+        try {
+            step(chatId, Collections.singletonList(Arrays.asList("goto", url)), cancelled);
+        } catch (Failed e) {
+            // The program waits until all of a page has come. It is open also when a picture or a frame of it never does.
+            WebPage now = tab.page;
+            if (now == null || now.url.equals("about:blank") || before != null && now.isAt(before.url) || !String.valueOf(e.getMessage()).contains("timed out")) throw e;
+        }
     }
 
     /** What an earlier launcher process of the phone's left open in the Assistant's own profile: nobody knows it any more. */
     private void leftOver(BooleanSupplier cancelled) throws IOException {
         synchronized (beginning) {
             if (begun) return;
-            program.run(false, Collections.singletonList("shutdown"), null, cancelled);
+            // It says that it stopped before it has: until then it would take the next page, and end with it.
+            for (int asked = 0; asked < 10 && !cancelled.getAsBoolean(); asked++)
+                if (program.run(false, Collections.singletonList("shutdown"), null, cancelled).out.contains("no daemon running")) break;
             begun = true;
         }
     }

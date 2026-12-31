@@ -52,6 +52,8 @@ public final class WebFake implements WebBrowser.Program {
     private String opener = url;
     /** How often its helper has not heard of the tab yet. */
     int late;
+    /** How often a browser of an earlier launcher still answers after it was told to stop. */
+    int leftOver;
     /** How many of the next looks end in a tab that another browser opened meanwhile. */
     int astray;
 
@@ -111,6 +113,7 @@ public final class WebFake implements WebBrowser.Program {
                 throw new AssertionError(e);
             }
         }
+        if (words.get(0).equals("shutdown")) return new WebBrowser.Ran(0, leftOver-- > 0 ? "daemon stopped, with 1 open\n" : "no daemon running\n", "");
         if (!words.get(0).equals("action")) return new WebBrowser.Ran(0, "", "");
         if (words.contains("close")) {
             tabs--;
@@ -179,7 +182,9 @@ public final class WebFake implements WebBrowser.Program {
         switch (verb) {
             case "goto":
                 if (first.contains("nowhere")) return out.put("success", false).put("error", "Navigation failed: net::ERR_NAME_NOT_RESOLVED").put("result", JSONObject.NULL);
-                url = first;
+                if (!first.contains("silent")) url = first;
+                if (first.contains("silent") || first.contains("unfinished"))
+                    return out.put("success", false).put("error", "Operation timed out. The page may still be loading or the element may not exist.").put("result", JSONObject.NULL);
                 break;
             case "eval":
                 result.put("result", first.endsWith("location.href") ? url : "Title of " + url.length());
