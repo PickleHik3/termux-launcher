@@ -1214,7 +1214,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * anything out. See {@link com.termux.app.chrome.WallpaperFrame}.
      */
     @NonNull private com.termux.app.chrome.WallpaperFrame mWallpaperFrame =
-        com.termux.app.chrome.WallpaperFrame.of(0, 0, 0, 0, false, false, null, null, 0, 0);
+        com.termux.app.chrome.WallpaperFrame.of(0, 0, 0, 0, false, null, null, 0, 0);
     /** The stack's live position, its top and its last Workspace with panes, as Trmx told them. */
     private float mStackPosition;
     private int mStackFirstLevel;
@@ -1223,7 +1223,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull private com.termux.app.tiling.StackAxis mStackAxis = com.termux.app.tiling.StackAxis.BELOW;
     /** The managed picture's home view record, read with the source facts; null when none. */
     @Nullable private com.termux.app.chrome.WallCanvasRecord mWallCanvasRecord;
-    @NonNull private final float[] mWallCanvasScratch = new float[4];
     /** The one writer of {@link #mWallpaperParallax}: keeps the picture on the part the place in front shows. */
     @NonNull private final com.termux.app.chrome.WallpaperPan mWallpaperPan =
         new com.termux.app.chrome.WallpaperPan(mWallpaperParallax, new WallpaperPanHost());
@@ -4555,9 +4554,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * with a managed wallpaper that can pan, as wide as the stored picture is at the screen's
      * height — one and a half screens from the picker, anchored at the screen's left edge, which
      * is where the Home place rests. Every surface samples the frame at its own screen position
-     * plus the live offset, so the frame's extra width is exactly the offset's travel. A picture
-     * cropped before the wide picker is one screen wide and answers the decor rect: it does not
-     * pan, and nothing is zoomed to pretend it can.
+     * plus the live offset, so the frame's extra width is exactly the offset's travel. A photo
+     * without the room its places need is shown larger while it moves ({@link #wallCanvasRecord}).
      *
      * <p>Also where {@link #mWallpaperFrame} is kept current, since every path that
      * cuts or aims at the frame asks for this rect first.</p>
@@ -4567,8 +4565,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Rect screen = getManagedWallpaperFrameRect();
         boolean panning = isWallpaperParallaxAvailable();
         com.termux.app.chrome.WallCanvasRecord record = shouldUseManagedWallpaperBlurSource()
-            ? wallCanvasRecord() : null;
-        boolean stacked = wallpaperStacksDown();
+            ? wallCanvasRecord(panning, screen.width(), screen.height()) : null;
         com.termux.app.wall.WallCanvas.MarginRule rule = record == null ? null : wallCanvasMarginRule();
         int managedWidth = 0, managedHeight = 0;
         if (record == null && panning) {
@@ -4580,9 +4577,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         com.termux.app.chrome.WallpaperFrame held = mWallpaperFrame;
         if (!held.isFor(screen.left, screen.top, screen.width(), screen.height(), panning,
-            stacked, record, rule, managedWidth, managedHeight)) {
+            record, rule, managedWidth, managedHeight)) {
             mWallpaperFrame = com.termux.app.chrome.WallpaperFrame.of(screen.left, screen.top,
-                screen.width(), screen.height(), panning, stacked, record, rule, managedWidth,
+                screen.width(), screen.height(), panning, record, rule, managedWidth,
                 managedHeight);
         }
         return mWallpaperFrame.captureRect();
@@ -4634,6 +4631,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void placed(float column, float row) {
             placeLayeredPhoto(mWallpaperParallax.offsetPx());
             if (mScene == null) return;
+            mScene.setBehindShare(behindShare());
             // How far along its row the place stands; beside Home, Workspace 1 ends the row.
             int stops = homePages() + (mPaneWallController == null ? 0 : mPaneWallController.homeRowStop(0))
                 + (mStackAxis.sideways() && mStackLastLevel > 0 ? 1 : 0);
@@ -4642,9 +4640,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             boolean drifts = sceneDriftAllowed();
             // A scene goes down by its own reach, not the managed still's: an app-only shader or a framed
             // video has no still to read it from.
-            boolean down = drifts && mStackAxis.wallpaperDriftsDown();
-            mScene.setRow(down, row);
-            com.termux.app.terminal.StarSkyFeed.setRow(down, row, heightPx());
+            mScene.setRow(drifts, row);
+            com.termux.app.terminal.StarSkyFeed.setRow(drifts, row, heightPx());
             // Across it follows its still's pan; with none it has the standard reach to itself.
             boolean still = mWallpaperFrame.sparePx() > 0 || mWallpaperFrame.panLeftPx() > 0;
             setScenePanPx(still ? mWallpaperParallax.offsetPx()
@@ -4657,25 +4654,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether the stack drifts the wallpaper down, and its frame holds the reach below for it:
-     * the Workspaces below Home. Beside, no reach below is kept, and a stored framing is never
-     * re-fitted for it.
-     */
-    private boolean wallpaperStacksDown() {
-        return mStackAxis.wallpaperDriftsDown();
-    }
-
-    /**
      * Trmx's Workspaces moved to {@code axis} ({@code workspaces.place}): the desktop is placed
-     * again on it at once, and the wallpaper's frame and pan follow (its reach below goes or comes
-     * back; a stored framing is re-fitted on the next read of the
-     * wallpaper's facts, and only while the Workspaces are below Home).
+     * again on it at once, and the wallpaper follows to where the place in front stands now.
      */
     private void applyStackAxis(@NonNull com.termux.app.tiling.StackAxis axis) {
         if (axis == mStackAxis) return;
         mStackAxis = axis;
         if (mTilingDesktop != null) mTilingDesktop.setStackAxis(axis);
-        if (mChrome != null) mChrome.onWallpaperChanged();
         mWallpaperPan.follow(false);
         mGround.onStackMoved(mStackPosition, axis.sideways());
     }
@@ -4718,6 +4703,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** How much of the widget behind the wallpaper's subject shows: all on the stack's first level (Home), none below. */
+    private float behindShare() {
+        return 1f - com.termux.app.chrome.WorkspaceGround.share(mStackPosition - mStackFirstLevel);
+    }
+
     /**
      * Hands the layer policy's answer for the pan {@code offsetPx} to the wallpaper's own view,
      * held to the frame's reach past the screen; nothing while no Layered photo's pictures are
@@ -4725,6 +4715,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void placeLayeredPhoto(float offsetPx) {
         if (mLayeredPhoto == null || !mLayeredPhoto.drawsLayers()) return;
+        mLayeredPhoto.setBehindShare(behindShare());
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
         mLayeredPhoto.place(mWallpaperBackdropView, offsetPx,
             mPaneWallController == null ? null : mPaneWallController.currentPage(),
@@ -4745,23 +4736,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The managed picture's home view record, read with the source facts so it changes exactly
-     * when the stored picture does; null for a wallpaper stored without one.
+     * The managed picture's home view as Home shows it: the stored record, read with the source facts so it
+     * changes exactly when the stored picture does, and while the wallpaper {@code moves} with the room the places
+     * need. Null for a wallpaper that is stored without one and needs no room.
      */
     @Nullable
-    private com.termux.app.chrome.WallCanvasRecord wallCanvasRecord() {
-        wallpaperSourceFacts();
-        return mWallCanvasRecord;
+    private com.termux.app.chrome.WallCanvasRecord wallCanvasRecord(boolean moves, int screenWidth, int screenHeight) {
+        com.termux.app.chrome.WallpaperSourceFacts facts = wallpaperSourceFacts();
+        return com.termux.app.chrome.HomeViewPolicy.shown(wallpaperHomeViewKind(), moves, mWallCanvasRecord,
+            facts.managedWidth, facts.managedHeight, screenWidth, screenHeight);
     }
 
     /** What the wallpaper on Home is, for {@link com.termux.app.chrome.HomeViewPolicy}. */
     @NonNull
     private com.termux.app.chrome.HomeViewPolicy.Kind wallpaperHomeViewKind() {
         if (mPreferences == null) return com.termux.app.chrome.HomeViewPolicy.Kind.PLAIN_PHOTO;
-        android.content.SharedPreferences prefs = mPreferences.getSharedPreferences();
-        return com.termux.app.chrome.HomeViewPolicy.kindOf(
-            !com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper.activeId(prefs).isEmpty(),
-            com.termux.app.chrome.scene.ShaderStore.readMotion(prefs).moves());
+        return com.termux.app.chrome.HomeViewPolicy.kindOf(mPreferences.getSharedPreferences());
     }
 
     /** The margins the wallpaper's canvas keeps for a Layered photo's layers; null for a photo. */
@@ -7432,10 +7422,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The home view record moves with the picture (ADR 0047); one that does not fit it is none.
         mWallCanvasRecord = width > 0 && height > 0
             ? com.termux.app.chrome.WallCanvasRecord.read(exact, width, height) : null;
-        // The landscape picture of one of the app's own is shown whole: it has no framing to fit.
-        if (width > 0 && height > 0 && exact.equals(managedWallpaperCopy())) {
-            mWallCanvasRecord = refitWallCanvasRecord(exact, width, height, mWallCanvasRecord);
-        }
         com.termux.app.chrome.WallpaperSourceFacts facts = com.termux.app.chrome.WallpaperSourceFacts.of(
             storedManagedWallpaperSystemId(), getCurrentSystemWallpaperId(), present,
             exact.lastModified(), exact.length(), width, height, storedWallpaperAppOnly());
@@ -7447,34 +7433,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAccessoryRenderHandler.post(mWallpaperColorsCheck);
         return facts;
     }
-
-    /**
-     * The stored home view record in use, re-fitted when {@link com.termux.app.chrome.HomeViewPolicy}
-     * says so (a plain photo while the Workspaces are below Home); the write lands on a worker and
-     * the facts are then read again.
-     */
-    @Nullable
-    private com.termux.app.chrome.WallCanvasRecord refitWallCanvasRecord(@NonNull File picture,
-            int width, int height, @Nullable com.termux.app.chrome.WallCanvasRecord record) {
-        if (mPreferences == null) return record;
-        android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
-        return mWallCanvasRefit.request(picture, width, height, record, this::wallpaperHomeViewKind,
-            // The stored place, not mStackAxis: that field reads Below until the desktop is set up,
-            // and a re-fit written in that window would zoom a Beside framing for good.
-            com.termux.app.tiling.StackAxis.read(mPreferences.getTrmxWorkspacesPlace()).wallpaperDriftsDown(),
-            Math.min(screen.widthPixels, screen.heightPixels),
-            Math.max(screen.widthPixels, screen.heightPixels), mWallCanvasScratch,
-            () -> mAccessoryRenderHandler.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                refreshWallpaperSourceFacts();
-                mChrome.blurCache().clearForWallpaperChange();
-                updateTerminalGlassFrost();
-                mChrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-            }));
-    }
-
-    private final com.termux.app.chrome.WallCanvasRefit mWallCanvasRefit =
-        new com.termux.app.chrome.WallCanvasRefit();
 
     /** Re-themes the activity when the app-only colours it wears no longer apply. */
     private final Runnable mWallpaperColorsCheck =
@@ -12246,8 +12204,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void setDrift(boolean on) {
-                // Read at each page move; nothing to redraw now.
-                if (mPreferences != null) mPreferences.setWallpaperParallaxEnabled(on);
+                if (mPreferences == null || on == mPreferences.isWallpaperParallaxEnabled()) return;
+                mPreferences.setWallpaperParallaxEnabled(on);
+                // A photo that moves stands larger, for the room it needs.
+                mChrome.onWallpaperChanged();
+                updateTerminalGlassFrost();
             }
 
             @Override public boolean coloursFromWallpaper() {
@@ -14862,11 +14823,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Rect screenRect = getSystemWallpaperFrameRect();
         int portraitWidth = Math.max(1, Math.min(screenRect.width(), screenRect.height()));
         int portraitHeight = Math.max(1, Math.max(screenRect.width(), screenRect.height()));
-        boolean pageLeftOfHome = mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0;
         File output = getManagedWallpaperTempFile();
         com.termux.app.chrome.FramedPicture.delete(output);
         mWallpaperFramingLauncher.launch(com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Request
-            .photo(sourceUri, portraitWidth, portraitHeight, pageLeftOfHome, output));
+            .photo(sourceUri, portraitWidth, portraitHeight, output));
     }
 
     private void handleWallpaperFramingResult(@Nullable Integer resultCode) {
@@ -18275,10 +18235,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mEditMode.setUnderTouch(view);
         }
 
-        @Override public boolean pageLeftOfHome() {
-            return mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0;
-        }
-
         @Override public boolean framedForLauncherAlone() {
             com.termux.app.chrome.wallpaper.WallpaperPickerPage live = mLiveWallpaperPage;
             // The page is gone between visits and while it rebuilds: the last answer stands, so a
@@ -18339,8 +18295,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new com.termux.app.chrome.wallpaper.WallpaperLiveHost(TermuxActivity.this, picker,
                     () -> applyHomeWallpaperInPlace(true));
             liveHost.setHeldReasonSource(() -> mScene == null ? null : mScene.heldReason());
-            liveHost.setPageLeftOfHomeSource(
-                () -> mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0);
             liveHost.setVideoFramingDoor(TermuxActivity.this::launchVideoFraming);
             liveHost.setVideoSource(new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource() {
                 @Override

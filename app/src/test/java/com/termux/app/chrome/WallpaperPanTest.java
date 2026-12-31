@@ -33,7 +33,7 @@ public class WallpaperPanTest {
         int drawn;
         final List<Float> placed = new ArrayList<>();
         // A picture of three screens by two, Home's view in the middle of the top: 500 px to each side, 250 below.
-        WallpaperFrame frame = WallpaperFrame.of(0, 0, W, H, true, true,
+        WallpaperFrame frame = WallpaperFrame.of(0, 0, W, H, true,
             new WallCanvasRecord(3 * W, 2 * H, new int[] {W, 0, 2 * W, H}, 0, 0, null), null, 0, 0);
 
         @Override public float column() { return column; }
@@ -103,7 +103,7 @@ public class WallpaperPanTest {
 
     /** A shader, a video and the Starfield look draw themselves: with no picture behind them they glide too. */
     @Test public void aWallpaperThatDrawsItselfGlidesToo() {
-        mPlace.frame = WallpaperFrame.of(0, 0, W, H, true, true, null, null, 0, 0);
+        mPlace.frame = WallpaperFrame.of(0, 0, W, H, true, null, null, 0, 0);
         go(2f, 1f);
         mPan.follow(false);
         mPlace.placed.clear();

@@ -80,17 +80,19 @@ public final class ManagedWallpaper {
      * id is stored after a set that touched the lock screen, and after a Home-only set while the
      * lock screen was still ours, so a lock wallpaper set by another app is told apart from ours
      * and stays told apart until a Lock choice is applied.
+     *
+     * @param kind what the picture is on Home: Android then gets the part Home page 1 shows ({@link HomeViewPolicy}).
+     *             Null for one that is the lock screen's alone, which gets it as it was framed
      */
     public static boolean apply(@NonNull Context context, @NonNull WallpaperManager wallpaperManager,
                                 @NonNull Uri source, int wallpaperFlags, int portraitWidth,
-                                int portraitHeight, @Nullable TermuxAppSharedPreferences preferences) {
+                                int portraitHeight, @Nullable TermuxAppSharedPreferences preferences,
+                                @Nullable HomeViewPolicy.Kind kind) {
         Rect fullImage = fullImageBounds(context, source);
-        // The home view when the picture has a record, so the lock screen shows what Home page 1
-        // shows; a picture with none keeps getting its centre (ADR 0047).
-        Rect centre = systemPart(fullImage, recordOf(source, fullImage), portraitWidth,
-            portraitHeight);
         TermuxAppSharedPreferences lockPrefs = preferences != null ? preferences
             : TermuxAppSharedPreferences.build(context, false);
+        Rect centre = systemPart(fullImage, recordOf(source, fullImage), kind, kind != null && HomeViewPolicy.moves(context),
+            portraitWidth, portraitHeight);
         boolean lockWasOurs = lockPrefs == null
             || lockIdUnchanged(lockPrefs.getManagedWallpaperLockId(), currentLockWallpaperId(context));
         try {
@@ -199,8 +201,10 @@ public final class ManagedWallpaper {
         Uri staged = stageSource(context, exact);
         if (staged == null) return false;
         int[] portrait = portraitSize(context);
-        return apply(context, WallpaperManager.getInstance(context), staged, FLAGS_LOCK,
-            portrait[0], portrait[1], null);
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
+        // As Home shows it, so unlocking does not shift it.
+        return apply(context, WallpaperManager.getInstance(context), staged, FLAGS_LOCK, portrait[0], portrait[1],
+            null, prefs == null ? HomeViewPolicy.Kind.PLAIN_PHOTO : HomeViewPolicy.kindOf(prefs.getSharedPreferences()));
     }
 
     /**
@@ -272,6 +276,17 @@ public final class ManagedWallpaper {
             record == null ? null : record.home, portraitWidth, portraitHeight, part);
         Rect out = new Rect(part[0], part[1], part[2], part[3]);
         return out.equals(fullImage) ? fullImage : out;
+    }
+
+    /**
+     * {@link #systemPart(Rect, WallCanvasRecord, int, int)} for a picture that becomes Home's: the part Home page 1
+     * shows of it, larger where it {@code moves} ({@link HomeViewPolicy#shown}), so unlocking does not shift it.
+     */
+    @Nullable
+    static Rect systemPart(@Nullable Rect fullImage, @Nullable WallCanvasRecord record, @Nullable HomeViewPolicy.Kind kind,
+                           boolean moves, int portraitWidth, int portraitHeight) {
+        return systemPart(fullImage, fullImage == null || kind == null ? record : HomeViewPolicy.shown(kind, moves, record,
+            fullImage.width(), fullImage.height(), portraitWidth, portraitHeight), portraitWidth, portraitHeight);
     }
 
     /** The record beside a staged picture, when the source is a file that has one that fits. */

@@ -119,4 +119,28 @@ public class WallMapTest {
         assertEquals("a picture as tall as the screen", 0f, WallMap.downPx(3f, H, 0), 0f);
         assertEquals(0f, WallMap.acrossPx(Float.NaN, W, 300, 300), 0f);
     }
+
+    /** The further out the photo was zoomed, the less is left of it and the less a step moves it. */
+    @Test public void withLittleLeftOfThePictureTheStepsAreSmallerAndAlike() {
+        assertEquals(50f, WallMap.acrossPx(1f, W, 40, 100), EPS);
+        assertEquals("two steps reach the edge", 100f, WallMap.acrossPx(2f, W, 40, 100), EPS);
+        assertEquals(100f, WallMap.acrossPx(3f, W, 40, 100), 0f);
+        assertEquals("the Assistant takes all there is", -40f, WallMap.acrossPx(-1f, W, 40, 100), EPS);
+        assertEquals(-20f, WallMap.acrossPx(-0.5f, W, 40, 100), EPS);
+        assertEquals(60f, WallMap.downPx(1f, H, 120), EPS);
+        assertEquals(120f, WallMap.downPx(2f, H, 120), EPS);
+        assertEquals("Home shows the whole photo: it stands still", 0f, WallMap.acrossPx(2f, W, 0, 0), 0f);
+    }
+
+    /** At any zoom a step is never longer than the most, never back, and a slide has no jump in it. */
+    @Test public void aStepGrowsWithTheRoomUpToTheMost() {
+        for (int room = 0; room <= 900; room += 30) {
+            for (float at = -1f; at < 5f; at += 0.01f) {
+                float across = WallMap.acrossPx(at + 0.01f, W, room, room) - WallMap.acrossPx(at, W, room, room);
+                float down = WallMap.downPx(at + 0.01f, H, room) - WallMap.downPx(at, H, room);
+                assertTrue(across >= 0f && across <= 0.01f * W * WallMap.COLUMN_SCREENS + EPS);
+                assertTrue(down >= 0f && down <= 0.01f * H * WallMap.ROW_SCREENS + EPS);
+            }
+        }
+    }
 }

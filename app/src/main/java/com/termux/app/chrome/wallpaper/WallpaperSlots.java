@@ -16,6 +16,7 @@ import androidx.annotation.WorkerThread;
 
 import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.FramedPicture;
+import com.termux.app.chrome.HomeViewPolicy;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -370,7 +371,8 @@ public final class WallpaperSlots {
         if (home) suggestDimensions(app, wm);
         int[] portrait = ManagedWallpaper.portraitSize(app);
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
-        boolean ok = ManagedWallpaper.apply(app, wm, staged, flags, portrait[0], portrait[1], prefs);
+        boolean ok = ManagedWallpaper.apply(app, wm, staged, flags, portrait[0], portrait[1], prefs,
+            !home ? null : recentAs == null ? HomeViewPolicy.Kind.PLAIN_PHOTO : HomeViewPolicy.Kind.LAYERED_PHOTO);
         if (!ok) {
             FramedPicture.delete(lockStaged);
             return "wallpaper_failed";

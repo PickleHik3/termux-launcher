@@ -74,7 +74,10 @@ public final class LayeredPhotoPictures {
     }
 
     @NonNull public final String id;
-    /** The filled background over {@link #subjectBounds}, in frame pixels; HARDWARE when it could be. */
+    /**
+     * The filled background over {@link #subjectBounds}, in frame pixels, or smaller where that would not fit the
+     * budget ({@link #patchScale}); HARDWARE when it could be. Drawn into those bounds whatever its size.
+     */
     @NonNull public final Bitmap patch;
     /**
      * The subject's matte over the same bounds, {@code ALPHA_8}: the stored matte decoded about as
@@ -363,6 +366,30 @@ public final class LayeredPhotoPictures {
             + (long) Math.max(0, maskWidth) * Math.max(0, maskHeight);
     }
 
+    /** The smallest a patch is made, as a share of the frame's scale: softer than this it would show. */
+    @VisibleForTesting
+    static final float LEAST_PATCH_SCALE = 0.4f;
+
+    /**
+     * The scale, of the frame's, that a patch over a subject this large is made at so that it fits {@code budgetBytes}
+     * with its mask: 1 where it fits as it is, 0 where even {@link #LEAST_PATCH_SCALE} does not. The patch is seen
+     * only beside the subject's edge, where the layers part, so a large subject on a phone with little memory keeps
+     * its layers with a softer patch instead of losing them.
+     */
+    @VisibleForTesting
+    static float patchScale(int patchWidth, int patchHeight, int maskWidth, int maskHeight, long budgetBytes) {
+        if (expectedBytes(patchWidth, patchHeight, maskWidth, maskHeight) <= budgetBytes) return 1f;
+        double left = budgetBytes - expectedBytes(0, 0, maskWidth, maskHeight);
+        if (left <= 0 || patchWidth <= 0 || patchHeight <= 0) return 0f;
+        // A little under, for the whole pixels and rows both pictures are rounded up to.
+        float scale = (float) Math.sqrt(0.97 * left / (4.0 * patchWidth * patchHeight));
+        return scale < LEAST_PATCH_SCALE ? 0f : scale;
+    }
+
+    private static int patchPx(int framePx, float scale) {
+        return Math.max(1, Math.round(framePx * scale));
+    }
+
     // ---- Loading, on a worker ------------------------------------------------------------------
 
     /** {@link #load}'s answer: the pictures when {@link Status#MADE}, else null. */
@@ -570,8 +597,9 @@ public final class LayeredPhotoPictures {
                 alpha.recycle();
                 return new Load(Status.NO_SUBJECT, null);
             }
-            if (expectedBytes(subject.width(), subject.height(), crop.width(), crop.height())
-                > budgetBytes) {
+            float patchScale = patchScale(subject.width(), subject.height(), crop.width(), crop.height(),
+                budgetBytes);
+            if (patchScale == 0f) {
                 alpha.recycle();
                 return new Load(Status.OVER_BUDGET, null);
             }
@@ -583,18 +611,21 @@ public final class LayeredPhotoPictures {
                 (float) photo[1] / maskHeight * m[1]);
             maskToFrame.postTranslate(m[2], m[3]);
             Keep keep = null;
-            if (front != null) {
-                // The plate stays where the new front is, widened as the fill widened its hole.
+            if (front != null || patchScale < 1f) {
+                // The plate stays where the new front is, widened as the fill widened its hole. A smaller plate
+                // too stays only there, behind the subject: around it the photo keeps its own sharpness.
                 int stride = mask.getRowBytes();
                 byte[] bytes = new byte[stride * mask.getHeight()];
                 mask.copyPixelsToBuffer(ByteBuffer.wrap(bytes));
                 Matrix keepToPatch = new Matrix(maskToFrame);
                 keepToPatch.postTranslate(-subject.left, -subject.top);
+                keepToPatch.postScale((float) patchPx(subject.width(), patchScale) / subject.width(),
+                    (float) patchPx(subject.height(), patchScale) / subject.height());
                 keep = new Keep(widen(bytes, mask.getWidth(), mask.getHeight(), stride,
                     growInMask(background[0], photo[0], photo[1], maskWidth)),
                     mask.getWidth(), mask.getHeight(), stride, keepToPatch);
             }
-            patch = patch(backgroundFile, photo[0], photo[1], background[0], m, subject, keep);
+            patch = patch(backgroundFile, photo[0], photo[1], background[0], m, subject, patchScale, keep);
             if (patch == null) {
                 mask.recycle();
                 return new Load(Status.FAILED, null);
@@ -673,23 +704,24 @@ public final class LayeredPhotoPictures {
     }
 
     /**
-     * The filled background over {@code subject} (frame pixels), drawn at the frame's scale and
-     * moved to graphics memory when it can be. The background is decoded no larger than the frame
+     * The filled background over {@code subject} (frame pixels), drawn at {@code scale} of the frame's
+     * and moved to graphics memory when it can be. The background is decoded no larger than the frame
      * needs; only the patch is kept.
      */
     @Nullable
     private static Bitmap patch(@NonNull File file, int photoWidth, int photoHeight,
                                 int backgroundWidth, @NonNull float[] photoToFrame,
-                                @NonNull Rect subject, @Nullable Keep keep) {
+                                @NonNull Rect subject, float scale, @Nullable Keep keep) {
         float toFrame = (float) photoWidth / Math.max(1, backgroundWidth) * photoToFrame[0];
-        Bitmap decoded = decode(file, frameSample(toFrame));
+        Bitmap decoded = decode(file, frameSample(toFrame * scale));
         if (decoded == null) return null;
-        Bitmap patch = Bitmap.createBitmap(subject.width(), subject.height(),
+        Bitmap patch = Bitmap.createBitmap(patchPx(subject.width(), scale), patchPx(subject.height(), scale),
             Bitmap.Config.ARGB_8888);
         Matrix matrix = new Matrix();
         matrix.setScale((float) photoWidth / decoded.getWidth() * photoToFrame[0],
             (float) photoHeight / decoded.getHeight() * photoToFrame[1]);
         matrix.postTranslate(photoToFrame[2] - subject.left, photoToFrame[3] - subject.top);
+        matrix.postScale((float) patch.getWidth() / subject.width(), (float) patch.getHeight() / subject.height());
         Canvas canvas = new Canvas(patch);
         canvas.drawBitmap(decoded, matrix, new Paint(Paint.FILTER_BITMAP_FLAG));
         decoded.recycle();
