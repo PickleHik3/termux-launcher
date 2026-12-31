@@ -5495,12 +5495,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             TilingPane floats = mStack.pane(floating);
             // Until it lands it shows what is behind it, as a Float does: only at rest is it a tile to its glass.
             if (floating != TilingStack.NO_PANE && mView.floatOnItsWay(number)) noteFloat(floating, number);
-            // A swipe holds the strip under the finger: what shows follows its offset, not the rest's.
-            float heldScroll = page.heldSwipeScroll();
-            if (!Float.isNaN(heldScroll)) markAway(shown.frames(), heldScroll, viewport.width);
-            boolean noPane = shown.placements.isEmpty() && !lands;
-            page.show(new PagePicture(shownNow, (lands ? withLandingFloat(shown, scroll) : shown).frames(),
-                    fullScreen != null ? 0f : scroll,
+            ScrollingLayoutPolicy.Layout frames = (lands ? withLandingFloat(shown, scroll) : shown).frames();
+            boolean noPane = frames.placements.isEmpty();
+            page.show(new PagePicture(shownNow, frames, fullScreen != null ? 0f : scroll,
                     fullScreen != null ? fullScreen.id() : lands && mStack.focusedPaneId() == mFloatLands ? mFloatLands
                         : state.focused,
                     floating, floats != null && floats.isPinned(), floatsBeneath(floats, workspace),
@@ -5508,6 +5505,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     workspace.isDisplayPlace() && noPane),
                 live, number == current && !mView.isResizingGap()
                     && fullScreen == null && !leftFullScreen && Float.isNaN(slid));
+            // A swipe holds the strip under the finger: what shows follows its offset, not the rest's. Asked once the
+            // page is laid out: a pane that closed under the finger, or another mode, ended it.
+            float heldScroll = page.heldSwipeScroll();
+            if (!Float.isNaN(heldScroll)) markAway(shown.frames(), heldScroll, viewport.width);
             if (number == current) frontFoldTabs = shownNow.tabs();
             Set<Long> bareIds = new HashSet<>(shownNow.bare);
             // A full-screen pane is bare too: its ground runs on to the screen's edges, behind the camera.
