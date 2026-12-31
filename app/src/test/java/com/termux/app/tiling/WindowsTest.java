@@ -431,12 +431,12 @@ public class WindowsTest {
     @Test
     public void aFloatGoneLandsInTheWindowUsedLastWhereTwoShow() {
         Windows.Metrics wide = new Windows.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
-        Windows.State state = Windows.focus(Windows.focus(Windows.focus(Windows.newWindow(open(2, 3), 1), 1), 2), 3);
+        Windows.State state = Windows.focus(Windows.split(Windows.newWindow(open(1), 2), 2, 3, false, wide), 3);
         state = Windows.sync(tiles(1, 2, 3), state, 3, wide);
         state = Windows.sync(tiles(1, 2), state, Windows.NONE, wide);
         assertEquals("both windows show", 2, wide.shown());
         assertEquals(2, state.windows.size());
-        assertEquals(2, state.front(wide));
+        assertEquals("1 stands in the left one", 0, state.windowOf(1));
         assertEquals(2, Windows.landingUnderFloat(state, 3, wide));
     }
 
