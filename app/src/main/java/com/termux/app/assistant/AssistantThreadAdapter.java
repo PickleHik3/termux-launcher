@@ -472,12 +472,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             outRect.top = AssistantUi.dp(parent.getContext(), roomAbove(rows, position));
             // In the Dock a button stands at the thread's lower corner: beside what an answer ends with, else under it.
             if (((AssistantThreadAdapter) parent.getAdapter()).palette.plain && position == rows.size() - 1 && !leavesCorner(rows.get(position)))
-                outRect.bottom = AssistantUi.dp(parent.getContext(), CORNER_DP);
+                outRect.bottom = AssistantUi.dp(parent.getContext(), UNDER_LAST_DP);
         }
     }
 
-    /** The room the button at the thread's lower corner takes in the Dock: its height and what is under it. */
-    static final int CORNER_DP = 50;
+    /** The room the button at the thread's lower corner takes in the Dock, beside what stands there; and under it all, as high as it reaches. */
+    static final int CORNER_DP = 40, UNDER_LAST_DP = 50;
 
     private static boolean leavesCorner(@NonNull AssistantRows.Row last) {
         return last.hasActions() || last.type == AssistantRows.Type.JOB && last.hides();
