@@ -52,7 +52,7 @@ public class ControlBarDeckTest {
                 heard.add("flick " + dir);
                 return true;
             }
-            @Override public com.termux.app.tiling.ScreenDrag screenDrag() { return screen; }
+            @Override public com.termux.app.touch.ScreenDrag screenDrag() { return screen; }
             @Override public boolean onQuickReplyClaims(java.util.Set<String> dotted, String start) { return true; }
             @Override public boolean onQuickReplyOpen(java.util.Set<String> dotted, String start) {
                 heard.add("reply");
@@ -212,10 +212,10 @@ public class ControlBarDeckTest {
     }
 
     /** The screen under the finger, as the Dock drives it; null steps instead. */
-    private com.termux.app.tiling.ScreenDrag screen;
+    private com.termux.app.touch.ScreenDrag screen;
 
     /** Notes what the Dock asks of the screen. */
-    private final class Screen implements com.termux.app.tiling.ScreenDrag {
+    private final class Screen implements com.termux.app.touch.ScreenDrag {
         @Override public boolean begin(boolean sideways, int step) {
             heard.add("begin " + (sideways ? "sideways " : "upright ") + step);
             return true;

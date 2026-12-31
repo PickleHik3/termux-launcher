@@ -4,6 +4,7 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -141,14 +142,14 @@ public final class TaiModelDownloader {
             return startDownload(modelId, url, displayName, artifactLicense.isEmpty() ? license : artifactLicense,
                 imageCapabilities, TaiModelSpec.BACKEND_MNN_DIFFUSION, TaiModelSpec.FORMAT_MNN, diffusionType, "", 4096, 0,
                 artifact.optString("sha256", ""), Math.max(0L, artifact.optLong("sizeBytes", 0)), authToken, null,
-                Collections.<TaiModelCatalog.CatalogEntry.Sidecar>emptyList());
+                Collections.<TaiModelCatalog.CatalogEntry.Sidecar>emptyList(), null);
         }
         boolean packageDownload = TaiModelSpec.BACKEND_MNN_LLM.equals(TaiModelSpec.inferBackend(url));
         return startDownload(modelId, url, displayName, artifactLicense.isEmpty() ? license : artifactLicense, capabilities,
             TaiModelSpec.inferBackend(url), TaiModelSpec.inferFormat(url), "", "", 4096, 0,
             artifact == null ? "" : artifact.optString("sha256", ""),
             artifact == null || packageDownload ? 0L : Math.max(0L, artifact.optLong("sizeBytes", 0)), authToken, runtimeProfile,
-            Collections.<TaiModelCatalog.CatalogEntry.Sidecar>emptyList());
+            Collections.<TaiModelCatalog.CatalogEntry.Sidecar>emptyList(), null);
     }
 
     @NonNull
@@ -157,7 +158,7 @@ public final class TaiModelDownloader {
         return startDownload(entry.modelId, entry.downloadUrl, entry.displayName, entry.license,
             entry.sourceCapabilities, entry.backend, entry.format, entry.architecture, entry.quantization,
             entry.endpointContextWindow, entry.recommendedRamGb, entry.sha256, entry.sizeBytes, authToken, null,
-            entry.sidecars);
+            entry.sidecars, entry.localFileName());
     }
 
     @NonNull
@@ -168,14 +169,14 @@ public final class TaiModelDownloader {
         @Nullable String quantization, int contextWindow, int recommendedRamGb,
         @Nullable String expectedSha256, long expectedSizeBytes, @Nullable String authToken,
         @Nullable TaiModelProfile runtimeProfile,
-        @NonNull List<TaiModelCatalog.CatalogEntry.Sidecar> sidecars
+        @NonNull List<TaiModelCatalog.CatalogEntry.Sidecar> sidecars, @Nullable String localFileName
     ) throws JSONException {
         String safeModelId = sanitize(modelId);
         if (safeModelId.isEmpty()) return error(400, "bad_request", "Missing model id");
         if (!url.startsWith("https://")) return error(400, "insecure_url", "Model downloads require an https URL");
 
         File modelDir = new File(store.getModelsDirectory(), safeModelId);
-        File output = new File(modelDir, fileNameFromUrl(url));
+        File output = new File(modelDir, localFileName == null ? fileNameFromUrl(url) : localFileName);
         String transferId = "download-" + safeModelId;
         // The record carries everything a worker needs to run or resume the transfer, so the
         // scheduler can restart it after a pause or a process death from preferences alone. The
@@ -300,12 +301,16 @@ public final class TaiModelDownloader {
                 }
                 if (listed > 0L) shownTotalBytes = listed;
             }
-            boolean keptExisting = !partial.exists() && isFileAlreadyComplete(output, primaryExpectedBytes)
-                && output.renameTo(partial);
+            // A catalogue entry's size counts the files beside this one too, so where it has any the hash tells.
+            boolean whole = sidecars.isEmpty() || expectedSha256.isEmpty() ? isFileAlreadyComplete(output, primaryExpectedBytes)
+                : !partial.exists() && output.isFile() && expectedSha256.equalsIgnoreCase(sha256(output, control, null));
+            boolean keptExisting = !partial.exists() && whole && output.renameTo(partial);
             // A run stopped while it checked the file left every byte here: only the check is left.
             // Asked to go on from the file's end, the server refuses, and the whole file came again.
-            boolean fetched = keptExisting || (isFileAlreadyComplete(partial, primaryExpectedBytes)
-                && resumeOffset(partial, url) == primaryExpectedBytes);
+            // Where the size is that of several files, the hash tells here too.
+            boolean fetched = keptExisting || (sidecars.isEmpty() || expectedSha256.isEmpty()
+                ? isFileAlreadyComplete(partial, primaryExpectedBytes) && resumeOffset(partial, url) == primaryExpectedBytes
+                : resumeOffset(partial, url) > 0L && expectedSha256.equalsIgnoreCase(sha256(partial, control, null)));
             if (fetched) {
                 bytesRead = partial.length();
                 startBytes = bytesRead;
@@ -497,8 +502,8 @@ public final class TaiModelDownloader {
                 return;
             }
 
-            if (!looksLikeModelFile(partial, output.getName())) {
-                throw new IllegalStateException("Downloaded file does not look like a LiteRT-LM model. It may be an HTML login or error page.");
+            if (!looksLikeModelFile(partial, output.getName(), architecture)) {
+                throw new IllegalStateException("Downloaded file does not look like a model this app can run. It may be an HTML login or error page.");
             }
             if (output.exists() && !output.delete()) throw new IllegalStateException("Could not replace model file.");
             if (!partial.renameTo(output)) throw new IllegalStateException("Could not finalize model download.");
@@ -828,11 +833,9 @@ public final class TaiModelDownloader {
         return name.isEmpty() ? "model.bin" : name;
     }
 
-    private boolean looksLikeModelFile(@NonNull File file, @NonNull String originalName) {
-        String lowerName = originalName.toLowerCase(Locale.ROOT);
-        if (!lowerName.endsWith(".litertlm") && !lowerName.endsWith(".task") && !lowerName.endsWith(".tflite")) {
-            return false;
-        }
+    @VisibleForTesting
+    static boolean looksLikeModelFile(@NonNull File file, @NonNull String originalName, @Nullable String architecture) {
+        if (!TaiModelSpec.isModelFile(originalName, architecture)) return false;
         if (file.length() < 1024L * 1024L) {
             return false;
         }
@@ -840,7 +843,8 @@ public final class TaiModelDownloader {
             byte[] buffer = new byte[256];
             int read = input.read(buffer);
             if (read <= 0) return false;
-            String prefix = new String(buffer, 0, read, StandardCharsets.UTF_8).trim().toLowerCase();
+            String prefix = new String(buffer, 0, read, StandardCharsets.UTF_8).trim().toLowerCase(Locale.ROOT);
+            if (originalName.toLowerCase(Locale.ROOT).endsWith(".gguf")) return prefix.startsWith("gguf");
             return !(prefix.startsWith("<!doctype html") || prefix.startsWith("<html") || prefix.contains("<head"));
         } catch (Exception e) {
             return false;
@@ -927,6 +931,8 @@ public final class TaiModelDownloader {
             File sidecarOutput = new File(modelDir, sidecar.localName);
             if (sidecarOutput.isFile() && sidecarOutput.length() > 0L
                 && (sidecar.sha256 == null || sidecar.sha256.equalsIgnoreCase(sha256(sidecarOutput, null, null)))) {
+                currentBytes += sidecarOutput.length();
+                addedBytes += sidecarOutput.length();
                 continue;
             }
             File sidecarPartial = new File(sidecarOutput.getAbsolutePath() + ".part");

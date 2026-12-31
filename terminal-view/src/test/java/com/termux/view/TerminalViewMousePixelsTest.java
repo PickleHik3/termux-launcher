@@ -190,9 +190,50 @@ public class TerminalViewMousePixelsTest {
         assertFalse("a finger has to hold first", mView.isHoldingMouse());
     }
 
+    /** The screen went off, or Android took the pointer: the program is told where the button came up. */
+    @Test
+    public void aRealMousesButtonComesUpWhenItsPressIsTakenAway() {
+        enter("\033[?1002h\033[?1006h");
+        long down = SystemClock.uptimeMillis();
+        mousePress(down, MotionEvent.ACTION_DOWN);
+        String at = printable(written()).replace("ESC[<0;", "").replace("M", "");
+        mWritten.reset();
+        mousePress(down, MotionEvent.ACTION_CANCEL);
+        assertEquals("ESC[<0;" + at + "m", printable(written()));
+        mWritten.reset();
+        mousePress(down, MotionEvent.ACTION_CANCEL);
+        assertEquals("it comes up once", "", written());
+        assertFalse(mView.isHoldingMouse());
+
+        // The program ended meanwhile: its shell gets no code of a mouse it never asked for.
+        mousePress(down, MotionEvent.ACTION_DOWN);
+        enter("\033[?1002l");
+        mousePress(down, MotionEvent.ACTION_CANCEL);
+        assertEquals("", written());
+        // Nor does one that was never told of the press.
+        mousePress(down, MotionEvent.ACTION_DOWN);
+        mousePress(down, MotionEvent.ACTION_CANCEL);
+        assertEquals("", written());
+
+        // The program stopped reading the mouse on the press, so its lift was not told: the next one owes nothing.
+        enter("\033[?1002h\033[?1006h");
+        mousePress(down, MotionEvent.ACTION_DOWN);
+        enter("\033[?1002l");
+        mousePress(down, MotionEvent.ACTION_UP);
+        enter("\033[?1002h\033[?1006h");
+        mWritten.reset();
+        touch(down, MotionEvent.ACTION_DOWN, InputDevice.SOURCE_TOUCHSCREEN);
+        touch(down, MotionEvent.ACTION_CANCEL, InputDevice.SOURCE_TOUCHSCREEN);
+        assertEquals("", printable(written()));
+    }
+
     private void mousePress(long down, int action) {
+        touch(down, action, InputDevice.SOURCE_MOUSE);
+    }
+
+    private void touch(long down, int action, int source) {
         MotionEvent event = MotionEvent.obtain(down, down, action, 50f, 50f, 0);
-        event.setSource(InputDevice.SOURCE_MOUSE);
+        event.setSource(source);
         mView.onTouchEvent(event);
         event.recycle();
     }

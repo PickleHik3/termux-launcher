@@ -65,8 +65,9 @@ tai speak --whole --voice Rosie --speed 1.2 <<'SPOKEN'
 SPOKEN
 ```
 
-Voices: `Bruno`, `Hugo`, `Jasper` (the default) and `Rosie`. Speed: 0.5 to 2.0. Without either,
-the user's own defaults from Settings apply.
+Voices: `Bruno`, `Hugo`, `Jasper` and `Rosie` with KittenTTS; `Edwin`, `Freya`, `Harper` and `Miles`
+with Phonon. Either works when both models are installed. Speed: 0.5 to 2.0. Without either, the
+user's own defaults from Settings apply.
 
 ## End the mode
 

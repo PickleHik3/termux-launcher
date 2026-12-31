@@ -103,6 +103,18 @@ public class TilingStackPaneMenuTest {
     // ---- minimise --------------------------------------------------------------------------------
 
     @Test
+    public void theOnlyPaneMinimisedIsNoLongerFullScreen() {
+        TilingStack stack = TilingStack.empty(1);
+        long[] w = workspaceWith(stack, 1);
+        assertTrue(stack.setFullScreen(w[0], true));
+
+        assertTrue(stack.setMinimised(w[0], true));
+
+        assertFalse(stack.pane(w[0]).isFullScreen());
+        assertEquals(null, stack.fullScreenPane(1));
+    }
+
+    @Test
     public void aMinimisedPaneKeepsItsPlaceButNoSidewaysStepLandsOnIt() {
         TilingStack stack = TilingStack.empty(1);
         long[] w = workspaceWith(stack, 3);

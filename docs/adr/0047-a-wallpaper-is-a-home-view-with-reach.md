@@ -70,24 +70,11 @@ home screen in the middle and the picture's extension drawn outward.
 
 Landscape keeps its rule: no parallax, the home view alone.
 
-## Amendment, 2026-12-04: reach below for Terl's drift
+## Amendment, 2026-12-31: the room every place needs
 
-Under Terl a photo keeps one eighth of a screen below its home view, the room the one wallpaper
-drifts down through as the stack moves. Nothing is kept above: Home anchors at the home view, so
-the drift never goes up. Existing photos are re-fitted once on load (about 12% zoom, the home
-view's top kept and the bottom cropped); the blur cache budget grows by the same eighth, 72 to
-81 MB, since the frame is that much taller. Layered photos and shader or video stills are not
-re-fitted. This replaces "no wallpaper pays memory for it" above, and "older wallpapers are
-untouched" for photos.
-
-## Amendment, 2026-12-15: the re-fit follows where the Workspaces stand
-
-The re-fit to the standard reach below applies only while the Workspaces are below Home, where the
-wallpaper drifts down through that reach. With the Workspaces beside Home nothing drifts down, the
-framing step gives the photo no reach below, and a stored framing is left as it was framed; before
-this, the load-time re-fit zoomed such a photo by about 12% right after it was applied. That a
-Layered photo and a shader's or video's still are never re-fitted is a rule of its own, not a side
-effect of the Layered margin rule. One module, `HomeViewPolicy`, answers the reach below, the
-margins and whether a framing is re-fitted, for the framing step, the re-fit, the Layered cut and
-the scene's drift. Switching the Workspaces place does not rewrite a stored record: a photo framed
-beside is re-fitted at the next read of the wallpaper's facts once the Workspaces are below.
+ADR 0097 gives every place a column and a row, so the reach is no longer shared between the pages (decision 2). The most
+reach is now an eighth of a screen to the left, half a screen to the right and four tenths below, and none above: nothing
+stands above Home. While Parallax is on a photo is shown with room for the first steps of it, worked out from the stored
+framing and never written over it. This replaces the amendments of 2026-12-04 (an eighth of a screen below, made by
+re-fitting the stored framing once) and 2026-12-15 (only while the Workspaces are below Home). A photo that such a re-fit
+already zoomed by 12% keeps that framing.

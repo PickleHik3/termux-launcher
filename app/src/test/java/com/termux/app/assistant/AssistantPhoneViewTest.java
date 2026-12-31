@@ -13,9 +13,13 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 
+import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.assistant.phone.PhoneControl;
+import com.termux.app.theme.TermuxThemeManager;
+import com.termux.shared.theme.NightMode;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -54,6 +58,27 @@ public class AssistantPhoneViewTest {
                     }
                 }
             }
+        }
+    }
+
+    /** The phone in day or night, the launcher's Theme on each of its choices: the card is the launcher's. */
+    @Test
+    public void itWearsTheLaunchersThemeOverAnyPhone() {
+        NightMode before = NightMode.getAppNightMode();
+        try {
+            for (String phone : new String[] {"notnight", "night"}) for (NightMode theme : NightMode.values()) {
+                RuntimeEnvironment.setQualifiers("w360dp-h800dp-port-" + phone + "-xhdpi");
+                NightMode.setAppNightMode(theme.getName());
+                Context app = RuntimeEnvironment.getApplication(), card = TermuxThemeManager.launcherTheme(app);
+                boolean night = theme == NightMode.SYSTEM ? phone.equals("night") : theme.forcesNight();
+                String where = "Theme " + theme + " on a phone in " + phone;
+                assertEquals(where, night, NightMode.isNight(card));
+                int surface = MaterialColors.getColor(card, com.google.android.material.R.attr.colorSurface, 0xFF808080);
+                assertEquals(where + ", its surface", night, ColorUtils.calculateLuminance(surface) < .18);
+                assertEquals(where + ", true black", theme == NightMode.BLACK && night, surface == 0xFF000000);
+            }
+        } finally {
+            NightMode.setAppNightMode(before.getName());
         }
     }
 

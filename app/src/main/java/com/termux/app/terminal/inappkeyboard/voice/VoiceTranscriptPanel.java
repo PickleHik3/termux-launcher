@@ -53,7 +53,10 @@ import java.util.List;
  * <p>Phrases arrive whole, so the panel does not pretend otherwise: a still ghost bar stands in,
  * inline after the text, for a phrase while it transcribes, then its words type out over
  * {@link #TYPE_MS} — laid out at once and revealed by moving a transparent span, so the lines
- * never reflow while typing. During the cleanup there is no ghost; the header says so.
+ * never reflow while typing. During the cleanup there is no ghost; the header says so. With a model
+ * quick enough, the words of the phrase being spoken stand in the ghost's place instead
+ * ({@link #setHearing}), those that may still change in grey, and the finished phrase takes over from
+ * them without typing.
  *
  * <p>The two versions of the text never look alike. As heard — while a cleanup is to come, and
  * again after undo — it is italic in the secondary text colour ({@code termuxColorOnSurfaceVariant});
@@ -141,6 +144,8 @@ final class VoiceTranscriptPanel extends LinearLayout {
     private final int asHeard;
     private final int accent;
     private final int ghostColor;
+    /** Words that may still change. */
+    private final int unsure;
     private final ForegroundColorSpan hidden = new ForegroundColorSpan(Color.TRANSPARENT);
 
     /** What goes into the cleanup: the text carried on from, then every phrase as heard. */
@@ -169,6 +174,9 @@ final class VoiceTranscriptPanel extends LinearLayout {
     private boolean tapping;
     /** A phrase is transcribing: the ghost bar stands in after the text. */
     private boolean ghost;
+    /** The phrase being spoken as it stands, after the text, and how much of it is settled. */
+    @NonNull private String hearing = "";
+    private int hearingSettled;
     /** The newest line stays in view as text arrives; off once the reader has scrolled up. */
     private boolean following = true;
     private boolean toggleListening = true;
@@ -187,6 +195,7 @@ final class VoiceTranscriptPanel extends LinearLayout {
         this.asHeard = onSurfaceVariant;
         this.accent = accent;
         this.ghostColor = (onSurface & 0x00FFFFFF) | 0x1F000000;
+        this.unsure = (onSurface & 0x00FFFFFF) | 0x73000000;
         setOrientation(VERTICAL);
         int ripple = (onSurface & 0x00FFFFFF) | 0x33000000;
         int onAccentRipple = (onAccent & 0x00FFFFFF) | 0x33000000;
@@ -367,6 +376,14 @@ final class VoiceTranscriptPanel extends LinearLayout {
         rerender();
     }
 
+    /** The words of the phrase being spoken, the first {@code settled} characters settled; empty takes them away. */
+    void setHearing(@NonNull String words, int settled) {
+        if (hearing.equals(words) && hearingSettled == settled) return;
+        hearing = words;
+        hearingSettled = Math.max(0, Math.min(settled, words.length()));
+        rerender();
+    }
+
     /** One level sample for the waveform inside Pause. */
     void pushLevel(float rms, boolean voiced, float noiseFloor) {
         wave.push(rms, voiced, noiseFloor);
@@ -397,6 +414,9 @@ final class VoiceTranscriptPanel extends LinearLayout {
     void append(@NonNull String typed) {
         if (typed.isEmpty()) return;
         finishTyping();
+        // Its words are on screen already: the phrase takes their place at once.
+        boolean seen = !hearing.isEmpty();
+        hearing = "";
         if (cleaned != null) {
             // Past the cleanup: the phrase joins the text as shown, never the as-heard copy behind it.
             String shown = shownText();
@@ -407,8 +427,9 @@ final class VoiceTranscriptPanel extends LinearLayout {
         showControls();
         int from = raw.length();
         raw.append(typed);
-        revealed = from;
+        revealed = seen ? raw.length() : from;
         renderRaw();
+        if (seen) return;
         if (!ValueAnimator.areAnimatorsEnabled()) {
             revealTo(raw.length());
             return;
@@ -429,6 +450,7 @@ final class VoiceTranscriptPanel extends LinearLayout {
         stopEditing();
         finishTyping();
         clearCleanup();
+        hearing = "";
         raw.setLength(0);
         raw.append(base);
         revealed = raw.length();
@@ -654,10 +676,12 @@ final class VoiceTranscriptPanel extends LinearLayout {
         CharSequence shown = text.getText();
         if (!(shown instanceof Spannable)) return;
         Spannable spannable = (Spannable) shown;
-        if (revealed >= spannable.length()) {
+        // Only the text itself is typed out; what stands after it (the ghost, the words being heard) shows.
+        int typed = Math.min(raw.length(), spannable.length());
+        if (revealed >= typed) {
             spannable.removeSpan(hidden);
         } else {
-            spannable.setSpan(hidden, revealed, spannable.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            spannable.setSpan(hidden, revealed, typed, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
     }
 
@@ -703,11 +727,24 @@ final class VoiceTranscriptPanel extends LinearLayout {
         show(builder);
     }
 
-    /** Puts {@code builder} on screen, the ghost bar after it while a phrase is transcribing. */
+    /** Puts {@code builder} on screen, and after it the words of the phrase being heard or its ghost bar. */
     private void show(@NonNull SpannableStringBuilder builder) {
         // The editor's draft is on screen; what is drawn after it closes is decided then.
         if (editing) return;
-        if (ghost) {
+        if (!hearing.isEmpty()) {
+            if (builder.length() > 0) builder.append(' ');
+            int start = builder.length();
+            builder.append(hearing);
+            int sure = start + hearingSettled;
+            if (sure > start) {
+                builder.setSpan(new ForegroundColorSpan(dimRaw ? asHeard : onSurface), start, sure, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (sure < builder.length()) {
+                builder.setSpan(new ForegroundColorSpan(unsure), sure, builder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (dimRaw) builder.setSpan(new StyleSpan(Typeface.ITALIC), start, builder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        if (ghost && (hearing.isEmpty() || hearing.equals(VoiceTextSanitizer.GAP))) {
             if (builder.length() > 0) builder.append(' ');
             int start = builder.length();
             builder.append('￼');

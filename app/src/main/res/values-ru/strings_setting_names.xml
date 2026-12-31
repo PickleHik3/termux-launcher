@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="setting_home_ai_page_name">Страница ИИ</string>
-    <string name="setting_home_ai_page_line">Добавляет Ассистента страницей слева от первой страницы главного экрана.</string>
+    <string name="setting_home_ai_page_line">Добавляет Ассистента страницей слева от главного экрана и ваших Workspaces.</string>
     <string name="setting_home_label_size_line">Размер названий под значками и папками главного экрана.</string>
     <string name="setting_home_label_two_lines_line">Длинное название под значком главного экрана занимает вторую строку.</string>
     <string name="setting_home_label_shadow_line">Мягкая тень под названиями на главном экране, чтобы они читались на светлых обоях.</string>

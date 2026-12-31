@@ -16,6 +16,9 @@ public interface AiPageReach {
     /** Whether Home's row stands on the AI page, in front or behind a Workspace. */
     boolean behind();
 
+    /** Whether it is in front beside a Workspace, whose place the screen goes on from; not beside Home. */
+    default boolean besideWorkspace() { return false; }
+
     /** Goes to the AI page; false when it does not show. */
     boolean show();
 

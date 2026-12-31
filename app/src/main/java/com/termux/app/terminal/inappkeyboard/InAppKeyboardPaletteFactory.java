@@ -11,6 +11,7 @@ import androidx.core.graphics.ColorUtils;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.GlassLook;
+import com.termux.shared.theme.NightMode;
 
 import juloo.keyboard2.Theme;
 
@@ -46,7 +47,7 @@ public final class InAppKeyboardPaletteFactory {
         String normalizedVariant = variant == null ? "system" : variant;
         if ("dock".equals(normalizedVariant))
             return createGlass(context, "system");
-        return create(resolve(context), isNightMode(context), normalizedVariant,
+        return create(resolve(context), NightMode.isNight(context), normalizedVariant,
             context.getResources().getDisplayMetrics().density);
     }
 
@@ -217,11 +218,11 @@ public final class InAppKeyboardPaletteFactory {
         // neutral is only the right base while the chrome is on wallpaper colours. Under an
         // app-only picture the framework neutral is the phone's wallpaper's, so the theme's own
         // surface stands in for it, as the activity's glass base reads it.
-        if (isNightMode(context) && com.termux.app.theme.AppOnlyWallpaperColors.isActive(context)) {
+        if (NightMode.isNight(context) && com.termux.app.theme.AppOnlyWallpaperColors.isActive(context)) {
             return MaterialColors.getColor(context,
                 com.google.android.material.R.attr.colorSurface, 0xFF1C1B1F);
         }
-        if (isNightMode(context)
+        if (NightMode.isNight(context)
                 && !com.termux.app.theme.LauncherSchemeTheme.isSchemeChromeActive(context)) {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 return ContextCompat.getColor(context, android.R.color.system_neutral1_900);
@@ -231,12 +232,6 @@ public final class InAppKeyboardPaletteFactory {
         return MaterialColors.getColor(context,
             com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
             ContextCompat.getColor(context, R.color.termux_surface_panel_high));
-    }
-
-    private static boolean isNightMode(@NonNull Context context) {
-        return (context.getResources().getConfiguration().uiMode
-            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
     /**
@@ -347,7 +342,7 @@ public final class InAppKeyboardPaletteFactory {
                                           @NonNull GlassLook look, @NonNull int[] faces,
                                           int keyOpacityPercent, int tone) {
         return new GlassInputs(variant, look, faces, keyOpacityPercent, tone,
-            isNightMode(context), context.getResources().getDisplayMetrics().density,
+            NightMode.isNight(context), context.getResources().getDisplayMetrics().density,
             resolveGlassBase(context, look), resolve(context).values());
     }
 

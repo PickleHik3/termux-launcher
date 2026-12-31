@@ -265,6 +265,9 @@ public final class TaiModelManagement {
             error.put("unavailableReason", entry.unavailableReason);
             return error;
         }
+        if (TaiModelCatalog.PHONON_TTS_ID.equals(modelId) && !PhononNative.supported()) {
+            return manager.error(409, "catalog_download_unavailable", PhononNative.UNSUPPORTED);
+        }
         if (entry.gated) {
             String token = manager.settings.getHuggingFaceToken();
             if (token.trim().isEmpty()) {
@@ -275,19 +278,13 @@ public final class TaiModelManagement {
                 return error;
             }
         }
-        return manager.modelDownloader.startCatalogDownload(entry, manager.settings.getHuggingFaceToken());
-    }
-
-    /** Downloads a speech-to-text catalog entry with the given window's graph (5 or 10 seconds).
-     *  An unknown window (or a non-speech/window-less entry) downloads the entry's default artifact. */
-    @NonNull
-    public JSONObject downloadSpeechModel(@NonNull String modelId, int windowSeconds) throws JSONException {
-        TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(modelId);
-        if (entry == null) return manager.error(404, "model_not_found", "Unknown catalog model: " + modelId);
-        if (!entry.capabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT)) {
-            return manager.error(400, "not_a_speech_model", "Model " + modelId + " is not a speech-to-text model.");
+        // TinyASR's one entry stands for whichever languages were picked. Those only assumed are ticked now:
+        // the phone's language may change later, and what is on it does not change along.
+        if (TinyAsrPacks.MODEL_ID.equals(modelId)) {
+            TinyAsrLanguages.choose(manager.appContext, TinyAsrLanguages.chosen(manager.appContext));
+            entry = TinyAsrLanguages.entry(manager.appContext);
         }
-        return manager.modelDownloader.startCatalogDownload(entry.withWindow(windowSeconds), manager.settings.getHuggingFaceToken());
+        return manager.modelDownloader.startCatalogDownload(entry, manager.settings.getHuggingFaceToken());
     }
 
     @NonNull

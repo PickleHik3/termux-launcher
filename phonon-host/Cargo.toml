@@ -1,0 +1,26 @@
+# The Phonon voice (Read aloud) for the app: Gradium's engine, the ptts crate, behind the few calls
+# PhononNative makes. scripts/build-phonon-host.sh builds it and puts the libraries in
+# app/src/main/jniLibs.
+[package]
+name = "tlphonon"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Without its `hub` feature: the engine reads files the app downloaded and has no network code.
+ptts = { version = "=0.10.2", default-features = false, features = ["hf"] }
+xn = { version = "=0.2.17", default-features = false }
+# The one the engine uses: for dropping its packed weights when a model closes.
+gemm = { package = "xn-gemm", version = "=0.20.2" }
+jni = "0.21.1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"

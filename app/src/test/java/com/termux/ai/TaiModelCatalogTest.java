@@ -27,15 +27,15 @@ public class TaiModelCatalogTest {
             if (TaiModelSpec.BACKEND_MNN_LLM.equals(entry.backend)) mnnCount++;
         }
 
-        assertEquals(12, entries.size());
-        assertEquals(12, new HashSet<>(entries.keySet()).size());
-        assertEquals(12, liteRtCount);
+        assertEquals(15, entries.size());
+        assertEquals(15, new HashSet<>(entries.keySet()).size());
+        assertEquals(15, liteRtCount);
         assertEquals(0, mnnCount);
         assertTrue(entries.containsKey(TaiModelRegistry.MODEL_GEMMA_4_E2B_IT));
         assertTrue(entries.containsKey(TaiModelRegistry.MODEL_GEMMA_4_E4B_IT));
         assertEquals(2, TaiModelCatalog.chatEntries().size());
-        assertEquals(6, TaiModelCatalog.speechEntries().size());
-        assertEquals(1, TaiModelCatalog.ttsEntries().size());
+        assertEquals(8, TaiModelCatalog.speechEntries().size());
+        assertEquals(2, TaiModelCatalog.ttsEntries().size());
         assertEquals(3, TaiModelCatalog.embeddingEntries().size());
         assertNull(TaiModelCatalog.get("qwen2.5-coder-1.5b-instruct-mnn"));
         assertNull(TaiModelCatalog.get("deepseek-r1-distill-qwen-1.5b-litert-lm"));
@@ -175,17 +175,6 @@ public class TaiModelCatalogTest {
             assertTrue(sidecar.url.startsWith("https://huggingface.co/openai/whisper-"));
             assertTrue(sidecar.url.endsWith("/tokenizer.json"));
             assertNotNull(sidecar.sha256);
-
-            // Both window variants are known, and withWindow(5) swaps to the 5s graph while keeping
-            // the id, capability and sidecar untouched.
-            assertEquals(2, entry.speechWindows.size());
-            TaiModelCatalog.CatalogEntry fast = entry.withWindow(5);
-            assertEquals(entry.modelId, fast.modelId);
-            assertTrue(fast.artifactPath.endsWith("_5s_drq.tflite"));
-            assertNotEquals(entry.sizeBytes, fast.sizeBytes);
-            assertNotEquals(entry.sha256, fast.sha256);
-            assertEquals(entry.sidecars, fast.sidecars);
-            assertTrue(fast.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT));
         }
 
         // English-only ids point at the matching .en tokenizer repo; multilingual ids don't.
@@ -194,19 +183,11 @@ public class TaiModelCatalogTest {
         assertFalse(TaiModelCatalog.get("whisper-acft-base").sidecars.get(0).url.contains(".en/"));
         assertFalse(TaiModelCatalog.get("whisper-acft-small").sidecars.get(0).url.contains(".en/"));
 
-        // withWindow ignores an unknown window and returns the entry unchanged.
-        TaiModelCatalog.CatalogEntry base = TaiModelCatalog.get("whisper-acft-base");
-        assertEquals(base.artifactPath, base.withWindow(30).artifactPath);
-
-        // A non-speech entry has no window variants and withWindow is a no-op.
-        TaiModelCatalog.CatalogEntry chatEntry = TaiModelCatalog.get(TaiModelRegistry.MODEL_GEMMA_4_E2B_IT);
-        assertTrue(chatEntry.speechWindows.isEmpty());
-        assertTrue(chatEntry.sidecars.isEmpty());
-        assertEquals(chatEntry.artifactPath, chatEntry.withWindow(5).artifactPath);
+        assertTrue(TaiModelCatalog.get(TaiModelRegistry.MODEL_GEMMA_4_E2B_IT).sidecars.isEmpty());
     }
 
     @Test
-    public void parakeet_catalogEntryPinsTheGraphTheTokenizerAndTheOneWindow() {
+    public void parakeet_catalogEntryPinsTheGraphAndTheTokenizer() {
         TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(TaiModelCatalog.PARAKEET_TDT_V3_ID);
         assertNotNull(entry);
         assertEquals("parakeet-tdt-0.6b-v3", entry.modelId);
@@ -228,11 +209,6 @@ public class TaiModelCatalogTest {
         assertEquals("tokenizer.json", sidecar.localName);
         assertEquals("https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3/resolve/541d1f99c6b0c3cd0b11a95167540bb8edefd82b/tokenizer.json", sidecar.url);
         assertEquals("bd321b096832a3f270bd3b2a88823957920f1a5c5ada71114a26ea729d0cbe91", sidecar.sha256);
-        // One 5 s graph: asking for any other window keeps it.
-        assertEquals(1, entry.speechWindows.size());
-        assertTrue(entry.speechWindows.containsKey(5));
-        assertEquals(entry.artifactPath, entry.withWindow(10).artifactPath);
-        assertEquals(entry.artifactPath, entry.withWindow(5).artifactPath);
         assertEquals(5, TaiSpeechModels.windowSeconds("/m/" + entry.modelId + "/" + entry.artifactPath));
     }
 
@@ -247,7 +223,7 @@ public class TaiModelCatalogTest {
         assertFalse(chat.containsKey("whisper-acft-small-en"));
         assertTrue(chat.containsKey(TaiModelRegistry.MODEL_GEMMA_4_E2B_IT));
 
-        assertEquals(6, speech.size());
+        assertEquals(8, speech.size());
         assertFalse(chat.containsKey(TaiModelCatalog.PARAKEET_TDT_V3_ID));
         assertTrue(speech.containsKey(TaiModelCatalog.PARAKEET_TDT_V3_ID));
         for (TaiModelCatalog.CatalogEntry entry : speech.values()) {
@@ -358,7 +334,6 @@ public class TaiModelCatalogTest {
         assertTrue(entry.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH));
         assertFalse(entry.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_TEXT_CHAT));
         assertFalse(entry.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT));
-        assertTrue(entry.speechWindows.isEmpty());
         assertEquals(KittenTtsRuntime.SIDECAR_FILES.length, entry.sidecars.size());
         for (int i = 0; i < entry.sidecars.size(); i++) {
             TaiModelCatalog.CatalogEntry.Sidecar sidecar = entry.sidecars.get(i);

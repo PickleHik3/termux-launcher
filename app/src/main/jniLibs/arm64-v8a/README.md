@@ -26,3 +26,8 @@ SHA-256:
 The bridge exports the same 32 JNI methods as the 3.6.1 build (`llvm-nm -D`), so the Java shims
 `com.alibaba.mnnllm.android.llm.LlmSession`, `MnnEmbeddingSession` and `TaiDiffusionSession`
 are unchanged. Built with `ANDROID_STL=c++_static`, min API 30.
+
+`libtlphonon.so`, here and in `../x86_64`, is not part of MNN: it is the Phonon voice of Read aloud,
+Gradium's `ptts` engine (MIT OR Apache-2.0) with the binding in `phonon-host/`, built by
+`scripts/build-phonon-host.sh` from the versions pinned in `phonon-host/Cargo.lock`. After a change
+there, run the script and commit the libraries with it.

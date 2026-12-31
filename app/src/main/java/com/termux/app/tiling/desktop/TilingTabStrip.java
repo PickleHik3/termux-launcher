@@ -64,7 +64,7 @@ final class TilingTabStrip {
 
         /** The screen a swipe on the bar moves; null where a drag on the bar picks up at once instead. */
         @Nullable
-        default com.termux.app.tiling.ScreenDrag screenDrag() {
+        default com.termux.app.touch.ScreenDrag screenDrag() {
             return null;
         }
 
@@ -1550,7 +1550,7 @@ final class TilingTabStrip {
 
     /** A drag that began on this bar swipes the screen rather than picking up; {@code null} to pick up. */
     @Nullable
-    private com.termux.app.tiling.ScreenDrag swiped(@NonNull MotionEvent ev) {
+    private com.termux.app.touch.ScreenDrag swiped(@NonNull MotionEvent ev) {
         boolean mouse = ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE;
         // A thumb that rolled as it landed has not rested, but the long press it went on to has.
         return mLongPressed || TitleBarIntent.lifts(mRestEndedAt - mPressedAt, mouse) ? null : mListener.screenDrag();
@@ -1602,7 +1602,7 @@ final class TilingTabStrip {
                 if (mRestEndedAt == 0L && !TitleBarIntent.rests(dx, dy, mSlop)) mRestEndedAt = ev.getEventTime();
                 if (!mMoved && Math.abs(dx) <= mSlop && Math.abs(dy) <= mSlop) return true;
                 if (!mMoved) {
-                    com.termux.app.tiling.ScreenDrag screen = swiped(ev);
+                    com.termux.app.touch.ScreenDrag screen = swiped(ev);
                     if (screen != null) {
                         mHost.removeCallbacks(mHold);
                         if (!com.termux.app.tiling.ScreenDragPolicy.wayClear(dx, dy, mSlop)) return true;

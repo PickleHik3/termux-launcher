@@ -427,6 +427,19 @@ public class WindowsTest {
         assertEquals("nothing remembered", 1, Windows.landingUnderFloat(state, Windows.NONE, wide));
     }
 
+    /** Two windows side by side, [1] [2 3], 3 floated from the second and closed: 2 was used last, not 1. */
+    @Test
+    public void aFloatGoneLandsInTheWindowUsedLastWhereTwoShow() {
+        Windows.Metrics wide = new Windows.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
+        Windows.State state = Windows.focus(Windows.split(Windows.newWindow(open(1), 2), 2, 3, false, wide), 3);
+        state = Windows.sync(tiles(1, 2, 3), state, 3, wide);
+        state = Windows.sync(tiles(1, 2), state, Windows.NONE, wide);
+        assertEquals("both windows show", 2, wide.shown());
+        assertEquals(2, state.windows.size());
+        assertEquals("1 stands in the left one", 0, state.windowOf(1));
+        assertEquals(2, Windows.landingUnderFloat(state, 3, wide));
+    }
+
     @Test
     public void theTrailSurvivesAWindowGoingFromABayThatStays() {
         Windows.State state = Windows.focus(Windows.split(threeWindows(), 3, 4, false, PHONE), 1);
@@ -765,10 +778,10 @@ public class WindowsTest {
     }
 
     @Test
-    public void aRowSwipePastTheEndsOrFromOutsideTheWindowsGoesNowhere() {
+    public void aRowSwipePastTheEndsLeavesTheWindowsAndFromOutsideThemGoesNowhere() {
         Windows.State state = open(1, 2, 3, 4);
-        assertEquals(Windows.NONE, Windows.windowStep(state, 1, -1));
-        assertEquals(Windows.NONE, Windows.windowStep(state, 4, 1));
+        assertEquals(Windows.EDGE, Windows.windowStep(state, 1, -1));
+        assertEquals(Windows.EDGE, Windows.windowStep(state, 4, 1));
         assertEquals(Windows.NONE, Windows.windowStep(state, 99, 1));
         assertEquals(Windows.NONE, Windows.windowStep(state, 1, 0));
     }
@@ -789,45 +802,9 @@ public class WindowsTest {
         assertEquals(1, Windows.neighbour(state, 3, Windows.UP, PHONE));
         assertEquals(Windows.EDGE, Windows.neighbour(state, 1, Windows.UP, PHONE));
         assertEquals(Windows.EDGE, Windows.neighbour(state, 2, Windows.DOWN, PHONE));
-    }
-
-    // ---- the stack's axis: where a Workspace's edge leads (StackAxis) -------------------------------
-
-    @Test
-    public void belowAWorkspaceEdgeLeadsUpAndDownAndSidewaysEndsThere() {
-        Windows.State state = open(1, 2, 3, 4);
-        assertEquals(Windows.EDGE, Windows.neighbour(state, 1, Windows.UP, PHONE, StackAxis.BELOW));
-        assertEquals(Windows.NONE, Windows.neighbour(state, 1, Windows.LEFT, PHONE, StackAxis.BELOW));
-        assertEquals(Windows.NONE, Windows.neighbour(state, 4, Windows.RIGHT, PHONE, StackAxis.BELOW));
-        assertEquals(Windows.NONE, Windows.windowStep(state, 4, 1, StackAxis.BELOW));
-    }
-
-    @Test
-    public void besideOnlyWorkspaceOnesFirstWindowLeadsSidewaysToHome() {
-        Windows.State state = open(1, 2, 3, 4);
-        assertEquals(Windows.EDGE, Windows.neighbour(state, 1, Windows.LEFT, PHONE, StackAxis.BESIDE, 1));
-        assertEquals(Windows.EDGE, Windows.windowStep(state, 1, -1, StackAxis.BESIDE, 1));
-        assertEquals("nothing right of a Workspace", Windows.NONE, Windows.neighbour(state, 4, Windows.RIGHT, PHONE, StackAxis.BESIDE, 1));
-        assertEquals(Windows.NONE, Windows.windowStep(state, 4, 1, StackAxis.BESIDE, 1));
-        assertEquals("Workspace 2 has nothing to its left", Windows.NONE,
-            Windows.neighbour(state, 1, Windows.LEFT, PHONE, StackAxis.BESIDE, 2));
-    }
-
-    @Test
-    public void besideUpAndDownGoBetweenWorkspacesButAboveWorkspaceOne() {
-        Windows.State state = open(1, 2, 3);
-        assertEquals("Home is left of Workspace 1, not above", Windows.NONE,
-            Windows.neighbour(state, 1, Windows.UP, PHONE, StackAxis.BESIDE, 1));
-        assertEquals(Windows.EDGE, Windows.neighbour(state, 2, Windows.DOWN, PHONE, StackAxis.BESIDE, 1));
-        assertEquals(Windows.EDGE, Windows.neighbour(state, 1, Windows.UP, PHONE, StackAxis.BESIDE, 2));
-    }
-
-    @Test
-    public void besideStillMovesInsideTheWindowAndBetweenWindows() {
-        Windows.State state = open(1, 2, 3, 4);
-        assertEquals(1, Windows.neighbour(state, 3, Windows.UP, PHONE, StackAxis.BESIDE));
-        assertEquals(3, Windows.neighbour(state, 2, Windows.RIGHT, PHONE, StackAxis.BESIDE));
-        assertEquals(5, Windows.windowStep(open(1, 2, 3, 4, 5), 1, 1, StackAxis.BESIDE));
+        assertEquals(Windows.EDGE, Windows.neighbour(state, 1, Windows.LEFT, PHONE));
+        assertEquals(Windows.EDGE, Windows.neighbour(state, 3, Windows.RIGHT, PHONE));
+        assertEquals(Windows.NONE, Windows.neighbour(state, 99, Windows.LEFT, PHONE));
     }
 
     @Test

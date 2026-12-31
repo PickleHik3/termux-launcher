@@ -380,10 +380,11 @@ final class TaiBenchViews {
         return line.toString();
     }
 
-    /** "Whisper" or "Parakeet" for a voice record's engine. */
+    /** "Whisper", "Parakeet" or "TinyASR" for a voice record's engine. */
     @NonNull
     static String engineLabel(@NonNull String engine) {
-        return com.termux.ai.TaiVoiceBench.ENGINE_PARAKEET.equals(engine) ? "Parakeet" : "Whisper";
+        return com.termux.ai.TaiVoiceBench.ENGINE_TINYASR.equals(engine) ? "TinyASR"
+            : com.termux.ai.TaiVoiceBench.ENGINE_PARAKEET.equals(engine) ? "Parakeet" : "Whisper";
     }
 
     /** A clip's plain name: "JFK, 11 s". */

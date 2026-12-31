@@ -1229,7 +1229,18 @@ public abstract class BuiltinWidgetView extends FrameLayout
     protected final int wallpaperBehind() {
         com.termux.app.chrome.WidgetInkSource ink = preview ? null : inkSource(fedLook);
         if (ink == null || !skin.place(this)) return groundSurface();
-        int wallpaper = ink.widgetWallpaper(skin.rect());
+        return asDrawn(ink, ink.widgetWallpaper(skin.rect()));
+    }
+
+    /** {@link #wallpaperBehind} where text in {@code foreground} reads worst on it. */
+    protected final int textWallpaperBehind(int foreground) {
+        com.termux.app.chrome.WidgetInkSource ink = preview ? null : inkSource(fedLook);
+        if (ink == null || !skin.place(this)) return groundSurface();
+        return asDrawn(ink, ink.widgetTextWallpaper(skin.rect(), foreground));
+    }
+
+    /** {@code wallpaper} as the card's glass draws it. */
+    private int asDrawn(@NonNull com.termux.app.chrome.WidgetInkSource ink, int wallpaper) {
         android.graphics.ColorMatrix evenOut = wornLook == null ? null : ink.widgetEvenOut(skin.rect());
         return evenOut == null ? wallpaper : com.termux.app.chrome.EvenOutMatrix.applyTo(evenOut, wallpaper);
     }

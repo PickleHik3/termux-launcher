@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.BuildConfig;
 import com.termux.R;
+import com.termux.ai.SttAsk;
 import com.termux.ai.TaiManager;
 import com.termux.ai.TaiSpeech;
 import com.termux.ai.WhisperLanguageDetection;
@@ -51,9 +52,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <p>The session ends on the configured silence timeout (or never for
  * "Until tap"), a second tap (the voice key or the Dictate key), the pill's pause, a press of ✓
- * or Copy, the keyboard that started it going down, the activity pausing, or the first failure;
+ * or Copy, the keyboard that started it going down, the activity pausing, or a failure;
  * {@link #stop} releases the microphone at once and lets segments already captured finish,
  * {@link #cancel} (the pill's ×, a swipe of the card, the activity going away) drops them too.
+ * One phrase that fails is only a gap in the text ({@link VoiceMissedPhrase}). With TinyASR, which hears
+ * a phrase many times faster than it is spoken, the phrase still open is heard again every
+ * {@link #DRAFT_EVERY_MS} and its words shown as they stand ({@link Host#onDraft}).
  * Every phrase is delivered as heard; the optional cleanup is one pass over the whole
  * session once it has ended, owned by the host ({@link VoiceSessionCleanup}). The activity never
  * blocks on it: the only main-thread work is the callbacks.
@@ -68,6 +72,8 @@ public final class VoiceInputSession {
     private static final String DEBUG_DIR = "voice-debug";
     /** How many whole-session recordings {@link #pruneOldSessionRecordings} keeps; older ones are deleted. */
     private static final int MAX_SESSION_RECORDINGS = 5;
+    /** How often the open phrase is heard for its words so far; less often where that takes longer than half of it. */
+    private static final long DRAFT_EVERY_MS = 500L;
     /** {@link #outcomeFor}'s word for a phrase that is kept. */
     private static final String OUTCOME_TEXT = "text";
 
@@ -101,6 +107,8 @@ public final class VoiceInputSession {
          * model on the phone. With it, {@link #modelId} is empty and nothing is loaded here.
          */
         @Nullable public final com.termux.ai.TaiRemoteSpeech.Service online;
+        /** The words of a phrase show while it is spoken: with TinyASR only, no other model is quick enough. */
+        final boolean liveWords;
 
         public Config(@NonNull String modelId, @Nullable String language, @Nullable String languageHint,
                       int pauseMs, int windowSeconds, int silenceTimeoutMs,
@@ -117,6 +125,7 @@ public final class VoiceInputSession {
                        @Nullable com.termux.ai.TaiRemoteSpeech.Service online) {
             this.online = online;
             this.modelId = modelId;
+            this.liveWords = online == null && com.termux.ai.TaiSpeechModels.isTinyAsr(modelId);
             this.language = language;
             this.languageHint = languageHint;
             this.pauseMs = pauseMs;
@@ -191,6 +200,14 @@ public final class VoiceInputSession {
         void onTranscript(@NonNull String text);
 
         /**
+         * The phrase being spoken as it stands: {@code text}, of which the first {@code settled} characters
+         * are unlikely to change. It stands until the next one, or the phrase's {@link #onTranscript}; empty
+         * takes it away. Only with a model quick enough for it; with the others, the gap of a phrase that
+         * was missed before there was any text.
+         */
+        default void onDraft(@NonNull String text, int settled) {}
+
+        /**
          * The microphone has closed but at least one captured segment is still transcribing —
          * shown as a "Transcribing…" pill, since {@link #onListening}'s "Listening…" no longer fits.
          */
@@ -217,6 +234,16 @@ public final class VoiceInputSession {
     private final VoiceFeedback feedback;
     /** STT-thread state: the language each phrase is sent with, and the session's once it settles. */
     private final VoiceLanguageLock languageLock;
+    private final VoiceDraft draft = new VoiceDraft();
+    private final VoiceMissedPhrase missed = new VoiceMissedPhrase();
+    /** The card shows a gap that is not in the text yet. Main thread. */
+    private boolean gapShown;
+    /** STT-thread state: the voice TinyASR heard the last phrase in, which the next is a little likelier to be in. */
+    @Nullable private String lastVoice;
+    /** Phrases and drafts the STT thread has yet to finish: a draft is only heard when there are none. */
+    private final AtomicInteger sttWork = new AtomicInteger();
+    /** When the open phrase may next be heard, on {@link System#nanoTime}'s clock; {@link Long#MAX_VALUE} until the model is loaded. */
+    private volatile long nextDraftAt = Long.MAX_VALUE;
     private final AtomicBoolean stopRequested = new AtomicBoolean();
     /** The speech model's warm-up and the voiced decision's load, counted down to {@link Host#onSpeechReady}. */
     private final AtomicInteger warmingParts = new AtomicInteger(2);
@@ -415,6 +442,7 @@ public final class VoiceInputSession {
                 if (drop < read) {
                     detector.feed(buffer, drop, read - drop);
                     if (sessionRecording != null) writePcmLittleEndian(sessionRecording, buffer, drop, read - drop);
+                    if (config.liveWords) hearOpenPhrase(detector);
                 }
             }
             // A tap in the middle of a phrase still sends what was said.
@@ -448,7 +476,31 @@ public final class VoiceInputSession {
 
     private void submitSegment(int sequence, @NonNull short[] pcm, int voicedFrames) {
         submitted.incrementAndGet();
-        sttExecutor.execute(() -> transcribe(sequence, pcm, voicedFrames));
+        sttWork.incrementAndGet();
+        sttExecutor.execute(() -> {
+            try {
+                transcribe(sequence, pcm, voicedFrames);
+            } finally {
+                sttWork.decrementAndGet();
+            }
+        });
+    }
+
+    /** Sends the phrase being spoken to be heard so far, when its turn has come and the model has nothing else to do. */
+    private void hearOpenPhrase(@NonNull VoiceActivityDetector detector) {
+        long at = nextDraftAt;
+        if (at == Long.MAX_VALUE || System.nanoTime() - at < 0 || sttWork.get() > 0 || failed.get()) return;
+        short[] pcm = detector.openSegment();
+        if (pcm == null) return;
+        int sequence = nextSequence;
+        sttWork.incrementAndGet();
+        sttExecutor.execute(() -> {
+            try {
+                draft(sequence, pcm);
+            } finally {
+                sttWork.decrementAndGet();
+            }
+        });
     }
 
     // ------------------------------------------------------------------ STT thread
@@ -465,8 +517,12 @@ public final class VoiceInputSession {
             if (!config.modelId.isEmpty()) request.put("model", config.modelId);
             JSONObject result = TaiManager.getInstance(appContext).speech().sttWarm(request.toString());
             Failure failure = Failure.of(result);
-            if (failure != null) fail(failure);
-            else warmedPart();
+            if (failure != null) {
+                fail(failure);
+                return;
+            }
+            if (config.liveWords) nextDraftAt = System.nanoTime();
+            warmedPart();
         } catch (JSONException | RuntimeException e) {
             fail(new Failure("stt_warm_failed", String.valueOf(e.getMessage())));
         }
@@ -511,10 +567,7 @@ public final class VoiceInputSession {
                 }
             } else {
                 audio = writePcm(pcm);
-                JSONObject request = new JSONObject();
-                request.put("file", audio.getAbsolutePath());
-                if (!config.modelId.isEmpty()) request.put("model", config.modelId);
-                if (language != null) request.put("language", language);
+                JSONObject request = request(audio, language);
                 String hint = languageLock.requestHint();
                 if (hint != null) request.put(WhisperLanguageDetection.REQUEST_HINT, hint);
                 result = TaiManager.getInstance(appContext).speech().transcribe(request.toString(), timeoutMs);
@@ -523,10 +576,11 @@ public final class VoiceInputSession {
             Failure failure = Failure.of(result);
             if (failure != null) {
                 logPhrase(segmentMs, voicedMs, transcribeMs, result, 0, "failed");
-                fail(failure);
-                deliver(sequence, "");
+                miss(sequence, failure);
                 return;
             }
+            // The engine answers again: live words that a failed draft had ended go on with the next phrase.
+            if (config.liveWords && nextDraftAt == Long.MAX_VALUE) nextDraftAt = System.nanoTime();
             String text = result.optString("text", "");
             String outcome = outcomeFor(text);
             logPhrase(segmentMs, voicedMs, transcribeMs, result, text.length(), outcome);
@@ -541,16 +595,84 @@ public final class VoiceInputSession {
                     if (!ended && !discardResults) host.onSpeechLanguage(settled.code, settled.differsFromHint);
                 });
             }
+            if (OUTCOME_TEXT.equals(outcome)) lastVoice = result.optString(SttAsk.RESPONSE_VOICE, null);
+            else text = "";
             // Delivered as heard: cleanup runs on its own thread over parts of the text at pauses
             // and at the end (VoiceSessionCleanup), so no phrase ever waits for a chat model.
-            deliver(sequence, text);
+            deliver(sequence, missed.heard(text));
         } catch (IOException | JSONException | RuntimeException e) {
             long transcribeMs = (System.nanoTime() - start) / 1_000_000L;
             logPhrase(segmentMs, voicedMs, transcribeMs, null, 0, "failed");
-            fail(new Failure("stt_failed", String.valueOf(e.getMessage())));
-            deliver(sequence, "");
+            miss(sequence, new Failure("stt_failed", String.valueOf(e.getMessage())));
         } finally {
             // The runtime process deletes the file once read; this covers every other exit.
+            if (audio != null) {
+                //noinspection ResultOfMethodCallIgnored
+                audio.delete();
+            }
+        }
+    }
+
+    /** What a request for {@code audio} always carries. */
+    @NonNull
+    private JSONObject request(@NonNull File audio, @Nullable String language) throws JSONException {
+        JSONObject request = new JSONObject();
+        request.put("file", audio.getAbsolutePath());
+        if (!config.modelId.isEmpty()) request.put("model", config.modelId);
+        if (language != null) request.put("language", language);
+        if (lastVoice != null) request.put(SttAsk.REQUEST_AFTER, lastVoice);
+        return request;
+    }
+
+    /** A phrase that failed: what was certain of it and a gap in the text, or the end of the dictation. */
+    private void miss(int sequence, @NonNull Failure failure) {
+        String text = missed.missed(failure, draft.settledOf(sequence));
+        if (missed.ends()) {
+            fail(failure, text);
+            text = "";
+        } else {
+            Logger.logWarn(LOG_TAG, "phrase missed: " + failure.code + ": " + failure.message);
+        }
+        deliver(sequence, text);
+    }
+
+    /**
+     * Hears the first part of a phrase still being spoken and shows it. One that fails is no loss, but
+     * ends the live words until a phrase is heard again.
+     */
+    private void draft(int sequence, @NonNull short[] pcm) {
+        if (failed.get() || cancelled || stopRequested.get() || submitted.get() > sequence) return;
+        long start = System.nanoTime();
+        long ms = pcm.length * 1000L / VoiceActivityDetector.SAMPLE_RATE;
+        nextDraftAt = Long.MAX_VALUE;
+        File audio = null;
+        try {
+            VoiceGain.apply(pcm);
+            audio = writePcm(pcm);
+            JSONObject request = request(audio, config.language);
+            String voice = draft.voiceFor(sequence);
+            if (voice != null) request.put(SttAsk.REQUEST_VOICES, new org.json.JSONArray().put(voice));
+            JSONObject result = TaiManager.getInstance(appContext).speech().transcribe(request.toString(),
+                SEGMENT_TIMEOUT_BASE_MS + SEGMENT_TIMEOUT_AUDIO_MULTIPLIER * ms);
+            Failure failure = Failure.of(result);
+            if (failure != null) {
+                Logger.logWarn(LOG_TAG, "live words ended: " + failure.code + ": " + failure.message);
+                return;
+            }
+            String text = VoiceTextSanitizer.clean(result.optString("text", ""));
+            long took = System.nanoTime() - start;
+            nextDraftAt = start + Math.max(DRAFT_EVERY_MS * 1_000_000L, 2 * took);
+            if (text.isEmpty()) return;
+            int settled = draft.heard(sequence, text, result.optString(SttAsk.RESPONSE_VOICE, null), ms);
+            Logger.logDebug(LOG_TAG, "draft: segmentMs=" + ms + " transcribeMs=" + took / 1_000_000L
+                + " textLength=" + text.length() + " settled=" + settled);
+            String lead = missed.lead();
+            mainHandler.post(() -> {
+                if (!ended && !discardResults) host.onDraft(lead + text, lead.length() + settled);
+            });
+        } catch (IOException | JSONException | RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "live words ended: " + e.getMessage());
+        } finally {
             if (audio != null) {
                 //noinspection ResultOfMethodCallIgnored
                 audio.delete();
@@ -676,12 +798,22 @@ public final class VoiceInputSession {
     }
 
     private void fail(@NonNull Failure raw) {
+        fail(raw, "");
+    }
+
+    /** Ends the dictation; {@code words} are the last that were heard, told before the reason. */
+    private void fail(@NonNull Failure raw, @NonNull String words) {
         if (!failed.compareAndSet(false, true)) return;
         Logger.logWarn(LOG_TAG, "voice input failed: " + raw.code + ": " + raw.message);
         Failure failure = raw.forUser(appContext.getString(R.string.voice_input_runtime_closed));
         mainHandler.post(() -> {
             if (endReason == null) endReason = EndReason.FAILED;
-            if (!discardResults) host.onFailure(failure.code, failure.message, anyTranscript);
+            if (discardResults) return;
+            if (!words.isEmpty()) {
+                anyTranscript = true;
+                host.onTranscript(words);
+            }
+            host.onFailure(failure.code, failure.message, anyTranscript);
         });
         stop(EndReason.FAILED);
     }
@@ -689,6 +821,8 @@ public final class VoiceInputSession {
     // ------------------------------------------------------------------ main thread
 
     private void deliver(int sequence, @NonNull String text) {
+        // The gap of a phrase that left no words shows at once, and joins the text with the next ones.
+        String gap = failed.get() ? "" : missed.lead().trim();
         mainHandler.post(() -> {
             delivered++;
             List<String> ready = sequencer.offer(sequence, text);
@@ -699,6 +833,8 @@ public final class VoiceInputSession {
                     anyTranscript = true;
                     host.onTranscript(item);
                 }
+                if (config.liveWords || gapShown || !gap.isEmpty()) host.onDraft(gap, gap.length());
+                gapShown = !gap.isEmpty();
             }
             maybeEnd();
         });
@@ -711,6 +847,14 @@ public final class VoiceInputSession {
         ended = true;
         sttExecutor.shutdown();
         EndReason reason = endReason == null ? EndReason.FAILED : endReason;
+        if (gapShown && !discardResults) host.onDraft("", 0);
+        // No phrase came after the one that was missed to show that it was only the one, or none had words.
+        Failure last = missed.toTell();
+        if (last != null && !discardResults && failed.compareAndSet(false, true)) {
+            reason = EndReason.FAILED;
+            Failure said = last.forUser(appContext.getString(R.string.voice_input_runtime_closed));
+            host.onFailure(said.code, said.message, anyTranscript);
+        }
         Logger.logInfo(LOG_TAG, "session ended: " + reason + ", segments=" + submitted.get()
             + " delivered=" + delivered);
         // The activity going away is not something to chime about; every other end is.
@@ -732,24 +876,31 @@ public final class VoiceInputSession {
     static final class Failure {
         final String code;
         final String message;
+        /** Refused for what was asked, so the next phrase would be too. */
+        final boolean lasting;
 
         Failure(@NonNull String code, @NonNull String message) {
+            this(code, message, 0);
+        }
+
+        private Failure(@NonNull String code, @NonNull String message, int status) {
             this.code = code;
             this.message = message;
+            // 408 timed out, 409 is another request in the way, 425 and 429 are "later".
+            lasting = status >= 400 && status < 500 && status != 408 && status != 409 && status != 425 && status != 429;
         }
 
         @Nullable
         static Failure of(@Nullable JSONObject result) {
             if (result == null) return new Failure("stt_no_answer", "No answer from the speech runtime.");
+            int status = result.optInt("_statusCode", 0);
             JSONObject nested = result.optJSONObject("error");
             if (nested != null) {
-                return new Failure(nested.optString("code", "tai_error"), nested.optString("message", ""));
+                return new Failure(nested.optString("code", "tai_error"), nested.optString("message", ""), status);
             }
             String flat = result.optString("error", "");
-            if (!flat.isEmpty()) return new Failure(flat, result.optString("message", ""));
-            if (result.optInt("_statusCode", 200) >= 400) {
-                return new Failure("http_" + result.optInt("_statusCode"), result.optString("message", ""));
-            }
+            if (!flat.isEmpty()) return new Failure(flat, result.optString("message", ""), status);
+            if (status >= 400) return new Failure("http_" + status, result.optString("message", ""), status);
             return null;
         }
 

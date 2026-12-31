@@ -5,17 +5,13 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 /**
- * Where the wallpaper sits under the wall. The spare width is spread over the whole row — Home
- * pages, then windows, then the Display page — the pan follows the row's live position
- * continuously, through the seam between Home and the Terminal as through any other step, and a
- * picture that is only one screen wide never moves at all.
+ * Where the row of pages stands, continuously through every slide, and how wide a wallpaper with no home view on
+ * record is: one that is only one screen wide never moves at all.
  */
 public class WallParallaxTest {
 
     private static final int WIDTH = 1080;
     private static final int HEIGHT = 2412;
-    /** Half a screen: what a 1.5x picker crop leaves beyond one screen. */
-    private static final int SPARE = 540;
     private static final float EPS = 0.01f;
 
     // ---- span: which pictures pan ---------------------------------------------------------
@@ -33,8 +29,6 @@ public class WallParallaxTest {
         // A few pixels either side, from an aspect measured against a different decor, is no pan.
         assertEquals(WIDTH, WallParallax.spanPx(1100, 2412, WIDTH, HEIGHT));
         assertEquals(WIDTH, WallParallax.spanPx(1060, 2412, WIDTH, HEIGHT));
-        assertEquals(0f, WallParallax.offsetPx(2.5f, 5,
-            WallParallax.spanPx(1080, 2412, WIDTH, HEIGHT) - WIDTH), 0f);
     }
 
     @Test
@@ -48,36 +42,6 @@ public class WallParallaxTest {
     }
 
     // ---- the row ------------------------------------------------------------------------------
-
-    // ---- rest positions: the whole spare over the row --------------------------------------------
-
-    @Test
-    public void aOnePageRowNeverPans() {
-        assertEquals(0f, WallParallax.offsetPx(0f, 1, SPARE), 0f);
-        assertEquals(0f, WallParallax.offsetPx(0.4f, 1, SPARE), 0f);
-    }
-
-    @Test
-    public void aFivePageRowRestsAtAnEvenQuarterOfTheSparePerPage() {
-        assertEquals(0f, WallParallax.offsetPx(0f, 5, SPARE), EPS);
-        assertEquals(135f, WallParallax.offsetPx(1f, 5, SPARE), EPS);
-        assertEquals(270f, WallParallax.offsetPx(2f, 5, SPARE), EPS);
-        assertEquals(405f, WallParallax.offsetPx(3f, 5, SPARE), EPS);
-        assertEquals(SPARE, WallParallax.offsetPx(4f, 5, SPARE), EPS);
-        // Mid-drag between the second and third page.
-        assertEquals(135f + 0.3f * 135f, WallParallax.offsetPx(1.3f, 5, SPARE), EPS);
-    }
-
-    @Test
-    public void theRowsEndsHoldThePictureAtItsEdges() {
-        assertEquals(0f, WallParallax.offsetPx(-0.4f, 5, SPARE), EPS);
-        assertEquals(SPARE, WallParallax.offsetPx(4.3f, 5, SPARE), EPS);
-    }
-
-    @Test
-    public void noSpareMeansNoMotionWhereverTheRowIs() {
-        assertEquals(0f, WallParallax.offsetPx(3.7f, 6, 0), 0f);
-    }
 
     // ---- motion ---------------------------------------------------------------------------
 
@@ -114,36 +78,6 @@ public class WallParallaxTest {
         assertEquals(0.75f, WallParallax.innerPosition(1, 0.25f), EPS);
     }
 
-    // ---- The settle after a jump ---------------------
-
-    @Test
-    public void aHoldSettlesOverTheDistanceTheWallWouldHaveSlid() {
-        // Five pages: 540 px of spare over 4 steps is 135 px a page, so 270 px is two pages.
-        assertEquals(2f * WIDTH, WallParallax.settleTravelPx(270f, 5, SPARE, WIDTH), EPS);
-        assertEquals(-1f * WIDTH, WallParallax.settleTravelPx(-135f, 5, SPARE, WIDTH), EPS);
-    }
-
-    @Test
-    public void nothingSettlesWhereNothingPans() {
-        assertEquals(0f, WallParallax.settleTravelPx(270f, 5, 0, WIDTH), EPS);
-        assertEquals(0f, WallParallax.settleTravelPx(270f, 1, SPARE, WIDTH), EPS);
-        assertEquals(0f, WallParallax.settleTravelPx(270f, 5, SPARE, 0), EPS);
-    }
-
-    @Test
-    public void aSettleRunsFromTheHeldOffsetToTheLiveOne() {
-        // Held at 405, the page in view asks for 135: the gap is 270.
-        assertEquals(405f, WallParallax.settlingOffsetPx(135f, 270f, 1f, SPARE), EPS);
-        assertEquals(270f, WallParallax.settlingOffsetPx(135f, 270f, 0.5f, SPARE), EPS);
-        assertEquals(135f, WallParallax.settlingOffsetPx(135f, 270f, 0f, SPARE), EPS);
-    }
-
-    @Test
-    public void aSettleFollowsTheWallWhenItMovesMidway() {
-        // The wall moved on to 270 while half the gap was left: the wallpaper rides on from there.
-        assertEquals(405f, WallParallax.settlingOffsetPx(270f, 270f, 0.5f, SPARE), EPS);
-    }
-
     @Test
     public void pageFractionRunsZeroToOneAcrossTheRow() {
         assertEquals(0f, WallParallax.pageFraction(0f, 5), EPS);
@@ -160,10 +94,4 @@ public class WallParallaxTest {
         assertEquals(1f, WallParallax.pageFraction(9f, 3), EPS);
     }
 
-    @Test
-    public void aSettleStaysInsideThePicture() {
-        assertEquals(SPARE, WallParallax.settlingOffsetPx(500f, 270f, 1f, SPARE), EPS);
-        assertEquals(0f, WallParallax.settlingOffsetPx(10f, -270f, 1f, SPARE), EPS);
-        assertEquals(0f, WallParallax.settlingOffsetPx(135f, 270f, 1f, 0), EPS);
-    }
 }

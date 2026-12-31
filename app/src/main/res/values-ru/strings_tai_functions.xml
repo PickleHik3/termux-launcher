@@ -29,7 +29,7 @@
     <string name="tai_fn_name_read_aloud">Чтение вслух</string>
     <string name="tai_fn_name_app_categories">Категории приложений</string>
     <string name="tai_fn_name_embeddings">Поиск по смыслу</string>
-    <string name="tai_fn_line_assistant">Страница чата слева от главного экрана</string>
+    <string name="tai_fn_line_assistant">Страница чата слева от главного экрана и ваших Workspaces</string>
     <string name="tai_fn_line_voice_typing">Говорите вместо набора</string>
     <string name="tai_fn_line_tidy_dictation">Приводит сказанное в порядок</string>
     <string name="tai_fn_line_read_aloud">Читает текст вслух</string>
@@ -79,6 +79,5 @@
     <string name="tai_fn_gpu_retry">Снова попробовать GPU</string>
     <string name="tai_fn_gpu_check">Проверить GPU</string>
     <string name="tai_fn_gpu_check_summary">Модели могут работать на нём в 3–4 раза быстрее, чем на CPU. Проверка займёт несколько минут.</string>
-    <string name="tai_fn_window_value">%1$d с</string>
     <string name="tai_fn_device_tier">Уровень %1$d</string>
 </resources>

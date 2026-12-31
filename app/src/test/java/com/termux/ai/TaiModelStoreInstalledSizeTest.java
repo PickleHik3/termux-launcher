@@ -12,6 +12,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import org.robolectric.annotation.Config;
 
@@ -36,6 +39,24 @@ public class TaiModelStoreInstalledSizeTest {
         write(new File(dir, "x.litertlm_123_456.xnnpack_cache"), 999);
 
         assertEquals(140L, store.installedSize(TaiModelCatalog.KITTEN_TTS_NANO_ID, main));
+    }
+
+    /** Its weights are a GGUF file, which no other model here may be. */
+    @Test
+    public void phononOnTheStorageIsAnInstalledModel() throws Exception {
+        TaiModelStore store = new TaiModelStore(ApplicationProvider.<Context>getApplicationContext());
+        File dir = new File(store.getModelsDirectory(), TaiModelCatalog.PHONON_TTS_ID);
+        dir.mkdirs();
+        write(new File(dir, PhononTtsRuntime.CONFIG_FILE), 4);
+        assertNull(store.onDiskModelSpec(TaiModelCatalog.PHONON_TTS_ID));
+        File main = new File(dir, PhononTtsRuntime.WEIGHTS_FILE);
+        write(main, 100);
+
+        TaiModelSpec found = store.onDiskModelSpec(TaiModelCatalog.PHONON_TTS_ID);
+        assertEquals(main.getAbsolutePath(), found.localPath);
+        assertTrue(MultiBackendTaiRuntime.isTextToSpeechModel(found));
+        assertFalse(TaiModelSpec.isModelFile("some-chat-model.gguf", ""));
+        assertFalse(TaiModelSpec.isModelFile("some-chat-model.gguf", null));
     }
 
     @Test

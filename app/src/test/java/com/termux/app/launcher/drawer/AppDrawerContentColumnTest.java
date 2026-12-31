@@ -125,6 +125,17 @@ public class AppDrawerContentColumnTest {
         assertFalse(content.isScrubbing());
     }
 
+    /** The grid hears a second finger of its own: its pull would have no end to spring back at. */
+    @Test
+    public void aSecondFingerOnTheGridLeavesItWhereItStoodWhileTheLettersAreHeld() {
+        pressOnColumn(0);
+        assertEquals(0, unconsumed(-200));
+        content.onStopNestedScroll(grid, ViewCompat.TYPE_TOUCH);
+        releaseColumn(0);
+        assertEquals(0f, content.getOverpullTranslationPx(), 0f);
+        assertEquals(0f, grid.getTranslationY(), 0f);
+    }
+
     @Test
     public void aGridPullAtTheTopAfterAColumnStreamStillCloses() {
         pressOnColumn(0);
