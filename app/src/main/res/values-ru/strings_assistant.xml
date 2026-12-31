@@ -67,7 +67,6 @@
     <string name="assistant_share_stop">Больше не делиться: %1$s</string>
     <string name="assistant_add_title">Прикрепить</string>
     <string name="assistant_add_terminal">Терминал</string>
-    <string name="assistant_whose_agent">Агент</string>
     <string name="assistant_add_file">Файл</string>
     <string name="assistant_add_file_blind">%1$s не принимает файлы</string>
     <string name="assistant_add_folder">Папка проекта</string>

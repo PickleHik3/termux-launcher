@@ -95,6 +95,16 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     private void callAssistantBack() {
         if (mBorrower != null) mBorrower.giveBack();
     }
+
+    /** The wall is about to follow a finger: with the Assistant's page beside the one in front, that shows it. */
+    void beginDrag() {
+        if (mBorrower != null && (isAssistant(mWall.neighbourId(-1)) || isAssistant(mWall.neighbourId(1)))) callAssistantBack();
+        mWall.beginPlainDrag();
+    }
+
+    private boolean isAssistant(int pageId) {
+        return mWall.kindOf(pageId) == PageKind.ASSISTANT;
+    }
     /** Scratch for the {@link DressedPages} fan-out: the frames the wall holds, in a fixed order. */
     @NonNull private final Object[] mDressed = new Object[3];
     /** The page registry the host owns (ADR 0030); null until the host sets it. */
@@ -349,7 +359,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     /** Go to the Assistant page; false when the wall has none. */
     public boolean goToAssistantPage(boolean animate) {
-        callAssistantBack();
         int id = assistantCellId();
         return id != PaneWallLayout.NO_PAGE && goToPage(id, animate);
     }
@@ -447,6 +456,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     private boolean goToPage(int pageId, boolean animate) {
         PageKind kind = mWall.kindOf(pageId);
         if (kind == null) return false;
+        if (kind == PageKind.ASSISTANT) callAssistantBack();
         if (turnsInPlace(pageId)) {
             boolean changed = pageId != mWall.currentPageId();
             // The frame turns as a swipe turns it, the wallpaper panning with the page.
@@ -618,7 +628,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
                     && mWall.neighbourId(-1) != PaneWallLayout.NO_PAGE;
             }
             @Override public void begin() {
-                mWall.beginPlainDrag();
+                beginDrag();
             }
             @Override public void drag(float dxPx) { mWall.dragTo(dxPx); }
             @Override public void end(float velocityPxPerSec) { mWall.endDrag(velocityPxPerSec); }
@@ -820,6 +830,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * its view is bound to.
      */
     public boolean goTo(@NonNull PageKind page, boolean animate) {
+        if (page == PageKind.ASSISTANT) callAssistantBack();
         return mWall.goTo(page, animate);
     }
 

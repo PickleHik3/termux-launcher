@@ -91,7 +91,7 @@ public class AssistantFieldRenderTest {
 
     private static AssistantComposer.Work work(String plan) {
         return new AssistantComposer.Work(plan == null ? "" : "2 of 4", plan == null ? "Thinking" : "Run it, and see that the date is right", false, plan,
-            System.currentTimeMillis() - 14_000L);
+            System.currentTimeMillis() - 14_000L, "");
     }
 
     private static void open(AssistantComposer c) {
@@ -153,7 +153,7 @@ public class AssistantFieldRenderTest {
                 Risk.DESTRUCTIVE, -1, false).lastAsks(false, takes);
             shoot(mode, 1f, "delete-" + (mode.equals(DARK) ? "dark" : "light"), some, c -> {
                 c.setGenerating(true);
-                c.setWork(new AssistantComposer.Work("", "Waits for you", false, null, 0L));
+                c.setWork(new AssistantComposer.Work("", "Waits for you", false, null, 0L, ""));
                 c.setQuestion(new AssistantAskView.Question(4, 1, asks.last(), "Gemma"));
             });
         }

@@ -451,7 +451,48 @@ public class AssistantComposerTest {
     private static final String PLAN = "2/3 Run it\n\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up";
 
     private static AssistantComposer.Work work(String says, String plan) {
-        return new AssistantComposer.Work(plan == null ? "" : "2 of 3", says, false, plan, System.currentTimeMillis() - 14_000L);
+        return new AssistantComposer.Work(plan == null ? "" : "2 of 3", says, false, plan, System.currentTimeMillis() - 14_000L, "");
+    }
+
+    /** Under the step stands what its command printed last; how long it has been at it only until then. */
+    @Test
+    public void theJobSaysWhatItsCommandPrinted() {
+        assertEquals("31 of 40 pass", AssistantPageController.lastLine("ok 30\n31 of 40 pass\n\n"));
+        assertEquals("", AssistantPageController.lastLine("\n"));
+        AssistantComposer c = free();
+        c.setGenerating(true);
+        c.setWork(new AssistantComposer.Work("4 of 5", "Run the tests", false, null, System.currentTimeMillis() - 14_000L, "31 of 40 pass"));
+        layout(c, dp(c, 358));
+        assertNotNull(shownText(c, "31 of 40 pass"));
+        assertNull(shownText(c, "14 s"));
+    }
+
+    /** The folder's path is cut, by its beginning, for the model to stand in sight; not below its icon and end. */
+    @Test
+    public void theFolderGivesWayToTheModel() {
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        android.widget.TextView folder = new android.widget.TextView(activity), model = new android.widget.TextView(activity);
+        folder.setSingleLine(true);
+        folder.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        folder.setMinWidth(0);
+        folder.setText("~/.assistant/chats/60~/.assistant/chats/60");
+        model.setMinWidth(300);
+        AssistantChipRow row = new AssistantChipRow(activity, folder);
+        row.addView(folder);
+        row.addView(model);
+        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(activity);
+        scroll.addView(row, new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        int high = android.view.View.MeasureSpec.makeMeasureSpec(400, android.view.View.MeasureSpec.AT_MOST);
+        scroll.measure(android.view.View.MeasureSpec.makeMeasureSpec(100_000, android.view.View.MeasureSpec.EXACTLY), high);
+        int whole = folder.getMeasuredWidth(), least = dp(row, 104);
+        assertTrue(whole > least + 10);
+        scroll.measure(android.view.View.MeasureSpec.makeMeasureSpec(whole + 300 - 10, android.view.View.MeasureSpec.EXACTLY), high);
+        assertEquals("just as much as is needed", whole - 10, folder.getMeasuredWidth());
+        assertEquals(whole + 300 - 10, row.getMeasuredWidth());
+        scroll.measure(android.view.View.MeasureSpec.makeMeasureSpec(200, android.view.View.MeasureSpec.EXACTLY), high);
+        assertEquals("the rest is scrolled to", least, folder.getMeasuredWidth());
+        scroll.measure(android.view.View.MeasureSpec.makeMeasureSpec(100_000, android.view.View.MeasureSpec.EXACTLY), high);
+        assertEquals("and it comes back", whole, folder.getMeasuredWidth());
     }
 
     /** ADR 0099: while an answer is written the capsule is the job, and its checklist opens over that. */

@@ -164,9 +164,6 @@ public final class AssistantPopupCard {
         /** Beside a Dock at the screen's side. */
         @NonNull Card beside(boolean beside) { this.beside = beside; return this; }
 
-        /** What stands on it scrolls by itself, in the room it gets. */
-        @NonNull Card scrolls() { scrolls = true; return this; }
-
         /** It has a text field: a press {@code keyboard} says is on the launcher's keyboard types into it, and the card never stands on what it was opened at. */
         @NonNull Card types(@NonNull LayerPopupWindow.PressTest keyboard) { this.keyboard = keyboard; scrolls = true; return this; }
 

@@ -83,12 +83,15 @@ public final class AssistantJob {
         @Nullable final String path;
         /** What the file it changed was before; null where that is not kept. */
         @Nullable final Earlier earlier;
+        /** All it changes in that file, its lines numbered ({@code LineDiff#numbered}); null where nobody said, {@link #command} has the first of them. */
+        @Nullable final String whole;
         /** What it would delete, while it asks and where that can be counted. Not kept. */
         @Nullable com.termux.app.assistant.agent.tools.Removal takes;
 
         private Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
              @Nullable String workspace, int pane, boolean usersOwn, boolean once, @NonNull Kind kind, @Nullable Risk risk, int at,
-             boolean shown, long startedMs, long tookMs, long chat, int plus, int minus, @Nullable Earlier earlier, @Nullable String path) {
+             boolean shown, long startedMs, long tookMs, long chat, int plus, int minus, @Nullable Earlier earlier, @Nullable String path, @Nullable String whole) {
+            this.whole = whole;
             this.path = path;
             this.earlier = earlier;
             this.plus = plus;
@@ -294,7 +297,7 @@ public final class AssistantJob {
     AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane, boolean usersOwn,
                       @NonNull Kind kind, @Nullable Risk risk, int at, boolean shown) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, risk, at, shown, System.currentTimeMillis(), -1L, 0L, -1, -1, null, null));
+        next.add(new Step(command, state, null, "", workspace, pane, usersOwn, false, kind, risk, at, shown, System.currentTimeMillis(), -1L, 0L, -1, -1, null, null, null));
         return new AssistantJob(next);
     }
 
@@ -334,7 +337,7 @@ public final class AssistantJob {
         // Of one read back from the store nobody knows when it began.
         boolean timed = started >= 0L && step.state == State.RUNNING && (state == State.DONE || state == State.STOPPED);
         next.set(index, new Step(step.command, state, exitCode, kept, step.workspace, step.pane, step.usersOwn, once, step.kind, step.risk, step.at,
-            step.shown, started, timed ? Math.max(0L, now - started) : -1L, step.chat, step.plus, step.minus, step.earlier, step.path));
+            step.shown, started, timed ? Math.max(0L, now - started) : -1L, step.chat, step.plus, step.minus, step.earlier, step.path, step.whole));
         return new AssistantJob(next);
     }
 
@@ -344,7 +347,7 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, workspace, pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier, step.path));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier, step.path, step.whole));
         return new AssistantJob(next);
     }
 
@@ -354,7 +357,7 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         next.set(index, new Step(said, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
-            kind, risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier, step.path));
+            kind, risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier, step.path, step.whole));
         return new AssistantJob(next);
     }
 
@@ -364,7 +367,7 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, chat, step.plus, step.minus, step.earlier, step.path));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, chat, step.plus, step.minus, step.earlier, step.path, step.whole));
         return new AssistantJob(next);
     }
 
@@ -374,18 +377,30 @@ public final class AssistantJob {
         List<Step> next = new ArrayList<>(steps);
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, earlier, step.path));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, earlier, step.path, step.whole));
         return new AssistantJob(next);
     }
 
-    /** The newest step gives a file {@code plus} lines and takes {@code minus} from it. */
+    /** The most kept of one change, and of all of an answer's: they are stored with it. */
+    static final int WHOLE_CHARS = 8000, WHOLES_CHARS = 160_000;
+
+    @VisibleForTesting
     @NonNull
     AssistantJob lastCounts(int plus, int minus) {
+        return lastCounts(plus, minus, null);
+    }
+
+    /** The newest step gives a file {@code plus} lines and takes {@code minus} from it: {@code whole}, as far as there is room for that. */
+    @NonNull
+    AssistantJob lastCounts(int plus, int minus, @Nullable String whole) {
+        int kept = whole == null ? 0 : whole.length();
+        for (Step each : steps) if (each.whole != null) kept += each.whole.length();
+        if (kept > WHOLES_CHARS) whole = null;
         List<Step> next = new ArrayList<>(steps);
         int index = next.size() - 1;
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, plus, minus, step.earlier, step.path));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, plus, minus, step.earlier, step.path, whole));
         return new AssistantJob(next);
     }
 
@@ -396,7 +411,7 @@ public final class AssistantJob {
         int index = next.size() - 1;
         Step step = next.get(index);
         next.set(index, new Step(step.command, step.state, step.exitCode, step.output, step.workspace, step.pane, step.usersOwn, step.once,
-            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier, path));
+            step.kind, step.risk, step.at, step.shown, step.startedMs, step.tookMs, step.chat, step.plus, step.minus, step.earlier, path, step.whole));
         return new AssistantJob(next);
     }
 
@@ -404,7 +419,7 @@ public final class AssistantJob {
     static final class Change {
         @NonNull final String path;
         final int plus, minus;
-        /** Lines that begin with "+ " or "- ". */
+        /** Lines that begin with "+ ", "- " or "  ", and what numbers them ({@code LineDiff#numbered}). */
         @NonNull final String diff;
         /** The steps that can put back what the file was before them, in the order they were taken; and those that did. */
         @NonNull final List<Integer> stands, isBack;
@@ -436,7 +451,8 @@ public final class AssistantJob {
         private Change and(@NonNull Step step, int index) {
             List<Integer> still = new ArrayList<>(stands), turned = new ArrayList<>(isBack);
             if (step.earlier != null) (step.earlier.isBack ? turned : still).add(index);
-            String more = step.change();
+            // After "@" alone come lines without a number.
+            String more = step.whole != null ? step.whole : diff.startsWith("@") && !step.change().isEmpty() ? "@\n" + step.change() : step.change();
             return new Change(path, plus + Math.max(0, step.plus), minus + Math.max(0, step.minus),
                 diff.isEmpty() || more.isEmpty() ? diff + more : diff + "\n" + more, still, turned);
         }
@@ -497,6 +513,7 @@ public final class AssistantJob {
                 if (step.earlier != null) each.put("earlier", step.earlier.toJson());
                 if (step.path != null) each.put("path", step.path);
                 if (step.plus >= 0) each.put("plus", step.plus).put("minus", step.minus);
+                if (step.whole != null) each.put("whole", step.whole);
                 out.put(each);
             }
             return new JSONObject().put("steps", out).toString();
@@ -520,7 +537,8 @@ public final class AssistantJob {
                     each.has("kind") ? Kind.valueOf(each.getString("kind")) : Kind.COMMAND,
                     each.has("risk") ? Risk.valueOf(each.getString("risk")) : null, each.optInt("at", -1),
                     false, -1L, each.optLong("ms", -1L), each.optLong("chat", 0L), each.optInt("plus", -1), each.optInt("minus", -1), Earlier.fromJson(each.optJSONObject("earlier")),
-                    each.has("path") ? each.getString("path") : null));
+                    each.has("path") ? each.getString("path") : null,
+                    each.has("whole") ? each.getString("whole") : null));
             }
             return new AssistantJob(steps);
         } catch (JSONException | IllegalArgumentException e) {

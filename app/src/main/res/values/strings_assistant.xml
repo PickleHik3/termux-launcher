@@ -71,7 +71,6 @@
     <string name="assistant_add_title">Attach</string>
     <string name="assistant_add_terminal">Terminal</string>
     <!-- At the end of a coding agent's row in the model card, where the phone's own models say Local. -->
-    <string name="assistant_whose_agent">Agent</string>
     <string name="assistant_add_file">File</string>
     <string name="assistant_add_file_blind">%1$s takes no files</string>
     <string name="assistant_add_folder">Project folder</string>

@@ -533,6 +533,39 @@ public class PaneWallControllerTest {
         assertEquals(PageKind.ASSISTANT, controller.currentPage());
     }
 
+    /** Every way onto the page: a swipe on Home, one from the Dock or the top row, the page keys, by name. */
+    @Test public void whateverLeadsToThePageBringsItsViewBack() {
+        java.util.List<Runnable> ways = java.util.Arrays.asList(
+            () -> {
+                controller.homeSeam().begin();
+                assertFalse("it is there as the wall starts to move", controller.isAssistantLent());
+                controller.homeSeam().drag(432f);
+                controller.homeSeam().end(3000f);
+            },
+            () -> {
+                PagesDrag drag = controller.homePagesDrag(() -> null);
+                assertTrue(drag.begin(-1));
+                assertFalse("it is there as the wall starts to move", controller.isAssistantLent());
+                drag.follow(432f);
+                drag.end(-1, 432f, 3000f);
+            },
+            () -> assertTrue(controller.goTo("left")),
+            () -> assertTrue(controller.goTo(PageKind.ASSISTANT, false)));
+        aiPageAndHomes(2);
+        FrameLayout dock = new FrameLayout(activity);
+        for (int i = 0; i < ways.size(); i++) {
+            controller.goTo(PageKind.HOME, false);
+            dock.addView(controller.lendAssistant(() -> {
+                dock.removeAllViews();
+                controller.takeBackAssistant();
+            }));
+            ways.get(i).run();
+            assertEquals("way " + i, PageKind.ASSISTANT, controller.currentPage());
+            assertFalse("way " + i, controller.isAssistantLent());
+            assertSame("way " + i, wall, controller.assistantView().getParent());
+        }
+    }
+
     @Test public void aPageTurnedOffWhileItIsLentIsLetGoOf() {
         aiPageAndHomes(2);
         controller.goTo(PageKind.HOME, false);

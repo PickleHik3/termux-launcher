@@ -52,6 +52,19 @@ public class AssistantJobTest {
         assertEquals("/h/a.md +7 -1 []\n+ one\n- x\n+ y\n+ z\n/h/b.md +1 -1 []\n- x\n+ y\n", said(job));
     }
 
+    /** The whole of a change stands in the view, numbered, and is there again after a restart; one without it adds what its step says. */
+    @Test
+    public void aFilesChangeIsShownWhole() {
+        AssistantJob job = AssistantJob.NONE.with("write a.md\n+ 1\n+ … 1 more lines", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.FILE, 0, false)
+            .lastIn("/h/a.md").lastCounts(2, 0, "@ 1 1\n+ 1\n+ 2").lastBecame(AssistantJob.State.DONE, 0, "");
+        job = file(job, "edit a.md\n- 2\n+ two", "/h/a.md", AssistantJob.State.DONE, 1, 1);
+        assertEquals("/h/a.md +3 -1 []\n@ 1 1\n+ 1\n+ 2\n@\n- 2\n+ two\n", said(job));
+
+        String large = "@ 1 1\n+ " + new String(new char[AssistantJob.WHOLES_CHARS]).replace('\0', 'x');
+        job = job.with("write b.md\n+ x", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.FILE, 0, false).lastIn("/h/b.md").lastCounts(1, 0, large);
+        assertEquals("an answer keeps so much and no more", null, job.last().whole);
+    }
+
     /** Each change was made on the one before it: they are put back from the last on, and made again from the first on. */
     @Test
     public void aFileGoesBackFromItsLastChangeAndComesAgainFromItsFirst() {

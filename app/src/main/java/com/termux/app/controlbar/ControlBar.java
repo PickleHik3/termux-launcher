@@ -2211,8 +2211,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mLineAsksRows, mLineTakesRows;
 
     void lineTakesRows(boolean takes) {
+        if (takes && !mLineAsksRows) {
+            mOpenedFromDp[0] = fieldDp(DockLayoutKind.HOME, false);
+            mOpenedFromDp[1] = fieldDp(DockLayoutKind.HOME, true);
+        }
         mLineAsksRows = takes;
     }
+
+    /** The room Home gave the line as the chat opened out of it, dp, without and with the keyboard; 0 where there was none. */
+    @NonNull private final float[] mOpenedFromDp = new float[2];
 
     private float fieldDp(@NonNull DockLayoutKind kind, boolean typing) {
         DockFieldHolder field = fieldOf(kind);
@@ -2446,9 +2453,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private DockButtonRows restRows(@NonNull DockLayoutKind kind) {
         DockLayout layout = drawnLayout(kind);
         boolean open = kind != DockLayoutKind.ASSISTANT && foldsRows(kind);
-        // A chat open in the Dock takes its room from the Workspaces; over Home it stands, whose widgets keep their places.
-        return DockButtonRows.of(layout == null || open && !kind.onHome() ? null : layout.atRest(),
-            ControlBarPlacement.Place.of(kind.onHome())).withField(open && kind.onHome() ? 0f : fieldDp(kind, false), open && kind.onHome() ? 0f : fieldDp(kind, true));
+        // A chat open in the Dock takes its room from the Workspaces. Over Home it stands: the widgets, which made room for
+        // the line, stay where they are as that opens.
+        boolean over = open && kind.onHome();
+        return DockButtonRows.of(layout == null || open && !over ? null : layout.atRest(), ControlBarPlacement.Place.of(kind.onHome()))
+            .withField(over ? mOpenedFromDp[0] : fieldDp(kind, false), over ? mOpenedFromDp[1] : fieldDp(kind, true));
     }
 
     /** Whether a Workspace's Dock in {@code form} has the keyboard's handle under it, Home in front or not. */

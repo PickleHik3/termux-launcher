@@ -53,8 +53,8 @@ public interface AgentTool {
         return null;
     }
 
-    /** How many lines this call gives a file and how many it takes from it, before it is made; null for a tool that changes none. */
-    @Nullable default int[] linesChanged(@NonNull JSONObject args, @NonNull ToolContext context) {
+    /** Which lines this call gives a file and which it takes from it, before it is made; null for a tool that changes none. */
+    @Nullable default com.termux.app.assistant.agent.tools.LineDiff linesChanged(@NonNull JSONObject args, @NonNull ToolContext context) {
         return null;
     }
 

@@ -124,6 +124,41 @@ public class ControlBarTest {
         assertEquals(rest, bar.barView().buttonRows());
     }
 
+    /** Home's widgets made room for the line: they stay where they are as that opens into the chat, and as a chat opens out of nothing. */
+    @Test public void homeStandsStillAsTheChatOpensOverIt() {
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false));
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        DockFieldHolder line = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
+        bar.setPlaceLine(line, () -> { });
+        front = Place.home(0);
+        bar.onFrontChanged();
+        com.termux.app.controlbar.dock.DockLayoutKind home = com.termux.app.controlbar.dock.DockLayoutKind.HOME;
+        float rest = bar.restDp(home, false, false);
+        for (boolean says : new boolean[] {true, false}) {
+            line.removeAllViews();
+            bar.fieldSized();
+            if (says) {
+                line.addView(new android.view.View(activity));
+                line.layout(0, 0, 400, 46);
+                bar.fieldSized();
+            }
+            float before = bar.restDp(home, false, false);
+            assertEquals(says, before > rest);
+            // The chat takes the line's place.
+            bar.lineTakesRows(true);
+            line.removeAllViews();
+            line.addView(new android.view.View(activity));
+            line.layout(0, 0, 400, 300);
+            bar.fieldSized();
+            assertTrue(bar.isOver(home));
+            assertEquals(before, bar.restDp(home, false, false), 0f);
+            bar.lineTakesRows(false);
+        }
+        line.removeAllViews();
+        bar.fieldSized();
+        assertEquals("closed, with nothing left to say", rest, bar.restDp(home, false, false), 0f);
+    }
+
     /** A widget with room for words says itself what the line would: the Dock does not grow for it, but where its row is hidden. */
     @Test public void aWidgetWithRoomForWordsTakesTheLinesPlace() {
         com.termux.app.controlbar.dock.DockLayouts wide = layoutsWith("assistant:status*60% search*20% keyboard*20%", "always, every page");

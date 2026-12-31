@@ -67,7 +67,6 @@
     <string name="assistant_share_stop">Parar de compartilhar %1$s</string>
     <string name="assistant_add_title">Anexar</string>
     <string name="assistant_add_terminal">Terminal</string>
-    <string name="assistant_whose_agent">Agente</string>
     <string name="assistant_add_file">Arquivo</string>
     <string name="assistant_add_file_blind">%1$s não aceita arquivos</string>
     <string name="assistant_add_folder">Pasta do projeto</string>

@@ -19,6 +19,7 @@ import android.view.inputmethod.InputMethodManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.app.ActivityCompat;
 
 import com.termux.launcherctl.LauncherToolRegistry;
@@ -1020,12 +1021,20 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         String[] at = plan == null ? new String[0] : AssistantPlanView.at(plan);
         boolean asks = snap.job != null && snap.job.asks();
         // The question has the foot, or the field asks for their own words then.
-        if (asks) return new AssistantComposer.Work("", "", false, plan, 0L);
+        if (asks) return new AssistantComposer.Work("", "", false, plan, 0L, "");
         String count = at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]);
         String named = plan == null ? "" : AssistantPlanView.name(plan), status = named.isEmpty() ? answerStatus(snap) : named;
         AssistantJob.Step last = snap.job == null ? null : snap.job.last();
-        return status.isEmpty() ? new AssistantComposer.Work(count, AssistantDock.does(context, last), last != null && last.isCommand(), plan, snap.startedMs)
-            : new AssistantComposer.Work(count, status, false, plan, snap.startedMs);
+        String prints = last == null || last.state != AssistantJob.State.RUNNING ? "" : lastLine(last.output);
+        return status.isEmpty() ? new AssistantComposer.Work(count, AssistantDock.does(context, last), last != null && last.isCommand(), plan, snap.startedMs, prints)
+            : new AssistantComposer.Work(count, status, false, plan, snap.startedMs, prints);
+    }
+
+    @VisibleForTesting
+    @NonNull
+    static String lastLine(@NonNull String printed) {
+        String said = printed.trim();
+        return said.substring(said.lastIndexOf('\n') + 1).trim();
     }
 
     /** What an answer is at until it has a word or a step: its model loads, or it waits or thinks. */

@@ -67,7 +67,6 @@
     <string name="assistant_share_stop">%1$s nicht mehr teilen</string>
     <string name="assistant_add_title">Anhängen</string>
     <string name="assistant_add_terminal">Terminal</string>
-    <string name="assistant_whose_agent">Agent</string>
     <string name="assistant_add_file">Datei</string>
     <string name="assistant_add_file_blind">%1$s nimmt keine Dateien an</string>
     <string name="assistant_add_folder">Projektordner</string>

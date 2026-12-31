@@ -58,17 +58,17 @@ public final class EditTool implements AgentTool {
         return path.isEmpty() ? null : context.resolve(path);
     }
 
-    @NonNull @Override public int[] linesChanged(@NonNull JSONObject args, @NonNull ToolContext context) {
-        int[] changed = new int[2];
+    /** Null where the edits cannot be made: the call says why. */
+    @Nullable @Override public LineDiff linesChanged(@NonNull JSONObject args, @NonNull ToolContext context) {
+        File file = changes(args, context);
         JSONArray edits = edits(args);
-        for (int i = 0; edits != null && i < edits.length(); i++) {
-            JSONObject edit = edits.optJSONObject(i);
-            if (edit == null) continue;
-            LineDiff diff = LineDiff.of(edit.optString("oldText"), edit.optString("newText"));
-            changed[0] += diff.plus;
-            changed[1] += diff.minus;
+        if (file == null || edits == null) return null;
+        try {
+            Made made = new Made(Files.text(file, Files.MOST_EDIT_BYTES), edits);
+            return made.problem == null ? made.lines() : null;
+        } catch (Exception e) {
+            return null;
         }
-        return changed;
     }
 
     @Override public boolean asksEachTime(@NonNull JSONObject args, @NonNull ToolContext context) {
@@ -116,37 +116,79 @@ public final class EditTool implements AgentTool {
         if (text.getBytes(StandardCharsets.UTF_8).length != file.length()) {
             return ToolResult.error(context.nameOf(file) + " is not UTF-8 text, so edit would damage it; nothing was changed. Change it with a command that knows its encoding.");
         }
-        Places places = new Places(text);
-        List<int[]> spans = new ArrayList<>();
-        List<String> news = new ArrayList<>();
-        for (int i = 0; i < edits.length(); i++) {
-            JSONObject edit = edits.optJSONObject(i);
-            if (edit == null) return ToolResult.error("Edit " + (i + 1) + " is not an object.");
-            String old = Schema.need(edit, "oldText");
-            String now = Schema.need(edit, "newText");
-            if (old.isEmpty()) return ToolResult.error("Edit " + (i + 1) + ": oldText is empty.");
-            int[] span = places.of(old);
-            int at = span[0];
-            if (at == Places.NONE) return ToolResult.error("Edit " + (i + 1) + ": oldText is not in the file. Read it again; nothing was changed.");
-            if (at == Places.MANY) {
-                return ToolResult.error("Edit " + (i + 1) + ": oldText is in the file more than once. Add lines around it; nothing was changed.");
+        Made made = new Made(text, edits);
+        if (made.problem != null) return ToolResult.error(made.problem);
+        Files.write(file, made.text());
+        return ToolResult.ok("Changed " + context.nameOf(file) + " in " + made.spans.size() + (made.spans.size() == 1 ? " place." : " places."));
+    }
+
+    /** A text with every edit made, or why that cannot be. */
+    private static final class Made {
+        private final String was;
+        /** Where the edits are in it, in order, and what stands there after them. */
+        final List<int[]> spans = new ArrayList<>();
+        private final List<String> news = new ArrayList<>();
+        @Nullable final String problem;
+
+        Made(@NonNull String was, @NonNull JSONArray edits) throws Exception {
+            this.was = was;
+            problem = place(edits);
+        }
+
+        @Nullable
+        private String place(JSONArray edits) throws Exception {
+            Places places = new Places(was);
+            for (int i = 0; i < edits.length(); i++) {
+                JSONObject edit = edits.optJSONObject(i);
+                if (edit == null) return "Edit " + (i + 1) + " is not an object.";
+                String old = Schema.need(edit, "oldText");
+                String now = Schema.need(edit, "newText");
+                if (old.isEmpty()) return "Edit " + (i + 1) + ": oldText is empty.";
+                int[] span = places.of(old);
+                int at = span[0];
+                if (at == Places.NONE) return "Edit " + (i + 1) + ": oldText is not in the file. Read it again; nothing was changed.";
+                if (at == Places.MANY) {
+                    return "Edit " + (i + 1) + ": oldText is in the file more than once. Add lines around it; nothing was changed.";
+                }
+                int where = 0;
+                while (where < spans.size() && spans.get(where)[0] < at) where++;
+                spans.add(where, span);
+                news.add(where, places.fitted(now, at));
             }
-            int where = 0;
-            while (where < spans.size() && spans.get(where)[0] < at) where++;
-            spans.add(where, span);
-            news.add(where, places.fitted(now, at));
+            for (int i = 1; i < spans.size(); i++) {
+                if (spans.get(i)[0] < spans.get(i - 1)[1]) return "Two edits overlap; nothing was changed.";
+            }
+            return null;
         }
-        for (int i = 1; i < spans.size(); i++) {
-            if (spans.get(i)[0] < spans.get(i - 1)[1]) return ToolResult.error("Two edits overlap; nothing was changed.");
+
+        @NonNull
+        String text() {
+            StringBuilder out = new StringBuilder(was.length() + 256);
+            int from = 0;
+            for (int i = 0; i < spans.size(); i++) {
+                out.append(was, from, spans.get(i)[0]).append(news.get(i));
+                from = spans.get(i)[1];
+            }
+            return out.append(was, from, was.length()).toString();
         }
-        StringBuilder out = new StringBuilder(text.length() + 256);
-        int from = 0;
-        for (int i = 0; i < spans.size(); i++) {
-            out.append(text, from, spans.get(i)[0]).append(news.get(i));
-            from = spans.get(i)[1];
+
+        /** Told apart at the line breaks between the edits. */
+        @NonNull
+        LineDiff lines() {
+            LineDiff diff = LineDiff.of("", "");
+            StringBuilder now = new StringBuilder();
+            int began = 0, from = 0;
+            for (int i = 0; i < spans.size(); i++) {
+                now.append(was, from, spans.get(i)[0]).append(news.get(i));
+                from = spans.get(i)[1];
+                int cut = was.indexOf('\n', from) + 1;
+                if (i + 1 == spans.size() || cut == 0 || cut > spans.get(i + 1)[0]) continue;
+                diff.goesOn(was.substring(began, cut), now.append(was, from, cut).toString());
+                now.setLength(0);
+                began = from = cut;
+            }
+            diff.goesOn(was.substring(began), now.append(was, from, was.length()).toString());
+            return diff;
         }
-        out.append(text, from, text.length());
-        Files.write(file, out.toString());
-        return ToolResult.ok("Changed " + context.nameOf(file) + " in " + spans.size() + (spans.size() == 1 ? " place." : " places."));
     }
 }

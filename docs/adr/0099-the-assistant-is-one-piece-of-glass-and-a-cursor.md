@@ -40,7 +40,8 @@ chose from drawings that could be tapped, and then: it turns; bubbles on the pag
 8. **The page's one view is lent** to the Dock for that (`PaneWallController.lendAssistant`), so there is one chat, one
    field and one set of cards. The wall takes it back when the page is shown.
 9. **An answer's steps are one line**, also while it works, and **all it changed is one view**: each file a card with its
-   lines, and an arrow that puts it back.
+   lines, numbered, and an arrow that puts it back. The whole of a change is kept with the answer up to 8000 characters
+   (`LineDiff.numbered`), and 160,000 for all of one answer's; after that the view has the first lines, as the step does.
 10. **Over another app Stop has a line round it** that fills: by the checklist where there is one, else by a part of what
     is left with each step, so it is never full before the end.
 11. **The Dock's widget is the same field, as large as the user made it** (`DockAssistant`). It turns into the job, the

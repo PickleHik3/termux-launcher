@@ -56,7 +56,10 @@ notification; every swipe on the Dock; the user's own buttons on the page's Dock
 - [x] I. The Dock's widget at every size (ADR 0099, point 11). Pictures of all sizes and states:
       `gradle-slot :app:testDebugUnitTest -Preports.renders --tests '*DockAssistantRenderTest'`
 
-Not measured: what the turning cursor costs a phone's battery and frames (the emulator draws too slowly to tell).
+What the turning cursor costs, on the HTC in a Workspace with the line on the Dock: at the screen's own rate (54 frames a
+second came of it) 66% of one core, with the limit of 30 it has now 42%; at rest under 3%. The version before it, where
+nothing on that Dock moved, took 4%. Nearly all of it is the launcher's whole window drawn anew for each frame, not the
+cursor.
 
 ## Taken from feat/assistant-on-dock
 
@@ -74,6 +77,9 @@ By hand, single pieces, none of its commits:
 ## Other than drawn
 
 - Stop over another app stays at the top. At the lower right it lies over that app's own Send and add buttons.
+- Under a step stands what its command printed last, and how long it has been at it until it prints something.
+- Only a file that was there before has the arrow in All changes: a new one has nothing to go back to.
+- Home's widgets make room for the line, and stay where they are as it opens into the chat.
 - A side Dock has no line: a question opens in a card at the Dock's button, a call goes to the page.
 - A command too long to read whole in the large widget, or a question with something to choose, opens over the Dock's rows.
 - A page Dock with apps or a clock in it is drawn as it was, under the field.

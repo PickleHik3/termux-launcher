@@ -260,7 +260,7 @@ final class AssistantComposer extends FrameLayout {
         model.setCompoundDrawablePadding(AssistantUi.dp(context, 8));
         model.setVisibility(GONE);
         own = new LinearLayout(context);
-        chipRow = new LinearLayout(context);
+        chipRow = new AssistantChipRow(context, pill);
         pill.setLayoutParams(chipGap());
         model.setLayoutParams(chipGap());
         seen = new LinearLayout(context);
@@ -999,8 +999,11 @@ final class AssistantComposer extends FrameLayout {
         @Nullable final String plan;
         /** When it began, 0 for a time that says nothing. */
         final long sinceMs;
+        /** The last line its command printed, or empty: how long it has been at it stands there then. */
+        @NonNull final String prints;
 
-        Work(@NonNull String count, @NonNull String says, boolean typed, @Nullable String plan, long sinceMs) {
+        Work(@NonNull String count, @NonNull String says, boolean typed, @Nullable String plan, long sinceMs, @NonNull String prints) {
+            this.prints = prints;
             this.count = count;
             this.says = says;
             this.plan = plan;
@@ -1010,7 +1013,7 @@ final class AssistantComposer extends FrameLayout {
 
         boolean same(@Nullable Work o) {
             return o != null && count.equals(o.count) && says.equals(o.says) && java.util.Objects.equals(plan, o.plan)
-                && typed == o.typed && sinceMs == o.sinceMs;
+                && typed == o.typed && sinceMs == o.sinceMs && prints.equals(o.prints);
         }
     }
 
@@ -1084,9 +1087,14 @@ final class AssistantComposer extends FrameLayout {
         tellTime();
     }
 
-    /** How long it has been at it, told again each second. */
+    /** What its command printed last; before that, how long it has been at it, told again each second. */
     private void tellTime() {
         removeCallbacks(tick);
+        if (work != null && !work.prints.isEmpty() && saysWork()) {
+            AssistantUi.setText(took, work.prints);
+            AssistantUi.setVisible(took, true);
+            return;
+        }
         long ms = work == null || work.sinceMs == 0L ? 0L : System.currentTimeMillis() - work.sinceMs;
         boolean tells = ms >= 1000L && saysWork();
         AssistantUi.setVisible(took, tells);
