@@ -149,9 +149,6 @@ com.termux.app.TermuxActivity.mVoiceSpokenLanguage
 com.termux.app.TermuxActivity.mWallpaperDoorFromEditMode
 com.termux.app.TermuxLauncherConfigInstaller.install(Context, File)
 com.termux.app.assistant.AssistantChatStore.close()
-com.termux.app.assistant.AssistantChatView.bandHeightPx()
-com.termux.app.assistant.AssistantChatView.botCellDp()
-com.termux.app.assistant.AssistantChatView.isSublineShown()
 com.termux.app.assistant.AssistantEngine.new(AssistantChatStore, ChatTransport, WindowSource, Executor, Executor, Executor, LongSupplier)
 com.termux.app.assistant.AssistantEngine.new(AssistantChatStore, ChatTransport, WindowSource, Executor, Executor, Executor, LongSupplier, Supplier, AssistantCards)
 com.termux.app.assistant.AssistantEngine.setHelp(Supplier)
@@ -162,7 +159,6 @@ com.termux.app.assistant.AssistantModelStatus.Download.inProgress
 com.termux.app.assistant.AssistantModelStatus.Download.new(boolean, long, long)
 com.termux.app.assistant.AssistantModelStatus.isObserving(Observer)
 com.termux.app.assistant.AssistantModelStatus.isPolling()
-com.termux.app.assistant.AssistantPageController.noteStopped(long)
 com.termux.app.assistant.AssistantPageController.self
 com.termux.app.assistant.AssistantPageView.new(Context)
 com.termux.app.assistant.AssistantSettingsLookup.holdsVectors()
@@ -171,24 +167,6 @@ com.termux.app.assistant.AssistantSettingsTurn.Answer.dropped
 com.termux.app.assistant.ContextFitter.Result.newestTruncated
 com.termux.app.assistant.Conversation.Snapshot.title
 com.termux.app.assistant.SettingsCorpus.line(String, String, String, List)
-com.termux.app.assistant.face.BotBand.compute(float, float, boolean)
-com.termux.app.assistant.face.BotDirector.blinksStarted()
-com.termux.app.assistant.face.BotDirector.coverage()
-com.termux.app.assistant.face.BotDirector.driftArmed
-com.termux.app.assistant.face.BotDirector.driftArmed()
-com.termux.app.assistant.face.BotDirector.driftPeriodMs()
-com.termux.app.assistant.face.BotDirector.gazeX()
-com.termux.app.assistant.face.BotDirector.gazeY()
-com.termux.app.assistant.face.BotDirector.muscle(int)
-com.termux.app.assistant.face.BotDirector.restMuscle(int)
-com.termux.app.assistant.face.BotDirector.setIdleLife(boolean)
-com.termux.app.assistant.face.BotDirector.speechJaw()
-com.termux.app.assistant.face.BotRaster.mouthPointY(int)
-com.termux.app.assistant.face.BotRaster.mouthStart
-com.termux.app.assistant.mood.MoodChemicals.NAMES
-com.termux.app.assistant.mood.MoodChemicals.parse(String)
-com.termux.app.assistant.mood.MoodEngine.timeSeconds()
-com.termux.app.assistant.mood.MoodRecipes.delta(int, int)
 com.termux.app.azrail.AzRailModel.inFan()
 com.termux.app.chrome.BackdropLayers.Layer
 com.termux.app.chrome.BackdropLayers.Motion
@@ -614,8 +592,6 @@ com.termux.app.controlbar.KeyboardMoveChannel.tick(boolean, float)
 com.termux.app.controlbar.KeyboardPeekView.bandFromPx()
 com.termux.app.controlbar.KeyboardPeekView.footDrawnPx()
 com.termux.app.controlbar.KeyboardPeekView.footPx()
-com.termux.app.controlbar.MarkDrawer.mKit
-com.termux.app.controlbar.MarkDrawer.mTools
 com.termux.app.controlbar.PageKeyboardRide.drawnInsetPx(int, int)
 com.termux.app.controlbar.PaneMenuView.actionLabels()
 com.termux.app.controlbar.PaneMenuView.actionsEnabled()
