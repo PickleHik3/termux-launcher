@@ -95,7 +95,7 @@ public final class SurfaceLongPress {
      * meet it: one place for what the keyboard on screen wears and where its handles stand.
      */
     public interface Keyboard {
-        /** Turns the keyboard off on the page on screen, and it goes down. */
+        /** Puts the keyboard down for now, as its handle does: a tap on a terminal brings it back. */
         void hide();
 
         /** The type of the layout the keyboard on screen wears, which the segment shows. */
