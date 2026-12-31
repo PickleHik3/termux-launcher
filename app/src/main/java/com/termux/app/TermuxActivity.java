@@ -9736,6 +9736,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mAppShelf.releaseResources();
         }
         if (isChangingConfigurations()) TermuxService.expectActivityBack();
+        if (mTermuxTerminalSessionActivityClient != null) mTermuxTerminalSessionActivityClient.onDestroy();
         if (mTermuxService != null) {
             // Do not leave service and session clients with references to activity.
             mTermuxService.detachScreen(mTermuxTerminalSessionActivityClient);
@@ -10028,8 +10029,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // ended mid-relaunch wants its window manager back) runs now that this one can.
         if (mLinuxApps != null) mLinuxApps.onHostReady();
         adoptServiceShells();
-        if (mTermuxTerminalSessionActivityClient != null)
-            mTermuxTerminalSessionActivityClient.onServiceConnected();
         rebuildDrawerSessions();
         final Intent intent = getIntent();
         if (mLauncherTransitionController != null) {
@@ -27733,8 +27732,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             // Its text is held to the contrast floor on what the pane band stands on.
             view.setContrastBackdrop(terminalTextSurface());
-            view.setContrastFloor(com.termux.app.terminal.TermuxTerminalSessionActivityClient
-                .terminalContrastFloor(getPreferences()));
+            view.setContrastFloor(com.termux.app.terminal.TerminalPalette
+                .contrastFloor(getPreferences()));
             // Panes held to pale ink: the floor never darkens it (round 6).
             view.setContrastHeldPale(paneInkHeldPale());
             // A pane created while the key inspector is open must report through it too.

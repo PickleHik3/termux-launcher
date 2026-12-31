@@ -23,6 +23,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.util.Collections;
 import java.util.Properties;
 
 /**
@@ -168,35 +169,87 @@ public class SchemeContrastTest {
         assertEquals(0xffffffff, foreground());
     }
 
-    /** A new activity builds its palette before the shells the last one left are at hand. */
+    /** A new activity builds its palette before it is bound to the shells the last one left. */
     @Test
-    public void shellsFoundAfterThePaletteWasBuiltTakeIt() throws Exception {
-        FakeTerminalHost host = new FakeTerminalHost(FakeTerminalHost.testContext(),
-            FakeTerminalHost.testProperties());
-        host.preferences().setTerminalDynamicColorsEnabled(false);
-        host.preferences().setTerminalContrastLevel(TerminalContrastLevel.DEFAULT.value);
-        TermuxTerminalSessionActivityClient client =
-            new TermuxTerminalSessionActivityClient(FakeTerminalHost.testContext(), host);
+    public void theShellsTakeThePaletteAsItIsBuilt() throws Exception {
         int stale = 0xff123456;
         TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND] = stale;
-        TerminalEmulator[] shell = new TerminalEmulator[1];
+        TerminalEmulator[] emulator = new TerminalEmulator[1];
+        SessionReportsTest.Screen client = new SessionReportsTest.Screen(true);
         TerminalSession session = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 100, client) {
             @Override public TerminalEmulator getEmulator() {
-                return shell[0];
+                return emulator[0];
             }
         };
-        shell[0] = new TerminalEmulator(session, false, 20, 5, 10, 20, 100, client);
-        assertEquals(stale, shell[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
+        emulator[0] = new TerminalEmulator(session, false, 20, 5, 10, 20, 100, client);
+        assertEquals(stale, emulator[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
 
-        client.applyTerminalColors();
-        host.currentSession = session;
-        client.onServiceConnected();
-        assertEquals(0xffffffff, shell[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
+        new TerminalPalette(() -> Collections.singletonList(session)).apply(wearer(true, Color.TRANSPARENT));
+        assertEquals(0xffffffff, emulator[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
+    }
 
-        // Colours a program set since then are its own: another connection leaves them.
-        shell[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = stale;
-        client.onServiceConnected();
-        assertEquals(stale, shell[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
+    /** One palette for all: the launcher's glass decides it, and the launcher opened last at that. */
+    @Test
+    public void oneActivityDecidesThePaletteAndTheOthersWearIt() throws Exception {
+        TerminalPalette palette = new TerminalPalette(Collections::emptyList);
+        Wearer alone = wearer(false, Color.TRANSPARENT);
+        palette.open(alone);
+        palette.apply(alone);
+        assertEquals("the only one open decides", 1, alone.told);
+
+        Wearer launcher = wearer(true, Color.TRANSPARENT);
+        palette.open(launcher);
+        palette.apply(launcher);
+        assertEquals(2, alone.told);
+        assertEquals(1, launcher.told);
+
+        Wearer later = wearer(false, Color.TRANSPARENT);
+        palette.open(later);
+        TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND] = 0xff123456;
+        palette.apply(later);
+        palette.refresh(alone);
+        assertEquals("neither may take it from the launcher", 0xff123456, foreground());
+
+        Wearer second = wearer(true, Color.TRANSPARENT);
+        palette.open(second);
+        palette.apply(launcher);
+        assertEquals("a launcher opened since has it", 0xff123456, foreground());
+        palette.open(launcher);
+        palette.apply(launcher);
+        assertEquals("and gives it back to the one on top again", 0xffffffff, foreground());
+
+        palette.close(launcher);
+        palette.close(second);
+        TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND] = 0xff123456;
+        palette.apply(later);
+        assertEquals(0xffffffff, foreground());
+    }
+
+    private static final class Wearer implements TerminalPalette.Wearer {
+        final FakeTerminalHost host;
+        final boolean launcher;
+        final int ground;
+        int told;
+
+        Wearer(FakeTerminalHost host, boolean launcher, int ground) {
+            this.host = host;
+            this.launcher = launcher;
+            this.ground = ground;
+        }
+
+        @androidx.annotation.NonNull @Override public android.content.Context context() { return FakeTerminalHost.testContext(); }
+        @Override public TermuxAppSharedPreferences preferences() { return host.preferences(); }
+        @Override public int textGround() { return ground; }
+        @Override public com.termux.app.chrome.ChromeInk.Polarity bandPolarity() { return null; }
+        @Override public boolean isLauncher() { return launcher; }
+        @Override public void onPaletteChanged() { told++; }
+    }
+
+    private static Wearer wearer(boolean launcher, int ground) throws java.io.IOException {
+        FakeTerminalHost host = new FakeTerminalHost(FakeTerminalHost.testContext(), FakeTerminalHost.testProperties());
+        host.preferences().setTerminalDynamicColorsEnabled(false);
+        host.preferences().setTerminalContrastLevel(TerminalContrastLevel.DEFAULT.value);
+        return new Wearer(host, launcher, ground);
     }
 
     @Test
@@ -206,9 +259,9 @@ public class SchemeContrastTest {
         TermuxAppSharedPreferences prefs = host.preferences();
         prefs.setTerminalDynamicColorsEnabled(false);
         prefs.setTerminalContrastLevel(TerminalContrastLevel.SOFTER.value);
-        assertEquals(3.0d, TermuxTerminalSessionActivityClient.terminalContrastFloor(prefs), 0d);
+        assertEquals(3.0d, TerminalPalette.contrastFloor(prefs), 0d);
         prefs.setTerminalContrastLevel(TerminalContrastLevel.HARDER.value);
-        assertEquals(7.0d, TermuxTerminalSessionActivityClient.terminalContrastFloor(prefs), 0d);
+        assertEquals(7.0d, TerminalPalette.contrastFloor(prefs), 0d);
     }
 
     private static int foreground() {

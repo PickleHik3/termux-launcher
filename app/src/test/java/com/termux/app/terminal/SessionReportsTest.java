@@ -43,7 +43,7 @@ import java.util.List;
 public class SessionReportsTest {
 
     /** An activity that notes what it hears. */
-    private static final class Screen extends TermuxTerminalSessionClientBase implements ShellScreen {
+    static final class Screen extends TermuxTerminalSessionClientBase implements ShellScreen {
         final List<TerminalSession> shows = new ArrayList<>();
         final List<String> heard = new ArrayList<>();
         final boolean launcher;

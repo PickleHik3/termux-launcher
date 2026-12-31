@@ -15,7 +15,7 @@ import com.jakewharton.processphoenix.ProcessPhoenix;
 import com.termux.BuildConfig;
 import com.termux.R;
 import com.termux.app.terminal.MaterialTerminalColorScheme;
-import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
+import com.termux.app.terminal.TerminalPalette;
 import com.termux.app.theme.templates.ThemeTemplates;
 import com.termux.shared.errors.Error;
 import com.termux.shared.android.ProcessUtils;
@@ -293,7 +293,7 @@ public class TermuxApplication extends Application {
      * when it is next created, and while it is merely stopped — the ordinary case, since it is the
      * home screen and outlives being backgrounded — Android defers that recreation until the
      * activity is restarted rather than delivering it immediately (see
-     * {@code TermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded}'s javadoc
+     * {@code TerminalPalette.refresh}'s javadoc
      * for the foreground half of this same path). Meanwhile any shell already running against
      * {@code ~/.termux/material-colors.sh} and the enabled theme templates — tmux's status line, a
      * live starship or herdr prompt — would keep painting the contrast the wallpaper wore before the
@@ -359,7 +359,7 @@ public class TermuxApplication extends Application {
             // The panes wear pale ink in the dark theme, as the activity's own build has them.
             return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level);
         }, palettes -> new Handler(Looper.getMainLooper()).post(
-            () -> TermuxTerminalSessionActivityClient.pushExportedPaletteToLiveSessions(
+            () -> TerminalPalette.shared().wearExported(
                 palettes.active())));
     }
 

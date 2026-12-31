@@ -15,35 +15,20 @@ import com.termux.R;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.notice.AppNoticeItem;
 import com.termux.app.terminal.rename.TerminalRenameTarget;
-import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
 import com.termux.app.TermuxService;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.terminal.io.BellHandler;
 import com.termux.shared.logger.Logger;
-import com.termux.app.theme.LauncherSchemeTheme;
-import com.termux.app.theme.LauncherThemeTokens;
-import com.termux.app.theme.SchemeColors;
-import com.termux.app.theme.templates.PaletteSet;
-import com.termux.app.theme.templates.ThemeTemplates;
 import com.termux.terminal.KittyClipboard;
-import com.termux.terminal.TerminalColorScheme;
-import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
-import com.termux.terminal.TerminalSessionClient;
-import com.termux.terminal.TextStyle;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 
 /**
  * The launcher as a {@link ShellScreen}: what the shells in its Workspaces and on its Home pages
@@ -88,15 +73,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     /** Scratch for {@link #paneCanBeSeen}, so the on-screen test allocates nothing per burst. */
     private final android.graphics.Rect mPaneVisibleRect = new android.graphics.Rect();
     private boolean mForegroundRefreshPending;
-    private int mLastMaterialTerminalPaletteSignature;
 
-    /**
-     * The palette moved with no service bound, so the shells it keeps still wear the old one. For
-     * the process, as the palette is: a window rebuilt before it is bound leaves this to the next.
-     */
-    private static boolean sSessionsOweColors;
-    /** The ink the live palette wears, so the next build keeps it near the crossover. */
-    @Nullable private com.termux.app.chrome.ChromeInk.Polarity mTerminalInkPolarity;
     /**
      * How long the measured ground has to stay put before the palette is asked to follow it. A
      * keyboard slide or a split re-dresses each pane in turn, and the band's mean moves with each;
@@ -104,18 +81,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      */
     private static final long GROUND_SETTLE_MS = 150L;
     private final Runnable mGroundSettledRunnable = this::onTerminalTextGroundSettled;
-    /**
-     * {@link #schemeSignature} at the last non-dynamic apply: the contrast level, the
-     * colors.properties stamp and the ground. {@code Long.MIN_VALUE} while the wallpaper palette
-     * is on, so turning it off always reloads the scheme.
-     */
-    private long mLastSchemeSignature = Long.MIN_VALUE;
-    @NonNull private String mLastFontErrorSummary = "";
-    /** The resolved faces, so a new pane does not re-read and re-scan the font config. */
-    private final TerminalFontMemo mFontMemo = new TerminalFontMemo();
-    /** The faces each pane wears, so that a pane is handed a font only when it changed. */
-    private final java.util.Map<com.termux.view.TerminalView, TerminalFontLoader.Faces> mWornFaces =
-        new java.util.WeakHashMap<>();
+    @NonNull private final TerminalFonts mFonts;
     private final Runnable mForegroundTerminalRefreshRunnable;
 
     /**
@@ -184,6 +150,16 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
         });
         this.mClipboard = TerminalClipboard.create(context, mSignals);
+        this.mFonts = new TerminalFonts(context, new TerminalFonts.Host() {
+            @Override public void onFontConfig(@NonNull TerminalFontConfig.Result config) {
+                TerminalPaneController panes = mHost.paneController();
+                if (panes != null) panes.applyCursorTrailKittyConfig(config);
+            }
+
+            @Override public void showFontErrors(@NonNull String text) {
+                mHost.showToast(text, true);
+            }
+        });
         this.mForegroundTerminalRefreshRunnable = () -> {
             mForegroundRefreshPending = false;
             if (!mHost.isVisible()) return;
@@ -225,29 +201,22 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // The pane band's measured ground can move inside a draw; the palette follows it from a
         // post, once it has settled, and only when the move changes what the signature sees.
         mHost.setTerminalTextGroundListener(this::onTerminalTextGroundMoving);
-        // Until a pane is sampled, the text stands on the ground the last run measured, and keeps
-        // the ink it wore there: the first palette of a launch is then the one the first sample
-        // confirms, not one it flips.
-        if (mTerminalInkPolarity == null)
-            mTerminalInkPolarity = MaterialTerminalColorScheme.lastGroundPolarity(mContext);
+        TerminalPalette.shared().open(mWearer);
         mHost.seedTerminalTextGround(MaterialTerminalColorScheme.lastGroundColor(mContext));
         // Set terminal fonts and colors
         checkForFontAndColors();
     }
 
-    /** The running shells are at hand: they take a palette that was built before they were. */
-    public void onServiceConnected() {
-        if (!sSessionsOweColors) return;
-        sSessionsOweColors = false;
-        resetAllSessionColors();
-        for (com.termux.view.TerminalView view : mHost.paneViews())
-            view.invalidate();
+    /** The activity is gone: another decides the palette from here on. */
+    public void onDestroy() {
+        TerminalPalette.shared().close(mWearer);
     }
 
     /**
      * Should be called when onStart() is called
      */
     public void onStart() {
+        TerminalPalette.shared().open(mWearer);
         mLazyModeEnabled = null;
         watchLazyMode();
         // The service has connected, but data may have changed since we were last in the foreground.
@@ -351,7 +320,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void onReloadActivityStyling() {
         // Set terminal fonts and colors
         applyTerminalColors();
-        applyTerminalFonts(true);
+        mFonts.apply(mHost.paneViews(), true);
     }
 
     @Override
@@ -1261,369 +1230,58 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     public void checkForFontAndColors() {
         applyTerminalColors();
-        applyTerminalFonts(false);
+        mFonts.apply(mHost.paneViews(), false);
     }
 
-    /**
-     * Rebuild the terminal palette and hand it to every session.
-     *
-     * <p>Split from the font half because a wallpaper change has no business re-reading font config
-     * from disk and rebuilding typefaces, which is what the combined path did on every refresh.
-     */
+    /** Builds the palette from what these panes stand on: see {@link TerminalPalette}. */
     public void applyTerminalColors() {
-        int[] worn = TerminalColors.COLOR_SCHEME.mDefaultColors.clone();
-        try {
-            boolean dynamic = mHost.preferences() != null
-                && mHost.preferences().isTerminalDynamicColorsEnabled();
-            final Properties props;
-            if (dynamic) {
-                TerminalContrastLevel level =
-                    com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences());
-                // What the text stands on: the palette's own background while the terminal is
-                // opaque, the measured glass ground while it is translucent.
-                int ground = mHost.terminalTextGround();
-                // The pane band's own verdict, when it has one: the ground is its worst end for
-                // that ink, and judging the ink again there flips it (see decidedInk).
-                com.termux.app.chrome.ChromeInk.Polarity band = mHost.terminalBandPolarity();
-                com.termux.app.chrome.ChromeInk.Polarity leaning = decidedInk(band, ground);
-                // The glass floors are on while the panes are evened out, set before the build.
-                MaterialTerminalColorScheme.setGlassFloors(true);
-                props = MaterialTerminalColorScheme.create(mContext, level, ground, leaning,
-                    inkIsDecided(band));
-                mTerminalInkPolarity = MaterialTerminalColorScheme.polarityOf(props);
-                MaterialTerminalColorScheme.rememberGround(mContext, ground, mTerminalInkPolarity);
-                mLastMaterialTerminalPaletteSignature = MaterialTerminalColorScheme.signature(
-                    mContext, level, ground, leaning, inkIsDecided(band));
-                mLastSchemeSignature = Long.MIN_VALUE;
-                // The active roles are built here, on the main thread, from the activity's theme, so
-                // the files describe the same palette the terminal just took. The dark and light
-                // halves, which only the files and templates use, are derived on the writer thread
-                // off forced-mode contexts that only it touches, so the templates can dress a tool
-                // for the mode the phone is not in without costing this thread two theme builds.
-                ThemeTemplates.exportPaletteAndRunPassAsync(mContext,
-                    MaterialTerminalColorScheme.paletteSetSource(mContext, level, props));
-            } else {
-                Properties loaded = new Properties();
-                mLastMaterialTerminalPaletteSignature = 0;
-                File colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE;
-                if (colorsFile.isFile()) {
-                    try (InputStream in = new FileInputStream(colorsFile)) {
-                        loaded.load(in);
-                    }
-                }
-                // The Contrast row moves a fixed scheme too: its foreground and ANSI colours, on
-                // the same ground the wallpaper palette is measured against. Default is the scheme
-                // as loaded.
-                TerminalContrastLevel level =
-                    com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences());
-                // The ground is this scheme's own background over the wallpaper: worn first, so it
-                // is not measured on the colours being replaced.
-                TerminalColors.COLOR_SCHEME.updateWith(colorKeysOnly(loaded));
-                int ground = mHost.terminalTextGround();
-                props = SchemeContrast.apply(loaded, ground, level);
-                // With or without a custom theme: rewrite the material-colors files from the scheme
-                // so shells do not keep the old wallpaper palette.
-                exportSchemeColorFiles(props);
-            }
-            TerminalColors.COLOR_SCHEME.updateWith(colorKeysOnly(props));
-            // Signed on the ground these colours give, which is what the next refresh reads.
-            if (!dynamic) mLastSchemeSignature = schemeSignature(
-                com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences()),
-                mHost.terminalTextGround());
-            // A new activity takes its palette before it is bound to the shells of the last one.
-            sSessionsOweColors = mHost.service() == null && (sSessionsOweColors
-                || !java.util.Arrays.equals(worn, TerminalColors.COLOR_SCHEME.mDefaultColors));
-            resetAllSessionColors();
-            // A reset repaints nothing by itself: the emulator's onColorsChanged only reaches the
-            // window background. Every other door here (resume, a configuration change, a return
-            // from Settings) redraws the window anyway; edit mode's Legibility does
-            // not, so without this the panes kept the old palette on screen until their next
-            // output. The row cache sees the palette move and re-records each row.
-            for (com.termux.view.TerminalView view : mHost.paneViews())
-                view.invalidate();
-            applyTextBackdropToPanes();
-            updateBackgroundColor();
-        } catch (Exception e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Error in applyTerminalColors()", e);
-        }
+        TerminalPalette.shared().apply(mWearer);
     }
 
     /**
-     * Export the scheme-derived roles to {@code material-colors.properties} / {@code .sh}.
-     *
-     * <p>The wallpaper path already writes those files, and the bundled fish, tmux and Neovim
-     * configs read them — so a scheme that only reached the terminal left every one of those
-     * consumers describing a palette the user had just replaced. Same file, same key names, one
-     * source of truth whichever way the colours were chosen.
-     */
-    private void exportSchemeColorFiles(@NonNull Properties terminalProps) {
-        // Unlike the wallpaper export, every input here is a file and some arithmetic — no theme
-        // attributes, no resources — so the whole thing including the derivation runs on the writer
-        // thread rather than costing the activity two stats and a palette build during onCreate.
-        final Properties snapshot = new Properties();
-        snapshot.putAll(terminalProps);
-        ThemeTemplates.exportPaletteAndRunPassAsync(mContext, () -> {
-            Properties exported = schemeExport(LauncherSchemeTheme.tokens(), snapshot);
-            // One palette, and honestly so: a scheme file is a scheme file whatever the phone's
-            // night setting says, so there is no second mode to derive and no mode file to write.
-            return PaletteSet.of(exported);
-        });
-    }
-
-    /**
-     * The exported role file for a terminal wearing {@code terminalProps}, with the colours those
-     * leave out filled in the way the terminal fills them. Without a scheme ({@code tokens} null)
-     * the terminal is on Termux's default colours, so the roles come from those: leaving the files
-     * alone would keep describing the wallpaper palette just turned off.
-     */
-    @NonNull
-    @VisibleForTesting
-    static Properties schemeExport(@Nullable LinkedHashMap<String, Integer> tokens,
-                                   @NonNull Properties terminalProps) {
-        Properties terminal = colorKeysOnly(terminalProps);
-        TerminalColorScheme resolved = new TerminalColorScheme();
-        resolved.updateWith(terminal);
-        int[] colors = resolved.mDefaultColors;
-        terminal.setProperty("background", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_BACKGROUND]));
-        terminal.setProperty("foreground", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_FOREGROUND]));
-        terminal.setProperty("cursor", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_CURSOR]));
-        for (int i = 0; i < 16; i++) terminal.setProperty("color" + i, SchemeColors.hex(colors[i]));
-
-        if (tokens == null) tokens = LauncherThemeTokens.derive(SchemeColors.from(terminal));
-        Properties exported = LauncherSchemeTheme.exportProperties(tokens);
-        exported.setProperty("background", exported.getProperty("surface"));
-        exported.setProperty("on_background", exported.getProperty("on_surface"));
-        for (String key : terminal.stringPropertyNames()) {
-            exported.setProperty("terminal_" + key, terminal.getProperty(key));
-        }
-        MaterialTerminalColorScheme.addDerivedKeys(exported);
-        return exported;
-    }
-
-    /**
-     * The terminal palette inside an exported role file: the {@code terminal_}-prefixed keys, with
-     * the prefix taken off and everything that is not a palette key dropped.
-     *
-     * <p>The export also carries noctalia's aliases — {@code terminal_normal_black} and friends,
-     * and {@code terminal_selection_bg} — which are descriptions of the palette rather than slots in
-     * it. {@code TerminalColorScheme.updateWith()} throws on the first of those, mid-iteration, so
-     * they are dropped here rather than half applied there.
-     */
-    @NonNull
-    @VisibleForTesting
-    static Properties terminalColorsOf(@NonNull Properties exported) {
-        Properties terminal = new Properties();
-        String prefix = "terminal_";
-        for (String key : exported.stringPropertyNames()) {
-            if (!key.startsWith(prefix)) continue;
-            String name = key.substring(prefix.length());
-            if (isTerminalColorKey(name)) terminal.setProperty(name, exported.getProperty(key));
-        }
-        return terminal;
-    }
-
-    /**
-     * The colour entries of {@code props}, with everything else dropped and logged.
-     *
-     * <p>{@code TerminalColorScheme.updateWith()} throws on the first key or colour it cannot read, and it
-     * throws while iterating an unordered map — so one stray line in a hand-written
-     * {@code colors.properties} does not merely get ignored, it leaves the palette partially applied
-     * and skips the session reset and the background update that follow. Filtering here keeps a bad
-     * line cosmetic.
-     */
-    @VisibleForTesting
-    static Properties colorKeysOnly(@NonNull Properties props) {
-        Properties filtered = new Properties();
-        for (String key : props.stringPropertyNames()) {
-            String value = props.getProperty(key).trim();
-            if (isTerminalColorKey(key) && TerminalColors.parse(value) != 0) {
-                filtered.setProperty(key, value);
-            } else {
-                Logger.logWarn(LOG_TAG, "Ignoring terminal palette property '" + key + "': '" + value + "'");
-            }
-        }
-        return filtered;
-    }
-
-    private static boolean isTerminalColorKey(@NonNull String key) {
-        switch (key) {
-            case "foreground":
-            case "background":
-            case "cursor":
-                return true;
-            default:
-                break;
-        }
-        if (!key.startsWith("color")) return false;
-        String index = key.substring("color".length());
-        if (index.isEmpty()) return false;
-        for (int i = 0; i < index.length(); i++) {
-            if (!Character.isDigit(index.charAt(i))) return false;
-        }
-        return index.length() <= 3 && Integer.parseInt(index) < TextStyle.NUM_INDEXED_COLORS;
-    }
-
-    /**
-     * Apply the configured faces to every pane that has a renderer and wears others. A new font
-     * makes a pane a new renderer, and this runs on every change of pane.
-     *
-     * @param reload load the faces afresh, for a config edit or a return from Settings
-     */
-    private void applyTerminalFonts(boolean reload) {
-        try {
-            TerminalFontMemo.Entry loaded = reload ? mFontMemo.reload() : mFontMemo.current();
-            TerminalFontConfig.Result config = loaded.config;
-            TerminalFontLoader.Faces faces = loaded.faces;
-            reportFontErrors(faces.errors);
-            for (com.termux.view.TerminalView v : mHost.paneViews()) {
-                if (v.isFontInitialized() && mWornFaces.get(v) != faces) wear(v, faces);
-            }
-            // kitty.conf's cursor_trail* directives are read from the same file, at the same time.
-            if (mHost.paneController() != null)
-                mHost.paneController().applyCursorTrailKittyConfig(config);
-        } catch (Exception e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Error in applyTerminalFonts()", e);
-        }
-    }
-
-    /** Apply the configured terminal font (nerd-font typeface) to a single pane view. */
-    public void applyFontToView(com.termux.view.TerminalView view) {
-        if (view == null || !view.isFontInitialized())
-            return;
-        try {
-            TerminalFontLoader.Faces faces = mFontMemo.current().faces;
-            for (String error : faces.errors) Logger.logError(LOG_TAG, "Font config: " + error);
-            wear(view, faces);
-        } catch (Exception e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Error in applyFontToView()", e);
-        }
-    }
-
-    private void wear(@NonNull com.termux.view.TerminalView view,
-                      @NonNull TerminalFontLoader.Faces faces) {
-        view.setTypeface(faces.regular, faces.bold, faces.italic, faces.boldItalic,
-            faces.symbolMaps, faces.ligaturePolicy, faces.fontFeatures,
-            faces.fontVariations, faces.fontMetricsAdjustments,
-            faces.boxDrawingPolicy, fallbackTypefaces(faces), faces.symbolExpansion);
-        mWornFaces.put(view, faces);
-    }
-
-    /**
-     * The {@code fallback_font} chain in config order, as the renderer's array form. The app's own
-     * symbols face comes last, so a prompt's icons show in a font that has none.
-     */
-    private android.graphics.Typeface[] fallbackTypefaces(@NonNull TerminalFontLoader.Faces faces) {
-        java.util.List<android.graphics.Typeface> chain = new java.util.ArrayList<>(faces.fallbackFonts);
-        android.graphics.Typeface symbols =
-            com.termux.shared.termux.font.NerdFontSpans.typeface(mContext);
-        if (symbols != null) chain.add(symbols);
-        return chain.toArray(new android.graphics.Typeface[0]);
-    }
-
-    private void reportFontErrors(@NonNull java.util.List<String> errors) {
-        String summary = android.text.TextUtils.join("\n", errors);
-        if (summary.equals(mLastFontErrorSummary)) return;
-        mLastFontErrorSummary = summary;
-        if (errors.isEmpty()) return;
-        for (String error : errors) Logger.logError(LOG_TAG, "Font config: " + error);
-        mHost.showToast(mContext.getResources().getQuantityString(
-            R.plurals.terminal_font_config_errors, errors.size(), errors.size()), true);
-    }
-
-    private static long colorsFileStamp() {
-        File f = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE;
-        if (!f.isFile()) return -1L;
-        return f.lastModified() * 31L + f.length();
-    }
-
-    /**
-     * What a fixed scheme's palette depends on: the colors.properties stamp, the contrast level
-     * and, away from Default, the ground's tone bucket (the same buckets the wallpaper palette's
-     * signature uses), so a ground that merely wobbles does not rebuild it.
-     */
-    @VisibleForTesting
-    static long schemeSignature(@NonNull TerminalContrastLevel level, int ground) {
-        long groundKey = level == TerminalContrastLevel.DEFAULT ? 0L
-            : android.graphics.Color.alpha(ground) == 0 ? -1L
-            : 1L + MaterialTerminalColorScheme.groundToneBucket(ground);
-        return ((colorsFileStamp() * 31L) + level.ordinal()) * 31L + groundKey;
-    }
-
-    /**
-     * Rebuild the palette only if the Material roles, the contrast level or the ground the text
-     * stands on actually moved. This is the path for resume, configuration changes, wallpaper-colour
-     * callbacks and the pane band's measured ground settling: they fire whether or not
-     * anything changed, and the work behind them is a full HCT palette build, a recolour and repaint of
-     * every session, and two file writes that open shells watch.
+     * {@link #applyTerminalColors} only if something it depends on moved. For resume, configuration
+     * changes, wallpaper-colour callbacks and the measured ground settling, which fire either way.
      */
     public void refreshMaterialTerminalColorsIfNeeded() {
-        if (mHost.preferences() == null) return;
         // Cheap and on every door here, the settled ground included: the panes' text floor
         // follows the measured backdrop whether or not the palette is rebuilt.
-        applyTextBackdropToPanes();
-        if (!mHost.preferences().isTerminalDynamicColorsEnabled()) {
-            // A fixed scheme is re-read and re-contrasted only when the file, the level or (away
-            // from Default) the ground moved.
-            long signature = schemeSignature(
-                com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences()),
-                mHost.terminalTextGround());
-            if (signature != mLastSchemeSignature) applyTerminalColors();
-            return;
+        if (mHost.preferences() != null) applyTextBackdropToPanes();
+        TerminalPalette.shared().refresh(mWearer);
+    }
+
+    /** The configured font on one pane. */
+    public void applyFontToView(com.termux.view.TerminalView view) {
+        mFonts.apply(view);
+    }
+
+    /** These panes, to the palette. */
+    private final TerminalPalette.Wearer mWearer = new TerminalPalette.Wearer() {
+        @NonNull @Override public Context context() {
+            return mContext;
         }
-        int ground = mHost.terminalTextGround();
-        com.termux.app.chrome.ChromeInk.Polarity band = mHost.terminalBandPolarity();
-        int signature = MaterialTerminalColorScheme.signature(mContext,
-            com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences()),
-            ground, decidedInk(band, ground), inkIsDecided(band));
-        if (signature == mLastMaterialTerminalPaletteSignature) return;
-        applyTerminalColors();
-    }
 
-    /**
-     * The ink the palette is built with on {@code ground}: the pane band's verdict ({@code band})
-     * when it has one, else the leaning the glass gives ({@link #inkLeaning}). The band weighs
-     * both inks against every pane's shortfall and hands the palette its worst end for the ink it
-     * chose; asked again on that end alone, the palette sent the ink to the other side, the band
-     * then re-measured for that ink and moved the worst end with it, and on a wallpaper neither
-     * ink reads at the level's target the two flipped each other on every pass (Harder, the
-     * screen recording of 2026-10-29). The signature asks here too, so a verdict that moves
-     * rebuilds the palette and one that stands leaves it alone.
-     */
-    @Nullable
-    private com.termux.app.chrome.ChromeInk.Polarity decidedInk(
-            @Nullable com.termux.app.chrome.ChromeInk.Polarity band, int ground) {
-        com.termux.app.chrome.ChromeInk.Polarity decided = band != null ? band : inkLeaning(ground);
-        return TerminalSurfacePolicy.trmxWindowInk(isNightTheme(), decided);
-    }
+        @Nullable @Override public com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences() {
+            return mHost.preferences();
+        }
 
-    /**
-     * Whether {@link #decidedInk} is a verdict the palette takes as it is: the band's, or the
-     * dark theme's windows ({@link TerminalSurfacePolicy#trmxWindowInk}), which the
-     * ground must not weigh over again.
-     */
-    private boolean inkIsDecided(@Nullable com.termux.app.chrome.ChromeInk.Polarity band) {
-        return band != null || isNightTheme();
-    }
+        @Override public int textGround() {
+            return mHost.terminalTextGround();
+        }
 
-    /** Whether the activity wears its dark theme (the app's night mode, pinned or the system's). */
-    private boolean isNightTheme() {
-        return (mContext.getResources().getConfiguration().uiMode
-            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-    }
+        @Nullable @Override public com.termux.app.chrome.ChromeInk.Polarity bandPolarity() {
+            return mHost.terminalBandPolarity();
+        }
 
-    /**
-     * The ink the palette is built leaning to on {@code ground}: the glass's, not the theme's
-     * ({@link TerminalSurfacePolicy#inkLeaning}). The build and the signature both ask here, so an
-     * opacity that crosses the line rebuilds the palette, and one that does not leaves it alone.
-     */
-    @Nullable
-    private com.termux.app.chrome.ChromeInk.Polarity inkLeaning(int ground) {
-        int opacity = mHost.preferences() != null
-            ? mHost.preferences().getTerminalBackgroundOpacity() : 100;
-        return TerminalSurfacePolicy.inkLeaning(android.graphics.Color.alpha(ground) != 0,
-            opacity, mTerminalInkPolarity);
-    }
+        @Override public boolean isLauncher() {
+            return true;
+        }
+
+        @Override public void onPaletteChanged() {
+            for (com.termux.view.TerminalView view : mHost.paneViews()) view.invalidate();
+            applyTextBackdropToPanes();
+            updateBackgroundColor();
+        }
+    };
 
     /**
      * Hand every pane what its default-background text really stands on, so the renderer holds it
@@ -1632,7 +1290,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      */
     private void applyTextBackdropToPanes() {
         int backdrop = mHost.terminalTextSurface();
-        double floor = terminalContrastFloor(mHost.preferences());
+        double floor = TerminalPalette.contrastFloor(mHost.preferences());
         // Panes held to pale ink wear it whatever the backdrop voted: the floor never darkens it
         // (round 6: near-black text over a bright wallpaper).
         boolean heldPale = mHost.terminalInkHeldPale();
@@ -1642,18 +1300,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             view.setContrastFloor(floor);
             view.setContrastHeldPale(heldPale);
         }
-    }
-
-    /**
-     * The contrast the user's Terminal contrast level asks normal text to hold: Softer 3:1,
-     * Default 4.5:1, Harder 7:1, with wallpaper colours or a fixed scheme alike
-     * ({@link SchemeContrast} moves a fixed scheme to the same targets).
-     */
-    public static double terminalContrastFloor(
-            @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
-        if (preferences == null && !com.termux.app.chrome.AndroidReading.highContrastText())
-            return com.termux.view.ContrastFloor.TEXT;
-        return com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences).bodyTarget;
     }
 
     /** What the text stands on is moving (a wallpaper, a Look, an Opacity drag): follow it once it rests. */
@@ -1672,65 +1318,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     /**
-     * Reload the palette in every live session.
-     *
-     * <p>Through {@code resetColorsToScheme} rather than {@code mColors.reset()} directly: that is
-     * the emulator's own door, and it repaints and then reports the flip to a program that asked for
-     * mode 2031 ({@code CSI ?997;1|2 n}). The report is per class change — see
-     * {@code TerminalEmulator.notifyColorPreferenceIfChanged}, which keeps {@code mLastReportedDark}
-     * and returns without writing when the new background is the same dark-or-light as the last one
-     * reported — so the activity's own recreate reaching here after the background refresh already
-     * pushed the same palette is a repaint and nothing more, not a second ping.
-     */
-    private void resetAllSessionColors() {
-        TermuxService service = mHost.service();
-        if (service != null) {
-            for (TermuxSession termuxSession : service.getTermuxSessions()) {
-                TerminalSession session = termuxSession.getTerminalSession();
-                if (session != null && session.getEmulator() != null) {
-                    session.getEmulator().resetColorsToScheme();
-                }
-            }
-            return;
-        }
-        TerminalSession session = mHost.currentSession();
-        if (session != null && session.getEmulator() != null) {
-            session.getEmulator().resetColorsToScheme();
-        }
-    }
-
-    /**
-     * Push an exported palette into every live session with no activity in sight.
-     *
-     * <p>The background day/night refresh (D2) has no session client and no service binding of its
-     * own — it is the application object reacting to a configuration change while the activity is
-     * merely stopped. The sessions are still there though, in the shell manager the service keeps
-     * them in, and a shell whose colours moved has to be told: without this the terminal kept the
-     * palette the wallpaper wore before the flip until the user reopened the launcher, however
-     * fresh the exported files beside it were.
-     *
-     * <p>Must run on the main thread: the session list is the one an activity's adapter observes.
-     */
-    public static void pushExportedPaletteToLiveSessions(@NonNull Properties exported) {
-        Properties terminal = terminalColorsOf(exported);
-        if (terminal.isEmpty()) return;
-        TerminalColors.COLOR_SCHEME.updateWith(terminal);
-        TermuxShellManager shellManager = TermuxShellManager.getShellManager();
-        if (shellManager == null) return;
-        // Copied: a session that dies while its colours are being reset must not take the loop with
-        // it, and this list is only ever mutated on this thread.
-        for (TermuxSession termuxSession : new ArrayList<>(shellManager.mTermuxSessions)) {
-            if (termuxSession == null) continue;
-            TerminalSession session = termuxSession.getTerminalSession();
-            if (session != null && session.getEmulator() != null) {
-                session.getEmulator().resetColorsToScheme();
-            }
-        }
-    }
-
-    /**
      * Push the "Clipboard Cleanup" preference into every live session's emulator, the same way
-     * {@link #resetAllSessionColors()} pushes a palette change: an emulator has no preferences
+     * {@link TerminalPalette} pushes a palette change: an emulator has no preferences
      * access of its own, and a toggle should not need its shell reopened to take effect. Called
      * for a newly shown session and again on the settings-return refresh.
      */

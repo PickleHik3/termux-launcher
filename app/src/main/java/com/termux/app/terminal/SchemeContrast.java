@@ -47,7 +47,7 @@ public final class SchemeContrast {
 
         // The scheme as the terminal will resolve it, defaults filled in where the file is silent.
         TerminalColorScheme resolved = new TerminalColorScheme();
-        resolved.updateWith(TermuxTerminalSessionActivityClient.colorKeysOnly(scheme));
+        resolved.updateWith(TerminalPalette.colorKeysOnly(scheme));
         int[] colors = resolved.mDefaultColors;
         boolean glass = Color.alpha(ground) != 0;
         int on = glass ? OnGlass.opaque(ground) : colors[TextStyle.COLOR_INDEX_BACKGROUND] | 0xff000000;
