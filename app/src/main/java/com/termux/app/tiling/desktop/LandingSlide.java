@@ -1015,16 +1015,8 @@ final class LandingSlide {
         // Turned back mid-way: from where the last slide left it, its text where it stood.
         PaneStand stood = stood(frame);
         if (stood != null) {
-            from.boxOf(stood);
-            from.textX = stood.textX;
-            from.textY = stood.textY;
+            from.of(stood);
             from.nearLine = frame.nearLine();
-            from.linesAbove = stood.linesAbove;
-            from.solidFrom = stood.solidFrom;
-            from.hidden = stood.hidden;
-            from.edgeOut = stood.edgeOut;
-            from.roomTop = stood.roomTop;
-            from.roomBottom = stood.roomBottom;
         } else if (created && overTiles()) {
             from.hidden = 1f;
         }

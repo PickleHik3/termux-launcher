@@ -9,7 +9,7 @@ import com.termux.app.tiling.PushedEdge;
  * How a pane stands at one moment of a {@link LandingSlide}, pure: its box on the strip, what cuts it there, and
  * all that goes along with it. A slide takes each pane from one stand to another, whoever moves it, and one that is
  * turned back starts from the stand it has. What else is to go along gets its field here and its line in
- * {@link #between}, and is worn in {@link LandingSlide}'s step.
+ * {@link #between}; {@link LandingSlide} says where it ends (aimText) and puts it on the frame (step).
  */
 final class PaneStand {
 
@@ -92,6 +92,11 @@ final class PaneStand {
         roomBottom = mix(from.roomBottom, to.roomBottom, t);
         solidFrom = mix(from.solidFrom, to.solidFrom, t);
         hidden = mix(from.hidden, to.hidden, t);
+    }
+
+    /** The stand {@code other} is, but for what cuts it. */
+    void of(@NonNull PaneStand other) {
+        between(other, other, 0f);
     }
 
     static float mix(float from, float to, float t) {
