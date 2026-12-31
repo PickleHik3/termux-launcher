@@ -365,15 +365,18 @@ public class WebToolTest {
 
     @Test
     public void aServerThatDoesNotAnswerIsNamedAndLeavesOtherPagesFree() throws Exception {
-        String told = does("action", "open", "url", SHOP + "mute");
-        assertTrue(told, told.startsWith("error: Not done: " + SHOP + "mute has not answered yet"));
-        told = does("action", "look");
-        assertTrue(told, told.startsWith("error: The server has not answered yet"));
+        String mute = "https://slow.example/mute", silent = "error: slow.example has not answered yet, and nothing can be read or done here until it does. "
+            + "Wait, then look again, or open another address.";
+        String told = does("action", "open", "url", mute);
+        assertEquals("error: Not done: " + mute + " has not answered yet, and this page cannot be used until it does. Wait and try again, or open another address.", told);
+        assertEquals(silent, does("action", "look"));
         told = does("action", "open", "url", SHOP);
         assertTrue(told, !told.startsWith("error") && told.contains("Blue mug"));
-        web.does.put("e2", () -> web.url = SHOP + "mute");
-        told = does("action", "click", "element", "e2");
-        assertTrue("where a link leads to it too", told.startsWith("error: The server has not answered yet"));
+        web.does.put("e2", () -> web.url = mute);
+        assertEquals("where a link leads to it too, and nothing of the page before it", silent, does("action", "click", "element", "e2"));
+        web.url = SHOP + "broken";
+        told = does("action", "look");
+        assertTrue("another reason is not taken for it", told.startsWith("error: The page did not answer."));
         web.pages.put(SHOP + "late", "- heading \"It came\" [level=1, ref=e1]");
         web.url = SHOP + "late";
         told = does("action", "look");
