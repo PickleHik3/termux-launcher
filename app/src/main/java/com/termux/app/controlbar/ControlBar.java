@@ -1629,7 +1629,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Nullable private Runnable mAzInkListener;
 
-    /** Who inks the joined letters, run when the Dock is dressed again at a new size: they stand on its glass. */
+    /** Who inks the joined letters: they stand on the Dock's glass, and hear whenever its ink may be another. */
     public void setAzInkListener(@Nullable Runnable listener) {
         mAzInkListener = listener;
     }
@@ -3889,6 +3889,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // After them: they end a crossing, in which nothing is read.
         if (mRetroCase != null) mRetroCase.readGround();
         recoat();
+        inkAzLetters();
+    }
+
+    private void inkAzLetters() {
+        if (mAzInkListener != null) mAzInkListener.run();
     }
 
     /** The ink of the bar's parts that are views of their own and blend nothing. */
@@ -3933,6 +3938,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mTitleLine != null && mTopBar != null) mTitleLine.setInk(mTopBar.inkColour());
         if (mDockLine != null) mDockLine.setInk(partInk());
         recoat();
+        inkAzLetters();
     }
 
     /**
@@ -3970,7 +3976,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A view's size changed: dressed again, the peek card's glass only if its own size is new. */
     private void restyleSized() {
         restyle(false);
-        if (mAzInkListener != null) mAzInkListener.run();
     }
 
     /**
@@ -4050,9 +4055,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void restyle(boolean lookChanged) {
         float radius = mHost.cornerRadiusPx();
         mView.setCornerRadiusPx(radius);
-        mFeed.inks.refresh();
-        mFeed.tint.refresh();
-        recoat();
+        reink();
         if (mTopBar != null) {
             // The top bar wears Global's Corners as the Dock does.
             mTopBar.setCornerRadiusPx(radius);

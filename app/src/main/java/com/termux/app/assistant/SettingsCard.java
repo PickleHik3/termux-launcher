@@ -49,9 +49,20 @@ public final class SettingsCard {
         @Nullable public volatile String written;
         /** What the setting held just before Apply wrote it, or "follow"; what Undo puts back. Null until applied. */
         @Nullable public volatile String before;
+        /**
+         * It moved along with a setting that was asked for (Reduce idle activity goes off for Glass
+         * refraction): Undo puts it back and the model is told, the card does not list it.
+         */
+        public final boolean along;
 
         Item(@NonNull String id, @NonNull String title, @NonNull String oldValue, @NonNull String newValue,
              @NonNull String oldLabel, @NonNull String newLabel) {
+            this(id, title, oldValue, newValue, oldLabel, newLabel, false);
+        }
+
+        Item(@NonNull String id, @NonNull String title, @NonNull String oldValue, @NonNull String newValue,
+             @NonNull String oldLabel, @NonNull String newLabel, boolean along) {
+            this.along = along;
             this.id = id;
             this.title = title;
             this.oldValue = oldValue;
@@ -135,6 +146,7 @@ public final class SettingsCard {
                 if (w != null) o.put("written", w);
                 String b = item.before;
                 if (b != null) o.put("before", b);
+                if (item.along) o.put("along", true);
                 itemArray.put(o);
             }
             JSONArray linkArray = new JSONArray();
@@ -161,7 +173,7 @@ public final class SettingsCard {
             for (int i = 0; itemArray != null && i < itemArray.length(); i++) {
                 JSONObject e = itemArray.getJSONObject(i);
                 Item item = new Item(e.getString("id"), e.getString("title"), e.getString("old"),
-                    e.getString("new"), e.getString("oldLabel"), e.getString("newLabel"));
+                    e.getString("new"), e.getString("oldLabel"), e.getString("newLabel"), e.optBoolean("along"));
                 item.written = e.has("written") ? e.getString("written") : null;
                 item.before = e.has("before") ? e.getString("before") : null;
                 items.add(item);
@@ -216,12 +228,13 @@ public final class SettingsCard {
         return kind + "/" + state + "/" + items.size() + "/" + links.size();
     }
 
-    /** The words stored for the answer: its changes, one per line. */
+    /** The words stored for the answer: the changes the card lists, one per line. */
     @NonNull
     public String summary() {
         if (kind == Kind.NO_MATCH) return NO_MATCH_TEXT;
         StringBuilder out = new StringBuilder();
         for (Item item : items) {
+            if (item.along) continue;
             if (out.length() > 0) out.append('\n');
             out.append(item.line());
         }

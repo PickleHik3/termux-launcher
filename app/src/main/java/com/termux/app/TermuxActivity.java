@@ -2855,15 +2855,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         // A setting saved while away (launcherctl config) refreshes now; a field write otherwise.
         LauncherSettings.onLauncherResumed(mSettingsScreen);
-        // Android's High contrast text, turned on or off while away, moves the Reading floor (#518):
-        // the terminals' colours and the glass are dressed again, as for a Contrast change.
-        if (com.termux.app.chrome.AndroidReading.refresh(this)) {
-            if (mTermuxTerminalSessionActivityClient != null)
-                mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
-            reloadActivityStyling(false);
-            // The glass, the panes' lift and edit mode's Reading line hear it as a look change.
-            if (mPreferences != null) trmxLooks().floorMoved();
-        }
+        // Android's High contrast text, turned on or off while away, moves Contrast's floor (#518).
+        if (com.termux.app.chrome.AndroidReading.refresh(this)) refresh(com.termux.app.settings.ScreenRefresh.Part.READING);
         reopenPickerAfterRelaunch();
         reopenFramedVideoAfterRelaunch();
         mNoticeSequence.onResume(mPicker.isOpen() || mEditMode.isOpen());
@@ -4207,10 +4200,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.endSection();
         // The wallpaper under the bar may read anew (a new picture, its frame landed): its ink too.
         Trace.beginSection("Frost.terminal.reink");
-        if (mControlBar != null) {
-            mControlBar.reink();
-            syncAzJoinedRowInk();
-        }
+        if (mControlBar != null) mControlBar.reink();
         syncStatusIcons();
         Trace.endSection();
         if (mPaneController == null) return;
@@ -6606,10 +6596,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         new com.termux.app.terminal.inappkeyboard.KeyboardColours(
             new com.termux.app.terminal.inappkeyboard.KeyboardColours.Host() {
                 @Override public long typedWindow() {
-                    if (mTilingDesktop == null || mTilingLinuxContent == null || mDrawerTypes
+                    if (mTilingDesktop == null || mDrawerTypes
                         || !mTilingDesktop.isWorkspaceInFront()
                         || (mOverview != null && mOverview.isOpen())) return 0L;
-                    return mTilingLinuxContent.focusedLinuxId();
+                    return mTilingDesktop.focusedLinuxWindow();
                 }
                 @Nullable @Override public com.termux.app.terminal.inappkeyboard.ScreenColours plastic() {
                     boolean front = !mDrawerTypes && (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()
@@ -11015,10 +11005,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mBarInkBlendOn) {
             mBarInkBlendOn = false;
             // Landed: the ink the page in front keeps at rest.
-            if (mControlBar != null) {
-            mControlBar.reink();
-            syncAzJoinedRowInk();
-        }
+            if (mControlBar != null) mControlBar.reink();
         }
         if (mKeyboardBlendOn && mInAppKeyboard != null) mInAppKeyboard.endGlassBlend();
         mKeyboardBlendOn = false;
@@ -12479,9 +12466,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case RIM_COLOUR: mPreferences.setTrmxWindowsRimColour((String) value); break;
                     case CONTRAST:
                         mPreferences.setTerminalContrastLevel((String) value);
-                        if (mTermuxTerminalSessionActivityClient != null) {
-                            mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
-                        }
                         break;
                     case CURSOR_TRAIL: {
                         String text = (String) value;
@@ -12538,8 +12522,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case FULL_SCREEN: applyFullScreenSetting((Integer) value != 0); break;
                     case ADAPTIVE_LEGIBILITY:
                         mPreferences.setAdaptiveLegibility((Integer) value != 0);
-                        if (mTermuxTerminalSessionActivityClient != null)
-                            mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
                         break;
                     case KEYBOARD_HEIGHT:
                         mPreferences.setInAppKeyboardHeightScale((Integer) value / 100f);
@@ -17760,15 +17742,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The frame of the Linux window focused on the Trmx desktop ({@link
-     * com.termux.app.tiling.desktop.LinuxAppContent#focusedLinuxId}), which types like a page;
+     * com.termux.app.tiling.desktop.TilingDesktop#focusedLinuxWindow}), which types like a page;
      * null while no Linux window has its focus.
      */
     @Nullable
     private com.termux.app.terminal.inappkeyboard.TypingPage trmxLinuxTypingPage() {
-        if (mTilingDesktop == null || mTilingLinuxContent == null || mLinuxWindows == null) return null;
-        long id = mTilingLinuxContent.focusedLinuxId();
-        if (id == com.termux.app.tiling.desktop.LinuxAppContent.NO_FOCUS) return null;
-        return mLinuxWindows.paneFrame(id);
+        if (mTilingDesktop == null || mLinuxWindows == null) return null;
+        long id = mTilingDesktop.focusedLinuxWindow();
+        return id == 0L ? null : mLinuxWindows.paneFrame(id);
     }
 
     /** Whether the front page is one of the launcher's typing pages and one of its text fields holds focus. */
@@ -18782,12 +18763,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mTilingDesktop != null) mTilingDesktop.setRetro(mRetro);
                 if (!changed) return;
                 if (mControlBar != null) mControlBar.retroCaseChanged();
-                syncAzJoinedRowInk();
                 syncKeyboardColours();
             }
             @Override public void onCaseTurned() {
                 if (mControlBar != null) mControlBar.retroCaseTurned();
-                syncAzJoinedRowInk();
                 syncKeyboardColours();
             }
             @Override public void onLinesMoved() { mGround.arm(); }
@@ -25130,6 +25109,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mChrome == null) break;
                 mChrome.onWallpaperChanged();
                 updateTerminalGlassFrost();
+                break;
+            case READING:
+                if (mPreferences == null) break;
+                if (mTermuxTerminalSessionActivityClient != null)
+                    mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
+                // The windows, the Dock, the keys, an open sheet and edit mode's Reading line hear it as a change of Look.
+                trmxLooks().floorMoved();
+                if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
+                com.termux.app.wall.WidgetPaneFrame home = mPaneWallController == null ? null : mPaneWallController.widgetsPage();
+                if (home != null) home.inkOnWallpaper();
+                // Letters at Home's side stand on glass of their own, not on the Dock's.
+                syncAzScrubLettersAndTint();
                 break;
             case EDIT_COLOURS:
                 mEditModePanes.forgetScheme();

@@ -1171,6 +1171,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
             boolean first = true;
             for (SettingsCard.Item item : c.items) {
+                if (item.along) continue;
                 addChange(context, p, item, first);
                 first = false;
             }

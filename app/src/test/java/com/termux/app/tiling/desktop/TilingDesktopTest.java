@@ -45,6 +45,7 @@ import com.termux.app.tiling.TilingWorkspace;
 import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.PaneSpec;
 import com.termux.app.tiling.Windows;
+import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
@@ -12942,6 +12943,27 @@ public class TilingDesktopTest {
         assertEquals("W3", inFront(desktop));
         assertFalse("Home waits behind it again", host.onAssistant);
         assertEquals(3f, view.position(), 0f);
+    }
+
+    /** Previous window leads from the first window to the Assistant; Next window leads back, up and down go on. */
+    @Test public void theWindowActionsLeadToTheAssistantAndBack() throws Exception {
+        TilingDesktop desktop = besideTheAssistant(3, 2);
+        for (String back : new String[] {LauncherToolRegistry.TOOL_WINDOW_NEXT,
+                LauncherToolRegistry.TOOL_PANE_FOCUS_RIGHT}) {
+            assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WINDOW_PREVIOUS));
+            idle();
+            assertEquals("A2", inFront(desktop));
+            assertFalse("nothing further left", desktop.onTool(LauncherToolRegistry.TOOL_WINDOW_PREVIOUS));
+            assertFalse("no pane in front to close", desktop.onTool(LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED));
+            assertTrue(back, desktop.onTool(back));
+            idle();
+            assertEquals("W2", inFront(desktop));
+        }
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WINDOW_PREVIOUS));
+        idle();
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS));
+        idle();
+        assertEquals("W1", inFront(desktop));
     }
 
     @Test public void aDragToTheAssistantLetGoGoesBackAndHomeWaitsAgain() throws Exception {

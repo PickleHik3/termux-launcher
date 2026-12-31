@@ -138,14 +138,22 @@ public final class RegistryPreferenceDataStore extends PreferenceDataStore {
         return false;
     }
 
-    /** Puts {@link #accepts} on each migrated row of {@code screen}, in front of its own listener. */
+    /**
+     * Puts {@link #accepts} on each migrated row of {@code screen}, in front of its own listener. A
+     * row may show less than is stored (Glass refraction while Reduce idle activity holds it off):
+     * Android then saves nothing on a flip, as the value is there already, so it is saved here.
+     */
     public void bind(@NonNull PreferenceScreen screen) {
         for (String key : mRows.keySet()) {
             Preference row = screen.findPreference(key);
             if (row == null) continue;
             Preference.OnPreferenceChangeListener own = row.getOnPreferenceChangeListener();
-            row.setOnPreferenceChangeListener((preference, value) ->
-                accepts(key, value) && (own == null || own.onPreferenceChange(preference, value)));
+            row.setOnPreferenceChangeListener((preference, value) -> {
+                if (!accepts(key, value) || own != null && !own.onPreferenceChange(preference, value)) return false;
+                String id = mRows.get(key), flipped = String.valueOf(value);
+                if (flipped.equals(mRegistry.get(id)) && !flipped.equals(mRegistry.shown(id))) save(id, flipped);
+                return true;
+            });
         }
     }
 

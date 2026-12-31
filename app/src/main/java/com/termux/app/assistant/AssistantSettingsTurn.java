@@ -166,13 +166,13 @@ final class AssistantSettingsTurn {
             if (!d.mayOffer && !mayLink(d)) continue;
             int score = score(d, lower, query);
             if (score <= 0) continue;
-            (d.mayOffer ? offered : linked).add(new Scored(d, entry.value, score));
+            (d.mayOffer ? offered : linked).add(new Scored(d, score));
         }
         offered.sort((a, b) -> b.score - a.score);
         linked.sort((a, b) -> b.score - a.score);
         List<Candidate> picked = new ArrayList<>();
         for (int i = 0; i < offered.size() && i < SHORTLIST; i++) {
-            picked.add(new Candidate(offered.get(i).declaration, offered.get(i).value));
+            picked.add(new Candidate(offered.get(i).declaration, now(registry, offered.get(i).declaration)));
         }
         List<SettingDeclaration> links = new ArrayList<>();
         for (int i = 0; i < linked.size() && i < MAX_LINKS; i++) links.add(linked.get(i).declaration);
@@ -181,12 +181,10 @@ final class AssistantSettingsTurn {
 
     private static final class Scored {
         final SettingDeclaration declaration;
-        final String value;
         final int score;
 
-        Scored(SettingDeclaration declaration, String value, int score) {
+        Scored(SettingDeclaration declaration, int score) {
             this.declaration = declaration;
-            this.value = value;
             this.score = score;
         }
     }
@@ -255,6 +253,13 @@ final class AssistantSettingsTurn {
             out.append(" | ").append(allowed(d)).append(" | now: ").append(c.current);
         }
         return out.toString();
+    }
+
+    /** What {@code d} holds now, for the model: a switch that reads off in Settings, though it holds true, says so. */
+    @NonNull
+    static String now(@NonNull SettingsRegistry registry, @NonNull SettingDeclaration d) {
+        String held = String.valueOf(registry.get(d.id));
+        return held.equals(registry.shown(d.id)) ? held : held + ", but another setting holds it off";
     }
 
     /** Words for what a setting accepts, for the model. */
@@ -431,7 +436,8 @@ final class AssistantSettingsTurn {
             String stored = registry.canonical(d.id, next);
             if (stored != null) next = stored;
         }
-        String old = registry.get(d.id);
+        // What the user sees: a switch another one holds off is off, and turning it on is a change.
+        String old = registry.shown(d.id);
         if (old == null || old.equals(next)) return null;
         return new SettingsRegistry.Change(d, old, next);
     }

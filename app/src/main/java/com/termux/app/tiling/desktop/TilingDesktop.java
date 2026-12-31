@@ -3614,7 +3614,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 ? TilingInput.paneNumbered(mStack.workspace(currentLevel()), pane) : TilingStack.NO_PANE;
             return id != TilingStack.NO_PANE && focusPane(id);
         }
-        TilingInput.Command command = TilingInput.forTool(tool, isWorkspaceInFront());
+        TilingInput.Command command = frontAssistantBy() > 0 ? TilingInput.forToolBesideWorkspace(tool)
+            : TilingInput.forTool(tool, isWorkspaceInFront());
         if (command == TilingInput.Command.NONE) return false;
         // Float and Pin say when they changed nothing, so a caller can tell (launcherctl, a binding).
         if (command == TilingInput.Command.FLOAT) return toggleFrontFloat();
@@ -6609,6 +6610,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             content.focus(id, contentId, false);
         }
         if (attached) content.park(id, contentId);
+    }
+
+    /**
+     * The host's id of the Linux window focused on the desktop now, the one the launcher's keyboard and a hardware
+     * keyboard type into; 0 while none is. Moved before the host hears of the focus, so the typing claim it settles
+     * reads the new owner.
+     */
+    public long focusedLinuxWindow() {
+        TilingPane pane = mContentFocus == TilingStack.NO_PANE ? null : mStack.pane(mContentFocus);
+        return pane != null && pane.kind() == PaneKind.LINUX_APP ? contentIdOf(pane) : 0L;
     }
 
     /** What pane {@code pane} shows within its kind ({@link TilingPaneContent}). */
