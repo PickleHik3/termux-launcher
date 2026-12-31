@@ -7,7 +7,7 @@
     android:viewportHeight="24">
     <path
         android:pathData="M12,5 V19 M5,12 H19"
-        android:strokeColor="@color/termux_on_surface"
+        android:strokeColor="@color/widget_ink"
         android:strokeWidth="2"
         android:strokeLineCap="round" />
 </vector>

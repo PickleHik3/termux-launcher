@@ -93,10 +93,10 @@ final class SeparateTerminalViewClient extends TermuxTerminalViewClientBase {
             return true;
         }
         if (e == null || e.getDeviceId() == KeyCharacterMap.VIRTUAL_KEYBOARD) return false;
-        if (EditKeyPolicy.terminalHardwareEdit(keyCode, e.isCtrlPressed(), e.isShiftPressed(), e.isAltPressed())
-            != FieldKeys.Edit.PASTE) return false;
-        mScreen.paste();
-        return true;
+        FieldKeys.Edit edit = EditKeyPolicy.terminalHardwareEdit(keyCode, e.isCtrlPressed(), e.isShiftPressed(), e.isAltPressed());
+        if (edit == FieldKeys.Edit.PASTE) mScreen.paste();
+        else if (edit != FieldKeys.Edit.NONE) mScreen.copySelected();
+        return edit != FieldKeys.Edit.NONE;
     }
 
     @Override public boolean onCodePoint(int codePoint, boolean ctrlDown, TerminalSession session) {

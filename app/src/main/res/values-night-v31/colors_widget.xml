@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Android widget wears the wallpaper's colours, as the widgets around it do. -->
+<resources>
+    <color name="widget_surface">@android:color/system_neutral1_900</color>
+    <color name="widget_ink">@android:color/system_neutral1_50</color>
+    <color name="widget_ink_quiet">@android:color/system_neutral2_200</color>
+</resources>

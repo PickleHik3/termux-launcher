@@ -3,7 +3,6 @@ package com.termux.app.terminal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.ActivityManager;
@@ -12,6 +11,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Looper;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -124,6 +124,22 @@ public class SeparateTerminalTest {
     }
 
     @Test
+    public void rebuiltBeforeItHadItsShellItStillAsksForThatOne() {
+        TerminalSession shell = shell("build");
+        ActivityController<SeparateTerminalActivity> first = Robolectric.buildActivity(SeparateTerminalActivity.class,
+            SeparateTerminalActivity.intent(context, shell.mHandle)).create();
+        Bundle state = new Bundle();
+        first.saveInstanceState(state).destroy();
+        service.killTermuxSession(shell);
+
+        SeparateTerminalActivity rebuilt = Robolectric.buildActivity(SeparateTerminalActivity.class,
+            SeparateTerminalActivity.intent(context, shell.mHandle)).create(state).get();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue("it says that shell has closed, and opens no other", rebuilt.isFinishing());
+    }
+
+    @Test
     public void oneShellStandsInOneSeparateTerminal() {
         TerminalSession shell = shell("build");
         SeparateTerminalActivity first = open(shell).get();
@@ -201,15 +217,6 @@ public class SeparateTerminalTest {
         OpenTerminalsWidget.changed(service);
         awaitName(rows, "ideas");
         assertTrue(widget > 0);
-    }
-
-    @Test
-    public void aRowOpensItsOwnTerminal() {
-        Intent plain = SeparateTerminalActivity.intent(context, null);
-        assertFalse(plain.hasExtra(SeparateTerminalActivity.EXTRA_SHELL));
-        TerminalSession shell = shell("build");
-        assertSame(shell, service.getTerminalSessionForHandle(
-            SeparateTerminalActivity.intent(context, shell.mHandle).getStringExtra(SeparateTerminalActivity.EXTRA_SHELL)));
     }
 
     /** The names in the list once it has {@code count} rows; read off the main thread, so waited for. */

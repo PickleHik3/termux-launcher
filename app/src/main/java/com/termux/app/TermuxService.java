@@ -290,7 +290,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private static boolean sActivityReturns;
 
     /** The activity goes for a configuration change: its unbinding leaves an empty service running. */
-    static void expectActivityBack() {
+    public static void expectActivityBack() {
         sActivityReturns = true;
     }
 

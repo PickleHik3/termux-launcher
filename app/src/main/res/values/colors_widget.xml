@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Android widget (OpenTerminalsWidget): the app's own colours, light and dark. -->
+<resources>
+    <color name="widget_surface">@color/termux_surface_panel</color>
+    <color name="widget_ink">@color/termux_on_surface</color>
+    <color name="widget_ink_quiet">@color/termux_on_surface_variant</color>
+</resources>

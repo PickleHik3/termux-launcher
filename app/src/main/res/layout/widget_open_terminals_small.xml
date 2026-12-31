@@ -25,7 +25,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="@string/open_terminals_new"
-        android:textColor="@color/termux_on_surface"
+        android:textColor="@color/widget_ink"
         android:textSize="14sp"
         android:textStyle="bold" />
 </LinearLayout>

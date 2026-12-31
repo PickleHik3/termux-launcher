@@ -23,7 +23,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/open_terminals_title"
-            android:textColor="@color/termux_on_surface"
+            android:textColor="@color/widget_ink"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -60,7 +60,7 @@
             android:paddingEnd="16dp"
             android:paddingBottom="16dp"
             android:text="@string/open_terminals_none"
-            android:textColor="@color/termux_on_surface_variant"
+            android:textColor="@color/widget_ink_quiet"
             android:textSize="14sp" />
     </FrameLayout>
 </LinearLayout>

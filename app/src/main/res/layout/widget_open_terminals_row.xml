@@ -19,7 +19,7 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="1"
-        android:textColor="@color/termux_on_surface"
+        android:textColor="@color/widget_ink"
         android:textSize="14sp" />
 
     <TextView
@@ -28,6 +28,6 @@
         android:layout_height="wrap_content"
         android:ellipsize="start"
         android:singleLine="true"
-        android:textColor="@color/termux_on_surface_variant"
+        android:textColor="@color/widget_ink_quiet"
         android:textSize="12sp" />
 </LinearLayout>

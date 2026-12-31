@@ -47,6 +47,7 @@ public final class SeparateTerminalActivity extends AppCompatActivity implements
     private static final int SIDE_DP = 4;
 
     private static final String STATE_SHELL = "shell";
+    private static final String STATE_ASKED = "asked";
     private static final String STATE_FOLDER = "folder";
     private static final String STATE_TEXT_SIZE = "text_size";
 
@@ -74,6 +75,7 @@ public final class SeparateTerminalActivity extends AppCompatActivity implements
 
     @Override
     protected void onCreate(@Nullable Bundle state) {
+        com.termux.app.theme.TermuxThemeManager.wearLauncherTheme(this);
         super.onCreate(state);
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, true);
         if (preferences == null) {
@@ -82,7 +84,7 @@ public final class SeparateTerminalActivity extends AppCompatActivity implements
         }
         mShell = state != null ? state.getString(STATE_SHELL) : getIntent().getStringExtra(EXTRA_SHELL);
         mFolder = state == null ? null : state.getString(STATE_FOLDER);
-        mAskedForShell = state == null && mShell != null;
+        mAskedForShell = state == null ? mShell != null : state.getBoolean(STATE_ASKED);
         if (mAskedForShell && SeparateTerminals.shared().show(this, mShell)) {
             finishAndRemoveTask();
             return;
@@ -231,6 +233,8 @@ public final class SeparateTerminalActivity extends AppCompatActivity implements
     protected void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
         state.putString(STATE_SHELL, mShell);
+        // Rebuilt before it had its shell, as it is at once where the app is dark and the phone is not.
+        state.putBoolean(STATE_ASKED, mAskedForShell && mService == null);
         TerminalSession shell = mView == null ? null : mView.getCurrentSession();
         state.putString(STATE_FOLDER, shell == null ? mFolder : shell.getCwd());
         state.putInt(STATE_TEXT_SIZE, mTextSize);
@@ -244,6 +248,8 @@ public final class SeparateTerminalActivity extends AppCompatActivity implements
             mService.detachScreen(mScreen);
             if (isFinishing() && mShell != null) SeparateTerminals.shared().close(mService, mShell);
         }
+        // With a launcher open the service stays bound, and hears of no unbinding.
+        if (isChangingConfigurations() && (mService == null || mService.launcher() == null)) TermuxService.expectActivityBack();
         if (mBound) unbindService(this);
         mBound = false;
     }

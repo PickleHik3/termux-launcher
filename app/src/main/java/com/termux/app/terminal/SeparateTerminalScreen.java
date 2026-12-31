@@ -115,6 +115,8 @@ final class SeparateTerminalScreen extends TermuxTerminalSessionClientBase
         mView.onScreenUpdated();
         blink();
         mSignals.frontMaybeChanged();
+        // A program that asked for the clipboard meanwhile has waited for this.
+        mConsent.onFrontMaybeChanged();
     }
 
     void onStop() {
@@ -268,6 +270,14 @@ final class SeparateTerminalScreen extends TermuxTerminalSessionClientBase
     }
 
     // --- The clipboard ---
+
+    /** The key press ended the selection before this, so the view is asked for what it held. */
+    void copySelected() {
+        String held = mView.getSelectedTextAtKeyDown();
+        if (held == null || held.isEmpty()) held = mView.getSelectedText();
+        if (held == null || held.isEmpty()) held = mView.getStoredSelectedText();
+        if (held != null && !held.isEmpty()) ClipboardHistory.copy(mActivity, held);
+    }
 
     void paste() {
         if (mVisible && mView.mEmulator != null) mClipboard.paste(mView.mEmulator);
