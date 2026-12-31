@@ -12456,18 +12456,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (applyPlaceSizes()) applySizedSurfaces();
                         break;
                     case KEY_CORNERS:
-                        // Own corners, or -1 to follow Global's again; the keys show it at once.
+                        // Own corners, or -1 to follow Global's again.
                         mPreferences.setInAppKeyboardOwnKeyCornersDp((Integer) value);
-                        if (mInAppKeyboard != null) mInAppKeyboard.previewSurfaceEditorKeyCornerRadiusDp(
-                            trmxKeyboardLook().keyCornerRadiusDp(mPreferences.getInAppKeyboardOwnKeyCornersDp()));
                         break;
-                    case KEY_SPACING: {
-                        float scale = (Integer) value / 10f;
-                        mPreferences.setInAppKeyboardKeyMarginScale(scale);
-                        if (mInAppKeyboard != null) mInAppKeyboard.previewSurfaceEditorKeyMarginScale(
-                            mPreferences.getInAppKeyboardKeyMarginScale());
-                        break;
-                    }
+                    case KEY_SPACING: mPreferences.setInAppKeyboardKeyMarginScale((Integer) value / 10f); break;
                     case KEYBOARD_FORM:
                         // The form is the orientation's, like the height; the arrangement runs again.
                         setKeyboardFormForCurrentPlace(PlaceLayout.KeyboardForm.parse((String) value,
@@ -24995,6 +24987,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case SEARCH_PREFIX:
                 applySearchPrefix();
+                break;
+            case KEYS:
+                if (mInAppKeyboard == null) break;
+                mInAppKeyboard.previewSurfaceEditorKeyMarginScale(mPreferences.getInAppKeyboardKeyMarginScale());
+                mInAppKeyboard.previewSurfaceEditorKeyCornerRadiusDp(
+                    trmxKeyboardLook().keyCornerRadiusDp(mPreferences.getInAppKeyboardOwnKeyCornersDp()));
                 break;
             case CAMERA:
                 syncControlBarPlacement();

@@ -53,6 +53,8 @@ public final class ScreenRefresh {
         TERMINALS,
         /** The character that starts app search in a terminal. */
         SEARCH_PREFIX,
+        /** How round the launcher keyboard's keys are, and the space between them. */
+        KEYS,
         /** The room kept round the camera: by a bar at the side, and by what stands along the screen's top. */
         CAMERA,
         /** Home's wallpaper and the glass that shows it: a photo that moves stands larger. */
@@ -106,6 +108,8 @@ public final class ScreenRefresh {
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_X, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_Y,
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_SCALE}) on(key, Part.CAMERA);
         on(SettingDeclarations.WALLPAPER_PARALLAX.key, Part.WALLPAPER);
+        on(TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS, Part.KEYS);
+        on(TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE, Part.KEYS);
         on(TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR, Part.SEARCH_PREFIX);
         on(TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR_ENABLED, Part.SEARCH_PREFIX);
     }

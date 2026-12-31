@@ -923,7 +923,7 @@ public final class SettingDeclarations {
         "keyboard.key_corners", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS, TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL,
         TERMUX_APP.MAX_IN_APP_KEYBOARD_OWN_KEY_CORNERS, 1, TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL,
-        SettingRefresh.RESTYLE).described("Key corners",
+        SettingRefresh.LISTENER).described("Key corners",
         "How round the launcher keyboard's keys are, in dp; -1 follows Global's Corners.")
         .saidAs("make the keys square", "the keys are too round", "round the keyboard keys more")
         .notOffered().resetBy(SettingDeclaration.ResetGroup.APPEARANCE);

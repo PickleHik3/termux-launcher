@@ -125,8 +125,12 @@ public class AssistantCardStateTest {
 
     /** Asks for bigger text on a chat; returns the answer's message id. */
     private long askBigger(long chat) {
+        return ask(chat, "about the camera");
+    }
+
+    private long ask(long chat, String words) {
         transport.call = true;
-        assertTrue(engine.send(chat, "about the camera"));
+        assertTrue(engine.send(chat, words));
         List<AssistantMessage> all = store.messages(chat);
         return all.get(all.size() - 1).id;
     }
@@ -136,7 +140,7 @@ public class AssistantCardStateTest {
         // One the launcher reloads for; most settings it follows by itself.
         transport.change = "{\"id\":\"theme.mode\",\"value\":\"dark\"}";
         String before = registry.get("theme.mode");
-        long answer = askBigger(store.createChat(1));
+        long answer = ask(store.createChat(1), "make it dark");
         assertTrue(cards.apply(answer, registry, applier));
         assertEquals("dark", registry.get("theme.mode"));
         SettingsCard card = cards.get(answer);

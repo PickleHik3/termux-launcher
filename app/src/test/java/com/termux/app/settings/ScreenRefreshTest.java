@@ -116,7 +116,8 @@ public class ScreenRefreshTest {
             if (each.refresh != SettingRefresh.LISTENER || each.store != SettingDeclaration.Store.APP_PREFERENCES) continue;
             if (!each.id.matches("(bar|windows)\\..*|linux\\.opacity|terl\\.drawer_tool|home\\.(label.*|folders|lock_layout|numerals)"
                 + "|notifications\\.dots|system\\.launcher_vibration|motion\\.(cursor_trail|idle_.*)"
-                + "|terminal\\.(effect.*|control_style)|drawer\\.search_prefix.*|cutout\\..*|motion\\.wallpaper_parallax")) continue;
+                + "|terminal\\.(effect.*|control_style)|drawer\\.search_prefix.*|cutout\\..*|motion\\.wallpaper_parallax"
+                + "|keyboard\\.key_corners")) continue;
             if (ScreenRefresh.of(each.key).isEmpty()) none.add(each.id);
         }
         assertEquals(Collections.emptyList(), none);
