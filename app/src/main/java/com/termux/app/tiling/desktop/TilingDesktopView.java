@@ -3742,7 +3742,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (!panesSlide()) return;
         Page page = mPages.get(level);
         if (page == null || page.mFullScreen && !full || !page.isShown()) return;
-        Map<PaneFrame, float[]> from = null;
+        Map<PaneFrame, PaneStand> from = null;
         List<PaneFrame> leaving = new ArrayList<>();
         // Picked in the palette, whose keyboard goes as it runs: full screen takes the panes further than the keyboard.
         LandingSlide ride = full && mSlides.size() == 1 && mSlides.get(0).undrawnRide() ? mSlides.get(0) : null;
@@ -3838,7 +3838,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         boolean rides = mMotionKind != StackMotion.Kind.FADE && page != null && !page.mFullScreen && page.isShown();
         LandingSlide before = rides ? slideOn(page) : null;
         if (before != null && !before.givesToRide()) before = null;
-        Map<PaneFrame, float[]> from = before == null ? null : new HashMap<>();
+        Map<PaneFrame, PaneStand> from = before == null ? null : new HashMap<>();
         List<PaneFrame> leaving = before == null ? Collections.emptyList() : before.giveTo(from);
         float[] handles = before == null ? null : page.handlesNow();
         finishSlides();
@@ -7392,7 +7392,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private boolean mSlideAir;
 
         /**
-         * The box the frame tucks under where a slide has it ({@link SlideCut}, its eight numbers; null
+         * The box the frame tucks under where a slide has it ({@link PaneStand#cut}, its eight numbers; null
          * for none); {@link #setDragBox}, which follows, or {@link #cutAgain} cuts it there.
          */
         void setSlideBox(@Nullable float[] box) {
