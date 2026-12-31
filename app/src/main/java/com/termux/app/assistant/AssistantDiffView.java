@@ -80,7 +80,10 @@ final class AssistantDiffView extends HorizontalScrollView {
                 int at = layout.getLineStart(i), ink = at < text.length() ? ink(text.charAt(at)) : 0;
                 if (ink == 0) continue;
                 paint.setColor(ColorUtils.setAlphaComponent(ink, GROUND));
-                canvas.drawRect(0, getTotalPaddingTop() + layout.getLineTop(i), getWidth(), getTotalPaddingTop() + layout.getLineBottom(i), paint);
+                // The first and the last reach the ends, so none of the bare ground is left as a stripe.
+                float top = i == 0 ? 0 : getTotalPaddingTop() + layout.getLineTop(i);
+                float bottom = i == layout.getLineCount() - 1 ? getHeight() : getTotalPaddingTop() + layout.getLineBottom(i);
+                canvas.drawRect(0, top, getWidth(), bottom, paint);
             }
             super.onDraw(canvas);
         }

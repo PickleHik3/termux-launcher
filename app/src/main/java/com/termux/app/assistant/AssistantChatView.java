@@ -175,6 +175,8 @@ final class AssistantChatView extends LinearLayout {
         });
         FrameLayout.LayoutParams op = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
         op.setMarginEnd(AssistantUi.dp(context, SIDE_DP - 11));
+        // On the line of what can be done with an answer.
+        op.bottomMargin = AssistantUi.dp(context, 5);
         threadFrame.addView(corner, op);
 
         int inset = AssistantUi.dp(context, FOOT_DP);
@@ -349,7 +351,7 @@ final class AssistantChatView extends LinearLayout {
     /** What there is to read, px: the thread less the room that is empty over and under it. */
     private int readPx() {
         if (!inChat || adapter.getItemCount() == 0) return 0;
-        if (changes != null) return Integer.MAX_VALUE;
+        if (changes != null) return changes.wholePx();
         View first = thread.getChildCount() == 0 ? null : thread.getChildAt(0);
         if (first == null || thread.getHeight() == 0) return fit.stands();
         int over = thread.getChildLayoutPosition(first) == 0 ? Math.max(0, layout.getDecoratedTop(first) - thread.getPaddingTop()) : 0;
@@ -602,6 +604,7 @@ final class AssistantChatView extends LinearLayout {
         thread.setVisibility(VISIBLE);
         turn(thread, 0f, 1f, null);
         turn(gone, 1f, 0f, () -> threadFrame.removeView(gone));
+        if (inDock != null) requestLayout();
         placeLine();
         updateJump();
         if (listener != null) listener.onReviews(false);

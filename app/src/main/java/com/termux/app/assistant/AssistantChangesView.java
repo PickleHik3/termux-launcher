@@ -47,7 +47,6 @@ final class AssistantChangesView extends NestedScrollView {
     AssistantChangesView(@NonNull Context context, @NonNull Listener listener) {
         super(context);
         this.listener = listener;
-        setFillViewport(true);
         setClipToPadding(false);
         setOverScrollMode(OVER_SCROLL_NEVER);
         setVerticalScrollBarEnabled(false);
@@ -57,6 +56,9 @@ final class AssistantChangesView extends NestedScrollView {
         column.setOrientation(LinearLayout.VERTICAL);
         addView(column, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
+
+    /** How tall all of it is, as last measured, px. */
+    int wholePx() { return getPaddingTop() + column.getMeasuredHeight() + getPaddingBottom(); }
 
     /** The answer whose changes they are. */
     long messageId() { return messageId; }

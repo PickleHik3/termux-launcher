@@ -114,9 +114,11 @@ final class AssistantFilesView extends HorizontalScrollView {
         line.setMinimumHeight(AssistantUi.dp(c, 48));
         int hair = Math.max(1, AssistantUi.dp(c, 1));
         line.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {
-            AssistantUi.fill(p.hair(), 0), new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(p.fillStrong()), null, AssistantUi.fill(android.graphics.Color.WHITE, 0))}) {{
+            AssistantUi.fill(p.hair(), 0), AssistantUi.fill(p.hair(), 0), new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(p.fillStrong()), null, AssistantUi.fill(android.graphics.Color.WHITE, 0))}) {{
             setLayerGravity(0, android.view.Gravity.TOP);
             setLayerHeight(0, hair);
+            setLayerGravity(1, android.view.Gravity.BOTTOM);
+            setLayerHeight(1, hair);
         }});
         TextView named = AssistantUi.text(c), count = AssistantUi.text(c);
         AssistantUi.type(named, 15f, 20f, false, p.onSurface);
