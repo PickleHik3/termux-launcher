@@ -21,6 +21,9 @@ import java.util.stream.Stream;
  * its own for one question, and a page that arrived had to be told to each. A new one fails here: ask
  * {@link InFront} for what the user sees, {@link RestingPage} for the page the wall last came to rest on, or
  * {@code PaneWallLayout} for the page it is on. A plain test, so the contract checks before a merge run it.
+ *
+ * <p>It sees fields of these three types only. A page remembered as a boolean ("on Home") or a number (a level, a page
+ * id) passes unseen: {@code TilingDesktop.mLevelInFront}, the level before a change, is one.
  */
 public class RememberedPageSourceTest {
 

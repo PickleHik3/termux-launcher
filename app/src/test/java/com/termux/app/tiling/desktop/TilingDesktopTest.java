@@ -10084,6 +10084,27 @@ public class TilingDesktopTest {
         assertTrue(desktop.isNavigating());
     }
 
+    /** The keyboard a place gets depends on whether Home was in front before it: the commit says so (#564). */
+    @Test public void aCommitSaysWhetherHomeWasInFrontBeforeIt() {
+        TilingDesktop desktop = start();
+        assertTrue(desktop.goTo(Place.workspace(1)));
+        desktop.run(TilingInput.Command.NEW_PANE);
+        assertTrue(desktop.onTool("window.send.2"));
+        assertTrue(desktop.goTo(Place.home(0)));
+        idle();
+        List<String> said = new ArrayList<>();
+        desktop.setCommitListener((front, fromHome) -> said.add((front.isHome() ? "Home" : "W" + front.workspaceNumber())
+            + (fromHome ? " from Home" : " from a Workspace")));
+
+        for (Place place : new Place[] {Place.workspace(1), Place.workspace(2), Place.workspace(1), Place.home(0), Place.workspace(2), Place.home(0)}) {
+            assertTrue(desktop.goTo(place));
+            idle();
+        }
+
+        assertEquals(Arrays.asList("W1 from Home", "W2 from a Workspace", "W1 from a Workspace", "Home from a Workspace",
+            "W2 from Home", "Home from a Workspace"), said);
+    }
+
     /**
      * Review P2 (terl-integration-5): a drag toward Home that is let go back shows Home on the way
      * but commits nothing, so the Workspace keeps its keyboard; a slide that settles on Home
