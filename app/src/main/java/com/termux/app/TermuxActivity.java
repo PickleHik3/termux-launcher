@@ -25691,6 +25691,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mControlBarLayout == null || mControlBar == null) break;
                 applyBarDeck();
                 mControlBarLayout.sync();
+                // The Dock's letters open their matches away from the side it stands on.
+                syncAzBarHosts();
                 mControlBar.restyle();
                 // The pages end above the bar: they read its top again.
                 if (mChrome != null) mChrome.onArrangementChanged();
