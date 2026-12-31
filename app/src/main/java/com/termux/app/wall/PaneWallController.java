@@ -871,6 +871,12 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         return mFacts.passPastEnd(page, steps);
     }
 
+    @Nullable
+    @Override
+    public com.termux.app.tiling.ScreenDrag dragElsewhere(@NonNull PageKind page) {
+        return page == PageKind.ASSISTANT ? mFacts.assistantDrag() : null;
+    }
+
     @Override
     public boolean isBorderPagingEnabled(@NonNull PageKind page) {
         // A Home page has no border; it pages by a plain swipe anywhere.

@@ -1315,6 +1315,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The terminal's More sheet, built on first use and laid over everything. */
 
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
+    /** The Workspace the Assistant in front stands beside. */
+    private static final String ARG_ASSISTANT_BY = "assistant_by";
     /** The setup card sheet was up when the state was saved, so the rebuilt activity shows it again. */
     private static final String ARG_SETUP_CARDS_SHOWING = "setup_cards_showing";
     /** Read from the saved state: the card sheet to put back once the content view is up. */
@@ -5402,10 +5404,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean behind() {
             return mInFront.behind() == com.termux.app.page.PageKind.ASSISTANT;
         }
+        @Override public boolean besideWorkspace() {
+            return mTilingDesktop != null && mTilingDesktop.assistantStandsBy() > 0;
+        }
         @Override public boolean goToPage(boolean animate) {
             if (mPaneWallController == null || mTilingDesktop == null) return false;
-            // The wall lays the AI page out left of Home 1; Home's row comes forward first.
             mPaneWallController.refreshPages();
+            if (mTilingDesktop.goToAssistant()) return true;
+            // From Home's own row, or a Workspace beside Home: the row comes forward and turns.
             mTilingDesktop.home();
             return mPaneWallController.goToAssistantPage(animate && isVisible());
         }
@@ -9098,6 +9104,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         savedInstanceState.putBoolean(ARG_SETUP_CARDS_SHOWING,
             mSetupWizard != null && mSetupWizard.isCardSheetShowing());
         if (mPaneWallController != null) mPaneWallController.onSaveInstanceState(savedInstanceState);
+        if (mTilingDesktop != null && aiPagePlace().besideWorkspace())
+            savedInstanceState.putInt(ARG_ASSISTANT_BY, mTilingDesktop.assistantStandsBy());
         savePickerRelaunch(savedInstanceState);
         mVideoFramingTrip.save(savedInstanceState);
     }
@@ -16284,10 +16292,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // the composer's focus drops); past those, nothing over the panes left means
                 // Back does nothing (#434): no page fallback, no Home paging.
                 // Only when no Workspace covers it: nothing hidden spends a Workspace's Back.
+                // Beside a Workspace the last step goes back there.
                 if (mPaneWallController != null && aiPagePlace().inFront()) {
                     View ai = mPaneWallController.assistantView();
-                    if (ai instanceof com.termux.app.assistant.AssistantPageView)
-                        ((com.termux.app.assistant.AssistantPageView) ai).handleBack();
+                    if (!(ai instanceof com.termux.app.assistant.AssistantPageView
+                            && ((com.termux.app.assistant.AssistantPageView) ai).handleBack())
+                            && aiPagePlace().besideWorkspace())
+                        mTilingDesktop.goBeyond(com.termux.app.tiling.Windows.RIGHT);
                 }
                 return true;
             }
@@ -20245,6 +20256,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @NonNull @Override public com.termux.app.wall.UseAs useAs() {
                 return TermuxActivity.this.useAs();
             }
+            @Nullable @Override public com.termux.app.tiling.ScreenDrag assistantDrag() {
+                return mTilingDesktop != null && aiPagePlace().besideWorkspace() ? mTilingDesktop.screenDrag() : null;
+            }
             // Beside, the swipe past Home's last page goes on to Workspace 1 along the strip.
             @Override public boolean passPastEnd(@NonNull com.termux.app.page.PageKind page, int steps) {
                 return canPassPastEnd(page, steps) && mTilingDesktop.stepPlaceAsked(1);
@@ -20432,6 +20446,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // already travelled there with the slide; this is where what they showed
         // becomes the layout.
         mSettledWallPage = page;
+        if (page == com.termux.app.page.PageKind.HOME && mTilingDesktop != null) mTilingDesktop.onRowOnHome();
         settlePlaceChrome(page);
         if (page == com.termux.app.page.PageKind.HOME) showNoticesOnHomeArrival();
         restoreInAppKeyboardTypingClaim();
@@ -23755,7 +23770,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         attachWidgetHintCover();
         Bundle state = mPendingWallState;
         mPendingWallState = null;
-        if (mPaneWallController.restoreInstanceState(state)) return;
+        if (mPaneWallController.restoreInstanceState(state)) {
+            if (state != null && mTilingDesktop != null) mTilingDesktop.restoreAssistantBy(state.getInt(ARG_ASSISTANT_BY));
+            return;
+        }
         // A Display that will not start (switched off while this activity was gone) falls back.
         settleStartIn();
         mPaneWallController.landOnColdStart(effectiveStartIn());
@@ -26797,8 +26815,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void atRest() {
             // Out of sight behind the Workspace, so at once: nothing of it slides.
-            if (mInFront.homeIsToWait() && mPaneWallController != null)
-                mPaneWallController.goToHomePageAt(mHomeSeam.index(), false);
+            if (mInFront.homeIsToWait()) turnToHome(false);
+        }
+
+        @Override public boolean assistantShows() { return aiPagePlace().shows(); }
+
+        @Override public boolean rowOnAssistant() { return aiPagePlace().behind(); }
+
+        @Override public void turnToAssistant() {
+            if (mPaneWallController != null) mPaneWallController.goToAssistantPage(false);
+        }
+
+        @Override public void turnToHome(boolean slide) {
+            if (mPaneWallController != null) mPaneWallController.goToHomePageAt(mHomeSeam.index(), slide && isVisible());
         }
 
         @Override public boolean shellsReady() {

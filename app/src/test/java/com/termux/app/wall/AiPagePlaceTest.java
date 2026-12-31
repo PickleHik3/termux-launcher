@@ -39,6 +39,7 @@ public class AiPagePlaceTest {
         @Override public boolean laidOut() { return settingOn && wallShowsWhenOn; }
         @Override public boolean inFront() { return front; }
         @Override public boolean behind() { return front; }
+        @Override public boolean besideWorkspace() { return false; }
         @Override public boolean goToPage(boolean animate) {
             calls.add("goToPage");
             if (!laidOut()) return false;
