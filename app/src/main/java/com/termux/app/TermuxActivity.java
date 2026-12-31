@@ -4620,8 +4620,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return com.termux.app.AnimationSpeed.springTime(TermuxActivity.this);
         }
 
-        @Override public void placed(float column, float row, boolean across) {
-            if (across) placeLayeredPhoto(mWallpaperParallax.offsetPx());
+        @Override public void placed(float column, float row) {
+            placeLayeredPhoto(mWallpaperParallax.offsetPx());
             if (mScene == null) return;
             // How far along its row the place stands; beside Home, Workspace 1 ends the row.
             int stops = homePages() + (mPaneWallController == null ? 0 : mPaneWallController.homeRowStop(0))

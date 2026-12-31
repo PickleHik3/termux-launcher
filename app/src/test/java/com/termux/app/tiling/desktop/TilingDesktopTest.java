@@ -12760,6 +12760,35 @@ public class TilingDesktopTest {
         assertFalse("somebody is told", told.isEmpty());
     }
 
+    /** Chosen from two places away (Overview, a chat's card), a pane comes in front with a fade: its own window is said. */
+    @Test public void aPaneChosenFromFarAwayHasItsOwnPartOfTheWallpaper() throws Exception {
+        TilingStack saved = TilingStack.firstStart(1, null);
+        saved.openIn(Place.workspace(2), PaneSpec.shell(null), false);
+        for (int pane = 0; pane < 2; pane++) saved.openIn(Place.workspace(3), PaneSpec.shell(null), false);
+        saved.goTo(Place.workspace(1));
+        store.save(TilingDesktopStore.encode(saved, new HashMap<>()));
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        idle();
+        long first = desktop.stack().workspace(3).panes().get(0).id();
+        long last = desktop.stack().workspace(3).panes().get(1).id();
+        desktop.focusPane(last);
+        idle();
+        assertEquals(1f, desktop.columnAt(3), 0f);
+        desktop.goTo(Place.workspace(1));
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+
+        float[] read = {Float.NaN};
+        desktop.setWindowsWatcher(slides -> read[0] = desktop.columnAt(3));
+        desktop.setStackWatcher((position, from, to) -> read[0] = desktop.columnAt(3));
+        desktop.focusPane(first);
+        idle();
+        assertEquals(Place.workspace(3), desktop.stack().current());
+        assertEquals(0f, desktop.columnAt(3), 0f);
+        assertEquals("read last when it was so", 0f, read[0], 0f);
+    }
+
     /** Folded, every pane is a window of its own, two of one split too, and a tap on a tab slides nothing. */
     @Test public void foldedEveryTabIsAWindowOfItsOwn() {
         TilingDesktop desktop = start();

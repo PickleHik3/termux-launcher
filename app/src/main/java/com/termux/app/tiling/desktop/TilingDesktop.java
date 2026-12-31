@@ -3999,7 +3999,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         /**
          * The stack stands at {@code position} (a level: 0 Home, n Workspace n) between its top,
          * {@code firstLevel} (Home, or Workspace 1 without Home), and its last Workspace with
-         * panes, {@code lastLevel} ({@code WallCanvas#stackPanPx}). Called as the stack slides
+         * panes, {@code lastLevel}. Called as the stack slides
          * or settles, and when either end changes; only numbers are written.
          */
         void moveStack(float position, int firstLevel, int lastLevel);
@@ -4061,11 +4061,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (watcher != null) watcher.windowInView(slides);
     }
 
-    /** Notes the window in view; whether it is another than was noted. A new place in front says so by the stack's move. */
+    /** Notes the window in view; whether the wallpaper is to be told. */
     private boolean noteWindowInView() {
         int level = currentLevel();
         float window = level == 0 ? 0f : columnAt(level);
-        boolean another = level == mWindowLevelTold && window != mWindowTold;
+        // A new place says so by the stack's move, which reads its windows on every frame. One that came in front
+        // without a slide was read once, before its windows were laid out.
+        boolean another = level == mWindowLevelTold ? window != mWindowTold : mView.position() == level;
         mWindowLevelTold = level;
         mWindowTold = window;
         return another;

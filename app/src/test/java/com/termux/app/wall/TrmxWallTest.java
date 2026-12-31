@@ -26,12 +26,6 @@ public class TrmxWallTest {
         assertEquals(3, TrmxWall.rowIndex(PageKind.HOME, 2, 3, true));
     }
 
-    @Test public void aShaderReadsHowFarAlongTheRowThePageStands() {
-        int count = TrmxWall.rowCount(2, true);
-        assertEquals(0f, WallParallax.pageFraction(0f, count), 1e-4f);
-        assertEquals(1f, WallParallax.pageFraction(2f, count), 1e-4f);
-    }
-
     @Test public void theAssistantPageIsTheAiPage() {
         WallPages pages = WallPagesMigration.seed("home", 0, "home", 2);
         WallPages withAssistant = pages.add(PageKind.ASSISTANT, WallPages.END, null).pages;

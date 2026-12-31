@@ -45,10 +45,10 @@ public final class WallpaperPan {
 
         /**
          * The place in front stands at {@code column} and {@code row}, and the picture as {@link WallpaperParallax}
-         * says: for a wallpaper that draws itself. Called on every frame of a slide, whether or not the picture
-         * moved to the side ({@code across}).
+         * says: for a wallpaper that draws itself. Called on every frame of a slide, also where the picture has
+         * come to its edge and stands.
          */
-        void placed(float column, float row, boolean across);
+        void placed(float column, float row);
 
         /** The picture moved: whatever shows it draws again. {@code pagesReaimed}: the pages have been told. */
         void redraw(boolean pagesReaimed);
@@ -59,9 +59,11 @@ public final class WallpaperPan {
     /** The picture stays where it stands: the activity is going away. */
     private boolean mHeld;
     private int mHomePages = -1;
-    /** The glide that is under way, how far it had to go, px, and the share still to go. */
+    /** The column the picture stands on. */
+    private float mColumn;
+    /** The glide that is under way, how many columns it had to go, and the share still to go. */
     @Nullable private ValueAnimator mGlide;
-    private float mGapPx;
+    private float mGap;
     private float mLeft;
 
     public WallpaperPan(@NonNull WallpaperParallax parallax, @NonNull Host host) {
@@ -80,17 +82,14 @@ public final class WallpaperPan {
     }
 
     private void put(boolean pagesReaimed) {
-        float column = mHost.column();
-        float row = mHost.row();
-        WallpaperFrame frame = mHost.frame();
-        float across = acrossPx(frame, column);
         // The place is read on every frame, so a swipe during a glide takes the picture along.
-        if (mGlide != null) {
-            across = Math.max(-frame.panLeftPx(), Math.min(frame.sparePx(), across + mGapPx * mLeft));
-        }
-        boolean sideways = mParallax.setOffsetPx(across);
+        float column = mHost.column() + (mGlide == null ? 0f : mGap * mLeft);
+        float row = mHost.row();
+        mColumn = column;
+        WallpaperFrame frame = mHost.frame();
+        boolean sideways = mParallax.setOffsetPx(acrossPx(frame, column));
         boolean down = mParallax.setOffsetYPx(WallMap.downPx(row, mHost.heightPx(), frame.panDownPx()));
-        mHost.placed(column, row, sideways);
+        mHost.placed(column, row);
         if (sideways || down) mHost.redraw(pagesReaimed);
     }
 
@@ -110,8 +109,9 @@ public final class WallpaperPan {
     public void glide() {
         if (mHeld) return;
         stop();
-        float gapPx = mParallax.offsetPx() - acrossPx(mHost.frame(), mHost.column());
-        float travelPx = gapPx / WallMap.COLUMN_SCREENS;
+        float gap = mColumn - mHost.column();
+        // A column is a screen for whoever swipes: the spring is the one a slide would have landed on.
+        float travelPx = gap * mHost.widthPx();
         if (mHost.reducedMotion() || Math.abs(travelPx) <= SettleSpring.PAGE_REST_PX) {
             put(false);
             return;
@@ -133,7 +133,7 @@ public final class WallpaperPan {
                 put(false);
             }
         });
-        mGapPx = gapPx;
+        mGap = gap;
         mLeft = 1f;
         mGlide = glide;
         glide.start();

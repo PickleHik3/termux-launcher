@@ -113,7 +113,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
     private float mPageOffset;
     /** The wall's pan in screens for a framed video; see {@link #setWallPanPx}. */
     private float mWallPanScreens;
-    /** The stack's pan down in screen heights; see {@link #setStackDrift}. */
+    /** The stack's pan down in screen heights; see {@link #setRow}. */
     private float mWallPanDownScreens;
     private boolean mStackDriftOn;
     private float mRow;

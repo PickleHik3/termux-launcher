@@ -14,6 +14,8 @@ import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /** The wallpaper goes with the place in front: under the finger with a slide, by itself without one. */
@@ -29,8 +31,9 @@ public class WallpaperPanTest {
         int homePages = 3;
         boolean still;
         int drawn;
+        final List<Float> placed = new ArrayList<>();
         // A picture of three screens by two, Home's view in the middle of the top: 500 px to each side, 250 below.
-        final WallpaperFrame frame = WallpaperFrame.of(0, 0, W, H, true, true,
+        WallpaperFrame frame = WallpaperFrame.of(0, 0, W, H, true, true,
             new WallCanvasRecord(3 * W, 2 * H, new int[] {W, 0, 2 * W, H}, 0, 0, null), null, 0, 0);
 
         @Override public float column() { return column; }
@@ -41,7 +44,7 @@ public class WallpaperPanTest {
         @Override public int heightPx() { return H; }
         @Override public boolean reducedMotion() { return still; }
         @Override public float springTime() { return 1f; }
-        @Override public void placed(float column, float row, boolean across) {}
+        @Override public void placed(float column, float row) { placed.add(column); }
         @Override public void redraw(boolean pagesReaimed) { drawn++; }
     }
 
@@ -95,6 +98,35 @@ public class WallpaperPanTest {
         assertTrue("it is on its way: " + mOffset.offsetPx(), mOffset.offsetPx() < 374f && mOffset.offsetPx() > 250f);
         pass(3000);
         assertEquals(250f, mOffset.offsetPx(), 0.01f);
+        assertTrue(mPan.atRest());
+    }
+
+    /** A shader, a video and the Starfield look draw themselves: with no picture behind them they glide too. */
+    @Test public void aWallpaperThatDrawsItselfGlidesToo() {
+        mPlace.frame = WallpaperFrame.of(0, 0, W, H, true, true, null, null, 0, 0);
+        go(2f, 1f);
+        mPan.follow(false);
+        mPlace.placed.clear();
+        go(1f, 1f);
+        mPan.glide();
+        pass(60);
+        float half = mPlace.placed.get(mPlace.placed.size() - 1);
+        assertTrue("on its way: " + half, half > 1f && half < 2f);
+        pass(3000);
+        assertEquals(1f, mPlace.placed.get(mPlace.placed.size() - 1), 0f);
+    }
+
+    /** Layers are looked at once a slide has ended, so they hear of its last frame also where the picture stands. */
+    @Test public void whereThePictureEndsTheSlidesLastFrameIsStillSaid() {
+        go(5f, 0f);
+        mPan.follow(false);
+        int drawn = mPlace.drawn;
+        go(5.5f, 0f);
+        mPan.follow(false);
+        go(6f, 0f);
+        mPan.follow(false);
+        assertEquals("the picture stands at its edge", drawn, mPlace.drawn);
+        assertEquals(6f, mPlace.placed.get(mPlace.placed.size() - 1), 0f);
         assertTrue(mPan.atRest());
     }
 
