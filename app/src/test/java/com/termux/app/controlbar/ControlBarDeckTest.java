@@ -105,6 +105,26 @@ public class ControlBarDeckTest {
         assertEquals(0, view.appPage());
     }
 
+    /** Edit mode opened from a keyboard, say, while the finger turns a page: the lift still turns it. */
+    @Test public void editModeOpeningUnderASwipeLeavesThePageToTheFinger() {
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, iconX(3), y, 0);
+        for (int i = 1; i <= 6; i++) touch(MotionEvent.ACTION_MOVE, iconX(3) + (iconX(0) - iconX(3)) * i / 6f, y, 20L * i);
+        view.setEditing(true);
+        touch(MotionEvent.ACTION_UP, iconX(0), y, 140L);
+        assertEquals(1, view.appPage());
+    }
+
+    /** A second press with no lift before it: the deck goes back to its page, and the new finger is its own. */
+    @Test public void aFingerWhoseLiftNeverCameLeavesNothingToTheNext() {
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, iconX(3), y, 0);
+        for (int i = 1; i <= 6; i++) touch(MotionEvent.ACTION_MOVE, iconX(3) + (iconX(0) - iconX(3)) * i / 6f, y, 20L * i);
+        tap(iconX(0), y);
+        assertEquals(0, view.appPage());
+        assertEquals(Arrays.asList("app 0"), heard);
+    }
+
     /** The page line is lit under the finger and for a moment after, then dims; it fades both ways. */
     @Test public void thePageLineIsLitWhileThePagesTurnAndDimsAfter() {
         attach();

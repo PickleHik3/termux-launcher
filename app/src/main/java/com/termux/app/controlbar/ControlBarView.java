@@ -5550,7 +5550,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     void setEditing(boolean editing) {
         mEditing = editing;
-        if (!mFinger.on(DockFinger.On.BUTTONS)) mFinger.letGo();
+        // A slide under way (pages turning, the letters up) is the finger's to finish; a press is not.
+        DockFinger.Owner had = mFinger.owner();
+        if (had == DockFinger.Owner.MARK || had == DockFinger.Owner.ITEM && !mFinger.on(DockFinger.On.BUTTONS)) mFinger.letGo();
+        if (had == DockFinger.Owner.MARK) endCarry();
         removeCallbacks(mHold);
     }
 

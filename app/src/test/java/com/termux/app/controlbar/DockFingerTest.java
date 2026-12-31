@@ -125,6 +125,16 @@ public class DockFingerTest {
     }
 
     @Test
+    public void aMostlyDownwardMoveOnTheDeckTurnsNoPage() {
+        dock.moves = false;
+        dock.deck = 2;
+        DockFinger finger = on(On.BAR);
+        finger.onDeck = true;
+        assertEquals(Claim.LEAVES, claim(finger, 5f, 30f));
+        assertEquals(Owner.NOBODY, finger.owner());
+    }
+
+    @Test
     public void aRunOfAppsWithMorePagesTurnsOneUntilItIsLetGo() {
         dock.run = 2;
         DockFinger finger = on(On.PINNED);
