@@ -12920,6 +12920,51 @@ public class TilingDesktopTest {
         }
     }
 
+    /**
+     * A titlebar eases out into its window's ground. The bar kept the ground it had been told with its last size or
+     * Look: after a start in light, the Float on Home had a black edge under its bar over a dark wallpaper.
+     */
+    @Test public void aTitlebarEndsOnTheGroundItsWindowWearsNow() {
+        TilingDesktop desktop = twoRows();
+        long floated = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        idle();
+        int[] ground = {0xFF203040};
+        desktop.setPaneLook(groundLook(ground));
+        idle();
+        TilingTabStrip onFloat = (TilingTabStrip) fieldOf(floatFrame(desktop, floated), "mBar");
+        TilingTabStrip onTile = (TilingTabStrip) fieldOf(frame(desktop, 1), "mTabBar");
+        for (int colour : new int[] {0xFFE0E4F0, 0xFF101418}) {
+            ground[0] = colour;
+            host.panes.layGroundsAgain();
+            int worn = androidx.core.graphics.ColorUtils.setAlphaComponent(colour, PaneLook.glassAlpha(60));
+            assertEquals("the Float's", Integer.toHexString(worn), Integer.toHexString((int) fieldOf(onFloat, "mGround")));
+            assertEquals("the tile's", Integer.toHexString(worn), Integer.toHexString((int) fieldOf(onTile, "mGround")));
+            // As a shell's restart leaves it: the bar told of no ground while the pane held none, then the same one.
+            onTile.setGround(android.graphics.Color.TRANSPARENT);
+            host.panes.layGroundsAgain();
+            assertEquals("after a restart", Integer.toHexString(worn), Integer.toHexString((int) fieldOf(onTile, "mGround")));
+        }
+    }
+
+    /** {@link #shorteningLook} with see-through windows whose terminals stand on {@code ground}'s colour. */
+    @NonNull private static PaneLook.Source groundLook(@NonNull int[] ground) {
+        PaneLook.Source solid = shorteningLook();
+        return new PaneLook.Source() {
+            @Override public int gapDp() { return solid.gapDp(); }
+            @Override public int cornerDp() { return solid.cornerDp(); }
+            @Override public int glassOpacity() { return 60; }
+            @Override public int glassBlurDp() { return solid.glassBlurDp(); }
+            @Override public boolean rimOn() { return solid.rimOn(); }
+            @NonNull @Override public String rimColour() { return solid.rimColour(); }
+            @Override public int unfocusedDimPercent() { return solid.unfocusedDimPercent(); }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() { return solid.keyboardMode(); }
+            @Override public int shellGroundColour(int background) { return ground[0]; }
+        };
+    }
+
     @NonNull private static android.graphics.Rect onScreen(@NonNull TilingDesktop desktop, long pane) {
         TilingDesktopView.PaneFrame frame = frame(desktop, pane);
         int[] at = new int[2];
