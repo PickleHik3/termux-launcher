@@ -128,11 +128,14 @@ public abstract class WallpaperPickerPageTestBase {
     @NonNull
     private WallpaperPickerPage open(@Nullable WallpaperPickerPage.ReturnState restore) {
         WallpaperPickerPage page = new WallpaperPickerPage(mThemed, mSlots, mListener, () -> {}, restore);
-        mActivity.setContentView(page.root());
-        settle();
-        // A run on GitHub once missed a card (12-31, not reproduced): the page gets more frames, and says what it lacks.
-        for (int i = 0; i < 10 && page.sharedCard() == null; i++) settle();
-        assertTrue("the page never stood at its size: " + layoutOf(page), page.sharedCard() != null);
+        return laidOut(page);
+    }
+
+    /** {@code page} in the activity after the usual frames. A run on GitHub once missed a card then, cause unknown: say what is there. */
+    @NonNull
+    private WallpaperPickerPage laidOut(@NonNull WallpaperPickerPage page) {
+        layOut(page.root());
+        assertTrue("no card at its size: " + layoutOf(page), page.sharedCard() != null);
         return page;
     }
 
@@ -140,9 +143,7 @@ public abstract class WallpaperPickerPageTestBase {
     @NonNull
     private WallpaperPickerPage openIn(@NonNull android.content.Context context) {
         WallpaperPickerPage page = new WallpaperPickerPage(context, mSlots, mListener, () -> {}, null);
-        mActivity.setContentView(page.root());
-        settle();
-        return page;
+        return laidOut(page);
     }
 
     /** Lays {@code root} out as the activity's content. */
@@ -159,9 +160,7 @@ public abstract class WallpaperPickerPageTestBase {
             return Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.ARGB_8888);
         });
         WallpaperPickerPage page = new WallpaperPickerPage(mThemed, mSlots, mListener, () -> {}, restore, thumbs);
-        mActivity.setContentView(page.root());
-        settle();
-        return page;
+        return laidOut(page);
     }
 
     private final List<File> mDecoded = new ArrayList<>();
@@ -184,17 +183,21 @@ public abstract class WallpaperPickerPageTestBase {
         return WallpaperSlots.Choice.photo(photoFile(name));
     }
 
-    /** How far {@code page} is laid out, for a failure's message. */
+    /** How far {@code page} is laid out, for a failure's message: short, as CI's summary cuts it at 200 characters. */
     @NonNull
     private static String layoutOf(@NonNull WallpaperPickerPage page) {
-        RecyclerView pager = page.root().findViewById(R.id.wallpaper_picker_pager);
-        StringBuilder said = new StringBuilder("root " + page.root().getWidth() + "x" + page.root().getHeight()
-            + ", pager " + pager.getWidth() + "x" + pager.getHeight() + " with " + pager.getChildCount() + " cells");
+        View root = page.root();
+        RecyclerView pager = root.findViewById(R.id.wallpaper_picker_pager);
+        StringBuilder said = new StringBuilder("page " + root.getWidth() + "x" + root.getHeight()
+            + (root.isAttachedToWindow() ? "" : " detached") + (root.isLayoutRequested() ? " owes a layout" : "")
+            + ", pager " + pager.getWidth() + "x" + pager.getHeight() + " pad " + pager.getPaddingStart()
+            + " cells " + pager.getChildCount());
         for (WallpaperSlots.Slot slot : WallpaperSlots.Slot.values()) {
             WallpaperPreviewView card = page.card(slot);
-            said.append(", ").append(slot).append(card == null ? " not bound" : " " + card.getWidth() + "x" + card.getHeight());
+            said.append(", ").append(slot).append(card == null ? " none" : " " + card.getWidth() + "x" + card.getHeight());
         }
-        return said + ", clock " + android.os.SystemClock.uptimeMillis();
+        return said + ", next task " + shadowOf(Looper.getMainLooper()).getNextScheduledTaskTime().toMillis()
+            + " at " + android.os.SystemClock.uptimeMillis();
     }
 
     /** Runs the posted card sizing and the frames that lay it out. */
