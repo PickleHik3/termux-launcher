@@ -184,8 +184,8 @@ public final class AssistantLauncherTool implements AgentTool {
         }
         // One that another change took where it was asked to go is on the card like the rest.
         for (String id : granted) written = AssistantCards.askedForToo(written, id);
+        keep(answerId, written, granted);
         if (!written.isEmpty()) {
-            keep(answerId, written);
             boolean along = false;
             for (SettingsCard.Item item : written) along |= item.along;
             out.append(along ? "The user sees on a card only what they asked for: say in your answer what changed with it. The card's Undo puts all of it back."
@@ -194,12 +194,15 @@ public final class AssistantLauncherTool implements AgentTool {
         return refused && written.isEmpty() ? ToolResult.error(out.toString()) : ToolResult.ok(out.toString());
     }
 
-    /** Adds what was written to the answer's card, the one Undo reads. */
-    private void keep(long answerId, @NonNull List<SettingsCard.Item> written) {
+    /** Adds what was written to the answer's card, the one Undo reads, and lists there what {@code granted} asked for. */
+    private void keep(long answerId, @NonNull List<SettingsCard.Item> written, @NonNull List<String> granted) {
         SettingsCard held = cards.get(answerId);
         boolean goesOn = held != null && held.kind == SettingsCard.Kind.CHANGES && held.state() == SettingsCard.State.APPLIED;
-        cards.put(answerId, SettingsCard.restore(SettingsCard.Kind.CHANGES, SettingsCard.State.APPLIED,
-            AssistantCards.joined(goesOn ? held.items : new ArrayList<>(), written), new ArrayList<>()));
+        List<SettingsCard.Item> before = goesOn ? held.items : new ArrayList<>();
+        List<SettingsCard.Item> items = AssistantCards.joined(before, written);
+        for (String id : granted) items = AssistantCards.askedForToo(items, id);
+        if (items.equals(before)) return;
+        cards.put(answerId, SettingsCard.restore(SettingsCard.Kind.CHANGES, SettingsCard.State.APPLIED, items, new ArrayList<>()));
     }
 
     private static final class Asked {

@@ -281,6 +281,25 @@ public class EveryDoorChangesTheSameTest {
      * brings back what stood before the first, and the card lists each change that was asked for and happened.
      */
     @Test
+    public void theCardListsASwitchAskedForAfterAnEarlierCallMovedIt() throws Exception {
+        Map<String, Object> from = new TreeMap<>();
+        from.put("lazy_mode", true);
+        start(from);
+        String[] ids = {IDLE, REFRACTION, LIVE_BLUR};
+        Map<String, String> before = values(ids);
+        AssistantCards cards = new AssistantCards();
+        for (String[] each : new String[][] {{REFRACTION, "true"}, {IDLE, "false"}}) {
+            new AssistantLauncherTool(() -> registry, LauncherSettings::applier, cards).run(
+                new JSONObject().put("action", "settings_set").put("id", each[0]).put("value", each[1]),
+                new ToolContext(1, 7, context.getFilesDir(), context.getFilesDir(), () -> false, piece -> { },
+                    new java.util.HashSet<>()));
+            assertTrue(cards.get(7).summary().contains(registry.declaration(each[0]).title));
+        }
+        assertTrue(cards.undo(7, registry, LauncherSettings.applier()));
+        assertEquals(before, values(ids));
+    }
+
+    @Test
     public void undoOfAnyMixBringsBackWhatStoodBefore() throws Exception {
         String[] ids = {IDLE, REFRACTION, LIVE_BLUR};
         String[] keys = {"lazy_mode", "fancier_glass", "live_blur"};
