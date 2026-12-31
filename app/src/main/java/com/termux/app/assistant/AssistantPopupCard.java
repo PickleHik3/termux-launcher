@@ -22,7 +22,7 @@ import com.termux.app.window.WindowLayers;
 public final class AssistantPopupCard {
     private static final float EDGE_DP = 16f, GAP_DP = 8f, CORNER_DP = 24f, MOST_DP = 424f;
     /** Less room than this over what was tapped, and the card stands over that too. */
-    private static final float LEAST_DP = 180f;
+    private static final float LEAST_DP = 180f, LEAST_TYPING_DP = 100f;
     /** So much over and under its point a finger hides, dp. */
     private static final float FINGER_DP = 12f;
 
@@ -35,6 +35,11 @@ public final class AssistantPopupCard {
     /** What the card opens at: where it is in the window now; false when it is not there any more. */
     public interface Anchor {
         boolean inWindow(@NonNull Rect out);
+
+        /** A keyboard moves it as it comes and goes, and the card goes with it. */
+        default boolean moves() {
+            return false;
+        }
 
         @NonNull
         static Anchor of(@NonNull View view) {
@@ -62,13 +67,15 @@ public final class AssistantPopupCard {
     }
 
     /** Where {@link #at} was last. */
-    private final Rect from = new Rect();
+    private final Rect from = new Rect(), seen = new Rect();
 
     /** The owner is the Dock, not the page; and it stands down the screen's side, the card beside it. */
     private final boolean onDock;
     private boolean beside;
     /** What is shown scrolls by itself. */
     private boolean scrolls;
+    /** It is typed into: it never stands on what it was opened at, or on the keyboard under that. */
+    private boolean types;
 
     /** {@code owner}: a view of the page. */
     AssistantPopupCard(@NonNull View owner) {
@@ -101,6 +108,30 @@ public final class AssistantPopupCard {
     void showScrolling(@NonNull View content, @NonNull Anchor at, float widthDp, @NonNull String title, @NonNull AssistantUi.Palette p,
                        @Nullable Runnable gone) {
         show(content, at, false, true, widthDp, title, p, gone);
+    }
+
+    /**
+     * As {@link #showScrolling}, for what has a text field: a press {@code keyboard} says is on the launcher's keyboard
+     * types into it, and the card stays over what it was opened at, which a keyboard moves as it comes and goes.
+     */
+    void showTyping(@NonNull View content, @NonNull Anchor at, float widthDp, @NonNull String title, @NonNull AssistantUi.Palette p,
+                    @NonNull LayerPopupWindow.PressTest keyboard, @Nullable Runnable gone) {
+        dismiss();
+        types = true;
+        show(content, at, false, true, widthDp, title, p, () -> {
+            types = false;
+            if (gone != null) gone.run();
+        });
+        PopupWindow card = popup;
+        if (card instanceof LayerPopupWindow) {
+            ((LayerPopupWindow) card).setBeneath(keyboard);
+            ((LayerPopupWindow) card).setOnImeMoved(this::refit);
+        }
+    }
+
+    /** Asked before each frame of the page: a card at what a keyboard moves stands over that, wherever it is now. */
+    void follow() {
+        if (popup != null && at != null && at.moves() && at.inWindow(seen) && !seen.equals(from)) refit();
     }
 
     private void show(@NonNull View content, @NonNull Anchor at, boolean beside, boolean scrolls, float widthDp, @NonNull String title,
@@ -190,13 +221,13 @@ public final class AssistantPopupCard {
             int beside = from.left >= pageRight ? pageRight - gap - width : pageLeft + gap;
             return new Rect(beside, top, beside + width, Math.min(top + wanted, foot));
         }
-        if (from.centerY() < room.centerY()) {
+        if (!types && from.centerY() < room.centerY()) {
             top = from.bottom + gap;
             bottom = Math.min(top + wanted, room.bottom - gap);
         } else {
             bottom = from.top - gap;
             // On its side with the keyboard up there is no room above: down over the composer and the launcher's keyboard then.
-            if (bottom - room.top - edge < Math.min(wanted, AssistantUi.dp(context, LEAST_DP))) {
+            if (bottom - room.top - edge < Math.min(wanted, AssistantUi.dp(context, types ? LEAST_TYPING_DP : LEAST_DP))) {
                 bottom = Math.min(room.bottom - gap, room.top + edge + wanted);
             }
             top = Math.max(room.top + edge, bottom - wanted);

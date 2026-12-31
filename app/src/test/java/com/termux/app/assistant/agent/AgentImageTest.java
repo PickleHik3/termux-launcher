@@ -16,6 +16,31 @@ import java.util.Collections;
 public class AgentImageTest {
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
+    /** A file that is no picture is told by its path, and none of it is sent. */
+    @Test
+    public void aFileIsToldByItsPathAndNotSent() throws Exception {
+        AgentImage file = AgentImage.file(new File("/home/.assistant/chats/4/attached/report.pdf"));
+        AgentImage picture = new AgentImage("/files/a.png", "image/png");
+        java.util.List<AgentImage> both = java.util.Arrays.asList(file, picture);
+        assertEquals("What is it?\n\nAttached file: /home/.assistant/chats/4/attached/report.pdf", AgentImage.told("What is it?", both));
+        assertEquals(Collections.singletonList(picture), AgentImage.sent(both));
+        java.util.List<AgentImage> read = AgentImage.read(AgentImage.toJson(both).toString());
+        assertTrue(read.get(0).asFile);
+        assertEquals(file.path, read.get(0).path);
+        assertEquals("one kept before stays a picture", false, AgentImage.read("[{\"path\":\"/a\",\"mime\":\"image/png\"}]").get(0).asFile);
+    }
+
+    @Test
+    public void whatAPictureIsIsReadFromTheFileNotItsName() throws Exception {
+        File text = folder.newFile("notes.png");
+        java.nio.file.Files.write(text.toPath(), "PNG is a format".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(false, AgentImage.isPicture(text));
+        File png = folder.newFile("scan");
+        java.nio.file.Files.write(png.toPath(), new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'});
+        assertTrue(AgentImage.isPicture(png));
+        assertEquals(false, AgentImage.isPicture(new File(folder.getRoot(), "gone.png")));
+    }
+
     @Test
     public void theOldestPicturesAreLeftOutOfARequestThatWouldHoldTooManyAndThatIsSaid() throws Exception {
         JSONArray messages = new JSONArray();

@@ -236,11 +236,15 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setMissed(new AssistantMissedSource(app));
             File images = new File(app.getFilesDir(), "assistant/images");
             sInstance.setImages(images);
+            AttachedCopies attached = new AttachedCopies(new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH, AssistantAgent.CHATS),
+                new File(app.getFilesDir(), "assistant/attached"));
+            sInstance.setAttached(attached);
             File earlier = new File(app.getFilesDir(), "assistant/earlier");
             sInstance.setEarlier(new EarlierFiles(earlier));
             sInstance.setStorage(new AssistantStorage(sInstance.store, new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH),
                 images, earlier, sInstance.turns::works), keepDays -> AssistantCleanUp.plan(app, keepDays));
             sInstance.storage().setWeb(() -> AssistantWeb.getInstance(app).delete());
+            sInstance.storage().setAttached(attached);
             sInstance.giveWork(app);
             sInstance.setExtensions(AssistantExtensions.forApp(app, sInstance.store, sInstance.extensionsApp()));
             AssistantChatStore store = sInstance.store;
@@ -368,8 +372,8 @@ public final class AssistantEngine implements Conversation.Runner {
         return new AssistantExtensions.App() {
             @NonNull @Override public java.io.File folder(long chatId) {
                 AssistantAgent agent = kit.agent;
-                return agent != null ? agent.workingFolder(chatId) : new java.io.File(
-                    com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH, ".assistant/chats/" + chatId);
+                return agent != null ? agent.workingFolder(chatId) : AssistantAgent.folder(new java.io.File(
+                    com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH), chatId);
             }
 
             @Override public boolean send(long chatId, @NonNull String text) {
@@ -590,9 +594,9 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     /**
-     * {@link #send(long, String)} with picture files: the chat keeps copies of its own. An agent's model that
-     * takes images sees them; any other is sent the words alone. A file that cannot be read hands the question
-     * back ({@link Listener#onSendRejected}).
+     * {@link #send(long, String)} with files: the chat keeps copies of its own. A model that takes images sees the
+     * pictures among them; the rest lie in the chat's folder, and it is told where. A file that cannot be read hands the
+     * question back ({@link Listener#onSendRejected}).
      */
     @Override
     public boolean send(long chatId, @NonNull String text, @NonNull List<File> images) {
@@ -685,17 +689,40 @@ public final class AssistantEngine implements Conversation.Runner {
     @Nullable
     private List<AgentImage> copies(long chatId, @NonNull List<File> files) {
         List<AgentImage> out = new java.util.ArrayList<>();
-        File root = kit.images;
+        if (files.isEmpty()) return out;
+        AssistantAgent agent = kit.agent;
+        // A coding agent opens a picture's file with its own model.
+        boolean sees = agent == null || agent.takesImages() || store.agentOf(chatId) != null;
         for (File file : files) {
             try {
-                if (root == null) return null;
-                out.add(AgentImage.copy(file, new File(root, String.valueOf(chatId))));
+                out.add(copy(chatId, file, sees));
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
-                Log.w(LOG_TAG, "Image not attached: " + e);
+                Log.w(LOG_TAG, "File not attached: " + e);
                 return null;
             }
         }
         return out;
+    }
+
+    /** A picture for a model that {@code sees}; any other file, and one that cannot be made into a picture, as it is in the chat's folder. */
+    @NonNull
+    private AgentImage copy(long chatId, @NonNull File file, boolean sees) throws IOException {
+        File pictures = kit.imagesOf(chatId);
+        if (sees && pictures != null && AgentImage.isPicture(file)) {
+            try {
+                return AgentImage.copy(file, pictures);
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                Log.w(LOG_TAG, "Attached as a file: " + e);
+            }
+        }
+        AttachedCopies attached = kit.attached;
+        if (attached == null) throw new IOException("Nowhere to keep " + file);
+        return AgentImage.file(attached.copy(chatId, file));
+    }
+
+    /** What keeps the files that are not sent as pictures; null for no such files. */
+    void setAttached(@Nullable AttachedCopies copies) {
+        kit.attached = copies;
     }
 
     /** Where chats keep their pictures, one folder each; null for no pictures. */
@@ -733,6 +760,7 @@ public final class AssistantEngine implements Conversation.Runner {
     /** What the user sent into an answer, with its picture files. */
     public static final class Sent {
         @NonNull public final String text;
+        /** Of any kind, not only pictures. */
         @NonNull public final List<File> images;
 
         Sent(@NonNull String text, @NonNull List<File> images) {
@@ -1194,6 +1222,8 @@ public final class AssistantEngine implements Conversation.Runner {
                 g.live.drop();
                 store.removeQuestion(question.id, g.live.messageId());
                 for (AgentImage image : AgentImage.read(question.images)) {
+                    // One in the chat's folder may be an earlier question's too, and changed since. It goes with the chat.
+                    if (image.asFile) continue;
                     //noinspection ResultOfMethodCallIgnored
                     new File(image.path).delete();
                 }
@@ -1320,7 +1350,7 @@ public final class AssistantEngine implements Conversation.Runner {
         /** -1 for the first question, which nothing comes before: the chat is yet to be made. */
         public final long chatId;
         @NonNull public final String question;
-        /** The question's picture files, to send with it again. */
+        /** The question's files, to send with it again. */
         @NonNull public final List<File> images;
 
         GoneBack(long chatId, @NonNull String question, @NonNull List<File> images) {
@@ -1356,8 +1386,7 @@ public final class AssistantEngine implements Conversation.Runner {
         Generation g = turns.in(chatId);
         // An answer not yet stored holds its question too.
         if (g != null && (g.live.messageId() <= 0L || beforeId > g.live.messageId())) return -1L;
-        File root = kit.images;
-        long copy = store.copyChat(chatId, beforeId, clock.getAsLong(), made -> json -> copiedImages(json, root, String.valueOf(made)));
+        long copy = store.copyChat(chatId, beforeId, clock.getAsLong(), made -> json -> copiedImages(json, made));
         if (copy < 0) return -1L;
         EarlierFiles files = kit.earlier;
         if (files != null) files.copy(chatId, copy, keptBy(store.messages(copy)));
@@ -1375,13 +1404,16 @@ public final class AssistantEngine implements Conversation.Runner {
         return names;
     }
 
-    /** Copies of the pictures {@code json} names in the folder {@code name}: a chat keeps its own, so either can go. */
+    /** Copies of the pictures and files {@code json} names for the chat {@code made}: a chat keeps its own, so either can go. */
     @NonNull
-    private static String copiedImages(@NonNull String json, @Nullable File root, @NonNull String name) {
+    private String copiedImages(@NonNull String json, long made) {
         List<AgentImage> out = new java.util.ArrayList<>();
+        File pictures = kit.imagesOf(made);
+        AttachedCopies attached = kit.attached;
         for (AgentImage image : AgentImage.read(json)) {
             try {
-                out.add(root == null ? image : AgentImage.copy(new File(image.path), new File(root, name)));
+                if (image.asFile) out.add(attached == null ? image : AgentImage.file(attached.copy(made, new File(image.path))));
+                else out.add(pictures == null ? image : AgentImage.copy(new File(image.path), pictures));
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 // Gone already: it is told as gone in both.
                 out.add(image);

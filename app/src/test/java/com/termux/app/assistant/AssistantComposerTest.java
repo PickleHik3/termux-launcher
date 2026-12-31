@@ -91,6 +91,9 @@ public class AssistantComposerTest {
         return view != null && view.getVisibility() == View.VISIBLE;
     }
 
+    /** The line, and over it the row the folder is in. */
+    private static final int REST_DP = 48 + 44;
+
     private static int dp(View v, float dp) {
         return AssistantUi.dp(v, dp);
     }
@@ -101,9 +104,12 @@ public class AssistantComposerTest {
         c.setShares(true, Collections.emptyList());
         c.setModel("Fable 5.2", PageDock.Model.READY, 62);
         layout(c, dp(c, 358));
+        assertEquals("as tall before its folder is known", REST_DP, Math.round(c.getHeight() / dp(c, 1)));
+        c.setExtras(false, "~/.assistant/chats/42", true, Collections.emptyList());
+        layout(c, dp(c, 358));
         View mic = button(c, R.string.assistant_dictate);
         assertEquals(dp(c, 48), mic.getWidth());
-        assertEquals("one line high", dp(c, 48), c.getHeight());
+        assertEquals("one line, and the folder over it", dp(c, REST_DP), c.getHeight());
         assertTrue("one line", c.field().getRight() <= mic.getLeft());
         assertFalse("the Dock has its button", shows(c, R.string.assistant_add_title));
         assertNull("the Dock says the model", text(c, "Fable 5.2"));
@@ -188,29 +194,34 @@ public class AssistantComposerTest {
     }
 
     @Test
-    public void theFolderAndThePicturesStandOverTheFieldAndGoOneByOne() {
+    public void theFolderStaysOverTheFieldAndTheFilesGoOneByOne() {
         AssistantComposer c = composer();
         StringBuilder gone = new StringBuilder();
         c.setListener(new Heard() {
             @Override public void onSandboxOff() { gone.append("sandbox "); }
-            @Override public void onFolderOff() { gone.append("folder "); }
-            @Override public void onPictureOff(int index) { gone.append(index).append(' '); }
+            @Override public void onFolder(View at) { gone.append("folder "); }
+            @Override public void onFileOff(int index) { gone.append(index).append(' '); }
         });
         String plain = c.field().getHint().toString();
-        c.setExtras(true, "~/site", java.util.Arrays.asList(new java.io.File("/p/a"), new java.io.File("/p/b")));
+        c.setExtras(true, "~/site", true, java.util.Arrays.asList(new java.io.File("/p/a.png"), new java.io.File("/p/report.pdf")));
         layout(c, dp(c, 358));
-        View off = find(c, c.getContext().getString(R.string.assistant_folder_off, "~/site"));
-        assertTrue(onScreenTop(c, off) < onScreenTop(c, c.field()));
-        assertEquals(c.getContext().getString(R.string.assistant_composer_hint_pictures), c.field().getHint().toString());
-        off.performClick();
-        find(c, c.getContext().getString(R.string.assistant_picture_off)).performClick();
+        View folder = find(c, c.getContext().getString(R.string.assistant_folder_pill, "~/site"));
+        assertTrue(onScreenTop(c, folder) < onScreenTop(c, c.field()));
+        assertNotNull("a file has its name", text(c, "report.pdf"));
+        assertNull("a picture is seen", text(c, "a.png"));
+        assertNotNull(find(c, c.getContext().getString(R.string.assistant_picture)));
+        assertEquals("the field asks the same", plain, c.field().getHint().toString());
+        folder.performClick();
+        find(c, c.getContext().getString(R.string.assistant_file_off, "report.pdf")).performClick();
         find(c, c.getContext().getString(R.string.assistant_sandbox_off)).performClick();
-        assertEquals("folder 0 sandbox ", gone.toString());
-        c.setExtras(false, null, Collections.emptyList());
-        assertNull(find(c, c.getContext().getString(R.string.assistant_picture_off)));
-        assertEquals(plain, c.field().getHint().toString());
+        assertEquals("folder 1 sandbox ", gone.toString());
+        c.setExtras(false, "~/.assistant/chats/42", false, Collections.emptyList());
+        assertNull(find(c, c.getContext().getString(R.string.assistant_file_off, "report.pdf")));
+        View kept = find(c, c.getContext().getString(R.string.assistant_folder_pill, "~/.assistant/chats/42"));
+        assertNotNull("where the chat works is always said", kept);
+        assertFalse("an agent's folder stays", kept.isClickable());
         layout(c, dp(c, 358));
-        assertEquals("one line again", dp(c, 48), c.getHeight());
+        assertEquals("one line again", dp(c, REST_DP), c.getHeight());
     }
 
     @Test
@@ -274,7 +285,7 @@ public class AssistantComposerTest {
         c.setOffer(null);
         layout(c, dp(c, 358));
         assertEquals(View.GONE, c.notice().getVisibility());
-        assertEquals("one line again", dp(c, 48), c.getHeight());
+        assertEquals("one line again", dp(c, REST_DP), c.getHeight());
     }
 
     private static AssistantAskView.Question question(String command) {
@@ -432,18 +443,18 @@ public class AssistantComposerTest {
         View says = text(c, "2 of 3  Run it");
         assertNotNull(says);
         assertNotNull("whole seconds", text(c, "14 s"));
-        assertEquals("no row of its own", dp(c, 48), c.getHeight());
+        assertEquals("no row of its own", dp(c, REST_DP), c.getHeight());
         assertNull("it has the room of the model's name", text(c, "Fable 5.2"));
         assertFalse(shows(c, R.string.assistant_add_title));
 
         says.performClick();
         layout(c, dp(c, 358));
-        assertTrue(c.getHeight() > dp(c, 48 + 3 * 20));
+        assertTrue(c.getHeight() > dp(c, REST_DP + 3 * 20));
         assertNotNull(text(c, "\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up"));
         assertNull("said once", text(c, "2 of 3  Run it"));
         c.face().performClick();
         layout(c, dp(c, 358));
-        assertEquals(dp(c, 48), c.getHeight());
+        assertEquals(dp(c, REST_DP), c.getHeight());
 
         c.setText("wait");
         assertNull("what the user writes is theirs alone", text(c, "2 of 3  Run it"));

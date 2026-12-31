@@ -99,7 +99,7 @@ final class AssistantProjectAsk {
         String body = context.getString(R.string.assistant_project_ask_body, names);
         // A yes holds for every folder inside: said where the folder is no project itself, but may hold some.
         if (!found.project) body += " " + context.getString(R.string.assistant_project_ask_inside);
-        return new AssistantNoticeView.Content(context.getString(R.string.assistant_project_ask, AssistantAddCard.shown(found.folder.getPath(), home)),
+        return new AssistantNoticeView.Content(context.getString(R.string.assistant_project_ask, AssistantFolderCard.shown(found.folder.getPath(), home)),
             body, -1, false,
             context.getString(R.string.assistant_project_ignore), () -> said(known, found, ProjectTrust.Trust.UNTRUSTED),
             context.getString(R.string.assistant_project_use), () -> said(known, found, ProjectTrust.Trust.TRUSTED), false);

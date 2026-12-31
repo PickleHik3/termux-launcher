@@ -105,6 +105,7 @@ public class AssistantForkExportTest extends AgentHarness {
     @Test
     public void eachChatKeepsItsOwnPictures() throws Exception {
         engine.setImages(new File(home, "kept"));
+        agent.seeing(() -> true);
         File picture = new File(home, "p.png");
         try (FileOutputStream out = new FileOutputStream(picture)) {
             Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, out);
@@ -123,6 +124,29 @@ public class AssistantForkExportTest extends AgentHarness {
         assertTrue(new File(path).isFile());
         assertEquals(1, back.images.size());
         assertNotNull(back.images.get(0));
+    }
+
+    /** A file of any kind lies in the folder of its chat, and of each chat made from that, and the model is told where. */
+    @Test
+    public void eachChatKeepsItsOwnFiles() throws Exception {
+        engine.setImages(new File(home, "kept"));
+        engine.setAttached(new AttachedCopies(new File(home, AssistantAgent.CHATS), new File(home, "notes")));
+        File paper = new File(home, "report.pdf");
+        java.nio.file.Files.write(paper.toPath(), new byte[] {'%', 'P', 'D', 'F'});
+        replies.add(says("Read."));
+        assertTrue(engine.send(chat, "see", List.of(paper)));
+        File copy = new File(AssistantAgent.folder(home, chat), "attached/report.pdf");
+        assertTrue(copy.isFile());
+        assertTrue(sent(0).toString(), sent(0).get(0).endsWith("see\n\nAttached file: " + copy));
+        assertEquals("the user sees their own words", "see", store.messages(chat).get(0).text);
+
+        long fork = engine.fork(chat, store.messages(chat).get(1).id);
+        engine.chatDeleted(chat, false);
+        assertFalse(copy.exists());
+        File other = new File(AssistantAgent.folder(home, fork), "attached/report.pdf");
+        assertEquals(other.getPath(), AgentImage.read(store.messages(fork).get(0).images).get(0).path);
+        assertTrue(other.isFile());
+        assertTrue("the user's own stays", paper.isFile());
     }
 
     @Test

@@ -137,9 +137,12 @@ final class ChatRemoval {
         AssistantAgent agent = kit.agent;
         AgentLinks links = kit.links;
         File images = kit.images;
+        AttachedCopies attached = kit.attached;
         AssistantStorage storage = this.storage;
         // In line behind what stops the chat's commands: one that still ran would write into what is being removed.
         inLine.execute(() -> {
+            // First: the chat's folder goes only when it is empty.
+            if (attached != null) attached.chatDeleted(chatId);
             if (agent != null) agent.chatDeleted(chatId);
             // Its agent's program and its web page take a moment to end.
             aside.execute(() -> {

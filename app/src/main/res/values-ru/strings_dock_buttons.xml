@@ -8,5 +8,4 @@
     <string name="dock_previous_page">Предыдущая страница</string>
     <string name="dock_caption_new_terminal">Терминал</string>
     <string name="dock_caption_float">Плавающая</string>
-    <string name="dock_caption_share_terminal">Добавить</string>
 </resources>

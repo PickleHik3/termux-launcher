@@ -3,9 +3,6 @@
     <string name="assistant_sandbox_title">Bac à sable</string>
     <string name="assistant_sandbox_line">Les chats peuvent travailler dans un dossier Linux à part.</string>
     <string name="assistant_add_sandbox">Travailler dans un bac à sable</string>
-    <string name="assistant_add_sandbox_note">Dans un dossier Linux à part</string>
-    <string name="assistant_add_sandbox_missing">Pas encore préparé</string>
-    <string name="assistant_add_sandbox_coming">En préparation</string>
     <string name="assistant_add_terminal_sandbox">Pas dans un bac à sable</string>
     <string name="assistant_sandbox_about">Les commandes de ce chat s’exécutent dans un dossier Linux à elles. Elles voient le dossier de ce chat et celui de son projet, et rien d’autre de votre dossier personnel. Ce qu’elles installent y reste, pour tous les chats qui travaillent dans le bac à sable.\n\nIl est à part, pas protégé : ne comptez pas sur lui pour arrêter un programme nuisible.</string>
     <string name="assistant_sandbox_set_up">Le préparer</string>

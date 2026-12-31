@@ -222,6 +222,11 @@ public class AssistantPageView extends PaneContentFrame
         else controller.showChat(chatId);
     }
 
+    /** Another app shared this: it stands in the field of a new chat. */
+    public void share(@NonNull AssistantEntry.Shared shared) {
+        controller.share(shared);
+    }
+
     /**
      * Dress the page from the wall's surface style: the pane wears the look a Home widget card
      * reads from it ({@link com.termux.app.chrome.HomeCardSkin#look}), not the terminal's. Run
@@ -333,7 +338,7 @@ public class AssistantPageView extends PaneContentFrame
     /**
      * Whether a sideways swipe that starts at the screen point ({@code rawX}, {@code rawY}) pages
      * the wall: anywhere on the page but over a view that scrolls sideways itself (a code block,
-     * the recent chats rail), which keeps it.
+     * a message's files), which keeps it.
      */
     @Override
     public boolean bodySwipePagesWall(float rawX, float rawY) {
@@ -431,7 +436,7 @@ public class AssistantPageView extends PaneContentFrame
     /** Whether one of the page's text fields holds focus, which is when the launcher's keyboard types into it. */
     @Override
     public boolean isTyping() {
-        return chat.composer().isTyping() || chats.isSearchTyping();
+        return chat.composer().isTyping() || chats.isSearchTyping() || controller != null && controller.cardField() != null;
     }
 
     /**
@@ -444,7 +449,7 @@ public class AssistantPageView extends PaneContentFrame
         if (fieldKeys == null) {
             AssistantComposer composer = chat.composer();
             fieldKeys = new AssistantFieldKeys(
-                () -> chats.isSearchTyping() ? chats.search()
+                () -> controller.cardField() != null ? controller.cardField() : chats.isSearchTyping() ? chats.search()
                     : composer.isTyping() ? composer.field() : null,
                 field -> { if (field == composer.field()) composer.submit(); },
                 com.termux.app.terminal.ClipboardText.forContext(getContext()));

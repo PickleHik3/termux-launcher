@@ -171,7 +171,7 @@ public class AssistantPageBackTest {
     /** Seen on a phone: a card closed over the list, and the keyboard rose for a search nobody had touched. */
     @Test public void focusWithNowhereToGoStaysWithTheListAndTheSearchLosesItWithItsKeyboard() {
         AssistantPageView view = page();
-        view.dockAction("assistant.chats");
+        view.showChat(AssistantEntry.CHATS);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         AssistantChatsView chats = null;
         for (int i = 0; i < view.getChildCount(); i++) if (view.getChildAt(i) instanceof AssistantChatsView) chats = (AssistantChatsView) view.getChildAt(i);
@@ -200,7 +200,7 @@ public class AssistantPageBackTest {
         keyboardUp = true;
         assertTrue(field.requestFocus());
 
-        view.dockAction("assistant.chats");
+        view.showChat(AssistantEntry.CHATS);
 
         assertFalse("the composer let go of focus", field.hasFocus());
         assertEquals("the keyboard was asked to go down", 1, lowered);
@@ -208,9 +208,21 @@ public class AssistantPageBackTest {
         assertEquals(1, lowered);
     }
 
+    /** What another app shares waits in the field, after what the user had written there, and the Chats list makes room for it. */
+    @Test public void whatIsSharedStandsInTheField() {
+        AssistantPageView view = page();
+        view.showChat(AssistantEntry.CHATS);
+        view.share(new AssistantEntry.Shared("https://example.org", java.util.Collections.emptyList()));
+        assertFalse(view.controllerForTest().chatsOpen());
+        EditText field = firstField(view);
+        assertEquals("https://example.org", field.getText().toString());
+        view.share(new AssistantEntry.Shared("two", java.util.Collections.emptyList()));
+        assertEquals("https://example.org\ntwo", field.getText().toString());
+    }
+
     @Test public void openingChatsWithNothingFocusedLeavesTheKeyboardAlone() {
         AssistantPageView view = page();
-        view.dockAction("assistant.chats");
+        view.showChat(AssistantEntry.CHATS);
         assertEquals(0, lowered);
     }
 

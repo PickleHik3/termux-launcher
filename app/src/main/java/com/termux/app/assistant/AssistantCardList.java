@@ -58,43 +58,78 @@ final class AssistantCardList {
         return this;
     }
 
+    /** A row for a chat: its title, what it says in the accent under that, null for nothing, and small at its end. */
+    @NonNull
+    AssistantCardList chat(@NonNull String title, @Nullable String says, @NonNull String end, @NonNull Runnable tap) {
+        LinearLayout row = add(0, title, says, palette.primary, tap);
+        if (end.isEmpty()) return this;
+        TextView last = AssistantUi.text(view.getContext());
+        AssistantUi.type(last, 13f, 18f, false, palette.onSurfaceVariant);
+        last.setSingleLine(true);
+        last.setText(end);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginStart(AssistantUi.dp(view, 12));
+        row.addView(last, lp);
+        return this;
+    }
+
     /**
+     * @param icon 0 for none
      * @param says a second line; null for none
      * @param end an icon at the row's end; 0 for none
      * @param tap null for a row that can do nothing now: it is quiet, and its second line says why
      */
     @NonNull
     AssistantCardList row(@DrawableRes int icon, @NonNull String name, @Nullable String says, @DrawableRes int end, @Nullable Runnable tap) {
+        LinearLayout row = add(icon, name, says, palette.onSurfaceVariant, tap);
+        if (end != 0) {
+            LinearLayout.LayoutParams ep = size();
+            ep.setMarginStart(AssistantUi.dp(view, 12));
+            row.addView(icon(end, end == R.drawable.ic_rl_check ? palette.primary : palette.onSurfaceVariant), ep);
+            row.setSelected(end == R.drawable.ic_rl_check);
+        }
+        return this;
+    }
+
+    /** A row that begins something, in the accent. */
+    @NonNull
+    AssistantCardList accented(@DrawableRes int icon, @NonNull String name, @NonNull Runnable tap) {
+        add(icon, name, null, 0, palette.primary, tap);
+        return this;
+    }
+
+    @NonNull
+    private LinearLayout add(@DrawableRes int icon, @NonNull String name, @Nullable String says, int saysColour, @Nullable Runnable tap) {
+        return add(icon, name, says, saysColour, tap == null ? palette.onSurfaceVariant : palette.onSurface, tap);
+    }
+
+    @NonNull
+    private LinearLayout add(@DrawableRes int icon, @NonNull String name, @Nullable String says, int saysColour, int colour, @Nullable Runnable tap) {
         Context c = view.getContext();
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         int side = AssistantUi.dp(c, SIDE_DP), over = AssistantUi.dp(c, 6);
         row.setPadding(side, over, side, over);
         row.setMinimumHeight(AssistantUi.dp(c, ROW_DP));
-        row.addView(icon(icon, tap == null ? palette.onSurfaceVariant : palette.onSurface), size());
+        if (icon != 0) row.addView(icon(icon, colour), size());
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView title = AssistantUi.text(c);
-        AssistantUi.body(title, tap == null ? palette.onSurfaceVariant : palette.onSurface);
+        AssistantUi.body(title, colour);
         title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        // A chat's title is read from its start; a path or a file's name is told by its end too.
+        title.setEllipsize(icon == 0 ? TextUtils.TruncateAt.END : TextUtils.TruncateAt.MIDDLE);
         title.setText(name);
         words.addView(title);
         if (says != null) {
             TextView second = AssistantUi.text(c);
-            AssistantUi.bodySmall(second, palette.onSurfaceVariant);
+            AssistantUi.bodySmall(second, saysColour);
             second.setText(says);
             words.addView(second);
         }
         LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        wp.setMarginStart(AssistantUi.dp(c, 16));
+        if (icon != 0) wp.setMarginStart(AssistantUi.dp(c, 16));
         row.addView(words, wp);
-        if (end != 0) {
-            LinearLayout.LayoutParams ep = size();
-            ep.setMarginStart(AssistantUi.dp(c, 12));
-            row.addView(icon(end, end == R.drawable.ic_rl_check ? palette.primary : palette.onSurfaceVariant), ep);
-            row.setSelected(end == R.drawable.ic_rl_check);
-        }
         if (tap != null) {
             row.setBackground(androidx.appcompat.content.res.AppCompatResources.getDrawable(c, AssistantUi.selectable(c)));
             row.setOnClickListener(v -> tap.run());
@@ -102,7 +137,7 @@ final class AssistantCardList {
             row.setEnabled(false);
         }
         view.addView(row, wide());
-        return this;
+        return row;
     }
 
     /** A row that is only words, told by their beginning. */

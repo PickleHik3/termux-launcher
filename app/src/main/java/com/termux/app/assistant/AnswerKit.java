@@ -52,6 +52,8 @@ final class AnswerKit {
     @Nullable volatile AgentLinks links;
     /** Where chats keep their pictures, one folder each; null for no pictures. */
     @Nullable volatile File images;
+    /** The chats' copies of the other files they were sent; null for nowhere. */
+    @Nullable volatile AttachedCopies attached;
     /** What files were before a chat changed them; null for nowhere. */
     @Nullable volatile EarlierFiles earlier;
     /** The online models' address; null when nobody says. */

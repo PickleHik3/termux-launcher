@@ -171,6 +171,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("CREATE TABLE IF NOT EXISTS agent_runs (chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, "
                 + "kind TEXT NOT NULL, name TEXT NOT NULL, model TEXT, session TEXT, parent INTEGER NOT NULL DEFAULT 0, news INTEGER NOT NULL DEFAULT 0)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_runs_parent ON agent_runs(parent)");
+            // The number that is kept for the user's next new chat: one row at most.
+            opened.execSQL("CREATE TABLE IF NOT EXISTS next_chat (id INTEGER PRIMARY KEY)");
             // What an agent was to do next does not begin by itself in another run of the launcher.
             String cut = "(state = '" + AssistantMessage.STATE_STREAMING + "' OR state = '" + AssistantMessage.STATE_WAITING
                 + "' AND chat_id IN (SELECT chat_id FROM agent_runs))";
@@ -196,15 +198,61 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return usage;
     }
 
-    /** Makes a new, empty chat; its title comes from the first user message. Returns its id, or -1. */
+    /** Makes the user's new, empty chat, under the number of {@link #nextChatId}; its title comes from the first user message. Returns its id, or -1. */
     public synchronized long createChat(long nowMs) {
         SQLiteDatabase database = getDb();
-        if (database == null) return -1L;
+        return database == null ? -1L : database.insert("chats", null, emptyChat(nowMs, takeNext(database)));
+    }
+
+    /** {@code id} 0 for the next free one. */
+    private static ContentValues emptyChat(long nowMs, long id) {
         ContentValues values = new ContentValues();
+        if (id > 0L) values.put("id", id);
         values.put("title", "");
         values.put("created_ms", nowMs);
         values.put("updated_ms", nowMs);
-        return database.insert("chats", null, values);
+        return values;
+    }
+
+    /**
+     * The number the user's next new chat will have, so that its folder is known before its first question. It is that
+     * chat's alone: one made another way in the meantime has a later number. -1 when it cannot be kept.
+     */
+    @Override
+    public synchronized long nextChatId() {
+        SQLiteDatabase database = getDb();
+        if (database == null) return -1L;
+        long kept = next(database);
+        if (kept > 0L) return kept;
+        long[] made = {-1L};
+        try {
+            atOnce(db -> {
+                // The table counts on from a row that is gone again, so the number is given to no other.
+                long id = db.insertOrThrow("chats", null, emptyChat(0L, 0L));
+                db.delete("chats", "id = ?", new String[]{String.valueOf(id)});
+                ContentValues values = new ContentValues();
+                values.put("id", id);
+                db.insertOrThrow("next_chat", null, values);
+                made[0] = id;
+            });
+        } catch (RuntimeException e) {
+            Log.w(LOG_TAG, "No number kept: " + e.getMessage());
+            return -1L;
+        }
+        return made[0];
+    }
+
+    private static long next(@NonNull SQLiteDatabase database) {
+        try (Cursor c = database.rawQuery("SELECT MAX(id) FROM next_chat WHERE id NOT IN (SELECT id FROM chats)", null)) {
+            return c.moveToFirst() ? c.getLong(0) : 0L;
+        }
+    }
+
+    /** The kept number for a chat that is being made; 0 when none is kept. */
+    private static long takeNext(@NonNull SQLiteDatabase database) {
+        long id = next(database);
+        database.delete("next_chat", null, null);
+        return id;
     }
 
     @Nullable
@@ -587,6 +635,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             chat.put("created_ms", nowMs);
             chat.put("updated_ms", nowMs);
             chat.put("folder", folder);
+            long next = parent == 0L && name.isEmpty() ? takeNext(database) : 0L;
+            if (next > 0L) chat.put("id", next);
             long id = database.insertOrThrow("chats", null, chat);
             ContentValues run = new ContentValues();
             run.put("chat_id", id);
@@ -1066,7 +1116,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         if (database == null || from == null) return -1L;
         database.beginTransaction();
         try {
-            long copy = createChat(nowMs);
+            long copy = database.insert("chats", null, emptyChat(nowMs, 0L));
             if (copy < 0) return -1L;
             setFolder(copy, folder(chatId));
             if (inSandbox(chatId)) setInSandbox(copy, true);

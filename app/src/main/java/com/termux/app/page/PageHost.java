@@ -29,6 +29,9 @@ public interface PageHost {
      */
     default boolean keyboardUp() { return false; }
 
+    /** Whether the launcher's own keyboard is at this point of the screen. */
+    default boolean onKeyboard(float rawX, float rawY) { return false; }
+
     /** Whether the launcher's own keyboard is the user's keyboard, rather than the phone's. */
     default boolean launcherKeyboard() { return false; }
 

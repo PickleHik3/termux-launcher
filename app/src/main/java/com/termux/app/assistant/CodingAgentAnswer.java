@@ -127,11 +127,11 @@ final class CodingAgentAnswer {
         return AnswerEnd.failed(why.isEmpty() ? AssistantMessage.ERROR_OTHER : AssistantMessage.ERROR_AGENT + "@" + why);
     }
 
-    /** An agent reads a picture as any file. */
+    /** An agent reads a picture as any other file. */
     @NonNull
     private static String withPictures(@NonNull String text, @NonNull List<AgentImage> images) {
         StringBuilder out = new StringBuilder(text);
-        for (AgentImage image : images) out.append("\n\nPicture: ").append(image.path);
+        for (AgentImage image : images) out.append(image.asFile ? "\n\nFile: " : "\n\nPicture: ").append(image.path);
         return out.toString();
     }
 }
