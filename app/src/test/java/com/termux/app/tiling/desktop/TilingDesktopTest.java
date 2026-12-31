@@ -8088,7 +8088,7 @@ public class TilingDesktopTest {
 
         TilingDesktop second = start();
         idle();
-        second.setCommitListener(host.commits::add);
+        second.setCommitListener((front, fromHome) -> host.commits.add(front));
         int commits = host.commits.size();
         second.linuxReplayEnded();
         idle();
@@ -10095,7 +10095,7 @@ public class TilingDesktopTest {
         idle();
         desktop.toggleNavigation();
         idle();
-        desktop.setCommitListener(host.commits::add);
+        desktop.setCommitListener((front, fromHome) -> host.commits.add(front));
         host.leastHomeTravel = 1f;
 
         long now = android.os.SystemClock.uptimeMillis();
@@ -15103,7 +15103,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = besideWithTwoWorkspaces();
         assertEquals(Place.workspace(1), desktop.stack().current());
         // The activity's commit moves the wall to the page the front names.
-        desktop.setCommitListener(front -> { if (front.isHome()) host.homePage = front.homePage(); });
+        desktop.setCommitListener((front, fromHome) -> { if (front.isHome()) host.homePage = front.homePage(); });
         com.termux.app.tiling.navigation.NavigationSettle.Target home =
             com.termux.app.tiling.navigation.NavigationSettle.nearest(Arrays.asList(
                 new com.termux.app.tiling.navigation.NavigationSettle.Candidate(0,

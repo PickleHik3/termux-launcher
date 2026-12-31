@@ -186,7 +186,8 @@ public class TrmxJoinedAzRowTest {
     @Test
     public void aSideColumnIsInkedOnceItStandsSomewhere() {
         homeWithTheJoinedRow();
-        ReflectionHelpers.setField(screen, "mLastWallPage", PageKind.HOME);
+        ReflectionHelpers.<com.termux.app.page.RestingPage>getField(screen, "mResting")
+            .rest(PageKind.HOME, com.termux.app.page.RestingPage.NO_HOME_PAGE);
         DockLayoutStore docks = DockLayoutStore.shared(screen);
         try {
             docks.placeAz("left");
@@ -209,7 +210,8 @@ public class TrmxJoinedAzRowTest {
     @Test
     public void hidePutsHomesSideLettersAway() throws Exception {
         homeWithTheJoinedRow();
-        ReflectionHelpers.setField(screen, "mLastWallPage", PageKind.HOME);
+        ReflectionHelpers.<com.termux.app.page.RestingPage>getField(screen, "mResting")
+            .rest(PageKind.HOME, com.termux.app.page.RestingPage.NO_HOME_PAGE);
         DockLayoutStore docks = DockLayoutStore.shared(screen);
         try {
             docks.placeAz("left");

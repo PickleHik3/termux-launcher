@@ -929,9 +929,11 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         return desktop;
     }
 
+    /** The other kind of place was in front before. */
     private void frontCommitted(@androidx.annotation.NonNull com.termux.app.tiling.Place place) {
         ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class, place));
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class, place),
+            ReflectionHelpers.ClassParameter.from(boolean.class, !place.isHome()));
     }
 
     private boolean keyboardFloating() {
@@ -982,9 +984,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals("remembered up, away for Home", KeyboardOwner.Memory.UP_AWAY_HOME,
             ownerStore().read());
 
-        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
-                com.termux.app.tiling.Place.workspace(1)));
+        frontCommitted(com.termux.app.tiling.Place.workspace(1));
         assertTrue("the Workspace brings it back", mController.isVisible());
         assertEquals(KeyboardOwner.Memory.UP, ownerStore().read());
     }
@@ -1162,7 +1162,8 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater());
         panes.setHomeFloatLayer(new com.termux.app.terminal.HomeFloatLayer(mActivity));
         ReflectionHelpers.setField(mActivity, "mPaneController", panes);
-        ReflectionHelpers.setField(mActivity, "mLastWallPage", com.termux.app.page.PageKind.HOME);
+        ReflectionHelpers.<com.termux.app.page.RestingPage>getField(mActivity, "mResting")
+            .rest(com.termux.app.page.PageKind.HOME, com.termux.app.page.RestingPage.NO_HOME_PAGE);
         View built = mActivity.findViewById(R.id.docked_keyboard_host);
         ViewGroup window = (ViewGroup) built.getParent();
         int at = window.indexOfChild(built);

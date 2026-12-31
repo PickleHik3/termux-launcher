@@ -211,10 +211,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * Told when the place in front is committed: the stack's own place, not a slide on its way (a
      * drag toward Home that is let go back never reaches here). On every commit, the same place
-     * again included.
+     * again included. {@code fromHome}: Home was in front before it.
      */
     public interface CommitListener {
-        void frontCommitted(@NonNull Place front);
+        void frontCommitted(@NonNull Place front, boolean fromHome);
     }
 
     /**
@@ -5255,7 +5255,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             android.os.Trace.endSection();
             CommitListener commits = mCommitListener;
             android.os.Trace.beginSection("Place.commit");
-            if (commits != null) commits.frontCommitted(mStack.current());
+            if (commits != null) commits.frontCommitted(mStack.current(), from == 0);
             android.os.Trace.endSection();
             android.os.Trace.beginSection("Place.moveTo");
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
