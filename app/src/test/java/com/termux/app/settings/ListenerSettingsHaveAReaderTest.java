@@ -29,9 +29,9 @@ import java.util.stream.Stream;
  * removing the last reader of one turns this red until its row goes too.
  *
  * <p>A setting that declares {@link SettingRefresh#LISTENER} also promises that something already
- * listens: the applier adds no refresh for it. The check is a source scan: the stored key must
- * appear in a launcher or preferences source outside the registry and the Settings rows, the
- * reader that picks the value up.
+ * listens: the applier adds no refresh for it. The check is a source scan: the stored key, or its
+ * declaration's, must appear in a launcher or preferences source outside the registry and the
+ * Settings rows, the reader that picks the value up.
  */
 public class ListenerSettingsHaveAReaderTest {
 
@@ -39,11 +39,13 @@ public class ListenerSettingsHaveAReaderTest {
     public void everyListenerSettingsKeyIsReadByTheLauncher() throws IOException {
         List<String> texts = new ArrayList<>();
         for (Path source : sources()) texts.add(read(source));
+        Map<String, String> names = declarationNames();
         List<String> problems = new ArrayList<>();
         for (SettingDeclaration declaration : SettingDeclarations.ALL) {
             if (declaration.refresh != SettingRefresh.LISTENER) continue;
             boolean read = false;
-            for (String text : texts) read |= text.contains("\"" + declaration.key + "\"");
+            String byName = "SettingDeclarations." + names.get(declaration.id) + ".key";
+            for (String text : texts) read |= text.contains("\"" + declaration.key + "\"") || text.contains(byName);
             if (!read) problems.add(declaration.id + " declares LISTENER but nothing reads "
                 + declaration.key);
         }
@@ -81,17 +83,7 @@ public class ListenerSettingsHaveAReaderTest {
                 .computeIfAbsent(accessor.group(1), name -> new HashSet<>()).addAll(words(accessor.group(2)));
         }
 
-        Map<String, String> declarationNames = new HashMap<>();
-        for (java.lang.reflect.Field field : SettingDeclarations.class.getFields()) {
-            try {
-                Object value = field.get(null);
-                if (value instanceof SettingDeclaration)
-                    declarationNames.put(((SettingDeclaration) value).id, field.getName());
-            } catch (IllegalAccessException e) {
-                throw new AssertionError(e);
-            }
-        }
-
+        Map<String, String> declarationNames = declarationNames();
         Set<String> shown = new HashSet<>(TrmxSettingsTree.settingIds());
         List<String> problems = new ArrayList<>();
         int checked = 0;
@@ -124,6 +116,20 @@ public class ListenerSettingsHaveAReaderTest {
         assertTrue(String.join("\n", problems), problems.isEmpty());
     }
 
+    /** Each setting's constant in {@link SettingDeclarations}, by its id. */
+    private static Map<String, String> declarationNames() {
+        Map<String, String> names = new HashMap<>();
+        for (java.lang.reflect.Field field : SettingDeclarations.class.getFields()) {
+            try {
+                Object value = field.get(null);
+                if (value instanceof SettingDeclaration) names.put(((SettingDeclaration) value).id, field.getName());
+            } catch (IllegalAccessException e) {
+                throw new AssertionError(e);
+            }
+        }
+        return names;
+    }
+
     /** {@code java} with its comments gone and its strings, which may hold "//", kept. */
     private static String withoutComments(String java) {
         return Pattern.compile("(\"(?:[^\"\\\\\n]|\\\\.)*+\"|'(?:[^'\\\\\n]|\\\\.)*+')|/\\*.*?\\*/|//[^\n]*",
@@ -141,7 +147,10 @@ public class ListenerSettingsHaveAReaderTest {
         return new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
     }
 
-    /** The launcher's and the preferences' sources, without the registry and the Settings rows. */
+    /**
+     * The launcher's and the preferences' sources, without the registry and the Settings rows, and without ScreenRefresh,
+     * which says which part follows a setting and reads none.
+     */
     private static List<Path> sources() throws IOException {
         List<Path> sources = new ArrayList<>();
         for (String root : new String[] {"src/main/java", "app/src/main/java",
@@ -150,7 +159,7 @@ public class ListenerSettingsHaveAReaderTest {
             if (!Files.isDirectory(path)) continue;
             try (Stream<Path> walk = Files.walk(path)) {
                 walk.filter(p -> p.toString().endsWith(".java")
-                    && !p.toString().contains("/settings/registry/")
+                    && !p.toString().contains("/settings/registry/") && !p.endsWith("ScreenRefresh.java")
                     && !p.toString().contains("/fragments/settings/")).forEach(sources::add);
             }
         }

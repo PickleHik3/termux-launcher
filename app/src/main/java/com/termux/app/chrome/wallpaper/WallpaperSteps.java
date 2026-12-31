@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * The wallpaper's steps in edit mode's one Undo journal ({@link EditJournal#DOMAIN_WALLPAPER}): a
- * picked photo, video or shader, and each Depth effects or clock change, is one step. Each step
+ * picked photo, video or shader, and each Depth effects, clock or frame rate change, is one step. Each step
  * carries its own way back ({@link Back}); a photo's goes through {@link PendingWallpaper#undo},
  * which the caller runs off the main thread: its Back declines at once and the step goes when the
  * worker confirms. Revert ({@link #setOpeningBack}) puts what the visit opened
@@ -40,7 +40,7 @@ public final class WallpaperSteps {
 
     /**
      * What kind of step, so the engine's events touch only photo steps: a photo, a video, shader
-     * or Back to Photo ({@code MOTION}), or anything else (Depth effects, the clock).
+     * or Back to Photo ({@code MOTION}), or anything else (Depth effects, the clock, a video's frame rate).
      */
     public enum Kind { PHOTO, MOTION, OTHER }
 

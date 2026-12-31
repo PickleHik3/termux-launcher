@@ -135,7 +135,9 @@ public class TrmxBackOrderSourceTest {
         // InFront.assistant() is false behind a Workspace (InFrontTest); this is that it is the one asked.
         assertTrue("not when a Workspace covers the AI page",
             text.contains("@Override public boolean inFront() { return mInFront.assistant(); }"));
-        assertTrue("the page's own Back runs", step.contains(".handleBack();"));
-        assertTrue("then Back is spent", step.indexOf("return true;") > step.indexOf(".handleBack();"));
+        assertTrue("the page's own Back runs", step.contains(".handleBack()"));
+        assertTrue("then it goes back to the Workspace it stands beside",
+            step.indexOf("goBeyond(") > step.indexOf(".handleBack()"));
+        assertTrue("then Back is spent", step.indexOf("return true;") > step.indexOf("goBeyond("));
     }
 }

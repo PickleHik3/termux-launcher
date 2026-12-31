@@ -11,6 +11,8 @@ import android.graphics.Rect;
 import android.os.Build;
 import android.view.View;
 
+import com.termux.app.page.PlaceSide;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -50,7 +52,7 @@ public class WorkspaceGroundTest {
 
     @Test
     public void homeKeepsTheWallpaperAsItIs() {
-        strip.setStackPosition(0f, false);
+        strip.setStackPosition(0f, PlaceSide.BELOW);
         Bitmap drawn = draw();
         assertEquals(0, alphaAt(drawn, 50, 10));
         assertEquals("behind the Dock too", 0, alphaAt(drawn, 50, 190));
@@ -58,18 +60,18 @@ public class WorkspaceGroundTest {
 
     @Test
     public void aWorkspaceDarkensTheWholeWallpaper() {
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap drawn = draw();
         assertEquals(0xCC, alphaAt(drawn, 50, 10));
         assertEquals(0xCC, alphaAt(drawn, 50, 150));
         assertEquals("behind the Dock too", 0xCC, alphaAt(drawn, 50, 190));
-        strip.setStackPosition(3f, false);
+        strip.setStackPosition(3f, PlaceSide.BELOW);
         assertEquals("every Workspace alike", 0xCC, alphaAt(draw(), 50, 10));
     }
 
     @Test
     public void halfWayDownTheTintRidesTheWorkspacesTopEdge() {
-        strip.setStackPosition(0.5f, false);
+        strip.setStackPosition(0.5f, PlaceSide.BELOW);
         Bitmap drawn = draw();
         // Workspace 1's top edge stands at 80 px: Home above it keeps its full brightness.
         assertEquals("Home's half", 0, alphaAt(drawn, 50, 20));
@@ -84,7 +86,7 @@ public class WorkspaceGroundTest {
     public void theTintRunsOnToADockThatSankBelowTheWorkspaces() {
         // The keyboard goes down with the slide: the Dock's top stands at 190, the Workspaces' view
         // still ends at 160. The Workspace's tint goes on to the Dock, with no edge at 160.
-        strip.setStackPosition(0.5f, false);
+        strip.setStackPosition(0.5f, PlaceSide.BELOW);
         strip.setDockCover(190f);
         Bitmap drawn = draw();
         assertEquals("Home's half", 0, alphaAt(drawn, 50, 70));
@@ -99,10 +101,22 @@ public class WorkspaceGroundTest {
 
     @Test
     public void besideHomeTheTintRidesTheWorkspacesLeftEdge() {
-        strip.setStackPosition(0.5f, true);
+        strip.setStackPosition(0.5f, PlaceSide.RIGHT);
         Bitmap drawn = draw();
         assertEquals("Home's half", 0, alphaAt(drawn, 10, 80));
         assertEquals("the Workspace's half", 0xCC, alphaAt(drawn, 90, 80));
+    }
+
+    /** From the Assistant beside Workspace 3 a finger down brings Workspace 2 in from above. */
+    @Test
+    public void fromAboveTheTintRidesTheWorkspacesBottomEdge() {
+        strip.setStackPosition(0.25f, PlaceSide.ABOVE);
+        Bitmap drawn = draw();
+        // A quarter of the 160 px view has come in: its bottom edge stands at 40.
+        assertEquals("the Workspace's part", 0xCC, alphaAt(drawn, 50, 8));
+        assertEquals("the page under it", 0, alphaAt(drawn, 50, 100));
+        int seam = alphaAt(drawn, 50, 40);
+        assertTrue("a soft seam on the edge (" + seam + ")", seam > 0 && seam < 0xCC);
     }
 
     @Test
@@ -112,20 +126,20 @@ public class WorkspaceGroundTest {
             into[0] = 20f; into[1] = 20f; into[2] = 80f; into[3] = 120f; into[4] = 10f;
             return 1;
         });
-        strip.setStackPosition(0f, false);
+        strip.setStackPosition(0f, PlaceSide.BELOW);
         Bitmap home = draw();
         assertEquals(0x66, alphaAt(home, 50, 10));
         assertEquals("behind the Dock too", 0x66, alphaAt(home, 50, 190));
         assertEquals(0x66000000, strip.groundUnder(new Rect(0, 10, 10, 20)));
 
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap workspace = draw();
         assertEquals("the Workspace's tint alone, not both", 0xCC, alphaAt(workspace, 10, 70));
         assertEquals("a window still shows the wallpaper", 0, alphaAt(workspace, 50, 70));
         assertEquals(TINT, strip.groundUnder(new Rect(0, 140, 10, 150)));
         assertEquals(0, strip.groundAsDrawn(new Rect(45, 65, 55, 75)));
 
-        strip.setStackPosition(0.5f, false);
+        strip.setStackPosition(0.5f, PlaceSide.BELOW);
         int dock = alphaAt(draw(), 50, 190);
         assertTrue("half way, Home's has half gone (" + dock + ")", dock > 0x66 && dock < 0xCC);
     }
@@ -135,7 +149,7 @@ public class WorkspaceGroundTest {
         // pong 2026-12-15: Home's tint faded everywhere at once, so the part of Home still in
         // sight brightened mid-swipe. It stands where Home stands, as the Workspace's does.
         strip.setGrounds(new int[] {0x66000000}, 1, 0);
-        strip.setStackPosition(0.5f, false);
+        strip.setStackPosition(0.5f, PlaceSide.BELOW);
         Bitmap drawn = draw();
         assertEquals("Home's half keeps Home's tint", 0x66, alphaAt(drawn, 50, 20));
         assertEquals("the Workspace's half has the Workspace's", 0xCC, alphaAt(drawn, 50, 140));
@@ -144,12 +158,12 @@ public class WorkspaceGroundTest {
 
         // A Workspace with no tint of its own: Home's half keeps its tint all the same.
         strip.setStackGround(0);
-        strip.setStackPosition(0.25f, false);
+        strip.setStackPosition(0.25f, PlaceSide.BELOW);
         drawn = draw();
         assertEquals(0x66, alphaAt(drawn, 50, 60));
         assertEquals("the Workspace's part is the wallpaper as it is", 0, alphaAt(drawn, 50, 150));
         assertEquals(0x66000000, strip.groundUnder(new Rect(0, 50, 10, 60)));
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         assertEquals("on the Workspace nothing is left of Home's", 0, alphaAt(draw(), 50, 60));
         assertTrue(!strip.followsHoles());
     }
@@ -161,18 +175,18 @@ public class WorkspaceGroundTest {
         strip.setGrounds(new int[] {0x66000000}, 1, 0);
         strip.setStackGround(0);
         strip.setStackHoles(into -> 0);
-        strip.setStackPosition(0f, false);
+        strip.setStackPosition(0f, PlaceSide.BELOW);
         assertTrue(!strip.followsHoles());
-        strip.setStackPosition(0.25f, false);
+        strip.setStackPosition(0.25f, PlaceSide.BELOW);
         assertTrue(strip.followsHoles());
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         assertTrue(!strip.followsHoles());
     }
 
     @Test
     public void homesEvenTintGoesUnderThePagesOfLiveGlass() {
         // Home with no tint paints nothing.
-        strip.setStackPosition(0f, false);
+        strip.setStackPosition(0f, PlaceSide.BELOW);
         assertTrue(!strip.groundsDiffer());
         assertEquals(0, strip.evenGround());
         // Home's tint, one ground for every page: one colour, which Live glass carries in its
@@ -181,15 +195,15 @@ public class WorkspaceGroundTest {
         assertTrue(!strip.groundsDiffer());
         assertEquals(0x66000000, strip.evenGround());
         // Between Home and a Workspace the edge travels: more than one colour.
-        strip.setStackPosition(0.5f, false);
+        strip.setStackPosition(0.5f, PlaceSide.BELOW);
         assertTrue(strip.groundsDiffer());
         // On a Workspace with no tint of its own, nothing is left.
         strip.setStackGround(0);
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         assertTrue(!strip.groundsDiffer());
         assertEquals(0, strip.evenGround());
         // Pages whose grounds differ keep their seams.
-        strip.setStackPosition(0f, false);
+        strip.setStackPosition(0f, PlaceSide.BELOW);
         strip.setGrounds(new int[] {0x66000000, 0}, 2, 0);
         assertTrue(strip.groundsDiffer());
     }
@@ -201,7 +215,7 @@ public class WorkspaceGroundTest {
             into[0] = 20f; into[1] = 20f; into[2] = 80f; into[3] = 120f; into[4] = 10f;
             return 1;
         });
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap drawn = draw();
         assertEquals("the window shows the wallpaper as its own look says", 0, alphaAt(drawn, 50, 70));
         assertEquals("the gap beside it is tinted", 0xCC, alphaAt(drawn, 10, 70));
@@ -223,7 +237,7 @@ public class WorkspaceGroundTest {
             into[6] = 40f; into[7] = 40f; into[8] = 60f; into[9] = 60f; into[10] = 0f; into[11] = 0f;
             return 2;
         });
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap drawn = draw();
         assertEquals("half of it", 0x66, alphaAt(drawn, 50, 90), 1);
         assertEquals("the window over it shows the wallpaper", 0, alphaAt(drawn, 50, 50));
@@ -252,7 +266,7 @@ public class WorkspaceGroundTest {
                     for (int i = 0; i < 4; i++) into[4 + i] = i == cut ? 40f : 0f;
                 }
             });
-            strip.setStackPosition(1f, false);
+            strip.setStackPosition(1f, PlaceSide.BELOW);
             Bitmap drawn = draw();
             int edge = Math.round(hole[side]);
             int in = side < 2 ? 1 : -1;
@@ -286,7 +300,7 @@ public class WorkspaceGroundTest {
                 into[4] = 40f; into[5] = 0f; into[6] = 0f; into[7] = 40f;
             }
         });
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap drawn = draw();
         assertEquals("the corner", 0xCC, alphaAt(drawn, 10, 139), 4);
         assertEquals("half of each is a quarter of the window left", 0x99, alphaAt(drawn, 30, 119), 8);
@@ -312,7 +326,7 @@ public class WorkspaceGroundTest {
             }
             return 6;
         });
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap drawn = draw();
         for (int i = 0; i < 6; i++) {
             int x = i % 2 == 0 ? 25 : 75;
@@ -342,7 +356,7 @@ public class WorkspaceGroundTest {
         screen.strip.setStackGround(0);
         screen.strip.setStackBare(true);
         screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setBareGlassAlpha(128);
         screen.strip.followHoles();
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
@@ -360,7 +374,7 @@ public class WorkspaceGroundTest {
             into[6] = 40f; into[7] = 50f; into[8] = 90f; into[9] = 140f; into[10] = 0f;
             return 2;
         });
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         assertEquals("a float over a tile is no darker where they meet", 0, alphaAt(draw(), 50, 75));
     }
 
@@ -374,7 +388,7 @@ public class WorkspaceGroundTest {
             into[0] = at[0]; into[1] = at[1]; into[2] = at[0] + 100f; into[3] = at[1] + 150f; into[4] = 0f;
             return 1;
         });
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap glass = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
         screen.strip.drawUnder(new Canvas(glass), palette, 0f, 0f, 100f, 100f, 255);
         assertEquals("over the window: no lighter shape", 0xCC, alphaAt(glass, 50, 25));
@@ -393,7 +407,7 @@ public class WorkspaceGroundTest {
         // The Dock as a card over the Workspace's margin, its glass stored and laying the ground.
         View dock = screen.add(10, 120, 80, 30);
         screen.strip.setChromeCard(dock, 8f, true);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap glass = Bitmap.createBitmap(80, 30, Bitmap.Config.ARGB_8888);
         screen.strip.drawUnder(new Canvas(glass), dock, 0f, 0f, 80f, 30f, 255, true);
         assertEquals("its glass lays none of the tint", 0, alphaAt(glass, 40, 15));
@@ -419,7 +433,7 @@ public class WorkspaceGroundTest {
         // The top spot spans the width; its glass is the card before the camera's gap only.
         View spot = screen.add(new SpanView(screen, 0, 40), 0, 0, 100, 20);
         screen.strip.setChromeCard(spot, 8f, true);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         screen.strip.draw(new Canvas(drawn));
         float[] at = screen.at(spot);
@@ -439,7 +453,7 @@ public class WorkspaceGroundTest {
         dock.mTop = 20;
         screen.add(dock, 10, 120, 80, 50);
         screen.strip.setChromeCard(dock, 0f, true);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         screen.strip.draw(new Canvas(drawn));
         int top = (int) screen.at(dock)[1];
@@ -459,7 +473,7 @@ public class WorkspaceGroundTest {
         screen.add(line, 10, 60, 80, 30);
         line.setClipBounds(new Rect(0, 0, 80, 4));
         screen.strip.setChromeCard(line, 20f, true);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         screen.strip.draw(new Canvas(drawn));
         float[] at = screen.at(line);
@@ -483,7 +497,7 @@ public class WorkspaceGroundTest {
         Attached.settle();
         screen.strip.setChromeCard(keyboard, 0f, true);
         stack.setClipBounds(new Rect(0, -100, 80, 40));
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         screen.strip.draw(new Canvas(drawn));
         int top = (int) screen.at(keyboard)[1];
@@ -495,7 +509,7 @@ public class WorkspaceGroundTest {
     public void aBareWindowsGroundRunsUnderTheChromeWhole() {
         Attached screen = new Attached();
         View bar = screen.add(0, 0, 100, 20);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         int ground = 0xB0102030;
         screen.strip.setStackGround(ground);
         screen.strip.setStackBare(true);
@@ -525,7 +539,7 @@ public class WorkspaceGroundTest {
         screen.strip.setStackGround(ground);
         screen.strip.setStackBare(true);
         // A tenth of the way from Home: the Workspace stands in the view's last 16 px, under the Dock.
-        screen.strip.setStackPosition(0.1f, false);
+        screen.strip.setStackPosition(0.1f, PlaceSide.BELOW);
         screen.strip.followHoles();
 
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
@@ -538,7 +552,7 @@ public class WorkspaceGroundTest {
         assertTrue("and so does a stored Dock (" + alphaAt(stored, 40, 10) + ")",
             Math.abs(alphaAt(stored, 40, 10) - tenth) <= 2);
 
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.followHoles();
         stored = Bitmap.createBitmap(80, 15, Bitmap.Config.ARGB_8888);
         screen.strip.drawUnder(new Canvas(stored), dock, 0f, 0f, 80f, 15f, 255, true);
@@ -559,7 +573,7 @@ public class WorkspaceGroundTest {
         screen.strip.setChromeCard(pill, 4f, true);
         screen.strip.setStackGround(0xB0102030);
         screen.strip.setStackBare(true);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.followHoles();
 
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
@@ -585,7 +599,7 @@ public class WorkspaceGroundTest {
         });
         View dock = screen.add(10, 165, 80, 30);
         screen.strip.setChromeCard(dock, 8f, true);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         int windowGround = 0x80000000;
         // Split: the window's glass is known but runs on to no margin.
         screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
@@ -662,7 +676,7 @@ public class WorkspaceGroundTest {
     @Test
     public void theScreenUnderALoneWindowTakesTheColourOfItsKeyboard() {
         Attached screen = new Attached();
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setStackHoles(new LoneWindow(screen, 90));
         screen.strip.setStackBare(true);
         screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, 0xFF013A4C);
@@ -704,7 +718,7 @@ public class WorkspaceGroundTest {
     public void whatAWindowLeavesToTheKeyboardShowsNoWallpaperWhileTheColourComes() {
         Attached screen = new Attached();
         LoneWindow window = new LoneWindow(screen, 150);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setStackHoles(window);
         screen.strip.setStackBare(true);
         screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.2f, 1f, 0xFF013A4C);
@@ -732,7 +746,7 @@ public class WorkspaceGroundTest {
     public void aWindowMakingRoomInTheKeyboardsFirstFrameLeavesNoWallpaper() {
         Attached screen = new Attached();
         LoneWindow window = new LoneWindow(screen, 150);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setStackHoles(window);
         screen.strip.setStackBare(true);
         screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0f, 1f, 0);
@@ -748,7 +762,7 @@ public class WorkspaceGroundTest {
     public void aSwipeToTheNextWorkspaceKeepsTheColourUnderTheWindowWhereItIs() {
         Attached screen = new Attached();
         LoneWindow window = new LoneWindow(screen, 90);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setStackHoles(window);
         screen.strip.setStackBare(true);
         screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, 0xFF013A4C);
@@ -774,7 +788,7 @@ public class WorkspaceGroundTest {
         Attached screen = new Attached();
         screen.strip.setId(com.termux.R.id.ground_strip);
         LoneWindow window = new LoneWindow(screen, 90);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setStackHoles(window);
         screen.strip.setStackBare(true);
         screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, 0xFF013A4C);
@@ -805,7 +819,7 @@ public class WorkspaceGroundTest {
         Attached screen = new Attached();
         screen.strip.setId(com.termux.R.id.ground_strip);
         LoneWindow window = new LoneWindow(screen, 90);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setStackHoles(window);
         screen.strip.setStackBare(true);
         screen.strip.setBelow(0xFFEEEEEE, 0x66000000, 1f, 1f, 0xFFEEEEEE);
@@ -864,7 +878,7 @@ public class WorkspaceGroundTest {
         Attached screen = new Attached();
         // The Workspaces' view starts 40 px down (a bar above it) and is 120 px tall.
         screen.strip.setStack(screen.add(0, 40, 100, 120));
-        screen.strip.setStackPosition(0.5f, false);
+        screen.strip.setStackPosition(0.5f, PlaceSide.BELOW);
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         screen.strip.draw(new Canvas(drawn));
         // Workspace 1's top edge: 40 + 0.5 * 120 = 100 px.
@@ -967,9 +981,9 @@ public class WorkspaceGroundTest {
         strip.setStackGround(0);
         strip.setStackBare(true);
         strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
-        strip.setStackPosition(0f, false);
+        strip.setStackPosition(0f, PlaceSide.BELOW);
         assertEquals("Home wears none of it", 0, alphaAt(draw(), 50, 10));
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         Bitmap drawn = draw();
         assertEquals("behind Android's status bar", 0xFF00FF00, drawn.getPixel(50, 10));
         assertEquals("behind the Dock", 0xFF00FF00, drawn.getPixel(50, 190));
@@ -991,7 +1005,7 @@ public class WorkspaceGroundTest {
         float[] bend = {-1f};
         strip.setBareGlass(new CurvedGlass(bend), 0, 0);
         strip.setBareCurve(0.08f, new float[] {0f, 20f, 100f, 160f});
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         strip.setStackBare(true);
         draw();
         assertEquals(0.08f, bend[0], 0.0001f);
@@ -1024,7 +1038,7 @@ public class WorkspaceGroundTest {
         strip.setStackBare(true);
         strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
         for (float at : new float[] {0.25f, 0.437f, 0.5f, 0.613f, 0.8f}) {
-            strip.setStackPosition(at, false);
+            strip.setStackPosition(at, PlaceSide.BELOW);
             Bitmap drawn = draw();
             int edge = Math.round(160f * (1f - at));
             assertEquals(at + ": Home shows none of it", 0, alphaAt(drawn, 50, edge - 20));
@@ -1046,7 +1060,7 @@ public class WorkspaceGroundTest {
             into[0] = 0f; into[1] = 20f; into[2] = 100f; into[3] = 160f; into[4] = 0f;
             return 1;
         });
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         strip.setStackGround(0);
         strip.setStackBare(true);
         int darkAt70 = 0xB3101010;
@@ -1064,7 +1078,7 @@ public class WorkspaceGroundTest {
     public void aFrostBlurrierThanTheBareWindowReadsNoneOfItsTint() {
         // Over a frost blurrier than the bare window, the window's glass is not drawn (the frost
         // keeps its own): the ink there reads none of the glass's tint, as a clearer frost does.
-        strip.setStackPosition(1f, false);
+        strip.setStackPosition(1f, PlaceSide.BELOW);
         strip.setStackGround(0);
         strip.setStackBare(true);
         int darkAt70 = 0xB3101010;
@@ -1079,7 +1093,7 @@ public class WorkspaceGroundTest {
     public void aGlassNoBlurrierThanTheBareWindowSeesThroughIt() {
         Attached screen = new Attached();
         View dock = screen.add(0, 160, 100, 40);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setStackGround(0);
         screen.strip.setStackBare(true);
         screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
@@ -1104,7 +1118,7 @@ public class WorkspaceGroundTest {
             for (int i = 0; i < holes.length; i++) into[i] = holes[i] + (i % 6 < 4 ? at[i % 2] : 0f);
             return 2;
         });
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setChromeCard(bar, 6f, true);
         screen.strip.followHoles();
         Bitmap stored = Bitmap.createBitmap(100, 160, Bitmap.Config.ARGB_8888);
@@ -1129,7 +1143,7 @@ public class WorkspaceGroundTest {
         View dock = screen.add(0, 160, 100, 40);
         LoneWindow window = new LoneWindow(screen, 160f);
         screen.strip.setStackHoles(window);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setStackGround(0x40000000);
         screen.strip.setStackBare(true);
         int tint = 0x80102030;
@@ -1163,14 +1177,14 @@ public class WorkspaceGroundTest {
         View dock = screen.add(0, 160, 100, 40);
         LoneWindow window = new LoneWindow(screen, 160f);
         screen.strip.setStackHoles(window);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setStackBare(true);
         screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0x80102030);
         screen.strip.followHoles();
         View sheet = screen.add(0, 100, 100, 100);
         for (float slide : new float[] {120f, 60f, 20f, 3f, 0f}) {
             window.slide = slide;
-            screen.strip.setStackPosition(1f - slide / 160f, false);
+            screen.strip.setStackPosition(1f - slide / 160f, PlaceSide.BELOW);
             screen.strip.followHoles();
             assertEquals(slide + " px short of its place", GroundStripView.Shown.TINT, screen.strip.shown(dock, 10));
             assertEquals("blurrier, " + slide + " px short", GroundStripView.Shown.NONE, screen.strip.shown(dock, 30));
@@ -1190,7 +1204,7 @@ public class WorkspaceGroundTest {
         Attached screen = new Attached();
         screen.strip.setId(com.termux.R.id.ground_strip);
         View keyboard = screen.add(0, 160, 100, 40);
-        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackPosition(1f, PlaceSide.BELOW);
         screen.strip.setStackGround(0);
         screen.strip.setStackBare(true);
         screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 0, 0);

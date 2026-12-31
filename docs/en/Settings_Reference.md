@@ -103,7 +103,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Two-line labels | `home.label_two_lines` | false, true | false | Lets a long name under a Home icon take a second line. |
 | Folders | `home.folders` | compact, default, comfortable | default | How tightly a Home folder packs its apps. |
 | Widget numerals | `home.numerals` | sans, mono | sans | Whether Home's clock and widgets draw their numbers in a sans or a monospaced face. |
-| AI page | `home.ai_page` | false, true | false | Adds the Assistant as a page to the left of your first Home page. |
+| AI page | `home.ai_page` | false, true | false | Adds the Assistant as a page to the left of Home and your Workspaces. |
 | Lock Home layout | `home.lock_layout` | false, true | false | Stops icons and widgets from being moved by accident. Taps still open them. |
 | Monochrome icons | `home.monochrome_icons` | false, true | false | Draws every app icon in grey. |
 | Dock clock face | `dock.clock_face` | analog, slab, flip, lcd, led, minimal | slab | The face the clock in the dock wears when it is two or three rows tall. |

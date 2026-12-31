@@ -27,7 +27,7 @@
     <string name="tai_fn_name_read_aloud">Vorlesen</string>
     <string name="tai_fn_name_app_categories">App-Kategorien</string>
     <string name="tai_fn_name_embeddings">Suche nach Bedeutung</string>
-    <string name="tai_fn_line_assistant">Eine Chat-Seite links von Home</string>
+    <string name="tai_fn_line_assistant">Eine Chat-Seite links von Home und deinen Workspaces</string>
     <string name="tai_fn_line_voice_typing">Sprechen statt tippen</string>
     <string name="tai_fn_line_tidy_dictation">Glättet, was du gesagt hast</string>
     <string name="tai_fn_line_read_aloud">Liest Text vor</string>

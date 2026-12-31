@@ -183,6 +183,9 @@ public final class TaiReadAloud {
     private static volatile boolean available;
     /** A voice is installed, or this phone can run one it does not have yet. */
     private static volatile boolean offered;
+    /** The voices of the model that reads aloud, and the pick under "Runs on" they were worked out for. */
+    @NonNull private static volatile TaiTtsVoices voices = TaiTtsVoices.KITTEN;
+    @Nullable private static volatile String voicesPick;
 
     private TaiReadAloud() {}
 
@@ -221,6 +224,23 @@ public final class TaiReadAloud {
     }
 
     /**
+     * The voices of the model that reads aloud. Answers from memory, as {@link #isAvailable} does, and
+     * works it out again right after another model was picked: a voice chosen now is kept for that one.
+     */
+    @NonNull
+    public static TaiTtsVoices voices(@NonNull Context context) {
+        Context app = context.getApplicationContext();
+        if (!pick(app).equals(voicesPick)) checkAvailability(app);
+        else isAvailable(app);
+        return voices;
+    }
+
+    @NonNull
+    private static String pick(@NonNull Context app) {
+        return new TaiSettings(app).getFunctionValue(TaiFunction.READ_ALOUD.modelKey);
+    }
+
+    /**
      * Works out the first answer on a background thread, so the first long press in a process
      * does not wait on the model store's preferences and file checks (about a second on a phone).
      */
@@ -253,9 +273,13 @@ public final class TaiReadAloud {
     private static synchronized void checkAvailability(@NonNull Context app) {
         int generation = AVAILABILITY_GENERATION.get();
         long startedAt = SystemClock.elapsedRealtime();
-        boolean answer = TaiTtsModels.resolveActive(app, new TaiModelStore(app)) != null;
+        String pick = pick(app);
+        TaiModelSpec model = TaiTtsModels.resolveActive(app, new TaiModelStore(app));
+        boolean answer = model != null;
         if (generation != AVAILABILITY_GENERATION.get()) return;
         available = answer;
+        voices = TaiTtsVoices.of(model);
+        voicesPick = pick;
         offered = answer || TaiTierPolicy.platformAllows(TaiTierPolicy.Env.forDevice(app), TaiFunction.READ_ALOUD);
         availabilityKnown = true;
         availabilityCheckedAt = startedAt;
@@ -295,7 +319,6 @@ public final class TaiReadAloud {
             awaitStop(pendingStop);
             List<TaiTtsChunker.Span> sentences = TaiTtsChunker.spans(text);
             TaiManager manager = TaiManager.getInstance(app);
-            TaiSettings settings = voice == null ? new TaiSettings(app) : null;
             int count = sentences.size();
             // Nothing to say (punctuation only) ends as a reading that was heard through.
             completed = count == 0;
@@ -306,9 +329,11 @@ public final class TaiReadAloud {
                     int index = i;
                     MAIN.post(() -> listener.onSentence(index, count, sentence.start, sentence.end));
                 }
-                JSONObject body = new JSONObject().put("input", sentence.text);
-                // Read now rather than once: a voice picked on the card is heard from this sentence.
-                body.put("voice", voice != null ? voice : settings.getTtsVoice());
+                // As it was written: how a sentence has to end for a model is that model's own matter.
+                JSONObject body = new JSONObject().put("input", text.substring(sentence.start, sentence.end));
+                // None leaves it to the settings, read for every sentence: a voice picked on the card is
+                // heard from the next one.
+                if (voice != null) body.put("voice", voice);
                 if (speed != null) body.put("speed", (double) speed);
                 JSONObject result;
                 reading.setInFlight(true);

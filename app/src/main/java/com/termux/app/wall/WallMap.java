@@ -37,16 +37,23 @@ public final class WallMap {
 
     /**
      * The column in front. {@code homeColumn} is Home's row where it stands now: a page from 0, -1 the
-     * Assistant's, between two while they slide. {@code position} is the stack's ({@code 0} Home, {@code n}
-     * Workspace n), between two while it moves.
+     * Assistant's, between two while they slide. The stack is {@code share} of the way from the place at level
+     * {@code from} (0 Home's row, n Workspace n) to the one at {@code to}.
      */
-    public static float column(float homeColumn, int homePages, float position, boolean beside,
+    public static float column(float homeColumn, int homePages, int from, int to, float share, boolean beside,
                                @NonNull Windows windows) {
-        int level = (int) Math.floor(Math.max(0f, position));
-        float on = Math.max(0f, position) - level;
-        float at = columnOf(level, homeColumn, homePages, beside, windows);
-        if (on == 0f) return at;
-        return at + (columnOf(level + 1, homeColumn, homePages, beside, windows) - at) * on;
+        float at = columnOf(from, homeColumn, homePages, beside, windows);
+        return share == 0f ? at : at + (columnOf(to, homeColumn, homePages, beside, windows) - at) * share;
+    }
+
+    /** The column of the place at {@code level} at rest: Home's page {@code column}, or a Workspace's window from 0. */
+    public static float columnOf(int level, int column, int homePages, boolean beside) {
+        return column + (level > 0 && beside ? homePages : 0);
+    }
+
+    /** The row of the place at {@code level} at rest; {@code firstLevel} as in {@link #row}. */
+    public static float rowOf(int level, boolean beside, int firstLevel) {
+        return rowOf(level, 0f, beside ? 1 : firstLevel);
     }
 
     private static float columnOf(int level, float homeColumn, int homePages, boolean beside,
@@ -55,9 +62,21 @@ public final class WallMap {
         return (beside ? homePages : 0) + windows.columnAt(level);
     }
 
-    /** The row in front; {@code firstLevel} is the stack's top: 0 Home, or 1 where there is none. */
-    public static float row(float position, int firstLevel, boolean beside) {
-        return Math.max(0f, position - (beside ? 1 : firstLevel));
+    /**
+     * The row in front; {@code firstLevel} is the stack's top: 0 Home, or 1 where there is none. The Assistant has the
+     * row of the Workspace it stands beside, {@code assistantBy} (0: Home's), and gives it up on the way to Home.
+     * The rest as in {@link #column}.
+     */
+    public static float row(float homeColumn, int assistantBy, int from, int to, float share, boolean beside,
+                            int firstLevel) {
+        int top = beside ? 1 : firstLevel;
+        float home = Math.max(0, assistantBy - top) * Math.max(0f, Math.min(1f, -homeColumn));
+        float at = rowOf(from, home, top);
+        return share == 0f ? at : at + (rowOf(to, home, top) - at) * share;
+    }
+
+    private static float rowOf(int level, float home, int top) {
+        return level == 0 ? home : Math.max(0, level - top);
     }
 
     /**

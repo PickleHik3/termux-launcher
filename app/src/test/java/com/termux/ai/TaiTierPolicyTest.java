@@ -63,6 +63,20 @@ public class TaiTierPolicyTest {
     }
 
     @Test
+    public void phononIsOfferedWhereTheProcessorRunsItAndNeverReplacesKitten() {
+        for (int gb : new int[] {6, 12, 16}) {
+            Env runs = env(gb, GpuPath.YES), cannot = runs.withPhonon(false);
+            assertEquals(Offer.SUGGESTED, TaiTierPolicy.offer(runs, TaiModelCatalog.PHONON_TTS_ID));
+            assertEquals(Offer.HIDDEN, TaiTierPolicy.offer(cannot, TaiModelCatalog.PHONON_TTS_ID));
+            assertEquals(TaiModelCatalog.KITTEN_TTS_NANO_ID, TaiTierPolicy.automatic(runs, TaiFunction.READ_ALOUD).modelId);
+            assertEquals(TaiModelCatalog.PHONON_TTS_ID, TaiTierPolicy.fallbackChain(runs, TaiFunction.READ_ALOUD).get(0).modelId);
+            for (Choice choice : TaiTierPolicy.fallbackChain(cannot, TaiFunction.READ_ALOUD)) assertNull(choice.modelId);
+        }
+        // What the other facts about the phone make of it does not lose this one.
+        assertFalse(env(12, GpuPath.YES).withPhonon(false).withTinyAsr(false).phonon);
+    }
+
+    @Test
     public void tier2At12GbIsE2bAssistant() {
         Env env = env(12, GpuPath.YES);
         assertModel(E2B, "gpu", TaiTierPolicy.automatic(env, TaiFunction.ASSISTANT));

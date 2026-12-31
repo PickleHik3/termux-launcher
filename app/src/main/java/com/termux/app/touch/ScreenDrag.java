@@ -1,4 +1,4 @@
-package com.termux.app.tiling;
+package com.termux.app.touch;
 
 /**
  * The screen as something a finger outside the panes moves: a swipe on the Dock, on its top row or
@@ -28,7 +28,7 @@ public interface ScreenDrag {
 
     /**
      * The finger let go at {@code travelPx}, moving at {@code velocityPx} px/s. Lands the step
-     * {@link ScreenDragPolicy#release} answers, or goes back; the step landed.
+     * {@code ScreenDragPolicy#release} answers, or goes back; the step landed.
      */
     int end(float travelPx, float velocityPx, float commitPx);
 

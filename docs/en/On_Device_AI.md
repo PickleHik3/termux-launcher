@@ -194,7 +194,7 @@ The launcher puts the phone in a tier by its RAM. Swap and "virtual RAM" do not 
 Whisper picks the English-only file when the phone is set to English. When the automatic pick is
 not installed, the feature falls back down its chain: for example, Tidy dictation tries E4B next
 and then raw text, and search by meaning takes the other EmbeddingGemma 2 file and then
-EmbeddingGemma 300M.
+EmbeddingGemma 300M. Read aloud takes Phonon when KittenTTS is not installed and Phonon is.
 
 ## Connect an AI app
 <!-- asked: how do i connect another app to local ai | my ai client cannot connect to the endpoint | openai endpoint -->
@@ -333,7 +333,7 @@ and you stay where you are unless you ask it to take you there.
   for it.
 
 **Settings › AI › Assistant** has the rest: the **AI page** switch, which adds the Assistant as a
-page left of Home's first page, and what it **Runs on**. With an online model it also shows what the Assistant
+page left of Home and your Workspaces, and what it **Runs on**. With an online model it also shows what the Assistant
 may do, what it uses ([memory, skills, projects](#teach-the-assistant-and-let-it-remember) and
 [extensions](#add-extensions-to-the-assistant)) and how it answers. A change there counts from the next answer, and only for answers from an
 online model.

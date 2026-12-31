@@ -21,9 +21,11 @@ import java.util.Properties;
  * records the system's Home and Lock wallpaper ids as they stood right after the still was set, so
  * a wallpaper set by anyone since (the Photo page, another app) is seen: such a memory is stale, a
  * new one is taken before the next still, and Back to photo leaves the phone's wallpaper alone.
- * The pictures live in {@code wallpaper/live-restore/} ({@link #HOME_FILE}, {@link #LOCK_FILE})
- * and the rest in {@link #MARKER_FILE}; nothing there is a {@code living:} or {@code animated:}
- * value, so {@code WallpaperSlots.dropRetiredLiveWallpapers} neither reads nor clears it.</p>
+ * A photo the launcher alone wore over a still ({@link #LAUNCHER_FILE}) is remembered beside the
+ * phone's own, so both come back. The pictures live in {@code wallpaper/live-restore/}
+ * ({@link #HOME_FILE}, {@link #LOCK_FILE}, {@link #LAUNCHER_FILE}) and the rest in
+ * {@link #MARKER_FILE}; nothing there is a {@code living:} or {@code animated:} value, so
+ * {@code WallpaperSlots.dropRetiredLiveWallpapers} neither reads nor clears it.</p>
  */
 final class LiveRestorePlan {
 
@@ -31,6 +33,7 @@ final class LiveRestorePlan {
     static final String DIR = "live-restore";
     static final String HOME_FILE = "home.png";
     static final String LOCK_FILE = "lock.png";
+    static final String LAUNCHER_FILE = "launcher.png";
     /** Written last: a reader that finds it finds the pictures already there. */
     static final String MARKER_FILE = "memory.properties";
     /** The still that was set, kept so a set can be retried; under {@code files/wallpaper/live/}. */
@@ -56,20 +59,36 @@ final class LiveRestorePlan {
         /** The system's Home and Lock wallpaper ids right after the still was set; 0 or less when unknown. */
         final int stillHomeId;
         final int stillLockId;
+        /**
+         * {@link #LAUNCHER_FILE} holds a photo set for the launcher alone after the memory was taken:
+         * the launcher wore it while the phone went on showing the still.
+         */
+        final boolean hasLauncherFile;
 
         Memory(boolean hasHome, boolean homeAppOnly, @Nullable String lockRecord, boolean hasLockFile,
                int stillHomeId, int stillLockId) {
+            this(hasHome, homeAppOnly, lockRecord, hasLockFile, stillHomeId, stillLockId, false);
+        }
+
+        private Memory(boolean hasHome, boolean homeAppOnly, @Nullable String lockRecord, boolean hasLockFile,
+                       int stillHomeId, int stillLockId, boolean hasLauncherFile) {
             this.hasHome = hasHome;
             this.homeAppOnly = homeAppOnly;
             this.lockRecord = lockRecord;
             this.hasLockFile = hasLockFile;
             this.stillHomeId = stillHomeId;
             this.stillLockId = stillLockId;
+            this.hasLauncherFile = hasLauncherFile;
         }
 
         @NonNull
         Memory withStillIds(int homeId, int lockId) {
-            return new Memory(hasHome, homeAppOnly, lockRecord, hasLockFile, homeId, lockId);
+            return new Memory(hasHome, homeAppOnly, lockRecord, hasLockFile, homeId, lockId, hasLauncherFile);
+        }
+
+        @NonNull
+        Memory withLauncherFile(boolean has) {
+            return new Memory(hasHome, homeAppOnly, lockRecord, hasLockFile, stillHomeId, stillLockId, has);
         }
 
         /** Whether there is anything to put back. */
@@ -80,7 +99,8 @@ final class LiveRestorePlan {
         @NonNull
         String serialize() {
             return "home=" + hasHome + "\nhomeAppOnly=" + homeAppOnly + "\nlock=" + (lockRecord == null ? "" : lockRecord)
-                + "\nlockFile=" + hasLockFile + "\nstillHomeId=" + stillHomeId + "\nstillLockId=" + stillLockId + "\n";
+                + "\nlockFile=" + hasLockFile + "\nstillHomeId=" + stillHomeId + "\nstillLockId=" + stillLockId
+                + "\nlauncherFile=" + hasLauncherFile + "\n";
         }
 
         /** The memory {@code text} holds; null when it is not one. */
@@ -100,7 +120,8 @@ final class LiveRestorePlan {
                 TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME.equals(lock) || TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO.equals(lock)
                     ? lock : null,
                 Boolean.parseBoolean(p.getProperty("lockFile")),
-                intOr(p.getProperty("stillHomeId"), 0), intOr(p.getProperty("stillLockId"), 0));
+                intOr(p.getProperty("stillHomeId"), 0), intOr(p.getProperty("stillLockId"), 0),
+                Boolean.parseBoolean(p.getProperty("launcherFile")));
         }
 
         private static int intOr(@Nullable String v, int fallback) {
@@ -174,7 +195,7 @@ final class LiveRestorePlan {
     /**
      * Whether the memory goes when the user applies a photo themselves: it is stale, because the
      * phone's wallpaper is no longer the still. A launcher-only photo leaves the phone showing the
-     * still, so the memory (the photos under it) stays for Back to photo.
+     * still, so the memory (the photos under it) stays for Back to photo, which gives both back.
      */
     static boolean dropOnPhotoChosen(@Nullable Memory memory, int homeId, int lockId) {
         return memory != null && !stillIsOnPhone(memory, homeId, lockId);
@@ -189,6 +210,10 @@ final class LiveRestorePlan {
             HOME_APP_ONLY,
             /** Lock's picture to the lock screen. */
             LOCK_PHONE,
+            /** {@link #LAUNCHER_FILE} to the launcher alone. */
+            LAUNCHER_ONLY,
+            /** Home's picture to the phone, behind the launcher's own. */
+            HOME_BEHIND,
         }
 
         @NonNull final Kind kind;
@@ -207,17 +232,19 @@ final class LiveRestorePlan {
     /**
      * The sets that put {@code memory} back, Home first. A Lock that was Same as Home rides along
      * with a phone Home set; a Lock photo is set after it. A Home that was the launcher's own goes
-     * back to the launcher alone, and the lock picture beside it to the lock screen. Empty when
-     * nothing is known.
+     * back to the launcher alone, and the lock picture beside it to the lock screen. A photo the
+     * launcher wore since comes first and Home's goes to the phone behind it, so the launcher never
+     * shows the phone's on the way. Empty when nothing is known.
      */
     @NonNull
     static List<Step> steps(@NonNull Memory memory) {
-        List<Step> out = new ArrayList<>(2);
+        List<Step> out = new ArrayList<>(3);
         boolean sameAsHome = TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME.equals(memory.lockRecord);
+        if (memory.hasLauncherFile) out.add(new Step(Step.Kind.LAUNCHER_ONLY, 0, null));
         if (memory.hasHome && memory.homeAppOnly) {
-            out.add(new Step(Step.Kind.HOME_APP_ONLY, 0, null));
+            if (!memory.hasLauncherFile) out.add(new Step(Step.Kind.HOME_APP_ONLY, 0, null));
         } else if (memory.hasHome) {
-            out.add(new Step(Step.Kind.HOME_PHONE, sameAsHome ? FLAG_HOME | FLAG_LOCK : FLAG_HOME,
+            out.add(new Step(memory.hasLauncherFile ? Step.Kind.HOME_BEHIND : Step.Kind.HOME_PHONE, sameAsHome ? FLAG_HOME | FLAG_LOCK : FLAG_HOME,
                 sameAsHome ? TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME : null));
         }
         boolean lockApplied = memory.hasHome && !memory.homeAppOnly && sameAsHome;

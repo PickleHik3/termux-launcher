@@ -3,8 +3,10 @@ package com.termux.app.wall;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.page.PlaceSide;
 import com.termux.app.tiling.PlaceMap;
 import com.termux.app.tiling.StackAxis;
+import com.termux.app.tiling.StackStep;
 
 import org.junit.Test;
 
@@ -19,7 +21,25 @@ public class WallMapTest {
     private static final float EPS = 1e-4f;
 
     private static float column(float home, int pages, float position, boolean beside, float... windows) {
-        return WallMap.column(home, pages, position, beside, level -> level <= windows.length ? windows[level - 1] : 0f);
+        StackAxis axis = beside ? StackAxis.BESIDE : StackAxis.BELOW;
+        return column(home, pages, position, StackStep.ofHome(axis), axis, windows);
+    }
+
+    private static float column(float home, int pages, float position, StackStep step, StackAxis axis, float... windows) {
+        int from = (int) position;
+        return WallMap.column(home, pages, step.levelAt(from, axis), step.levelAt(from + 1, axis), position - from,
+            axis.sideways(), level -> level <= windows.length ? windows[level - 1] : 0f);
+    }
+
+    private static float row(float position, int firstLevel, boolean beside) {
+        StackAxis axis = beside ? StackAxis.BESIDE : StackAxis.BELOW;
+        return row(0f, 0, position, StackStep.ofHome(axis), axis, firstLevel);
+    }
+
+    private static float row(float home, int assistantBy, float position, StackStep step, StackAxis axis, int firstLevel) {
+        int from = (int) position;
+        return WallMap.row(home, assistantBy, step.levelAt(from, axis), step.levelAt(from + 1, axis), position - from,
+            axis.sideways(), firstLevel);
     }
 
     @Test public void homePagesAndWindowsShareTheirColumns() {
@@ -27,17 +47,17 @@ public class WallMapTest {
         assertEquals("Home page 2", 1f, column(1f, 2, 0f, false), EPS);
         assertEquals("the first window, from Home page 2", 0f, column(1f, 2, 1f, false, 0f), EPS);
         assertEquals("the third window of Workspace 2", 2f, column(0f, 2, 2f, false, 0f, 2f), EPS);
-        assertEquals("rows go down from Home", 2f, WallMap.row(2f, 0, false), EPS);
-        assertEquals("with no Home Workspace 1 is the top", 0f, WallMap.row(1f, 1, false), EPS);
+        assertEquals("rows go down from Home", 2f, row(2f, 0, false), EPS);
+        assertEquals("with no Home Workspace 1 is the top", 0f, row(1f, 1, false), EPS);
     }
 
     @Test public void besideHomeWorkspaceOneGoesOnWhereHomeEnds() {
         assertEquals(2f, column(1f, 2, 1f, true, 0f), EPS);
         assertEquals(3f, column(1f, 2, 1f, true, 1f), EPS);
         assertEquals("the others hang below it", 2f, column(1f, 2, 3f, true, 0f, 0f, 0f), EPS);
-        assertEquals("in Home's row", 0f, WallMap.row(1f, 0, true), EPS);
-        assertEquals(0f, WallMap.row(0.4f, 0, true), EPS);
-        assertEquals(2f, WallMap.row(3f, 0, true), EPS);
+        assertEquals("in Home's row", 0f, row(1f, 0, true), EPS);
+        assertEquals(0f, row(0.4f, 0, true), EPS);
+        assertEquals(2f, row(3f, 0, true), EPS);
     }
 
     @Test public void overviewDrawsTheSamePlaces() {
@@ -50,7 +70,7 @@ public class WallMapTest {
                     boolean beside = axis.sideways();
                     int position = stop.number;
                     float home = stop.kind == PlaceMap.Kind.AI_PAGE ? -1f : Math.max(0, stop.page);
-                    assertEquals(axis + " " + stop, row, WallMap.row(position, 0, beside), EPS);
+                    assertEquals(axis + " " + stop, row, row(position, 0, beside), EPS);
                     // The Assistant's page stands left of column 0; a line that starts without it starts further right.
                     float column = column(home, 3, position, beside);
                     if (row == 0) assertEquals(axis + " " + stop, i - 1f, column, EPS);
@@ -84,11 +104,37 @@ public class WallMapTest {
                 float y = 0f;
                 for (float p = 0.001f; p <= 3f; p += 0.001f) {
                     float nextX = column(home, 3, p, beside, 3f, 0f, 1f);
-                    float nextY = WallMap.row(p, 0, beside);
+                    float nextY = row(p, 0, beside);
                     assertTrue("no jump at " + p, Math.abs(nextX - x) < 0.01f && Math.abs(nextY - y) < 0.01f);
                     x = nextX;
                     y = nextY;
                 }
+            }
+        }
+    }
+
+    /** The Assistant stands left of every Workspace, on that one's row of the picture. */
+    @Test public void theAssistantHasTheRowOfTheWorkspaceItStandsBeside() {
+        for (StackAxis axis : StackAxis.values()) {
+            StackStep home = StackStep.ofHome(axis);
+            int top = axis.sideways() ? 1 : 0;
+            assertEquals("beside Workspace 3", 3f - top, row(-1f, 3, 0f, home, axis, 0), EPS);
+            assertEquals("beside Home", 0f, row(-1f, 0, 0f, home, axis, 0), EPS);
+            assertEquals("Home itself stays at the top", 0f, row(0f, 3, 0f, home, axis, 0), EPS);
+            // From a Workspace and on to its neighbours, sideways and up and down: no jump, from place to place.
+            int pages = axis.sideways() ? 2 : 0;
+            for (StackStep step : new StackStep[] {new StackStep(PlaceSide.RIGHT, 3),
+                    new StackStep(PlaceSide.BELOW, 4), new StackStep(PlaceSide.ABOVE, 2)}) {
+                float x = -1f, y = 3f - top;
+                for (int i = 0; i <= 1000; i++) {
+                    float nextX = column(-1f, 2, i / 1000f, step, axis, 0f, 1f, 2f, 3f);
+                    float nextY = row(-1f, 3, i / 1000f, step, axis, 0);
+                    assertTrue(step + " jumps at " + i, Math.abs(nextX - x) < 0.01f && Math.abs(nextY - y) < 0.01f);
+                    x = nextX;
+                    y = nextY;
+                }
+                assertEquals(step.toString(), pages + step.level - 1f, x, EPS);
+                assertEquals(step.toString(), step.level - top, y, EPS);
             }
         }
     }

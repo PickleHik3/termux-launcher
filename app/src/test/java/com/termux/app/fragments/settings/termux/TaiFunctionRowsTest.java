@@ -413,6 +413,21 @@ public class TaiFunctionRowsTest {
         }
     }
 
+    /** The list obeys the policy: a phone whose processor can't run Phonon is offered KittenTTS alone. */
+    @Test
+    public void aVoiceThisPhoneCannotRunIsNotListed() {
+        List<TaiFunctionRows.CatalogItem> voices = new ArrayList<>();
+        for (String id : Arrays.asList(com.termux.ai.TaiModelCatalog.KITTEN_TTS_NANO_ID, com.termux.ai.TaiModelCatalog.PHONON_TTS_ID)) {
+            com.termux.ai.TaiModelCatalog.CatalogEntry entry = com.termux.ai.TaiModelCatalog.get(id);
+            voices.add(new TaiFunctionRows.CatalogItem(new ModelInfo(id, entry.sizeBytes, entry.capabilities, entry.backend)));
+        }
+        Env env = env(8, 34, GpuPath.YES);
+        assertEquals(Arrays.asList(com.termux.ai.TaiModelCatalog.KITTEN_TTS_NANO_ID, com.termux.ai.TaiModelCatalog.PHONON_TTS_ID),
+            idsOf(TaiFunctionRows.getModels(env.withPhonon(true), voices, Collections.<String>emptySet()).get(TaiFunctionRows.Group.VOICE_OUTPUT)));
+        assertEquals(Collections.singletonList(com.termux.ai.TaiModelCatalog.KITTEN_TTS_NANO_ID),
+            idsOf(TaiFunctionRows.getModels(env.withPhonon(false), voices, Collections.<String>emptySet()).get(TaiFunctionRows.Group.VOICE_OUTPUT)));
+    }
+
     /** Add a model lists what the policy suggests on this phone first, then the rest, each in the groups' order. */
     @Test
     public void addAModelShelvesWhatIsSuggestedAheadOfTheRest() {

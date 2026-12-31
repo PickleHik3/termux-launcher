@@ -18,8 +18,10 @@ public final class TaiModelCatalog {
     public static final String PARAKEET_REDUX_ID = "parakeet-redux";
     /** The Parakeet before it; only a phone that has it still lists it. */
     public static final String PARAKEET_TDT_V3_ID = "parakeet-tdt-0.6b-v3";
-    /** The one speech-output entry: KittenTTS nano 0.8, the Model centre's "Read aloud" row. */
+    /** KittenTTS nano 0.8, the voice model a first download of Read aloud gets. */
     public static final String KITTEN_TTS_NANO_ID = "kittentts-nano-0.8";
+    /** Phonon 31M, the one that starts to speak almost at once. */
+    public static final String PHONON_TTS_ID = "phonon-31m-en";
     /** EmbeddingGemma 300M: the v1 .tflite embedder, kept below the EmbeddingGemma 2 entries. */
     public static final String EMBEDDING_GEMMA_300M_ID = "embeddinggemma-300m";
     /** EmbeddingGemma 2 Text+Vision 440M: the recommended embedder (text input only for now). */
@@ -56,7 +58,7 @@ public final class TaiModelCatalog {
 
     /** {@link #entries()} minus speech models (speech-to-text and speech output) and embedding-only
      *  models — the chat catalog screen, the installed chat-model list, and the default-assistant
-     *  picker should never show a Whisper, KittenTTS or EmbeddingGemma entry alongside chat models.
+     *  picker should never show a Whisper, voice or EmbeddingGemma entry alongside chat models.
      *  Speech models get their own sections on the Speech segment, embedders their own section at
      *  the foot of the Chat segment ({@link #embeddingEntries()}). */
     @NonNull
@@ -235,9 +237,9 @@ public final class TaiModelCatalog {
         // download). See scripts/tts-eval/.
         final String kittenRevision = "d4662d891f9bf54b3d93432610d0d296d229e026";
         final String matchaRevision = "8d650e794583c0b0869c87027c2f3a7c293902cb";
-        entries.put(KITTEN_TTS_NANO_ID, kittenTtsAvailable(
+        entries.put(KITTEN_TTS_NANO_ID, voiceAvailable(
             KITTEN_TTS_NANO_ID, "KittenTTS Nano 0.8", "Read aloud (English)",
-            "litert-community/kitten-tts-nano-0.8", kittenRevision,
+            "litert-community/kitten-tts-nano-0.8", kittenRevision, KittenTtsRuntime.ARCHITECTURE, "fp32",
             KittenTtsRuntime.PREDICTOR_FILE, 94_365_672L,
             "0ca50bbf3c2fa1ba2c779e3851a5d3c8e59dbb68790a6c392d03eff4fac49296",
             "90 MB", "4GB+",
@@ -254,6 +256,37 @@ public final class TaiModelCatalog {
                     "5b3493a8cd4d20b72c7b91415afaf3f32335ebd81f349698e1cedc898c59f979"),
                 hfSidecar("litert-community/Matcha-TTS", matchaRevision, KittenTtsRuntime.PHONEMIZER_META_FILE,
                     "7b87bfeaaa072be236e8491d771b0cb97cc92c3e5d83e3558fff8849868810f5"))));
+        // Phonon 31M speech output (gradium/phonon-31m-en, Apache-2.0, not gated), served by
+        // PhononTtsRuntime: the q8 weights, the config and the tokenizer from the model's repo, and four
+        // of the voices of gradium/phonon-voices (Apache-2.0), which names its files by id. sizeBytes is
+        // the whole package. Hashes: Hugging Face's for the LFS files, taken after download for the two
+        // JSON files.
+        final String phononRepo = "gradium/phonon-31m-en", phononVoicesRepo = "gradium/phonon-voices";
+        final String phononRevision = "92741c5b07d085ff840e26fea8ce43110b87852f";
+        final String phononVoicesRevision = "6eb682034a8b7ddf8b0cc14664975b93f1bcb403";
+        entries.put(PHONON_TTS_ID, voiceAvailable(
+            PHONON_TTS_ID, "Phonon 31M", "Read aloud (English)",
+            phononRepo, phononRevision, PhononTtsRuntime.ARCHITECTURE, "q8",
+            PhononTtsRuntime.WEIGHTS_FILE, 65_819_497L,
+            "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae",
+            "63 MB", "4GB+",
+            Arrays.asList(
+                hfSidecar(phononRepo, phononRevision, PhononTtsRuntime.CONFIG_FILE,
+                    "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"),
+                hfSidecar(phononRepo, phononRevision, PhononTtsRuntime.TOKENIZER_FILE,
+                    "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"),
+                hfSidecar(phononVoicesRepo, phononVoicesRevision, "voices/zUCxzrOrugTSis03.safetensors",
+                    PhononTtsRuntime.voiceFile(TaiTtsVoices.EDWIN),
+                    "ff1d0735b8b45710462b1d1f846da040f970c6eb62c7c2f36dbfb8e5bde74f1e"),
+                hfSidecar(phononVoicesRepo, phononVoicesRevision, "voices/GgfEkEJtxZR7gnpy.safetensors",
+                    PhononTtsRuntime.voiceFile(TaiTtsVoices.FREYA),
+                    "eb3cd47418349e618408c16bea7153988b3ad04b41a6033039dd474a9a4dcd23"),
+                hfSidecar(phononVoicesRepo, phononVoicesRevision, "voices/4SZHfMpw-p46Ywgs.safetensors",
+                    PhononTtsRuntime.voiceFile(TaiTtsVoices.HARPER),
+                    "6b3da6e2d796a20c51af892c482bd6509fb88267a221aff83c870843dee2a123"),
+                hfSidecar(phononVoicesRepo, phononVoicesRevision, "voices/d9XCyhjo4JhkHF1d.safetensors",
+                    PhononTtsRuntime.voiceFile(TaiTtsVoices.MILES),
+                    "eab20e4f159b48cfbc01b1885804e24f681f80e7a64f909182763a4e3361bee8"))));
 
         // EmbeddingGemma 2 (litert-community, Apache-2.0, not gated), one .litertlm bundle each with
         // its tokenizer inside, served by LiteRtLmEmbeddingRuntime through LiteRT-LM's EmbeddingEngine.
@@ -447,15 +480,16 @@ public final class TaiModelCatalog {
             sidecars);
     }
 
-    /** A speech-output entry: the predictor graph as the artifact, the rest of the package as
-     *  sidecars, {@link KittenTtsRuntime#ARCHITECTURE} so the router picks that engine. */
-    private static CatalogEntry kittenTtsAvailable(String id, String name, String role, String repo, String revision,
-                                                   String artifactPath, long packageSize, String sha256,
-                                                   String sizeEstimate, String ramTier,
-                                                   List<CatalogEntry.Sidecar> sidecars) {
+    /** A speech-output entry: the main file as the artifact, the rest of the package as sidecars,
+     *  and the architecture by which the router picks the engine. */
+    private static CatalogEntry voiceAvailable(String id, String name, String role, String repo, String revision,
+                                               String architecture, String quantization,
+                                               String artifactPath, long packageSize, String sha256,
+                                               String sizeEstimate, String ramTier,
+                                               List<CatalogEntry.Sidecar> sidecars) {
         LinkedHashSet<String> capabilities = setOf(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH);
         return new CatalogEntry(id, name, role, repo, revision, artifactPath, "Apache-2.0", packageSize,
-            false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, KittenTtsRuntime.ARCHITECTURE, "fp32",
+            false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, architecture, quantization,
             128, 128, 128, ramGb(ramTier), sha256, capabilities, null, null,
             "text_to_speech", "text_to_speech", tags("Voice"), sizeEstimate, ramTier, false, true, "",
             sidecars);

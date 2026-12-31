@@ -352,7 +352,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
 
         /** The screen a swipe on the Dock moves with the finger; null where a swipe only steps. */
-        @Nullable default com.termux.app.tiling.ScreenDrag screenDrag() {
+        @Nullable default com.termux.app.touch.ScreenDrag screenDrag() {
             return null;
         }
 
@@ -8159,7 +8159,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 return false;
         }
         boolean sideways = DockSwipePolicy.sideways(way);
-        com.termux.app.tiling.ScreenDrag screen = mSwipeFollows ? mListener.screenDrag() : null;
+        com.termux.app.touch.ScreenDrag screen = mSwipeFollows ? mListener.screenDrag() : null;
         if (screen != null) {
             cancelGestures();
             mFinger.spend();

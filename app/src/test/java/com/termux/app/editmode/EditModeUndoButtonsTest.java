@@ -7,7 +7,9 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,6 +17,7 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.app.chrome.wallpaper.WallpaperSteps;
 import com.termux.app.controlbar.dock.edit.DockEdit;
@@ -33,8 +36,10 @@ import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.overview.PagesJournal;
 import com.termux.app.terminal.inappkeyboard.KeyEdits;
+import com.termux.app.settings.ScreenRefresh;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingProvider;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -65,6 +70,20 @@ public class EditModeUndoButtonsTest {
     private EditModeController mController;
     private FrameLayout mLayer;
     @Nullable private EditJournal mJournal;
+    /** The launcher's stored settings, and two of them as the cards read and write them. */
+    private final SharedPreferences mStored = ApplicationProvider.getApplicationContext()
+        .getSharedPreferences("undo-buttons", Context.MODE_PRIVATE);
+    private final EditSession.Keyed mKeyed = new EditSession.Keyed() {
+        @Nullable @Override public Object get(@NonNull String key) {
+            if (DOCK_CLOCK_FACE.equals(key)) return mStored.getString(TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE, "digital");
+            if (MONOCHROME.equals(key)) return mStored.getBoolean(TERMUX_APP.KEY_APP_LAUNCHER_BW_ICONS, false) ? "on" : "off";
+            return null;
+        }
+        @Override public void set(@NonNull String key, @NonNull Object value) {
+            if (DOCK_CLOCK_FACE.equals(key)) mStored.edit().putString(TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE, (String) value).commit();
+            if (MONOCHROME.equals(key)) mStored.edit().putBoolean(TERMUX_APP.KEY_APP_LAUNCHER_BW_ICONS, "on".equals(value)).commit();
+        }
+    };
 
     @Before
     public void setUp() {
@@ -73,7 +92,7 @@ public class EditModeUndoButtonsTest {
         mLayer = new FrameLayout(activity);
         activity.setContentView(mLayer);
         TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore());
-        mController = new EditModeController(new EditModeController.Host() {
+        mController = new EditModeController(new EditModeController.PanesHost() {
             @NonNull @Override public Context context() { return activity; }
             @Override public ViewGroup editorLayer() { return mLayer; }
             @NonNull @Override public TrmxLookStore looks() { return looks; }
@@ -88,6 +107,13 @@ public class EditModeUndoButtonsTest {
             @Nullable @Override public EditSession.Home home() { return null; }
             @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
             @Override public void onLeft() { }
+            @Nullable @Override public EditSession.Keyed panes() { return mKeyed; }
+            @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
+            @Override public void openFonts() { }
+            @Nullable @Override public EditSession.Bar bar() { return null; }
+            @Nullable @Override public View barView() { return null; }
+            @Override public boolean raiseBar() { return false; }
+            @Override public void lowerBar() { }
         });
         // Edit mode hands its journal to every provider as it opens.
         mController.registerProvider(new ThingProvider() {
@@ -134,6 +160,24 @@ public class EditModeUndoButtonsTest {
         return res.getString(undo) + " | "
             + (changes == 0 ? res.getString(com.termux.R.string.edit_mode_revert_label_none)
                 : res.getQuantityString(com.termux.R.plurals.edit_mode_revert_label, changes, changes));
+    }
+
+    /** A setting changed on a card and then written by a command is the command's: its step goes, and the buttons say so. */
+    @Test
+    public void aSettingACommandWritesMeanwhileLeavesTheButtons() {
+        ScreenRefresh screen = new ScreenRefresh(mStored, new Handler(Looper.getMainLooper())::post, part -> {
+            if (part == ScreenRefresh.Part.EDIT_CARD) mController.refreshFromOutside();
+        });
+        for (String key : new String[] {EditSession.Keyed.DOCK_CLOCK_FACE, EditSession.Keyed.MONOCHROME}) {
+            boolean clock = EditSession.Keyed.DOCK_CLOCK_FACE.equals(key);
+            mController.setKeyedChoice(key, clock ? "analog" : "on");
+            idle();
+            assertTrue(key + ": " + buttons(), buttons().startsWith(said(com.termux.R.string.edit_mode_undo_label, 1)));
+            mKeyed.set(key, clock ? "flip" : "off");
+            idle();
+            assertTrue(key + ": " + buttons(), buttons().startsWith(said(com.termux.R.string.edit_mode_undo_label_none, 0)));
+        }
+        screen.close();
     }
 
     @Test

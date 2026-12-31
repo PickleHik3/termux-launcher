@@ -308,9 +308,9 @@ public class TilingTabStripLookTest {
     @Test public void aSwipeOnTheBarMovesTheScreenAndAPressedDragPicksUp() {
         java.util.List<String> heard = new java.util.ArrayList<>();
         View host = new View(ApplicationProvider.getApplicationContext());
-        com.termux.app.tiling.ScreenDrag screen = screen(heard);
+        com.termux.app.touch.ScreenDrag screen = screen(heard);
         TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
-            @Override public com.termux.app.tiling.ScreenDrag screenDrag() { return screen; }
+            @Override public com.termux.app.touch.ScreenDrag screenDrag() { return screen; }
             @Override public void onTabPressed(long paneId) { heard.add("pressed"); }
             @Override public void onTabHeld(long paneId, float rawX, float rawY) { heard.add("tab"); }
             @Override public void onGripHeld(long shownId, float rawX, float rawY) { heard.add("pane"); }
@@ -341,9 +341,9 @@ public class TilingTabStripLookTest {
         android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
         View host = new View(activity);
         activity.setContentView(host);
-        com.termux.app.tiling.ScreenDrag screen = screen(heard);
+        com.termux.app.touch.ScreenDrag screen = screen(heard);
         TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
-            @Override public com.termux.app.tiling.ScreenDrag screenDrag() { return screen; }
+            @Override public com.termux.app.touch.ScreenDrag screenDrag() { return screen; }
             @Override public void onTabPressed(long paneId) { }
             @Override public void onTabHeld(long paneId, float rawX, float rawY) { }
             @Override public void onGripHeld(long shownId, float rawX, float rawY) { heard.add("pane"); }
@@ -380,8 +380,8 @@ public class TilingTabStripLookTest {
     }
 
     /** A screen a swipe moves, saying which way it set off. */
-    private static com.termux.app.tiling.ScreenDrag screen(java.util.List<String> heard) {
-        return new com.termux.app.tiling.ScreenDrag() {
+    private static com.termux.app.touch.ScreenDrag screen(java.util.List<String> heard) {
+        return new com.termux.app.touch.ScreenDrag() {
             @Override public boolean begin(boolean sideways, int step) {
                 heard.add("screen " + (sideways ? "sideways " : "upright ") + step);
                 return true;

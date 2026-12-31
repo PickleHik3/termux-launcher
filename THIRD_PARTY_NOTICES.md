@@ -49,6 +49,11 @@ and in the source files' own headers. The same texts are in the app's
   `scripts/tts-eval/` and `scripts/parakeet_replay_server.py` use the same upstream work.
   The adaptations change language, runtime integration, chunking and decoding; their comments
   describe the changes. This code ships in the APK; the model weights described below do not.
+- **[Phonon engine](https://github.com/gradium-ai/xn-ptts)** (`ptts` 0.10.2, with `xn` 0.2.17 by Laurent
+  Mazare) — MIT OR Apache-2.0 — by Gradium. `libtlphonon.so` is built from the unmodified crates and the
+  small binding in `phonon-host/`; it ships in the APK for arm64-v8a and x86_64. It statically links the
+  Rust standard library and the crates pinned in `phonon-host/Cargo.lock`, whose license texts are in
+  THIRD_PARTY_LICENSES.txt.
 - **[LiteRT-Models, TinyASR sample](https://github.com/john-rocky/LiteRT-Models)** — Apache-2.0.
   `TinyAsrFeatures.java`, `TinyAsrPack.java`, `TinyAsrSearch.java` and `TinyAsrSttRuntime.java`
   adapt the sample's `Mel.kt` and `TinyAsr.kt`, as the headers of the files say. The adaptations
@@ -354,6 +359,11 @@ by URL or from a file remain under the terms of their own model cards.
   Axel Springer News Media & Tech GmbH & Co. KG - Ideas Engineering. The MIT terms are those of the
   nlohmann/json notice below with this copyright line.
 
+- **[Phonon 31M](https://huggingface.co/gradium/phonon-31m-en)** and four of the
+  **[Phonon voices](https://huggingface.co/gradium/phonon-voices)** — Apache-2.0 — by Gradium. The app
+  downloads the q8 weights, the configuration, the tokenizer and the voice files as Gradium publishes
+  them. The bundled engine that runs them is credited under Vendored and adapted code above.
+
 No GPL phonemizer (espeak-ng) is used or downloaded.
 
 ## The Clear BSD License, for the OpenPhonemizer dictionary
@@ -407,7 +417,7 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 
 [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) reproduces the individual license notices
 from the pinned X11 dependencies, Noctalia, Nerd Fonts and its glyph sources, Chromium, DrJava,
-OpenAI CLIP, and the `tlstore-ui` crates and font. It is bundled
+OpenAI CLIP, the `tlstore-ui` crates and font, and the Phonon engine's crates. It is bundled
 with this document in the app's Open-source licenses screen. Source URLs identify each notice's
 origin; the X11 revisions are those pinned by termux-x11 at
 `9df8b767645aa0d0a2f2576767449df55b41962f`.

@@ -113,16 +113,6 @@ public enum StackAxis {
         return 0f;
     }
 
-    /** The stack's x shift of Home's column at {@code travel} (0 at rest, 1 wholly away), px. */
-    public float homeShiftXPx(float travel, int widthPx) {
-        return sideways() ? -travel * widthPx : 0f;
-    }
-
-    /** The stack's y shift of Home's column at {@code travel} (0 at rest, 1 wholly away), px. */
-    public float homeShiftYPx(float travel, int heightPx) {
-        return sideways() ? 0f : -travel * heightPx;
-    }
-
     /**
      * The release velocity across the strip, which a settle must not see: on Home's line Beside
      * the drag ignores vertical movement, so a vertical flick is no throw. Elsewhere it keeps both.

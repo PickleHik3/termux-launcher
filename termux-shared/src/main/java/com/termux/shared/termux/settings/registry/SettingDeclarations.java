@@ -126,7 +126,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration LAUNCHER_VIBRATION = SettingDeclaration.bool(
         "system.launcher_vibration", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_APP_LAUNCHER_ROW_HAPTICS, TERMUX_APP.DEFAULT_APP_LAUNCHER_ROW_HAPTICS,
-        SettingRefresh.RESTYLE).described("Launcher vibration",
+        SettingRefresh.LISTENER).described("Launcher vibration",
         "Gives a light tick as you slide over the Dock and the app index.")
         .saidAs("the dock vibrates when I swipe", "stop the buzz when I scroll through letters");
 
@@ -301,7 +301,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration NOTIFICATION_DOTS = SettingDeclaration.bool(
         "notifications.dots", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_notification_dots", false, SettingRefresh.RESTYLE).described(
+        "app_launcher_notification_dots", false, SettingRefresh.LISTENER).described(
         "Notification dots", "Marks app icons that have notifications.")
         .saidAs("I can't tell which apps have messages", "show a dot on apps with notifications");
 
@@ -577,7 +577,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration HOME_AI_PAGE = SettingDeclaration.bool(
         "home.ai_page", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_AI_PAGE,
         TERMUX_APP.DEFAULT_VALUE_TRMX_AI_PAGE, SettingRefresh.LISTENER).described("AI page",
-        "Adds the Assistant as a page to the left of your first Home page.")
+        "Adds the Assistant as a page to the left of Home and your Workspaces.")
         .saidAs("where is the assistant", "add the AI page", "I want to chat with the assistant",
             "remove the assistant page").notOffered();
 
@@ -585,7 +585,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration HOME_LOCK_LAYOUT = SettingDeclaration.bool(
         "home.lock_layout", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_home_layout_locked", false, SettingRefresh.RESTYLE).described(
+        "app_launcher_home_layout_locked", false, SettingRefresh.LISTENER).described(
         "Lock Home layout",
         "Stops icons and widgets from being moved by accident. Taps still open them.")
         .saidAs("unlock Home", "I can't move the icons on Home", "Home is locked",
@@ -597,7 +597,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration HOME_LABELS = SettingDeclaration.bool(
         "home.labels", SettingDeclaration.Store.APP_PREFERENCES, "app_launcher_home_labels_shown",
-        true, SettingRefresh.RESTYLE).described("Labels",
+        true, SettingRefresh.LISTENER).described("Labels",
         "Shows the names under Home's icons and folders.")
         .saidAs("hide the app names on Home", "show the names under the icons",
             "no text under the icons");
@@ -607,7 +607,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration HOME_LABEL_SIZE = SettingDeclaration.choice(
         "home.label_size", SettingDeclaration.Store.APP_PREFERENCES, "app_launcher_home_label_size",
         Arrays.asList("small", "default", "large"), Arrays.asList("small", "default", "large"),
-        "default", true, SettingRefresh.RESTYLE).described("Label size",
+        "default", true, SettingRefresh.LISTENER).described("Label size",
         "How large the names under Home's icons and folders are.")
         .saidAs("the names on Home are too small", "make the icon labels bigger",
             "make the app names smaller");
@@ -616,7 +616,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration HOME_LABEL_SHADOW = SettingDeclaration.bool(
         "home.label_shadow", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_home_label_shadow", true, SettingRefresh.RESTYLE).described("Label shadow",
+        "app_launcher_home_label_shadow", true, SettingRefresh.LISTENER).described("Label shadow",
         "Puts a soft shadow under Home's names, so they read on a light wallpaper.")
         .saidAs("can't read the app names on a light wallpaper", "remove the shadow under the labels");
 
@@ -624,7 +624,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration HOME_LABEL_TWO_LINES = SettingDeclaration.bool(
         "home.label_two_lines", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_home_label_two_lines", false, SettingRefresh.RESTYLE).described(
+        "app_launcher_home_label_two_lines", false, SettingRefresh.LISTENER).described(
         "Two-line labels", "Lets a long name under a Home icon take a second line.")
         .saidAs("app names are cut off", "show the whole app name");
 
@@ -634,7 +634,7 @@ public final class SettingDeclarations {
         "home.folders", SettingDeclaration.Store.APP_PREFERENCES, "app_launcher_home_folder_density",
         Arrays.asList("compact", "default", "comfortable"),
         Arrays.asList("compact", "default", "comfortable"), "default", true,
-        SettingRefresh.RESTYLE).described("Folders", "How tightly a Home folder packs its apps.")
+        SettingRefresh.LISTENER).described("Folders", "How tightly a Home folder packs its apps.")
         .saidAs("folders are too crowded", "fit more apps in a folder");
 
     /** The face of the numbers on Home's clock and widgets. */
@@ -643,7 +643,7 @@ public final class SettingDeclarations {
         "home.numerals", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_APP_LAUNCHER_BUILTIN_WIDGET_STYLE, Arrays.asList("sans", "mono"),
         Arrays.asList("sans", "mono"), TERMUX_APP.DEFAULT_APP_LAUNCHER_BUILTIN_WIDGET_STYLE, false,
-        SettingRefresh.RESTYLE).described("Widget numerals",
+        SettingRefresh.LISTENER).described("Widget numerals",
         "Whether Home's clock and widgets draw their numbers in a sans or a monospaced face.")
         .saidAs("change the clock's font", "use monospaced numbers on the widgets");
 
@@ -652,7 +652,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration HOME_MONOCHROME_ICONS = SettingDeclaration.bool(
         "home.monochrome_icons", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_APP_LAUNCHER_BW_ICONS, TERMUX_APP.DEFAULT_APP_LAUNCHER_BW_ICONS,
-        SettingRefresh.RESTYLE).described("Monochrome icons", "Draws every app icon in grey.")
+        SettingRefresh.LISTENER).described("Monochrome icons", "Draws every app icon in grey.")
         .saidAs("make the icons black and white", "the icons are too colourful");
 
     // ---- Keys: the leader every desktop binding starts from ----

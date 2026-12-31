@@ -114,7 +114,8 @@ public class ScreenColoursTest {
                     int[] picture = filled(fill);
                     block(picture, 0, 0, 8, 8, vivid);
                     ScreenColours colours = ScreenColours.of(W, H, picture);
-                    Theme.Palette keys = InAppKeyboardPaletteFactory.createGlass(colours.inputs(opacity, 2f));
+                    Theme.Palette keys = InAppKeyboardPaletteFactory.createGlass(colours.inputs(opacity, 2f,
+                        InAppKeyboardPaletteFactory.TEXT_CONTRAST));
                     String which = Integer.toHexString(fill) + "/" + Integer.toHexString(vivid) + "@" + opacity;
                     reads(which + " letter", keys.labelColor, cap(keys.keyBackground, opacity, colours.bed), 4.5);
                     reads(which + " Enter", keys.actionLabelColor,

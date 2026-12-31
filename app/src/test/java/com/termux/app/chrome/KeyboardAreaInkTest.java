@@ -14,6 +14,7 @@ import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.terminal.inappkeyboard.GlassKeys;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
 
 import org.junit.Before;
@@ -228,14 +229,14 @@ public class KeyboardAreaInkTest {
             askKeyboardBand(1f);
             int pale = ink.bandFace(GlassBackdropCache.Band.KEYBOARD);
             assertTrue(pale(pale));
-            assertLegendsRead(InAppKeyboardPaletteFactory.createGlass(context, variant,
+            assertLegendsRead(GlassKeys.palette(context, variant,
                 GlassLook.SCHEME, pale), pale, variant + " on a pale face");
 
             surfaces.glassBase = NIGHT_BASE;
             askKeyboardBand(1f);
             int dark = ink.bandFace(GlassBackdropCache.Band.KEYBOARD);
             assertFalse(pale(dark));
-            assertLegendsRead(InAppKeyboardPaletteFactory.createGlass(context, variant,
+            assertLegendsRead(GlassKeys.palette(context, variant,
                 GlassLook.SCHEME, dark), dark, variant + " on a dark face");
             surfaces.glassBase = LIGHT_BASE;
         }
@@ -251,7 +252,7 @@ public class KeyboardAreaInkTest {
         int thin = ink.bandFace(GlassBackdropCache.Band.KEYBOARD);
         assertNotEquals(opaque, thin);
         assertFalse(pale(thin));
-        assertLegendsRead(InAppKeyboardPaletteFactory.createGlass(context, "light",
+        assertLegendsRead(GlassKeys.palette(context, "light",
             GlassLook.SCHEME, thin), thin, "after the opacity change");
     }
 
@@ -309,7 +310,7 @@ public class KeyboardAreaInkTest {
         askKeyboardGlass(0.1f);
         int[] faces = ink.bandFaces(GlassBackdropCache.Band.KEYBOARD);
         assertEquals(ChromeInk.FACE_ROWS, faces.length);
-        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, "light",
+        Theme.Palette palette = GlassKeys.palette(context, "light",
             GlassLook.SCHEME, faces);
         assertFalse("dark letters", pale(palette.labelColor));
         assertFalse("dark Ctrl and Alt", pale(palette.functionLabelColor));
@@ -338,7 +339,7 @@ public class KeyboardAreaInkTest {
         askKeyboardGlass(0.1f);
         int[] faces = ink.bandFaces(GlassBackdropCache.Band.KEYBOARD);
         assertFalse(pale(faces[0]));
-        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, "light",
+        Theme.Palette palette = GlassKeys.palette(context, "light",
             GlassLook.SCHEME, faces);
         assertEveryLegendReadsOnEveryRow(palette, faces, "on dark blades");
     }
@@ -380,9 +381,9 @@ public class KeyboardAreaInkTest {
         assertFalse("the bottom row on the dark blades", pale(faces[faces.length - 1]));
         int bottom = faces[faces.length - 1];
 
-        Theme.Palette onMean = InAppKeyboardPaletteFactory.createGlass(context, "light",
+        Theme.Palette onMean = GlassKeys.palette(context, "light",
             GlassLook.SCHEME, ink.bandFace(GlassBackdropCache.Band.KEYBOARD));
-        Theme.Palette onRows = InAppKeyboardPaletteFactory.createGlass(context, "light",
+        Theme.Palette onRows = GlassKeys.palette(context, "light",
             GlassLook.SCHEME, faces);
         assertTrue("the function legend reads better on the bottom row than the mean's did",
             functionRatio(onRows, bottom) > functionRatio(onMean, bottom));
@@ -465,8 +466,8 @@ public class KeyboardAreaInkTest {
     public void anUnmeasuredFaceIsTheThemesBase() {
         Context context = RuntimeEnvironment.getApplication();
         assertEquals(Color.TRANSPARENT, ink.bandFace(GlassBackdropCache.Band.KEYBOARD));
-        Theme.Palette before = InAppKeyboardPaletteFactory.createGlass(context, "dark");
-        Theme.Palette unmeasured = InAppKeyboardPaletteFactory.createGlass(context, "dark",
+        Theme.Palette before = GlassKeys.palette(context, "dark");
+        Theme.Palette unmeasured = GlassKeys.palette(context, "dark",
             GlassLook.SCHEME, Color.TRANSPARENT);
         assertEquals(before.labelColor, unmeasured.labelColor);
         assertEquals(before.subLabelColor, unmeasured.subLabelColor);
@@ -512,7 +513,7 @@ public class KeyboardAreaInkTest {
     @Test
     public void darkGrassUnderSeeThroughLightGlassKeepsTheFunctionLegendsLegible() {
         Context context = RuntimeEnvironment.getApplication();
-        Theme.Palette themeOnly = InAppKeyboardPaletteFactory.createGlass(context, "light");
+        Theme.Palette themeOnly = GlassKeys.palette(context, "light");
         for (int grass : new int[] {DARK_GRASS, DUSK_GRASS}) {
             double luminance = ColorUtils.calculateLuminance(grass);
             assertTrue("grass luminance " + luminance, luminance > 0.05d && luminance < 0.12d);
@@ -525,11 +526,11 @@ public class KeyboardAreaInkTest {
                 String at = String.format(java.util.Locale.ROOT, "grass %08X at opacity %.2f",
                     grass, opacity);
                 for (String variant : new String[] {"system", "light"}) {
-                    Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context,
+                    Theme.Palette palette = GlassKeys.palette(context,
                         variant, GlassLook.SCHEME, faces);
                     assertEveryLegendReadsOnEveryRow(palette, faces, variant + ", " + at);
                 }
-                Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, "light",
+                Theme.Palette palette = GlassKeys.palette(context, "light",
                     GlassLook.SCHEME, faces);
                 assertEquals("letter caps keep their fill, " + at, themeOnly.keyBackground,
                     palette.keyBackground);
@@ -563,8 +564,8 @@ public class KeyboardAreaInkTest {
         splitWallpaper();
         askKeyboardGlass(0.09f);
         int[] faces = ink.bandFaces(GlassBackdropCache.Band.KEYBOARD);
-        Theme.Palette themeOnly = InAppKeyboardPaletteFactory.createGlass(context, "light");
-        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, "light",
+        Theme.Palette themeOnly = GlassKeys.palette(context, "light");
+        Theme.Palette palette = GlassKeys.palette(context, "light",
             GlassLook.SCHEME, faces);
         assertTrue("the function chip is filled more than the theme's",
             Color.alpha(palette.functionKeyBackground)
@@ -612,7 +613,7 @@ public class KeyboardAreaInkTest {
         Context context = RuntimeEnvironment.getApplication();
         int[] faces = new int[0];
         for (int pass = 0; pass < 4; pass++) {
-            Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, "light",
+            Theme.Palette palette = GlassKeys.palette(context, "light",
                 GlassLook.SCHEME, faces, 0, on.bandTone(GlassBackdropCache.Band.KEYBOARD));
             askAtKeysZero(on, palette);
             on.noteBandGlass(GlassBackdropCache.Band.KEYBOARD, 0.35f, false, 0f, 1f, LIGHT_BASE);
@@ -655,7 +656,7 @@ public class KeyboardAreaInkTest {
             ink.invalidate();
             int[] faces = keysZeroFaces(ink, blurDp);
             assertEquals(ChromeInk.FACE_ROWS, faces.length);
-            Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, "light",
+            Theme.Palette palette = GlassKeys.palette(context, "light",
                 GlassLook.SCHEME, faces, 0, ink.bandTone(GlassBackdropCache.Band.KEYBOARD));
 
             // The same glass over a wallpaper that only ever shows this blur's picture.
@@ -743,7 +744,7 @@ public class KeyboardAreaInkTest {
 
         @NonNull
         private static Theme.Palette paletteOn(@NonNull int[] faces, int tone) {
-            return InAppKeyboardPaletteFactory.createGlass(RuntimeEnvironment.getApplication(),
+            return GlassKeys.palette(RuntimeEnvironment.getApplication(),
                 "light", GlassLook.SCHEME, faces, 0, tone);
         }
 
