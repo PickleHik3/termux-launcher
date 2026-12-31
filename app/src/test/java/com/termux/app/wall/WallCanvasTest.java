@@ -51,8 +51,8 @@ public class WallCanvasTest {
         assertEquals(48, home[WallCanvas.TOP]);
         assertEquals(2448, home[WallCanvas.BOTTOM]);
         assertEquals(SW, home[WallCanvas.RIGHT] - home[WallCanvas.LEFT]);
-        assertEquals(Math.round(0.30f * SW), home[WallCanvas.LEFT] - canvas[WallCanvas.LEFT]);
-        assertEquals("0.56 of a screen, rounded at each edge", 604,
+        assertEquals(Math.round(0.175f * SW), home[WallCanvas.LEFT] - canvas[WallCanvas.LEFT]);
+        assertEquals("0.56 of a screen, rounded at each edge", 605,
             canvas[WallCanvas.RIGHT] - home[WallCanvas.RIGHT]);
     }
 
@@ -140,12 +140,13 @@ public class WallCanvasTest {
         layout.margin[WallCanvas.TOP] = 36;
         layout.margin[WallCanvas.RIGHT] = 64;
         layout.margin[WallCanvas.BOTTOM] = 36;
+        layout.reach[WallCanvas.BOTTOM] = 100;
         int[] extents = new int[4];
         WallCanvas.frameExtentsInto(layout, true, extents);
-        assertArrayEquals(new int[] {300, 36, 604, 36}, extents);
+        assertArrayEquals(new int[] {300, 36, 604, 136}, extents);
         float[] source = new float[4];
         WallCanvas.frameSourceInto(new int[] {600, 72, 2760, 4872}, SH, extents, source);
-        assertArrayEquals(new float[] {0f, 0f, 3968f, 4944f}, source, 0.01f);
+        assertArrayEquals(new float[] {0f, 0f, 3968f, 5144f}, source, 0.01f);
         WallCanvas.frameExtentsInto(layout, false, extents);
         assertArrayEquals("landscape or parallax off: the home view alone",
             new int[] {0, 0, 0, 0}, extents);
@@ -183,23 +184,75 @@ public class WallCanvasTest {
         assertArrayEquals("not wider than the screen: whole", new int[] {0, 0, 1000, 2400}, part);
     }
 
-    // ---- The vertical reach: Trmx's stack ----
+    // ---- The room a photo that moves needs ----
+
+    private static void assertRoom(int width, int height, int[] home) {
+        float w = home[WallCanvas.RIGHT] - home[WallCanvas.LEFT];
+        float h = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
+        assertTrue("a column to the left", home[WallCanvas.LEFT] >= WallMap.COLUMN_SCREENS * w - 1.5f);
+        assertTrue("two to the right", width - home[WallCanvas.RIGHT] >= 2 * WallMap.COLUMN_SCREENS * w - 1.5f);
+        assertTrue("two rows below", height - home[WallCanvas.BOTTOM] >= 2 * WallMap.ROW_SCREENS * h - 1.5f);
+        assertTrue(home[WallCanvas.TOP] >= 0);
+    }
 
     @Test
-    public void theDefaultFramingLeavesAnEighthOfAScreenBelowOnly() {
-        int[] canvas = new int[4];
-        int[] home = new int[4];
-        WallCanvas.defaultFraming(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, null,
-            canvas, home);
-        // The canvas is 1.125 screens tall at the picture's full height, home at its top.
-        assertArrayEquals(new int[] {1080, 0, 2520, 2400}, canvas);
-        assertArrayEquals(new int[] {1080, 0, 2040, 2133}, home);
-        WallCanvas.Layout layout = new WallCanvas.Layout();
-        WallCanvas.layout(3600, 2400, home, SW, SH, null, new float[4], layout);
-        assertEquals("nothing is allowed above", 0, layout.reach[WallCanvas.TOP]);
-        assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
-        assertEquals(SW / 2, layout.reach[WallCanvas.RIGHT]);
+    public void aPhotoOfTheScreensShapeStandsLargerForTheRoom() {
+        int[] home = {0, 0, 1080, 2400};
+        int[] roomy = new int[4];
+        assertTrue(WallCanvas.roomInto(1080, 2400, home, null, roomy));
+        assertRoom(1080, 2400, roomy);
+        assertEquals("the middle stays the middle", 1200, (roomy[WallCanvas.TOP] + roomy[WallCanvas.BOTTOM]) / 2f, 1f);
+        int height = roomy[WallCanvas.BOTTOM] - roomy[WallCanvas.TOP];
+        assertEquals("larger by two rows above and two below, 1.4 times", 2400 / 1.4f, height, 1.5f);
+        assertEquals("the screen's shape is kept", 1080f / 2400f,
+            (roomy[WallCanvas.RIGHT] - roomy[WallCanvas.LEFT]) / (float) height, 1e-3f);
+        int[] again = new int[4];
+        assertTrue("a second pass changes nothing", !WallCanvas.roomInto(1080, 2400, roomy, null, again));
+        assertArrayEquals(roomy, again);
     }
+
+    @Test
+    public void aFramingWithTheRoomIsLeftAsItIs() {
+        int[] home = {500, 400, 1040, 1600};
+        int[] roomy = new int[4];
+        assertTrue(!WallCanvas.roomInto(3000, 3000, home, null, roomy));
+        assertArrayEquals(home, roomy);
+    }
+
+    @Test
+    public void aFramingZoomedInAtAnEdgeMovesAndKeepsItsSize() {
+        // Zoomed in twofold on the picture's lower right corner.
+        int[] roomy = new int[4];
+        assertTrue(WallCanvas.roomInto(1080, 2400, new int[] {540, 1200, 1080, 2400}, null, roomy));
+        assertRoom(1080, 2400, roomy);
+        assertEquals("no larger than it was framed", 540, roomy[WallCanvas.RIGHT] - roomy[WallCanvas.LEFT]);
+        assertEquals("only as far up as the rows need", 2400 - 1.2f * 1200, roomy[WallCanvas.TOP], 1.5f);
+    }
+
+    /** Any picture, however it was framed: the room is there, the shape kept, and it is shown no larger than needed. */
+    @Test
+    public void everyFramingGetsItsRoom() {
+        java.util.Random random = new java.util.Random(97);
+        for (int run = 0; run < 2000; run++) {
+            int width = 300 + random.nextInt(5000), height = 300 + random.nextInt(5000);
+            double unit = Math.min(width / 1080.0, height / 2400.0) * (0.3 + 0.7 * random.nextDouble());
+            int w = (int) (1080 * unit), h = (int) (2400 * unit);
+            int left = random.nextInt(width - w + 1), top = random.nextInt(height - h + 1);
+            int[] home = {left, top, left + w, top + h};
+            int[] roomy = new int[4];
+            boolean changed = WallCanvas.roomInto(width, height, home, null, roomy);
+            String why = width + "x" + height + " " + java.util.Arrays.toString(home) + " " + java.util.Arrays.toString(roomy);
+            assertEquals(why, changed, !java.util.Arrays.equals(home, roomy));
+            assertRoom(width, height, roomy);
+            int roomyW = roomy[WallCanvas.RIGHT] - roomy[WallCanvas.LEFT], roomyH = roomy[WallCanvas.BOTTOM] - roomy[WallCanvas.TOP];
+            assertTrue(why, roomyW <= w && roomyH <= h);
+            assertEquals(why, w / (float) h, roomyW / (float) roomyH, 0.02f);
+            boolean fits = w * 1.375f <= width && h * 1.4f <= height;
+            if (fits) assertEquals("moved, not zoomed: " + why, h, roomyH, 1);
+        }
+    }
+
+    // ---- The reach below ----
 
     @Test
     public void reachBelowIsHeldToTheStandardAndNoneIsGivenAbove() {
@@ -207,67 +260,7 @@ public class WallCanvasTest {
         WallCanvas.layout(1080, 5000, new int[] {0, 1000, 1080, 3400}, SW, SH, null, new float[4],
             layout);
         assertEquals(0, layout.reach[WallCanvas.TOP]);
-        assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
-    }
-
-    @Test
-    public void theFrameHoldsTheReachBelowOnlyUnderAStack() {
-        WallCanvas.Layout layout = new WallCanvas.Layout();
-        layout.reach[WallCanvas.TOP] = 300;
-        layout.reach[WallCanvas.RIGHT] = 540;
-        layout.reach[WallCanvas.BOTTOM] = 300;
-        layout.margin[WallCanvas.TOP] = 36;
-        layout.margin[WallCanvas.BOTTOM] = 36;
-        int[] extents = new int[4];
-        WallCanvas.frameExtentsInto(layout, true, true, extents);
-        assertArrayEquals("the reach above is never panned to", new int[] {0, 36, 540, 336},
-            extents);
-        WallCanvas.frameExtentsInto(layout, true, false, extents);
-        assertArrayEquals(new int[] {0, 36, 540, 36}, extents);
-        WallCanvas.frameExtentsInto(layout, false, true, extents);
-        assertArrayEquals("drift off or landscape: the home view alone", new int[] {0, 0, 0, 0},
-            extents);
-    }
-
-    @Test
-    public void aFramingWithNoRoomBelowIsZoomedInOnceKeepingItsTop() {
-        // Framed before the reach: the stored picture is the home view's height.
-        int[] home = {0, 0, 1080, 2400};
-        int[] fitted = new int[4];
-        assertTrue(WallCanvas.refitVerticalReachInto(1620, 2400, home, fitted));
-        assertArrayEquals("the top stays, the bottom is cropped by an eighth of the new height",
-            new int[] {60, 0, 1020, 2133}, fitted);
-        assertEquals("zoom 1/1.125", 2400 / 1.125f,
-            fitted[WallCanvas.BOTTOM] - fitted[WallCanvas.TOP], 1f);
-        assertEquals("the screen's aspect is kept", 1080f / 2400f,
-            (fitted[WallCanvas.RIGHT] - fitted[WallCanvas.LEFT])
-                / (float) (fitted[WallCanvas.BOTTOM] - fitted[WallCanvas.TOP]), 1e-3f);
-        int[] again = new int[4];
-        assertTrue("a second pass changes nothing",
-            !WallCanvas.refitVerticalReachInto(1620, 2400, fitted, again));
-        assertArrayEquals(fitted, again);
-        WallCanvas.Layout layout = new WallCanvas.Layout();
-        WallCanvas.layout(1620, 2400, fitted, SW, SH, null, new float[4], layout);
-        assertEquals(0, layout.reach[WallCanvas.TOP]);
-        assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
-    }
-
-    @Test
-    public void aFramingWithMoreRoomKeepsItsZoom() {
-        int[] home = {500, 400, 1040, 1600};
-        int[] fitted = new int[4];
-        assertTrue(!WallCanvas.refitVerticalReachInto(3000, 3000, home, fitted));
-        assertArrayEquals(home, fitted);
-    }
-
-    @Test
-    public void aTallEnoughPictureIsLeftAlone() {
-        int[] fitted = new int[4];
-        assertTrue(!WallCanvas.refitVerticalReachInto(1080, 3000, new int[] {0, 0, 1080, 2400},
-            fitted));
-        assertTrue(WallCanvas.refitVerticalReachInto(3000, 3000, new int[] {0, 500, 1080, 2900},
-            fitted));
-        assertEquals("the top edge stays where it was", 500, fitted[WallCanvas.TOP]);
+        assertEquals(Math.round(WallCanvas.STANDARD_REACH_BELOW * SH), layout.reach[WallCanvas.BOTTOM], 1);
     }
 
     @Test

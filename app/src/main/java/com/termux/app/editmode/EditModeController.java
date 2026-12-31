@@ -1518,6 +1518,7 @@ public final class EditModeController {
         // The one Undo history: the looks first (a restored session brings its entries back), then
         // every provider's domain as it attaches.
         mJournal = new EditJournal();
+        mJournal.listen(mStepsChanged);
         mSession.attachJournal(mJournal);
         mSelection.clear();
 
@@ -3051,6 +3052,12 @@ public final class EditModeController {
     @Nullable private LinearLayout mListRows;
     @Nullable private android.widget.EditText mListSearch;
     private boolean mListShown;
+    private final Runnable mShowChanges = this::showChanges;
+    /** The journal's steps changed: the bar's buttons follow once the edit that did it is over. */
+    private final Runnable mStepsChanged = () -> {
+        mMain.removeCallbacks(mShowChanges);
+        mMain.post(mShowChanges);
+    };
     private final ThingProvider mBuiltIn = new BuiltInThings();
     private final Runnable mThingsChanged = () -> {
         if (!isOpen()) return;
@@ -4651,8 +4658,7 @@ public final class EditModeController {
 
     /**
      * The bar for the visit as it stands: the selection's path (a thing that went away leaves it),
-     * and Undo, Revert and Done over the one journal: Done counts the looks' changes or the journal's
-     * steps, whichever is more.
+     * and Undo, Revert and Done ({@link #showChanges}).
      */
     private void refreshOneBar(@NonNull Context context, @NonNull EditSession session) {
         WidgetEditBar bar = mStrip;
@@ -4666,10 +4672,7 @@ public final class EditModeController {
             if (mSelection.isEmpty()) selectThing(placeThing(), false, false);
             else showCardFor(mSelection.primary(), false);
         }
-        EditJournal journal = mJournal;
-        int steps = journal == null ? 0 : journal.changes();
-        int changes = Math.max(session.changeCount(), steps);
-        bar.setChanges(changes, journal != null && journal.canUndo(), changes > 0);
+        showChanges();
         if (mThingStrip != null) {
             String selected = mSelection.primary();
             Thing thing = mThings.find(selected);
@@ -4685,6 +4688,21 @@ public final class EditModeController {
                 count -> context.getString(R.string.edit_mode_several, count)));
         }
         refreshBoard(context);
+    }
+
+    /**
+     * Undo, Revert and Done over the one journal: Done counts the looks' changes or the journal's
+     * steps, whichever is more. Run with every redraw of the bar and after every change of the
+     * journal's steps, so a step made away from the cards (a shader tried) shows too.
+     */
+    private void showChanges() {
+        EditSession session = mSession;
+        WidgetEditBar bar = mStrip;
+        if (!isOpen() || session == null || bar == null) return;
+        EditJournal journal = mJournal;
+        int steps = journal == null ? 0 : journal.changes();
+        int changes = Math.max(session.changeCount(), steps);
+        bar.setChanges(changes, journal != null && journal.canUndo(), changes > 0);
     }
 
     /**

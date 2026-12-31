@@ -519,9 +519,11 @@ public final class TaiResidency {
 
     /**
      * What a speech-to-text load of this spec costs: the graph file times the family's factor
-     * ({@link #PARAKEET_STT_FACTOR_TENTHS} for Parakeet, {@link #STT_FACTOR_TENTHS} otherwise).
+     * ({@link #PARAKEET_STT_FACTOR_TENTHS} for Parakeet, {@link #STT_FACTOR_TENTHS} otherwise). For
+     * TinyASR it is one language pack: it loads more only while there is room.
      */
     public static long sttEstimateBytes(@NonNull TaiModelSpec spec) {
+        if (TaiSpeechModels.isTinyAsr(spec.id)) return TinyAsrSttRuntime.FIRST_PACK_BYTES;
         long factorTenths = MultiBackendTaiRuntime.isParakeetModel(spec) ? PARAKEET_STT_FACTOR_TENTHS : STT_FACTOR_TENTHS;
         return fileBytes(spec) * factorTenths / 10L;
     }

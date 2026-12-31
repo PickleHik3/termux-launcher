@@ -68,9 +68,16 @@ public final class TaiTierPolicy {
         @NonNull public final TaiPlatformCaps.GpuPath gpuPath;
         /** The system locale's language is {@code en}: Whisper then gets the {@code .en} files. */
         public final boolean english;
+        /** TinyASR hears a language this phone is set to; without one, Whisper dictates. */
+        public final boolean tinyAsr;
 
         public Env(@NonNull TaiDeviceTier tier, long ramClassBytes, int sdkInt, boolean liteRtAbiOk, boolean mnnAbiOk,
                    @NonNull TaiPlatformCaps.GpuPath gpuPath, boolean english) {
+            this(tier, ramClassBytes, sdkInt, liteRtAbiOk, mnnAbiOk, gpuPath, english, true);
+        }
+
+        private Env(@NonNull TaiDeviceTier tier, long ramClassBytes, int sdkInt, boolean liteRtAbiOk, boolean mnnAbiOk,
+                    @NonNull TaiPlatformCaps.GpuPath gpuPath, boolean english, boolean tinyAsr) {
             this.tier = tier;
             this.ramClassBytes = ramClassBytes;
             this.sdkInt = sdkInt;
@@ -78,6 +85,13 @@ public final class TaiTierPolicy {
             this.mnnAbiOk = mnnAbiOk;
             this.gpuPath = gpuPath;
             this.english = english;
+            this.tinyAsr = tinyAsr;
+        }
+
+        /** This phone, set to languages TinyASR does ({@code hears}) or does not hear. */
+        @NonNull
+        Env withTinyAsr(boolean hears) {
+            return new Env(tier, ramClassBytes, sdkInt, liteRtAbiOk, mnnAbiOk, gpuPath, english, hears);
         }
 
         /** The tier, the RAM class and the platform caps put together. */
@@ -96,7 +110,7 @@ public final class TaiTierPolicy {
             long ram = TaiDeviceTier.deviceRamClassBytes(context);
             TaiDeviceTier tier = TaiDeviceTier.forDevice(context);
             boolean english = "en".equals(Locale.getDefault().getLanguage());
-            return of(tier, ram, TaiPlatformCaps.cached(context), english);
+            return of(tier, ram, TaiPlatformCaps.cached(context), english).withTinyAsr(TinyAsrLanguages.suitsPhone(context));
         }
 
         /** The 8 GB row of Tier 2: it never gets E4B by default, and uses E2B wherever 10 and 12 GB use E4B. */
@@ -224,7 +238,7 @@ public final class TaiTierPolicy {
                 if (tier == TaiDeviceTier.TIER_3 && !env.noGpu()) return Choice.model(E4B, accel);
                 return Choice.model(E2B, accel);
             case VOICE_TYPING:
-                return Choice.model(t1 ? whisper("base", env) : whisper("small", env), null);
+                return Choice.model(dictation(env), null);
             case TIDY_DICTATION:
                 return t1 ? Choice.without(WithoutModel.RAW_TEXT) : Choice.model(E2B, accel);
             case READ_ALOUD:
@@ -262,8 +276,11 @@ public final class TaiTierPolicy {
                 break;
             case VOICE_TYPING:
                 // Today's behaviour kept as the last resort: any installed speech model serves.
-                chain.add(Choice.model(t1 ? whisper("small", env) : whisper("base", env), null));
-                chain.add(Choice.model(TaiModelCatalog.PARAKEET_TDT_V3_ID, null));
+                for (String id : new String[] {TaiModelCatalog.PARAKEET_REDUX_ID, whisper("small", env), WHISPER_SMALL,
+                        whisper("base", env), TaiModelCatalog.PARAKEET_TDT_V3_ID, TinyAsrPacks.MODEL_ID}) {
+                    Choice choice = Choice.model(id, null);
+                    if (!id.equals(dictation(env)) && chain.stream().noneMatch(c -> id.equals(c.modelId))) chain.add(choice);
+                }
                 break;
             case TIDY_DICTATION:
                 if (!t1) {
@@ -290,9 +307,15 @@ public final class TaiTierPolicy {
         return chain;
     }
 
+    /** The model that dictates on this phone: TinyASR, or Whisper Small where it hears none of the phone's languages. */
+    @NonNull
+    private static String dictation(@NonNull Env env) {
+        return env.tinyAsr ? TinyAsrPacks.MODEL_ID : WHISPER_SMALL;
+    }
+
     /** The English-only file when the phone is set to English, else the multilingual one. */
     @NonNull
-    static String whisper(@NonNull String size, @NonNull Env env) {
+    private static String whisper(@NonNull String size, @NonNull Env env) {
         return "whisper-acft-" + size + (env.english ? "-en" : "");
     }
 
@@ -321,19 +344,14 @@ public final class TaiTierPolicy {
                 return Offer.SUGGESTED;
             case TaiModelRegistry.MODEL_MOBILE_ACTIONS_270M:
                 return Offer.LISTED;
+            // Three speech models are offered. The older Whispers and the first Parakeet have a better one
+            // among them (2026-12-31): they serve where they are installed and are not offered any more.
+            case TinyAsrPacks.MODEL_ID:
             case WHISPER_SMALL:
-            case WHISPER_SMALL_EN:
-                if (env.english != modelId.endsWith("-en")) return Offer.LISTED;
+                if (!modelId.equals(dictation(env))) return Offer.LISTED;
                 return t1 ? Offer.SUGGESTED : Offer.PRESELECTED;
-            case WHISPER_BASE:
-            case WHISPER_BASE_EN:
-                if (env.english != modelId.endsWith("-en")) return Offer.LISTED;
-                return t3 ? Offer.LISTED : Offer.SUGGESTED;
-            case TaiModelCatalog.PARAKEET_TDT_V3_ID:
+            case TaiModelCatalog.PARAKEET_REDUX_ID:
                 return t1 ? Offer.LISTED : Offer.SUGGESTED;
-            case TaiModelCatalog.WHISPER_BASE_GPU_ID:
-                // Recommendations come from the GPU check and the benchmark (TaiSpeechGpuAdvice), not the tier.
-                return Offer.LISTED;
             case TaiModelCatalog.KITTEN_TTS_NANO_ID:
                 return t1 ? Offer.SUGGESTED : Offer.PRESELECTED;
             case TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_VISION_440M_ID:
@@ -383,7 +401,7 @@ public final class TaiTierPolicy {
         boolean t1 = tier == TaiDeviceTier.TIER_1;
         boolean t3 = tier == TaiDeviceTier.TIER_3;
 
-        rows.add(new WelcomeRow("voice_typing", ids(whisper(t1 ? "base" : "small", env)),
+        rows.add(new WelcomeRow("voice_typing", ids(dictation(env)),
             fns(TaiFunction.VOICE_TYPING), !t1));
         rows.add(new WelcomeRow("read_aloud", ids(TaiModelCatalog.KITTEN_TTS_NANO_ID),
             fns(TaiFunction.READ_ALOUD), !t1));

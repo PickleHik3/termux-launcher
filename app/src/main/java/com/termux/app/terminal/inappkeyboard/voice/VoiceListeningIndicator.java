@@ -705,6 +705,12 @@ public final class VoiceListeningIndicator implements VoiceCardEdit.Card {
         view.append(typed);
     }
 
+    /** The words of the phrase being spoken as they stand; empty takes them away. See {@link VoiceTranscriptPanel#setHearing}. */
+    public void setHearing(@NonNull String words, int settled) {
+        VoiceTranscriptPanel view = panel;
+        if (view != null) view.setHearing(words, settled);
+    }
+
     /** The session has ended and the one cleanup pass is running. */
     public void setCleaningUp() {
         cleaningUp = true;

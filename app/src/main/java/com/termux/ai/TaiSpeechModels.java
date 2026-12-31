@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -32,8 +33,8 @@ import java.util.regex.Pattern;
  * while a download is running, the {@link PendingDownload} that will become the model in use
  * once — and only once — it succeeds. An explicit pick from the settings screen forgets a pending
  * fresh download, so a model that finishes downloading later never overrides what the user chose
- * in the meantime. A window switch is a re-download of the same model id under a different file
- * name: the old graph is deleted only after the new one is installed, and kept when it is not.
+ * in the meantime. More languages for a TinyASR already here are a download of the same model id: it
+ * changes no choice, and when it fails the languages go back to those the phone can hear.
  */
 public final class TaiSpeechModels {
     private static final Object LOCK = new Object();
@@ -163,8 +164,8 @@ public final class TaiSpeechModels {
     /**
      * Everything the voice-typing answer depends on besides the model files themselves: both AI
      * preference stores in full (the pick, the stored model, the tier override, the download and
-     * model records, capability overrides), the phone's language (it picks the English-only
-     * Whisper) and the models directory with each model folder in it. The preference snapshots
+     * model records, capability overrides), the phone's languages and the Language setting (they
+     * pick the engine and the English-only Whisper) and the models directory with each model folder in it. The preference snapshots
      * are shallow copies whose unchanged values are the very same objects, so comparing them is
      * a pass of identity checks; they are read from memory, so a write is seen the moment it is
      * made, on any thread.
@@ -187,7 +188,7 @@ public final class TaiSpeechModels {
             return new ResolveStamp(
                 app.getSharedPreferences(TaiSettings.PREFS_NAME, Context.MODE_PRIVATE).getAll(),
                 app.getSharedPreferences(TaiModelStore.PREFS_NAME, Context.MODE_PRIVATE).getAll(),
-                Locale.getDefault().getLanguage(),
+                String.join(" ", TinyAsrLanguages.assumed(app)) + " " + Locale.getDefault().getLanguage(),
                 directoryStamps(new File(app.getFilesDir(), "tai/models")));
         }
 
@@ -271,9 +272,8 @@ public final class TaiSpeechModels {
 
     /**
      * The user's explicit pick. A fresh download that was going to become the model in use is
-     * forgotten (it still installs; it just will not override this choice). A pending window
-     * switch is kept: it replaces a model's graph, not the choice, and its old file must still be
-     * cleaned up when it lands.
+     * forgotten (it still installs; it just will not override this choice). Pending languages are
+     * kept: they change what a model hears, not the choice.
      */
     public static void activate(@NonNull TaiSettings settings, @NonNull String modelId) {
         synchronized (LOCK) {
@@ -293,7 +293,11 @@ public final class TaiSpeechModels {
 
     @NonNull
     public static String engineLabel(@NonNull String modelId, @Nullable String path) {
-        return isParakeet(modelId, path) ? "Parakeet" : "Whisper";
+        return isTinyAsr(modelId) ? "TinyASR" : isParakeet(modelId, path) ? "Parakeet" : "Whisper";
+    }
+
+    public static boolean isTinyAsr(@NonNull String modelId) {
+        return TinyAsrPacks.MODEL_ID.equals(modelId);
     }
 
     /** Parakeet by id or file name; the router decides by the catalog architecture, which the id carries too. */
@@ -313,6 +317,7 @@ public final class TaiSpeechModels {
     @NonNull
     public static String plainName(@NonNull String modelId, @Nullable String displayName, @Nullable String path) {
         String size = needsGpuFp32(modelId) ? "Base GPU" : sizeWord(modelId);
+        if (isTinyAsr(modelId)) return "TinyASR";
         String head = size != null ? size : (displayName == null || displayName.trim().isEmpty() ? modelId : displayName.trim());
         return head + " · " + (isEnglishOnly(modelId, path) ? "English" : "Many languages");
     }
@@ -320,7 +325,8 @@ public final class TaiSpeechModels {
     @Nullable
     private static String sizeWord(@NonNull String modelId) {
         String id = modelId.toLowerCase(Locale.ROOT);
-        if (id.startsWith("parakeet")) return "Parakeet";
+        // The name alone is the one offered; a phone may hold the older, larger one beside it.
+        if (id.startsWith("parakeet")) return TaiModelCatalog.PARAKEET_TDT_V3_ID.equals(id) ? "Parakeet v3" : "Parakeet";
         if (!id.startsWith("whisper")) return null;
         for (String word : new String[] {"tiny", "base", "small", "medium", "large"}) {
             if (id.contains("-" + word)) return Character.toUpperCase(word.charAt(0)) + word.substring(1);
@@ -338,14 +344,26 @@ public final class TaiSpeechModels {
         return path != null && new File(path).getName().toLowerCase(Locale.ROOT).contains(".en_");
     }
 
-    /** The window the installed graph was exported with, read off its file name
-     *  ({@code …_5s_… / …_10s_…} for Whisper ACFT, {@code …_v3_5s_…} for Parakeet); 0 when the
-     *  name does not say (a model without windows). */
-    public static int windowSeconds(@NonNull TaiModelSpec spec) {
-        return windowSeconds(spec.localPath);
+    /** The one language {@code spec} hears, as an ISO 639 code, or null when it hears several. */
+    @Nullable
+    public static String onlyLanguage(@NonNull Context context, @NonNull TaiModelSpec spec) {
+        if (isEnglishOnly(spec)) return "en";
+        if (!isTinyAsr(spec.id)) return null;
+        List<TinyAsrPacks.Voice> voices = TinyAsrLanguages.voices(context, null);
+        String tag = voices.size() == 1 ? TinyAsrPacks.tagOf(voices.get(0).code) : null;
+        return tag == null ? null : Locale.forLanguageTag(tag).getLanguage();
     }
 
-    public static int windowSeconds(@Nullable String path) {
+    /** The longest phrase a dictation sends the model at once: what its graph was made for. */
+    public static int windowSeconds(@NonNull TaiModelSpec spec) {
+        // TinyASR takes 19 s; its longest window is slower to hear again and again while a phrase grows.
+        if (isTinyAsr(spec.id)) return 15;
+        int named = windowSeconds(spec.localPath);
+        return named > 0 ? named : 10;
+    }
+
+    /** The window read off a graph's file name ({@code …_5s_… / …_10s_…}); 0 when the name does not say. */
+    static int windowSeconds(@Nullable String path) {
         if (path == null) return 0;
         Matcher matcher = WINDOW_IN_FILE_NAME.matcher(new File(path).getName().toLowerCase(Locale.ROOT));
         if (!matcher.find()) return 0;
@@ -380,34 +398,81 @@ public final class TaiSpeechModels {
      * before, so a failed download never leaves voice input pointing at files that do not exist.
      */
     @NonNull
-    public static JSONObject startDownload(@NonNull Context context, @NonNull String modelId, int windowSeconds)
-            throws JSONException {
-        JSONObject result = TaiManager.getInstance(context).modelManagement().downloadSpeechModel(modelId, windowSeconds);
+    public static JSONObject startDownload(@NonNull Context context, @NonNull String modelId) throws JSONException {
+        return start(context, new PendingDownload(modelId, null));
+    }
+
+    /**
+     * Downloads what {@code tags} need beyond the TinyASR already here ({@code installed}), and takes away
+     * what they no longer need: at once when nothing is missing, otherwise when the download has landed.
+     * While an earlier change is still being downloaded, what this one adds is fetched after it, and a
+     * change that needs nothing more stops it.
+     */
+    @NonNull
+    public static JSONObject changeLanguages(@NonNull Context context, @NonNull TaiModelSpec installed,
+                                             @NonNull Collection<String> tags) throws JSONException {
+        synchronized (LOCK) {
+            TaiSettings settings = new TaiSettings(context);
+            JSONObject download = findDownload(new TaiModelStore(context), installed.id);
+            boolean busy = download != null && isDownloadActive(download.optString("status", ""));
+            PendingDownload earlier = busy ? PendingDownload.fromJson(settings.getSttPendingDownloadJson()) : null;
+            // What a download that fails goes back to is what was ticked before the first of the changes.
+            Collection<String> before = earlier != null && earlier.modelId.equals(installed.id) && !earlier.before.isEmpty()
+                ? earlier.before : TinyAsrLanguages.chosen(context);
+            TinyAsrLanguages.choose(context, tags);
+            if (TinyAsrLanguages.downloadBytes(context, tags) > 0L) {
+                JSONObject result = start(context, new PendingDownload(installed.id, installed.localPath, before));
+                if (!result.optBoolean("ok", false)) TinyAsrLanguages.undo(context, before);
+                return result;
+            }
+            if (busy) {
+                // Its files go once it has stopped, and there is nothing to go back to.
+                note(settings, new PendingDownload(installed.id, installed.localPath, tags));
+                TaiManager.getInstance(context).modelManagement().cancelDownload(new JSONObject().put("modelId", installed.id).toString());
+                settlePending(context);
+            } else {
+                TinyAsrLanguages.deleteUnneeded(context);
+            }
+            return new JSONObject().put("ok", true);
+        }
+    }
+
+    @NonNull
+    private static JSONObject start(@NonNull Context context, @NonNull PendingDownload pending) throws JSONException {
+        JSONObject result = TaiManager.getInstance(context).modelManagement().downloadCatalogModel(pending.modelId);
         if (result.optBoolean("ok", false)) {
             synchronized (LOCK) {
-                new TaiSettings(context).setSttPendingDownloadJson(
-                    new PendingDownload(modelId, windowSeconds, null).toJson().toString());
+                note(new TaiSettings(context), pending);
             }
         }
         return result;
     }
 
-    /**
-     * Downloads the other window's graph for an installed model. The installed file stays until
-     * the new one is verified and registered; {@link #settlePending} deletes it then, or keeps it
-     * when the download fails or is cancelled.
-     */
-    @NonNull
-    public static JSONObject startWindowSwitch(@NonNull Context context, @NonNull TaiModelSpec installed, int windowSeconds)
-            throws JSONException {
-        JSONObject result = TaiManager.getInstance(context).modelManagement().downloadSpeechModel(installed.id, windowSeconds);
-        if (result.optBoolean("ok", false)) {
-            synchronized (LOCK) {
-                new TaiSettings(context).setSttPendingDownloadJson(
-                    new PendingDownload(installed.id, windowSeconds, installed.localPath).toJson().toString());
-            }
+    /** Notes what {@code pending} is for. Another model's download that is to become the one in use keeps its place. */
+    private static void note(@NonNull TaiSettings settings, @NonNull PendingDownload pending) throws JSONException {
+        PendingDownload other = pending.previousPath == null ? null : PendingDownload.fromJson(settings.getSttPendingDownloadJson());
+        if (other == null || other.modelId.equals(pending.modelId)) {
+            settings.setSttPendingDownloadJson(pending.toJson().toString());
         }
-        return result;
+    }
+
+    /**
+     * Languages ticked while {@code download} was running are not in it: they are fetched now that it has
+     * landed. A pack that was in it and is still missing is not asked for again.
+     */
+    private static boolean startWhatWasTickedMeanwhile(@NonNull Context context, @NonNull TaiModelSpec here, @NonNull JSONObject download) {
+        List<String> ticked = TinyAsrLanguages.chosen(context);
+        Set<String> had = TinyAsrLanguages.packsOf(download);
+        List<TinyAsrPacks.Pack> missing = TinyAsrPacks.missing(ticked, TinyAsrLanguages.installed(context));
+        if (missing.isEmpty()) return false;
+        for (TinyAsrPacks.Pack pack : missing) if (had.contains(pack.id)) return false;
+        try {
+            // Refused without a word while the engine is still letting go of the one that landed; it settles
+            // again when it has, and this runs again.
+            return start(context, new PendingDownload(here.id, here.localPath, TinyAsrLanguages.heard(context, ticked))).optBoolean("ok", false);
+        } catch (JSONException e) {
+            return false;
+        }
     }
 
     @NonNull
@@ -438,35 +503,47 @@ public final class TaiSpeechModels {
             TaiModelSpec spec = installedNow ? chooseActive(pending.modelId, installed(store)) : null;
             if (spec != null && pending.modelId.equals(spec.id)) {
                 settings.setSttPendingDownloadJson("");
-                settings.setSttWindowSeconds(pending.windowSeconds);
                 if (pending.previousPath == null) {
                     settings.setSttModelId(pending.modelId);
+                    if (isTinyAsr(pending.modelId)) startWhatWasTickedMeanwhile(store.context(), spec, download);
                     return new Settlement(Outcome.ACTIVATED, pending, "");
                 }
-                if (!pending.previousPath.equals(spec.localPath)) deleteGraphFiles(pending.previousPath);
-                return new Settlement(Outcome.WINDOW_CHANGED, pending, "");
+                if (!isTinyAsr(pending.modelId)) {
+                    // A Whisper whose window was being changed when the app was updated: its old graph goes.
+                    if (!pending.previousPath.equals(spec.localPath)) new File(pending.previousPath).delete();
+                    return new Settlement(Outcome.ACTIVATED, pending, "");
+                }
+                if (startWhatWasTickedMeanwhile(store.context(), spec, download)) return new Settlement(Outcome.IN_PROGRESS, pending, "");
+                if (TinyAsrLanguages.downloadBytes(store.context(), TinyAsrLanguages.chosen(store.context())) > 0L) {
+                    return undoLanguages(store, pending, "Downloaded files are not readable.");
+                }
+                TinyAsrLanguages.deleteUnneeded(store.context());
+                return new Settlement(Outcome.LANGUAGES_ADDED, pending, "");
             }
 
             settings.setSttPendingDownloadJson("");
             String error = download.optString("error", "");
             if (installedNow) error = "Downloaded files are not readable.";
             if (pending.previousPath != null) {
-                // The old graph is still registered and readable; drop the failed record and the
-                // partial so the model reads as plainly installed again.
+                if (isTinyAsr(pending.modelId)) return undoLanguages(store, pending, error);
                 store.removeDownload(pending.modelId);
-                String newPath = download.optString("path", "");
-                if (!newPath.isEmpty() && !newPath.equals(pending.previousPath)) deleteGraphFiles(newPath);
-                return new Settlement(Outcome.WINDOW_KEPT, pending, error);
             }
             return new Settlement(Outcome.FAILED, pending, error);
         }
     }
 
-    /** One graph file and the downloader's partial/resume marker for it; never the shared sidecars. */
-    private static void deleteGraphFiles(@NonNull String path) {
-        new File(path).delete();
-        new File(path + ".part").delete();
-        new File(path + ".part.source").delete();
+    /**
+     * The model is still registered and readable: the failed record and what it had fetched go, so the
+     * model reads as plainly installed again, with the languages it had.
+     */
+    @NonNull
+    private static Settlement undoLanguages(@NonNull TaiModelStore store, @NonNull PendingDownload pending, @NonNull String error) {
+        List<String> wanted = TinyAsrLanguages.chosen(store.context());
+        store.removeDownload(pending.modelId);
+        TinyAsrLanguages.undo(store.context(), pending.before);
+        // Stopped because the user took the languages back: that is no failure to tell of.
+        boolean asWanted = wanted.equals(TinyAsrLanguages.chosen(store.context()));
+        return new Settlement(asWanted ? Outcome.NONE : Outcome.LANGUAGES_KEPT, pending, error);
     }
 
     public enum Outcome {
@@ -476,12 +553,12 @@ public final class TaiSpeechModels {
         IN_PROGRESS,
         /** A fresh download succeeded and is now the model in use. */
         ACTIVATED,
-        /** A window switch succeeded; the old graph was deleted. */
-        WINDOW_CHANGED,
+        /** The model already here hears the languages chosen for it now. */
+        LANGUAGES_ADDED,
         /** A fresh download failed or was cancelled; the model in use did not change. */
         FAILED,
-        /** A window switch failed or was cancelled; the old graph stays in use. */
-        WINDOW_KEPT
+        /** More languages failed or were cancelled; the model hears what it did. */
+        LANGUAGES_KEPT
     }
 
     public static final class Settlement {
@@ -499,26 +576,27 @@ public final class TaiSpeechModels {
     /** A download that will become (or re-file) the model in use when it succeeds. */
     public static final class PendingDownload {
         @NonNull public final String modelId;
-        public final int windowSeconds;
-        /** The installed graph a window switch replaces; null for a fresh download. */
+        /** The installed model that more languages are added to; null for a fresh download. */
         @Nullable public final String previousPath;
+        /** The languages ticked before; empty for a fresh download. */
+        @NonNull final List<String> before;
 
-        public PendingDownload(@NonNull String modelId, int windowSeconds, @Nullable String previousPath) {
-            this.modelId = modelId;
-            this.windowSeconds = windowSeconds;
-            this.previousPath = previousPath == null || previousPath.trim().isEmpty() ? null : previousPath;
+        public PendingDownload(@NonNull String modelId, @Nullable String previousPath) {
+            this(modelId, previousPath, Collections.<String>emptyList());
         }
 
-        public boolean isWindowSwitch() {
-            return previousPath != null;
+        PendingDownload(@NonNull String modelId, @Nullable String previousPath, @NonNull Collection<String> before) {
+            this.modelId = modelId;
+            this.previousPath = previousPath == null || previousPath.trim().isEmpty() ? null : previousPath;
+            this.before = new ArrayList<>(before);
         }
 
         @NonNull
         public JSONObject toJson() throws JSONException {
             JSONObject json = new JSONObject();
             json.put("modelId", modelId);
-            json.put("windowSeconds", windowSeconds);
             if (previousPath != null) json.put("previousPath", previousPath);
+            if (!before.isEmpty()) json.put("before", new JSONArray(before));
             return json;
         }
 
@@ -529,8 +607,10 @@ public final class TaiSpeechModels {
                 JSONObject json = new JSONObject(raw);
                 String modelId = json.optString("modelId", "").trim();
                 if (modelId.isEmpty()) return null;
-                return new PendingDownload(modelId, json.optInt("windowSeconds", 0),
-                    json.optString("previousPath", null));
+                List<String> before = new ArrayList<>();
+                JSONArray tags = json.optJSONArray("before");
+                for (int i = 0; tags != null && i < tags.length(); i++) before.add(tags.optString(i, ""));
+                return new PendingDownload(modelId, json.optString("previousPath", null), before);
             } catch (JSONException e) {
                 return null;
             }

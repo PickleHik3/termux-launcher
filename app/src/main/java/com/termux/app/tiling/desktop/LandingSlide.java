@@ -969,6 +969,15 @@ final class LandingSlide {
         return wayOf(frame) != null;
     }
 
+    /** Where {@code frame} will be laid out as the slide ends, px on the strip; false for one that is there. */
+    boolean restOf(@NonNull TilingDesktopView.PaneFrame frame, @NonNull android.graphics.Rect out) {
+        Way way = mEnded ? null : wayOf(frame);
+        if (way == null) return false;
+        out.set(Math.round(way.to.left), Math.round(way.to.top), Math.round(way.to.left + way.to.width),
+            Math.round(way.to.top + way.to.height));
+        return true;
+    }
+
     /**
      * The render places {@code frame} (pane {@code id}) at {@code target}; {@code created} when the
      * frame is new, which stands at its place at once, or in a split opens there ({@link #open}). A frame

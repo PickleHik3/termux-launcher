@@ -140,7 +140,7 @@ public class TaiFeaturePlanTest {
 
     @Test
     public void theSpeechVoiceAndSearchModelsRunOnTheCpu() {
-        install(TaiTierPolicy.whisper("small", env(12, GpuPath.YES)), TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
+        install(TaiTierPolicy.WHISPER_SMALL, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
         TaiFeaturePlan plan = pong(TaiFunction.VOICE_TYPING);
         assertEquals(Where.ON_DEVICE, plan.where);
         assertEquals(CPU, plan.accelerator);
@@ -435,7 +435,7 @@ public class TaiFeaturePlanTest {
         assertEquals(Reason.REMOTE, preferred.whereReason);
         assertNull(preferred.accelerator);
         // The local-only features never go remote.
-        install(TaiTierPolicy.whisper("small", env(12, GpuPath.YES)), TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
+        install(TaiTierPolicy.WHISPER_SMALL, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
         assertEquals(Where.ON_DEVICE, pong(TaiFunction.VOICE_TYPING).where);
 
         // "Only when no local model fits": local, with the provider as the fallback...

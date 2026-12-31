@@ -168,11 +168,8 @@ public final class MaterialTerminalColorScheme {
 
     /**
      * As {@link #create(Context, TerminalContrastLevel, int, ChromeInk.Polarity)}, with the ink
-     * already decided when {@code decided} is set: the pane band weighs both inks against every
-     * pane's shortfall before it hands the palette a ground, and that ground is the band's worst
-     * end for the ink it chose. Asking {@link #inkPolarity} again there would judge the chosen ink
-     * on its own worst end alone, and on a wallpaper neither ink reads at the level's target that
-     * sent the palette to the other side on every pass, each flip moving the worst end with it.
+     * already decided when {@code decided} is set, as it is in the dark theme, whose text is pale on
+     * any ground ({@link TerminalSurfacePolicy#trmxWindowInk}): {@link #inkPolarity} is not asked.
      * A decided {@code current} is worn as it is; a null one is still answered by the ground.
      */
     @NonNull
@@ -431,7 +428,8 @@ public final class MaterialTerminalColorScheme {
 
     /** The ground last recorded, before or since a restart; transparent when none ever was. */
     @ColorInt
-    public static int lastGroundColor(@NonNull Context context) {
+    @VisibleForTesting
+    static int lastGroundColor(@NonNull Context context) {
         return lastGround(context).ground;
     }
 
@@ -498,9 +496,8 @@ public final class MaterialTerminalColorScheme {
 
     /**
      * {@link #createPaletteSet(Context, TerminalContrastLevel)} with the active palette built on
-     * the last ground {@link #rememberGround} recorded, wearing the ink recorded with it: that
-     * ground was the band's worst end for that ink, and judging the ink again there would hand
-     * the files the other polarity than the terminal wears. In the dark theme of {@code context}
+     * the last ground {@link #rememberGround} recorded, wearing the ink recorded with it: judging
+     * the ink again there could hand the files the other polarity than the terminal wears. In the dark theme of {@code context}
      * the panes wear pale ink whatever ink was recorded ({@link TerminalSurfacePolicy#trmxWindowInk}),
      * as the activity's own build does.
      */
@@ -1238,7 +1235,7 @@ public final class MaterialTerminalColorScheme {
 
     /**
      * As {@link #signature(Context, TerminalContrastLevel, int, ChromeInk.Polarity)}, with the ink
-     * decided by the pane band when {@code decided} is set, as
+     * already decided when {@code decided} is set, as
      * {@link #create(Context, TerminalContrastLevel, int, ChromeInk.Polarity, boolean)} wears it.
      */
     public static int signature(@NonNull Context context, @NonNull TerminalContrastLevel level,

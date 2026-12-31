@@ -1440,6 +1440,12 @@ public final class TerminalView extends View {
         invalidate();
     }
 
+    /** The colour set last with {@link #setContrastBackdrop}; 0 for the palette's own background. */
+    @androidx.annotation.VisibleForTesting
+    public int contrastBackdrop() {
+        return mContrastBackdrop;
+    }
+
     private double mContrastFloor = ContrastFloor.TEXT;
 
     /**

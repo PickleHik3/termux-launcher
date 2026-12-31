@@ -126,6 +126,39 @@ public class WallpaperLiveHostTest {
         assertEquals(View.VISIBLE, host.picker().root().getVisibility());
     }
 
+    /** Emulator, 12-31: with edit mode open, the shader came back over a photo set by command. */
+    @Test
+    public void aPhotoSetByCommandWhileOpenIsNotUndoneByClosing() {
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.shader("abc"));
+        WallpaperLiveHost host = open(true);
+
+        PhotoShaderNotification.photoSetOutside(mActivity);
+        host.release();
+
+        assertEquals(WallpaperMotion.photo(), ShaderStore.readMotion(mStore));
+    }
+
+    /** The shader the card opened with, back by Revert, is not what plays once a command set a photo. */
+    @Test
+    public void aPhotoSetByCommandAfterARevertStaysThroughDone() throws Exception {
+        String id = savedShader("Waves");
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.shader("abc"));
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add);
+        host.previewMotion(WallpaperMotion.shader(id));
+        host.photoTries().putOpeningBack();
+        assertEquals("the try and the Revert", 2, steps.size());
+
+        PhotoShaderNotification.photoSetOutside(mActivity);
+
+        assertFalse("Done has nothing to set", host.hasPendingChanges());
+        assertTrue(steps.get(1).undo());
+        assertEquals("Undo of the Revert plays the tried shader", WallpaperMotion.shader(id), ScenePreview.motion());
+        host.release();
+        assertEquals(WallpaperMotion.photo(), stored());
+    }
+
     @Test
     public void opensOnShaderWhileOneIsInUse_withBackToPhotoOnTheList() {
         ShaderStore.apply(mActivity, mStore, WallpaperMotion.shader("abc"));

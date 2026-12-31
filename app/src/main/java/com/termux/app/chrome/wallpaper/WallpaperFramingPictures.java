@@ -195,7 +195,7 @@ final class WallpaperFramingPictures {
                 clamp(Math.round(source[WallCanvas.RIGHT]), framing.photoWidth()),
                 clamp(Math.round(source[WallCanvas.BOTTOM]), framing.photoHeight())};
             return WallCanvasRecord.write(output, new WallCanvasRecord(size[0], size[1], home,
-                framing.photoWidth(), framing.photoHeight(), sourceInt));
+                framing.photoWidth(), framing.photoHeight(), sourceInt, framing.roomChosen()));
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             Logger.logError(LOG_TAG, "Writing the framed photo failed: " + e);
             return false;
@@ -261,7 +261,7 @@ final class WallpaperFramingPictures {
                 clamp(Math.round(home[WallCanvas.RIGHT] * scale), width),
                 clamp(Math.round(home[WallCanvas.BOTTOM] * scale), height)};
             return WallCanvasRecord.write(output, new WallCanvasRecord(width, height, homeInt,
-                width, height, new int[] {0, 0, width, height}));
+                width, height, new int[] {0, 0, width, height}, framing.roomChosen()));
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             Logger.logError(LOG_TAG, "Writing the whole photo failed: " + e);
             return false;

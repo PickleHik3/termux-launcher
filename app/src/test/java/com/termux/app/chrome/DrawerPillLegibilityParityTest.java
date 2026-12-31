@@ -108,7 +108,7 @@ public class DrawerPillLegibilityParityTest {
             }
         });
         EvenOut.Ceiling[] ceilings = MaterialTerminalColorScheme.evenOutCeilings(app, LEVEL);
-        ink.setEvenOutPolicy(new ChromeInk.EvenOutPolicy(LEVEL, ceilings[0], ceilings[1],
+        ink.setEvenOutStage(new ChromeInk.EvenOutPolicy(LEVEL, ceilings[0], ceilings[1],
             polarity));
         return ink;
     }

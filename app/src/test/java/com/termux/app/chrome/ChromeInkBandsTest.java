@@ -12,9 +12,9 @@ import android.os.Build;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.terminal.PaneGlass;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -46,12 +46,8 @@ public class ChromeInkBandsTest {
     private static final int LIGHT_WALLPAPER = 0xFFE8E4DA;
     /** A dark one. */
     private static final int DARK_WALLPAPER = 0xFF202226;
-    /** The terminal at 30% opacity, the kind of setting that lets a light wallpaper wash it out. */
-    private static final int TERMINAL_TINT_30 = OnGlass.withAlpha(NIGHT_BASE, 77);
 
     private static final Rect STATUS_RECT = new Rect(0, 0, 1080, 96);
-    private static final Rect PANE_TOP = new Rect(0, 200, 1080, 1100);
-    private static final Rect PANE_BOTTOM = new Rect(0, 1110, 1080, 1800);
     private static final Rect KEYBOARD_RECT = new Rect(0, 1800, 1080, 2400);
     private static final Rect DOCK_RECT = new Rect(0, 120, 1080, 196);
     /** Two Home widgets side by side, each its own rect of the widget band. */
@@ -69,8 +65,6 @@ public class ChromeInkBandsTest {
     /** A sampler that answers per rect and remembers what it was asked. */
     private static final class Wallpaper implements GlassBackdropCache.Sampler {
         int status = DARK_WALLPAPER;
-        int paneTop = LIGHT_WALLPAPER;
-        int paneBottom = DARK_WALLPAPER;
         int keyboard = LIGHT_WALLPAPER;
         int other = DARK_WALLPAPER;
         int widgetA = DARK_WALLPAPER;
@@ -83,11 +77,17 @@ public class ChromeInkBandsTest {
             if (rect.equals(WIDGET_A)) return widgetA;
             if (rect.equals(WIDGET_B)) return widgetB;
             if (rect.equals(STATUS_RECT)) return status;
-            if (rect.equals(PANE_TOP)) return paneTop;
-            if (rect.equals(PANE_BOTTOM)) return paneBottom;
             // The keyboard is measured row by row too: every row of it is the same wallpaper.
             if (KEYBOARD_RECT.contains(rect)) return keyboard;
             return other;
+        }
+
+        @Nullable @Override
+        public GlassBackdropCache.Lightness sampleLightness(@NonNull Rect rect) {
+            int colour = sampleWallpaper(rect);
+            if (Color.alpha(colour) == 0) return null;
+            double tone = com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(colour);
+            return new GlassBackdropCache.Lightness(tone, tone, tone, colour);
         }
     }
 
@@ -102,59 +102,6 @@ public class ChromeInkBandsTest {
         ink = new ChromeInk(surfaces, new WallpaperBlurCache(surfaces), () -> { });
         wallpaper = new Wallpaper();
         ink.backdrops().setSampler(wallpaper);
-    }
-
-    private OnGlass.Resolution pane(@NonNull Rect rect) {
-        return ink.terminalPane(rect, TERMINAL_TINT_30, NIGHT_BASE, TERMINAL_FG,
-            PaneGlass.dimTerminalInk(TERMINAL_FG));
-    }
-
-    // ------------------------------------------------------------------ the terminal pane
-
-    /** A dark wallpaper under the same pane needs nothing: the veil follows the wallpaper. */
-    @Test
-    public void aTerminalPaneOverADarkWallpaperStaysBare() {
-        OnGlass.Resolution bottom = pane(PANE_BOTTOM);
-        assertTrue(bottom.isBare());
-    }
-
-    /**
-     * A split window is two rects of one band. Each is sampled once and remembered on its own
-     * rect, so asking again for both — as every chrome pass does — reads no pixels.
-     */
-    @Test
-    public void splitPanesAreMemoisedPerRect() {
-        OnGlass.Resolution top = pane(PANE_TOP);
-        OnGlass.Resolution bottom = pane(PANE_BOTTOM);
-        int reads = wallpaper.asked.size();
-
-        for (int pass = 0; pass < 3; pass++) {
-            assertEquals(top.veil, pane(PANE_TOP).veil);
-            assertEquals(bottom.veil, pane(PANE_BOTTOM).veil);
-        }
-        assertEquals("no pane re-sampled the other's wallpaper", reads, wallpaper.asked.size());
-        assertEquals(2, ink.paneAnswerCountForTests());
-    }
-
-    /** No surface buys a veil: a pane over a light wallpaper is the bare glass, its ink moves. */
-    @Test
-    public void aTerminalPaneOverALightWallpaperIsNeverVeiled() {
-        assertEquals(0, android.graphics.Color.alpha(pane(PANE_TOP).veil));
-        assertEquals(0, android.graphics.Color.alpha(pane(PANE_BOTTOM).veil));
-    }
-
-    /** A pane that moves re-samples; an invalidate (new wallpaper, palette, mode) drops them all. */
-    @Test
-    public void aMovedPaneOrANewWallpaperReSamples() {
-        pane(PANE_TOP);
-        int reads = wallpaper.asked.size();
-        pane(new Rect(0, 200, 1080, 1000));
-        assertEquals(reads + 1, wallpaper.asked.size());
-
-        ink.invalidate();
-        assertEquals(0, ink.paneAnswerCountForTests());
-        wallpaper.paneTop = DARK_WALLPAPER;
-        assertTrue("the pane follows the new wallpaper", pane(PANE_TOP).isBare());
     }
 
     // ------------------------------------------------------------------ the keyboard
@@ -219,22 +166,6 @@ public class ChromeInkBandsTest {
 
     // ------------------------------------------------------------------ the coherence rule
 
-    /**
-     * The new bands vote. A dark status strip alone puts the chrome in its pale ink; a terminal
-     * pane over a bright wallpaper with no tint of its own is most of the screen, and moves the
-     * mean far enough past the flip margin that the whole chrome takes the dark ink.
-     */
-    @Test
-    public void theTerminalPaneVotesInTheChromesPolarity() {
-        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
-            OnGlass.TARGET_BODY_TEXT);
-        assertEquals(ChromeInk.Polarity.PALE_INK, ink.polarity());
-
-        wallpaper.paneTop = Color.WHITE;
-        ink.terminalPane(PANE_TOP, Color.TRANSPARENT, NIGHT_BASE, TERMINAL_FG, TERMINAL_FG);
-        assertEquals(ChromeInk.Polarity.DARK_INK, ink.polarity());
-    }
-
     /** And so does the keyboard. */
     @Test
     public void theKeyboardVotesInTheChromesPolarity() {
@@ -252,23 +183,16 @@ public class ChromeInkBandsTest {
 
     /** Softer / Default / Harder hold body text at 3.0 / 4.5 / 7.0 on every band. */
     @Test
-    public void theLegibilityLevelScalesBandTargetsWhileThePaneKeepsItsCeiling() {
+    public void theLegibilityLevelScalesBandTargets() {
         LegibilityLevel[] levels = {LegibilityLevel.SOFTER, LegibilityLevel.DEFAULT,
             LegibilityLevel.HARDER};
         double[] body = {3.0d, 4.5d, 7.0d};
-        int ceiling = Math.round(255f * (77f / 255f + 0.15f));
         for (int i = 0; i < levels.length; i++) {
             surfaces.legibility = levels[i];
             OnGlass.Resolution status = ink.onGlass(GlassBackdropCache.Band.DOCK,
                 STATUS_RECT, LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
             assertEquals(body[i], status.target, 1e-9);
             assertTrue(levels[i] + ": " + status, status.ratio >= body[i] || status.shortfall);
-
-            // The pane never spends more than its ceiling, whatever the level asks for
-            // (the level itself now only ever reads DEFAULT from preferences).
-            OnGlass.Resolution top = pane(PANE_TOP);
-            assertTrue(levels[i] + " pane within the ceiling: " + top,
-                Color.alpha(top.veil) <= ceiling);
         }
     }
 
@@ -405,40 +329,35 @@ public class ChromeInkBandsTest {
         for (int i = 0; i < 40; i++) ink.windowWallpaper(new android.graphics.Rect(0, i, 100, 200 + i));
         assertEquals(2, ink.widgetAnswerCountForTests());
         assertEquals(ChromeInk.MAX_WINDOW_ANSWERS, ink.windowAnswerCountForTests());
-        ink.invalidate();
+        ink.framesCleared();
         assertEquals(0, ink.windowAnswerCountForTests());
     }
 
-    /**
-     * A window stands inside its hole in the Wallpaper tint: its floor is measured on the ground
-     * as the strip draws it, not on the tint a glass over it would show.
-     */
+    /** A window stands inside its hole in the Workspaces' tint: no tint counts for it. */
     @Test
-    public void aWindowsWallpaperLeavesTheGlassTintOut() {
+    public void aWindowsWallpaperLeavesTheTintOut() {
         Rect window = new Rect(40, 300, 500, 700);
-        surfaces.frontGround = Color.TRANSPARENT;
         int bare = ink.windowWallpaper(window);
-        ink.invalidate();
+        ink.framesCleared();
         surfaces.frontGround = 0xCC000000;
-        surfaces.windowGround = Color.TRANSPARENT;
-        assertEquals("the glass's tint is left out", bare, ink.windowWallpaper(window));
-        ink.invalidate();
         surfaces.windowGround = 0xCC000000;
-        assertTrue("the ground as drawn is what counts", bare != ink.windowWallpaper(window));
+        assertEquals(bare, ink.windowWallpaper(window));
     }
 
-    /** A live wallpaper is never read: the terminal's text is judged on what the system says it is. */
+    /** A live wallpaper is never read; a frame that lands is asked about again. */
     @Test
-    public void anUnreadableWallpaperBehindWindowsIsTheSystemsDescriptionOfIt() {
+    public void theWholeWallpaperIsReadOnceAFrameLands() {
         surfaces.wallpaperHint = 0xFFC8D27A;
+        ink.setWholePictureForTest(WIDGET_A);
         wallpaper.widgetA = GlassBackdropCache.UNREADABLE;
-        assertEquals(0xFFC8D27A, ink.wallpaperBehindWindows(WIDGET_A));
+        assertEquals(Color.TRANSPARENT, ink.wholeWallpaper());
+        assertEquals(0xFFC8D27A, ink.describedWallpaper());
         int[] asked = {0};
         ink.setOnWallpaperMoved(() -> asked[0]++);
         wallpaper.widgetA = 0xFF102030;
         ink.onBlurFrameReady();
         assertEquals("a frame landing asks again", 1, asked[0]);
-        assertEquals(0xFF102030, ink.wallpaperBehindWindows(WIDGET_A));
+        assertEquals(0xFF102030, ink.wholeWallpaper());
     }
 
     /**

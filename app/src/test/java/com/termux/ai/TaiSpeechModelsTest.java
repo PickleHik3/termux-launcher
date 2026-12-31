@@ -30,8 +30,8 @@ import org.robolectric.annotation.Config;
 
 /**
  * The speech model picker's state: plain names, which installed model is in use (a stale id
- * counts as unset), a download becoming the model in use only once it succeeds, and a window
- * switch that downloads first and deletes the old graph after — or keeps it on failure.
+ * counts as unset), a download becoming the model in use only once it succeeds, and TinyASR's
+ * languages: more are downloaded beside what is here, and what none needs goes only after.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
@@ -50,7 +50,7 @@ public class TaiSpeechModelsTest {
         instance.set(null, null);
         store = new TaiModelStore(context);
         settings = new TaiSettings(context);
-        for (String id : Arrays.asList("whisper-acft-base", "whisper-acft-base-en", "whisper-acft-small-en", "parakeet-tdt")) {
+        for (String id : Arrays.asList("whisper-acft-base", "whisper-acft-base-en", "whisper-acft-small-en", "parakeet-tdt", TinyAsrPacks.MODEL_ID)) {
             store.deleteUserModel(id);
         }
     }
@@ -64,7 +64,7 @@ public class TaiSpeechModelsTest {
         assertEquals("Small · Many languages", TaiSpeechModels.plainName("whisper-acft-small", "Whisper ACFT Small",
             "/m/whisper-acft-small/acft_whisper_small_5s_drq.tflite"));
         // Parakeet reads like a Whisper size word: the engine's name, then the language kind.
-        assertEquals("Parakeet · Many languages", TaiSpeechModels.plainName("parakeet-tdt-0.6b-v3", "Parakeet TDT 0.6B v3",
+        assertEquals("Parakeet v3 · Many languages", TaiSpeechModels.plainName("parakeet-tdt-0.6b-v3", "Parakeet TDT 0.6B v3",
             "/m/parakeet-tdt-0.6b-v3/parakeet_tdt_0.6b_v3_5s_i8_stateful.tflite"));
         // Any other engine's model is just another speech_to_text entry: its own name, language kind appended.
         assertEquals("Other STT · Many languages", TaiSpeechModels.plainName("other-stt", "Other STT", null));
@@ -77,15 +77,18 @@ public class TaiSpeechModelsTest {
         assertEquals("Parakeet", TaiSpeechModels.engineLabel("parakeet-tdt-0.6b-v3", null));
         assertEquals("Parakeet", TaiSpeechModels.engineLabel("custom-import", "/m/x/parakeet_tdt_0.6b_v3_5s_i8_stateful.tflite"));
         assertEquals("Whisper", TaiSpeechModels.engineLabel("custom-import", "/m/x/model.tflite"));
+        assertEquals("TinyASR", TaiSpeechModels.engineLabel(TinyAsrPacks.MODEL_ID, null));
     }
 
     @Test
-    public void windowSeconds_isReadOffTheFileNameAndZeroWhenItDoesNotSay() {
+    public void windowSeconds_isReadOffTheFileNameAndAModelThatDoesNotSayTakesTen() {
         assertEquals(10, TaiSpeechModels.windowSeconds("/m/whisper-acft-base-en/acft_whisper_base.en_10s_drq.tflite"));
         assertEquals(5, TaiSpeechModels.windowSeconds("/m/whisper-acft-small/acft_whisper_small_5s_drq.tflite"));
         assertEquals(5, TaiSpeechModels.windowSeconds("/m/parakeet-tdt-0.6b-v3/parakeet_tdt_0.6b_v3_5s_i8_stateful.tflite"));
         assertEquals(0, TaiSpeechModels.windowSeconds("/m/parakeet-tdt/model.tflite"));
         assertEquals(0, TaiSpeechModels.windowSeconds((String) null));
+        assertEquals(10, TaiSpeechModels.windowSeconds(speechSpec("custom-import", "/m/x/model.tflite")));
+        assertEquals(5, TaiSpeechModels.windowSeconds(speechSpec("parakeet-tdt-0.6b-v3", "/m/x/parakeet_tdt_0.6b_v3_5s_i8_stateful.tflite")));
     }
 
     @Test
@@ -133,22 +136,21 @@ public class TaiSpeechModelsTest {
         install("whisper-acft-base", "acft_whisper_base_10s_drq.tflite");
         settings.setSttModelId("whisper-acft-base");
 
-        JSONObject result = TaiSpeechModels.startDownload(context, "whisper-acft-small-en", 5);
+        JSONObject result = TaiSpeechModels.startDownload(context, "whisper-acft-small-en");
 
         assertTrue(result.optBoolean("ok", false));
         assertEquals("whisper-acft-base", settings.getSttModelId());
         TaiSpeechModels.PendingDownload pending = TaiSpeechModels.PendingDownload.fromJson(settings.getSttPendingDownloadJson());
         assertNotNull(pending);
         assertEquals("whisper-acft-small-en", pending.modelId);
-        assertEquals(5, pending.windowSeconds);
-        assertFalse(pending.isWindowSwitch());
+        assertNull(pending.previousPath);
         assertEquals(TaiSpeechModels.Outcome.IN_PROGRESS, TaiSpeechModels.settlePending(settings, store).outcome);
         assertEquals("whisper-acft-base", settings.getSttModelId());
     }
 
     @Test
     public void settlePending_activatesAFreshDownloadOnceInstalled() throws Exception {
-        settings.setSttPendingDownloadJson(new TaiSpeechModels.PendingDownload("whisper-acft-base-en", 5, null).toJson().toString());
+        settings.setSttPendingDownloadJson(new TaiSpeechModels.PendingDownload("whisper-acft-base-en", null).toJson().toString());
         recordDownload("whisper-acft-base-en", TaiModelStore.STATE_DOWNLOADING, "/nowhere/acft_whisper_base.en_5s_drq.tflite", "");
         assertEquals(TaiSpeechModels.Outcome.IN_PROGRESS, TaiSpeechModels.settlePending(settings, store).outcome);
         assertEquals("", settings.getSttModelId());
@@ -158,7 +160,6 @@ public class TaiSpeechModelsTest {
 
         assertEquals(TaiSpeechModels.Outcome.ACTIVATED, TaiSpeechModels.settlePending(settings, store).outcome);
         assertEquals("whisper-acft-base-en", settings.getSttModelId());
-        assertEquals(5, settings.getSttWindowSeconds());
         assertEquals("", settings.getSttPendingDownloadJson());
         // Settling again changes nothing.
         assertEquals(TaiSpeechModels.Outcome.NONE, TaiSpeechModels.settlePending(settings, store).outcome);
@@ -167,7 +168,7 @@ public class TaiSpeechModelsTest {
     @Test
     public void settlePending_doesNotOverrideAModelTheUserPickedMeanwhile() throws Exception {
         String basePath = install("whisper-acft-base", "acft_whisper_base_10s_drq.tflite");
-        settings.setSttPendingDownloadJson(new TaiSpeechModels.PendingDownload("whisper-acft-small-en", 10, null).toJson().toString());
+        settings.setSttPendingDownloadJson(new TaiSpeechModels.PendingDownload("whisper-acft-small-en", null).toJson().toString());
         recordDownload("whisper-acft-small-en", TaiModelStore.STATE_DOWNLOADING, "/nowhere/small.tflite", "");
 
         // The user taps Base while Small is still downloading.
@@ -187,7 +188,7 @@ public class TaiSpeechModelsTest {
     public void settlePending_leavesTheChoiceAloneWhenAFreshDownloadFails() throws Exception {
         install("whisper-acft-base", "acft_whisper_base_10s_drq.tflite");
         settings.setSttModelId("whisper-acft-base");
-        settings.setSttPendingDownloadJson(new TaiSpeechModels.PendingDownload("whisper-acft-small-en", 10, null).toJson().toString());
+        settings.setSttPendingDownloadJson(new TaiSpeechModels.PendingDownload("whisper-acft-small-en", null).toJson().toString());
         recordDownload("whisper-acft-small-en", TaiModelStore.STATE_FAILED, "/nowhere/small.tflite", "HTTP 503");
 
         TaiSpeechModels.Settlement settlement = TaiSpeechModels.settlePending(settings, store);
@@ -202,93 +203,171 @@ public class TaiSpeechModelsTest {
 
     @Test
     public void settlePending_forgetsAPendingDownloadWhoseModelWasDeleted() throws Exception {
-        settings.setSttPendingDownloadJson(new TaiSpeechModels.PendingDownload("whisper-acft-small-en", 10, null).toJson().toString());
+        settings.setSttPendingDownloadJson(new TaiSpeechModels.PendingDownload("whisper-acft-small-en", null).toJson().toString());
 
         assertEquals(TaiSpeechModels.Outcome.NONE, TaiSpeechModels.settlePending(settings, store).outcome);
         assertEquals("", settings.getSttPendingDownloadJson());
     }
 
-    // ---- window switch: download first, delete after ----
-
+    /** The app was updated while a Whisper's window was being changed: the old graph goes, the model stays. */
     @Test
-    public void startWindowSwitch_keepsTheInstalledGraphUntilTheNewOneArrives() throws Exception {
+    public void settlePending_finishesAWindowChangeLeftByAnOlderVersion() throws Exception {
         String oldPath = install("whisper-acft-base-en", "acft_whisper_base.en_10s_drq.tflite");
         settings.setSttModelId("whisper-acft-base-en");
-        TaiModelSpec installed = TaiSpeechModels.resolveActive(settings, store);
-        assertNotNull(installed);
-
-        JSONObject result = TaiSpeechModels.startWindowSwitch(context, installed, 5);
-
-        assertTrue(result.optBoolean("ok", false));
-        assertTrue("the old graph is still there", new File(oldPath).isFile());
-        JSONObject download = TaiSpeechModels.findDownload(store, "whisper-acft-base-en");
-        assertNotNull(download);
-        assertEquals(TaiModelStore.STATE_QUEUED, download.optString("status"));
-        assertTrue(download.optString("path").endsWith("acft_whisper_base.en_5s_drq.tflite"));
-        // Still installed, still in use, still the 10s graph while the 5s one downloads.
-        TaiModelSpec active = TaiSpeechModels.resolveActive(settings, store);
-        assertNotNull(active);
-        assertEquals(oldPath, active.localPath);
-        assertEquals(10, TaiSpeechModels.windowSeconds(active));
-        TaiSpeechModels.PendingDownload pending = TaiSpeechModels.PendingDownload.fromJson(settings.getSttPendingDownloadJson());
-        assertNotNull(pending);
-        assertTrue(pending.isWindowSwitch());
-        assertEquals(oldPath, pending.previousPath);
-        // Picking the same model again (or another) does not forget a window switch: its old file
-        // still has to be cleaned up when the new one lands.
-        TaiSpeechModels.activate(settings, "whisper-acft-base-en");
-        assertNotNull(TaiSpeechModels.PendingDownload.fromJson(settings.getSttPendingDownloadJson()));
-    }
-
-    @Test
-    public void settlePending_deletesTheOldGraphOnlyAfterTheNewOneIsInstalled() throws Exception {
-        String oldPath = install("whisper-acft-base-en", "acft_whisper_base.en_10s_drq.tflite");
-        settings.setSttModelId("whisper-acft-base-en");
-        settings.setSttPendingDownloadJson(new TaiSpeechModels.PendingDownload("whisper-acft-base-en", 5, oldPath).toJson().toString());
-        recordDownload("whisper-acft-base-en", TaiModelStore.STATE_DOWNLOADING, oldPath.replace("_10s_", "_5s_"), "");
-
-        assertEquals(TaiSpeechModels.Outcome.IN_PROGRESS, TaiSpeechModels.settlePending(settings, store).outcome);
-        assertTrue(new File(oldPath).isFile());
-
-        // The downloader registers the new file and marks the transfer installed.
+        settings.setSttPendingDownloadJson(new JSONObject().put("modelId", "whisper-acft-base-en").put("windowSeconds", 5)
+            .put("previousPath", oldPath).toString());
         String newPath = install("whisper-acft-base-en", "acft_whisper_base.en_5s_drq.tflite");
         recordDownload("whisper-acft-base-en", TaiModelStore.STATE_INSTALLED, newPath, "");
 
-        assertEquals(TaiSpeechModels.Outcome.WINDOW_CHANGED, TaiSpeechModels.settlePending(settings, store).outcome);
-        assertFalse("the old graph is gone", new File(oldPath).exists());
-        assertTrue(new File(newPath).isFile());
-        assertTrue("the shared tokenizer sidecar is untouched", new File(new File(newPath).getParentFile(), "tokenizer.json").isFile());
-        TaiModelSpec active = TaiSpeechModels.resolveActive(settings, store);
-        assertNotNull(active);
-        assertEquals(5, TaiSpeechModels.windowSeconds(active));
-        assertEquals(5, settings.getSttWindowSeconds());
-        assertEquals("", settings.getSttPendingDownloadJson());
+        assertEquals(TaiSpeechModels.Outcome.ACTIVATED, TaiSpeechModels.settlePending(settings, store).outcome);
+        assertFalse(new File(oldPath).exists());
+        assertEquals(newPath, TaiSpeechModels.resolveActive(settings, store).localPath);
+    }
+
+    // ---- TinyASR's languages ----
+
+    @Test
+    public void moreLanguagesDownloadBesideWhatIsHereAndWhatNoneNeedsGoesAfterwards() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk");
+        TinyAsrLanguages.choose(context, Arrays.asList("en"));
+
+        assertTrue(TaiSpeechModels.changeLanguages(context, here, Arrays.asList("de")).optBoolean("ok", false));
+
+        TaiSpeechModels.PendingDownload pending = TaiSpeechModels.PendingDownload.fromJson(settings.getSttPendingDownloadJson());
+        assertNotNull(pending);
+        assertEquals(here.localPath, pending.previousPath);
+        assertEquals(Arrays.asList("en-ru-uk"), packsHere());
+        assertEquals(TaiSpeechModels.Outcome.IN_PROGRESS, TaiSpeechModels.settlePending(settings, store).outcome);
+
+        TaiModelSpec both = installPacks("fr-de");
+        recordDownload(TinyAsrPacks.MODEL_ID, TaiModelStore.STATE_INSTALLED, both.localPath, "");
+        assertEquals(TaiSpeechModels.Outcome.LANGUAGES_ADDED, TaiSpeechModels.settlePending(settings, store).outcome);
+        assertEquals(Arrays.asList("fr-de"), packsHere());
+        TaiModelSpec left = store.getInstalledUserModels().get(TinyAsrPacks.MODEL_ID);
+        assertNotNull(left);
+        assertTrue(left.localPath, new File(left.localPath).isFile());
     }
 
     @Test
-    public void settlePending_keepsTheOldGraphWhenTheWindowDownloadFails() throws Exception {
-        String oldPath = install("whisper-acft-base-en", "acft_whisper_base.en_10s_drq.tflite");
-        settings.setSttModelId("whisper-acft-base-en");
-        String newPath = oldPath.replace("_10s_", "_5s_");
-        Files.write(new File(newPath + ".part").toPath(), "half".getBytes(StandardCharsets.UTF_8));
-        settings.setSttPendingDownloadJson(new TaiSpeechModels.PendingDownload("whisper-acft-base-en", 5, oldPath).toJson().toString());
-        recordDownload("whisper-acft-base-en", TaiModelStore.STATE_CANCELLED, newPath, "cancelled");
+    public void aFailedDownloadOfLanguagesLeavesTheOnesThatAreHere() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk");
+        TinyAsrLanguages.choose(context, Arrays.asList("en"));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("en", "ja"));
+        assertEquals(Arrays.asList("en", "ja"), TinyAsrLanguages.chosen(context));
+        recordDownload(TinyAsrPacks.MODEL_ID, TaiModelStore.STATE_FAILED, here.localPath, "HTTP 503");
 
-        TaiSpeechModels.Settlement settlement = TaiSpeechModels.settlePending(settings, store);
+        assertEquals(TaiSpeechModels.Outcome.LANGUAGES_KEPT, TaiSpeechModels.settlePending(settings, store).outcome);
+        assertEquals(Arrays.asList("en"), TinyAsrLanguages.chosen(context));
+        assertEquals(Arrays.asList("en-ru-uk"), packsHere());
+        assertNull(TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID));
+    }
 
-        assertEquals(TaiSpeechModels.Outcome.WINDOW_KEPT, settlement.outcome);
-        assertTrue("the old graph stays", new File(oldPath).isFile());
-        assertFalse("the partial of the new one is cleaned up", new File(newPath + ".part").exists());
-        // The failed record is dropped, so the model reads as plainly installed again.
-        assertNull(TaiSpeechModels.findDownload(store, "whisper-acft-base-en"));
-        TaiModelSpec active = TaiSpeechModels.resolveActive(settings, store);
-        assertNotNull(active);
-        assertEquals(oldPath, active.localPath);
-        assertEquals(10, TaiSpeechModels.windowSeconds(active));
+    @Test
+    public void aFailedSwapOfLanguagesGoesBackToWhatWasTicked() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk");
+        TinyAsrLanguages.choose(context, Arrays.asList("en"));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("ja"));
+        recordDownload(TinyAsrPacks.MODEL_ID, TaiModelStore.STATE_CANCELLED, here.localPath, "cancelled");
+
+        assertEquals(TaiSpeechModels.Outcome.LANGUAGES_KEPT, TaiSpeechModels.settlePending(settings, store).outcome);
+        assertEquals(Arrays.asList("en"), TinyAsrLanguages.chosen(context));
+    }
+
+    @Test
+    public void aLanguageTickedDuringADownloadIsFetchedAfterIt() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk");
+        TinyAsrLanguages.choose(context, Arrays.asList("en"));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("en", "de"));
+        JSONObject german = TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID);
+        assertNotNull(german);
+        assertEquals(Collections.singleton("fr-de"), TinyAsrLanguages.packsOf(german));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("en", "de", "ja"));
+
+        // The engine kept to the download that was running: only German has landed.
+        installPacks("fr-de");
+        store.upsertDownload(german.put("status", TaiModelStore.STATE_INSTALLED));
+        assertEquals(TaiSpeechModels.Outcome.IN_PROGRESS, TaiSpeechModels.settlePending(settings, store).outcome);
+        JSONObject next = TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID);
+        assertNotNull(next);
+        assertEquals(TaiModelStore.STATE_QUEUED, next.getString("status"));
+        java.util.Set<String> japanese = TinyAsrLanguages.packsOf(next);
+        assertEquals(1, japanese.size());
+        assertTrue(TinyAsrPacks.heardBy(japanese).contains("ja"));
+
+        // It fails: German stays, for it did land.
+        store.upsertDownload(next.put("status", TaiModelStore.STATE_FAILED));
+        assertEquals(TaiSpeechModels.Outcome.LANGUAGES_KEPT, TaiSpeechModels.settlePending(settings, store).outcome);
+        assertEquals(Arrays.asList("en", "de"), TinyAsrLanguages.chosen(context));
+    }
+
+    @Test
+    public void aDownloadWhoseFilesAreNotThereIsNotAskedForAgain() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk");
+        TinyAsrLanguages.choose(context, Arrays.asList("en"));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("en", "de"));
+        JSONObject german = TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID);
+        assertNotNull(german);
+        store.upsertDownload(german.put("status", TaiModelStore.STATE_INSTALLED));
+
+        assertEquals(TaiSpeechModels.Outcome.LANGUAGES_KEPT, TaiSpeechModels.settlePending(settings, store).outcome);
+        assertEquals(Arrays.asList("en"), TinyAsrLanguages.chosen(context));
+        assertNull(TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID));
+    }
+
+    @Test
+    public void takingALanguageBackWhileItDownloadsStopsTheDownload() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk");
+        TinyAsrLanguages.choose(context, Arrays.asList("en"));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("en", "de"));
+
+        assertTrue(TaiSpeechModels.changeLanguages(context, here, Arrays.asList("ru")).optBoolean("ok", false));
+
+        assertEquals(Arrays.asList("ru"), TinyAsrLanguages.chosen(context));
+        assertNull(TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID));
         assertEquals("", settings.getSttPendingDownloadJson());
+        assertEquals(TaiSpeechModels.Outcome.NONE, TaiSpeechModels.settlePending(settings, store).outcome);
+    }
+
+    @Test
+    public void theLanguagesOfADownloadAreTickedWhenItStarts() throws Exception {
+        assertTrue(settings.getTinyAsrLanguages().isEmpty());
+        TaiManager.getInstance(context).modelManagement().downloadCatalogModel(TinyAsrPacks.MODEL_ID);
+        assertEquals(Arrays.asList("en"), new java.util.ArrayList<>(settings.getTinyAsrLanguages()));
+    }
+
+    @Test
+    public void languagesThatAreHereAlreadyNeedNoDownload() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk", "fr-de");
+        TinyAsrLanguages.choose(context, Arrays.asList("en", "de"));
+
+        assertTrue(TaiSpeechModels.changeLanguages(context, here, Arrays.asList("ru")).optBoolean("ok", false));
+
+        assertEquals("", settings.getSttPendingDownloadJson());
+        assertEquals(Arrays.asList("en-ru-uk"), packsHere());
+        assertEquals("ru", TaiSpeechModels.onlyLanguage(context, here));
     }
 
     // ---- helpers ----
+
+    private List<String> packsHere() {
+        return new java.util.ArrayList<>(TinyAsrLanguages.installed(context));
+    }
+
+    /** Files of the right names and sizes, without their contents taking any room. */
+    private TaiModelSpec installPacks(String... ids) throws Exception {
+        File dir = TinyAsrLanguages.directory(context);
+        Files.createDirectories(dir.toPath());
+        for (String id : ids) {
+            TinyAsrPacks.Pack pack = TinyAsrPacks.pack(id);
+            for (int i = 0; i < TinyAsrPacks.FILES.length; i++) {
+                try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(new File(dir, pack.localName(i)), "rw")) {
+                    file.setLength(pack.bytes(i));
+                }
+            }
+        }
+        store.upsertUserModel(speechSpec(TinyAsrPacks.MODEL_ID, TinyAsrPacks.mainFile(dir).getAbsolutePath()));
+        return store.getInstalledUserModels().get(TinyAsrPacks.MODEL_ID);
+    }
 
     /** Registers a readable speech model under {@code tai/models/<id>/<fileName>} with a tokenizer sidecar. */
     private String install(String id, String fileName) throws Exception {

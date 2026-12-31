@@ -1203,14 +1203,14 @@ public final class Windows {
 
     /**
      * The pane that takes focus when a Float over the windows goes: {@code last}, the pane focused
-     * before it, while its window shows, else the one focused last in the window in front, which
-     * stays there. {@link #NONE} with no window.
+     * before it, while its window shows, else the one that stands in front without the Float
+     * ({@link State#front}). {@link #NONE} with no window.
      */
     public static long landingUnderFloat(@NonNull State state, long last, @NonNull Metrics metrics) {
         if (state.windows.isEmpty()) return NONE;
         int at = state.windowOf(last);
         if (at >= state.first && at < state.first + metrics.shown()) return last;
-        return paneOf(state.windows.get(Math.min(state.first, state.windows.size() - 1)));
+        return state.front(metrics);
     }
 
     /** The pane focused last in {@code window}, else its first in fill order; {@link #NONE} for an empty one. */

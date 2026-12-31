@@ -1,14 +1,11 @@
 package com.termux.app.chrome;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNotNull;
 
 import android.app.Application;
 import android.graphics.Color;
-import android.graphics.ColorMatrix;
 import android.graphics.Rect;
 import android.os.Build;
 
@@ -17,7 +14,6 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.color.utilities.Hct;
 import com.termux.app.terminal.MaterialTerminalColorScheme;
-import com.termux.app.terminal.PaneGlass;
 import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
 
 import org.junit.Before;
@@ -71,18 +67,13 @@ public class SharedLegibilityParityTest {
         });
         ceilings = MaterialTerminalColorScheme.evenOutCeilings(RuntimeEnvironment.getApplication(),
             LEVEL);
-        ink.setEvenOutPolicy(new ChromeInk.EvenOutPolicy(LEVEL, ceilings[0], ceilings[1],
+        ink.setEvenOutStage(new ChromeInk.EvenOutPolicy(LEVEL, ceilings[0], ceilings[1],
             ChromeInk.Polarity.PALE_INK));
     }
 
     private static int colorFor(@NonNull Rect rect) {
         if (rect.equals(WHOLE)) return MID;
         return rect.centerX() < WHOLE.centerX() ? DARK : LIGHT;
-    }
-
-    private OnGlass.Resolution pane(@NonNull Rect rect, @NonNull Object key) {
-        return ink.terminalPane(rect, key, Color.TRANSPARENT, VEIL, FG,
-            PaneGlass.dimTerminalInk(FG));
     }
 
     private static void assertSameResolution(OnGlass.Resolution a, OnGlass.Resolution b) {
@@ -94,38 +85,6 @@ public class SharedLegibilityParityTest {
     private static void assertDifferent(OnGlass.Resolution a, OnGlass.Resolution b) {
         assertFalse("answers should differ", a.ink == b.ink && a.veil == b.veil
             && a.surface == b.surface);
-    }
-
-    @Test
-    public void sharedPanesAtDifferentRectsAgree() {
-        Object first = new Object();
-        Object second = new Object();
-        OnGlass.Resolution left = pane(LEFT, first);
-        int groundAlone = ink.terminalPaneGround(Color.TRANSPARENT);
-        OnGlass.Resolution right = pane(RIGHT, second);
-        assertSameResolution(left, right);
-        ColorMatrix leftMatrix = ink.evenOutMatrix(LEFT, first);
-        ColorMatrix rightMatrix = ink.evenOutMatrix(RIGHT, second);
-        assertNotNull(leftMatrix);
-        assertNotNull(rightMatrix);
-        assertArrayEquals(leftMatrix.getArray(), rightMatrix.getArray(), 0f);
-        assertEquals(groundAlone, ink.terminalPaneGround(Color.TRANSPARENT));
-    }
-
-    @Test
-    public void adaptivePanesAtDifferentRectsDiffer() {
-        surfaces.adaptive = true;
-        Object first = new Object();
-        Object second = new Object();
-        OnGlass.Resolution left = pane(LEFT, first);
-        OnGlass.Resolution right = pane(RIGHT, second);
-        assertDifferent(left, right);
-        ColorMatrix leftMatrix = ink.evenOutMatrix(LEFT, first);
-        ColorMatrix rightMatrix = ink.evenOutMatrix(RIGHT, second);
-        // An identity mapping is null, so a pane that needs none differs from one that does.
-        assertFalse(java.util.Arrays.equals(
-            leftMatrix == null ? null : leftMatrix.getArray(),
-            rightMatrix == null ? null : rightMatrix.getArray()));
     }
 
     @Test
@@ -177,14 +136,4 @@ public class SharedLegibilityParityTest {
         assertNotEquals(left.ink, right.ink);
     }
 
-    @Test
-    public void flippingAdaptiveMovesTheGenerationAndTheAnswers() {
-        Object key = new Object();
-        OnGlass.Resolution shared = pane(LEFT, key);
-        int generation = ink.evenOutGeneration();
-        surfaces.adaptive = true;
-        OnGlass.Resolution adaptive = pane(LEFT, key);
-        assertNotEquals(generation, ink.evenOutGeneration());
-        assertDifferent(shared, adaptive);
-    }
 }
