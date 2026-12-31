@@ -1261,10 +1261,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return mHost.terminalTextGround();
         }
 
-        @Nullable @Override public com.termux.app.chrome.ChromeInk.Polarity bandPolarity() {
-            return mHost.terminalBandPolarity();
-        }
-
         @Override public boolean isLauncher() {
             return true;
         }

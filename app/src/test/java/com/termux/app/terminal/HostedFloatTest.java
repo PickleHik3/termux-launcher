@@ -686,7 +686,7 @@ public class HostedFloatTest {
         mController.attachHostedFloat(mController.openHostedFloat(terminal(),
             HostedOwner.workspacePane(1)), mSlot);
         idle();
-        View pane = mSlot.paneFrame.findViewById(R.id.terminal_pane_glass);
+        View pane = mSlot.paneFrame.findViewById(R.id.terminal_view);
         while (!(pane instanceof PaneContentFrame)) pane = (View) pane.getParent();
         int[] at = new int[2];
 
