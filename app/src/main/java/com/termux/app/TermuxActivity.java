@@ -18589,8 +18589,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Flip the cursor trail preference and apply it to every live pane. Returns the value it moved to,
-     * which can differ from what the views do while the device is in power save mode.
+     * Flip the cursor trail preference; every live pane follows it (ScreenRefresh). Returns the value it
+     * moved to, which can differ from what the views do while the device is in power save mode.
      */
     boolean toggleCursorTrail() {
         boolean enabled = !mPreferences.isTerminalCursorTrailEnabled();
@@ -18618,8 +18618,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Re-read the padding-fill preference into every live pane, the way {@link #toggleCursorTrail()}
-     * does for the cursor trail. Called from {@link #reloadActivityStyling}, which a Settings change
+     * Re-read the padding-fill preference into every live pane, the way
+     * {@link #applyCursorTrailEnabledToPanes()} does for the cursor trail. Called from {@link #reloadActivityStyling}, which a Settings change
      * to the preference reaches through {@link #requestTermuxActivityStylingOnNextResume} — right
      * away if this activity is in front, otherwise on its next resume.
      */
