@@ -171,11 +171,12 @@ public final class AgentLink {
 
     /**
      * Whether the program still runs. The process is asked: its output's end is read a moment after it, or never while
-     * something it started holds the output open. That ends with it.
+     * something it started holds the output open. What an ended one left running ends here, whichever was seen first.
      */
     public boolean alive() {
-        if (!closed && !process.isAlive()) close();
-        return !closed;
+        if (!closed && process.isAlive()) return true;
+        close();
+        return false;
     }
 
     /** Asks {@code text} and tells {@code host} what the agent makes of it, until it is done. Interrupted before, it asks nothing. */
