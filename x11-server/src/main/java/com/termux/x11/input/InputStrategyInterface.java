@@ -47,6 +47,15 @@ public interface InputStrategyInterface {
      */
     void onScroll(float distanceX, float distanceY);
 
+    /**
+     * Whether {@code event} is a touch's last: its lift, or the cancel that comes instead when the screen goes
+     * off or the launcher takes the finger. A held button comes up at either, or the display keeps it pressed.
+     */
+    static boolean endsTouch(MotionEvent event) {
+        int action = event.getActionMasked();
+        return action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
+    }
+
     class NullInputStrategy implements InputStrategyInterface {
         @Override public void onTap(int button) {}
         @Override public boolean onPressAndHold(int button, boolean force) { return false; }
@@ -175,7 +184,7 @@ public interface InputStrategyInterface {
 
         @Override
         public void onMotionEvent(MotionEvent event) {
-            if (event.getActionMasked() == MotionEvent.ACTION_UP && mHeldButton != InputStub.BUTTON_UNDEFINED) {
+            if (endsTouch(event) && mHeldButton != InputStub.BUTTON_UNDEFINED) {
                 mInjector.sendMouseUp(mHeldButton, false);
                 mHeldButton = InputStub.BUTTON_UNDEFINED;
             }
@@ -236,7 +245,7 @@ public interface InputStrategyInterface {
 
         @Override
         public void onMotionEvent(MotionEvent event) {
-            if (event.getActionMasked() == MotionEvent.ACTION_UP && mHeldButton != InputStub.BUTTON_UNDEFINED) {
+            if (endsTouch(event) && mHeldButton != InputStub.BUTTON_UNDEFINED) {
                 mInjector.sendMouseUp(mHeldButton, true);
                 mHeldButton = InputStub.BUTTON_UNDEFINED;
             }
