@@ -49,6 +49,18 @@ public final class AddEntryAdapter extends RecyclerView.Adapter<AddEntryAdapter.
         this.icons = icons;
     }
 
+    /** A row bound again for this alone keeps everything but its ink. */
+    private static final Object INK = new Object();
+    /** What the names are written in; 0 for the theme's own. */
+    @androidx.annotation.ColorInt private int ink;
+
+    /** The names' ink on the sheet's glass. */
+    void setInk(@androidx.annotation.ColorInt int names) {
+        if (names == ink) return;
+        ink = names;
+        notifyItemRangeChanged(0, rows.size(), INK);
+    }
+
     void submit(@NonNull List<AddItem> items) {
         rows.clear();
         rows.addAll(items);
@@ -78,7 +90,6 @@ public final class AddEntryAdapter extends RecyclerView.Adapter<AddEntryAdapter.
         TextView label = new TextView(context);
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
-        label.setTextColor(M3.onSurface(context));
         M3.textAppearance(label, com.google.android.material.R.attr.textAppearanceBodyLarge);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -87,8 +98,19 @@ public final class AddEntryAdapter extends RecyclerView.Adapter<AddEntryAdapter.
     }
 
     @Override
+    public void onBindViewHolder(@NonNull Holder holder, int position, @NonNull List<Object> payloads) {
+        if (payloads.isEmpty()) onBindViewHolder(holder, position);
+        else ink(holder);
+    }
+
+    private void ink(@NonNull Holder holder) {
+        holder.label.setTextColor(ink == 0 ? M3.onSurface(holder.label.getContext()) : ink);
+    }
+
+    @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         AddItem item = rows.get(position);
+        ink(holder);
         holder.label.setText(item.label);
         Drawable drawable = icons.iconOf(item);
         holder.icon.setImageDrawable(drawable);
