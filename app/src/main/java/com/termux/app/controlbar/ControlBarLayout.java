@@ -1858,6 +1858,10 @@ public final class ControlBarLayout {
         int bottom = keyboardLeavesWorkspaces() ? downRestBottomPx(floor, side) : settledBottomPx(floor, side);
         if (params.height == height && params.bottomMargin == bottom && params.leftMargin == side
             && params.rightMargin == side) return;
+        // The card grows for its field by itself: the panes give up that room once it has covered it, or
+        // the wallpaper stood bare between the two on the way. What it gives back they take at once.
+        if (!ahead && mBar.barView().fieldSets() && params.height > 0 && height > params.height
+            && params.bottomMargin == bottom && params.leftMargin == side) return;
         params.height = height;
         params.bottomMargin = bottom;
         params.leftMargin = side;

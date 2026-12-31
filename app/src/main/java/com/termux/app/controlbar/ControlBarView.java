@@ -2012,6 +2012,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean frequentComes = frequentPageComes(rows);
         mFieldRides = mPageFolds;
         mFieldGrows = mPageFolds || rows.fieldDp() > 0f && mButtonRows.fieldDp() > 0f && rows.fieldDp() != mButtonRows.fieldDp();
+        mFieldAsks = rows.fieldDp() != mButtonRows.fieldDp();
         mButtonRows = rows;
         mReadingDrawer.setPlayerLeaves(rows.playerLeaves());
         mRail.toStart();
@@ -2023,6 +2024,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mDockPage = DockPages.pageOf(mDockPage, mDockPages);
         retargetMorph(false);
         mFieldGrows = false;
+        mFieldAsks = false;
         place();
         turnFrequentPage(frequentComes);
         if (glide && mGlide.begin(before, gridPieces(), plates, mButtonPills, rules, mButtonDividers)) startGlide();
@@ -2790,6 +2792,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Whether the card is on its way to another height because the field took one. */
     boolean fieldMoves() {
         return mFieldMoves && morphing();
+    }
+
+    /** The field came, went or took another height; and the card is on its way for that, in the place it was in. */
+    private boolean mFieldAsks, mFieldSets;
+
+    /** Whether the card is on its way to the height its field asked for: what ends on it waits for it to grow. */
+    boolean fieldSets() {
+        return mFieldSets && morphing();
     }
 
     /** Whether the card shows no row under the page's field, as while typing. */
@@ -5701,12 +5711,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     appRowRoomPx(), mFold));
             }
             // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
+            boolean onItsWay = !mMorph.doneAt(now);
             boolean jump = fold || ridesRows() || !isAttachedToWindow() || getHeight() <= 0
                 || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext())
                 || (moving && mPlaceFade);
             // Between Home and a Workspace the dock's height runs on the emphasized curve (#489).
             mMorph.retarget(target, now, jump, moving ? PlaceMorph.CURVE : null);
             mFieldMoves = !jump && (mFieldGrows || mFieldMoves);
+            mFieldSets = !jump && (mFieldAsks && !moving || mFieldSets && onItsWay);
             if (jump) endMorphDrawing();
             if (!mMorph.doneAt(now)) postMorphFrame();
         }
@@ -5922,16 +5934,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     @Nullable private ValueAnimator mMorphAnimator;
 
-    /** The morph's time is up: it lands, and a shrinking bar's bounds follow now, once. */
+    /** The morph's time is up: it lands, and a shrinking bar's bounds, or the panes over a grown field, follow now, once. */
     private void morphEnded() {
         ControlBarMorph.Run morph = mMorph;
         if (morph == null) return;
-        boolean shrinks = getHeight() != (int) Math.ceil(morph.targetPx());
+        boolean follows = mFieldSets || getHeight() != (int) Math.ceil(morph.targetPx());
         morph.land();
         endMorphDrawing();
         invalidateOutline();
         invalidate();
-        if (shrinks) notifyMorphBounds();
+        if (follows) notifyMorphBounds();
     }
 
     /** Lands any morph at once: the fail-safe when frames stop (detached). */
