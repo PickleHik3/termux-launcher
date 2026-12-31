@@ -102,6 +102,10 @@ public class AssistantFilesTest {
         Files.write(json.toPath(), "{}".getBytes(StandardCharsets.UTF_8));
         Files.write(png.toPath(), new byte[] {(byte) 0x89, 'P', 0, 0});
         Files.write(odd.toPath(), new byte[] {0, 1});
+        org.robolectric.Shadows.shadowOf(android.webkit.MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("pdf", "application/pdf");
+        File pdf = folder.newFile("a.pdf");
+        Files.write(pdf.toPath(), "%PDF-1.4 begins with letters alone".getBytes(StandardCharsets.UTF_8));
+        assertEquals("application/pdf", AssistantFiles.type(pdf));
         assertEquals("text/plain", AssistantFiles.type(json));
         assertEquals("image/png", AssistantFiles.type(png));
         assertEquals("application/octet-stream", AssistantFiles.type(odd));

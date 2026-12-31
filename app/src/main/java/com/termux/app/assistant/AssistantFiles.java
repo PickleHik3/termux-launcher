@@ -39,7 +39,8 @@ final class AssistantFiles {
     private static final Pattern LINE = Pattern.compile("(?:(?::\\d+)+|#L\\d+(?:-L?\\d+)?)$");
     private static final int PATH_CHARS = 512, LOOK_BYTES = 4096;
     /** Text that an app shows as more than text. */
-    private static final Set<String> MORE_THAN_TEXT = new HashSet<>(Arrays.asList("text/html", "text/calendar", "text/vcard", "text/x-vcard", "image/svg+xml"));
+    private static final Set<String> MORE_THAN_TEXT = new HashSet<>(Arrays.asList("text/html", "text/calendar", "text/vcard", "text/x-vcard", "image/svg+xml",
+        "application/pdf", "application/rtf", "application/postscript"));
 
     private AssistantFiles() {
     }
