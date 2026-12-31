@@ -67,7 +67,6 @@
     <string name="assistant_share_chip">%1$s · %2$s</string>
     <string name="assistant_share_stop">Dejar de compartir %1$s</string>
     <string name="assistant_add_title">Adjuntar</string>
-    <string name="assistant_add_words_only">%1$s solo lee lo que escribes. Un modelo en línea también puede usar archivos, terminales y carpetas.</string>
     <string name="assistant_add_terminal">Terminal</string>
     <string name="assistant_add_file">Archivo</string>
     <string name="assistant_add_file_blind">%1$s no admite archivos</string>

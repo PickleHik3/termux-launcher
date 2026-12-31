@@ -820,7 +820,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             return conversation.snapshot().agent != null ? AssistantAttachCard.Answers.CODING_AGENT
                 : engine.worksInTerminals() ? AssistantAttachCard.Answers.ASSISTANT : AssistantAttachCard.Answers.PLAIN_MODEL;
         }
-        @NonNull @Override public String modelName() { return modelInUse(); }
         @Override public void chooseModel(@NonNull AssistantPopupCard.Anchor at) {
             popup.dismiss();
             openModelMenu(at);
