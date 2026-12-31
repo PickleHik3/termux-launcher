@@ -13,6 +13,7 @@ import com.termux.app.terminal.inappkeyboard.InAppKeyboardLayoutSource;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
 import com.termux.app.terminal.inappkeyboard.KeyboardLayoutFiles;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 import java.io.File;
 
@@ -90,8 +91,11 @@ public final class KeyboardPreviewFactory {
                                  @NonNull TermuxAppSharedPreferences preferences,
                                  @NonNull InAppKeyboardColorScheme scheme) {
         String theme = preferences.getInAppKeyboardTheme();
-        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, theme,
-            com.termux.app.chrome.GlassLook.of(preferences));
+        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(InAppKeyboardPaletteFactory.glassInputs(
+            context, theme, com.termux.app.chrome.GlassLook.of(preferences), new int[0],
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_OPACITY,
+            InAppKeyboardPaletteFactory.TONE_ANY, InAppKeyboardPaletteFactory.textContrast(
+                com.termux.app.chrome.LegibilityLevel.of(preferences))));
         if (scheme.shouldApplyImportedPalette(theme))
             palette = scheme.applyToPalette(palette);
         // Production paints this color into the activity's glass backdrop behind a transparent

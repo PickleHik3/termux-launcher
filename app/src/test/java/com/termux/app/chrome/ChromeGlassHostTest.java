@@ -124,6 +124,29 @@ public class ChromeGlassHostTest {
         assertEquals("the Dock over it stays whole", worn.bed, middleOf(sheet));
     }
 
+    /** The widget picker's glass lays no ground, so its words are judged on the wallpaper under its own fill alone. */
+    @Test
+    public void editModesWordsAreJudgedWithoutThePagesTint() {
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        View sheet = new View(activity);
+        activity.setContentView(sheet);
+        sheet.layout(0, 0, 100, 100);
+        com.termux.app.glass.GlassService service = new com.termux.app.glass.GlassService(null);
+        com.termux.app.glass.GlassService.install(activity.getWindow().getDecorView(), service);
+        float[] judgedAt = {-1f};
+        service.setInkEngine(new com.termux.app.glass.GlassService.InkEngine() {
+            @Override public int ink(android.graphics.Rect rect, float opacity, int tintRgb, boolean overGround,
+                                     int themeInk) {
+                judgedAt[0] = opacity;
+                return overGround ? 0xFFFF0000 : 0xFF00FF00;
+            }
+
+            @Override public int face(android.graphics.Rect rect, float opacity, int tintRgb) { return 0; }
+        });
+        assertEquals(0xFF00FF00, mHost.editSheetGlass().ink(sheet, 0xFF808080));
+        assertEquals(mSurfaces.trmxLooks.wear(Wearer.EDIT_MODE).opacityPercent / 100f, judgedAt[0], 0.001f);
+    }
+
     /** The colour {@code drawn} leaves on white in its middle, where the slab's light and shade meet. */
     private static int middleOf(Drawable drawn) {
         Bitmap on = Bitmap.createBitmap(60, 60, Bitmap.Config.ARGB_8888);
