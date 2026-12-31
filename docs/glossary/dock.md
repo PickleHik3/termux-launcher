@@ -299,7 +299,8 @@ With it on, a swipe on the **Dock**, its **Top row** or a pane's title bar moves
 tab), on Home the next page. Letting go lands it or puts it back. It starts anywhere, apps included, but for what has a swipe of
 its own that way: an app with a notification dot, a key with a secondary action and Search's A-Z keep up; apps or button rows of
 more than one page keep sideways; the window marks keep the swipe along them. On a title bar a press comes first to pick the pane
-up. Code: `controlbar/DockSwipePolicy` decides, `tiling/ScreenDrag` moves, `tiling/ScreenDragFinger` reads the finger.
+up. Code: `controlbar/DockFinger` says who has a
+finger on the Dock, by `controlbar/DockSwipePolicy`, `tiling/ScreenDrag` moves, `tiling/ScreenDragFinger` reads the finger.
 _Swipe direction (2026-12-12, setting `gestures.dock_swipe_direction`, beside it in Settings › Gestures): **Natural** (named Follow the finger until 2026-12-14), the default, moves the screen with the finger as Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace below. **Directional** (once Point the way) steps one pane the way the finger went, once, without following it. The four-arrow button's flick always points the way. Code: `DockSwipePolicy.step`._
 _Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick on the four-arrow button, or a Directional swipe, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
 
