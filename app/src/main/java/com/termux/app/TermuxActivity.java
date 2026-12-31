@@ -26770,22 +26770,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mPaneController;
         }
 
-        @Override public void moveHome(float travel) {
-            // Home is v1's content column: it goes up by its own height (its bottom reaches under
-            // the control bar), so nothing of it jumps at the end of the slide. A translation each
-            // step; away, it is INVISIBLE too (no focus into a Home off the screen), set on change.
-            View column = findViewById(R.id.terminal_content_column);
-            if (column == null) return;
-            // Below it goes up, Beside it goes left (the stack's axis owns which).
-            com.termux.app.tiling.StackAxis axis = mStackAxis;
-            float x = axis.homeShiftXPx(travel, column.getRight());
-            float y = axis.homeShiftYPx(travel, column.getBottom());
-            if (column.getTranslationX() != x) column.setTranslationX(x);
-            if (column.getTranslationY() != y) column.setTranslationY(y);
-            int visibility = travel >= 1f ? View.INVISIBLE : View.VISIBLE;
-            if (column.getVisibility() != visibility) column.setVisibility(visibility);
-        }
-
         @Override public boolean shellsReady() {
             return trmxShellsReady();
         }
@@ -26828,6 +26812,40 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return tilingContent(kind);
         }
 
+        @Override @NonNull public com.termux.app.tiling.desktop.HomeRow homeRow() { return mHomeRow; }
+
+        // Saved Workspaces' Linux apps (#431): launched again by the process's relauncher.
+        @Override @Nullable public com.termux.app.tiling.desktop.TilingDesktop.SavedLinuxApps savedLinuxApps() {
+            if (!com.termux.app.wayland.WaylandSupport.available()) return null;
+            if (mSavedLinuxApps == null) mSavedLinuxApps = new SavedLinuxAppsHost();
+            return mSavedLinuxApps;
+        }
+    }
+
+    /** Home's pages as the tiling desktop asks about them and moves them. */
+    private final com.termux.app.tiling.desktop.HomeRow mHomeRow = new com.termux.app.tiling.desktop.HomeRow() {
+        @Override public void moveHome(float travel) {
+            // Home is v1's content column: it goes up by its own height (its bottom reaches under
+            // the control bar), so nothing of it jumps at the end of the slide. A translation each
+            // step; away, it is INVISIBLE too (no focus into a Home off the screen), set on change.
+            View column = findViewById(R.id.terminal_content_column);
+            if (column == null) return;
+            // Below it goes up, Beside it goes left (the stack's axis owns which).
+            com.termux.app.tiling.StackAxis axis = mStackAxis;
+            float x = axis.homeShiftXPx(travel, column.getRight());
+            float y = axis.homeShiftYPx(travel, column.getBottom());
+            if (column.getTranslationX() != x) column.setTranslationX(x);
+            if (column.getTranslationY() != y) column.setTranslationY(y);
+            int visibility = travel >= 1f ? View.INVISIBLE : View.VISIBLE;
+            if (column.getVisibility() != visibility) column.setVisibility(visibility);
+        }
+
+        @Override public void atRest() {
+            // Out of sight behind the Workspace, so at once: nothing of it slides.
+            if (mInFront.homeIsToWait() && mPaneWallController != null)
+                mPaneWallController.goToHomePageAt(mHomeSeam.index(), false);
+        }
+
         // Home pages' Floats (#421) stand in v1's own float layer, carried with Home's pages.
         @Override @Nullable public ViewGroup homeFloatLayer() {
             return mPaneController == null ? null : mPaneController.homeFloatLayer();
@@ -26841,14 +26859,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public int homePageInFront() {
             return mWidgetPaneController == null ? 0 : mWidgetPaneController.homePageIndex();
         }
-
-        // Saved Workspaces' Linux apps (#431): launched again by the process's relauncher.
-        @Override @Nullable public com.termux.app.tiling.desktop.TilingDesktop.SavedLinuxApps savedLinuxApps() {
-            if (!com.termux.app.wayland.WaylandSupport.available()) return null;
-            if (mSavedLinuxApps == null) mSavedLinuxApps = new SavedLinuxAppsHost();
-            return mSavedLinuxApps;
-        }
-    }
+    };
 
     @Nullable private SavedLinuxAppsHost mSavedLinuxApps;
 
