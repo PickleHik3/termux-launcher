@@ -186,7 +186,8 @@ public class ChromeInkBandsTest {
     }
 
     private int dockFace() {
-        return ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, DOCK_RECT, 0f, NIGHT_BASE);
+        return ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, DOCK_RECT, ink.acrossPx(), ink.downPx(), 0f,
+            NIGHT_BASE);
     }
 
     /** The keyboard's rows go with it, and the ground over the picture is still the screen's. */

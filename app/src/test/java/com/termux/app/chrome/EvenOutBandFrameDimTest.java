@@ -92,27 +92,6 @@ public class EvenOutBandFrameDimTest {
         }
     }
 
-    /**
-     * Prototype #283: the face a page's dock will show at its rest, measured from another page
-     * over that page's ground, is the face measured at that rest: the crossing lands on it.
-     */
-    @Test
-    public void theArrivingPagesDockFaceIsMeasuredOverItsGround() {
-        if (!GlassGround.ON) return;
-        ink.noteBandFrame(GlassBackdropCache.Band.DOCK, true);
-        int tint = 0xFF202020;
-        surfaces.dim = Color.TRANSPARENT;
-        ink.invalidate();
-        int fromHome = ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(DOCK), 0.3f, tint,
-            PAGE_DIM);
-        surfaces.dim = PAGE_DIM;
-        ink.invalidate();
-        int atRest = ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(DOCK), 0.3f, tint);
-        assertEquals(atRest, fromHome);
-        assertNotEquals(fromHome, ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(DOCK),
-            0.3f, tint, Color.TRANSPARENT));
-    }
-
     @Test
     public void anUnframedBandKeepsThePageDim() {
         int before = ink.faceUnder(GlassBackdropCache.Band.KEYBOARD, new Rect(DOCK));

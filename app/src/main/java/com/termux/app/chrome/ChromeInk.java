@@ -1890,45 +1890,19 @@ public final class ChromeInk {
      * The face {@code band}'s content would stand on under {@code screenRect} wearing a glass that
      * is not the one the band was told ({@link #noteBandGlass}): {@code opacity} (0..1) of
      * {@code tintBase}, over the wallpaper and the dim. For the page a crossing will arrive on,
-     * measured at rest so the crossing only blends it. Reads and tells the band nothing; transparent
-     * until the wallpaper under the band has been sampled.
+     * measured at rest so the crossing only blends it: the picture stands {@code acrossPx},
+     * {@code downPx} along there. Reads and tells the band nothing; transparent until the wallpaper
+     * under the band has been sampled.
      */
-    @ColorInt
-    public int faceUnderGlass(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
-                              float opacity, @ColorInt int tintBase) {
-        return faceUnderGlass(band, screenRect, mAcrossPx, mDownPx, opacity, tintBase);
-    }
-
-    /** {@link #faceUnderGlass} where the picture stands {@code acrossPx}, {@code downPx} along: for another place. */
     @ColorInt
     public int faceUnderGlass(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
                               int acrossPx, int downPx, float opacity, @ColorInt int tintBase) {
         readMode();
         toRootSpace(screenRect, mTmpRootRect);
-        return faceUnderGlassOn(band, opacity, tintBase, bandDim(band, mTmpRootRect), acrossPx, downPx);
-    }
-
-    /**
-     * Prototype #283: {@link #faceUnderGlass} over {@code pageGround}, another page's ground, for
-     * a band whose glass shows the page's ground: the face the band will show at that page's rest,
-     * measured from here, so a crossing toward it lands on the face it drifted to.
-     */
-    @ColorInt
-    public int faceUnderGlass(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
-                              float opacity, @ColorInt int tintBase, @ColorInt int pageGround) {
-        readMode();
-        toRootSpace(screenRect, mTmpRootRect);
-        int dim = dimHidden(glassFor(band)) ? Color.TRANSPARENT : pageGround;
-        return faceUnderGlassOn(band, opacity, tintBase, dim, mAcrossPx, mDownPx);
-    }
-
-    @ColorInt
-    private int faceUnderGlassOn(@NonNull GlassBackdropCache.Band band, float opacity,
-                                 @ColorInt int tintBase, @ColorInt int dim, int acrossPx, int downPx) {
         int wallpaper = mCache.wallpaperUnder(band, inPicture(mTmpRootRect, acrossPx, downPx));
         if (!mCache.hasSample(band)) return Color.TRANSPARENT;
         float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
-        return WallpaperInk.faceOf(evened(band, wallpaper), dim, tintBase, clamped);
+        return WallpaperInk.faceOf(evened(band, wallpaper), bandDim(band, mTmpRootRect), tintBase, clamped);
     }
 
     /**
