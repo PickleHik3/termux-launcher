@@ -187,6 +187,8 @@ public final class WebTool implements AgentTool {
         WebBrowser.Question question = tab.question;
         WebPage page = tab.page;
         if (action.equals(ANSWER)) {
+            // The browser would take such a text for a switch, and answer without it.
+            if (args.optBoolean("yes") && args.optString("text").startsWith("--")) return "The text cannot start with --.";
             return question == null ? "The page asks nothing now." : args.optBoolean("yes") && !isOpened(tab, context.chatId, page == null ? "" : page.url) ? asksFirst(tab, context.chatId) : null;
         }
         if (action.equals(LOOK) || action.equals(WAIT) && question == null) return null;
@@ -454,9 +456,7 @@ public final class WebTool implements AgentTool {
                     browser.step(chat, Collections.emptyList(), context.cancelled);
                     throw new WebBrowser.Failed(CHANGED);
                 }
-                if (!args.optBoolean("yes")) step(context, "dialog", "dismiss");
-                else if (text.isEmpty()) step(context, "dialog", "accept");
-                else step(context, "dialog", "accept", text);
+                browser.answer(chat, args.optBoolean("yes"), text, context.cancelled);
                 break;
             case USE:
                 unchanged(tab, args, context);

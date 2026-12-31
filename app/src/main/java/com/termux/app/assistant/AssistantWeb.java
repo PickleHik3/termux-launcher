@@ -192,7 +192,7 @@ public final class AssistantWeb implements WebBrowser.Program {
                 boolean late = System.nanoTime() > until;
                 if (!late && !cancelled.getAsBoolean()) continue;
                 bash.end(process);
-                return new WebBrowser.Ran(-1, "", late ? "it took longer than a minute" : "stopped");
+                return late ? new WebBrowser.Ran(WebBrowser.Ran.LATE, "", "it took longer than a minute") : new WebBrowser.Ran(-1, "", "stopped");
             }
             // A browser it started may hold on to these.
             reads.join(1000L);
