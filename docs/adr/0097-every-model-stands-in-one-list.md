@@ -31,7 +31,9 @@ phone for the phone's own, in place of the word "Local".
 6. **How hard the model thinks is chosen over the list**, in the words of the model in use: each says its own levels. "Default"
    is the agent's own choice, also in a chat that had a level: Claude Code and Codex go back to theirs when they are told
    none (measured with the real ones, 2026-12-31), OpenCode is told `default`, and pi, which has no word for it and keeps the
-   last level, is told the one its settings name. A level goes along to another model that knows the word. For the online service it is the Assistant's
+   last level, is told the one its settings name. (The user's settings: a level in a project's own `.pi/settings.json` counts
+   for a chat's first message only, as pi's rules of trust say whether it reads that file.) A level goes along to another
+   model that knows the word. For the online service it is the Assistant's
    setting "Thinking", the same one; the phone's models have none. The name at the text field says the level with the model.
 7. **The search is at the foot of the card**, next to the thumb and the keyboard. It finds by name, by id and by where a model comes from.
    While it is typed into, the list is all the card has.
