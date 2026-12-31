@@ -166,7 +166,7 @@ final class AssistantSettingsTurn {
             if (!d.mayOffer && !mayLink(d)) continue;
             int score = score(d, lower, query);
             if (score <= 0) continue;
-            (d.mayOffer ? offered : linked).add(new Scored(d, entry.value, score));
+            (d.mayOffer ? offered : linked).add(new Scored(d, score));
         }
         offered.sort((a, b) -> b.score - a.score);
         linked.sort((a, b) -> b.score - a.score);
@@ -181,12 +181,10 @@ final class AssistantSettingsTurn {
 
     private static final class Scored {
         final SettingDeclaration declaration;
-        final String value;
         final int score;
 
-        Scored(SettingDeclaration declaration, String value, int score) {
+        Scored(SettingDeclaration declaration, int score) {
             this.declaration = declaration;
-            this.value = value;
             this.score = score;
         }
     }
