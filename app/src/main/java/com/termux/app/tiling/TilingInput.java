@@ -123,8 +123,9 @@ public final class TilingInput {
     }
 
     /**
-     * {@link #forTool} on the Assistant beside a Workspace. No pane is in front, but the steps go on from there: the
-     * next window is that Workspace's first, up and down are the Workspaces above and below it.
+     * {@link #forTool} on the Assistant beside a Workspace. No pane is in front, but the steps go on from there, as
+     * the swipes do: the next window is that Workspace, on the pane it was left on; up and down are the places above
+     * and below it.
      */
     @NonNull
     public static Command forToolBesideWorkspace(@Nullable String tool) {
