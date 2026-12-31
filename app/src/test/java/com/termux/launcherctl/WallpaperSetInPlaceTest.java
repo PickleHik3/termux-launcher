@@ -140,7 +140,7 @@ public class WallpaperSetInPlaceTest {
         for (int flags : new int[] {WallpaperManager.FLAG_SYSTEM, WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK}) {
             ShaderStore.apply(app, preferences.getSharedPreferences(), WallpaperMotion.shader("one"));
 
-            DeviceControlRoutes.homeWallpaperLanded(app, flags);
+            DeviceControlRoutes.photoLanded(app, flags);
             Shadows.shadowOf(Looper.getMainLooper()).idle();
 
             assertFalse(ShaderStore.readMotion(preferences.getSharedPreferences()).moves());
@@ -151,7 +151,18 @@ public class WallpaperSetInPlaceTest {
     public void aLockOnlyPhotoLeavesTheShaderOnHome() {
         ShaderStore.apply(app, preferences.getSharedPreferences(), WallpaperMotion.shader("one"));
 
-        DeviceControlRoutes.homeWallpaperLanded(app, WallpaperManager.FLAG_LOCK);
+        DeviceControlRoutes.photoLanded(app, WallpaperManager.FLAG_LOCK);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(WallpaperMotion.shader("one"), ShaderStore.readMotion(preferences.getSharedPreferences()));
+    }
+
+    /** Depth effects cleared by command: the photo stays the same one, so a shader over it plays on. */
+    @Test
+    public void redressingForTheSamePhotoLeavesTheShader() {
+        ShaderStore.apply(app, preferences.getSharedPreferences(), WallpaperMotion.shader("one"));
+
+        DeviceControlRoutes.homeWallpaperLanded(app, WallpaperManager.FLAG_SYSTEM);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
 
         assertEquals(WallpaperMotion.shader("one"), ShaderStore.readMotion(preferences.getSharedPreferences()));
