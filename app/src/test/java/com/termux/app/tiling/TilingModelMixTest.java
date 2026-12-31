@@ -52,10 +52,10 @@ public class TilingModelMixTest {
         ONE_PLACE("a pane stands in one place only"),
         WINDOWS_HOLD_THE_TILES("the windows hold exactly the Workspace's tiles, each once"),
         FOCUS_IS_SHOWN("a Workspace that shows a pane has one of its shown panes in focus"),
-        FULL_SCREEN_IN_FOCUS("only the pane in focus is full screen"),
+        FULL_SCREEN_IN_FOCUS("a full-screen pane has the focus and is not minimised"),
         TABS_GO_TOGETHER("the tabs of one tile are minimised together"),
-        MAXIMISED_IS_A_TILE("a maximised pane is a tile that shows"),
-        IN_OVERVIEW("Overview has a card for each window, holding the panes of that window"),
+        MAXIMISED_IS_A_TILE("a maximised pane is no Float and not minimised"),
+        IN_OVERVIEW("Overview has a card for each window with its panes, and each pane on one card"),
         FOCUS_IN_VIEW("the window of the pane in focus is in view"),
         HAS_A_SIZE("a pane has a width and a height, also one pushed out of view"),
         ABOVE_THE_KEYBOARD("a shown pane ends in the room, above the keyboard"),
@@ -677,6 +677,11 @@ public class TilingModelMixTest {
             for (StackOverviewModel.Row row : StackOverviewModel.of(copy).rows()) {
                 if (row.place.isHome()) continue;
                 TilingWorkspace workspace = mStack.workspace(row.place.workspaceNumber());
+                for (TilingPane pane : workspace.panes()) {
+                    int on = 0;
+                    for (StackOverviewModel.Card card : row.cards) if (card.holds(pane.id())) on++;
+                    must(Rule.IN_OVERVIEW, on == 1, "on " + workspace.number() + " pane " + pane.id() + " is on " + on + " cards");
+                }
                 // A maximised pane fills the Workspace, and Overview shows its panes one by one.
                 if (ShownLayout.maximisedOf(workspace) != TilingStack.NO_PANE) continue;
                 List<Set<Long>> windows = new ArrayList<>(), cards = new ArrayList<>();
@@ -715,14 +720,19 @@ public class TilingModelMixTest {
                     && (focused.isFloat() || PaneDrop.shownTabOf(mStack, focused.id()) == focused.id())),
                 "on " + n + " the focus is on " + (focused == null ? "nothing" : "pane " + focused.id()));
             for (TilingPane pane : workspace.panes()) {
-                must(Rule.FULL_SCREEN_IN_FOCUS, !pane.isFullScreen() || pane == focused, "on " + n + " pane " + pane.id() + " is not in focus");
-                must(Rule.MAXIMISED_IS_A_TILE, !pane.isMaximised() || !pane.isFloat() && !pane.isMinimised(), "on " + n + " pane " + pane.id());
+                if (pane.isFullScreen()) {
+                    must(Rule.FULL_SCREEN_IN_FOCUS, pane == focused && !pane.isMinimised(), "on " + n + " pane " + pane.id()
+                        + (pane.isMinimised() ? " is minimised" : " has no focus"));
+                }
+                if (pane.isMaximised()) {
+                    must(Rule.MAXIMISED_IS_A_TILE, !pane.isFloat() && !pane.isMinimised(), "on " + n + " pane " + pane.id());
+                }
             }
             for (TileGroup group : workspace.groups()) {
                 if (!sharesATab(group)) continue;
                 int away = 0;
                 for (TilingPane tab : group.panes()) if (tab.isMinimised()) away++;
-                must(Rule.TABS_GO_TOGETHER, away == 0 || away == group.panes().size(),
+                if (away > 0) must(Rule.TABS_GO_TOGETHER, away == group.panes().size(),
                     "on " + n + " " + away + " of the " + group.panes().size() + " tabs with pane " + group.active().id());
             }
             if (state.focused == Windows.NONE) return;
