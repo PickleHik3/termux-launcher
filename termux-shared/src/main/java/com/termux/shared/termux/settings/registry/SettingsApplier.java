@@ -10,7 +10,8 @@ import java.util.List;
 /**
  * Carries out the refresh a {@link SettingDeclaration} names after a save: at once while the
  * launcher is on screen, otherwise when it next resumes. A declaration whose key a preference
- * listener already refreshes ({@link SettingRefresh#LISTENER}) gets nothing from here. Every door
+ * listener already refreshes ({@link SettingRefresh#LISTENER}), or that no screen shows ({@link
+ * SettingRefresh#NONE}), gets nothing from here. Every door
  * that saves through the registry (launcherctl, and later Settings, the Assistant and restore)
  * hands its {@link SettingsRegistry.Change} to this one applier.
  */
@@ -37,7 +38,7 @@ public final class SettingsApplier {
     public void apply(@Nullable SettingsRegistry.Change change) {
         if (change == null || !change.changed()) return;
         SettingRefresh refresh = change.declaration.refresh;
-        if (refresh == SettingRefresh.LISTENER) return;
+        if (!refresh.isCarriedOut()) return;
         synchronized (this) {
             if (!mHost.isLauncherResumed()) {
                 mPending.add(refresh);
