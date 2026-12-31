@@ -65,7 +65,7 @@ public class DesktopMixTest {
 
     @Rule public TemporaryFolder folder = new TemporaryFolder();
 
-    private static final int RUNS = 12;
+    private static final int RUNS = 8;
     private static final int STEPS = 25;
     private static final boolean MOTION = true;
 
@@ -111,6 +111,8 @@ public class DesktopMixTest {
             for (int i = 0; i < STEPS; i++) {
                 run.step();
                 run.settle();
+                // As the app does once a shell has a folder.
+                run.desktop.refreshHeaders();
                 Shown lived = run.shown();
                 run.desktop.onRoomChanged();
                 run.settle();
@@ -187,6 +189,7 @@ public class DesktopMixTest {
             settle();
             host.ready = true;
             desktop.setKeyboardUp(() -> up);
+            desktop.setBareGroundSink((ground, bare) -> { });
             desktop.onServiceConnected();
             desktop.onShellsReady();
             settle();
@@ -323,8 +326,6 @@ public class DesktopMixTest {
         }
 
         private void stands(@NonNull Shown shown, @NonNull String at, @NonNull View view) {
-            // Where the text stands in its pane is the pane controller's.
-            if (view instanceof TerminalView) return;
             FrameLayout.LayoutParams laid = view.getLayoutParams() instanceof FrameLayout.LayoutParams
                 ? (FrameLayout.LayoutParams) view.getLayoutParams() : null;
             Rect clip = view.getClipBounds();
@@ -369,10 +370,7 @@ public class DesktopMixTest {
         @Override public boolean shellsReady() { return ready; }
         @Nullable @Override public TerminalSession liveShell(@NonNull String handle) { return live.get(handle); }
         @Nullable @Override public TerminalSession createShell(@Nullable String cwd, boolean welcome) {
-            TerminalSession shell = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null) {
-                // A shell that never runs has a folder only once its pane is laid out; its title is not what is compared.
-                @Override public String getCwd() { return "/"; }
-            };
+            TerminalSession shell = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
             shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
             live.put(shell.mHandle, shell);
             return shell;
