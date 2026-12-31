@@ -147,6 +147,15 @@ presets, the wallpaper policy and launcherctl write Global unless they name a su
 _Avoid_: Base (the earlier word, renamed in ADR 0031), default (the shipped value is the default; Global is what the
 user set), inherited and detached (the old flag words)
 
+**Ground**:
+What stands behind the windows, over the wallpaper: each page's tint, the Wallpaper tint round a
+Workspace's windows, what a bare window runs on to the screen's edges, and the colour under a Linux
+window that made room for the keyboard. Glass shows it, and ink on glass is measured on it. With Show
+wallpaper off it is one colour. `chrome/ScreenGround` keeps it and says when it changed;
+`GroundStripView` draws it. The **ground** of the **Backdrop layers** is another thing, a glass's own
+wallpaper frame.
+_Avoid_: dim, background
+
 **Guard**:
 One of three checks every layer's writer runs while the motion log is on: a **foreign writer** (a property the writer owns was changed by someone else), **landing wrote** (the landing frame changed something) and **crossing laid out** (a layout request from a pose writer, or one a pre-draw step made late in the frame, which draws the new look on the old layout). A guard logs and counts in the **Counter table** and never crashes.
 _Avoid_: assertion, invariant check (an invariant is a motion-log rule over events; a guard watches a writer)

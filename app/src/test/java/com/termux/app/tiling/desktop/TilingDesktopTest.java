@@ -26,6 +26,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.chrome.BareGround;
 import com.termux.app.terminal.PaneRequest;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.tiling.HomePlacePolicy;
