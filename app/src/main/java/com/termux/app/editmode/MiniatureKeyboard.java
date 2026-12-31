@@ -4,13 +4,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The launcher's keyboard while edit mode draws it in the miniature: the one note of what edit mode did to it on the
- * place in front, so that place gets it back as it was ({@link #putBack}) before edit mode shows another or leaves.
+ * The launcher's keyboard while edit mode draws it in the miniature: the one note of what edit mode did to it, so it is
+ * put back ({@link #putBack}) before edit mode leaves, or shows a place whose keyboard is another. All Workspaces share
+ * one, up or down; Home and the Assistant have their own.
  */
 final class MiniatureKeyboard {
 
     @NonNull private final EditModeController.Host mHost;
-    /** Whether it was up on the place in front before edit mode raised or lowered it; null while it did neither. */
+    /** Whether it was up before edit mode raised or lowered it; null while it did neither. */
     @Nullable private Boolean mFound;
     /** Raised with the preview's button: Back lowers it before it leaves. The Keyboard card's stays until then. */
     private boolean mByButton;
@@ -38,7 +39,7 @@ final class MiniatureKeyboard {
         return Boolean.FALSE.equals(mFound) && mHost.isKeyboardShown();
     }
 
-    /** Lowers the one edit mode raised; one the place had stays. */
+    /** Lowers the one edit mode raised; one that was up stays. */
     void lowerRaised() {
         if (raised()) putBack();
     }
@@ -50,7 +51,7 @@ final class MiniatureKeyboard {
         return true;
     }
 
-    /** The place in front gets its keyboard back as it was. */
+    /** The keyboard as edit mode found it. */
     void putBack() {
         Boolean found = mFound;
         if (found != null && found != mHost.isKeyboardShown()) show(found);
@@ -61,7 +62,7 @@ final class MiniatureKeyboard {
     private void show(boolean up) {
         if (mFound == null) mFound = !up;
         if (Boolean.TRUE.equals(mFound) && mHost instanceof EditModeController.MiniatureHost) {
-            // The place's own keyboard: the host lowers it whoever raised it, and raises it again.
+            // The user's own keyboard: the host lowers it whoever raised it, and raises it again.
             ((EditModeController.MiniatureHost) mHost).previewKeyboard(up);
         } else if (up) {
             mHost.showKeyboard();

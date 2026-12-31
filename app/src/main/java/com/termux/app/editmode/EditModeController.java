@@ -546,7 +546,7 @@ public final class EditModeController {
     private boolean mGlideNext;
     /** The screen as last placed; null before the first layout. */
     @Nullable private MiniatureGeometry.Pose mPose;
-    /** The keyboard as edit mode raised or lowered it on the place in front. */
+    /** The keyboard as edit mode raised or lowered it where the user is. */
     @NonNull private final MiniatureKeyboard mKeyboard;
     @NonNull private final int[] mShellAt = new int[2];
     @NonNull private final int[] mOverlayAt = new int[2];
@@ -943,9 +943,9 @@ public final class EditModeController {
         return true;
     }
 
-    /** Shows {@code place}; the one in front is left with its keyboard as it was. */
+    /** Shows {@code place}. The Workspaces share one keyboard; one with its own beside them gets it as it was. */
     private boolean goTo(@NonNull PlaceHost host, int place) {
-        mKeyboard.putBack();
+        if (host.frontPage() <= EditPlaces.HOME || place <= EditPlaces.HOME) mKeyboard.putBack();
         return host.goToPlace(place);
     }
 
@@ -1181,7 +1181,7 @@ public final class EditModeController {
         // The shell first: whatever follows, the home screen stands whole again, and nothing on the
         // way out places the screen (a card closing would stand the miniature up again).
         mTearingDown = true;
-        mPaletteCovers = false;
+        mSelection.cover(false);
         Miniature miniature = mMiniature;
         try {
             leaveViews();
@@ -3196,7 +3196,7 @@ public final class EditModeController {
         else if (add) mSelection.add(id);
         else mSelection.select(id);
         hideList();
-        for (ThingProvider provider : mThings.providers()) provider.selectionChanged(shownSelection());
+        for (ThingProvider provider : mThings.providers()) provider.selectionChanged(mSelection);
         showCardFor(mSelection.primary(), move);
         refresh();
     }
@@ -3206,7 +3206,7 @@ public final class EditModeController {
      * where a tap would pick what is not the page's: Edit Dock, or under the palette's preview.
      */
     private void miniatureTapped(float rawX, float rawY) {
-        if (!isOpen() || mArranging || mPaletteCovers) return;
+        if (!isOpen() || mArranging || mSelection.covered()) return;
         MiniatureMapper map = mapper();
         tapSurface(surfaceAt(map.toDesktopX(rawX), map.toDesktopY(rawY)));
     }
@@ -4262,7 +4262,7 @@ public final class EditModeController {
     /** The touch owner's target: the registry's hit test, the selection, and each provider's gesture. */
     private final TouchDispatch.Target mTouchTarget = new TouchDispatch.Target() {
         @Nullable @Override public ThingRegistry.Hit hit(float x, float y) {
-            if (!isOpen() || mPaletteCovers) return null;
+            if (!isOpen() || mSelection.covered()) return null;
             // Only presses on the miniature are the desktop's things; the stage takes the rest.
             if (mMiniature != null && mMiniature.shown() && !inMiniature(x, y)) return targetPastTheEdge(x, y);
             MiniatureMapper map = mapper();
@@ -4664,7 +4664,7 @@ public final class EditModeController {
         if (primary != null && mThings.find(primary) == null) {
             // Its thing went (a widget binned): the selection follows, its card goes down.
             for (String id : mSelection.ids()) if (mThings.find(id) == null) mSelection.remove(id);
-            for (ThingProvider provider : mThings.providers()) provider.selectionChanged(shownSelection());
+            for (ThingProvider provider : mThings.providers()) provider.selectionChanged(mSelection);
             // Nothing left: the card of the place in front (Home on Home, Workspace on a Workspace).
             if (mSelection.isEmpty()) selectThing(placeThing(), false, false);
             else showCardFor(mSelection.primary(), false);
@@ -5490,12 +5490,6 @@ public final class EditModeController {
         return true;
     }
 
-    /** The selection the providers draw: none while a palette preview covers the miniature. */
-    @NonNull
-    private Selection shownSelection() {
-        return mPaletteCovers ? mNoSelection : mSelection;
-    }
-
     /**
      * While the palette preview is up the miniature shows only the palette: the ring and the
      * widgets' handles and tags go, and presses on the miniature go nowhere; they come back when it
@@ -5503,14 +5497,10 @@ public final class EditModeController {
      */
     private void syncPalettePreview() {
         boolean covers = mHost instanceof MiniatureHost && ((MiniatureHost) mHost).paletteShown();
-        if (covers == mPaletteCovers) return;
-        mPaletteCovers = covers;
+        if (!mSelection.cover(covers)) return;
         if (mOutlines != null) mOutlines.setVisibility(covers ? View.INVISIBLE : View.VISIBLE);
-        for (ThingProvider provider : mThings.providers()) provider.selectionChanged(shownSelection());
+        for (ThingProvider provider : mThings.providers()) provider.selectionChanged(mSelection);
     }
-
-    private boolean mPaletteCovers;
-    @NonNull private final Selection mNoSelection = new Selection();
 
     /** The preview buttons as the miniature stands: the one showing lit, Keyboard only on a Workspace. */
     private void refreshPreview() {

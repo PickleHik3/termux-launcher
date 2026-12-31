@@ -16,6 +16,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.place.BottomInsetFrameLayout;
+import com.termux.app.things.Selection;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingIds;
 import com.termux.app.things.ThingProvider;
@@ -32,8 +33,8 @@ import java.util.Random;
 
 /**
  * A visit to edit mode in random order: cards, places, the previews and Back, from Home and from every Workspace,
- * with the keyboard up or down where it began. Whatever was looked at, leaving finds the keyboard of every place as it
- * was, the palette down and the place it began on (or the Workspace stepped to), and Back always ends the visit.
+ * with the Workspaces' keyboard up or down. Whatever was looked at, leaving finds that keyboard and Home's as they
+ * were, the palette down and the place it began on (or the Workspace stepped to), and Back always ends the visit.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w411dp-h891dp")
@@ -45,14 +46,16 @@ public class EditModeVisitMixTest extends SweepBase {
     /** More presses than any page is deep, each preview included. */
     private static final int BACKS = 6;
 
-    /** The launcher under edit mode: places, each with its own keyboard (Home's rests down), and a palette. */
+    /** The launcher under edit mode: places, the Workspaces' one keyboard and Home's (which rests down), and a palette. */
     private final class Launcher extends Rig implements EditModeController.MiniatureHost {
         final BottomInsetFrameLayout shell;
-        /** Whether the keyboard is up at place {@code n}; an arrival finds it as it was left. */
-        final boolean[] keyboard = new boolean[WORKSPACES + 1];
+        /** Whether Home's keyboard is up, and the Workspaces'; an arrival finds it as it was left. */
+        final boolean[] keyboard = new boolean[2];
         int last = 1;
         int homePage;
         boolean palette;
+        /** The inner page is being opened. */
+        boolean picked;
 
         Launcher(int front) {
             super(front);
@@ -65,12 +68,19 @@ public class EditModeVisitMixTest extends SweepBase {
             provide();
         }
 
-        /** A page opened from the Global card's. */
+        /** A page opened from the Global card's, known as a key is: when it is picked, and while it is selected. */
         private void provide() {
             Thing inner = new Thing("inner", "inner", ThingIds.HOME, "Inner", () -> null);
             controller.registerProvider(new ThingProvider() {
                 @Nullable @Override public Thing hitTest(float x, float y) { return null; }
-                @Override public void things(@NonNull List<Thing> out) { out.add(inner); }
+                private boolean selected;
+                @Override public void things(@NonNull List<Thing> out) { if (selected) out.add(inner); }
+                @Nullable @Override public Thing find(@NonNull String id) {
+                    return "inner".equals(id) && (selected || picked) ? inner : null;
+                }
+                @Override public void selectionChanged(@NonNull Selection selection) {
+                    selected = selection.contains("inner");
+                }
                 @Nullable @Override public String backTo(@NonNull Thing thing) {
                     return "inner".equals(thing.id) ? ThingIds.GLOBAL : null;
                 }
@@ -78,13 +88,13 @@ public class EditModeVisitMixTest extends SweepBase {
         }
 
         @Override protected void rebuilt() { provide(); }
-        @Override public boolean isKeyboardShown() { return keyboard[front]; }
+        @Override public boolean isKeyboardShown() { return keyboard[Math.min(front, 1)]; }
         @Override public boolean showKeyboard() {
-            keyboard[front] = true;
+            keyboard[Math.min(front, 1)] = true;
             return true;
         }
-        @Override public void hideKeyboard() { keyboard[front] = false; }
-        @Override public void previewKeyboard(boolean shown) { keyboard[front] = shown; }
+        @Override public void hideKeyboard() { keyboard[Math.min(front, 1)] = false; }
+        @Override public void previewKeyboard(boolean shown) { keyboard[Math.min(front, 1)] = shown; }
         @Override public void holdDesktop(boolean hold) { }
         @Nullable @Override public BottomInsetFrameLayout shell() { return shell; }
         @Override public boolean paletteShown() { return palette; }
@@ -117,7 +127,7 @@ public class EditModeVisitMixTest extends SweepBase {
     private void visit(int mix) {
         Random random = new Random(mix * 0x9E3779B97F4AL);
         Launcher launcher = new Launcher(random.nextInt(WORKSPACES + 1));
-        for (int place = 1; place <= WORKSPACES; place++) launcher.keyboard[place] = random.nextBoolean();
+        launcher.keyboard[1] = random.nextBoolean();
         boolean[] was = launcher.keyboard.clone();
         int began = launcher.front;
         int home = began;
@@ -127,13 +137,15 @@ public class EditModeVisitMixTest extends SweepBase {
         for (int step = 0; step < STEPS && launcher.controller.isOpen(); step++) {
             int before = launcher.front;
             EditModeController controller = launcher.controller;
-            switch (random.nextInt(9)) {
+            switch (random.nextInt(10)) {
                 case 0: case 1: {
                     String[] things = {ThingIds.GLOBAL, ThingIds.WALLPAPER, ThingIds.HOME, ThingIds.WORKSPACE, ThingIds.DOCK,
                         ThingIds.KEYBOARD, "inner"};
                     String thing = things[random.nextInt(things.length)];
                     done.append(", ").append(thing);
+                    launcher.picked = true;
                     controller.select(thing);
+                    launcher.picked = false;
                     break;
                 }
                 case 2: case 3:
@@ -159,14 +171,24 @@ public class EditModeVisitMixTest extends SweepBase {
                     launcher.rebuild();
                     controller = launcher.controller;
                     break;
+                case 8:
+                    done.append(", everything");
+                    tap(described(launcher.layer, "Show everything you can change"));
+                    break;
                 default:
                     done.append(", Back");
+                    boolean nested = "inner".equals(controller.selectedThing()) && controller.listRows() == null;
                     controller.onBack();
+                    if (nested) assertEquals(done + ": up a page", ThingIds.GLOBAL, controller.selectedThing());
                     break;
             }
             ShadowLooper.idleMainLooper();
             if (!controller.isOpen()) break;
             assertNotNull(done + ": something is selected", controller.selectedThing());
+            if (controller.listRows() == null) {
+                assertEquals(done + ": the card is the selected thing's",
+                    EditModeDoor.cardOfThing(controller.selectedThing()), controller.openCard());
+            }
             if (controller.previewPaletteButton().isShown()) {
                 assertEquals(done + ": the palette's button", launcher.palette,
                     controller.previewPaletteButton().isSelected());
@@ -185,7 +207,7 @@ public class EditModeVisitMixTest extends SweepBase {
         assertFalse(done + ": Back ends the visit", controller.isOpen());
         assertEquals(done + ": the place", home, launcher.front);
         assertFalse(done + ": the palette", launcher.palette);
-        assertEquals(done + ": the keyboard of every place", Arrays.toString(was), Arrays.toString(launcher.keyboard));
+        assertEquals(done + ": Home's keyboard and the Workspaces'", Arrays.toString(was), Arrays.toString(launcher.keyboard));
     }
 
     private static void tap(@Nullable View button) {
@@ -199,7 +221,7 @@ public class EditModeVisitMixTest extends SweepBase {
 
     @Nullable
     private static View described(@NonNull View view, @NonNull String label) {
-        if (label.contentEquals(String.valueOf(view.getContentDescription()))) return view;
+        if (String.valueOf(view.getContentDescription()).endsWith(label)) return view;
         if (!(view instanceof ViewGroup)) return null;
         for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
             View found = described(((ViewGroup) view).getChildAt(i), label);

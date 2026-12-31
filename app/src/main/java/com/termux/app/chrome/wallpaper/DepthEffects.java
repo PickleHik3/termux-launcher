@@ -324,6 +324,8 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
 
     // Selection and gestures.
     private boolean mDepthSelected;
+    /** The palette's preview covers the photo: its outline and shade stay away meanwhile. */
+    private boolean mCovered;
     @Nullable private Thing mMoving;
     private float mDownX, mDownY;
     private boolean mTravelled;
@@ -990,7 +992,9 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
     @Override
     public void selectionChanged(@NonNull Selection selection) {
         boolean depth = selection.contains(ThingIds.DEPTH);
-        mBehind.selectionChanged(selection.contains(ThingIds.BEHIND));
+        mBehind.selectionChanged(selection.contains(ThingIds.BEHIND) && !selection.covered());
+        boolean coverMoved = mCovered != selection.covered();
+        mCovered = selection.covered();
         if (depth != mDepthSelected) {
             mDepthSelected = depth;
             if (!depth && mPicking) endPicking();
@@ -999,6 +1003,8 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
             if (depth) loadFront();
         } else if (depth && mOutline == null) {
             loadFront();
+        } else if (coverMoved) {
+            applyOutline();
         }
     }
 
@@ -2032,7 +2038,7 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
         WallpaperBackdropView backdrop = mHost.backdrop();
         LayeredPhotoWallpaper layered = mHost.layered();
         LayeredPhotoPictures.Placement placement = layered == null ? null : layered.placement();
-        boolean shown = backdrop != null && mDepthSelected && live(mDraft.now());
+        boolean shown = backdrop != null && mDepthSelected && !mCovered && live(mDraft.now());
         // Choose front dims what stands behind, so what is in front reads at a glance; with
         // nothing in front, that is the whole photo.
         if (backdrop != null) backdrop.setBackShaded(shown && mPicking);
