@@ -57,5 +57,7 @@ A click by a place in a picture, uploads and scripts run in the page are left ou
 - Pages of one site share a process, and a question open in one of them stops the others, also a page of the user's own. The
   browser says so and names the command that answers it. The Assistant is told only that such a question is open: it may be
   the user's to answer.
+- A frame in a page can be stopped the same way. The rest of the page works, and the list says in the frame's place that it
+  does not answer.
 - The store builds the browser for the Termux edition only. Elsewhere the switch is not shown unless the program is there.
 - Downloads go to `~/.assistant/web/downloads`, or in the user's own profile where theirs go. Nobody is asked about them.
