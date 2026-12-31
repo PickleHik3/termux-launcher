@@ -12940,6 +12940,10 @@ public class TilingDesktopTest {
             int worn = androidx.core.graphics.ColorUtils.setAlphaComponent(colour, PaneLook.glassAlpha(60));
             assertEquals("the Float's", Integer.toHexString(worn), Integer.toHexString((int) fieldOf(onFloat, "mGround")));
             assertEquals("the tile's", Integer.toHexString(worn), Integer.toHexString((int) fieldOf(onTile, "mGround")));
+            // As a shell's restart leaves it: the bar told of no ground while the pane held none, then the same one.
+            onTile.setGround(android.graphics.Color.TRANSPARENT);
+            host.panes.layGroundsAgain();
+            assertEquals("after a restart", Integer.toHexString(worn), Integer.toHexString((int) fieldOf(onTile, "mGround")));
         }
     }
 

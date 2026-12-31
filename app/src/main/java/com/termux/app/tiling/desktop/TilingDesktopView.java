@@ -6082,7 +6082,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             mRadiusPx = radius;
             if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity(), paneTint(this)) | mTabBar.setCase(barCase())) invalidate();
-            if (mTabBar != null && mTabBar.setGround(dragGroundColour())) invalidate();
             if (mTabBar != null) mTabBar.prepare();
             mRim.setCornerRadius(radius);
             if (mLayerMask != null) syncLayerMask();
@@ -6347,7 +6346,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mTabBar != null) {
                 mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this));
                 mTabBar.setCase(barCase());
-                mTabBar.setGround(dragGroundColour());
                 mTabBar.prepare();
             }
             haloMoved();
@@ -8451,10 +8449,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * the desktop hears when it moves.
          */
         @Override public void woreGround(int argb) {
+            // Before the check: a bar made while the shell was changed was told of none.
+            tellBarsItsGround();
             if (mShellDressed && mWornGround == argb) return;
             mShellDressed = true;
             mWornGround = argb;
-            tellBarsItsGround();
             learnGrownGround();
             if (mWornGroundListener != null) mWornGroundListener.run();
         }
@@ -8969,7 +8968,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mContent.restyle();
             mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), paneTint(this));
             mBar.setCase(mRetroCase);
-            mBar.setGround(mContent.dragGroundColour());
             mBar.prepare();
             invalidate();
         }
