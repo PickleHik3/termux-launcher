@@ -36,6 +36,11 @@ public final class AssistantPopupCard {
     public interface Anchor {
         boolean inWindow(@NonNull Rect out);
 
+        /** A keyboard moves it as it comes and goes, and the card goes with it. */
+        default boolean moves() {
+            return false;
+        }
+
         @NonNull
         static Anchor of(@NonNull View view) {
             int[] at = new int[2];
@@ -124,9 +129,9 @@ public final class AssistantPopupCard {
         }
     }
 
-    /** Asked before each frame of the page: a card that types stands over what it was opened at, wherever that is now. */
+    /** Asked before each frame of the page: a card at what a keyboard moves stands over that, wherever it is now. */
     void follow() {
-        if (types && popup != null && at != null && at.inWindow(seen) && !seen.equals(from)) refit();
+        if (popup != null && at != null && at.moves() && at.inWindow(seen) && !seen.equals(from)) refit();
     }
 
     private void show(@NonNull View content, @NonNull Anchor at, boolean beside, boolean scrolls, float widthDp, @NonNull String title,

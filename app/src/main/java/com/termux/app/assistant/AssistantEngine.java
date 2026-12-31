@@ -1222,6 +1222,8 @@ public final class AssistantEngine implements Conversation.Runner {
                 g.live.drop();
                 store.removeQuestion(question.id, g.live.messageId());
                 for (AgentImage image : AgentImage.read(question.images)) {
+                    // One in the chat's folder may be an earlier question's too, and changed since. It goes with the chat.
+                    if (image.asFile) continue;
                     //noinspection ResultOfMethodCallIgnored
                     new File(image.path).delete();
                 }

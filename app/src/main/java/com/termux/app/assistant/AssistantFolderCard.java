@@ -454,6 +454,7 @@ final class AssistantFolderCard {
             if (p == null) return;
             Context c = itemView.getContext();
             AssistantUi.setVisible(rule, row.isLine());
+            rule.setBackgroundColor(p.outlineVariant);
             AssistantUi.setVisible((View) folder.getParent(), !row.isLine());
             if (row.isLine()) return;
             boolean none = row.folder == null;

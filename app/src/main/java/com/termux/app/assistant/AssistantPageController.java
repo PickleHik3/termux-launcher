@@ -673,7 +673,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onAdd(@NonNull View at) {
-        attachCard.show(context, AssistantPopupCard.Anchor.of(at), palette);
+        attachCard.show(context, onField(at), palette);
     }
 
     private void renderExtras(@NonNull Conversation.Snapshot snap) {
@@ -692,7 +692,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void onFolder(@NonNull View at) {
         if (conversation.isGeneratingHere()) onFolderRefused();
-        else folderCard.show(context, AssistantPopupCard.Anchor.of(at), palette);
+        else folderCard.show(context, onField(at), palette);
     }
 
     /** The search in an open card, while it is typed into; null else. */
@@ -1698,6 +1698,25 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         };
     }
 
+    /** At {@code button} in the text field, and over all of that: the card keeps its distance from the field's edge. */
+    @NonNull
+    private AssistantPopupCard.Anchor onField(@NonNull View button) {
+        AssistantPopupCard.Anchor on = AssistantPopupCard.Anchor.of(button), field = AssistantPopupCard.Anchor.of(chatView.composer());
+        return new AssistantPopupCard.Anchor() {
+            private final android.graphics.Rect over = new android.graphics.Rect(), last = new android.graphics.Rect();
+
+            @Override public boolean inWindow(@NonNull android.graphics.Rect out) {
+                if (on.inWindow(out)) last.set(out);
+                if (last.isEmpty() || !field.inWindow(over)) return false;
+                // The button may be on the Dock only, once the keyboard has gone.
+                out.set(last.left, over.top, last.right, over.bottom);
+                return true;
+            }
+
+            @Override public boolean moves() { return true; }
+        };
+    }
+
     /** A new chat; from one that is still empty, the field to write in it. */
     @Override
     public void onNewChat() {
@@ -2107,7 +2126,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onModel(@NonNull View at) {
-        openModelMenu(AssistantPopupCard.Anchor.of(at));
+        openModelMenu(onField(at));
     }
 
     /** How full the chat is, or what it cost, is read. */

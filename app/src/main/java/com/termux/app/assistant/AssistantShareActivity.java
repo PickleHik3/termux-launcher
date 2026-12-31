@@ -41,10 +41,19 @@ public class AssistantShareActivity extends Activity {
         Intent shared = getIntent();
         // Android builds it again with the same intent, as after its process went: that was passed on already.
         if (state == null && shared != null) {
-            String text = text(shared);
-            List<Uri> files = files(shared);
-            if ((!text.isEmpty() || !files.isEmpty()) && !passOn(text, files)) {
-                // An address its app gives nobody the right to read: the words go on without it.
+            String text = "";
+            List<Uri> files = Collections.emptyList();
+            boolean read = true;
+            try {
+                text = text(shared);
+                files = files(shared);
+            } catch (RuntimeException e) {
+                // Any app can share, and one may add what this app cannot unpack.
+                Logger.logStackTraceWithMessage(LOG_TAG, "Not read", e);
+                read = false;
+            }
+            if (!read || (!text.isEmpty() || !files.isEmpty()) && !passOn(text, files)) {
+                // An address its app gives nobody the right to read, too: the words go on without it.
                 Toast.makeText(getApplicationContext(), R.string.assistant_files_failed, Toast.LENGTH_LONG).show();
                 if (!text.isEmpty()) passOn(text, Collections.emptyList());
             }
@@ -73,16 +82,12 @@ public class AssistantShareActivity extends Activity {
     @NonNull
     static List<Uri> files(@NonNull Intent shared) {
         List<Uri> out = new ArrayList<>();
-        try {
-            if (Intent.ACTION_SEND_MULTIPLE.equals(shared.getAction())) {
-                List<Uri> all = shared.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-                if (all != null) for (Uri each : all) if (each != null) out.add(each);
-            } else {
-                Uri one = shared.getParcelableExtra(Intent.EXTRA_STREAM);
-                if (one != null) out.add(one);
-            }
-        } catch (RuntimeException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Files not read", e);
+        if (Intent.ACTION_SEND_MULTIPLE.equals(shared.getAction())) {
+            List<Uri> all = shared.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (all != null) for (Uri each : all) if (each != null) out.add(each);
+        } else {
+            Uri one = shared.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (one != null) out.add(one);
         }
         return out;
     }

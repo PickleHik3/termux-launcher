@@ -91,19 +91,31 @@ final class AssistantCardList {
         return this;
     }
 
+    /** A row that begins something, in the accent. */
+    @NonNull
+    AssistantCardList accented(@DrawableRes int icon, @NonNull String name, @NonNull Runnable tap) {
+        add(icon, name, null, 0, palette.primary, tap);
+        return this;
+    }
+
     @NonNull
     private LinearLayout add(@DrawableRes int icon, @NonNull String name, @Nullable String says, int saysColour, @Nullable Runnable tap) {
+        return add(icon, name, says, saysColour, tap == null ? palette.onSurfaceVariant : palette.onSurface, tap);
+    }
+
+    @NonNull
+    private LinearLayout add(@DrawableRes int icon, @NonNull String name, @Nullable String says, int saysColour, int colour, @Nullable Runnable tap) {
         Context c = view.getContext();
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         int side = AssistantUi.dp(c, SIDE_DP), over = AssistantUi.dp(c, 6);
         row.setPadding(side, over, side, over);
         row.setMinimumHeight(AssistantUi.dp(c, ROW_DP));
-        if (icon != 0) row.addView(icon(icon, tap == null ? palette.onSurfaceVariant : palette.onSurface), size());
+        if (icon != 0) row.addView(icon(icon, colour), size());
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView title = AssistantUi.text(c);
-        AssistantUi.body(title, tap == null ? palette.onSurfaceVariant : palette.onSurface);
+        AssistantUi.body(title, colour);
         title.setSingleLine(true);
         // A chat's title is read from its start; a path or a file's name is told by its end too.
         title.setEllipsize(icon == 0 ? TextUtils.TruncateAt.END : TextUtils.TruncateAt.MIDDLE);

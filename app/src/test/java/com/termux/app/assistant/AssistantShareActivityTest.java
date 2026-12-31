@@ -97,6 +97,28 @@ public class AssistantShareActivityTest {
         assertTrue(withWords.isFinishing());
     }
 
+    /** As Android 9 to 12 do at the first look at extras that hold a class only the sharing app has. */
+    public static class Unreadable extends AssistantShareActivity {
+        @Override
+        public Intent getIntent() {
+            return new Intent(super.getIntent()) {
+                @Override
+                public CharSequence getCharSequenceExtra(String name) {
+                    throw new android.os.BadParcelableException("no such class here");
+                }
+            };
+        }
+    }
+
+    @Test
+    public void aShareThatCannotBeUnpackedIsToldAndNothingFalls() {
+        AssistantShareActivity it = Robolectric.buildActivity(Unreadable.class,
+            new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "look")).create().get();
+        assertTrue(it.isFinishing());
+        assertNull(shadowOf(it).getNextStartedActivity());
+        assertEquals("A file could not be read", ShadowToast.getTextOfLatestToast());
+    }
+
     /** A chat opened from a notification carries nothing shared. */
     @Test
     public void openingAChatSharesNothing() {

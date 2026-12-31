@@ -122,7 +122,7 @@ final class AssistantChatsCard {
             list.chat(chat.title.isEmpty() ? c.getString(R.string.assistant_chat_title_new) : chat.title, null, host.says(chat), gone(() -> host.open(chat.id)));
         }
         list.row(0, c.getString(R.string.assistant_all_chats), null, R.drawable.ic_assistant_arrow_end, gone(host::openAll));
-        if (!host.isNew()) list.rule().row(R.drawable.ic_assistant_add, c.getString(R.string.assistant_new_chat), null, 0, gone(host::openNew));
+        if (!host.isNew()) list.rule().accented(R.drawable.ic_assistant_add, c.getString(R.string.assistant_new_chat), gone(host::openNew));
         card.show(list.view, at, WIDTH_DP, c.getString(R.string.assistant_chats_title), p, null);
     }
 
