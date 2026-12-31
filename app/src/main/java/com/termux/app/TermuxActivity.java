@@ -25032,6 +25032,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mInAppKeyboard.previewSurfaceEditorKeyCornerRadiusDp(
                     trmxKeyboardLook().keyCornerRadiusDp(mPreferences.getInAppKeyboardOwnKeyCornersDp()));
                 break;
+            case KEYBOARD:
+                if (mInAppKeyboard != null) mInAppKeyboard.onPreferencesReloaded();
+                break;
+            case GLASS:
+                updateTerminalGlassFrost();
+                mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+                break;
+            case RECENTS:
+                syncRecentsVisibilityPolicy();
+                break;
             case CAMERA:
                 syncControlBarPlacement();
                 // The camera's box is worked out with the insets.
