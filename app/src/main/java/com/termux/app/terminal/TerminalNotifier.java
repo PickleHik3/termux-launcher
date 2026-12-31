@@ -108,11 +108,10 @@ public final class TerminalNotifier {
      */
     public void programStatus(@NonNull Object pane, @NonNull List<ProgramStatus> raised,
                               @NonNull ProgramStatusStore store) {
-        String key = mEnv.windowKey(pane);
-        TerminalNoticeRecords.Record current = mRecords.get(key);
+        TerminalNoticeRecords.Record current = mRecords.raisedBy(pane);
         if (current != null && current.statusId != null) {
             ProgramStatus now = store.get(current.statusId);
-            if (now == null || now.state != current.statusState) cancel(key);
+            if (now == null || now.state != current.statusState) cancel(current.windowKey);
         }
         for (ProgramStatus record : raised) {
             TerminalNoticeKind kind = kindOf(record.state);
@@ -127,9 +126,18 @@ public final class TerminalNotifier {
     /** OSC 99 close: takes the window's notification down if it is the one the program named. */
     public void kittyClose(@NonNull Object pane, @NonNull String id) {
         if (id.isEmpty()) return;
-        String key = mEnv.windowKey(pane);
-        TerminalNoticeRecords.Record current = mRecords.get(key);
-        if (current != null && id.equals(current.messageId)) cancel(key);
+        TerminalNoticeRecords.Record current = mRecords.raisedBy(pane);
+        if (current != null && id.equals(current.messageId)) cancel(current.windowKey);
+    }
+
+    /**
+     * The notice a new one of {@code pane} is held against: its window's, or one it raised itself
+     * while it stood in another window or in none (the launcher closed since, or opened).
+     */
+    @Nullable
+    private TerminalNoticeRecords.Record noticeOf(@NonNull Object pane) {
+        TerminalNoticeRecords.Record current = mRecords.get(mEnv.windowKey(pane));
+        return current != null ? current : mRecords.raisedBy(pane);
     }
 
     /**
@@ -183,10 +191,13 @@ public final class TerminalNotifier {
         if (!mPoster.canPost()) return false;
         String key = mEnv.windowKey(pane);
         TerminalNoticePolicy.Decision decision = TerminalNoticePolicy.decide(kind,
-            mEnv.isLauncherVisible(), mEnv.frontPane() != null, awayOnly, mRecords.get(key),
+            mEnv.isLauncherVisible(), mEnv.frontPane() != null, awayOnly, noticeOf(pane),
             messageId, mRecords.bellSpent(key));
         if (decision.action == TerminalNoticePolicy.Action.NOTHING) return false;
 
+        // One it raised under another window would stay beside this one.
+        TerminalNoticeRecords.Record before = mRecords.raisedBy(pane);
+        if (before != null && !before.windowKey.equals(key)) cancel(before.windowKey);
         int generation = mRecords.put(kind, pane, key, messageId, statusId, statusState).generation;
         if (kind == TerminalNoticeKind.BELL) mRecords.markBellSpent(key, pane);
         int pgid = mEnv.foregroundProcessGroup(pane);

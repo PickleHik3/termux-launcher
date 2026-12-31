@@ -72,6 +72,15 @@ public final class TerminalNoticeRecords {
         return mRecords.get(windowKey);
     }
 
+    /** The last record {@code pane} raised, under whatever window; null for none. */
+    @Nullable
+    public Record raisedBy(@NonNull Object pane) {
+        Record last = null;
+        for (Record record : mRecords.values())
+            if (record.pane() == pane && (last == null || record.generation > last.generation)) last = record;
+        return last;
+    }
+
     /** Replaces the window's record and returns the new one. */
     @NonNull
     public Record put(@NonNull TerminalNoticeKind kind, @NonNull Object pane, @NonNull String windowKey,

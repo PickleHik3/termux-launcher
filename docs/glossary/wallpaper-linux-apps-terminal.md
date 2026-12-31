@@ -175,6 +175,11 @@ left, opening one if there is none; a long press opens a new **Float** on the pa
 drawer lists none of the launcher's own entries (Terminal, Assistant, Display; decided 2026-12-28).
 _Avoid_: terminal icon (in prose), Create Pane, Open Workspace
 
+**Terminal palette** (2026-12-31, ADR 0095):
+The one set of terminal colours every shell wears, decided by one activity: the launcher opened last.
+Code: `TerminalPalette` (`com.termux.app.terminal`).
+_Avoid_: colour scheme (the file it can be built from), Material palette
+
 **Use as**:
 Home screen (the default), Terminal first or Terminal only, asked on the welcome sheet's first page and kept in
 Settings › System (`use_as`, policy in `UseAs`). Terminal first

@@ -167,7 +167,6 @@ com.termux.app.assistant.AssistantEngine.setHelp(Supplier)
 com.termux.app.assistant.AssistantHelpTurn.index()
 com.termux.app.assistant.AssistantInk.resolve(int, int, Palette, double, double)
 com.termux.app.assistant.AssistantInk.veilColor(Palette)
-com.termux.app.assistant.AssistantMarkdownViews.copyLabel(View)
 com.termux.app.assistant.AssistantModelStatus.Download.inProgress
 com.termux.app.assistant.AssistantModelStatus.Download.new(boolean, long, long)
 com.termux.app.assistant.AssistantModelStatus.isObserving(Observer)
@@ -1510,8 +1509,6 @@ com.termux.app.terminal.TerminalPaneController.framesOf(List, Map)
 com.termux.app.terminal.TerminalPaneController.setHomeFloatObstructions(int, int, int)
 com.termux.app.terminal.TerminalScrollbackSearchModel.Match.line
 com.termux.app.terminal.TerminalScrollbackSearchModel.Match.start
-com.termux.app.terminal.TerminalSessionClientRoster.contains(Object)
-com.termux.app.terminal.TerminalSessionClientRoster.isEmpty()
 com.termux.app.terminal.TerminalSheetController.Placement.terminalLeading()
 com.termux.app.terminal.TerminalSheetController.TextField.new(TextView, String, OnChanged)
 com.termux.app.terminal.TerminalSheetController.TextField.value()

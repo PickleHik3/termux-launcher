@@ -39,21 +39,34 @@ public final class ShellSignals {
     /** Refusal code: the user turned "Let programs read the clipboard" off. */
     public static final String REFUSAL_READ_DISABLED = "clipboard_read_disabled";
 
-    /** What the in-app notice needs of the session client, without holding the client itself. */
-    public interface Notices {
+    /** What the signals of a shell need of the activity that shows it. */
+    public interface Screen {
+
+        /** Whether it is on screen. */
+        boolean isVisible();
+
+        /** The shell the user is looking at there, or null. */
+        @Nullable TerminalSession shellInFront();
+
+        /** What its window is known by, so that a window has one notification; null for a shell in none. */
+        @Nullable String windowKey(@NonNull TerminalSession session);
+
+        /** Marks {@code session} as wanting the user. */
+        void noteAttention(@NonNull TerminalSession session);
+
+        /** The headers show another progress. */
+        void refreshHeaders();
 
         /** The short "[n] name" tag the notices use for a shell, or null when it has none. */
         @Nullable String describe(@NonNull TerminalSession session);
 
-        /** Switches the panes to {@code session}, the way tapping its notice does. */
+        /** Goes to {@code session}, the way tapping its notice does. */
         void bringToFront(@NonNull TerminalSession session);
     }
 
     @NonNull private final Context mContext;
 
-    @NonNull private final TerminalHost mHost;
-
-    @NonNull private final Notices mNotices;
+    @NonNull private final Screen mScreen;
 
     @NonNull private final ClipboardHistory mHistory;
 
@@ -66,39 +79,36 @@ public final class ShellSignals {
 
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
 
-    public ShellSignals(@NonNull Context context, @NonNull TerminalHost host, @NonNull Notices notices) {
-        this(context, host, notices, ClipboardHistory.get(context));
+    public ShellSignals(@NonNull Context context, @NonNull Screen screen) {
+        this(context, screen, ClipboardHistory.get(context));
     }
 
-    public ShellSignals(@NonNull Context context, @NonNull TerminalHost host, @NonNull Notices notices,
-                        @NonNull ClipboardHistory history) {
+    public ShellSignals(@NonNull Context context, @NonNull Screen screen, @NonNull ClipboardHistory history) {
         mContext = context;
-        mHost = host;
-        mNotices = notices;
+        mScreen = screen;
         mHistory = history;
-        mNotifier = new TerminalNotifier(new HostEnv(), ShellNotifications.poster(context),
+        mNotifier = new TerminalNotifier(new ScreenEnv(), ShellNotifications.poster(context),
             TerminalNoticeRecords.shared());
     }
 
-    /** What the notifier asks of the launcher, answered from the host. */
-    private final class HostEnv implements TerminalNotifier.Env {
+    /** What the notifier asks of the launcher, answered from the screen. */
+    private final class ScreenEnv implements TerminalNotifier.Env {
         @Override public boolean isLauncherVisible() {
-            return mHost.isVisible();
+            return mScreen.isVisible();
         }
 
         @Nullable @Override public Object frontPane() {
-            return mHost.shellInFront();
+            return mScreen.shellInFront();
         }
 
         @NonNull @Override public String windowKey(@NonNull Object pane) {
             TerminalSession session = (TerminalSession) pane;
-            TerminalPaneController panes = mHost.paneController();
-            TerminalPaneController.Window window = panes == null ? null : panes.windowOf(session);
-            return window != null ? "w" + window.id : "s" + session.mHandle;
+            String window = mScreen.windowKey(session);
+            return window != null ? window : "s" + session.mHandle;
         }
 
         @Nullable @Override public String windowLabel(@NonNull Object pane) {
-            return mNotices.describe((TerminalSession) pane);
+            return mScreen.describe((TerminalSession) pane);
         }
 
         @NonNull @Override public String paneHandle(@NonNull Object pane) {
@@ -131,9 +141,9 @@ public final class ShellSignals {
      * @return true when the user was shown something, in the shade or in the app
      */
     public boolean notify(@NonNull TerminalSession session, @NonNull KittyNotification notification) {
-        mHost.noteShellAttention(session);
-        boolean visible = mHost.isVisible();
-        boolean terminalShowing = mHost.shellInFront() != null;
+        mScreen.noteAttention(session);
+        boolean visible = mScreen.isVisible();
+        boolean terminalShowing = mScreen.shellInFront() != null;
         if (!TerminalNoticePolicy.occasionAllows(notification.getOccasion(), visible, terminalShowing))
             return false;
         if (mNotifier.kitty(session, notification)) return true;
@@ -185,10 +195,10 @@ public final class ShellSignals {
      * {@link #notify} is for. Returns true when a notice was raised.
      */
     public boolean notice(@NonNull TerminalSession session, @Nullable String title, @Nullable String body) {
-        mHost.noteShellAttention(session);
-        if (!mHost.isVisible())
+        mScreen.noteAttention(session);
+        if (!mScreen.isVisible())
             return false;
-        String where = mNotices.describe(session);
+        String where = mScreen.describe(session);
         String headline = title != null && !title.trim().isEmpty() ? title.trim()
             : (where == null || where.isEmpty() ? null
                 : mContext.getString(R.string.notice_shell_wants_attention, where));
@@ -203,7 +213,7 @@ public final class ShellSignals {
      */
     public boolean statusNotice(@NonNull TerminalSession session, @Nullable String headline,
                                 @Nullable String detail) {
-        if (!mHost.isVisible())
+        if (!mScreen.isVisible())
             return false;
         return raiseShellNotice(session, headline == null ? null : headline.trim(),
             detail == null ? "" : detail.trim());
@@ -212,7 +222,7 @@ public final class ShellSignals {
     /** The "[n] name" tag the notices use for {@code session}, or null when it has none. */
     @Nullable
     public String sessionTag(@NonNull TerminalSession session) {
-        return mNotices.describe(session);
+        return mScreen.describe(session);
     }
 
     /**
@@ -221,7 +231,7 @@ public final class ShellSignals {
      */
     private boolean raiseShellNotice(@NonNull TerminalSession session, @Nullable String headline,
                                      @NonNull String detail) {
-        return raiseShellNotice(headline, detail, () -> mNotices.bringToFront(session));
+        return raiseShellNotice(headline, detail, () -> mScreen.bringToFront(session));
     }
 
     private boolean raiseShellNotice(@Nullable String headline, @NonNull String detail,
@@ -246,7 +256,7 @@ public final class ShellSignals {
     public boolean progress(@NonNull TerminalSession session, int state, int percent) {
         TerminalEmulator emulator = session.getEmulator();
         if (emulator == null || !emulator.setProgress(state, percent)) return false;
-        mHost.scheduleHeaderRefresh();
+        mScreen.refreshHeaders();
         return true;
     }
 
@@ -277,7 +287,7 @@ public final class ShellSignals {
      * on screen. The rule {@link #clipboardWrite} and a program's picture write share.
      */
     public boolean clipboardWritable() {
-        return mHost.isVisible();
+        return mScreen.isVisible();
     }
 
     /**
@@ -312,7 +322,7 @@ public final class ShellSignals {
      */
     @Nullable
     public String clipboardReadRefusal(boolean pasted) {
-        if (!mHost.isVisible())
+        if (!mScreen.isVisible())
             return REFUSAL_NOT_VISIBLE;
         if (pasted)
             return null;
