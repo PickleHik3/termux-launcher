@@ -22400,9 +22400,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mWidgetPaneController != null && mPaneWallController != null)
                         mHomePagesKeyboard.onShifted();
                 }
-                // The user's swipe inside the Home run: the wall steps onto that page's cell.
-                @Override public void onHomePageTurnedByUser() {
-                    if (mPaneWallController != null) mPaneWallController.onHomePageTurned();
+                @Override public void onHomePageInFront(int id) {
+                    if (mPaneWallController != null) mPaneWallController.onHomePageInFront(id);
                 }
                 @Override public void onWidgetPageRendered() {
                     boolean turning = mWidgetPaneController != null
@@ -23198,7 +23197,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @NonNull @Override public com.termux.app.tiling.TilingStack stack() { return mDesktop.snapshot(); }
         @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) {
-            // A Home page: the wall owns Home's page, so it moves first (from the AI page too);
+            // A Home page: the wall turns Home, so it moves first (from the AI page too);
             // on Home it slides and the desktop follows, from a Workspace it jumps and the desktop goes.
             if (place.isHome() && mPaneWallController != null) {
                 boolean onHome = !mDesktop.isWorkspaceInFront();
@@ -23364,7 +23363,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mDesktop.closeWhereItStands(windowId, whole, closed);
         }
         @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) {
-            // A Home page's card: the wall owns Home's page, so it moves first (review: the desktop
+            // A Home page's card: the wall turns Home, so it moves first (review: the desktop
             // first read the wall's old page back and the Floats jumped). From a Workspace it
             // jumps there, out of sight, and the desktop goes to it; on Home it slides and the
             // desktop follows the wall as it comes to rest.
@@ -24326,7 +24325,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFreshHomeLaunch = false;
         mFrontCommittedHome = mTilingDesktop.front().isHome();
         mTilingDesktop.setCommitListener(this::onFrontCommitted);
-        // A Float of another Home page focused from Overview: the wall owns Home's page and turns
+        // A Float of another Home page focused from Overview: the wall turns Home
         // first, sliding on Home and jumping out of sight from a Workspace, as Home's page cards do.
         mTilingDesktop.setHomeTurner(page -> {
             if (mPaneWallController == null || mTilingDesktop == null) return;

@@ -1,0 +1,67 @@
+package com.termux.app.launcher.home;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Every field that holds the number or the id of a Home page, with what it is for. Until 1 January 2027 the widget
+ * grid, the wall and each drag kept the page in front for themselves and corrected it by hand, and a page added,
+ * moved or removed left them on different ones. A new one fails here: ask {@link HomePageInFront}. A plain test, so
+ * the contract checks before a merge run it.
+ *
+ * <p>It goes by the field's name. The wall's own page ({@code PaneWallLayout.mCurrentId}) and the memo of
+ * {@code HomePagesKeyboard} are called something else and pass unseen.
+ */
+public class HomePageSourceTest {
+
+    private static final Pattern FIELD = Pattern.compile(
+        "^ {4}(?:@\\w+\\s+|private |protected |public |static |volatile )*(?:int|Integer)\\s+"
+            + "(\\w*(?:[hH]omePage(?!s)|[hH]ome\\w*PageId|[cC]urrentPage|[dD]rawnPage|[fF]rontPage|[pP]ageInFront|[hH]omeIndex)\\w*)"
+            + "\\s*(?:=|;)", Pattern.MULTILINE);
+
+    private static Map<String, String> known() {
+        Map<String, String> known = new TreeMap<>();
+        known.put("WidgetPaneView.drawnPage", "the page last drawn, which a swipe goes on from");
+        known.put("TilingStack.homePage", "the desktop's place on Home, brought up to the page in front whenever Home shows");
+        known.put("TermuxActivity.mHomeKeyboardPageId", "the page whose keyboard is on screen");
+        known.put("TermuxActivity.mHomeTerminalPageId", "the page an answer was worked out for");
+        // Pages of other things.
+        known.put("DockEditorOverlay.mPageInFront", "a page of the Dock editor");
+        known.put("LinuxWindowsController.frontPageId", "a Linux window's page");
+        known.put("TilingDesktop.mBareFrontPage", "the Workspace whose lone window has no frame");
+        return known;
+    }
+
+    @Test
+    public void nothingNewHoldsAHomePage() throws IOException {
+        Path root = Paths.get("..", "app", "src/main/java");
+        if (!Files.isDirectory(root)) root = Paths.get("app", "src/main/java");
+        assertTrue("no sources", Files.isDirectory(root));
+        Map<String, String> known = known();
+        Map<String, String> found = new TreeMap<>();
+        try (Stream<Path> files = Files.walk(root)) {
+            for (Path file : (Iterable<Path>) files.filter(f -> f.toString().endsWith(".java"))::iterator) {
+                String name = file.getFileName().toString().replace(".java", "");
+                Matcher field = FIELD.matcher(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+                while (field.find()) {
+                    String key = name + "." + field.group(1);
+                    found.put(key, known.getOrDefault(key, "new: ask HomePageInFront instead"));
+                }
+            }
+        }
+        assertEquals("fields that hold a Home page", known, found);
+    }
+}

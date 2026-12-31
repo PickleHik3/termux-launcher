@@ -429,8 +429,10 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mWall.takePicture(PageKind.HOME, pageId);
         int index = homeIndexOf(pageId);
         if (index >= 0 && mHome.index() != index) {
+            mTurningHome = true;
             if (slide) mHome.turn(index);
             else mHome.show(index);
+            mTurningHome = false;
         }
         mWall.bind(PageKind.HOME, pageId);
     }
@@ -464,21 +466,23 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     }
 
     /**
-     * The Home frame turned by the user's own swipe, the one change of Home page
-     * the wall does not make itself: the wall stands on the cell of the Home page the frame now
-     * shows. Told by the host as the swipe commits, before the turned page is drawn. Everywhere
-     * else the wall's page id is the owner and the frame is turned to it ({@link #bindHome});
-     * a read of the current page never moves the wall. Only while the frame is bound to the cell
-     * the wall rests on: a wall carried to another Home cell (a home press, a far jump under
-     * way) has not bound the frame yet, and the frame's old page must not pull the wall back.
+     * Home page {@code id} came in front ({@link com.termux.app.launcher.home.HomePageInFront}):
+     * the wall stands on its cell, before the page is drawn. Its own turns it makes itself
+     * ({@link #bindHome}). Only while the frame is bound to the cell the wall rests on: a wall
+     * carried to another Home cell (a home press, a far jump under way) has not bound the frame
+     * yet, and the frame's old page must not pull the wall back.
      */
-    public void onHomePageTurned() {
-        if (mKnownPages == null || mWall.currentPage() != PageKind.HOME) return;
-        if (mWall.isMoving()) return;
-        if (mWall.boundPageId(PageKind.HOME) != mWall.currentPageId()) return;
-        int id = homeIdAt(mHome.index());
-        if (id != PaneWallLayout.NO_PAGE) mWall.follow(id);
+    public void onHomePageInFront(int id) {
+        if (mTurningHome || mKnownPages == null || mWall.isMoving()) return;
+        if (mWall.currentPage() != PageKind.HOME) {
+            mWall.bind(PageKind.HOME, id);
+        } else if (mWall.boundPageId(PageKind.HOME) == mWall.currentPageId()) {
+            mWall.follow(id);
+        }
     }
+
+    /** The wall itself is turning Home's frame to the page it goes to. */
+    private boolean mTurningHome;
 
     /**
      * True while the wall itself moves: its slide to another page and a border drag. A finger swipe between Home pages is not covered: Home's own pager

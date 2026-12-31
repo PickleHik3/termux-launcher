@@ -13,7 +13,6 @@ import android.os.Looper;
 import android.view.View;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.model.AppRef;
 
@@ -97,14 +96,10 @@ public class WidgetDropSettleTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
-    /**
-     * Home's pages kept the way the wall keeps them: when one goes, the wall lands on the page
-     * before it and turns Home there at once ({@code HomeWallSeam.show}).
-     */
+    /** Home's pages kept outside the repository, as the wall's store keeps them. */
     static final class WallOwner implements LauncherWidgetRepository.HomePageOwner {
         final List<Integer> ids = new ArrayList<>(Collections.singletonList(1));
         int next = 2;
-        @Nullable WidgetPaneController home;
 
         @NonNull @Override public List<Integer> homePageIds() { return new ArrayList<>(ids); }
 
@@ -116,10 +111,7 @@ public class WidgetDropSettleTest {
         }
 
         @Override public void removeHomePages(@NonNull Collection<Integer> gone) {
-            int first = Integer.MAX_VALUE;
-            for (Integer id : gone) if (ids.contains(id)) first = Math.min(first, ids.indexOf(id));
             ids.removeAll(gone);
-            if (home != null && first != Integer.MAX_VALUE) home.showHomePage(Math.max(0, first - 1));
         }
 
         @Override public void reorderHomePages(@NonNull List<Integer> order) {
@@ -165,8 +157,7 @@ public class WidgetDropSettleTest {
                 @Override public void restoreWidgetSurfaceOrigin() { }
                 @Override public boolean multiPickOn() { return true; }
             });
-            owner.home = controller;
-            ReflectionHelpers.setField(controller, "currentPage", 1);
+            controller.setCurrentPage(1);
             controller.onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
             View root = activity.getWindow().getDecorView();
             root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),

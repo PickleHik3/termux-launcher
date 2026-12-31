@@ -1,0 +1,319 @@
+package com.termux.app.launcher.widget;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Activity;
+import android.app.Application;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Looper;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.launcher.home.HomeWallSeam;
+import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.look.WallPagesMigration;
+import com.termux.app.page.PageKind;
+import com.termux.app.wall.PaneWallController;
+import com.termux.app.wall.PaneWallLayout;
+import com.termux.app.wall.WallFacts;
+import com.termux.app.wall.WallPages;
+import com.termux.app.wall.WallPagesStore;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Random;
+import java.util.function.Predicate;
+
+/**
+ * Home's pages turned, added, moved and taken away from every side in any order: the grid, the wall's row and what is
+ * drawn are always on one page, and a page stays in front until something turns Home or takes it away. The real store,
+ * repository, grid and wall, joined as {@code TermuxActivity} joins them.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.S, application = Application.class)
+public class HomePageMixTest {
+
+    private static final class World implements WallFacts {
+        final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        final WallPagesStore store = new WallPagesStore(new WallPagesStore.MemoryStorage());
+        final LauncherWidgetRepository repository;
+        final WidgetPaneView pane;
+        final PaneWallController wall;
+        final WidgetPaneController home;
+        boolean assistant;
+        int icons;
+
+        World(int pages) {
+            activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+            store.replace(WallPagesMigration.seed("home", 0, "home", pages));
+            repository = new LauncherWidgetRepository(new Memory(), new Owner());
+            for (int page = 0; page < pages; page++) icon(page);
+            PaneWallLayout layout = new PaneWallLayout(activity);
+            pane = new WidgetPaneView(activity);
+            layout.addView(pane);
+            activity.setContentView(layout);
+            wall = new PaneWallController(layout, this);
+            layout.setPageView(PageKind.HOME, pane);
+            LauncherWidgetHostController widgets = new LauncherWidgetHostController(activity, repository,
+                new WidgetTestFixtures.Platform(activity));
+            home = new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
+                @Override public boolean reducedMotion() { return true; }
+                @Override public boolean isWidgetSurfaceShowing() { return true; }
+                @Override public void captureWidgetSurfaceOrigin() { }
+                @Override public void restoreWidgetSurfaceOrigin() { }
+                @Override public void onHomePageInFront(int id) { wall.onHomePageInFront(id); }
+            });
+            wall.setHome(new HomeWallSeam(() -> home, store::current, repository::pageIds));
+            store.addListener(new WallPagesStore.Listener() {
+                @Override public void onChanged(@NonNull WallPages pages) {
+                    repository.onHomePagesChanged();
+                    wall.refreshPages();
+                }
+                @Override public void onRemoved(@NonNull WallPages.Page page) { repository.pageRemoved(page.id); }
+            });
+            wall.refreshPages();
+            View root = activity.getWindow().getDecorView();
+            root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(2200, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1080, 2200);
+            wall.goHome(false);
+            idle();
+        }
+
+        /** The activity's page owner over the same store. */
+        private final class Owner implements LauncherWidgetRepository.HomePageOwner {
+            @NonNull @Override public List<Integer> homePageIds() { return store.current().homePageIdsForRepository(); }
+            @NonNull @Override public List<Integer> addHomePages(int count) {
+                List<Integer> before = homePageIds();
+                store.transform(pages -> pages.withHomeCount(before.size() + count));
+                List<Integer> added = homePageIds();
+                added.removeAll(before);
+                return added;
+            }
+            @Override public void removeHomePages(@NonNull Collection<Integer> ids) {
+                List<Integer> held = homePageIds();
+                int[] mapping = new int[held.size()];
+                int next = 0;
+                for (int i = 0; i < mapping.length; i++) mapping[i] = ids.contains(held.get(i)) ? -1 : next++;
+                store.transform(pages -> pages.withHomeMapping(mapping));
+            }
+            @Override public void reorderHomePages(@NonNull List<Integer> order) {
+                List<Integer> held = homePageIds();
+                int[] mapping = new int[held.size()];
+                for (int i = 0; i < mapping.length; i++) mapping[i] = order.indexOf(held.get(i));
+                store.transform(pages -> pages.withHomeMapping(mapping));
+            }
+        }
+
+        @Override public boolean reducedMotion() { return true; }
+        @Override public boolean aiPage() { return assistant; }
+        @Override public WallPages wallPages() { return store.current(); }
+
+        void idle() { shadowOf(Looper.getMainLooper()).idle(); }
+
+        LauncherWidgetRecord icon(int page) {
+            Bundle options = new Bundle();
+            options.putString(LauncherWidgetRecord.APP_LABEL, "App");
+            return repository.addAppAt(new AppRef("com.app" + icons++, "com.app.Main"), page,
+                new WidgetCellRect(0, 0, 1, 1), options);
+        }
+
+        int count() { return repository.pageCount(); }
+
+        /** The page the user is on, by the wall: -1 off Home. */
+        int wallPage() { return wall.currentPage() == PageKind.HOME ? wall.wall().currentPageId() : -1; }
+
+        void takeOff(int key) {
+            ReflectionHelpers.callInstanceMethod(home, "removeFromHomeByMenu", ClassParameter.from(int.class, key));
+        }
+
+        void uninstalled(String name) {
+            ReflectionHelpers.callInstanceMethod(home, "dropApps", ClassParameter.from(Predicate.class,
+                (Predicate<AppRef>) ref -> name.equals(ref.packageName)));
+        }
+
+        /** Everything that holds or shows Home's page is on one page. */
+        void agree(String after) {
+            idle();
+            int id = home.homePageId();
+            assertEquals(after + ": the pages", store.current().homePageIdsForRepository(), repository.pageIds());
+            assertTrue(after + ": page " + id + " is one of " + repository.pageIds(), repository.pageIds().contains(id));
+            if (wallPage() >= 0) assertEquals(after + ": the wall", id, wallPage());
+            assertEquals(after + ": the wall's Home frame", id, wall.wall().boundPageId(PageKind.HOME));
+            assertEquals(after + ": the page drawn", home.homePageIndex(), pane.currentPage());
+            for (LauncherWidgetRecord record : repository.recordsOnPage(home.homePageIndex())) {
+                assertNotNull(after + ": icon " + record.appWidgetId + " is drawn", pane.grid().cellForId(record.appWidgetId));
+            }
+        }
+    }
+
+    private static final class Memory implements LauncherWidgetRepository.Storage {
+        private String value;
+        @Override public String read() { return value; }
+        @Override public boolean write(@NonNull String state) { value = state; return true; }
+    }
+
+    /** Home with pages 1 to {@code pages}, an icon on each, page {@code front} in front. */
+    private static World on(int pages, int front) {
+        World world = new World(pages);
+        world.home.setCurrentPage(front - 1);
+        world.agree("page " + front);
+        assertEquals(front, world.home.homePageId());
+        return world;
+    }
+
+    private static void stands(World world, int page, String after) {
+        world.agree(after);
+        assertEquals(after, page, world.home.homePageId());
+    }
+
+    @Test
+    public void anotherPageMovedOrTakenAwayLeavesTheUserWhereTheyAre() {
+        World world = on(4, 3);
+        world.store.edit(pages -> pages.moveHomePage(2, 0));
+        stands(world, 3, "the page in front dragged to the start in Overview");
+        world.store.edit(pages -> pages.moveHomePage(1, 3));
+        stands(world, 3, "another page dragged past it");
+        world.uninstalled("com.app1");
+        stands(world, 3, "the only app of another page uninstalled");
+        world.home.removePage(1);
+        stands(world, 3, "another page removed in Overview");
+    }
+
+    @Test
+    public void aPageAddedOnHomeIsTheOneTheUserIsOn() {
+        World world = on(3, 2);
+        world.home.menuAddPage();
+        int added = world.repository.pageIdAt(3);
+        stands(world, added, "the + on Home");
+        assertTrue("Back leads to page 1", world.wall.goToHomePageOne(false));
+        stands(world, 1, "Back");
+    }
+
+    @Test
+    public void thePageInFrontRemovedInOverviewLeavesTheOneInItsPlace() {
+        World world = on(4, 3);
+        world.home.removePage(3);
+        stands(world, 4, "the page now in its place");
+        world.home.removePage(4);
+        stands(world, 2, "the last page: the one before it");
+        world.home.setCurrentPage(0);
+        world.home.removePage(1);
+        stands(world, 2, "the first page");
+    }
+
+    @Test
+    public void theFirstPageRemovedDoesNotLeadToTheAssistant() {
+        World world = on(3, 1);
+        world.assistant = true;
+        world.wall.refreshPages();
+        world.home.removePage(1);
+        stands(world, 2, "the first page removed with the Assistant beside it");
+        assertEquals(PageKind.HOME, world.wall.currentPage());
+    }
+
+    @Test
+    public void inAnyOrderEveryHolderIsOnOnePage() {
+        for (int seed = 0; seed < 60; seed++) {
+            Random random = new Random(seed);
+            World world = new World(1 + random.nextInt(4));
+            StringBuilder log = new StringBuilder("seed " + seed + ":");
+            for (int step = 0; step < 25; step++) {
+                int before = world.home.homePageId();
+                boolean onHome = world.wallPage() >= 0;
+                String did = step(world, random);
+                log.append(' ').append(did).append(';');
+                world.agree(log.toString());
+                boolean turns = did.startsWith("turn") || did.startsWith("go");
+                if (!turns && world.repository.pageIds().contains(before)) {
+                    assertEquals(log + " the page in front stays", before, world.home.homePageId());
+                }
+                if (!turns && onHome) assertTrue(log + " still on Home", world.wallPage() >= 0);
+            }
+            world.home.destroy();
+        }
+    }
+
+    /** One thing a user or the system does; its name starts with "turn" or "go" when it leads to a page. */
+    private static String step(World world, Random random) {
+        LauncherWidgetRepository repository = world.repository;
+        int count = world.count();
+        int page = random.nextInt(count);
+        int id = repository.pageIdAt(page);
+        switch (random.nextInt(14)) {
+            case 0: case 1:
+                ReflectionHelpers.<WidgetPaneView.Listener>getField(world.pane, "listener").onPageChangeRequested(page);
+                return "turn by a swipe to " + id;
+            case 2:
+                if (count > 6) return "no page added";
+                world.home.menuAddPage();
+                return "turn to a page added with +";
+            case 3:
+                if (count > 6) return "no page added";
+                world.home.addPage();
+                return "page added in Overview";
+            case 4: {
+                int to = random.nextInt(count);
+                world.store.edit(pages -> pages.moveHomePage(page, to));
+                return "page " + id + " moved to place " + to;
+            }
+            case 5:
+                world.home.removePage(id);
+                return "page " + id + " removed in Overview";
+            case 6:
+                if (count < 2) return "Home keeps its last page";
+                // The page in front, once put back, is one more page the user has left.
+                boolean back = id != world.home.homePageId() && random.nextBoolean();
+                world.store.edit(pages -> pages.remove(id));
+                world.store.edit(pages -> back ? pages.undo(id) : pages.commitRemoval(id));
+                return "page " + id + " removed on the wall" + (back ? " and put back" : "");
+            case 7: {
+                List<LauncherWidgetRecord> there = repository.recordsOnPage(page);
+                if (there.isEmpty()) return "nothing to take off page " + id;
+                world.takeOff(there.get(0).appWidgetId);
+                return "an icon taken off page " + id;
+            }
+            case 8: {
+                List<LauncherWidgetRecord> there = repository.recordsOnPage(page);
+                if (there.isEmpty() || there.get(0).appRef() == null) return "nothing to uninstall on page " + id;
+                world.uninstalled(there.get(0).appRef().packageName);
+                return "the app on page " + id + " uninstalled";
+            }
+            case 9:
+                world.home.addAppShowing(new LauncherAppEntry(new AppRef("com.new" + world.icons++, "com.new.Main"), "New", null));
+                return "turn to an app added to Home";
+            case 10:
+                world.wall.goToHomePageAt(page, false);
+                return "go to page " + id;
+            case 11:
+                world.wall.goHome(false);
+                return "go Home";
+            case 12:
+                world.wall.goToHomePageOne(false);
+                return "go back to page 1";
+            default:
+                if (!world.assistant || random.nextInt(3) == 0) {
+                    world.assistant = !world.assistant;
+                    world.wall.refreshPages();
+                    return "go on with the Assistant " + (world.assistant ? "on" : "off");
+                }
+                world.wall.goToAssistantPage(false);
+                return "go to the Assistant";
+        }
+    }
+}

@@ -891,7 +891,7 @@ public class TerminalPaneController {
         mHomeFloatLayer = layer;
         if (layer == null) return;
         layer.setListener(new HomeFloatLayer.Listener() {
-            @Override public void onHomePageShown(int page) {
+            @Override public void onHomePageShown() {
                 applyHomeFloatLift();
             }
 
