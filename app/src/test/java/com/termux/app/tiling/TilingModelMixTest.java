@@ -6,6 +6,7 @@ import static org.junit.Assert.fail;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.overview.StackOverviewModel;
 import com.termux.app.tiling.navigation.NavigationDrop;
 
 import org.json.JSONObject;
@@ -51,6 +52,10 @@ public class TilingModelMixTest {
         ONE_PLACE("a pane stands in one place only"),
         WINDOWS_HOLD_THE_TILES("the windows hold exactly the Workspace's tiles, each once"),
         FOCUS_IS_SHOWN("a Workspace that shows a pane has one of its shown panes in focus"),
+        FULL_SCREEN_IN_FOCUS("a full-screen pane has the focus and is not minimised"),
+        TABS_GO_TOGETHER("the tabs of one tile are minimised together"),
+        MAXIMISED_IS_A_TILE("a maximised pane is no Float and not minimised"),
+        IN_OVERVIEW("Overview has a card for each window with its panes, and each pane on one card"),
         FOCUS_IN_VIEW("the window of the pane in focus is in view"),
         HAS_A_SIZE("a pane has a width and a height, also one pushed out of view"),
         ABOVE_THE_KEYBOARD("a shown pane ends in the room, above the keyboard"),
@@ -505,20 +510,29 @@ public class TilingModelMixTest {
                 if (state.focused != Windows.NONE) mBook.put(mStack.workspace(n), Windows.focus(state, state.focused));
             }
             String before = everyPane();
-            for (int n = 1; n <= mStack.workspaceCount(); n++) {
-                mStack.setLayoutState(n, Windows.encode(mBook.get(mStack.workspace(n))));
-            }
+            keepWindows(mStack);
             did("restart");
-            try {
-                mStack = TilingStack.fromJson(new JSONObject(mStack.toJson().toString()));
-            } catch (Exception e) {
-                throw new IllegalStateException("the saved panes do not read back", e);
-            }
+            mStack = copyOf(mStack);
             mStack.heir = this::heirOf;
             mBook.clear();
             mLastTile.clear();
             layOut();
             same(Rule.SAME_AFTER_RESTART, before);
+        }
+
+        /** The windows as last laid out go to {@code stack}, this one or a copy, which saves them. */
+        private void keepWindows(TilingStack stack) {
+            for (int n = 1; n <= mStack.workspaceCount(); n++) {
+                stack.setLayoutState(n, Windows.encode(mBook.get(mStack.workspace(n))));
+            }
+        }
+
+        private TilingStack copyOf(TilingStack stack) {
+            try {
+                return TilingStack.fromJson(new JSONObject(stack.toJson().toString()));
+            } catch (Exception e) {
+                throw new IllegalStateException("the saved panes do not read back", e);
+            }
         }
 
         /** Pane {@code id} leaves its place by {@code how}, and who has the focus then. */
@@ -646,12 +660,40 @@ public class TilingModelMixTest {
         private void check() {
             Set<Long> seen = new HashSet<>();
             for (long id : ids()) must(Rule.ONE_PLACE, seen.add(id), "pane " + id + " is there twice");
+            checkOverview();
             for (int n = 1; n <= mStack.workspaceCount(); n++) {
                 checkWindows(n);
                 for (KeyboardFold.Mode mode : KeyboardFold.Mode.values()) {
                     checkFrames(n, mode, 1f);
                     checkFrames(n, mode, 0.55f);
                 }
+            }
+        }
+
+        /** Overview reads a copy of the stack with the windows as last laid out ({@code TilingDesktop#snapshot}). */
+        private void checkOverview() {
+            TilingStack copy = copyOf(mStack);
+            keepWindows(copy);
+            for (StackOverviewModel.Row row : StackOverviewModel.of(copy).rows()) {
+                if (row.place.isHome()) continue;
+                TilingWorkspace workspace = mStack.workspace(row.place.workspaceNumber());
+                for (TilingPane pane : workspace.panes()) {
+                    int on = 0;
+                    for (StackOverviewModel.Card card : row.cards) if (card.holds(pane.id())) on++;
+                    must(Rule.IN_OVERVIEW, on == 1, "on " + workspace.number() + " pane " + pane.id() + " is on " + on + " cards");
+                }
+                // A maximised pane fills the Workspace, and Overview shows its panes one by one.
+                if (ShownLayout.maximisedOf(workspace) != TilingStack.NO_PANE) continue;
+                List<Set<Long>> windows = new ArrayList<>(), cards = new ArrayList<>();
+                for (Windows.Window window : mBook.get(workspace).windows) windows.add(panesOf(window));
+                for (StackOverviewModel.Card card : row.cards) {
+                    if (cards.size() == windows.size()) break;
+                    Set<Long> holds = new HashSet<>();
+                    for (TilingPane pane : workspace.panes()) if (card.holds(pane.id())) holds.add(pane.id());
+                    cards.add(holds);
+                }
+                must(Rule.IN_OVERVIEW, windows.equals(cards),
+                    "on " + workspace.number() + " the windows hold " + windows + ", the cards " + cards);
             }
         }
 
@@ -677,6 +719,22 @@ public class TilingModelMixTest {
                 : workspace.panes().contains(focused) && (!anyShown || !focused.isMinimised()
                     && (focused.isFloat() || PaneDrop.shownTabOf(mStack, focused.id()) == focused.id())),
                 "on " + n + " the focus is on " + (focused == null ? "nothing" : "pane " + focused.id()));
+            for (TilingPane pane : workspace.panes()) {
+                if (pane.isFullScreen()) {
+                    must(Rule.FULL_SCREEN_IN_FOCUS, pane == focused && !pane.isMinimised(), "on " + n + " pane " + pane.id()
+                        + (pane.isMinimised() ? " is minimised" : " has no focus"));
+                }
+                if (pane.isMaximised()) {
+                    must(Rule.MAXIMISED_IS_A_TILE, !pane.isFloat() && !pane.isMinimised(), "on " + n + " pane " + pane.id());
+                }
+            }
+            for (TileGroup group : workspace.groups()) {
+                if (!sharesATab(group)) continue;
+                int away = 0;
+                for (TilingPane tab : group.panes()) if (tab.isMinimised()) away++;
+                if (away > 0) must(Rule.TABS_GO_TOGETHER, away == group.panes().size(),
+                    "on " + n + " " + away + " of the " + group.panes().size() + " tabs with pane " + group.active().id());
+            }
             if (state.focused == Windows.NONE) return;
             int window = state.windowOf(state.focused);
             must(Rule.FOCUS_IN_VIEW, window >= state.first && window < state.first + mMetrics.shown(),
