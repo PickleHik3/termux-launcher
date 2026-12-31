@@ -40,7 +40,8 @@ The launcher is a stack of places:
   [The Linux display](X11_Display.md).
 
 **Settings → Workspace → Workspaces** turns the stack on its side: **Beside Home** puts Workspace 1
-to the right of Home's last page instead of below it.
+to the right of Home's last page instead of below it. Workspace 1 then has Home's last page on its left; the
+AI page stands left of the others.
 
 **Settings → System → Use as** chooses **Home screen**, **Terminal first** or **Terminal
 only**. Terminal first keeps every Home page but opens on Workspace 1, with your Home pages a
