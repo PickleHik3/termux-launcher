@@ -287,7 +287,21 @@ public class WidgetAddReplaceUndoTest {
     @Config(sdk = Build.VERSION_CODES.TIRAMISU, qualifiers = "w411dp-h891dp-xxhdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void anyMixOfEveryKindGoesBackToHowItWas() throws Exception {
-        for (int seed = 0; seed < 15; seed++) new Mix(seed, tmp.newFolder()).run();
+        java.util.Map<String, Integer> made = new java.util.TreeMap<>();
+        for (int seed = 0; seed < 12; seed++) {
+            Mix mix = new Mix(seed, tmp.newFolder());
+            try {
+                mix.run();
+            } finally {
+                if (mix.others != null) mix.others.close();
+            }
+            mix.made.forEach((kind, steps) -> made.merge(kind, steps, Integer::sum));
+        }
+        // A kind no mix made a step of says nothing by being green.
+        for (String kind : new String[] {EditJournal.DOMAIN_WIDGETS, EditJournal.DOMAIN_PAGES, EditJournal.DOMAIN_DOCK,
+            "keys", EditJournal.DOMAIN_LOOKS, EditJournal.DOMAIN_WALLPAPER}) {
+            assertTrue(kind + " in " + made, made.getOrDefault(kind, 0) >= 3);
+        }
     }
 
     private static final class Mix {
@@ -321,6 +335,8 @@ public class WidgetAddReplaceUndoTest {
         /** What the others held as edit mode opened, and before each step in the journal, by kind. */
         java.util.Map<String, String> othersOpened;
         final java.util.Map<Object, java.util.Map<String, String>> othersBefore = new java.util.IdentityHashMap<>();
+        /** How many steps the changes made, by kind. */
+        final java.util.Map<String, Integer> made = new java.util.TreeMap<>();
 
         /** With a {@code folder}, the other kinds of change are in the mix and keep their files there. */
         Mix(int seed, @Nullable java.io.File folder) {
@@ -374,7 +390,10 @@ public class WidgetAddReplaceUndoTest {
                         undo();
                         f.renderAndLayout();
                     }
-                    if (seed % 2 == 0) sameOthers(othersOpened);
+                    if (seed % 2 == 0) {
+                        same(opened);
+                        sameOthers(othersOpened);
+                    }
                 }
             }
             tell("leaving");
@@ -382,7 +401,6 @@ public class WidgetAddReplaceUndoTest {
             settle();
             same(opened);
             sameOthers(othersOpened);
-            if (others != null) others.close();
         }
 
         void undo() throws Exception {
@@ -490,7 +508,9 @@ public class WidgetAddReplaceUndoTest {
                 for (Object step : steps()) if (!steps.contains(step)) before.put(step, was);
             }
             for (Object step : steps()) {
-                if (!steps.contains(step) && !othersBefore.containsKey(step)) othersBefore.put(step, othersWere);
+                if (steps.contains(step) || othersBefore.containsKey(step)) continue;
+                othersBefore.put(step, othersWere);
+                made.merge(kind(step), 1, Integer::sum);
             }
         }
 

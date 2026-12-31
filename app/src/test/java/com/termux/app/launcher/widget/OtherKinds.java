@@ -105,7 +105,7 @@ final class OtherKinds {
         }
     }
 
-    /** A key onto the Dock, or one off it. */
+    /** A key onto the Dock. */
     @NonNull
     String dockKey(@NonNull Random random) {
         String name = random.nextBoolean() ? "esc" : "tab";
