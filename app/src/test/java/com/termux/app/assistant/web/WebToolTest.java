@@ -351,6 +351,16 @@ public class WebToolTest {
     }
 
     @Test
+    public void aPageIsOpenAlsoWhenSomeOfItNeverComes() throws Exception {
+        assertTrue("nothing came", does("action", "open", "url", SHOP + "silent").startsWith("error: Not done: Operation timed out."));
+        web.pages.put(SHOP + "unfinished", "- heading \"All words\" [level=1, ref=e1]\n- Iframe [ref=e2]\n  (this frame does not answer)");
+        String told = does("action", "open", "url", SHOP + "unfinished");
+        assertTrue(told, !told.startsWith("error") && told.contains("All words") && told.contains("(this frame does not answer)"));
+        told = does("action", "open", "url", SHOP + "silent");
+        assertTrue("it is still the page before", told.startsWith("error: Not done: Operation timed out.") && told.contains("All words"));
+    }
+
+    @Test
     public void whatAnotherPageOfTheSiteAsksIsNotTheModelsToAnswer() throws Exception {
         does("action", "open", "url", SHOP);
         web.held = true;

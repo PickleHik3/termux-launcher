@@ -179,7 +179,9 @@ public final class WebFake implements WebBrowser.Program {
         switch (verb) {
             case "goto":
                 if (first.contains("nowhere")) return out.put("success", false).put("error", "Navigation failed: net::ERR_NAME_NOT_RESOLVED").put("result", JSONObject.NULL);
-                url = first;
+                if (!first.contains("silent")) url = first;
+                if (first.contains("silent") || first.contains("unfinished"))
+                    return out.put("success", false).put("error", "Operation timed out. The page may still be loading or the element may not exist.").put("result", JSONObject.NULL);
                 break;
             case "eval":
                 result.put("result", first.endsWith("location.href") ? url : "Title of " + url.length());
