@@ -247,16 +247,19 @@ public class ConfigCommandTest {
     public void exportAnswersTheFileAsTextAndApplyingItBackChangesNothing() throws Exception {
         store.putInt("status_bar_cutout_margin", 12);
         store.putString("terminal_contrast_level", "harder");
+        store.putString("night-mode", "true");
         String file = handle("{\"op\":\"export\"}").getString(ConfigCommand.TEXT);
         assertTrue(file, file.contains("cutout.inset = 12"));
 
         store.putInt("status_bar_cutout_margin", 9);
         store.putString("terminal_contrast_level", "softer");
+        store.putString("night-mode", "false");
         JSONObject applied = handle(new JSONObject().put("op", "apply").put("text", file).toString());
         assertTrue(applied.toString(), applied.getBoolean("ok"));
         assertEquals("12", registry.get("cutout.inset"));
-        assertEquals(2, applied.getInt("changed"));
-        assertTrue(refreshed.contains(SettingRefresh.RESTYLE));
+        assertEquals("harder", registry.get("terminal.contrast"));
+        assertEquals(3, applied.getInt("changed"));
+        assertEquals(Collections.singletonList(SettingRefresh.THEME), refreshed);
     }
 
     @Test
