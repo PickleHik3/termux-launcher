@@ -24,10 +24,10 @@ public class AgentImageTest {
         java.util.List<AgentImage> both = java.util.Arrays.asList(file, picture);
         assertEquals("What is it?\n\nAttached file: /home/.assistant/chats/4/attached/report.pdf", AgentImage.told("What is it?", both));
         assertEquals(Collections.singletonList(picture), AgentImage.sent(both));
-        java.util.List<AgentImage> read = AgentImage.fromJson(AgentImage.toJson(both));
+        java.util.List<AgentImage> read = AgentImage.read(AgentImage.toJson(both).toString());
         assertTrue(read.get(0).asFile);
         assertEquals(file.path, read.get(0).path);
-        assertEquals("one kept before stays a picture", false, AgentImage.fromJson(new JSONArray("[{\"path\":\"/a\",\"mime\":\"image/png\"}]")).get(0).asFile);
+        assertEquals("one kept before stays a picture", false, AgentImage.read("[{\"path\":\"/a\",\"mime\":\"image/png\"}]").get(0).asFile);
     }
 
     @Test
