@@ -35,7 +35,7 @@ import com.termux.view.TerminalView;
 
 /**
  * A separate terminal: one shell in an Android activity of its own, with its own card in Recents
- * and its own half of a split screen (ADR 0096). It has nothing of the launcher: the terminal, a
+ * and its own half of a split screen (ADR 0098). It has nothing of the launcher: the terminal, a
  * row of the keys a phone's keyboard lacks, and Android's keyboard.
  */
 public final class SeparateTerminalActivity extends AppCompatActivity implements ServiceConnection {
