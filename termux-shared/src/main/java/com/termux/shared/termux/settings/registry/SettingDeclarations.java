@@ -249,7 +249,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration STATUS_BATTERY = SettingDeclaration.bool(
         "status.battery", SettingDeclaration.Store.APP_PREFERENCES, "status_widget_battery", false,
-        SettingRefresh.RESTYLE).described("Battery in the status bar",
+        SettingRefresh.NONE).described("Battery in the status bar",
         "The old status bar's battery. It never shows: Battery is a Dock item, placed in the Dock editor.")
         .saidAs("show the battery", "I can't see my battery level", "show the battery percentage")
         .notOffered()
@@ -258,7 +258,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration STATUS_MEDIA = SettingDeclaration.bool(
         "status.media", SettingDeclaration.Store.APP_PREFERENCES, "status_widget_media", true,
-        SettingRefresh.RESTYLE).described("Media in the status bar",
+        SettingRefresh.NONE).described("Media in the status bar",
         "The old status bar's song. It never shows: Now playing is a Dock item, placed in the Dock editor.")
         .saidAs("show what's playing", "I can't see the song", "hide the music from the status bar")
         .notOffered()
@@ -267,7 +267,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration STATUS_WEATHER = SettingDeclaration.bool(
         "status.weather", SettingDeclaration.Store.APP_PREFERENCES, "status_widget_weather", true,
-        SettingRefresh.RESTYLE).described("Weather in the status bar",
+        SettingRefresh.NONE).described("Weather in the status bar",
         "The old status bar's weather. It never shows: Weather is a Dock item, placed in the Dock editor.")
         .saidAs("I want to see the weather up top", "show the weather", "hide the weather")
         .notOffered()
@@ -276,7 +276,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration STATUS_CLOCK_AM_PM = SettingDeclaration.bool(
         "status.clock_am_pm", SettingDeclaration.Store.APP_PREFERENCES, "top_pane_clock_am_pm",
-        true, SettingRefresh.RESTYLE).described("AM and PM on a new clock",
+        true, SettingRefresh.NONE).described("AM and PM on a new clock",
         "Whether a Clock you add to Home starts on 12 hours. Each Clock has its own setting after that.")
         .saidAs("the clock should show am/pm", "I can't tell morning from evening",
             "remove am/pm from the clock")
@@ -316,7 +316,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration QUICK_REPLY_SWIPE = SettingDeclaration.bool(
         "home.quick_reply_swipe", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_quick_reply_swipe", true, SettingRefresh.RESTYLE).described(
+        "app_launcher_quick_reply_swipe", true, SettingRefresh.NONE).described(
         "Quick reply swipe", "Swipe up on an app icon that has a notification to reply from the dock.")
         .saidAs("I swipe up by accident", "icons open a reply when I swipe");
 

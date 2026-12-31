@@ -59,10 +59,6 @@ public class WallpaperCardTest {
             mounted = view;
         }
 
-        @Override public boolean pageLeftOfHome() {
-            return false;
-        }
-
         @Override public boolean framedForLauncherAlone() {
             return false;
         }

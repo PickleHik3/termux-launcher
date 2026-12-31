@@ -78,7 +78,7 @@ See [Look and themes](Look_And_Themes.md).
 <!-- asked: how do I set a new wallpaper | my wallpaper will not save | pick wallpaper photo -->
 
 The wallpaper picker itself: **Photo**, **Video** and **Shader**, your recent picks, Android's own
-picker, and a crop glyph to frame the picture on the live screen. Below it: **Parallax** and, for a
+picker; a picture you choose opens in its framing step first. Below it: **Parallax** and, for a
 photo, **Depth effects**. Video and Shader play only while **Live blur** is on: while it is off,
 their tabs show a **Live blur** row that opens the setting. A picked photo, video or shader shows
 at once and is kept only on **Done**; Back puts the old wallpaper back. See

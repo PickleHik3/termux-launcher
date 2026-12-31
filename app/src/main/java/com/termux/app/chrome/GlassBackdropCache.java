@@ -62,20 +62,13 @@ public final class GlassBackdropCache {
         /** The dock plank and anything riding on it. */
         DOCK,
         /**
-         * A terminal pane's glass slab, one rect per pane. Its ink is the terminal palette's own
-         * foreground and is never re-toned, so the pane answers with a veil alone; a split window
-         * is several rects of this one band, memoised per rect by {@code ChromeInk} rather than
-         * here, because this cache keeps one rect per band.
-         */
-        TERMINAL_PANE,
-        /**
          * The in-app keyboard's host. Its ink is the key labels', measured on the key cap over the
          * veiled host; the labels and the caps are the keyboard theme's, so only the host's veil
          * moves.
          */
         KEYBOARD,
         /**
-         * A Home widget's card, one rect per widget like {@link #TERMINAL_PANE}. Its inks are the
+         * A Home widget's card, one rect per widget. Its inks are the
          * card's own roles on the page's ink polarity, so the widget takes that polarity and
          * answers with a veil of its card's colour; it casts no vote of its own, since the card's
          * light or dark follows the polarity it would be voting on. Memoised per rect by

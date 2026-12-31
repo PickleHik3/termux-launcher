@@ -135,3 +135,10 @@ as it puts on its ground. The developer chose:
   is always built on the one measurement.
 - **What is not promised:** over a window with both bright and dark parts, in a see-through Look by day, no ink may
   read on all of them (`TerminalTextReadsOnGlassTest`).
+
+Amendment (2026-12-31, #564, second): **A terminal is no longer an even-out surface.** Every terminal is a window or a
+Float now, and the even-out, the veil and the shared ink the terminal panes had were asked for by nothing: a build that
+logged them ran them no time in two walks through the app, by day and by night. That code is gone, so where the text
+above says "pane" or "panes" about the even-out or the veil, read the surfaces that still have it: Home's widgets, the
+keyboard and the app drawer. A terminal's legibility is its palette and the floor its text is held to, both on what
+`WindowWallpaper` answers.

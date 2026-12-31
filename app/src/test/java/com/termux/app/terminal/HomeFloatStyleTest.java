@@ -3,12 +3,10 @@ package com.termux.app.terminal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
 import android.graphics.ColorFilter;
-import android.graphics.ColorMatrix;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 
@@ -27,7 +25,6 @@ public class HomeFloatStyleTest {
 
     private static final class Base implements PaneSurfaceStyle {
         boolean glass;
-        final ColorMatrix evenOut = new ColorMatrix();
         @Override public boolean isPaneGlassActive() { return glass; }
         @Nullable @Override public Bitmap paneGlassBlurFrame() { return null; }
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
@@ -39,10 +36,6 @@ public class HomeFloatStyleTest {
         @Override public int paneGapDp() { return 0; }
         @Override public int paneCornerRadiusDp() { return 26; }
         @Override public boolean paneGlassCrossfade() { return true; }
-        @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) { return 0x55; }
-        @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
-            return evenOut;
-        }
     }
 
     private static final class Source implements HomeFloatStyle.Source {
@@ -58,8 +51,6 @@ public class HomeFloatStyleTest {
         @Override public int glassTint(@NonNull TrmxGlass.Worn w) { return 0x7F000000; }
         @Override public int flatTint(@NonNull TrmxGlass.Worn w) { return 0x3F000000; }
         @Nullable @Override public Drawable grainLayer(int percent) { return null; }
-        @Override public int veil(@NonNull Rect rootRect, int tint, int opacityPercent) { return 0x99; }
-        @Nullable @Override public ColorMatrix evenOut(@NonNull Rect rootRect) { return null; }
         int clearAskedAt = -1;
         @Nullable @Override public Bitmap clearFrame(int blurDp) { clearAskedAt = blurDp; return null; }
     }
@@ -96,22 +87,6 @@ public class HomeFloatStyleTest {
         assertEquals(7, style.paneGlassGrainStrength());
         assertTrue(style.paneGlassCrossfade());
         assertNull(style.paneGlassBlurFrame());
-        assertEquals(0x55, style.paneGlassVeil(new Rect(), new Object()));
-        assertSame(base.evenOut, style.paneGlassEvenOut(new Rect(), new Object()));
-    }
-
-    @Test
-    public void offTheWallpaperTheVeilAndEvenOutAreTheBasesEvenUnderTrmx() {
-        Base base = new Base();
-        Source source = new Source();
-        source.windows = windows();
-        source.wallpaper = false;
-        HomeFloatStyle style = new HomeFloatStyle(base, source);
-        assertEquals(0x55, style.paneGlassVeil(new Rect(), new Object()));
-        assertSame(base.evenOut, style.paneGlassEvenOut(new Rect(), new Object()));
-        source.wallpaper = true;
-        assertEquals(0x99, style.paneGlassVeil(new Rect(), new Object()));
-        assertNull(style.paneGlassEvenOut(new Rect(), new Object()));
     }
 
     @Test
@@ -151,7 +126,6 @@ public class HomeFloatStyleTest {
         source.windows = store.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         assertEquals(0, source.windows.blurDp);
         assertEquals(0x3F000000, style.paneGlassTintColor());
-        assertEquals(0x99, style.paneGlassVeil(new Rect(), new Object()));
         store.pick(TrmxLooks.FROSTED, true);
         source.windows = store.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         assertTrue(source.windows.blurDp > 0);

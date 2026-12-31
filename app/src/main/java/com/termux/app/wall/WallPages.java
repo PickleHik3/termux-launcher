@@ -19,7 +19,7 @@ import com.termux.app.page.PageKind;
  * is not removed while it is home and alone; a Terminal page with windows is removed only once
  * the caller has confirmed closing them; no two Display pages stand side by side (an add or a
  * removal re-places one, a move is refused). A page marked for removal is <em>pending</em>: it
- * leaves {@link #pages()} and {@link #stops} at once but stays until {@link #commitRemoval}
+ * leaves {@link #pages()} at once but stays until {@link #commitRemoval}
  * (or {@link #undo}).
  *
  * <p>Transitional (slice 1 only): the display is still a row window, so home may be the display
@@ -85,37 +85,6 @@ public final class WallPages {
         @Override public int hashCode() { return Objects.hash(id, kind, name, binding, temporary); }
 
         @Override public String toString() { return "Page#" + id + ":" + kind + (temporary ? "~" : ""); }
-    }
-
-    /** One place the wall can land: a page, plus a window index on the Terminal page. */
-    public static final class Stop {
-        public final int pageId;
-        /** The window index on the Terminal page; -1 on any other page. */
-        public final int window;
-        /** The Terminal page has no window: landing here starts a shell. */
-        public final boolean startsShell;
-
-        public Stop(int pageId, int window, boolean startsShell) {
-            this.pageId = pageId;
-            this.window = window;
-            this.startsShell = startsShell;
-        }
-
-        /** A stop of a page that is not the Terminal page. */
-        public static Stop of(int pageId) { return new Stop(pageId, -1, false); }
-
-        /** A window stop; the shell flag does not take part in equality. */
-        public static Stop window(int pageId, int window) { return new Stop(pageId, window, false); }
-
-        @Override public boolean equals(Object o) {
-            if (!(o instanceof Stop)) return false;
-            Stop s = (Stop) o;
-            return pageId == s.pageId && window == s.window;
-        }
-
-        @Override public int hashCode() { return 31 * pageId + window; }
-
-        @Override public String toString() { return "Stop(" + pageId + "," + window + ")"; }
     }
 
     /** The outcome of an edit: the value to use, what changed, or why it was refused. */
@@ -257,32 +226,7 @@ public final class WallPages {
 
     // ---- cells and named targets ----------------------------------------------------------
 
-    // ---- stops ----------------------------------------------------------------------------
-
-    /**
-     * Every place the wall can land, in order: a page each, except the Terminal page, one stop per
-     * window of the current session, or one stop that starts a shell when there is none.
-     */
-    @NonNull
-    public List<Stop> stops(int windowCount) {
-        List<Stop> out = new ArrayList<>();
-        for (Page p : pages()) {
-            if (p.kind != PageKind.TERMINAL) {
-                out.add(Stop.of(p.id));
-            } else if (windowCount <= 0) {
-                out.add(new Stop(p.id, 0, true));
-            } else {
-                for (int w = 0; w < windowCount; w++) out.add(Stop.window(p.id, w));
-            }
-        }
-        return out;
-    }
-
-
-    /** The position of {@code stop} among {@link #stops}; -1 when it is not one. */
-    public int indexOf(@NonNull Stop stop, int windowCount) {
-        return stops(windowCount).indexOf(stop);
-    }
+    // ---- numbers --------------------------------------------------------------------------
 
     /** The place of a Home page among the Home pages on the wall, from 1; 0 when it is not one of them. */
     public int homeNumber(@NonNull Page page) {

@@ -20,5 +20,12 @@ public enum SettingRefresh {
      * An existing preference listener already refreshes this key; the applier adds nothing. A
      * declaration naming it is checked by a test that the listener exists.
      */
-    LISTENER
+    LISTENER,
+    /** Nothing on the launcher's screen shows it: it is read when it is next used, or by nothing any more. */
+    NONE;
+
+    /** Whether the {@link SettingsApplier} has something to carry out after a save. */
+    public boolean isCarriedOut() {
+        return this != LISTENER && this != NONE;
+    }
 }

@@ -98,6 +98,15 @@ public class ScreenRefreshTest {
         assertTrue(String.join("\n", twice), twice.isEmpty());
     }
 
+    /** Nothing on screen shows these, so no part here may list one: it would be a setting that needs a refresh after all. */
+    @Test
+    public void aSettingNoScreenShowsHasNoPart() {
+        List<String> shown = new ArrayList<>();
+        for (SettingDeclaration each : SettingDeclarations.ALL)
+            if (each.refresh == SettingRefresh.NONE && !ScreenRefresh.of(each.key).isEmpty()) shown.add(each.id);
+        assertEquals(Collections.emptyList(), shown);
+    }
+
     /** The other direction: nothing but a part here follows these, so one that is left out saves and changes nothing on screen. */
     @Test
     public void everySettingOfTheDockAndTheWindowsLeftToListenersHasAPart() {
