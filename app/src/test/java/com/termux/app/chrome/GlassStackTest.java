@@ -125,6 +125,7 @@ public class GlassStackTest {
 
         assertEquals(2, stack.getNumberOfLayers());
         assertSame(backdrop, stack.getDrawable(0));
+        assertEquals("the blur it asks of a shader's frame", spec.blurRadiusDp, backdrop.blurDp());
         // The look as stored: the rim is drawn under the tint, never raised by its cover (#314).
         assertEquals(FANCIER, backdrop.refractionLook());
         assertEquals(RADIUS_PX, backdrop.refractionRadiusPx(), 0f);

@@ -92,8 +92,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | AM and PM on a new clock | `status.clock_am_pm` | false, true | true | Whether a Clock you add to Home starts on 12 hours. Each Clock has its own setting after that. |
 | Dock style | `dock.style` | docked, floating | docked | Whether the dock and bars sit on the screen's edge or float as cards. |
 | Notification dots | `notifications.dots` | false, true | false | Marks app icons that have notifications. |
-| Notification badge | `notifications.badge_style` | dot, count | dot | Whether an app icon shows a dot or the number of notifications. |
-| Quick reply swipe | `home.quick_reply_swipe` | false, true | true | Swipe up on an app icon that has a notification to reply from the dock. |
+| Notification badge | `notifications.badge_style` | dot, count | dot | The old menu's badge. It changes nothing: Notification dots decides whether app icons show a dot. |
+| Quick reply swipe | `home.quick_reply_swipe` | false, true | true | The old menu's switch. It changes nothing: a swipe up on a Dock app with a dot works without it. |
 | Auto-open keyboard | `drawer.search_on_open` | false, true | false | Automatically show the keyboard when opening the app drawer. |
 | Open the only match | `drawer.open_only_match` | false, true | false | Opens the app by itself when a search finds just one. |
 | Search apps from the terminal | `drawer.search_prefix_enabled` | false, true | true | Type the prefix in the terminal to search your apps. |

@@ -3927,9 +3927,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return obtainTerminalPaneGlassFrame();
             }
 
+            @Override public int paneGlassBlurDp() {
+                return mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0;
+            }
+
             @Override public boolean paneGlassCrossfade() {
-                int radiusDp = mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0;
-                return mChrome.blurCache().isCrossfadedRadius(radiusDp)
+                return mChrome.blurCache().isCrossfadedRadius(paneGlassBlurDp())
                     && !ReducedMotion.isEnabled(TermuxActivity.this);
             }
 
@@ -4569,9 +4572,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : com.termux.app.chrome.scene.SceneController.panAcrossPx(drifts, widthPx(), column));
         }
 
+        @Override public void restsAt(float acrossPx, float downPx) {
+            if (mChrome == null || !mChrome.ink().standOn(Math.round(acrossPx), Math.round(downPx))) return;
+            // A crossing between Home and the Assistant has brought the arriving page's ink along; its settle, just
+            // after this frame, looks again. Asked here, the bar would take the ink of the page it left for a frame.
+            if (!mPageSlide.running()) inkOnPicture();
+        }
+
         @Override public void redraw(boolean pagesReaimed) {
             redrawWallpaperReaders(pagesReaimed);
         }
+    }
+
+    /** What stands on the screen has another part of the picture under it: its ink is chosen on that. */
+    private void inkOnPicture() {
+        if (mControlBar != null) mControlBar.reink();
+        syncStatusIcons();
+        rejudgeKeyboardGlassFaces();
     }
 
     /**
@@ -4582,8 +4599,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (axis == mStackAxis) return;
         mStackAxis = axis;
         if (mTilingDesktop != null) mTilingDesktop.setStackAxis(axis);
-        mWallpaperPan.follow(false);
+        // The ground first: where the picture rests, the ink is chosen on both.
         mGround.onStackMoved(mStackPosition, mStackStep.side);
+        mWallpaperPan.follow(false);
     }
 
     /** Whether a scene may drift at all, down or sideways: Wallpaper Drift on, motion not reduced, portrait. */
@@ -4877,6 +4895,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void onGroundChanged(boolean underBar) {
             if (mChrome != null) mChrome.ink().invalidate();
             if (underBar && mControlBar != null) mControlBar.reink();
+            else mRetro.skin().readGround();
             syncStatusIcons();
         }
 
@@ -6280,10 +6299,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         syncLegibilityCrossing();
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
         if (store.crossing() || faces.length == 0) return;
-        Rect rest = mKeyboardBandRect;
         com.termux.app.wall.PageRef page = endpointPageOf(mLastWallPage);
-        long key = legibilityKey(page);
+        long key = frontLegibilityKey();
         int look = keyboardLegibilityLook(page);
+        Rect rest = new Rect(mKeyboardBandRect);
+        rest.offset(mChrome.ink().acrossPx(), mChrome.ink().downPx());
         com.termux.app.glass.LegibilityCorrection held = store.get(key,
             com.termux.app.glass.LegibilityBand.KEYBOARD, rest.left, rest.top, rest.right,
             rest.bottom, look);
@@ -6296,8 +6316,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The legends every other page would settle on, worked out here at rest from that page's
         // glass, so a crossing blends two kept palettes and judges nothing.
         for (com.termux.app.page.PageKind kind : LEGIBILITY_KINDS) {
-            if (kind == page.kind) continue;
             com.termux.app.wall.PageRef other = endpointPageOf(kind);
+            if (legibilityKey(other) == key) continue;
+            int[] part = pictureAt(other);
+            rest.set(mKeyboardBandRect);
+            rest.offset(part[0], part[1]);
             int otherLook = keyboardLegibilityLook(other);
             if (!store.needsMeasure(legibilityKey(other),
                     com.termux.app.glass.LegibilityBand.KEYBOARD, rest.left, rest.top, rest.right,
@@ -6312,7 +6335,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int otherTone = com.termux.app.chrome.GlassGround.ON
                 ? mChrome.ink().probeEitherToneUnderGlass(
                     com.termux.app.chrome.GlassBackdropCache.Band.KEYBOARD, otherOpacity, otherTint,
-                    rows, mGround.of(kind))
+                    rows, mGround.of(kind), part[0], part[1])
                 : mChrome.ink().probeEitherToneUnderGlass(
                     com.termux.app.chrome.GlassBackdropCache.Band.KEYBOARD, otherOpacity, otherTint,
                     rows);
@@ -6531,15 +6554,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         new com.termux.app.terminal.inappkeyboard.KeyboardColours(
             new com.termux.app.terminal.inappkeyboard.KeyboardColours.Host() {
                 @Override public long typedWindow() {
-                    if (mTilingDesktop == null || mTilingLinuxContent == null || mDrawerTypes
+                    if (mTilingDesktop == null || mDrawerTypes
                         || !mTilingDesktop.isWorkspaceInFront()
                         || (mOverview != null && mOverview.isOpen())) return 0L;
-                    return mTilingLinuxContent.focusedLinuxId();
+                    return mTilingDesktop.focusedLinuxWindow();
                 }
                 @Nullable @Override public com.termux.app.terminal.inappkeyboard.ScreenColours plastic() {
                     boolean front = !mDrawerTypes && (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()
                         || mRetro.isAssistantInFront());
-                    return front ? mRetro.keyboardColours(trmxKeyboardLook().plasticPercent()) : null;
+                    return front ? mRetro.keyboardColours(trmxKeyboardLook().worn().opacityPercent) : null;
                 }
                 @Override public boolean keyboardShown() { return isInAppKeyboardShown(); }
                 @Override public boolean keyboardStands() {
@@ -10717,6 +10740,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.glass.LegibilityStore.pageKey(page.kind.ordinal(), page.id);
     }
 
+    /** The key of what is in front: a Workspace has one of its own, not that of the page behind it. */
+    private long frontLegibilityKey() {
+        return mInFront.workspace()
+            ? com.termux.app.glass.LegibilityStore.workspaceKey(mChrome.ink().acrossPx(), mChrome.ink().downPx())
+            : legibilityKey(endpointPageOf(mLastWallPage));
+    }
+
     /**
      * What a page's keyboard face depends on beyond the wallpaper and its rest rectangle: under
      * Trmx the keyboard's own glass as the worn Look dresses it (one Look, every page), so a Look
@@ -10772,7 +10802,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         standKeyboardEvenOutAt(there);
         beginKeyboardLookBlend(there);
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
-        long hereKey = legibilityKey(here);
+        long hereKey = mInFront.workspace() ? frontLegibilityKey() : legibilityKey(here);
         long thereKey = legibilityKey(there);
         // The control bar's ink crosses between the two pages' kept faces on the crossing's curve
         // (ADR 0029 sections 8 and 9), never flipping at the landing.
@@ -10834,7 +10864,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Under Floating a pass that took the keyboard's card off (its state with no keyboard
             // shown) dressed the end with no keyboard, which the blend already crosses from or to,
             // so the blend goes back up as it was. Docked keeps the host as the pass left it.
-            Drawable now = surfaceHost == null ? null : surfaceHost.getBackground();
+            Drawable now = surfaceHost == null ? null
+                : com.termux.app.chrome.KeyboardMaterialHost.blendsFrom(isKeyboardFloating(), mKeyboardHostInner);
             com.termux.app.chrome.CrossfadeDrawable next = surfaceHost == null ? null
                 : com.termux.app.chrome.CrossfadeDrawable.afterPass(keyboardBlend, now,
                     mKeyboardLookBlendArrives,
@@ -10901,7 +10932,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // A Floating card's frame alone owns its material, so there is no blend to run.
             if (!com.termux.app.chrome.KeyboardMaterialHost.blendOnKeysHost(isKeyboardFloating()))
                 return;
-            Drawable here = surfaceHost.getBackground();
+            Drawable here = com.termux.app.chrome.KeyboardMaterialHost.blendsFrom(isKeyboardFloating(), mKeyboardHostInner);
             if (here == null) return;
             mKeyboardLookBlend = new com.termux.app.chrome.CrossfadeDrawable(here,
                 new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT), 0f);
@@ -10928,7 +10959,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mLookIdOverride = NO_LOOK;
         }
         if (thereMaterial == null) return;
-        Drawable here = surfaceHost.getBackground();
+        Drawable here = com.termux.app.chrome.KeyboardMaterialHost.blendsFrom(isKeyboardFloating(), mKeyboardHostInner);
         mKeyboardLookBlend = new com.termux.app.chrome.CrossfadeDrawable(
             here != null ? here : new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
             thereMaterial, 0f);
@@ -10946,8 +10977,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.CrossfadeDrawable keyboardBlend = mKeyboardLookBlend;
         mKeyboardLookBlend = null;
         View surfaceHost = findViewById(R.id.inapp_keyboard_view_host);
-        if (keyboardBlend != null && surfaceHost != null
-            && surfaceHost.getBackground() == keyboardBlend)
+        if (keyboardBlend != null && surfaceHost != null && mKeyboardHostInner == keyboardBlend)
             setKeyboardHostBackground(surfaceHost, keyboardBlend.endpoint());
     }
 
@@ -17663,15 +17693,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The frame of the Linux window focused on the Trmx desktop ({@link
-     * com.termux.app.tiling.desktop.LinuxAppContent#focusedLinuxId}), which types like a page;
+     * com.termux.app.tiling.desktop.TilingDesktop#focusedLinuxWindow}), which types like a page;
      * null while no Linux window has its focus.
      */
     @Nullable
     private com.termux.app.terminal.inappkeyboard.TypingPage trmxLinuxTypingPage() {
-        if (mTilingDesktop == null || mTilingLinuxContent == null || mLinuxWindows == null) return null;
-        long id = mTilingLinuxContent.focusedLinuxId();
-        if (id == com.termux.app.tiling.desktop.LinuxAppContent.NO_FOCUS) return null;
-        return mLinuxWindows.paneFrame(id);
+        if (mTilingDesktop == null || mLinuxWindows == null) return null;
+        long id = mTilingDesktop.focusedLinuxWindow();
+        return id == 0L ? null : mLinuxWindows.paneFrame(id);
     }
 
     /** Whether the front page is one of the launcher's typing pages and one of its text fields holds focus. */
@@ -19443,12 +19472,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void onHomePageAtRest() {
         if (mControlBar != null) mControlBar.onFrontChanged();
-        // The bar's ink is the page's own, kept per page (ADR 0029 section 9).
-        if (mControlBar != null) {
-            mControlBar.reink();
-            syncAzJoinedRowInk();
-        }
-        syncStatusIcons();
         if (mTilingDesktop != null) mTilingDesktop.onHomePagesChanged(false);
         if (mLastWallPage != com.termux.app.page.PageKind.HOME) {
             mHomeKeyboardPageId = -1;
@@ -21437,7 +21460,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void applyHomeSettings() {
         if (mWidgetPaneController == null) return;
-        mWidgetPaneController.setPageMotion(com.termux.app.AnimationSpeed.multiplier(this));
         mWidgetPaneController.setIconStyle(com.termux.app.launcher.home.HomeSettings.iconStyle(this));
         mWidgetPaneController.setLayoutLocked(
             com.termux.app.launcher.home.HomeSettings.isLayoutLocked(this));
@@ -24282,9 +24304,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mStackStep = step;
             mStackFirstLevel = firstLevel;
             mStackLastLevel = lastLevel;
-            mWallpaperPan.follow(false);
             if (mControlBarLayout != null) mControlBarLayout.tellDockCover();
+            // The ground first: where the picture rests, the ink is chosen on both.
             mGround.onStackMoved(position, step.side);
+            mWallpaperPan.follow(false);
             mRetro.sync();
         });
         applyStackAxis(com.termux.app.tiling.StackAxis.read(
@@ -25011,6 +25034,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mInAppKeyboard.previewSurfaceEditorKeyMarginScale(mPreferences.getInAppKeyboardKeyMarginScale());
                 mInAppKeyboard.previewSurfaceEditorKeyCornerRadiusDp(
                     trmxKeyboardLook().keyCornerRadiusDp(mPreferences.getInAppKeyboardOwnKeyCornersDp()));
+                break;
+            case KEYBOARD:
+                if (mInAppKeyboard != null) mInAppKeyboard.onPreferencesReloaded();
+                break;
+            case GLASS:
+                updateTerminalGlassFrost();
+                mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+                break;
+            case RECENTS:
+                syncRecentsVisibilityPolicy();
                 break;
             case CAMERA:
                 syncControlBarPlacement();
@@ -26263,50 +26296,53 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The tint the bar's glass wears: the ink is measured against it.
         int tint = worn.tintAmountPercent;
         int tintBase = trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn)).tintBase(tint);
-        com.termux.app.wall.PageRef here = endpointPageOf(mLastWallPage);
-        long page = legibilityKey(here);
+        long front = frontLegibilityKey();
         int look = com.termux.app.controlbar.ControlBarLegibility.look(opacity, blur, tint, tintBase);
         // Over a Linux window's keyboard the bar stands on that window's colour, not on the wallpaper.
         Rect stands = new Rect(left, upper, right, bottom);
         int below = mGround.underWindow(stands);
         int lookHere = below == 0 ? look : look * 31 + below;
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
-        // The frame is sampled at screen x plus the wallpaper's pan: each page at its own.
-        com.termux.app.controlbar.ControlBarLegibility.RectMeasure measure = (l, t, r, b) ->
-            mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(l, t, r, b),
-                opacity / 100f, tintBase);
-        com.termux.app.controlbar.ControlBarLegibility.RectMeasure away = below == 0 ? measure : (l, t, r, b) ->
-            mGround.withoutUnderWindow(() -> measure.faceUnderGlass(l, t, r, b));
-        if (top && below != 0) return away.faceUnderGlass(left, upper, right, bottom);
-        java.util.List<Integer> homeIds = wallPages().homePageIdsForRepository();
-        int face = com.termux.app.controlbar.ControlBarLegibility.face(store, page, left, upper, right,
-            bottom, lookHere, wallpaperPanAtRestPx(here, homeIds), measure);
+        // Each place is read on its own part of the picture.
+        com.termux.app.controlbar.ControlBarLegibility.PartMeasure measure = (across, down) ->
+            mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, stands, across, down, opacity / 100f, tintBase);
+        com.termux.app.controlbar.ControlBarLegibility.PartMeasure away = below == 0 ? measure : (across, down) ->
+            mGround.withoutUnderWindow(() -> measure.faceUnderGlass(across, down));
+        int acrossPx = mChrome.ink().acrossPx();
+        int downPx = mChrome.ink().downPx();
+        if (top && below != 0) return away.faceUnderGlass(acrossPx, downPx);
+        int face = com.termux.app.controlbar.ControlBarLegibility.face(store, front, left, upper, right,
+            bottom, lookHere, acrossPx, downPx, measure);
         if (below == 0) mChrome.ink().voteDock(face);
         // Every Home page a swipe from here can reach is measured once at rest, before its first
         // crossing, so the crossing blends two kept faces (ADR 0029 section 9), each at its own
         // place on a panning wallpaper.
         if (!store.crossing()) {
-            for (int id : homeIds) {
+            for (int id : wallPages().homePageIdsForRepository()) {
                 com.termux.app.wall.PageRef other =
                     com.termux.app.wall.PageRef.of(com.termux.app.page.PageKind.HOME, id);
-                if (legibilityKey(other) == page) continue;
+                if (legibilityKey(other) == front) continue;
+                int[] part = pictureAt(other);
                 com.termux.app.controlbar.ControlBarLegibility.prepare(store, legibilityKey(other),
-                    left, upper, right, bottom, look, wallpaperPanAtRestPx(other, homeIds), away);
+                    left, upper, right, bottom, look, part[0], part[1], away);
             }
         }
         return face;
     }
 
     /**
-     * How far into the wallpaper's frame {@code page} stands at its rest ({@link
-     * com.termux.app.chrome.WallpaperParallax}): a Home page its own stop on the row, any other
-     * page where the wallpaper stands now. 0 while the wallpaper does not pan.
+     * Where the picture stands with {@code page} at rest in front, px across and down it
+     * ({@link com.termux.app.wall.WallMap}); for a page with no spot of its own, where it stands now.
      */
-    private float wallpaperPanAtRestPx(@NonNull com.termux.app.wall.PageRef page,
-                                       @NonNull java.util.List<Integer> homeIds) {
-        int index = page.kind == com.termux.app.page.PageKind.HOME ? homeIds.indexOf(page.id) : -1;
-        if (index < 0 || mPaneWallController == null) return mWallpaperParallax.offsetPx();
-        return mWallpaperPan.restPx(index);
+    @NonNull
+    private int[] pictureAt(@NonNull com.termux.app.wall.PageRef page) {
+        int down = mChrome.ink().downPx();
+        // The Assistant is left of the place in front, in its row.
+        if (page.kind == com.termux.app.page.PageKind.ASSISTANT)
+            return new int[] {Math.round(mWallpaperPan.restPx(-1f)), down};
+        int index = page.isHome() ? wallPages().homePageIdsForRepository().indexOf(page.id) : -1;
+        return index < 0 ? new int[] {mChrome.ink().acrossPx(), down}
+            : new int[] {Math.round(mWallpaperPan.restPx(index)), 0};
     }
 
     /** Whether a stored pinned app does not resolve yet: the catalogue it needs is not loaded. */
@@ -28753,7 +28789,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Drawable delegate whose pixels participate in rendering but never in wrap-content sizing. */
-    static final class LayoutNeutralDrawable extends Drawable {
+    static final class LayoutNeutralDrawable extends Drawable
+            implements com.termux.app.chrome.GlassWash.Washed {
         @NonNull private final Drawable mSource;
 
         LayoutNeutralDrawable(@NonNull Drawable source) {
@@ -28788,6 +28825,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSource.setColorFilter(colorFilter);
             invalidateSelf();
         }
+
+        @Override public void setWash(float share) { com.termux.app.chrome.GlassWash.apply(mSource, share); }
 
         @Override public int getIntrinsicWidth() { return 0; }
         @Override public int getIntrinsicHeight() { return 0; }

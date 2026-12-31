@@ -98,6 +98,7 @@ public final class PaneGlass {
         // against the frame's size now: a new pane is dressed before its first layout, at 0, and
         // the light then ran round a square rect that the frame's rounded clip cut off at every
         // arc until something re-dressed it.
+        backdrop.setBlurDp(style.paneGlassBlurDp());
         backdrop.setGlass(style.paneGlassBlurFrame(), style.paneGlassBlurFrameRect(),
             tinted ? style.paneGlassTintColor() : android.graphics.Color.TRANSPARENT,
             style.paneGlassGrainLayer(), style.paneGlassGrainStrength(), requestedRadiusPx, capRadius,

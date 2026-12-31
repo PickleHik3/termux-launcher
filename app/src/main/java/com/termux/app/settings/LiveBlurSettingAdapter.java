@@ -41,6 +41,7 @@ public final class LiveBlurSettingAdapter implements SettingAdapter {
     }
 
     public static final SettingDeclaration DECLARATION = SettingDeclaration.bool(ID,
+        // A reload: every glass surface changes how it is drawn, and moving wallpapers may play or not.
         SettingDeclaration.Store.APP_PREFERENCES, "live_blur", false, SettingRefresh.RESTYLE)
         .described("Live blur", "Blurs whatever moves behind glass surfaces, not just the wallpaper, "
             + "and lets Video and Shader wallpapers play.")

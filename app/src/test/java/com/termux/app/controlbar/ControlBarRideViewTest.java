@@ -1033,6 +1033,20 @@ public class ControlBarRideViewTest {
         }
     }
 
+    /** Docked's keyboard mark stands on the Dock's own slab: printed as the Dock is, not as a keyboard nobody dressed. */
+    @Test public void onDockedsSheetTheKeyboardsMarkIsPrintedAsTheDockIs() {
+        com.termux.app.chrome.RetroCaseSkin skin = com.termux.app.chrome.RetroCases.dockedStone();
+        bar.setRetroCase(skin);
+        bar.retroCaseChanged();
+        KeyboardHandleDrawable mark = ((KeyboardPeekView) bar.keyboardPeekView()).handle();
+        assertEquals("a card of its own", skin.keyboardInFront().ink, mark.ink());
+        bar.setSheetBehindKeyboard(true);
+        assertTrue("the Dock is printed another way", skin.inFront().ink != skin.keyboardInFront().ink);
+        assertEquals("on the sheet", skin.inFront().ink, mark.ink());
+        bar.setSheetBehindKeyboard(false);
+        assertEquals("off it again", skin.keyboardInFront().ink, mark.ink());
+    }
+
     private final class FakeHost implements ControlBar.Host {
         @Override public int homePageCount() { return 1; }
         @Override public int homePageInFront() { return 0; }

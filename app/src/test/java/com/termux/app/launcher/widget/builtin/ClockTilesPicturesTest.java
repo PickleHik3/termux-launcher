@@ -71,6 +71,7 @@ public class ClockTilesPicturesTest {
     @NonNull private static PaneSurfaceStyle glass(@NonNull Bitmap frame, int tint, int cornersDp) {
         return new PaneSurfaceStyle() {
             @Override public boolean isPaneGlassActive() { return true; }
+            @Override public int paneGlassBlurDp() { return 0; }
             @Override public Bitmap paneGlassBlurFrame() { return frame; }
             @NonNull @Override public Rect paneGlassBlurFrameRect() {
                 return new Rect(0, 0, frame.getWidth(), frame.getHeight());

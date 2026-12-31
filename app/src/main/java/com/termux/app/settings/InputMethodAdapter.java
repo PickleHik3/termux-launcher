@@ -43,6 +43,7 @@ public final class InputMethodAdapter implements SettingAdapter {
     public static final SettingDeclaration DECLARATION = SettingDeclaration.choice(ID,
         SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_IN_APP_KEYBOARD_ENABLED,
         Arrays.asList(BUILT_IN, ANDROID, OFF), Arrays.asList(BUILT_IN, ANDROID, OFF), BUILT_IN,
+        // A reload: the keyboard comes or goes, and the bar, its handle and the room of every pane with it.
         false, SettingRefresh.RESTYLE).described("Keyboard",
         "Type with Trmx's own keyboard, your phone's keyboard, or neither.")
         .saidAs("use my phone's keyboard", "use Gboard", "I want the normal Android keyboard",

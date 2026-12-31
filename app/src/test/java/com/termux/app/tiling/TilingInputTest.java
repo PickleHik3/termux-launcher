@@ -46,6 +46,26 @@ public class TilingInputTest {
         assertEquals(TilingInput.Command.NONE, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEXT, false));
     }
 
+    /** The steps go on from the Assistant beside a Workspace; what needs a pane in front does not run on a hidden one. */
+    @Test
+    public void onTheAssistantBesideAWorkspaceTheStepsGoOn() {
+        String[] steps = {LauncherToolRegistry.TOOL_WINDOW_NEXT, LauncherToolRegistry.TOOL_PANE_FOCUS_RIGHT,
+            LauncherToolRegistry.TOOL_PANE_FOCUS_UP, LauncherToolRegistry.TOOL_PANE_FOCUS_DOWN,
+            LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS, LauncherToolRegistry.TOOL_WORKSPACE_NEXT};
+        TilingInput.Command[] go = {TilingInput.Command.RIGHT, TilingInput.Command.RIGHT, TilingInput.Command.UP,
+            TilingInput.Command.DOWN, TilingInput.Command.WORKSPACE_UP, TilingInput.Command.WORKSPACE_DOWN};
+        for (int i = 0; i < steps.length; i++)
+            assertEquals(steps[i], go[i], TilingInput.forToolBesideWorkspace(steps[i]));
+        for (String needsAPane : new String[] {LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED,
+                LauncherToolRegistry.TOOL_PANE_FULLSCREEN, LauncherToolRegistry.TOOL_PANE_SIZE_NEXT,
+                LauncherToolRegistry.TOOL_PANE_POP_OUT, LauncherToolRegistry.TOOL_PANE_MOVE_LEFT,
+                LauncherToolRegistry.TOOL_WINDOW_PREVIOUS, LauncherToolRegistry.TOOL_PANE_FOCUS_LEFT})
+            assertEquals(needsAPane, TilingInput.Command.NONE, TilingInput.forToolBesideWorkspace(needsAPane));
+        assertEquals(TilingInput.Command.NEW_PANE,
+            TilingInput.forToolBesideWorkspace(LauncherToolRegistry.TOOL_PANE_NEW));
+        assertEquals(TilingInput.Command.NONE, TilingInput.forToolBesideWorkspace(null));
+    }
+
     @Test
     public void theFullScreenToolIsTheDesktopsOnlyOnAWorkspace() {
         assertEquals(TilingInput.Command.TOGGLE_FULLSCREEN,

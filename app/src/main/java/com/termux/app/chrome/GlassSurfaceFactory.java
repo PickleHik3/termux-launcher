@@ -241,7 +241,7 @@ public final class GlassSurfaceFactory {
             baseLayer.setCornerRadius(cornerRadiusPx);
             lightLayer.setCornerRadius(cornerRadiusPx);
         }
-        return new LayerDrawable(layers.toArray(new Drawable[0]));
+        return new GlassWash.Layers(layers.toArray(new Drawable[0]));
     }
 
     /**

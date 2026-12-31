@@ -13,8 +13,9 @@ can choose is taken from them, on any phone, and an update never moves anyone's 
    switches (`EffectsPreset.Effect`). Picking one writes the switches; the Effects row reads its name
    back from them, and shows none for the user's own mix. No level is stored.
 2. **No row goes grey.** A switch shows what is on in fact, so Glass refraction and Live blur read off
-   under Reduce idle activity. Turning one on by hand first turns off what kept it out
-   (`EffectsPreset.byHand`). What the glass still waits for, such as a wallpaper set in the launcher,
+   under Reduce idle activity. Turning one on by hand first turns off what kept it out,
+   whether by its row, `launcherctl` or the Assistant (`ChangedByHand`). A settings file writes only
+   the lines it has. What the glass still waits for, such as a wallpaper set in the launcher,
    is said in the row's line.
 3. **An update writes nothing.** There is no migration: the row names what is already stored. A
    changed default would reach people who never chose, so a pick is stored even where it equals the

@@ -168,6 +168,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
                 || ShaderStore.KEY_MOTION_APPLIED_AT.equals(key) || KEY_VIDEO_RATE.equals(key)
                 || VideoVariants.KEY_VARIANT_REV.equals(key) || TERMUX_APP.KEY_LIVE_BLUR.equals(key)) {
                 refresh();
+            } else if (TERMUX_APP.KEY_LAZY_MODE.equals(key) && mLayer != null) {
+                mLayer.onLazyModeChanged();
             }
         };
     private boolean mPowerWatched;
@@ -671,6 +673,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
             mWakeOnReturn = false;
             layer.wakeMotion();
         }
+        LiveSceneFrame.startBlur(com.termux.app.chrome.SheetLook.trmxLook(mHost.preferences())
+            .wear(com.termux.app.look.Wearer.DOCK).blurDp);
         host.addView(layer, index, lp);
         if (spec.layeredId != null) {
             // A shader on a Layered photo: the widget behind and the subject go over the output,

@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-26
-amended-by: 0080 (§3: the case also comes with the Assistant's page)
+amended-by: 0080 (§3: the case also comes with the Assistant's page), 0100 (§6: the bars and the keyboard are as see-through as their glass)
 ---
 
 # A CRT makes the chrome a television set, and only the panes are screens

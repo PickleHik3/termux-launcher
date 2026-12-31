@@ -952,7 +952,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The top bar's glass, its tint layer or its plastic may be another: read again, at rest. */
     private void recoat() {
         com.termux.app.chrome.RetroCase plastic = mRetroCase == null ? null : mRetroCase.inFront();
-        mTopCoat = plastic != null ? plastic.bed | 0xFF000000 : mTopBar == null ? 0
+        mTopCoat = plastic != null ? mRetroCase.slabSeenAtTop() | 0xFF000000 : mTopBar == null ? 0
             : androidx.core.graphics.ColorUtils.compositeColors(mTopBar.tint(), mGlassCoat.getAsInt());
         syncBehindStatusBar();
     }
@@ -2837,6 +2837,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (behind) {
             syncPeekGlass(false);
             mKeyboardPeek.setGlass(null);
+            inkKeyboardPeek();
         } else {
             restyle(false);
         }
@@ -3652,6 +3653,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void reink() {
         mFeed.inks.refresh();
         mFeed.tint.refresh();
+        // After them: they end a crossing, in which nothing is read.
+        if (mRetroCase != null) mRetroCase.readGround();
         recoat();
         inkAzLetters();
     }
@@ -3666,7 +3669,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     private void inkKeyboardPeek() {
-        mKeyboardPeek.setInks(partInk(), lampAccent(), mRetroCase == null ? null : mRetroCase.inFront());
+        // The card is the keyboard's slab, which can be more or less see-through than the bar; on Docked's one sheet
+        // it is the bar's.
+        com.termux.app.chrome.RetroCase worn = mRetroCase == null ? null
+            : mSheetBehind ? mRetroCase.inFront() : mRetroCase.keyboardInFront();
+        mKeyboardPeek.setInks(worn == null ? mHost.ink() : worn.ink, lampAccent(), worn);
     }
 
     /** What they light in: the lamp of the equipment the bar is dressed as, else the accent. */
@@ -3822,6 +3829,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mTopBar.topSpot() != null) mTopBar.topSpot().dressGlass();
         }
         dressDockGlass(radius);
+        // The lines joined to the bars are cards of their own: left out, they would keep the last look's glass.
+        if (mTitleLine != null) mTitleLine.restyle();
+        if (mDockLine != null) mDockLine.restyle();
         mView.foldRow().dressPills(mHost::glass, true);
         dressHandle();
         inkKeyboardPeek();

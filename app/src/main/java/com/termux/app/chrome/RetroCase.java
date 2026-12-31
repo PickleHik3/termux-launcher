@@ -65,6 +65,9 @@ public final class RetroCase {
     @ColorInt public final int letter;
     @ColorInt public final int functionInk;
     @ColorInt public final int dim;
+    /** Words on the slab, the palette's between its chips, and quieter ones: a letter key's print, but on a thin pale slab. */
+    @ColorInt public final int words;
+    @ColorInt public final int quiet;
     /** The light: a tool that is on, a dot, the pane in use. Its other end where it is a gradient, and its foot. */
     @ColorInt public final int lit;
     @ColorInt public final int litTo;
@@ -119,6 +122,8 @@ public final class RetroCase {
         letter = c.letter;
         functionInk = c.functionInk;
         dim = c.dim;
+        words = c.words == 0 ? c.letter : c.words;
+        quiet = c.quiet == 0 ? c.dim : c.quiet;
         lit = c.lit;
         litTo = c.litTo;
         litFoot = c.litFoot;
@@ -233,6 +238,22 @@ public final class RetroCase {
         return c;
     }
 
+    /**
+     * Stone let through to something dark: its dark print would be lost on it, so what stands on the slab is printed
+     * pale, and the plastic itself is {@code shade} darker where that is not enough. Its keys stay as they are.
+     */
+    @NonNull
+    private static Colours paleStone(@ColorInt int light, float shade) {
+        Colours c = stone(light);
+        c.bed = mix(c.bed, 0xFF000000, shade);
+        c.bedEdge = mix(c.bedEdge, 0xFF000000, shade);
+        c.well = mix(c.well, 0xFF000000, shade);
+        c.ink = c.words = c.toolInk;
+        c.quiet = 0xFFE4E0D1;
+        c.unlit = 0xFF45443F;
+        return c;
+    }
+
     @NonNull
     private static Colours tft() {
         Colours c = new Colours(Finish.TFT, 0xFFB2D9FF);
@@ -305,6 +326,8 @@ public final class RetroCase {
         int letter;
         int functionInk;
         int dim;
+        int words;
+        int quiet;
         int litTo;
         int litFoot;
         int toolLitInk;
@@ -331,18 +354,75 @@ public final class RetroCase {
         }
     }
 
-    /** The least of its slab the keyboard keeps, at its Opacity's lowest: its bed, and its keys, which carry the letters. */
+    /** The least of itself a slab keeps, at its Opacity's lowest: a bar's or the keyboard's bed, and its keys, which carry the letters. */
     private static final float THINNEST_BED = 0.4f;
     private static final float THINNEST_KEY = 0.7f;
 
-    /** How solid the keyboard's bed is at {@code opacityPercent} of its own; whole at 100. */
-    public static float keyboardBed(int opacityPercent) {
+    /** How solid a slab is at {@code opacityPercent}; whole at 100. */
+    public static float slab(int opacityPercent) {
         return THINNEST_BED + (1f - THINNEST_BED) * Math.max(0, Math.min(100, opacityPercent)) / 100f;
     }
 
-    /** {@link #keyboardBed} for its keys. */
+    /** {@link #slab} for the keyboard's keys. */
     public static float keyboardKey(int opacityPercent) {
         return THINNEST_KEY + (1f - THINNEST_KEY) * Math.max(0, Math.min(100, opacityPercent)) / 100f;
+    }
+
+    /** The light and the shade of a raised slab as high and as low on it as print stands ({@link RetroCaseSkin}'s fall). */
+    private static final int LIT = 0x0BFFFFFF;
+    private static final int SHADED = 0x15000000;
+
+    /** The most a pale slab is darkened for pale print, and by how much at a time. */
+    private static final float MOST_SHADE = 0.35f;
+    private static final float SHADE_STEP = 0.05f;
+
+    /** A case let through: which one stands there, and how much of its Opacity, percent, its print needs. */
+    static final class Through {
+        @NonNull final RetroCase worn;
+        final int percent;
+
+        Through(@NonNull RetroCase worn, int percent) {
+            this.worn = worn;
+            this.percent = percent;
+        }
+    }
+
+    /**
+     * This case at {@code percent} of Opacity over each of {@code under}, transparent for one not read, where print
+     * on it has to read {@code target} to 1. As asked where it does; a pale case then turns its print pale; and
+     * where neither reads, it stays as solid as its print needs.
+     */
+    @NonNull
+    Through through(int percent, double target, @ColorInt int... under) {
+        int asked = Math.max(0, Math.min(100, percent));
+        if (asked == 100 || reads(asked, target, under)) return new Through(this, asked);
+        if (finish == Finish.STONE) {
+            for (float shade = 0f; shade <= MOST_SHADE + SHADE_STEP / 2f; shade += SHADE_STEP) {
+                RetroCase pale = new RetroCase(paleStone(lit, shade), frame);
+                if (pale.reads(asked, target, under)) return new Through(pale, asked);
+            }
+        }
+        int held = asked;
+        while (held < 100 && !reads(held, target, under)) held = Math.min(100, held + 5);
+        return new Through(this, held);
+    }
+
+    private boolean reads(int percent, double target, @ColorInt int... under) {
+        for (int ground : under) {
+            if ((ground >>> 24) == 0) continue;
+            int slab = over(percent, ground);
+            if (ColorUtils.calculateContrast(ink, ColorUtils.compositeColors(LIT, slab)) < target
+                || ColorUtils.calculateContrast(ink, ColorUtils.compositeColors(SHADED, slab)) < target) return false;
+        }
+        return true;
+    }
+
+    /** What the slab looks like at {@code percent} of Opacity over {@code under}; its own colour over what was not read. */
+    @ColorInt
+    int over(int percent, @ColorInt int under) {
+        if ((under >>> 24) == 0) return bed;
+        return ColorUtils.compositeColors(ColorUtils.setAlphaComponent(bed, Math.round(255f * slab(percent))),
+            under | 0xFF000000);
     }
 
     /** What the tab in front stands on: a key, or the workspace in front's ground where a key is the slab itself. */
@@ -351,16 +431,22 @@ public final class RetroCase {
         return key == bed ? mark : key;
     }
 
-    /** Everything else follows from these two. */
+    /** What is printed on it. */
+    @ColorInt
+    public int frontTabInk() {
+        return key == bed ? ink : letter;
+    }
+
+    /** Everything else follows from these. */
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof RetroCase)) return false;
         RetroCase that = (RetroCase) o;
-        return finish == that.finish && lit == that.lit;
+        return finish == that.finish && lit == that.lit && bed == that.bed && ink == that.ink;
     }
 
     @Override
     public int hashCode() {
-        return finish.hashCode() * 31 + lit;
+        return (finish.hashCode() * 31 + lit) * 31 + bed;
     }
 }

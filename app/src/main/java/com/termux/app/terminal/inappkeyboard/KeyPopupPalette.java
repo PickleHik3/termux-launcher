@@ -39,7 +39,7 @@ public final class KeyPopupPalette {
     /** The popup of a keyboard that wears a window's colours. */
     @NonNull
     static KeyPopupPalette of(@NonNull ScreenColours colours) {
-        return new KeyPopupPalette(colours.accent, colours.ink);
+        return new KeyPopupPalette(colours.accent, colours.inkOverKeys());
     }
 
     /** A signature that moves whenever either role above does. */

@@ -45,6 +45,7 @@ import com.termux.app.tiling.TilingWorkspace;
 import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.PaneSpec;
 import com.termux.app.tiling.Windows;
+import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
@@ -2950,7 +2951,7 @@ public class TilingDesktopTest {
         assertTrue("the motion ended", slides(desktop).isEmpty());
         assertEquals("the whole width", desktop.view().getWidth(), room.getLayoutParams().width);
         assertTrue(desktop.frontFullScreen());
-        assertTrue("the page knows", pageOf(frame(desktop, desktop.frontFocusedPaneId())).mFullScreen);
+        assertTrue("the page knows", pageOf(frame(desktop, desktop.frontFocusedPaneId())).picture().fullScreen());
     }
 
     /**
@@ -3443,6 +3444,31 @@ public class TilingDesktopTest {
 
             assertEquals(minimise ? "minimised" : "closed", first, desktop.frontFocusedPaneId());
         }
+    }
+
+    /** [1] [2 3], 3 floated: the pane used last is no tile any more, and the screen still drags on to 1. */
+    @Test public void aSidewaysDragGoesOnFromTheWindowUnderAFloat() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.frontFocusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.split();
+        idle();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        assertTrue("a Float has the focus", desktop.floatsInFront());
+        assertEquals("the map shows the window under it", 1f, desktop.columnAt(1), 0f);
+
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(true, -1));
+        assertTrue("there is a window that way", screen.canStep(-1));
+        float commit = screen.commitPx();
+        screen.follow(2f * commit, commit);
+        screen.end(2f * commit, 0f, commit);
+        idle();
+
+        assertEquals(first, desktop.frontFocusedPaneId());
     }
 
     /** [1] [2] [3], visited 1 then 3: 3 minimised lands where 3 closed does, on the window visited last. */
@@ -6684,7 +6710,7 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
         TilingDesktopView.Page page = pageOf(bottom);
-        com.termux.app.tiling.Windows.Edge edge = page.mEdges.get(0);
+        com.termux.app.tiling.Windows.Edge edge = page.picture().edges().get(0);
         int middle = Math.round((edge.left + edge.right) / 2f);
         int gapY = Math.round((edge.top + edge.bottom) / 2f);
         int resting = drawn(page).getPixel(middle, gapY);
@@ -6710,7 +6736,7 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         int[] at = inRoot(frame(desktop, 2));
         float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
-        float gap = pageOf(frame(desktop, 2)).mEdges.get(0).middleY();
+        float gap = pageOf(frame(desktop, 2)).picture().edges().get(0).middleY();
         float[] from = new float[] {at[0] + 40f, at[1] - 2f};
         long now = android.os.SystemClock.uptimeMillis();
         touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
@@ -6796,8 +6822,8 @@ public class TilingDesktopTest {
         TilingDesktop desktop = twoRows();
         TilingDesktopView.Page page = pageOf(frame(desktop, 2));
         assertNotNull(page);
-        assertFalse("an edge lies between the rows", page.mEdges.isEmpty());
-        com.termux.app.tiling.Windows.Edge edge = page.mEdges.get(0);
+        assertFalse("an edge lies between the rows", page.picture().edges().isEmpty());
+        com.termux.app.tiling.Windows.Edge edge = page.picture().edges().get(0);
         int x = Math.round((edge.left + edge.right) / 2f);
         int y = Math.round((edge.top + edge.bottom) / 2f);
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
@@ -6830,7 +6856,7 @@ public class TilingDesktopTest {
 
         // A relayout under the finger (the keyboard moving) leaves the strip to the finger.
         float held = page.mStrip.getTranslationX();
-        page.setPanes(page.mLayout, 50f, 2L, new java.util.HashSet<>(page.mFrames.keySet()), true);
+        layAgainAt(page, 50f);
         assertEquals("the relayout did not move the held strip", held, page.mStrip.getTranslationX(), 0.001f);
 
         // A cancel settles to the rest that relayout set.
@@ -6838,6 +6864,13 @@ public class TilingDesktopTest {
         page.swipeSettleBack();
         idle();
         assertEquals("the settle went to the latest rest", -50f, page.mStrip.getTranslationX(), 0.5f);
+    }
+
+    /** A render lays {@code page} out as it is, the row at rest at {@code scroll}. */
+    private static void layAgainAt(@NonNull TilingDesktopView.Page page, float scroll) {
+        PagePicture now = page.picture();
+        page.show(new PagePicture(now.shown, now.layout, scroll, 2L, now.floatPane, now.floatPinned, now.beneath,
+            now.newTerminal, now.emptyDisplay), new java.util.HashSet<>(page.mFrames.keySet()), true);
     }
 
     @Test public void aRelayoutUnderAHeldSwipeReportsTheVisibilityOfTheStripsOffset() {
@@ -6848,7 +6881,7 @@ public class TilingDesktopTest {
         page.swipeTo(-90f);
         float held = -page.mStrip.getTranslationX();
         assertEquals("the page reports the offset under the finger", held, page.heldSwipeScroll(), 0.001f);
-        page.setPanes(page.mLayout, 50f, 2L, new java.util.HashSet<>(page.mFrames.keySet()), true);
+        layAgainAt(page, 50f);
         assertEquals("a relayout still reports the held offset", held, page.heldSwipeScroll(), 0.001f);
         page.swipeEnd();
         assertTrue("no offset is held after the swipe", Float.isNaN(page.heldSwipeScroll()));
@@ -7038,7 +7071,38 @@ public class TilingDesktopTest {
         assertEquals("one settle, the abort's", 1, page.mSettles);
     }
 
-    @Test public void theRowFoldingUnderAHeldFingerCancelsTheSwipeWithoutAStep() {
+    /** With Android's animations reduced a row fades in where it goes; a layout meanwhile neither ends that nor cuts it off. */
+    @Test public void aLayoutWhileARowFadesInLetsItGoOn() {
+        host.motion = false;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+        try {
+            desktop.focusPane(1);
+            TilingDesktopView.Page page = pageOf(frame(desktop, 1));
+            assertEquals("the row fades in where it goes", StackMotion.FADE_FROM, page.mStrip.getAlpha(), 0f);
+            for (int frame = 0; frame < 4; frame++)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS);
+            float part = page.mStrip.getAlpha();
+            assertTrue("part of the way: " + part, part > 0f && part < 1f);
+
+            desktop.onRoomChanged();
+            assertEquals("the layout leaves it as it is", part, page.mStrip.getAlpha(), 0f);
+            for (int frame = 0; frame < 30; frame++)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertEquals("the row shows whole", 1f, page.mStrip.getAlpha(), 0f);
+            assertEquals("and its panes' halos", 1f, page.mHaloLayer.getAlpha(), 0f);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+    }
+
+    @Test public void onePaneTakingTheRoomUnderAHeldFingerCancelsTheSwipeWithoutAStep() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_WINDOW);
@@ -7064,7 +7128,7 @@ public class TilingDesktopTest {
         }
         assertTrue("the row is held by the finger", page.mStrip.getTranslationX() < rest);
 
-        page.setRowMode(1);
+        desktop.run(TilingInput.Command.MAXIMISE);
         idle();
         assertEquals("the row went back to its rest", rest, page.mStrip.getTranslationX(), 1f);
         android.view.MotionEvent more = android.view.MotionEvent.obtain(now, now + 90L,
@@ -7079,7 +7143,7 @@ public class TilingDesktopTest {
         idle();
         assertEquals("the lift stepped nothing", 1L, desktop.frontFocusedPaneId());
 
-        // A new swipe, then a switch from folded to full screen: any mode change ends it.
+        // A new swipe, then a switch from maximised to full screen: any mode change ends it.
         down = android.view.MotionEvent.obtain(now + 200L, now + 200L, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
         root.dispatchTouchEvent(down);
         down.recycle();
@@ -7090,14 +7154,13 @@ public class TilingDesktopTest {
             move.recycle();
         }
         int settles = page.mSettles;
-        page.setRowMode(3);
+        desktop.run(TilingInput.Command.TOGGLE_FULLSCREEN);
         assertEquals("the switch of mode cancelled it", settles + 1, page.mSettles);
         android.view.MotionEvent end = android.view.MotionEvent.obtain(now + 200L, now + 300L,
             android.view.MotionEvent.ACTION_UP, x - 240f, y, 0);
         root.dispatchTouchEvent(end);
         end.recycle();
         idle();
-        page.setRowMode(0);
     }
 
     // ---- round 3's chord table (K1-K10) -------------------------------------------------------------
@@ -12917,6 +12980,27 @@ public class TilingDesktopTest {
         assertEquals("W3", inFront(desktop));
         assertFalse("Home waits behind it again", host.onAssistant);
         assertEquals(3f, view.position(), 0f);
+    }
+
+    /** Previous window leads from the first window to the Assistant; Next window leads back, up and down go on. */
+    @Test public void theWindowActionsLeadToTheAssistantAndBack() throws Exception {
+        TilingDesktop desktop = besideTheAssistant(3, 2);
+        for (String back : new String[] {LauncherToolRegistry.TOOL_WINDOW_NEXT,
+                LauncherToolRegistry.TOOL_PANE_FOCUS_RIGHT}) {
+            assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WINDOW_PREVIOUS));
+            idle();
+            assertEquals("A2", inFront(desktop));
+            assertFalse("nothing further left", desktop.onTool(LauncherToolRegistry.TOOL_WINDOW_PREVIOUS));
+            assertFalse("no pane in front to close", desktop.onTool(LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED));
+            assertTrue(back, desktop.onTool(back));
+            idle();
+            assertEquals("W2", inFront(desktop));
+        }
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WINDOW_PREVIOUS));
+        idle();
+        assertTrue(desktop.onTool(LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS));
+        idle();
+        assertEquals("W1", inFront(desktop));
     }
 
     @Test public void aDragToTheAssistantLetGoGoesBackAndHomeWaitsAgain() throws Exception {

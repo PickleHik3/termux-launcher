@@ -50,6 +50,7 @@ public class PaneGlassTilesTest {
         assertSame("a whole card keeps its own", style.look, card.refraction());
         assertArrayEquals(RECTS, tiled.tiles(), 0f);
         assertNull(card.tiles());
+        assertEquals("the blur it asks of a shader's frame", 25, card.blurDp());
         assertEquals("one rim per tile, at its corner", 2, style.rims);
     }
 
@@ -71,6 +72,7 @@ public class PaneGlassTilesTest {
         int rims;
 
         @Override public boolean isPaneGlassActive() { return true; }
+        @Override public int paneGlassBlurDp() { return 25; }
         @Nullable @Override public Bitmap paneGlassBlurFrame() { return null; }
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
         @Nullable @Override public ColorFilter paneGlassFrostFilter() { return null; }
