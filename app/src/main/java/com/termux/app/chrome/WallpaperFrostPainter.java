@@ -207,6 +207,7 @@ public final class WallpaperFrostPainter {
             refract(installed, look, cornerRadiusPx, seams);
             frost.setDrawable(installed);
         }
+        installed.setBlurDp(blurRadiusDp);
         clarify(installed, look, blurRadiusDp, wallpaperFrame);
         frost.setColorFilter(GlassFilters.frost());
         frost.setParallax(mSurfaces.wallpaperParallax());

@@ -95,6 +95,7 @@ public class PaneGlassRimRadiusTest {
         final GlassRefraction.Look look = GlassRefraction.Look.DEFAULT;
 
         @Override public boolean isPaneGlassActive() { return true; }
+        @Override public int paneGlassBlurDp() { return 0; }
         @Nullable @Override public Bitmap paneGlassBlurFrame() { return null; }
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
         @Nullable @Override public ColorFilter paneGlassFrostFilter() { return null; }

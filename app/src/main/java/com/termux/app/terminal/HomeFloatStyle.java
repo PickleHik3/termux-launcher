@@ -67,6 +67,10 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
         return mSource.wallpaperMode() ? mSource.frame(HomeFloatGlass.blurDp(w, 0)) : null;
     }
 
+    @Override public int paneGlassBlurDp() {
+        return HomeFloatGlass.blurDp(mSource.windows(), mBase.paneGlassBlurDp());
+    }
+
     @Override public boolean paneGlassCrossfade() {
         TrmxGlass.Worn w = mSource.windows();
         if (w == null) return mBase.paneGlassCrossfade();

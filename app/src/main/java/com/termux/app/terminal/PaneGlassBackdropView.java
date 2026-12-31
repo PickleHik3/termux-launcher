@@ -391,7 +391,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         if (!showsLive() || !(canvas instanceof android.graphics.RecordingCanvas)) return false;
         // A scene on: the recording holds its frame, so this slab is redrawn at each publish and
         // the recorder (a pre-draw of that frame) records the new one.
-        if (LiveSceneFrame.current() != null) LiveSceneFrame.noteDrawn(this);
+        // Its picture asks for the blur ({@code LivePicture.followScene}).
+        if (LiveSceneFrame.current() != null) LiveSceneFrame.noteDrawn(this, 0);
         LivePicture picture = mLivePicture;
         GlassRefraction.Look look = mLook;
         float density = getResources().getDisplayMetrics().density;
@@ -533,6 +534,18 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                                  @Nullable android.util.AttributeSet attrs) {
         super(context, attrs);
         setWillNotDraw(false);
+    }
+
+    /** The blur this slab wears, dp: what it asks of the wallpaper scene's frame when it draws that. */
+    private int mBlurDp;
+
+    public void setBlurDp(int blurDp) {
+        mBlurDp = blurDp;
+    }
+
+    @androidx.annotation.VisibleForTesting
+    public int blurDp() {
+        return mBlurDp;
     }
 
     /**
@@ -1261,7 +1274,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     if (!mPrograms.rebind(aimShader)) mFramePaint.setShader(aimShader);
                 }
                 mAimStale = true;
-                LiveSceneFrame.noteDrawn(this);
+                LiveSceneFrame.noteDrawn(this, mBlurDp);
             }
             // Where this slab is on screen through its page's slide, sink and tilt: the frame is
             // aimed past all of it, so the wallpaper in the slab stays where the wallpaper behind
