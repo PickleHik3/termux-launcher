@@ -4563,7 +4563,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void restsAt(float acrossPx, float downPx) {
-            if (mChrome != null && mChrome.ink().standOn(Math.round(acrossPx), Math.round(downPx))) inkOnPicture();
+            if (mChrome == null || !mChrome.ink().standOn(Math.round(acrossPx), Math.round(downPx))) return;
+            // A crossing between Home and the Assistant has brought the arriving page's ink along; its settle, just
+            // after this frame, looks again. Asked here, the bar would take the ink of the page it left for a frame.
+            if (!mPageSlide.running()) inkOnPicture();
         }
 
         @Override public void redraw(boolean pagesReaimed) {
@@ -4589,8 +4592,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (axis == mStackAxis) return;
         mStackAxis = axis;
         if (mTilingDesktop != null) mTilingDesktop.setStackAxis(axis);
-        mWallpaperPan.follow(false);
+        // The ground first: where the picture rests, the ink is chosen on both.
         mGround.onStackMoved(mStackPosition, mStackStep.side);
+        mWallpaperPan.follow(false);
     }
 
     /** Whether a scene may drift at all, down or sideways: Wallpaper Drift on, motion not reduced, portrait. */
@@ -24255,9 +24259,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mStackStep = step;
             mStackFirstLevel = firstLevel;
             mStackLastLevel = lastLevel;
-            mWallpaperPan.follow(false);
             if (mControlBarLayout != null) mControlBarLayout.tellDockCover();
+            // The ground first: where the picture rests, the ink is chosen on both.
             mGround.onStackMoved(position, step.side);
+            mWallpaperPan.follow(false);
             mRetro.sync();
         });
         applyStackAxis(com.termux.app.tiling.StackAxis.read(
