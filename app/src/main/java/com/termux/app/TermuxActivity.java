@@ -19095,10 +19095,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                   boolean leavingKeyboardUp, boolean remember) {
         com.termux.app.page.PageKind left = mLastWallPage;
         boolean change = page != left && remember;
-        // A keyboard a field, an entry or the drawer's search holds up is not the user's: the
-        // page left does not remember it up.
-        if (change) rememberPlaceKeyboard(left, leavingKeyboardUp
-            && !(mInAppKeyboard != null && mInAppKeyboard.owner().heldByPageRaiser()));
+        if (change) rememberPlaceKeyboard(left, com.termux.app.place.PlaceKeyboard.leftUp(leavingKeyboardUp,
+            mInAppKeyboard != null && mInAppKeyboard.owner().heldByPageRaiser(), mInFront.workspace()));
         // Home's keyboard is the page in front's from this landing on.
         mHomeKeyboardPageId = page == com.termux.app.page.PageKind.HOME ? mHomeSeam.pageInFront() : -1;
         // A first settle on the seeded page commits nothing new; the arrangement is still checked
@@ -19108,6 +19106,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // it as its own); what the arriving page's raised stays (KeyboardOwner.onPageCommitted).
         boolean arrivingRaiserKeeps = change && mInAppKeyboard != null
             && mInAppKeyboard.onWallPageCommitted(left, page, restWantsKeyboard(page));
+        // Behind a Workspace the keyboard is the Workspace's: Home's arrival in front parks it (onFrontCommitted).
+        if (mInFront.workspace()) return;
         Trace.beginSection("Settle.placeKeyboard");
         applyPlaceKeyboard(page, arrivingRaiserKeeps);
         Trace.endSection();
@@ -19612,11 +19612,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The place in front's keyboard into its memory at a stop. A Workspace in front is not Home
-     * (mLastWallPage is HOME for every Workspace): its keyboard is the owner's to remember.
+     * The place in front's keyboard into its memory at a stop. With a Workspace in front it is the
+     * Workspace's, not the page's behind it, and the owner's to remember.
      */
     private void rememberFrontPlaceKeyboard() {
-        if (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()) return;
+        if (mInFront.workspace()) return;
         rememberPlaceKeyboard(mLastWallPage);
     }
 
@@ -19730,7 +19730,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Home's pager came to rest on the page in front. Landed on another page, the page left
      * records its keyboard and the one in front takes its own: the keyboard is drawn as the page has
-     * it from this frame (KeyboardRenderer#landHomePage), then it is shown or hidden.
+     * it from this frame (KeyboardRenderer#landHomePage), then it is shown or hidden. Behind a
+     * Workspace the keyboard is the Workspace's: the page left was left with it down, and it stays.
      */
     private void onHomePageAtRest() {
         if (mControlBar != null) mControlBar.onFrontChanged();
@@ -19750,7 +19751,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int left = mHomeKeyboardPageId;
         mHomeKeyboardPageId = front;
         if (left < 0) return;
-        rememberHomePageKeyboard(left, committedKeyboardVisible());
+        boolean behindWorkspace = mInFront.workspace();
+        rememberHomePageKeyboard(left, com.termux.app.place.PlaceKeyboard.leftUp(committedKeyboardVisible(), false, behindWorkspace));
+        if (behindWorkspace) {
+            mKeyboardRenderer.landHomePage(com.termux.app.place.PlaceKeyboard.PAGE_REST);
+            return;
+        }
         boolean wanted = restWantsKeyboard(com.termux.app.page.PageKind.HOME);
         mKeyboardRenderer.landHomePage(com.termux.app.place.PlaceKeyboard.pageKeyboard(wanted));
         applyPlaceKeyboard(com.termux.app.page.PageKind.HOME);
@@ -27004,8 +27010,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The tiling desktop committed {@code front} in front ({@link com.termux.app.tiling.desktop.TilingDesktop.CommitListener}). */
     private void onFrontCommitted(@NonNull com.termux.app.tiling.Place front) {
-        // Home arrives without the keyboard unless Home asks for it (the page in
-        // front left with it up: v1's Home keyboard memory), put down once Home is committed,
+        // Home arrives without the keyboard, put down once Home is committed,
         // so a drag toward Home that is let go back leaves the Workspace's keyboard (pong, 11-28).
         // It slides down as the one move and is only away for Home: the Workspace coming back
         // in front brings it back as you left it (the keyboard model, 2026-12-03).
@@ -27027,8 +27032,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // so unplugging on Home brings nothing back until the Workspace returns.
         boolean up = mInAppKeyboard.isVisible() || mInAppKeyboard.owner().away()
             == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away.HARDWARE;
-        if (com.termux.app.controlbar.TrmxKeyboardRest.downOnHomeCommitted(was, home, up,
-                up && !was && home && restWantsKeyboard(com.termux.app.page.PageKind.HOME))) {
+        if (com.termux.app.controlbar.TrmxKeyboardRest.downOnHomeCommitted(was, home, up)) {
             mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_ARRIVED,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
@@ -27322,8 +27326,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 return;
             }
-            // Home's rule only: with a Workspace in front Home is not there (mLastWallPage is
-            // HOME for every Workspace).
+            // Home's rule only: with a Workspace in front Home is not there.
             if (homeInFrontNow()) feedHomeTerminalKeyboard(event);
         }
 
