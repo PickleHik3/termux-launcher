@@ -5613,9 +5613,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean laidOut() {
             return mPaneWallController != null && mPaneWallController.laysOutAssistant();
         }
-        @Override public boolean inFront() {
-            return mPaneWallController != null
-                && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
+        @Override public boolean inFront() { return mInFront.assistant(); }
+        @Override public boolean behind() {
+            return mInFront.behind() == com.termux.app.page.PageKind.ASSISTANT;
         }
         @Override public boolean goToPage(boolean animate) {
             if (mPaneWallController == null || mTilingDesktop == null) return false;
@@ -5646,12 +5646,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void waiting(int waiting) {
                 if (mControlBar != null) mControlBar.setChatsWait(waiting);
             }
-            @Override public boolean isPageInFront() {
-                // The wall stays on the page under a Workspace.
-                return mPaneWallController != null
-                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT
-                    && (mTilingDesktop == null || !mTilingDesktop.isWorkspaceInFront());
-            }
+            @Override public boolean isPageInFront() { return mInFront.assistant(); }
             @Override @Nullable public com.termux.app.assistant.AssistantPageView openPage() {
                 openAssistant();
                 View page = mPaneWallController == null ? null : mPaneWallController.assistantView();
@@ -12033,9 +12028,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int frontPage() {
-            int place = frontPlace();
-            return place == com.termux.app.editmode.EditPlaces.HOME && aiPagePlace().inFront()
-                ? com.termux.app.editmode.EditPlaces.ASSISTANT : place;
+            return aiPagePlace().inFront() ? com.termux.app.editmode.EditPlaces.ASSISTANT : frontPlace();
         }
 
         @Override public int lastWorkspace() {
@@ -12056,7 +12049,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (place == com.termux.app.editmode.EditPlaces.ASSISTANT) return aiPagePlace().show();
             if (place == com.termux.app.editmode.EditPlaces.HOME) {
                 // From a Workspace the wall is turned under it first, so the Assistant's page and Dock never pass by.
-                if (aiPagePlace().inFront() && mPaneWallController != null)
+                if (aiPagePlace().behind() && mPaneWallController != null)
                     mPaneWallController.goToHomePageAt(homePage(), !desktop.isWorkspaceInFront() && !isReducedMotionEnabled());
                 desktop.home();
                 return !desktop.isWorkspaceInFront();
@@ -16577,8 +16570,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // the composer's focus drops); past those, nothing over the panes left means
                 // Back does nothing (#434): no page fallback, no Home paging.
                 // Only when no Workspace covers it: nothing hidden spends a Workspace's Back.
-                if (mPaneWallController != null && aiPagePlace().inFront()
-                    && (mTilingDesktop == null || !mTilingDesktop.isWorkspaceInFront())) {
+                if (mPaneWallController != null && aiPagePlace().inFront()) {
                     View ai = mPaneWallController.assistantView();
                     if (ai instanceof com.termux.app.assistant.AssistantPageView)
                         ((com.termux.app.assistant.AssistantPageView) ai).handleBack();
@@ -20728,9 +20720,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** What the user sees, a Workspace or a page of Home's row. */
+    @NonNull private final com.termux.app.page.InFront mInFront = new com.termux.app.page.InFront(
+        this::currentWallPage, () -> this.mTilingDesktop != null && this.mTilingDesktop.isWorkspaceInFront());
+
     /**
-     * The page the wall is on: Home, the AI page, or the terminal in Terminal only. It is Home under
-     * every Workspace, so for what is in front ask {@link #placeInFront}, {@link #homeInFrontNow} or
+     * The page the wall is on: Home, the AI page, or the terminal in Terminal only. The wall stays on it
+     * behind a Workspace, so for what is in front ask {@link #mInFront}, {@link #placeInFront} or
      * {@link #shellInFront}. Before the wall is built the terminal is what a cold start shows.
      */
     @NonNull
@@ -21250,12 +21246,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
-    /**
-     * Whether Home is the place in front: no Workspace over it (the wall is Home's pages alone, so
-     * {@code mLastWallPage} is HOME for every Workspace).
-     */
+    /** Whether Home's row is in front, the AI page included: no Workspace over it. */
     private boolean homeInFrontNow() {
-        return mTilingDesktop != null && !mTilingDesktop.isWorkspaceInFront();
+        return mTilingDesktop != null && !mInFront.workspace();
     }
 
     /** The palette, where it is open over one of Home's own pages; else null. */
@@ -21274,7 +21267,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Whether one of Home's own pages is in front: no Workspace over it, and not the AI page. */
     private boolean homePageInFront() {
-        return homeInFrontNow() && currentWallPage() == com.termux.app.page.PageKind.HOME;
+        return mTilingDesktop != null && mInFront.homePage();
     }
 
     /** The place in front: a Workspace's by the pane in front of it, else the page the wall is on. */

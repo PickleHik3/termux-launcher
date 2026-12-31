@@ -874,6 +874,7 @@ public class ControlBarRideViewTest {
         bar.setAiPage(new com.termux.app.page.AiPageReach() {
             @Override public boolean shows() { return true; }
             @Override public boolean inFront() { return true; }
+            @Override public boolean behind() { return true; }
             @Override public boolean show() { return true; }
         });
         View field = new View(host.getContext());

@@ -224,6 +224,7 @@ public class StackOverviewTest {
                 return new com.termux.app.page.AiPageReach() {
                     @Override public boolean shows() { return mAiPage; }
                     @Override public boolean inFront() { return false; }
+                    @Override public boolean behind() { return false; }
                     @Override public boolean show() { mAsked.add("ai"); return true; }
                 };
             }

@@ -207,7 +207,7 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
         if (in == 0L) return 0L;
         host.panesChanged();
         // The user said yes on the AI page and is taken along; one who has gone elsewhere stays there.
-        if (uid == 0L && host.page().inFront() && !desktop.isWorkspaceInFront()) host.goTo(shell);
+        if (uid == 0L && host.page().inFront()) host.goTo(shell);
         return in;
     }
 
