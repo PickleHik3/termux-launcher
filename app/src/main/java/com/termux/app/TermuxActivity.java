@@ -4583,10 +4583,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What stands on the screen has another part of the picture under it: its ink is chosen on that. */
     private void inkOnPicture() {
-        if (mControlBar != null) {
-            mControlBar.reink();
-            syncAzJoinedRowInk();
-        }
+        if (mControlBar != null) mControlBar.reink();
         syncStatusIcons();
         rejudgeKeyboardGlassFaces();
     }
