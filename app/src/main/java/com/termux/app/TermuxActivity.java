@@ -25029,6 +25029,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // The windows, the Dock, the keys, an open sheet and edit mode's Reading line hear it as a change of Look.
                 trmxLooks().floorMoved();
                 if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
+                com.termux.app.wall.WidgetPaneFrame home = mPaneWallController == null ? null : mPaneWallController.widgetsPage();
+                if (home != null) home.inkOnWallpaper();
+                // Letters at Home's side stand on glass of their own, not on the Dock's.
+                syncAzScrubLettersAndTint();
                 break;
             case EDIT_COLOURS:
                 mEditModePanes.forgetScheme();
