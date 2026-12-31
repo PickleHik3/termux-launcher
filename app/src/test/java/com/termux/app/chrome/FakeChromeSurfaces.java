@@ -100,6 +100,15 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
         return retroCase;
     }
 
+    /** The control bar, for what lies under it; none unless a test sets it. */
+    @Nullable View bar;
+
+    @Nullable
+    @Override
+    public View controlBarView() {
+        return bar;
+    }
+
     @Nullable com.termux.app.look.TrmxLookStore trmxLooks;
     boolean dockedForm = true;
     /** Each chrome card dressed, as the ground strip is told it: whether it is a hole. */

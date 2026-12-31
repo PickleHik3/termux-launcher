@@ -55,6 +55,12 @@ public final class ScreenRefresh {
         SEARCH_PREFIX,
         /** How round the launcher keyboard's keys are, and the space between them. */
         KEYS,
+        /** What a key of the launcher keyboard does under a finger: its vibration, its sound and its popup. */
+        KEYBOARD,
+        /** Whether glass bends and shines, on every surface that wears it. */
+        GLASS,
+        /** Whether the launcher stands among the recent apps. */
+        RECENTS,
         /** The room kept round the camera: by a bar at the side, and by what stands along the screen's top. */
         CAMERA,
         /** Home's wallpaper and the glass that shows it: a photo that moves stands larger. */
@@ -112,6 +118,14 @@ public final class ScreenRefresh {
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_X, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_Y,
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_SCALE}) on(key, Part.CAMERA);
         on(SettingDeclarations.WALLPAPER_PARALLAX.key, Part.WALLPAPER);
+        on(SettingDeclarations.GLASS_REFRACTION.key, Part.GLASS);
+        // Holds still what moves for its own sake: glass, the terminals' glitches, Home's clocks.
+        on(SettingDeclarations.REDUCE_IDLE.key, Part.GLASS, Part.TERMINALS, Part.HOME_WIDGETS);
+        on(TERMUX_APP.KEY_SHOW_IN_RECENTS_WHEN_NOT_DEFAULT, Part.RECENTS);
+        on(TERMUX_APP.KEY_APP_HAPTICS_ENABLED, Part.KEYBOARD);
+        on(TERMUX_APP.KEY_IN_APP_KEYBOARD_HAPTICS_ENABLED, Part.KEYBOARD);
+        on(TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_SOUND_ENABLED, Part.KEYBOARD);
+        on(TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_POPUP, Part.KEYBOARD);
         on(TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS, Part.KEYS);
         on(TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE, Part.KEYS);
         on(TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR, Part.SEARCH_PREFIX);

@@ -36,6 +36,7 @@ public final class SettingDeclarations {
         Arrays.asList("system", "light", "dark", "black"),
         Arrays.asList(NightMode.SYSTEM.getName(), NightMode.FALSE.getName(), NightMode.TRUE.getName(),
             NightMode.BLACK.getName()),
+        // The window's colours are loaded when it is built, so only a rebuild changes them.
         "system", false, SettingRefresh.THEME).described("Theme",
         "Whether the launcher follows the system's light or dark setting, stays light or dark, or goes dark on true black.")
         .saidAs("too bright", "my eyes hurt at night", "eyes hurt at night", "dark mode",
@@ -62,7 +63,7 @@ public final class SettingDeclarations {
         "motion.animation_speed", SettingDeclaration.Store.APP_PREFERENCES, "animation_speed",
         Arrays.asList("slower", "normal", "faster", "off"),
         Arrays.asList("slower", "normal", "faster", "off"), "normal", true,
-        SettingRefresh.LISTENER).described("Animation speed",
+        SettingRefresh.NONE).described("Animation speed",
         "How fast the launcher's own animations run, or whether they play at all.")
         .saidAs("animations are too slow", "animations are too fast", "my phone feels slow",
             "turn the animations off", "the motion makes me dizzy");
@@ -228,7 +229,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration TERMINAL_SCREEN_EVENTS = SettingDeclaration.bool(
         "terminal.screen_events", SettingDeclaration.Store.APP_PREFERENCES,
-        "terminal_screen_events", true, SettingRefresh.LISTENER).described("Screen events",
+        "terminal_screen_events", true, SettingRefresh.NONE).described("Screen events",
         "Lets the terminal's bell and other events flicker the screen effect.")
         .saidAs("the screen flickers when something beeps", "stop the flashing")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -290,6 +291,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration DOCK_STYLE = SettingDeclaration.choice(
         "dock.style", SettingDeclaration.Store.APP_PREFERENCES, "app_launcher_dock_style",
         Arrays.asList("docked", "floating"), Arrays.asList("docked", "floating"), "docked", false,
+        // A reload: the Dock, the bars, the keyboard, the sheets and the room Home's grid keeps all change shape.
         SettingRefresh.RESTYLE).readingStoredAs(
         TermuxAppSharedPreferences
             ::normalizeAppLauncherDockStyle).described("Dock style",
@@ -305,25 +307,27 @@ public final class SettingDeclarations {
         "Notification dots", "Marks app icons that have notifications.")
         .saidAs("I can't tell which apps have messages", "show a dot on apps with notifications");
 
+    /** The old menu's switch; nothing draws a number. Its id stays, as the old status bar's do, and the Assistant does not offer it. */
     @NonNull
     public static final SettingDeclaration NOTIFICATION_BADGE_STYLE = SettingDeclaration.choice(
         "notifications.badge_style", SettingDeclaration.Store.APP_PREFERENCES,
         "app_launcher_notification_badge_style", Arrays.asList("dot", "count"),
-        Arrays.asList("dot", "count"), "dot", false, SettingRefresh.LISTENER).described(
-        "Notification badge", "Whether an app icon shows a dot or the number of notifications.")
-        .saidAs("I want to see how many notifications", "the dot is not enough");
+        Arrays.asList("dot", "count"), "dot", false, SettingRefresh.NONE).described(
+        "Notification badge", "The old menu's badge. It changes nothing: Notification dots decides whether app icons show a dot.")
+        .saidAs("I want to see how many notifications", "the dot is not enough").notOffered();
 
+    /** The old menu's switch; a swipe up on a Dock app with a dot never asks it. Kept as {@link #NOTIFICATION_BADGE_STYLE} is. */
     @NonNull
     public static final SettingDeclaration QUICK_REPLY_SWIPE = SettingDeclaration.bool(
         "home.quick_reply_swipe", SettingDeclaration.Store.APP_PREFERENCES,
         "app_launcher_quick_reply_swipe", true, SettingRefresh.NONE).described(
-        "Quick reply swipe", "Swipe up on an app icon that has a notification to reply from the dock.")
-        .saidAs("I swipe up by accident", "icons open a reply when I swipe");
+        "Quick reply swipe", "The old menu's switch. It changes nothing: a swipe up on a Dock app with a dot works without it.")
+        .saidAs("I swipe up by accident", "icons open a reply when I swipe").notOffered();
 
     @NonNull
     public static final SettingDeclaration DRAWER_SEARCH_ON_OPEN = SettingDeclaration.bool(
         "drawer.search_on_open", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_drawer_search_on_open", false, SettingRefresh.LISTENER).described(
+        "app_launcher_drawer_search_on_open", false, SettingRefresh.NONE).described(
         "Auto-open keyboard", "Automatically show the keyboard when opening the app drawer.")
         .saidAs("the keyboard pops up by itself when I open the drawer",
             "I want to search as soon as the drawer opens");
@@ -332,7 +336,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration OPEN_ONLY_MATCH = SettingDeclaration.bool(
         "drawer.open_only_match", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_drawer_open_only_match", false, SettingRefresh.LISTENER).described(
+        "app_launcher_drawer_open_only_match", false, SettingRefresh.NONE).described(
         "Open the only match", "Opens the app by itself when a search finds just one.")
         .saidAs("I have to press enter to open the app I searched for",
             "open the app when only one matches");
@@ -341,7 +345,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration PALETTE_GLANCE = SettingDeclaration.bool(
         "search.glance", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_palette_glance", true, SettingRefresh.LISTENER).described(
+        "app_launcher_palette_glance", true, SettingRefresh.NONE).described(
         "Glance in search", "Shows the date, the weather and what is next when search opens.")
         .saidAs("I do not want the date and weather in search",
             "show my next event when I open search");
@@ -362,7 +366,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration TERMINAL_CORE = SettingDeclaration.choice(
         "terminal.core", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERMINAL_ENGINE,
         Arrays.asList("termux", "libghostty"), Arrays.asList("standard", "ghostty"), "termux", false,
-        SettingRefresh.LISTENER).described("Terminal core",
+        SettingRefresh.NONE).described("Terminal core",
         "Which engine new terminals run on.")
         .saidAs("the terminal is slow", "use ghostty", "switch the terminal engine",
             "the terminal draws some glyphs wrong").notOffered();
@@ -374,7 +378,9 @@ public final class SettingDeclarations {
         TermuxPropertyConstants.KEY_TERMINAL_TRANSCRIPT_ROWS,
         TermuxPropertyConstants.IVALUE_TERMINAL_TRANSCRIPT_ROWS_MIN,
         TermuxPropertyConstants.IVALUE_TERMINAL_TRANSCRIPT_ROWS_MAX, 1000,
-        TermuxPropertyConstants.DEFAULT_IVALUE_TERMINAL_TRANSCRIPT_ROWS, SettingRefresh.RESTYLE)
+        TermuxPropertyConstants.DEFAULT_IVALUE_TERMINAL_TRANSCRIPT_ROWS,
+        // A reload: it is what reads termux.properties again.
+        SettingRefresh.RESTYLE)
         .described("Scrollback", "How many lines a terminal keeps for scrolling back.")
         .saidAs("I can't scroll back far enough", "keep more history in the terminal",
             "the terminal forgets old output");
@@ -388,7 +394,9 @@ public final class SettingDeclarations {
         Arrays.asList(TermuxPropertyConstants.VALUE_BELL_BEHAVIOUR_VIBRATE,
             TermuxPropertyConstants.VALUE_BELL_BEHAVIOUR_BEEP,
             TermuxPropertyConstants.VALUE_BELL_BEHAVIOUR_IGNORE),
-        TermuxPropertyConstants.DEFAULT_VALUE_BELL_BEHAVIOUR, false, SettingRefresh.RESTYLE)
+        TermuxPropertyConstants.DEFAULT_VALUE_BELL_BEHAVIOUR, false,
+        // A reload: it is what reads termux.properties again.
+        SettingRefresh.RESTYLE)
         .described("Bell", "What a terminal does when a program rings its bell.")
         .saidAs("the phone vibrates when I press tab", "stop the terminal beeping",
             "turn off the bell");
@@ -478,7 +486,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration LINUX_APPS_ALONE = SettingDeclaration.bool(
         "linux.one_at_a_time", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_LINUX_APPS_ALONE, TERMUX_APP.DEFAULT_VALUE_LINUX_APPS_ALONE,
-        SettingRefresh.LISTENER).described("One Linux app at a time",
+        SettingRefresh.NONE).described("One Linux app at a time",
         "Opens each Linux app full size. You can still split or float it yourself.")
         .saidAs("open linux apps full screen", "linux apps are too small",
             "stop putting linux apps side by side");
@@ -775,7 +783,7 @@ public final class SettingDeclarations {
     private static SettingDeclaration barReading(@NonNull String id, @NonNull String key, @NonNull String title,
                                                  @NonNull String description, @NonNull String said) {
         return SettingDeclaration.bool(id, SettingDeclaration.Store.APP_PREFERENCES, key,
-            TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_SHOW_READING, SettingRefresh.RESTYLE).described(title, description)
+            TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_SHOW_READING, SettingRefresh.LISTENER).described(title, description)
             .saidAs(said).notOffered();
     }
 
@@ -833,7 +841,9 @@ public final class SettingDeclarations {
     public static final SettingDeclaration WINDOWS_GAP = SettingDeclaration.integer(
         "windows.gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_GAP,
         TERMUX_APP.MIN_TRMX_WINDOWS_GAP, TERMUX_APP.MAX_TRMX_WINDOWS_GAP, 1,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP,
+        // A reload besides the panes and the Dock: the keyboard, the sheets and Home's floats keep the Margin as well.
+        SettingRefresh.RESTYLE).described("Margin",
         "The air around the dock at the screen's edges, in dp. 0 stands the dock flush.")
         .saidAs("make the bar flush",
             "the bar floats too far from the edge").notOffered();
@@ -847,7 +857,9 @@ public final class SettingDeclarations {
     public static final SettingDeclaration BAR_MARGIN = SettingDeclaration.integer(
         "bar.margin", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_GAP,
         TERMUX_APP.MIN_TRMX_WINDOWS_GAP, TERMUX_APP.MAX_TRMX_WINDOWS_GAP, 1,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP,
+        // A reload besides the panes and the Dock: the keyboard, the sheets and Home's floats keep the Margin as well.
+        SettingRefresh.RESTYLE).described("Margin",
         "The same Margin as windows.gap.").notOffered();
 
     /** Whether the focused window wears a rim (#423). */
@@ -912,7 +924,9 @@ public final class SettingDeclarations {
     public static final SettingDeclaration WINDOWS_CORNERS = SettingDeclaration.integer(
         "windows.corners", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS,
         TERMUX_APP.TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL, TERMUX_APP.MAX_TRMX_WINDOWS_CORNERS, 1,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_CORNERS, SettingRefresh.RESTYLE).described("Corners",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_CORNERS,
+        // A reload besides the panes: the keyboard, the sheets and Home's floats wear the corners as well.
+        SettingRefresh.RESTYLE).described("Corners",
         "How round the windows' corners are, in dp; -1 follows Global's Corners.")
         .saidAs("make the windows square", "the windows are too round").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -1042,7 +1056,7 @@ public final class SettingDeclarations {
             TERMUX_APP.ASSISTANT_ASK_DELETING_ONLY),
         Arrays.asList(TERMUX_APP.ASSISTANT_ASK_EVERY_CHANGE, TERMUX_APP.ASSISTANT_ASK_FILES_AND_SETTINGS,
             TERMUX_APP.ASSISTANT_ASK_DELETING_ONLY),
-        TERMUX_APP.ASSISTANT_ASK_FILES_AND_SETTINGS, false, SettingRefresh.LISTENER).described("Ask before",
+        TERMUX_APP.ASSISTANT_ASK_FILES_AND_SETTINGS, false, SettingRefresh.NONE).described("Ask before",
         "What the Assistant asks you about before it does it, with an online model.")
         .saidAs("stop the assistant asking before every command", "the assistant asks too often",
             "ask me before the assistant changes anything").notOffered().notExported();
@@ -1051,7 +1065,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration ASSISTANT_MOODS = SettingDeclaration.bool(
         "assistant.moods", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_MOODS,
-        true, SettingRefresh.LISTENER).described("Moods on the face",
+        true, SettingRefresh.NONE).described("Moods on the face",
         "The Assistant's face shows how the chat feels to an online model. Adds a few lines to its instructions.")
         .saidAs("the assistant's face shows no emotions", "stop the face from changing its mood").notOffered();
 
@@ -1059,7 +1073,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration ASSISTANT_TEMPERATURE = SettingDeclaration.choice(
         "assistant.temperature", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_TEMPERATURE,
-        temperatures(), temperatures(), TERMUX_APP.ASSISTANT_DEFAULT, false, SettingRefresh.LISTENER)
+        temperatures(), temperatures(), TERMUX_APP.ASSISTANT_DEFAULT, false, SettingRefresh.NONE)
         .described("Temperature", "How varied an online model's answers are: low is steady, high is surprising.")
         .shownAs("default, 0–2", "default")
         .saidAs("make the assistant more creative", "make the assistant more predictable").notOffered();
@@ -1070,7 +1084,7 @@ public final class SettingDeclarations {
         "assistant.thinking", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_THINKING,
         Arrays.asList(TERMUX_APP.ASSISTANT_DEFAULT, "low", "medium", "high"),
         Arrays.asList(TERMUX_APP.ASSISTANT_DEFAULT, "low", "medium", "high"),
-        TERMUX_APP.ASSISTANT_DEFAULT, false, SettingRefresh.LISTENER)
+        TERMUX_APP.ASSISTANT_DEFAULT, false, SettingRefresh.NONE)
         .described("Thinking", "How long an online model thinks before it answers.")
         .saidAs("the assistant thinks too long", "make the assistant think harder").notOffered();
 
@@ -1080,7 +1094,7 @@ public final class SettingDeclarations {
         "assistant.context_window", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_CONTEXT_WINDOW,
         Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "8k", "16k", "32k", "64k", "128k", "200k", "400k", "1m"),
         Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "8k", "16k", "32k", "64k", "128k", "200k", "400k", "1m"),
-        TERMUX_APP.ASSISTANT_AUTO, false, SettingRefresh.LISTENER)
+        TERMUX_APP.ASSISTANT_AUTO, false, SettingRefresh.NONE)
         .described("Context window", "How much of a chat your online model can take at once, in tokens.")
         .saidAs("the chat is too long for the model", "my model has a larger context window").notOffered();
 
@@ -1088,7 +1102,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration ASSISTANT_SUMMARISE = SettingDeclaration.bool(
         "assistant.summarise_long_chats", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_SUMMARISE,
-        true, SettingRefresh.LISTENER).described("Summarise long chats",
+        true, SettingRefresh.NONE).described("Summarise long chats",
         "Sums up the older part of a long chat, so the Assistant can go on with it.")
         .saidAs("the assistant forgets the start of the chat", "stop summarising my chats").notOffered();
 
@@ -1098,7 +1112,7 @@ public final class SettingDeclarations {
         "assistant.summarise_at", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_ASSISTANT_SUMMARISE_AT,
         Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "50k", "100k", "200k", "500k"),
         Arrays.asList(TERMUX_APP.ASSISTANT_AUTO, "50k", "100k", "200k", "500k"),
-        TERMUX_APP.ASSISTANT_AUTO, false, SettingRefresh.LISTENER)
+        TERMUX_APP.ASSISTANT_AUTO, false, SettingRefresh.NONE)
         .described("Summarise at", "How long a chat gets before its older part is summed up, in tokens.")
         .saidAs("long chats cost too much", "summarise my chats sooner").notOffered();
 

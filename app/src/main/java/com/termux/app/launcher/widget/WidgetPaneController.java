@@ -740,11 +740,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (currentPage != before) pane.slideInFrom(currentPage > before ? 1 : -1);
     }
 
-    /** Animation speed's multiplier on a page's settle; the activity pushes it in as it comes to the front. */
-    public void setPageMotion(float speedMultiplier) {
-        pane.setPageMotion(speedMultiplier);
-    }
-
     /**
      * Settings › Home › Lock Home layout. Locking while the widgets are being edited closes the
      * edit as its tick would; told again that it is locked, nothing changes (every restyle says so).

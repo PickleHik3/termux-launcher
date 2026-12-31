@@ -115,19 +115,10 @@ public class ScreenRefreshTest {
         assertEquals(Collections.emptyList(), shown);
     }
 
-    /** The other direction: nothing but a part here follows these, so one that is left out saves and changes nothing on screen. */
+    /** Declared by an adapter under another key, or by nobody: {@link EverySettingReachesTheScreenTest} does not meet them. */
     @Test
-    public void everySettingOfTheScreenLeftToListenersHasAPart() {
+    public void whatNoDeclarationNamesHasAPart() {
         List<String> none = new ArrayList<>();
-        for (SettingDeclaration each : SettingDeclarations.ALL) {
-            if (each.refresh != SettingRefresh.LISTENER || each.store != SettingDeclaration.Store.APP_PREFERENCES) continue;
-            if (!each.id.matches("(bar|windows)\\..*|linux\\.opacity|terl\\.drawer_tool|home\\.(label.*|folders|lock_layout|numerals)"
-                + "|notifications\\.dots|system\\.launcher_vibration|motion\\.(cursor_trail|idle_.*)"
-                + "|terminal\\.(effect.*|control_style)|drawer\\.search_prefix.*|cutout\\..*|motion\\.wallpaper_parallax"
-                + "|keyboard\\.key_corners|terminal\\.(contrast|adaptive_legibility)")) continue;
-            if (ScreenRefresh.of(each.key).isEmpty()) none.add(each.id);
-        }
-        // Declared by an adapter, or by nobody: the walk above does not meet them.
         for (String key : new String[] {TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE, TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR,
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_X, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_Y,
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_SCALE}) if (ScreenRefresh.of(key).isEmpty()) none.add(key);

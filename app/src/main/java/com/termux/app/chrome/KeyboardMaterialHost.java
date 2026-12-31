@@ -1,5 +1,7 @@
 package com.termux.app.chrome;
 
+import android.graphics.drawable.Drawable;
+
 import androidx.annotation.Nullable;
 
 /**
@@ -38,6 +40,16 @@ public final class KeyboardMaterialHost {
     /** Whether the look blend may be installed on the keys' host: never while floating. */
     public static boolean blendOnKeysHost(boolean floating) {
         return !floating;
+    }
+
+    /**
+     * What a look blend starts from: the background the keys' host was given, {@code inner}, and never the one it
+     * shows. In a screen effect's or a Linux window's colours that one is the {@link KeyboardBed} with {@code inner}
+     * in it; a blend of it goes back into the same bed, which then holds itself and never finishes drawing.
+     */
+    @Nullable
+    public static Drawable blendsFrom(boolean floating, @Nullable Drawable inner) {
+        return keysHostBare(floating) ? null : inner;
     }
 
     /**
