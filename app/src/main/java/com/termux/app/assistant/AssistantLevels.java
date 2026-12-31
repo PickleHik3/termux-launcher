@@ -103,7 +103,14 @@ final class AssistantLevels extends HorizontalScrollView {
         AssistantUi.type(level, 14f, 20f, true, chosen ? palette.onSecondaryContainer : palette.onSurfaceVariant);
         level.setSelected(chosen);
         Drawable ripple = AssistantUi.ripple(getContext(), slab(0xFFFFFFFF, TRACK_DP - 6f));
-        level.setBackground(chosen ? new LayerDrawable(new Drawable[] {slab(palette.secondaryContainer, TRACK_DP - 6f), ripple}) : ripple);
+        Drawable ground = ripple;
+        if (chosen) {
+            LayerDrawable both = new LayerDrawable(new Drawable[] {slab(palette.secondaryContainer, TRACK_DP - 6f), ripple});
+            // One over the other: nested, the touch would stand inside the insets of both.
+            both.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
+            ground = both;
+        }
+        level.setBackground(ground);
         // After its ground, whose insets it would take for its own.
         int around = AssistantUi.dp(this, AROUND_DP);
         level.setPadding(around, 0, around, 0);
