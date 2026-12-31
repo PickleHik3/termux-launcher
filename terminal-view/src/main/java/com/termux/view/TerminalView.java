@@ -2788,6 +2788,7 @@ public final class TerminalView extends View {
         if (action == MotionEvent.ACTION_DOWN) {
             com.termux.terminal.TouchDownListener.fire();
             mMousePressed = event.isFromSource(InputDevice.SOURCE_MOUSE) && mEmulator.isMouseTrackingActive();
+            mMousePressTold = false;
             mTouchDownX = event.getX();
             mTouchDownY = event.getY();
             mScrollDelivery.reset();
