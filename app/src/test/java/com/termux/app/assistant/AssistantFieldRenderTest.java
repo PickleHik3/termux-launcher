@@ -83,7 +83,7 @@ public class AssistantFieldRenderTest {
         chat.submit(AssistantRows.build(messages, -1, context));
         chat.showEmpty(false);
         AssistantComposer composer = chat.composer();
-        composer.setModel("Fable 5.2", PageDock.Model.READY, 62);
+        composer.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
         composer.setShares(true, Collections.emptyList());
         BotDirector bot = new BotDirector(new com.termux.app.assistant.face.FakeClock(), new java.util.Random(1),
             new com.termux.app.assistant.mood.MoodEngine(com.termux.app.assistant.mood.MoodEngine.PAGE_HALF_LIFE_SCALE));

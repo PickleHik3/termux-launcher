@@ -56,14 +56,27 @@ public final class RetroStage {
     public RetroStage(@NonNull Activity activity, @NonNull Host host) {
         mActivity = activity;
         mHost = host;
+        mTellPrint = () -> host.onWorn(true);
     }
 
     /** What the chrome is dressed as, and every piece of it drawn. */
     @NonNull
     public RetroCaseSkin skin() {
-        if (mSkin == null) mSkin = new RetroCaseSkin(mActivity.getResources().getDisplayMetrics().density);
+        if (mSkin == null) {
+            mSkin = new RetroCaseSkin(mActivity.getResources().getDisplayMetrics().density);
+            mSkin.setOnPrintChanged(this::tellPrint);
+        }
         return mSkin;
     }
+
+    /** The case's print turned pale over what shows through it, or back: told afterwards, a bar being dressed right now. */
+    private void tellPrint() {
+        android.view.View window = mActivity.getWindow().getDecorView();
+        window.removeCallbacks(mTellPrint);
+        window.post(mTellPrint);
+    }
+
+    @NonNull private final Runnable mTellPrint;
 
     /** The lines Linux apps' panes lay over themselves, on rows the terminals count theirs in too; null before the window has its views. */
     @Nullable
@@ -104,7 +117,7 @@ public final class RetroStage {
             RetroCase.Finish.ofControls(settings.getTerminalRetroControls()), primary));
         PageEffect before = mAssistant;
         mAssistant = mStyle == PaneRetroStyle.NONE || !settings.isTerminalRetroOnAssistant() ? PageEffect.NONE
-            : new PageEffect(mStyle, amount, skin().worn(), skin());
+            : new PageEffect(mStyle, amount, skin().picked(), skin());
         sync();
         mHost.onWorn(changed);
         if (!before.equals(mAssistant)) mHost.onAssistantWears();
@@ -144,13 +157,13 @@ public final class RetroStage {
     }
 
     /**
-     * The colours the keyboard wears as part of the case, at {@code opacityPercent} of its own
-     * ({@link com.termux.app.look.TrmxKeyboardLook#plasticPercent}); null while none is worn.
+     * The colours the keyboard wears as part of the case, at {@code opacityPercent} of its glass's Opacity, held as
+     * solid as the case's print needs; null while none is worn.
      */
     @Nullable
     public ScreenColours keyboardColours(int opacityPercent) {
-        RetroCase worn = skin().worn();
-        return worn == null ? null : ScreenColours.of(worn, opacityPercent);
+        RetroCase.Through let = skin().through(opacityPercent);
+        return let == null ? null : ScreenColours.of(let.worn, let.percent);
     }
 
     /** The case's texture on the keyboard's bed under {@code colours}; glass (null) keeps it until its fade has taken it down. */

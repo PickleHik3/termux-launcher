@@ -133,21 +133,22 @@ source ~/.termux/shell-integration/termux-launcher.zsh
 Fonts are on [Terminal fonts](Terminal_Fonts.md).
 
 ## The screen effect
-<!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go | make the CRT keyboard see-through | change the CRT to green or amber | make the Dock match the CRT | make the Assistant look like a CRT -->
+<!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go | make the CRT keyboard see-through | make the Dock solid with the CRT | the top bar is see-through with the CRT | change the CRT to green or amber | make the Dock match the CRT | make the Assistant look like a CRT -->
 
 First on the Workspace card's **Look** tab. Each effect is shown on a small terminal; tap one to use
 it.
 
 - **Screen effect**: **None**, **CRT**, **TFT** or **Starfield**. The Dock, bars, keyboard and command
-  palette change to match it on a Workspace; their own opacity, blur and tint come back with
-  **None**, and on Home. To let some of the wallpaper through the keyboard, set **Opacity** on edit
-  mode's Keyboard card. Needs Android 13 or newer.
+  palette change to match it on a Workspace; their own tint comes back with **None**, and on Home.
+  They are as see-through as their **Opacity** says: the Look's, or the one on edit mode's Dock and
+  Keyboard cards. 100% makes them solid. Needs Android 13 or newer.
 - **On the Assistant's page**: the page, its Dock and the keyboard there wear the effect too. On for new
   installs; an updated one keeps the page as it was until you turn this on.
 - **CRT colour** (CRT only): **None** keeps your terminal's colours; **Material**, **Green** and
   **Amber** make the whole picture one colour.
 - **Control style** (CRT only): what the Dock, bars, keyboard and command palette are made of.
-  **Graphite** is dark, **Ink** is black with thin lines, **Stone** is pale with raised buttons.
+  **Graphite** is dark, **Ink** is black with thin lines, **Stone** is pale with raised buttons. Over a
+  dark wallpaper a see-through Stone turns a little darker and its text pale, so it stays readable.
 - **Effect strength**: how much of the effect you see.
 - **Screen curve** (CRT only): how far the picture bends, from flat to deeply curved.
 - **Composite signal** (CRT only, off by default): blends neighbouring pixels sideways so dithering
