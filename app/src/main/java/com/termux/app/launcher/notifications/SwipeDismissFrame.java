@@ -58,20 +58,22 @@ public final class SwipeDismissFrame extends FrameLayout {
                 mDragging = false;
                 break;
             case MotionEvent.ACTION_MOVE:
-                if (!mDragging) {
-                    float dx = mFinger.rawX() - mDownRawX;
-                    float dy = mFinger.rawY() - mDownRawY;
-                    int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
-                    if (Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.15f) {
-                        mDragging = true;
-                    }
-                }
-                if (mDragging) return true;
-                break;
+                return claimed();
             default:
                 break;
         }
         return false;
+    }
+
+    /** Whether the finger has gone sideways far enough to swipe; the list round the card then leaves it alone. */
+    private boolean claimed() {
+        if (mDragging) return true;
+        float dx = mFinger.rawX() - mDownRawX;
+        float dy = mFinger.rawY() - mDownRawY;
+        int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        mDragging = Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.15f;
+        if (mDragging && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+        return mDragging;
     }
 
     @Override
@@ -80,6 +82,8 @@ public final class SwipeDismissFrame extends FrameLayout {
         int action = mFinger.read(ev);
         switch (action) {
             case MotionEvent.ACTION_MOVE: {
+                // A card with nothing to tap in it brings its moves here, not to the intercept.
+                if (!claimed()) return true;
                 float dx = mFinger.rawX() - mDownRawX;
                 setTranslationX(dx);
                 int width = getWidth();

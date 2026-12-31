@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
  * A class that follows a finger knows which one: it reads the touch through {@link OneFinger}, or looks at
  * the pointers itself. One that reads only the event's own position hands its drag to whichever finger is
  * left when the first lifts. Those from before the rule stand below, and the list may only shrink.
+ * It asks once per file: a second drag in a file that names a pointer anywhere is not seen.
  */
 public class TouchSourceRulesTest {
 

@@ -342,6 +342,22 @@ public class FloatingKeyboardFrameTest {
         assertEquals("the finger leaving the handle is what commits the place", 1, last[2]);
     }
 
+    @Test
+    public void aSecondFingerOnTheHandleDoesNotTakeTheCard() {
+        FloatingKeyboardFrame frame = new FloatingKeyboardFrame(context);
+        frame.layout(0, 0, 600, 412);
+        frame.setTravelPx(400, 1000);
+        frame.setPositionPx(200, 1000);
+        int[] commits = new int[1];
+        frame.setOnFrameMovedListener((x, y, committed) -> { if (committed) commits[0]++; });
+
+        new com.termux.app.touch.Fingers(frame.grabHandle()).down(0, 300, 6).move(0, 260, -194)
+            .down(1, 420, -190).up(0).move(1, 460, -100).up(1);
+        assertEquals(160, frame.positionXPx());
+        assertEquals(800, frame.positionYPx());
+        assertEquals("placed once, where the first finger let go", 1, commits[0]);
+    }
+
     // ---------------------------------------------------------------- the hosting
 
     @Test
