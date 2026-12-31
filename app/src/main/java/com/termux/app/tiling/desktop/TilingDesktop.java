@@ -6593,6 +6593,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (attached) content.park(id, contentId);
     }
 
+    /**
+     * The host's id of the Linux window focused on the desktop now, the one the launcher's keyboard and a hardware
+     * keyboard type into; 0 while none is. Moved before the host hears of the focus, so the typing claim it settles
+     * reads the new owner.
+     */
+    public long focusedLinuxWindow() {
+        TilingPane pane = mContentFocus == TilingStack.NO_PANE ? null : mStack.pane(mContentFocus);
+        return pane != null && pane.kind() == PaneKind.LINUX_APP ? contentIdOf(pane) : 0L;
+    }
+
     /** What pane {@code pane} shows within its kind ({@link TilingPaneContent}). */
     private long contentIdOf(@NonNull TilingPane pane) {
         if (pane.kind() != PaneKind.LINUX_APP) return 0L;

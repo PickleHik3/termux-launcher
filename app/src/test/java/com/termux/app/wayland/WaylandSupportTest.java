@@ -89,6 +89,8 @@ public class WaylandSupportTest {
                 .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND, value).commit();
             shadowOf(Looper.getMainLooper()).idle();
             assertTrue(value, GuiAppsSetupGuide.displayStored(context));
+            assertEquals("shells started from now on get it", value.equals("wayland"),
+                (boolean) org.robolectric.util.ReflectionHelpers.getField(WaylandAppRunner.shared(context), "waylandChosen"));
         }
     }
 }

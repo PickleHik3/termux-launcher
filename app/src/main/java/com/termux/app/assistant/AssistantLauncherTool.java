@@ -142,9 +142,8 @@ public final class AssistantLauncherTool implements AgentTool {
     @NonNull
     private static ToolResult get(@NonNull SettingsRegistry settings, @NonNull String id) {
         SettingDeclaration declaration = settings.declaration(id);
-        String value = settings.get(id);
-        if (declaration == null || value == null) return ToolResult.error("There is no setting " + id + ". Find it with " + SEARCH + ".");
-        return ToolResult.ok(line(declaration, value));
+        if (declaration == null) return ToolResult.error("There is no setting " + id + ". Find it with " + SEARCH + ".");
+        return ToolResult.ok(line(declaration, AssistantSettingsTurn.now(settings, declaration)));
     }
 
     @NonNull
@@ -153,59 +152,56 @@ public final class AssistantLauncherTool implements AgentTool {
         if (asked.size() > CHANGES_MOST) return ToolResult.error("At most " + CHANGES_MOST + " changes at once. Nothing was changed.");
         StringBuilder out = new StringBuilder();
         List<SettingsCard.Item> written = new ArrayList<>();
+        List<String> granted = new ArrayList<>();
         boolean refused = false;
         for (Asked one : asked) {
             Planned planned = plan(settings, one);
+            if (planned.change != null || planned.already) granted.add(one.id);
+            if (planned.already && AssistantCards.askedForToo(written, one.id) != written) {
+                out.append(one.id).append(": changed already, as said above.\n");
+                continue;
+            }
             if (planned.change == null) {
                 refused = true;
                 out.append(one.id).append(": not changed. ").append(planned.why).append('\n');
                 continue;
             }
-            // A value that follows another shows a number it does not hold: Undo has it follow again.
-            boolean followed = settings.follows(one.id);
-            SettingsRegistry.Outcome outcome = settings.set(one.id, planned.change.newValue);
-            SettingsRegistry.Change change = outcome.change();
+            AssistantCards.Made made = AssistantCards.make(settings, applier.get(), one.id, planned.change.newValue);
+            SettingsRegistry.Change change = made.outcome.change();
             if (change == null) {
-                SettingsRegistry.Refusal refusal = outcome.refusal();
+                SettingsRegistry.Refusal refusal = made.outcome.refusal();
                 refused = true;
                 out.append(one.id).append(": not changed. ").append(refusal == null ? "It was refused." : refusal.reason).append('\n');
                 continue;
             }
-            applier.get().apply(change);
-            SettingsCard.Item item = item(change);
-            item.before = followed ? SettingsRegistry.FOLLOW : change.oldValue;
-            item.written = change.newValue;
-            written.add(item);
-            out.append(change.declaration.title).append(" (").append(one.id).append("): ").append(change.oldValue)
-                .append(" → ").append(change.newValue).append('\n');
+            for (SettingsCard.Item item : made.items) {
+                if (item.along) out.append("With it: ");
+                out.append(item.title).append(" (").append(item.id).append("): ").append(item.oldValue)
+                    .append(" → ").append(item.newValue).append('\n');
+            }
+            if (change.missing != null) out.append(change.missing).append('\n');
+            written = AssistantCards.joined(written, made.items);
         }
+        // One that another change took where it was asked to go is on the card like the rest.
+        for (String id : granted) written = AssistantCards.askedForToo(written, id);
+        keep(answerId, written, granted);
         if (!written.isEmpty()) {
-            keep(answerId, written);
-            out.append("The user sees these on a card with Undo.");
+            boolean along = false;
+            for (SettingsCard.Item item : written) along |= item.along;
+            out.append(along ? "The user sees on a card only what they asked for: say in your answer what changed with it. The card's Undo puts all of it back."
+                : "The user sees these on a card with Undo.");
         }
         return refused && written.isEmpty() ? ToolResult.error(out.toString()) : ToolResult.ok(out.toString());
     }
 
-    /** Adds what was written to the answer's card, the one Undo reads. A setting changed twice keeps its first "before". */
-    private void keep(long answerId, @NonNull List<SettingsCard.Item> written) {
+    /** Adds what was written to the answer's card, the one Undo reads, and lists there what {@code granted} asked for. */
+    private void keep(long answerId, @NonNull List<SettingsCard.Item> written, @NonNull List<String> granted) {
         SettingsCard held = cards.get(answerId);
-        List<SettingsCard.Item> items = new ArrayList<>();
-        if (held != null && held.kind == SettingsCard.Kind.CHANGES && held.state() == SettingsCard.State.APPLIED) {
-            items.addAll(held.items);
-        }
-        for (SettingsCard.Item next : written) {
-            SettingsCard.Item first = null;
-            for (SettingsCard.Item each : items) if (each.id.equals(next.id)) first = each;
-            if (first == null) {
-                items.add(next);
-                continue;
-            }
-            SettingsCard.Item joined = new SettingsCard.Item(next.id, next.title, first.oldValue, next.newValue,
-                first.oldLabel, next.newLabel);
-            joined.before = first.before;
-            joined.written = next.written;
-            items.set(items.indexOf(first), joined);
-        }
+        boolean goesOn = held != null && held.kind == SettingsCard.Kind.CHANGES && held.state() == SettingsCard.State.APPLIED;
+        List<SettingsCard.Item> before = goesOn ? held.items : new ArrayList<>();
+        List<SettingsCard.Item> items = AssistantCards.joined(before, written);
+        for (String id : granted) items = AssistantCards.askedForToo(items, id);
+        if (items.equals(before)) return;
         cards.put(answerId, SettingsCard.restore(SettingsCard.Kind.CHANGES, SettingsCard.State.APPLIED, items, new ArrayList<>()));
     }
 
@@ -223,10 +219,17 @@ public final class AssistantLauncherTool implements AgentTool {
     private static final class Planned {
         @Nullable final SettingsRegistry.Change change;
         @NonNull final String why;
+        /** There is none because the setting holds that value. */
+        final boolean already;
 
         Planned(@Nullable SettingsRegistry.Change change, @NonNull String why) {
+            this(change, why, false);
+        }
+
+        Planned(@Nullable SettingsRegistry.Change change, @NonNull String why, boolean already) {
             this.change = change;
             this.why = why;
+            this.already = already;
         }
     }
 
@@ -250,7 +253,8 @@ public final class AssistantLauncherTool implements AgentTool {
     @NonNull
     private static Planned plan(@NonNull SettingsRegistry settings, @NonNull Asked asked) {
         SettingDeclaration d = settings.declaration(asked.id);
-        String old = settings.get(asked.id);
+        // What the user sees: a switch another one holds off is off, and turning it on is a change.
+        String old = settings.shown(asked.id);
         if (d == null || old == null) return new Planned(null, "There is no such setting: find it with " + SEARCH + ".");
         if (!d.mayOffer) {
             return new Planned(null, "Only the user can change this one, in Settings: tell them to search Settings for \"" + d.title + "\".");
@@ -269,7 +273,7 @@ public final class AssistantLauncherTool implements AgentTool {
             String stored = settings.canonical(d.id, next);
             if (stored != null) next = stored;
         }
-        if (old.equals(next)) return new Planned(null, "It already holds " + old + ".");
+        if (old.equals(next)) return new Planned(null, "It already holds " + old + ".", true);
         return new Planned(new SettingsRegistry.Change(d, old, next), "");
     }
 

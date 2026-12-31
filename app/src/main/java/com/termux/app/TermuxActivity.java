@@ -6534,10 +6534,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         new com.termux.app.terminal.inappkeyboard.KeyboardColours(
             new com.termux.app.terminal.inappkeyboard.KeyboardColours.Host() {
                 @Override public long typedWindow() {
-                    if (mTilingDesktop == null || mTilingLinuxContent == null || mDrawerTypes
+                    if (mTilingDesktop == null || mDrawerTypes
                         || !mTilingDesktop.isWorkspaceInFront()
                         || (mOverview != null && mOverview.isOpen())) return 0L;
-                    return mTilingLinuxContent.focusedLinuxId();
+                    return mTilingDesktop.focusedLinuxWindow();
                 }
                 @Nullable @Override public com.termux.app.terminal.inappkeyboard.ScreenColours plastic() {
                     boolean front = !mDrawerTypes && (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()
@@ -17660,15 +17660,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The frame of the Linux window focused on the Trmx desktop ({@link
-     * com.termux.app.tiling.desktop.LinuxAppContent#focusedLinuxId}), which types like a page;
+     * com.termux.app.tiling.desktop.TilingDesktop#focusedLinuxWindow}), which types like a page;
      * null while no Linux window has its focus.
      */
     @Nullable
     private com.termux.app.terminal.inappkeyboard.TypingPage trmxLinuxTypingPage() {
-        if (mTilingDesktop == null || mTilingLinuxContent == null || mLinuxWindows == null) return null;
-        long id = mTilingLinuxContent.focusedLinuxId();
-        if (id == com.termux.app.tiling.desktop.LinuxAppContent.NO_FOCUS) return null;
-        return mLinuxWindows.paneFrame(id);
+        if (mTilingDesktop == null || mLinuxWindows == null) return null;
+        long id = mTilingDesktop.focusedLinuxWindow();
+        return id == 0L ? null : mLinuxWindows.paneFrame(id);
     }
 
     /** Whether the front page is one of the launcher's typing pages and one of its text fields holds focus. */
