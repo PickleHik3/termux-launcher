@@ -286,6 +286,12 @@ public final class WallpaperBackdropView extends View {
         return mBehind;
     }
 
+    /** How much of what stands behind the subject shows. For tests. */
+    @androidx.annotation.VisibleForTesting
+    public float behindAlpha() {
+        return mBehindAlpha;
+    }
+
     /** Where the layer policy puts what stands behind: x added to the pan, y down the screen, and its alpha. */
     public void setBehindPlacement(float behindX, float behindY, float behindAlpha) {
         if (behindX == mBehindX && behindY == mBehindY && behindAlpha == mBehindAlpha) return;
@@ -796,8 +802,8 @@ public final class WallpaperBackdropView extends View {
 
     /**
      * Between the background and the subject, in the frame's coordinates with the pan applied: the
-     * widget's picture in its box, at the policy's offset for it. Its alpha is 1 at rest; the
-     * unlock entrance is what fades it, and pays for its layer only then.
+     * widget's picture in its box, at the policy's offset for it. Its alpha is 1 at rest on Home; the
+     * unlock entrance and the way to a Workspace fade it, and pay for its layer only then.
      */
     private void drawBetweenLayers(@NonNull Canvas canvas) {
         Picture picture = mBehindPicture;

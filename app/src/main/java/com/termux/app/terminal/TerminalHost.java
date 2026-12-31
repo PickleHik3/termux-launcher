@@ -304,7 +304,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The split-pane model, or null before one exists. */
     @Nullable TerminalPaneController paneController();
 
-
     /**
      * Show one of the pane wall's places. Accepts a name (widgets, terminal, display) or a
      * direction (left, right); false when this install does not have that place.
@@ -469,17 +468,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     default int terminalTextGround() {
         return android.graphics.Color.TRANSPARENT;
-    }
-
-    /**
-     * The ink the pane band decided on for {@link #terminalTextGround()}, weighing both inks
-     * against every pane; null while the terminal is opaque, before a pane is measured, or with
-     * the even-out stage off, when the palette judges the ground itself. The ground is the band's
-     * worst end for this ink, so the palette wears it as decided rather than judging it there.
-     */
-    @androidx.annotation.Nullable
-    default com.termux.app.chrome.ChromeInk.Polarity terminalBandPolarity() {
-        return null;
     }
 
     /** Whether the panes' text is held pale: never darkened to reach its contrast floor. */

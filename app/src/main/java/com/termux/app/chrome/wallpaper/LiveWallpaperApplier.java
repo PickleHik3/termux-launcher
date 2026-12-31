@@ -139,7 +139,8 @@ public final class LiveWallpaperApplier {
                 } catch (RuntimeException e) {
                     Logger.logWarn(LOG_TAG, "Suggesting wallpaper dimensions failed: " + e.getMessage());
                 }
-                if (!ManagedWallpaper.apply(app, wm, staged, ManagedWallpaper.FLAGS_BOTH, size[0], size[1], prefs)) {
+                if (!ManagedWallpaper.apply(app, wm, staged, ManagedWallpaper.FLAGS_BOTH, size[0], size[1], prefs,
+                        com.termux.app.chrome.HomeViewPolicy.Kind.STILL)) {
                     // Nothing was set: a memory taken for this set goes again.
                     if (remember == LiveRestorePlan.Remember.TAKE) clearMemory(app);
                     return Result.FAILED;

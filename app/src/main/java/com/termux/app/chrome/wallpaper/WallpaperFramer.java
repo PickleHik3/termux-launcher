@@ -41,9 +41,6 @@ public final class WallpaperFramer {
         @WorkerThread
         @Nullable File picture();
 
-        /** Whether a page sits left of Home page 1 now (the framing's left reach). */
-        boolean pageLeftOfHome();
-
         /** Puts {@code view} over the live screen under edit mode's touch owner; null takes it away. */
         void mount(@Nullable View view);
 
@@ -101,8 +98,6 @@ public final class WallpaperFramer {
     @Nullable private File mPhoto;
     @Nullable private Bitmap mPicture;
     @NonNull private int[] mScreen = new int[2];
-    private float mReachLeft;
-    private float mReachRight;
     private boolean mOn;
     /** Bumped on every start and end, so a late answer of an older one does nothing. */
     private int mToken;
@@ -128,7 +123,6 @@ public final class WallpaperFramer {
         if (mOn) return;
         mOn = true;
         final int token = ++mToken;
-        final boolean left = mHost.pageLeftOfHome();
         mScreen = ManagedWallpaper.portraitSize(mContext);
         final int[] screen = mScreen;
         mWorker.execute(() -> {
@@ -137,13 +131,13 @@ public final class WallpaperFramer {
             int sample = facts == null ? 1 : WallpaperFramingPictures.previewSample(facts, screen[0], screen[1]);
             Bitmap picture = facts == null ? null : mPictures.decodePreview(photo, sample);
             final int usedSample = sample;
-            mMain.execute(() -> onLoaded(token, photo, facts, picture, usedSample, left));
+            mMain.execute(() -> onLoaded(token, photo, facts, picture, usedSample));
         });
     }
 
     @MainThread
     private void onLoaded(int token, @Nullable File photo, @Nullable WallpaperFramingPictures.Facts facts,
-                          @Nullable Bitmap picture, int sample, boolean pageLeft) {
+                          @Nullable Bitmap picture, int sample) {
         if (token != mToken || !mOn) {
             if (picture != null) mWorker.execute(picture::recycle);
             return;
@@ -156,11 +150,9 @@ public final class WallpaperFramer {
         mPhoto = photo;
         mFacts = facts;
         mPicture = picture;
-        mReachLeft = pageLeft ? WallCanvas.STANDARD_REACH_LEFT : 0f;
-        mReachRight = WallCanvas.STANDARD_REACH_RIGHT;
-        mFraming.setReachBelow(WallpaperFramingActivity.reachBelow(mContext));
+        mFraming.setMoves(com.termux.app.chrome.HomeViewPolicy.moves(mContext));
         mFraming.reset(facts.uprightWidth(), facts.uprightHeight(), mScreen[0], mScreen[1],
-            mReachLeft, mReachRight, false);
+            WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, false);
         mStart[0] = mFraming.homeLeft();
         mStart[1] = mFraming.homeTop();
         mStart[2] = mFraming.unit();
@@ -212,8 +204,8 @@ public final class WallpaperFramer {
         final WallpaperFramingPictures.Facts facts = mFacts;
         final File photo = mPhoto;
         final boolean cut = apply && facts != null && photo != null && mView != null && moved();
-        final WallFraming framing = cut ? mFraming.snapshot(mScreen[0], mScreen[1], mReachLeft,
-            mReachRight, false) : null;
+        final WallFraming framing = cut ? mFraming.snapshot(mScreen[0], mScreen[1],
+            WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, false) : null;
         WallpaperFramingView view = mView;
         mView = null;
         mFacts = null;

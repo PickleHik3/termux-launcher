@@ -12,15 +12,20 @@ import androidx.annotation.NonNull;
  * a row. With the Workspaces beside Home, Workspace 1 goes on where Home's pages end, in their row, and the
  * others hang below it. {@link com.termux.app.tiling.PlaceMap} draws the same lines in Overview.
  *
- * <p>A step moves the picture by a set share of the screen. Past the picture's own edge its last part stays.
+ * <p>A step moves the picture by a set share of the screen, and by less where the picture has not that much left:
+ * two steps to the right or down reach its edge at the soonest, one to the left. So a photo that Home shows whole
+ * stands still, and the further it is zoomed in, the more places have a part of their own (the developer,
+ * 2026-12-31). Past the picture's own edge its last part stays.
  * Pure; read on every frame of a slide, so nothing here allocates.
  */
 public final class WallMap {
 
-    /** How far one column moves the picture, in screens. */
+    /** How far one column moves the picture at most, in screens. */
     public static final float COLUMN_SCREENS = 1f / 8f;
-    /** How far one row moves the picture, in screens. */
+    /** How far one row moves the picture at most, in screens. */
     public static final float ROW_SCREENS = 1f / 10f;
+    /** How many columns to the right, and rows down, reach the picture's edge at the soonest. */
+    public static final int STEPS_TO_EDGE = 2;
 
     /** The windows of the Workspaces. */
     public interface Windows {
@@ -72,15 +77,20 @@ public final class WallMap {
 
     /**
      * How far {@code column} stands from column 0, px to the right: the pan of a picture that goes on for
-     * {@code leftPx} and {@code rightPx} past the screen.
+     * {@code leftPx} and {@code rightPx} past the screen. A step is as long as that lets it be.
      */
     public static float acrossPx(float column, int widthPx, int leftPx, int rightPx) {
-        return held(column * COLUMN_SCREENS * widthPx, -Math.max(0, leftPx), Math.max(0, rightPx));
+        float most = COLUMN_SCREENS * widthPx;
+        int room = Math.max(0, column < 0 ? leftPx : rightPx);
+        // The Assistant is the one column to the left.
+        float step = Math.min(most, column < 0 ? room : (float) room / STEPS_TO_EDGE);
+        return held(column * step, column < 0 ? -room : 0, column < 0 ? 0 : room);
     }
 
     /** How far {@code row} stands below row 0, px, on a picture that goes on for {@code belowPx} below the screen. */
     public static float downPx(float row, int heightPx, int belowPx) {
-        return held(row * ROW_SCREENS * heightPx, 0, Math.max(0, belowPx));
+        int room = Math.max(0, belowPx);
+        return held(row * Math.min(ROW_SCREENS * heightPx, (float) room / STEPS_TO_EDGE), 0, room);
     }
 
     static float held(float px, int least, int most) {

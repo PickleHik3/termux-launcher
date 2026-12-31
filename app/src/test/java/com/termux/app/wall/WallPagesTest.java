@@ -10,7 +10,6 @@ import static org.junit.Assert.assertTrue;
 import com.termux.app.page.PageKind;
 import com.termux.app.wall.WallPages.Error;
 import com.termux.app.wall.WallPages.Result;
-import com.termux.app.wall.WallPages.Stop;
 
 import org.junit.Test;
 
@@ -124,12 +123,12 @@ public class WallPagesTest {
     }
 
     @Test
-    public void pendingPageIsNotAPageStopOrTarget() {
+    public void aPendingPageIsNotAPageOrATarget() {
         WallPages p = ok(three().remove(1));
         assertNull(p.page(1));
         assertEquals(Error.UNKNOWN_PAGE, p.setHome(1).error);
         assertEquals(Error.UNKNOWN_PAGE, p.rename(1, "x").error);
-        assertEquals(2, p.stops(1).size());
+        assertEquals(2, p.pages().size());
     }
 
     @Test
@@ -197,36 +196,6 @@ public class WallPagesTest {
         assertEquals(2, p.homeNumber(p.page(1)));
         WallPages gone = ok(three().remove(1));
         assertEquals(1, gone.homeNumber(gone.page(2)));
-    }
-
-    @Test
-    public void stopsForNoWindowsOneWindowAndThree() {
-        WallPages p = three();
-        List<Stop> none = p.stops(0);
-        assertEquals(3, none.size());
-        assertTrue(none.get(2).startsShell);
-        assertEquals(3, none.get(2).pageId);
-        assertEquals(-1, none.get(0).window);
-        assertFalse(none.get(0).startsShell);
-
-        List<Stop> one = p.stops(1);
-        assertEquals(3, one.size());
-        assertFalse(one.get(2).startsShell);
-        assertEquals(0, one.get(2).window);
-
-        List<Stop> three = p.stops(3);
-        assertEquals(5, three.size());
-        assertEquals(Stop.window(3, 0), three.get(2));
-        assertEquals(Stop.window(3, 2), three.get(4));
-    }
-
-    @Test
-    public void stopsFollowAFreeOrder() {
-        WallPages p = ok(three().move(3, 0));
-        List<Stop> stops = p.stops(2);
-        assertEquals(Stop.window(3, 0), stops.get(0));
-        assertEquals(Stop.window(3, 1), stops.get(1));
-        assertEquals(Stop.of(1), stops.get(2));
     }
 
     @Test
@@ -454,12 +423,8 @@ public class WallPagesTest {
     }
 
     @Test
-    public void theAssistantPageHasOneStopAndCanBeHome() {
+    public void theAssistantPageCanBeHome() {
         WallPages p = ok(three().add(PageKind.ASSISTANT, 1, null));
-        List<Stop> stops = p.stops(2);
-        int count = 0;
-        for (Stop stop : stops) if (stop.pageId == p.assistant().id) count++;
-        assertEquals(1, count);
         WallPages home = ok(p.setHome(p.assistant().id));
         assertEquals(p.assistant().id, home.home().id);
     }

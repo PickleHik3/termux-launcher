@@ -77,16 +77,10 @@ public final class EvenOut {
     public static final class Ceiling {
         /** The tone the ground may not pass: a ceiling for pale ink, a floor for dark ink. */
         public final double tone;
-        /**
-         * The most extreme tone the body text (the foreground) may reach on this side: the ink a
-         * side's drawn ground is judged with when the pane band chooses between inks.
-         */
-        public final double inkTone;
         @NonNull public final List<PairLimit> pairs;
 
-        Ceiling(double tone, double inkTone, @NonNull List<PairLimit> pairs) {
+        Ceiling(double tone, @NonNull List<PairLimit> pairs) {
             this.tone = tone;
-            this.inkTone = inkTone;
             this.pairs = pairs;
         }
     }
@@ -152,7 +146,7 @@ public final class EvenOut {
             if (!limit.limiting) continue;
             worst = pale ? Math.min(worst, limit.groundTone) : Math.max(worst, limit.groundTone);
         }
-        return new Ceiling(worst, bodyInkTone, Collections.unmodifiableList(limits));
+        return new Ceiling(worst, Collections.unmodifiableList(limits));
     }
 
     /**
@@ -167,7 +161,7 @@ public final class EvenOut {
         boolean pale = polarity == ChromeInk.Polarity.PALE_INK;
         double inkTone = pale ? 100d : 0d;
         double ground = toneAtRatio(inkTone, target, pale);
-        return new Ceiling(ground, inkTone, Collections.singletonList(
+        return new Ceiling(ground, Collections.singletonList(
             new PairLimit("band text", inkTone, target, ground, true)));
     }
 
@@ -290,19 +284,6 @@ public final class EvenOut {
         return Math.max(0d, width - (chain.composited(100d) - limit));
     }
 
-    /**
-     * How far a drawn ground stands past a side's limit, in tone: over the ceiling for pale ink,
-     * under the floor for dark ink; 0 when the ground is on the ink's side of it. Unlike
-     * {@link #shortfall}, which asks whether the band can be placed, this asks whether it was: it
-     * is measured on the ground as drawn, after the matrix at its strength, the dim and the tint.
-     */
-    public static double overshoot(double groundTone, @NonNull Ceiling ceiling,
-                                   @NonNull ChromeInk.Polarity polarity) {
-        return polarity == ChromeInk.Polarity.PALE_INK
-            ? Math.max(0d, groundTone - ceiling.tone)
-            : Math.max(0d, ceiling.tone - groundTone);
-    }
-
     /** The pre-frost tone whose composite is {@code target}, clamped to 0..100. */
     private static double invert(@NonNull Chain chain, double target) {
         double lo = 0d;
@@ -358,46 +339,5 @@ public final class EvenOut {
         }
         return new Mapping(stats.p2, stats.p98, invert(chain, bandLo), invert(chain, bandHi),
             stats.meanColor);
-    }
-
-    /** The darkest and lightest ground of a band, opaque, after tint and Opacity. */
-    public static final class BandEnds {
-        @ColorInt public final int darkest;
-        @ColorInt public final int lightest;
-
-        BandEnds(@ColorInt int darkest, @ColorInt int lightest) {
-            this.darkest = darkest;
-            this.lightest = lightest;
-        }
-    }
-
-    /**
-     * The ground at each end of the mapped band, composited with {@link OnGlass#backdrop} so the
-     * wallpaper dim and the band's tint act on top as they do for today's single mean ground. Each
-     * end keeps the mean colour's hue and chroma at the mapped tone; HCT lowers chroma only as far
-     * as the gamut at that tone needs.
-     */
-    @NonNull
-    public static BandEnds bandEnds(@NonNull Mapping mapping, @ColorInt int dim, @ColorInt int tint) {
-        Hct mean = Hct.fromInt(mapping.meanColor);
-        int low = OnGlass.backdrop(Hct.from(mean.getHue(), mean.getChroma(),
-            clampTone(mapping.apply(mapping.srcLo))).toInt(), dim, tint);
-        int high = OnGlass.backdrop(Hct.from(mean.getHue(), mean.getChroma(),
-            clampTone(mapping.apply(mapping.srcHi))).toInt(), dim, tint);
-        return ColorUtils.lstarFromArgb(low) <= ColorUtils.lstarFromArgb(high)
-            ? new BandEnds(low, high) : new BandEnds(high, low);
-    }
-
-    private static double clampTone(double tone) {
-        return Math.max(0d, Math.min(100d, tone));
-    }
-
-    /**
-     * The single ground the palette is solved against: the lighter end for pale ink (the end where
-     * pale ink reads worst), the darker for dark ink.
-     */
-    @ColorInt
-    public static int worstEnd(@NonNull BandEnds ends, @NonNull ChromeInk.Polarity polarity) {
-        return polarity == ChromeInk.Polarity.PALE_INK ? ends.lightest : ends.darkest;
     }
 }

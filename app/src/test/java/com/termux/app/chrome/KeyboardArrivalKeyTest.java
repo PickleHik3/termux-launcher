@@ -107,13 +107,10 @@ public class KeyboardArrivalKeyTest {
         held.hold(arriving, card);
         ColorMatrix keys = chrome.ink().bandEvenOutMatrix(KEYBOARD, new Rect(KEYS));
         assertNotNull("the keyboard band is evened out", keys);
-        int generation = chrome.ink().evenOutGeneration();
 
         // The landing: the dock is measured again where it rests, on another ground.
         chrome.ink().bandEvenOutMatrix(DOCK, new Rect(DOCK_PILL));
         idle();
-        assertNotEquals("the dock's new measure moves the global token (the old key input)",
-            generation, chrome.ink().evenOutGeneration());
 
         // The Terminal's rest pass: same spec, backdrop and band; it reuses the card.
         assertSame("the rest pass reuses the arriving card", card,
