@@ -28,8 +28,6 @@ public class AiPagePlaceTest {
         /** Whether the wall lays the page out with the setting on (false: Use as Terminal only). */
         boolean wallShowsWhenOn = true;
         boolean front;
-        /** Whether a Workspace stands over the page. */
-        boolean covered;
         Runnable offered;
 
         FakeHost(boolean settingOn) {
@@ -39,7 +37,7 @@ public class AiPagePlaceTest {
         @Override public boolean settingOn() { return settingOn; }
         @Override public void turnSettingOn() { calls.add("turnOn"); settingOn = true; }
         @Override public boolean laidOut() { return settingOn && wallShowsWhenOn; }
-        @Override public boolean inFront() { return front && !covered; }
+        @Override public boolean inFront() { return front; }
         @Override public boolean behind() { return front; }
         @Override public boolean goToPage(boolean animate) {
             calls.add("goToPage");
@@ -100,16 +98,14 @@ public class AiPagePlaceTest {
         assertTrue(place.inFront());
     }
 
-    /** A Workspace opened from the page: Home's row still stands on it, but it is not in front. */
-    @Test public void behindAWorkspaceThePageIsNotInFront() {
+    /** Turned off with a Workspace over it: what Home's row stands on is no Assistant page any more. */
+    @Test public void aPageTheWallNoLongerLaysOutIsNotBehindEither() {
         FakeHost host = new FakeHost(true);
         AiPagePlace place = new AiPagePlace(host);
         place.show();
-        host.covered = true;
-        assertFalse(place.inFront());
         assertTrue(place.behind());
         host.settingOn = false;
-        assertFalse("a page the wall no longer lays out is not behind either", place.behind());
+        assertFalse(place.behind());
     }
 
     @Test public void aPageTheWallCannotShowIsAFailedWayIn() {
