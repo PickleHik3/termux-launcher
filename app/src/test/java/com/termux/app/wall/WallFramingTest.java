@@ -69,7 +69,7 @@ public class WallFramingTest {
             int[] home = new int[4];
             f.storedSizeInto(stored);
             f.storedHomeInto(home);
-            assertTrue(!WallCanvas.roomInto(stored[0], stored[1], home, new int[4]));
+            assertTrue(!WallCanvas.roomInto(stored[0], stored[1], home, null, new int[4]));
         }
     }
 
@@ -217,7 +217,7 @@ public class WallFramingTest {
 
     @Test
     public void theCanvasAroundTheDefaultHomeIsTheDefaultCanvas() {
-        // A Layered photo framed where the step opened is cut exactly as before framing existed.
+        // With no rows below, the canvas around the home view is the one the framing was opened on.
         float[] margins = new float[4];
         LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, margins);
         int[] canvas = new int[4];
@@ -226,7 +226,7 @@ public class WallFramingTest {
             WallCanvas.STANDARD_REACH_RIGHT, 0f, margins, canvas, home);
         int[] around = new int[4];
         WallFraming.canvasAroundHomeInto(home, 9000, 3000, SW, SH, WallCanvas.STANDARD_REACH_LEFT,
-            WallCanvas.STANDARD_REACH_RIGHT, margins, around);
+            WallCanvas.STANDARD_REACH_RIGHT, 0f, margins, around);
         for (int i = 0; i < 4; i++) assertEquals("side " + i, canvas[i], around[i], 2);
     }
 
@@ -238,7 +238,7 @@ public class WallFramingTest {
         int[] home = {5000 - 540, 1000, 5000, 1000 + 1200};
         int[] around = new int[4];
         WallFraming.canvasAroundHomeInto(home, 5000, 4000, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT,
-            margins, around);
+            0f, margins, around);
         assertEquals(5000, around[WallCanvas.RIGHT]);
         assertEquals(home[WallCanvas.LEFT] - Math.round(margins[WallCanvas.LEFT] * 540), around[WallCanvas.LEFT], 1);
         assertTrue(around[WallCanvas.TOP] < home[WallCanvas.TOP]);

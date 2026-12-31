@@ -16,9 +16,8 @@ import java.util.Arrays;
  * pan travels (ADR 0047). Everything that cuts, aims at or pans the wallpaper reads this one
  * value instead of asking a method that also rewrote the activity's fields.
  *
- * <p>Pure: {@link #of} takes the screen rect, whether the wallpaper pans and whether the
- * Workspaces are below Home, the home view record and its margin rule ({@link HomeViewPolicy}),
- * and the stored picture's size for a wallpaper with no record. The holder computes a new value
+ * <p>Pure: {@link #of} takes the screen rect, whether the wallpaper pans, the home view record as
+ * Home shows it and its margin rule ({@link HomeViewPolicy}), and the stored picture's size for a wallpaper with no record. The holder computes a new value
  * only when {@link #isFor} says an input moved, so nothing here runs per frame.</p>
  */
 public final class WallpaperFrame {

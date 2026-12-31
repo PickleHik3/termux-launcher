@@ -231,8 +231,7 @@ public final class LayeredPhotoWallpaper {
         File framed = new File(app.getCacheDir(), FRAMED_FILE);
         try {
             int[] portrait = ManagedWallpaper.portraitSize(app);
-            if (!frame(photo, framed, portrait[0], portrait[1], preferences.isWallpaperParallaxEnabled(),
-                new File(dir, HOME_VIEW_NAME))) {
+            if (!frame(photo, framed, portrait[0], portrait[1], new File(dir, HOME_VIEW_NAME))) {
                 return "stage_failed";
             }
             // From the set to the id, one wallpaper mutation: nothing else may change the wallpaper
@@ -348,10 +347,12 @@ public final class LayeredPhotoWallpaper {
     static final String FRAMED_FILE = "layered-framed.png";
 
     /**
-     * Cuts {@code to} from the photo with the canvas's default framing for a screen
-     * {@code screenWidth} x {@code screenHeight}: the home view, the most reach to the right and
-     * to the left, and the layer policy's margins for that reach. The picture is scaled so the home
-     * view is the screen's height (never up), and its home view record, with its rectangle in the photo, is written beside it.
+     * Cuts {@code to} from the photo for a screen {@code screenWidth} x {@code screenHeight}, and writes the home view
+     * beside it as a record, with the cut's rectangle in the photo. The home view stays the one the user framed
+     * ({@code homeView}'s record, where it fits the photo; else what the photo shows with no framing), so Home works
+     * out the same view from the cut as from the photo ({@link HomeViewPolicy#shown}). The cut holds what both need
+     * around them: the reach, the rows below and the layers' margins, as far as the photo goes. It is scaled so that
+     * the home view is the screen's height where it stands largest (never up).
      * Blocking; never on the main thread.
      *
      * @return false when the photo could not be read or the picture written
@@ -359,22 +360,7 @@ public final class LayeredPhotoWallpaper {
     @VisibleForTesting
     @WorkerThread
     static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
-                         boolean moves) {
-        return frame(photo, to, screenWidth, screenHeight, moves, null);
-    }
-
-    /**
-     * As {@link #frame(File, File, int, int, boolean)}, but around the home view the user framed
-     * when {@code homeView}'s record fits the photo ({@link #HOME_VIEW_NAME}): the canvas is that
-     * home view grown by the same reach and margins, as far as the photo goes
-     * ({@link WallFraming#canvasAroundHomeInto}).
-     *
-     * @param moves whether Parallax is on: the home view then has the room the places need, as the photo without layers
-     */
-    @VisibleForTesting
-    @WorkerThread
-    static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
-                         boolean moves, @Nullable File homeView) {
+                         @Nullable File homeView) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(photo.getPath(), bounds);
@@ -383,31 +369,26 @@ public final class LayeredPhotoWallpaper {
         if (photoWidth <= 0 || photoHeight <= 0 || screenWidth <= 0 || screenHeight <= 0) {
             return false;
         }
-        float reachLeft = WallCanvas.STANDARD_REACH_LEFT;
-        float reachRight = WallCanvas.STANDARD_REACH_RIGHT;
-        float[] margins = new float[4];
-        LayeredPhotoLayers.marginsInto(reachLeft, reachRight, margins);
-        int[] canvas = new int[4];
+        WallCanvasRecord framed = homeView == null ? null : WallCanvasRecord.read(homeView, photoWidth, photoHeight);
         int[] home = new int[4];
-        WallCanvasRecord framedHome = homeView == null ? null
-            : WallCanvasRecord.read(homeView, photoWidth, photoHeight);
-        // As large as the same photo stands without its layers.
-        if (framedHome != null) framedHome = HomeViewPolicy.shown(HomeViewPolicy.Kind.PLAIN_PHOTO, moves, framedHome,
+        if (framed != null) System.arraycopy(framed.home, 0, home, 0, 4);
+        else WallCanvas.legacyHomeInto(photoWidth, photoHeight, screenWidth, screenHeight, new float[4], home);
+        int[] canvas = new int[4];
+        aroundInto(home, photoWidth, photoHeight, screenWidth, screenHeight, canvas);
+        int homeHeight = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
+        WallCanvasRecord moving = HomeViewPolicy.shown(HomeViewPolicy.Kind.LAYERED_PHOTO, true, framed,
             photoWidth, photoHeight, screenWidth, screenHeight);
-        if (framedHome != null && framedHome.home[WallCanvas.RIGHT] > framedHome.home[WallCanvas.LEFT]
-            && framedHome.home[WallCanvas.BOTTOM] > framedHome.home[WallCanvas.TOP]) {
-            System.arraycopy(framedHome.home, 0, home, 0, 4);
-            WallFraming.canvasAroundHomeInto(home, photoWidth, photoHeight, screenWidth, screenHeight,
-                reachLeft, reachRight, margins, canvas);
-        } else {
-            // The layers' canvas keeps its own margins above and below and no stack reach: its
-            // cut is the canvas around the home view, as a framed one is (canvasAroundHomeInto).
-            WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
-                reachRight, 0f, margins, canvas, home);
+        if (moving != null) {
+            int[] around = new int[4];
+            aroundInto(moving.home, photoWidth, photoHeight, screenWidth, screenHeight, around);
+            canvas[WallCanvas.LEFT] = Math.min(canvas[WallCanvas.LEFT], around[WallCanvas.LEFT]);
+            canvas[WallCanvas.TOP] = Math.min(canvas[WallCanvas.TOP], around[WallCanvas.TOP]);
+            canvas[WallCanvas.RIGHT] = Math.max(canvas[WallCanvas.RIGHT], around[WallCanvas.RIGHT]);
+            canvas[WallCanvas.BOTTOM] = Math.max(canvas[WallCanvas.BOTTOM], around[WallCanvas.BOTTOM]);
+            homeHeight = Math.min(homeHeight, moving.home[WallCanvas.BOTTOM] - moving.home[WallCanvas.TOP]);
         }
         int canvasWidth = canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT];
         int canvasHeight = canvas[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP];
-        int homeHeight = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
         if (canvasWidth <= 0 || canvasHeight <= 0 || homeHeight <= 0) return false;
         float scale = Math.min(1f, (float) screenHeight / homeHeight);
         int width = Math.max(1, Math.round(canvasWidth * scale));
@@ -447,6 +428,15 @@ public final class LayeredPhotoWallpaper {
             clamp(Math.round((home[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP]) * scale), height)};
         return WallCanvasRecord.write(to, new WallCanvasRecord(width, height, homeInPicture,
             photoWidth, photoHeight, canvas));
+    }
+
+    /** The part of the photo that {@code home} needs around it: its reach and the layers' margins for that reach. */
+    private static void aroundInto(@NonNull int[] home, int photoWidth, int photoHeight, int screenWidth,
+                                   int screenHeight, @NonNull int[] out) {
+        float[] margins = new float[4];
+        LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, margins);
+        WallFraming.canvasAroundHomeInto(home, photoWidth, photoHeight, screenWidth, screenHeight,
+            WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, WallCanvas.STANDARD_REACH_BELOW, margins, out);
     }
 
     private static int clamp(int value, int high) {

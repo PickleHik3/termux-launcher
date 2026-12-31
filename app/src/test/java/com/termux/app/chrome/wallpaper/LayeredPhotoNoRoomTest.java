@@ -102,7 +102,7 @@ public class LayeredPhotoNoRoomTest {
         File dir = madeFolder();
         File framed = new File(dir.getParentFile(), "framed.png");
         assertTrue(LayeredPhotoWallpaper.frame(LayeredStore.photoIn(dir), framed, SCREEN_W,
-            SCREEN_H, false, new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)));
+            SCREEN_H, new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)));
         WallCanvasRecord record = WallCanvasRecord.read(framed, PHOTO_W, PHOTO_H);
         assertNotNull(record);
         assertEquals(0, record.source[WallCanvas.LEFT]);

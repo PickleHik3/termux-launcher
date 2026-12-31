@@ -150,7 +150,7 @@ public final class WallpaperFramer {
         mPhoto = photo;
         mFacts = facts;
         mPicture = picture;
-        mFraming.setMoves(WallpaperFramingActivity.moves(mContext));
+        mFraming.setMoves(com.termux.app.chrome.HomeViewPolicy.moves(mContext));
         mFraming.reset(facts.uprightWidth(), facts.uprightHeight(), mScreen[0], mScreen[1],
             WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, false);
         mStart[0] = mFraming.homeLeft();

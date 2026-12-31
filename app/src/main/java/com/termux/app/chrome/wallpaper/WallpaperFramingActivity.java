@@ -157,13 +157,6 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         }
     }
 
-    /** Whether the wallpaper moves with the places (Parallax), so the picture is framed with room for them. */
-    static boolean moves(@NonNull Context context) {
-        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
-            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context, false);
-        return prefs == null || prefs.isWallpaperParallaxEnabled();
-    }
-
     /** Opens the step; the result is an Activity result code ({@link #RESULT_FAILED} included). */
     public static final class Contract extends ActivityResultContract<Request, Integer> {
         @NonNull @Override
@@ -248,7 +241,7 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         }
         mFacts = facts;
         mPicture = picture;
-        mFraming.setMoves(moves(this));
+        mFraming.setMoves(com.termux.app.chrome.HomeViewPolicy.moves(this));
         mFraming.reset(facts.uprightWidth(), facts.uprightHeight(), request.screenWidth,
             request.screenHeight, request.reachLeft, request.reachRight, request.openOnCover);
         Bundle restore = mRestore;

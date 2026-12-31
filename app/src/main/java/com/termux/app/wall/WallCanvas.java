@@ -219,31 +219,40 @@ public final class WallCanvas {
     /**
      * {@code home} with the room every place needs, written to {@code out}; returns whether it differs. The room
      * is a column to the left ({@link #STANDARD_REACH_LEFT}), two to the right ({@link #ROOM_RIGHT}) and four rows
-     * below ({@link #STANDARD_REACH_BELOW}). The home view shrinks, which shows the picture larger, only where the
-     * whole picture is too small for the room; then it moves only as far as the room needs, so its middle stays
-     * the middle across and its top the top where they can. One that has the room (within a pixel) is left as it
-     * is. Pure; picture pixels in and out.
+     * below ({@link #STANDARD_REACH_BELOW}), and what {@code rule} asks for around that, so a photo with layers
+     * keeps every step whole. The home view shrinks, which shows the picture larger, only where the whole picture
+     * is too small for the room; then it moves only as far as the room needs, so its middle stays the middle across
+     * and its top the top where they can. One that has the room (within a pixel) is left as it is. Pure; picture
+     * pixels in and out.
+     *
+     * @param rule the layers' margins, or null for a plain photo
      */
     public static boolean roomInto(int pictureWidth, int pictureHeight, @NonNull int[] home,
-                                   @NonNull int[] out) {
+                                   @Nullable MarginRule rule, @NonNull int[] out) {
         System.arraycopy(home, 0, out, 0, 4);
         int width = home[RIGHT] - home[LEFT];
         int height = home[BOTTOM] - home[TOP];
         if (width <= 0 || height <= 0 || pictureWidth <= 0 || pictureHeight <= 0) return false;
-        if (home[LEFT] >= STANDARD_REACH_LEFT * width - 1
-            && pictureWidth - home[RIGHT] >= ROOM_RIGHT * width - 1
-            && pictureHeight - home[BOTTOM] >= STANDARD_REACH_BELOW * height - 1) {
+        // In home views: how much of the picture each side needs.
+        float[] margins = new float[4];
+        if (rule != null) rule.marginsInto(STANDARD_REACH_LEFT, ROOM_RIGHT, margins);
+        double needLeft = STANDARD_REACH_LEFT + margin(margins, LEFT);
+        double needTop = margin(margins, TOP);
+        double needRight = ROOM_RIGHT + margin(margins, RIGHT);
+        double needBelow = STANDARD_REACH_BELOW + margin(margins, BOTTOM);
+        if (home[LEFT] >= needLeft * width - 1 && home[TOP] >= needTop * height - 1
+            && pictureWidth - home[RIGHT] >= needRight * width - 1
+            && pictureHeight - home[BOTTOM] >= needBelow * height - 1) {
             return false;
         }
-        double share = Math.min(1, Math.min(
-            pictureWidth / ((1 + (double) STANDARD_REACH_LEFT + ROOM_RIGHT) * width),
-            pictureHeight / ((1 + (double) STANDARD_REACH_BELOW) * height)));
+        double share = Math.min(1, Math.min(pictureWidth / ((needLeft + 1 + needRight) * width),
+            pictureHeight / ((needTop + 1 + needBelow) * height)));
         int fittedWidth = (int) Math.floor(width * share);
         int fittedHeight = (int) Math.floor(height * share);
         if (fittedWidth <= 0 || fittedHeight <= 0) return false;
-        double left = clamp((home[LEFT] + home[RIGHT] - fittedWidth) / 2.0, STANDARD_REACH_LEFT * fittedWidth,
-            pictureWidth - (1 + ROOM_RIGHT) * fittedWidth);
-        double top = clamp(home[TOP], 0, pictureHeight - (1 + STANDARD_REACH_BELOW) * fittedHeight);
+        double left = clamp((home[LEFT] + home[RIGHT] - fittedWidth) / 2.0, needLeft * fittedWidth,
+            pictureWidth - (1 + needRight) * fittedWidth);
+        double top = clamp(home[TOP], needTop * fittedHeight, pictureHeight - (1 + needBelow) * fittedHeight);
         out[LEFT] = clampRound(left, pictureWidth - fittedWidth);
         out[TOP] = clampRound(top, pictureHeight - fittedHeight);
         out[RIGHT] = out[LEFT] + fittedWidth;

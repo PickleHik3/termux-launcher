@@ -30,7 +30,8 @@ Workspace all showed the same.
    times as large. A framing with that room is left as it is, one zoomed in at the photo's edge moves and keeps its size.
    What is stored stays the user's framing: the larger view is worked out from it (`HomeViewPolicy.shown`), so with Parallax
    off, or the phone on its side, the photo stands as it was framed. The framing step holds the same room, so what is framed is what Home shows.
-   Depth effects photos have the room to the sides and none below. Videos and shaders keep their own framing.
+   A Depth effects photo follows the same rule and has its layers' margins around that room, so it stands about 3% larger still.
+   Its cut holds what both views need, so the switch needs no new cut. Videos and shaders keep their own framing.
 
 ## Rejected
 

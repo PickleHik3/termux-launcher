@@ -339,13 +339,14 @@ public final class WallFraming {
 
     /**
      * The canvas a stored home view is cut with, in the photo's pixels: the home view {@code home}
-     * grown by the standard reach on each side plus {@code marginsFraction} (shares of the screen,
+     * grown by its reach on each side but the top, plus {@code marginsFraction} (shares of the screen,
      * {@link WallCanvas.MarginRule}; null for none), at the home view's own scale (its height is
      * one screen), and held inside the photo. A side the photo runs out on gets what is there.
      */
     public static void canvasAroundHomeInto(@NonNull int[] home, int photoWidth, int photoHeight,
                                             int screenWidth, int screenHeight,
                                             float reachLeftScreens, float reachRightScreens,
+                                            float reachBelowScreens,
                                             @androidx.annotation.Nullable float[] marginsFraction,
                                             @NonNull int[] outCanvas) {
         double unit = (double) Math.max(1, home[WallCanvas.BOTTOM] - home[WallCanvas.TOP])
@@ -359,7 +360,7 @@ public final class WallFraming {
         double left = home[WallCanvas.LEFT] - (Math.max(0f, reachLeftScreens) + mL) * sw;
         double right = home[WallCanvas.RIGHT] + (Math.max(0f, reachRightScreens) + mR) * sw;
         double top = home[WallCanvas.TOP] - mT * sh;
-        double bottom = home[WallCanvas.BOTTOM] + mB * sh;
+        double bottom = home[WallCanvas.BOTTOM] + (Math.max(0f, reachBelowScreens) + mB) * sh;
         outCanvas[WallCanvas.LEFT] = (int) Math.max(0, Math.round(left));
         outCanvas[WallCanvas.TOP] = (int) Math.max(0, Math.round(top));
         outCanvas[WallCanvas.RIGHT] = (int) Math.min(photoWidth, Math.round(right));

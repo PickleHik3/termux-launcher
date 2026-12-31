@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import com.termux.app.chrome.HomeViewPolicy.Kind;
 import com.termux.app.wall.WallCanvas;
@@ -40,16 +41,30 @@ public class HomeViewPolicyTest {
         WallCanvasRecord next = shown(Kind.PLAIN_PHOTO, true, record);
         assertNotSame(record, next);
         assertEquals(framedToItsEdges(), record);
-        assertFalse("it has all the room", WallCanvas.roomInto(W, H, next.home, new int[4]));
+        assertFalse("it has all the room", WallCanvas.roomInto(W, H, next.home, null, new int[4]));
         assertSame("asked again, nothing changes", next, shown(Kind.PLAIN_PHOTO, true, next));
         assertNotNull("one stored without a framing too", shown(Kind.PLAIN_PHOTO, true, null));
     }
 
     @Test
-    public void aLayeredPhotoOrAStillKeepsItsOwnFraming() {
+    public void aStillKeepsItsOwnFraming() {
         WallCanvasRecord record = framedToItsEdges();
-        assertSame(record, shown(Kind.LAYERED_PHOTO, true, record));
         assertSame(record, shown(Kind.STILL, true, record));
+    }
+
+    @Test
+    public void aPhotoWithLayersHasEveryStepWholeAndItsMarginsAround() {
+        WallCanvasRecord record = framedToItsEdges();
+        assertSame("with Parallax off as it was framed", record, shown(Kind.LAYERED_PHOTO, false, record));
+        for (WallCanvasRecord stored : new WallCanvasRecord[] {record, null}) {
+            WallCanvasRecord next = shown(Kind.LAYERED_PHOTO, true, stored);
+            WallCanvas.Layout layout = new WallCanvas.Layout();
+            WallCanvas.layout(W, H, next.home, 1080, 2412, HomeViewPolicy.marginRule(Kind.LAYERED_PHOTO), new float[4], layout);
+            assertEquals(1080 * WallCanvas.STANDARD_REACH_LEFT, layout.reach[WallCanvas.LEFT], 2);
+            assertTrue(layout.reach[WallCanvas.RIGHT] >= 1080 * WallCanvas.ROOM_RIGHT - 3);
+            assertEquals(2412 * WallCanvas.STANDARD_REACH_BELOW, layout.reach[WallCanvas.BOTTOM], 2);
+            for (int side = 0; side < 4; side++) assertTrue("margin " + side, layout.margin[side] > 0);
+        }
     }
 
     @Test

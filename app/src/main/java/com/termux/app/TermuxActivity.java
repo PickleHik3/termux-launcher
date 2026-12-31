@@ -4545,9 +4545,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * with a managed wallpaper that can pan, as wide as the stored picture is at the screen's
      * height — one and a half screens from the picker, anchored at the screen's left edge, which
      * is where the Home place rests. Every surface samples the frame at its own screen position
-     * plus the live offset, so the frame's extra width is exactly the offset's travel. A picture
-     * cropped before the wide picker is one screen wide and answers the decor rect: it does not
-     * pan, and nothing is zoomed to pretend it can.
+     * plus the live offset, so the frame's extra width is exactly the offset's travel. A photo
+     * without the room its places need is shown larger while it moves ({@link #wallCanvasRecord}).
      *
      * <p>Also where {@link #mWallpaperFrame} is kept current, since every path that
      * cuts or aims at the frame asks for this rect first.</p>
@@ -4557,7 +4556,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Rect screen = getManagedWallpaperFrameRect();
         boolean panning = isWallpaperParallaxAvailable();
         com.termux.app.chrome.WallCanvasRecord record = shouldUseManagedWallpaperBlurSource()
-            ? wallCanvasRecord(panning) : null;
+            ? wallCanvasRecord(panning, screen.width(), screen.height()) : null;
         com.termux.app.wall.WallCanvas.MarginRule rule = record == null ? null : wallCanvasMarginRule();
         int managedWidth = 0, managedHeight = 0;
         if (record == null && panning) {
@@ -4722,21 +4721,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * need. Null for a wallpaper that is stored without one and needs no room.
      */
     @Nullable
-    private com.termux.app.chrome.WallCanvasRecord wallCanvasRecord(boolean moves) {
+    private com.termux.app.chrome.WallCanvasRecord wallCanvasRecord(boolean moves, int screenWidth, int screenHeight) {
         com.termux.app.chrome.WallpaperSourceFacts facts = wallpaperSourceFacts();
-        android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
         return com.termux.app.chrome.HomeViewPolicy.shown(wallpaperHomeViewKind(), moves, mWallCanvasRecord,
-            facts.managedWidth, facts.managedHeight, screen.widthPixels, screen.heightPixels);
+            facts.managedWidth, facts.managedHeight, screenWidth, screenHeight);
     }
 
     /** What the wallpaper on Home is, for {@link com.termux.app.chrome.HomeViewPolicy}. */
     @NonNull
     private com.termux.app.chrome.HomeViewPolicy.Kind wallpaperHomeViewKind() {
         if (mPreferences == null) return com.termux.app.chrome.HomeViewPolicy.Kind.PLAIN_PHOTO;
-        android.content.SharedPreferences prefs = mPreferences.getSharedPreferences();
-        return com.termux.app.chrome.HomeViewPolicy.kindOf(
-            !com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper.activeId(prefs).isEmpty(),
-            com.termux.app.chrome.scene.ShaderStore.readMotion(prefs).moves());
+        return com.termux.app.chrome.HomeViewPolicy.kindOf(mPreferences.getSharedPreferences());
     }
 
     /** The margins the wallpaper's canvas keeps for a Layered photo's layers; null for a photo. */

@@ -372,7 +372,7 @@ public final class WallpaperSlots {
         int[] portrait = ManagedWallpaper.portraitSize(app);
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
         boolean ok = ManagedWallpaper.apply(app, wm, staged, flags, portrait[0], portrait[1], prefs,
-            recentAs == null ? HomeViewPolicy.Kind.PLAIN_PHOTO : HomeViewPolicy.Kind.LAYERED_PHOTO);
+            !home ? null : recentAs == null ? HomeViewPolicy.Kind.PLAIN_PHOTO : HomeViewPolicy.Kind.LAYERED_PHOTO);
         if (!ok) {
             FramedPicture.delete(lockStaged);
             return "wallpaper_failed";

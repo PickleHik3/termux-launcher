@@ -147,71 +147,75 @@ public class LayeredPhotoWallpaperTest {
             new File(app.getCacheDir(), LayeredPhotoWallpaper.FRAMED_FILE).exists());
     }
 
-    @Test
-    public void framingCutsTheDefaultCanvasWithTheLayersMarginsAndRecordsTheHomeView()
-            throws IOException {
-        // A wide photo, 4000 x 2000, for a 100 x 200 screen: room for every margin and reach.
-        File photo = new File(filesDir, "wide.png");
-        writePng(photo, 4000, 2000);
+    /** The cut of {@code photo} for a 100 x 200 screen, framed as {@code home} ({@code null}: not framed). */
+    private WallCanvasRecord cut(int photoWidth, int photoHeight, int[] home) throws IOException {
+        File photo = new File(filesDir, "photo.png");
+        writePng(photo, photoWidth, photoHeight);
+        File homeView = new File(filesDir, "homeview");
+        WallCanvasRecord.fileFor(homeView).delete();
+        if (home != null) {
+            assertTrue(WallCanvasRecord.write(photo, new WallCanvasRecord(photoWidth, photoHeight, home, photoWidth,
+                photoHeight, new int[] {0, 0, photoWidth, photoHeight})));
+            com.termux.app.chrome.FramedPicture.carryFraming(photo, homeView);
+        }
         File to = new File(filesDir, "framed.png");
-        assertTrue(LayeredPhotoWallpaper.frame(photo, to, 100, 200, true));
-        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-        o.inJustDecodeBounds = true;
-        android.graphics.BitmapFactory.decodeFile(to.getPath(), o);
-        WallCanvasRecord record = WallCanvasRecord.read(to, o.outWidth, o.outHeight);
-        assertNotNull(record);
-        // Scaled so the home view is the screen's height.
-        assertEquals(200f, record.home[WallCanvas.BOTTOM] - record.home[WallCanvas.TOP], 1f);
-        float[] margins = new float[4];
-        LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT,
-            WallCanvas.STANDARD_REACH_RIGHT, margins);
-        WallCanvas.Layout layout = new WallCanvas.Layout();
-        WallCanvas.layout(record.pictureWidth, record.pictureHeight, record.home, 100, 200,
-            LayeredPhotoLayers::marginsInto, new float[4], layout);
-        assertEquals(WallCanvas.STANDARD_REACH_LEFT * 100, layout.reach[WallCanvas.LEFT], 1);
-        assertEquals(50, layout.reach[WallCanvas.RIGHT], 1);
-        assertEquals(Math.round(margins[WallCanvas.TOP] * 200), layout.margin[WallCanvas.TOP], 1);
-        assertTrue(layout.margin[WallCanvas.RIGHT] >= 5);
-    }
-
-    @Test
-    public void framingFollowsTheHomeViewTheUserFramed() throws IOException {
-        File photo = new File(filesDir, "wide.png");
-        writePng(photo, 4000, 2000);
-        // The framing step's whole photo and its record: a home view zoomed in at the left.
-        int[] home = {800, 400, 1300, 1400};
-        assertTrue(WallCanvasRecord.write(photo, new WallCanvasRecord(4000, 2000, home, 4000, 2000,
-            new int[] {0, 0, 4000, 2000})));
-        File dir = new File(filesDir, "made");
-        assertTrue(dir.mkdirs());
-        com.termux.app.chrome.FramedPicture.carryFraming(photo, new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME));
-        assertTrue(WallCanvasRecord.fileFor(new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)).isFile());
-        File to = new File(filesDir, "framed.png");
-        assertTrue(LayeredPhotoWallpaper.frame(photo, to, 100, 200, true,
-            new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)));
+        assertTrue(LayeredPhotoWallpaper.frame(photo, to, 100, 200, homeView));
         android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         android.graphics.BitmapFactory.decodeFile(to.getPath(), o);
         WallCanvasRecord record = WallCanvasRecord.read(to, o.outWidth, o.outHeight);
         assertNotNull(record);
         assertNotNull(record.source);
-        // The home view sits where it was framed: 1000 photo px tall, five per screen pixel.
-        int[] canvas = record.source;
-        float scale = (float) record.pictureWidth / (canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT]);
-        assertEquals(800, canvas[WallCanvas.LEFT] + record.home[WallCanvas.LEFT] / scale, 6f);
-        assertEquals(400, canvas[WallCanvas.TOP] + record.home[WallCanvas.TOP] / scale, 6f);
-        assertEquals(200f, record.home[WallCanvas.BOTTOM] - record.home[WallCanvas.TOP], 1f);
-        // Reach and margins around it, inside the photo.
-        assertTrue(canvas[WallCanvas.LEFT] < 800 && canvas[WallCanvas.RIGHT] > 1300);
-        assertTrue(canvas[WallCanvas.TOP] < 400 && canvas[WallCanvas.BOTTOM] > 1400);
-        // Without the record the default framing is used.
-        File other = new File(filesDir, "framed2.png");
-        assertTrue(LayeredPhotoWallpaper.frame(photo, other, 100, 200, true,
-            new File(filesDir, "missing")));
-        android.graphics.BitmapFactory.decodeFile(other.getPath(), o);
-        WallCanvasRecord plain = WallCanvasRecord.read(other, o.outWidth, o.outHeight);
-        assertNotNull(plain);
-        assertEquals(0, plain.source[WallCanvas.TOP]);
+        return record;
+    }
+
+    /** A rectangle in the cut, in the photo's pixels. */
+    private static int[] inPhoto(WallCanvasRecord cut, int[] rect) {
+        double scale = (double) (cut.source[WallCanvas.RIGHT] - cut.source[WallCanvas.LEFT]) / cut.pictureWidth;
+        int[] out = new int[4];
+        for (int side = 0; side < 4; side++)
+            out[side] = (int) Math.round(cut.source[side == WallCanvas.LEFT || side == WallCanvas.RIGHT ? WallCanvas.LEFT
+                : WallCanvas.TOP] + rect[side] * scale);
+        return out;
+    }
+
+    private static WallCanvasRecord shown(boolean moves, WallCanvasRecord record, int width, int height) {
+        return com.termux.app.chrome.HomeViewPolicy.shown(com.termux.app.chrome.HomeViewPolicy.Kind.LAYERED_PHOTO, moves,
+            record, width, height, 100, 200);
+    }
+
+    /**
+     * Whatever the photo and its framing, Home shows of the cut what the framing says of the whole photo: with
+     * Parallax off the home view as it was framed, with it on the larger view with its room. So neither the switch nor
+     * an update has to cut it again.
+     */
+    @Test
+    public void homeShowsTheSameOfTheCutAsOfThePhoto() throws IOException {
+        int[][] photos = {
+            // The screen's shape, as the app's own; framed from edge to edge; framed small in the middle.
+            {500, 1000}, {500, 1000, 0, 0, 500, 1000}, {500, 1000, 150, 200, 350, 600},
+            // Wide, framed at its left, its right and at the bottom; and one that is tall.
+            {2000, 1000}, {2000, 1000, 0, 0, 500, 1000}, {2000, 1000, 1500, 0, 2000, 1000}, {2000, 1000, 900, 600, 1100, 1000},
+            {600, 2000, 0, 500, 600, 1700}};
+        for (int[] photo : photos) {
+            String why = java.util.Arrays.toString(photo);
+            int w = photo[0], h = photo[1];
+            int[] home = photo.length == 2 ? null : java.util.Arrays.copyOfRange(photo, 2, 6);
+            WallCanvasRecord framed = home == null ? null : new WallCanvasRecord(w, h, home, w, h, null);
+            WallCanvasRecord cut = cut(w, h, home);
+            if (home != null) assertNear(why + " still", home, inPhoto(cut, cut.home));
+            WallCanvasRecord moving = shown(true, cut, cut.pictureWidth, cut.pictureHeight);
+            assertNear(why + " moving", shown(true, framed, w, h).home, inPhoto(cut, moving.home));
+            // Sharp where it stands largest: a pixel of the photo for each of the screen, or all the photo has.
+            int height = moving.home[WallCanvas.BOTTOM] - moving.home[WallCanvas.TOP];
+            assertEquals(why, 200, height, 3);
+        }
+    }
+
+    private static void assertNear(String why, int[] expected, int[] actual) {
+        for (int side = 0; side < 4; side++)
+            assertEquals(why + " " + java.util.Arrays.toString(expected) + " " + java.util.Arrays.toString(actual),
+                expected[side], actual[side], 12);
     }
 
     private static void writePng(File file, int width, int height) throws IOException {

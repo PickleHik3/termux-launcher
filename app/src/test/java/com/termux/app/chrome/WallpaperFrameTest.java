@@ -82,13 +82,7 @@ public class WallpaperFrameTest {
     }
 
     @Test
-    public void plainPhotoWithWorkspacesBelowMatches() {
-        assertParity(true, framed(), Kind.PLAIN_PHOTO, 0, 0);
-        assertParity(false, framed(), Kind.PLAIN_PHOTO, 0, 0);
-    }
-
-    @Test
-    public void plainPhotoWithWorkspacesBesideMatches() {
+    public void plainPhotoMatches() {
         assertParity(true, framed(), Kind.PLAIN_PHOTO, 0, 0);
         assertParity(false, framed(), Kind.PLAIN_PHOTO, 0, 0);
     }
@@ -96,13 +90,11 @@ public class WallpaperFrameTest {
     @Test
     public void layeredPhotoMatches() {
         assertParity(true, framed(), Kind.LAYERED_PHOTO, 0, 0);
-        assertParity(true, framed(), Kind.LAYERED_PHOTO, 0, 0);
         assertParity(false, framed(), Kind.LAYERED_PHOTO, 0, 0);
     }
 
     @Test
     public void shaderStillAndVideoMatch() {
-        assertParity(true, framed(), Kind.STILL, 0, 0);
         assertParity(true, framed(), Kind.STILL, 0, 0);
         assertParity(false, framed(), Kind.STILL, 0, 0);
     }

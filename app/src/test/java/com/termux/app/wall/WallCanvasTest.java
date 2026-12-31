@@ -199,14 +199,14 @@ public class WallCanvasTest {
     public void aPhotoOfTheScreensShapeStandsLargerForTheRoom() {
         int[] home = {0, 0, 1080, 2400};
         int[] roomy = new int[4];
-        assertTrue(WallCanvas.roomInto(1080, 2400, home, roomy));
+        assertTrue(WallCanvas.roomInto(1080, 2400, home, null, roomy));
         assertRoom(1080, 2400, roomy);
         assertEquals("the top stays", 0, roomy[WallCanvas.TOP]);
         assertEquals("larger by the four rows, 1.4 times", 2400 / 1.4f, roomy[WallCanvas.BOTTOM], 1.5f);
         assertEquals("the screen's shape is kept", 1080f / 2400f,
             (roomy[WallCanvas.RIGHT] - roomy[WallCanvas.LEFT]) / (float) roomy[WallCanvas.BOTTOM], 1e-3f);
         int[] again = new int[4];
-        assertTrue("a second pass changes nothing", !WallCanvas.roomInto(1080, 2400, roomy, again));
+        assertTrue("a second pass changes nothing", !WallCanvas.roomInto(1080, 2400, roomy, null, again));
         assertArrayEquals(roomy, again);
     }
 
@@ -214,7 +214,7 @@ public class WallCanvasTest {
     public void aFramingWithTheRoomIsLeftAsItIs() {
         int[] home = {500, 400, 1040, 1600};
         int[] roomy = new int[4];
-        assertTrue(!WallCanvas.roomInto(3000, 3000, home, roomy));
+        assertTrue(!WallCanvas.roomInto(3000, 3000, home, null, roomy));
         assertArrayEquals(home, roomy);
     }
 
@@ -222,7 +222,7 @@ public class WallCanvasTest {
     public void aFramingZoomedInAtAnEdgeMovesAndKeepsItsSize() {
         // Zoomed in twofold on the picture's lower right corner.
         int[] roomy = new int[4];
-        assertTrue(WallCanvas.roomInto(1080, 2400, new int[] {540, 1200, 1080, 2400}, roomy));
+        assertTrue(WallCanvas.roomInto(1080, 2400, new int[] {540, 1200, 1080, 2400}, null, roomy));
         assertRoom(1080, 2400, roomy);
         assertEquals("no larger than it was framed", 540, roomy[WallCanvas.RIGHT] - roomy[WallCanvas.LEFT]);
         assertEquals("only as far up as the rows need", 2400 - 1.4f * 1200, roomy[WallCanvas.TOP], 1.5f);
@@ -239,7 +239,7 @@ public class WallCanvasTest {
             int left = random.nextInt(width - w + 1), top = random.nextInt(height - h + 1);
             int[] home = {left, top, left + w, top + h};
             int[] roomy = new int[4];
-            boolean changed = WallCanvas.roomInto(width, height, home, roomy);
+            boolean changed = WallCanvas.roomInto(width, height, home, null, roomy);
             String why = width + "x" + height + " " + java.util.Arrays.toString(home) + " " + java.util.Arrays.toString(roomy);
             assertEquals(why, changed, !java.util.Arrays.equals(home, roomy));
             assertRoom(width, height, roomy);
