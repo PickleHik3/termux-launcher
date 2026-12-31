@@ -5,11 +5,14 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
+import android.content.ComponentName;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.os.Binder;
 import android.os.Build;
 import android.os.Looper;
+import android.os.RemoteException;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,6 +21,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.HostedOwner;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.tiling.KeyboardFold;
 import com.termux.app.tiling.PaneKind;
@@ -25,6 +29,11 @@ import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingDesktopStore;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingPane;
+import com.termux.app.wayland.ILinuxWindows;
+import com.termux.app.wayland.ILinuxWindowsCallback;
+import com.termux.app.wayland.LinuxWindowIcons;
+import com.termux.app.wayland.LinuxWindowsController;
+import com.termux.app.wayland.LinuxWindowsService;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
@@ -42,6 +51,8 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.lang.reflect.Array;
+import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,7 +67,8 @@ import java.util.TreeSet;
 /**
  * The view only draws. Panes opened, moved, floated and closed, the keyboard, a turn, another look, in any order:
  * after each step a page made anew from the model shows what the one shows that lived through all of it, so the
- * view knows nothing the model does not, and laying out once more changes nothing.
+ * view knows nothing the model does not, and laying out once more changes nothing. The Linux windows are the app's own
+ * controller's, and Home holds Floats too: after each step the focused pane alone says which of them has the keys.
  */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -112,15 +124,32 @@ public class DesktopMixTest {
                 run.settle();
                 // As the app does once a shell has a folder.
                 run.desktop.refreshHeaders();
+                run.apps.differ("seed " + seed, red);
                 Shown lived = run.shown();
                 run.desktop.onRoomChanged();
                 run.settle();
                 Shown again = run.shown();
                 lived.differs(again, "seed " + seed + ", laid out once more", run.done, red);
                 run.view().keepPages(Collections.<Integer>emptySet());
+                run.view().setHomeFloats(null, Collections.<TilingDesktopView.FloatSpec>emptyList(), com.termux.app.tiling.FloatGeometry.Room.of(0f, 0f, 0f, 0f, 0f, 0f));
                 run.desktop.onRoomChanged();
                 run.settle();
                 again.differs(run.shown(), "seed " + seed + ", made anew", run.done, red);
+            }
+            run.end();
+        }
+        assertEquals(Collections.emptyList(), red);
+    }
+
+    /** What each Linux app is told of its window is what the window's pane is. */
+    @Test public void aLinuxWindowIsToldWhatItsPaneIs() throws Exception {
+        List<String> red = new ArrayList<>();
+        for (int seed = 0; seed < RUNS; seed++) {
+            Run run = new Run(seed);
+            for (int i = 0; i < STEPS; i++) {
+                run.linuxStep();
+                run.settle();
+                run.apps.differ("seed " + seed, red);
             }
             run.end();
         }
@@ -167,15 +196,14 @@ public class DesktopMixTest {
         boolean up;
         boolean turned;
         int search;
-        long nextLinux = 70;
-        final List<Long> linux = new ArrayList<>();
+        final Apps apps = new Apps(this);
         boolean fold, bottom, off, single = true, alone;
 
         Run(int seed) throws Exception {
             this.seed = seed;
             random = new Random(seed);
             TilingDesktop.forgetProcessCopy();
-            host = new Host();
+            host = new Host(apps);
             host.motion = seed % 2 == 1;
             ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class, "setDurationScale",
                 ReflectionHelpers.ClassParameter.from(float.class, host.motion ? 1f : 0f));
@@ -184,6 +212,7 @@ public class DesktopMixTest {
             host.panes = new TerminalPaneController(new PaneHost(), new FrameLayout(mActivity), LayoutInflater.from(mActivity));
             desktop = new TilingDesktop(mActivity, host, new TilingDesktopStore(new File(folder.newFolder(), "tiling.json")), true, Runnable::run);
             mStarted.add(desktop);
+            mRoot.addView(host.home, new FrameLayout.LayoutParams(1000, 2000));
             mRoot.addView(desktop.view(), new FrameLayout.LayoutParams(1000, 2000));
             settle();
             host.ready = true;
@@ -191,6 +220,8 @@ public class DesktopMixTest {
             desktop.setBareGroundSink((ground, bare) -> { });
             desktop.onServiceConnected();
             desktop.onShellsReady();
+            settle();
+            apps.start();
             settle();
             look();
             if (random.nextInt(3) == 0) desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
@@ -202,9 +233,11 @@ public class DesktopMixTest {
         TilingDesktopView view() { return (TilingDesktopView) desktop.view(); }
 
         void end() {
+            apps.controller.stop();
             desktop.onDestroy();
             mStarted.remove(desktop);
             mRoot.removeView(desktop.view());
+            mRoot.removeView(host.home);
         }
 
         void settle() {
@@ -235,6 +268,7 @@ public class DesktopMixTest {
         void room() {
             int width = turned ? 2000 : 1000, height = turned ? 1000 : 2000;
             desktop.view().setLayoutParams(new FrameLayout.LayoutParams(width, up ? height * 6 / 10 : height));
+            host.home.setLayoutParams(new FrameLayout.LayoutParams(width, height));
             Shadows.shadowOf(Looper.getMainLooper()).idle();
             desktop.onRoomChanged();
         }
@@ -242,10 +276,11 @@ public class DesktopMixTest {
         List<Long> ids() {
             List<Long> ids = new ArrayList<>();
             for (int n = 1; n <= desktop.stack().workspaceCount(); n++) for (TilingPane p : desktop.stack().workspace(n).panes()) ids.add(p.id());
+            for (TilingPane p : desktop.stack().homeFloats(0)) ids.add(p.id());
             return ids;
         }
 
-        void step() {
+        void step() throws RemoteException {
             List<Long> ids = ids();
             long id = ids.isEmpty() ? -1 : ids.get(random.nextInt(ids.size()));
             long other = ids.isEmpty() ? -1 : ids.get(random.nextInt(ids.size()));
@@ -257,17 +292,12 @@ public class DesktopMixTest {
                 case 2: run(TilingInput.Command.NEW_WINDOW); break;
                 case 3:
                     if (random.nextBoolean()) { run(TilingInput.Command.SPLIT_OTHER); break; }
-                    linux.add(nextLinux);
-                    did("linux opens " + nextLinux);
-                    desktop.linuxWindowOpened(nextLinux++, "firefox", "Firefox", false);
+                    apps.open(0L);
                     break;
                 case 4: run(TilingInput.Command.FLOAT); break;
                 case 5:
-                    if (!linux.isEmpty() && random.nextBoolean()) {
-                        long gone = linux.remove(random.nextInt(linux.size()));
-                        did("linux gone " + gone);
-                        desktop.linuxWindowGone(gone);
-                    } else run(TilingInput.Command.CLOSE);
+                    if (!apps.windows.isEmpty() && random.nextBoolean()) apps.close(apps.any());
+                    else run(TilingInput.Command.CLOSE);
                     break;
                 case 6: run(TilingInput.Command.PIN); break;
                 case 7: case 8: run(TilingInput.Command.TOGGLE_FULLSCREEN); break;
@@ -275,7 +305,7 @@ public class DesktopMixTest {
                 case 11: did("minimise " + id); desktop.setPaneMinimised(id, true); break;
                 case 12: did("show " + id); desktop.setPaneMinimised(id, false); break;
                 case 13: case 14: did("focus " + id); desktop.focusPane(id); break;
-                case 15: { int n = 1 + random.nextInt(count); did("send " + id + " to " + n); desktop.movePane(id, Place.workspace(n)); break; }
+                case 15: { int n = random.nextInt(count + 1); did("send " + id + " to " + n); desktop.movePane(id, n == 0 ? Place.home(0) : Place.workspace(n)); break; }
                 case 16: { int a = 1 + random.nextInt(count), b = 1 + random.nextInt(count); did("workspace " + a + " to " + b); desktop.moveWorkspace(a, b); break; }
                 case 17: did("tab " + id + " on " + other); if (id != other) desktop.joinTab(id, other); break;
                 case 18: { int n = random.nextInt(count + 1); did("go " + n); desktop.goTo(n == 0 ? Place.home(0) : Place.workspace(n)); break; }
@@ -298,6 +328,18 @@ public class DesktopMixTest {
             }
         }
 
+        void linuxStep() throws RemoteException {
+            int pick = random.nextInt(12);
+            if (apps.windows.isEmpty() || pick == 0 && apps.windows.size() < 6) apps.open(0L);
+            else if (pick == 1) { long over = apps.any(); if (apps.windows.get(over) == 0L) apps.open(over); else apps.close(over); }
+            else if (pick == 2) apps.close(apps.any());
+            else if (pick <= 4) apps.askFull(random.nextBoolean() && apps.focused != 0L ? apps.focused : apps.any(), random.nextInt(3) > 0);
+            else if (pick == 5) apps.askFront(apps.any());
+            else if (pick == 6) run(TilingInput.Command.FLOAT);
+            else if (pick == 7) { List<Long> ids = ids(); long id = ids.get(random.nextInt(ids.size())); did("focus " + id); desktop.focusPane(id); }
+            else step();
+        }
+
         void run(TilingInput.Command c) { did(c.name()); desktop.run(c); }
         void did(String what) { done.add(what); }
 
@@ -308,6 +350,7 @@ public class DesktopMixTest {
             TilingDesktopView view = view();
             shown.width = view.getWidth();
             shown.views.put("front", desktop.stack().current() + " at " + view.position() + ", visible " + view.getVisibility());
+            stands(shown, "Home", host.home);
             for (int level = 1; level <= desktop.stack().workspaceCount(); level++) {
                 if (!view.hasPage(level)) continue;
                 TilingDesktopView.Page page = view.pageAt(level);
@@ -352,18 +395,159 @@ public class DesktopMixTest {
         }
     }
 
+    /**
+     * The Linux apps: their windows come and go through the app's own controller, the tiles lend them as the
+     * activity does, and what the host is told of each is kept.
+     */
+    private final class Apps implements LinuxAppContent.Host {
+        final Run run;
+        final LinuxWindowsController controller;
+        private ILinuxWindowsCallback mCallback;
+        /** Each open window's parent, 0 for a window of its own. */
+        final TreeMap<Long, Long> windows = new TreeMap<>();
+        long next = 70;
+        long focused;
+        final Set<Long> full = new TreeSet<>();
+        final Set<Long> drawn = new TreeSet<>();
+        /** What the desktop said wrong as a window was told of the keys. */
+        final List<String> early = new ArrayList<>();
+
+        Apps(@NonNull Run run) {
+            this.run = run;
+            Application app = mActivity.getApplication();
+            Binder binder = new Binder();
+            ILinuxWindows service = (ILinuxWindows) Proxy.newProxyInstance(ILinuxWindows.class.getClassLoader(),
+                new Class<?>[] {ILinuxWindows.class}, (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "addCallback": mCallback = (ILinuxWindowsCallback) args[0]; break;
+                        case "asBinder": return binder;
+                        case "setFocus": focused = windows.containsKey((long) args[0]) ? (long) args[0] : 0L; break;
+                        case "setFullscreen": told(full, args); break;
+                        case "setVisible": told(drawn, args); break;
+                        case "close": gone((long) args[0]); break;
+                        default:
+                    }
+                    Class<?> type = method.getReturnType();
+                    return type.isPrimitive() && type != void.class ? Array.get(Array.newInstance(type, 1), 0) : null;
+                });
+            binder.attachInterface(service, ILinuxWindows.DESCRIPTOR);
+            Shadows.shadowOf(app).setComponentNameAndServiceForBindService(new ComponentName(app, LinuxWindowsService.class), binder);
+            controller = new LinuxWindowsController(app, new LinuxWindowsController.Host() {
+                @Override public void addWindow(long id, boolean goTo, @Nullable String appId, @Nullable String name) {
+                    run.desktop.linuxWindowOpened(id, appId, name, !goTo);
+                }
+                @Override public void addWindowAside(long id, @Nullable String appId, @Nullable String name, @NonNull Runnable outOfSight) {
+                    run.desktop.linuxWindowOpenedAside(id, appId, name, outOfSight);
+                }
+                @Override public int moves() { return run.desktop.moves(); }
+                @Override public void removeWindow(long id) { run.desktop.linuxWindowGone(id); }
+                @Override public void removeAllWindows() { run.desktop.linuxWindowsGone(); }
+                @Override public void goToWindow(long id) { run.desktop.showLinuxWindow(id); }
+                @Override public LinuxFullScreen fullScreen() { return run.desktop; }
+                @Override public void notice(@NonNull String text) { }
+                @Override public void windowsChanged() { }
+                @Nullable @Override public String appName(@NonNull String appId) { return "Firefox"; }
+                @NonNull @Override public LinuxWindowIcons.Lookup iconLookup() { return LinuxWindowIcons.Lookup.NONE; }
+            });
+        }
+
+        private void told(@NonNull Set<Long> those, @NonNull Object[] args) {
+            if ((boolean) args[1]) those.add((long) args[0]); else those.remove((long) args[0]);
+        }
+
+        void start() { controller.start(); }
+
+        long any() { return new ArrayList<>(windows.keySet()).get(run.random.nextInt(windows.size())); }
+
+        void open(long parent) throws RemoteException {
+            long id = next++;
+            run.did(parent == 0L ? "linux opens " + id : "dialog " + id + " over " + parent);
+            windows.put(id, parent);
+            drawn.add(id);
+            mCallback.onWindowCreated(id, "Firefox", "firefox", 1234,
+                parent == 0L ? 0 : ILinuxWindows.WINDOW_CLASS_DIALOG << ILinuxWindows.WINDOW_CLASS_SHIFT, parent);
+        }
+
+        void close(long id) throws RemoteException {
+            run.did("linux gone " + id);
+            gone(id);
+        }
+
+        /** An app's window goes, its dialogs before it. */
+        private void gone(long id) throws RemoteException {
+            for (long over : new ArrayList<>(windows.keySet())) if (Long.valueOf(id).equals(windows.get(over))) gone(over);
+            if (windows.remove(id) == null) return;
+            full.remove(id);
+            drawn.remove(id);
+            if (focused == id) focused = 0L;
+            mCallback.onWindowDestroyed(id);
+        }
+
+        void askFull(long id, boolean on) throws RemoteException {
+            run.did(id + (on ? " asks for the screen" : " gives the screen back"));
+            mCallback.onFullscreenRequest(id, on);
+        }
+
+        void askFront(long id) throws RemoteException {
+            run.did(id + " asks for the front");
+            mCallback.onActivationRequest(id);
+        }
+
+        /** Adds what an app was told that its pane says otherwise. */
+        void differ(@NonNull String when, @NonNull List<String> red) {
+            TilingPane front = run.desktop.stack().pane(run.desktop.stack().focusedPaneId());
+            long keys = 0L;
+            for (long id : windows.keySet()) {
+                if (windows.get(id) != 0L) continue;
+                TilingPane pane = run.desktop.stack().pane(run.desktop.paneOfLinux(id));
+                if (pane == null) { red.add("\n" + when + ": " + id + " has no pane after " + run.done); continue; }
+                if (pane == front) keys = id;
+                if (full.contains(id) && !pane.isFullScreen())
+                    red.add("\n" + when + ": " + id + " is told it has the screen after " + run.done);
+                View frame = controller.paneFrame(id);
+                boolean seen = frame != null && frame.isShown();
+                if (seen != drawn.contains(id))
+                    red.add("\n" + when + ": " + id + (seen ? " shows and is told not to draw" : " draws out of sight") + " after " + run.done);
+            }
+            long owner = focused == 0L ? 0L : windows.getOrDefault(focused, 0L) == 0L ? focused : windows.get(focused);
+            if (run.desktop.focusedLinuxWindow() != keys)
+                red.add("\n" + when + ": the desktop types into " + run.desktop.focusedLinuxWindow() + ", the focused pane's window is " + keys + " after " + run.done);
+            for (String what : early) red.add("\n" + when + ": " + what + " after " + run.done);
+            early.clear();
+            TerminalPaneController.Window typed = run.host.panes.focusedHomeFloat();
+            TerminalPaneController.Window shell = front == null || front.kind() != PaneKind.SHELL || run.view().frameOf(front.id()) == null
+                ? null : run.host.panes.hostedFloatFor(HostedOwner.workspacePane(front.id()));
+            if (typed != shell) red.add("\n" + when + ": the terminal with the keys is not the focused pane " + (front == null ? "none" : front.id() + " " + front.kind()) + " after " + run.done);
+            if (owner != keys) red.add("\n" + when + ": the keys are with " + focused + ", the focused pane's window is " + keys + " after " + run.done);
+        }
+
+        @Nullable @Override public View take(long id) { return controller.takeIntoPane(id); }
+        @Override public void release(long id) { controller.releasePane(id); }
+        @Override public void focus(long id, boolean on) {
+            // The keyboard is settled from in here: it must read the new owner already.
+            if ((run.desktop.focusedLinuxWindow() == id) != on) early.add(id + (on ? " takes" : " gives up") + " the keys and the desktop says " + run.desktop.focusedLinuxWindow());
+            controller.setPaneFocus(on ? id : 0L);
+        }
+        @Override public void askClose(long id) { controller.askClose(id); }
+        @Override public boolean toggleKeyboard(long id) { return false; }
+        @Override public void panesLaidOut() { controller.onTilesLaidOut(); }
+    }
+
     private static final class PaneHost implements TerminalPaneController.Host {
         @Override public void configurePaneView(TerminalView view) { }
         @Override public void onActivePaneChanged() { }
     }
 
-    private final class Host implements TilingDesktop.Host {
+    private final class Host implements TilingDesktop.Host, HomeRow {
+        final FrameLayout home = new FrameLayout(mActivity);
         TerminalPaneController panes;
         boolean ready;
         boolean motion;
         final Map<String, TerminalSession> live = new HashMap<>();
-        private final Content mLinux = new Content();
+        private final LinuxAppContent mLinux;
         private final Content mDisplay = new Content();
+
+        Host(@NonNull Apps apps) { mLinux = new LinuxAppContent(apps); }
 
         @Nullable @Override public TerminalPaneController panes() { return panes; }
         @Override public boolean shellsReady() { return ready; }
@@ -377,6 +561,9 @@ public class DesktopMixTest {
         @Override public void killShell(@NonNull TerminalSession shell) { live.remove(shell.mHandle); }
         @Override public void confirmClose(@NonNull TerminalSession shell, @Nullable Rect over, @NonNull Runnable close) { close.run(); }
         @Override public boolean reducedMotion() { return !motion; }
+        @NonNull @Override public HomeRow homeRow() { return this; }
+        @Override public ViewGroup homeFloatLayer() { return home; }
+        @NonNull @Override public List<Integer> homePageIds() { return java.util.Arrays.asList(0, 1); }
         @Nullable @Override public TilingPaneContent content(@NonNull PaneKind kind) {
             return kind == PaneKind.LINUX_APP ? mLinux : kind == PaneKind.DISPLAY ? mDisplay : null;
         }
