@@ -33,6 +33,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.chrome.BareGround;
 import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.terminal.HostedFloatSlot;

@@ -3870,7 +3870,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     private ControlBarFront homeFront() {
         boolean ai = mAiPage.shows();
-        return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront(), ai, ai && mAiPage.inFront());
+        return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront(), ai, ai && mAiPage.behind());
     }
 
     // ---- what a touch on the view asks -----------------------------------------------------------
