@@ -80,6 +80,11 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
         return sInstance != null && sInstance.control.isSeen(chatId);
     }
 
+    /** What the user opened to that chat goes with it. */
+    static synchronized void chatDeleted(long chatId) {
+        if (sInstance != null) sInstance.control.forget(chatId);
+    }
+
     @Override
     public void onPhone(@NonNull PhoneControl.State state, long chatId) {
         main.post(() -> {

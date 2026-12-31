@@ -49,7 +49,7 @@ public class AnswerTurnsTest {
     }
 
     private Generation answer(long chat, long message) {
-        LiveAnswer live = new LiveAnswer(chat, store, () -> 1L, () -> { });
+        LiveAnswer live = new LiveAnswer(store, () -> 1L, () -> { });
         live.storedAs(message);
         return new Generation(chat, null, message, store, live, g -> null, g -> null);
     }

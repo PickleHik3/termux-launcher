@@ -154,6 +154,11 @@ public final class PhoneControl {
         opened.computeIfAbsent(chatId, id -> new HashSet<>()).add(name);
     }
 
+    /** The chat is gone, and what the user opened to it. */
+    public synchronized void forget(long chatId) {
+        opened.remove(chatId);
+    }
+
     /** What was in front when the phone was last looked at for that chat; null when it was not. */
     @Nullable
     synchronized PhoneScreen screen(long chatId) {

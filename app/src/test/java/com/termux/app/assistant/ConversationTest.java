@@ -608,6 +608,7 @@ public class ConversationTest {
         assertTrue("not before Undo is over", runner.gone.isEmpty());
         // The next delete ends the first one's Undo, and has a tick of its own.
         c.delete(Collections.singleton(b), false);
+        settle();
         assertEquals(Collections.singletonList(a + " with files"), runner.gone);
         c.delete(Collections.singleton(back), true);
         assertTrue(c.undoDelete(back));

@@ -1089,26 +1089,25 @@ final class Conversation {
         deleted = Collections.emptySet();
         io.execute(() -> {
             // With those that were started, or not yet known of, as the chats were taken out.
-            Set<Long> all = store.withAgents(gone), late = new LinkedHashSet<>(all);
-            late.removeAll(gone);
+            Set<Long> all = store.withAgents(gone), removed = new LinkedHashSet<>();
             try {
                 for (long id : all) {
                     AssistantCards.shared().forget(store.messages(id));
                     store.deleteChat(id);
+                    removed.add(id);
                 }
             } catch (RuntimeException e) {
                 // A phone with no room left keeps the chat, and the list shows it again.
                 android.util.Log.w("Conversation", "Could not delete: " + e.getMessage());
             }
             runner.setAside(gone, false);
-            if (!late.isEmpty()) main.execute(() -> {
-                for (long id : late) {
+            main.execute(() -> {
+                for (long id : removed) {
                     if (runner.isGenerating(id)) runner.stop(id);
                     runner.chatDeleted(id, files);
                 }
             });
         });
-        for (long id : gone) runner.chatDeleted(id, files);
         loadRecent();
         changed(Change.LISTS);
     }

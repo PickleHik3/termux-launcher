@@ -16,7 +16,6 @@ import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.app.assistant.agent.AgentImage;
 import com.termux.app.assistant.agent.AgentLoop;
-import com.termux.app.assistant.agent.AgentTranscript;
 import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.extensions.AssistantExtensions;
@@ -42,7 +41,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
@@ -150,7 +148,6 @@ public final class AssistantEngine implements Conversation.Runner {
 
     private final AssistantChatStore store;
     private final ChatTransport transport;
-    private final Executor streamExecutor;
     private final Executor controlExecutor;
     private final Executor notifier;
     private final LongSupplier clock;
@@ -158,11 +155,11 @@ public final class AssistantEngine implements Conversation.Runner {
     private final AnswerKit kit;
     /** Which chat is answered, and which waits. */
     private final AnswerTurns turns;
+    private final ChatRemoval removal;
     /** Writes down what online requests take; null for nobody. */
     @Nullable private volatile UsageMeter meter;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     @Nullable private volatile OtherAgents others;
-    @Nullable private volatile AssistantStorage storage;
     /** Told how many days old output is kept, when that may be news: the daily clean-up is planned by it. */
     @NonNull private volatile IntConsumer daily = keepDays -> { };
 
@@ -199,10 +196,18 @@ public final class AssistantEngine implements Conversation.Runner {
         this.kit = new AnswerKit(store, clock, cards, registrySupplier, windowSource, modelIdSupplier);
         this.turns = new AnswerTurns(streamExecutor, MOST_ONLINE, this::make);
         this.transport = transport;
-        this.streamExecutor = streamExecutor;
         this.controlExecutor = controlExecutor;
         this.notifier = notifier;
         this.clock = clock;
+        this.removal = new ChatRemoval(kit, turns, new ChatRemoval.Chats() {
+            @Override public void stop(long chatId) {
+                AssistantEngine.this.stop(chatId);
+            }
+
+            @Override public void changed() {
+                notifyChats();
+            }
+        }, controlExecutor, streamExecutor, notifier, clock);
     }
 
     public static synchronized AssistantEngine getInstance(@NonNull Context context) {
@@ -242,21 +247,21 @@ public final class AssistantEngine implements Conversation.Runner {
             AssistantInbox.shared().setEnds(new AssistantInbox.Ends() {
                 @Override public void add(@NonNull AssistantChatStore.End end, @NonNull Runnable written) {
                     control.execute(() -> {
-                        onDisk(() -> store.addEnd(end));
+                        ChatRemoval.onDisk(() -> store.addEnd(end));
                         main.post(written);
                     });
                 }
 
                 @Override public void restore(@NonNull AssistantChatStore.End end, @NonNull Runnable written) {
                     control.execute(() -> {
-                        onDisk(() -> store.restoreEnd(end));
+                        ChatRemoval.onDisk(() -> store.restoreEnd(end));
                         main.post(written);
                     });
                 }
 
                 @Override public void remove(long chatId, @NonNull Runnable written) {
                     control.execute(() -> {
-                        onDisk(() -> store.removeEnd(chatId));
+                        ChatRemoval.onDisk(() -> store.removeEnd(chatId));
                         main.post(written);
                     });
                 }
@@ -316,14 +321,14 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     void setStorage(@NonNull AssistantStorage storage, @NonNull IntConsumer daily) {
-        this.storage = storage;
+        removal.setStorage(storage);
         this.daily = daily;
     }
 
     /** What the Assistant keeps on the phone, to show and remove. */
     @NonNull
     public AssistantStorage storage() {
-        return java.util.Objects.requireNonNull(storage);
+        return removal.storage();
     }
 
     /** How many days what the tools printed is kept in a chat after its last use; 0 for as long as the chat. */
@@ -343,25 +348,7 @@ public final class AssistantEngine implements Conversation.Runner {
      */
     @WorkerThread
     void cleanUp(@NonNull BooleanSupplier stopped) {
-        int days = store.keepDays();
-        AssistantStorage storage = this.storage;
-        AssistantAgent agent = kit.agent;
-        if (days == 0 || storage == null) return;
-        long now = clock.getAsLong(), before = now - TimeUnit.DAYS.toMillis(days);
-        if (agent != null) agent.trimOutputs(turns::works, now);
-        clearGone(storage);
-        for (long chat : store.longSteps(before, AgentTranscript.LONG_RESULT_CHARS)) {
-            if (stopped.getAsBoolean()) return;
-            if (!turns.works(chat)) store.rewriteSteps(chat, before, AgentTranscript::shortened);
-        }
-        store.compact();
-    }
-
-    /** What goes with a chat, of chats that are no more: the app may have ended before it was all removed. */
-    private static void clearGone(AssistantStorage storage) {
-        storage.clearGone(AssistantStorage.Kind.PICTURES);
-        storage.clearGone(AssistantStorage.Kind.OUTPUT);
-        storage.clearGone(AssistantStorage.Kind.CHATS);
+        removal.cleanUp(stopped);
     }
 
     void setExtensions(@Nullable AssistantExtensions extensions) {
@@ -486,7 +473,7 @@ public final class AssistantEngine implements Conversation.Runner {
             () -> TerminalActionDispatcher.getInstance().redressChrome()));
     }
 
-    private static Thread daemon(Runnable r, String name) {
+    static Thread daemon(Runnable r, String name) {
         Thread t = new Thread(r, name);
         t.setDaemon(true);
         return t;
@@ -537,69 +524,12 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** Deletes a chat for good, with its answer being written; {@code files}: and what was made in it. Main thread. */
     public void deleteChat(long chatId, boolean files) {
-        // First in line, as in deleteAllChats.
-        controlExecutor.execute(() -> {
-            List<StartedAgent> its = store.agentsStartedBy(chatId);
-            onDisk(() -> {
-                kit.cards.forget(store.messages(chatId));
-                store.deleteChat(chatId);
-                store.compact();
-            });
-            // An agent's chat is part of the one that started it.
-            for (StartedAgent each : its) notifier.execute(() -> deleteChat(each.chatId, files));
-            notifyChats();
-        });
-        stop(chatId);
-        chatDeleted(chatId, files);
+        removal.delete(chatId, files);
     }
 
     @Override
     public void chatDeleted(long chatId, boolean files) {
-        kit.approvals.forgetChat(chatId);
-        AssistantStorage storage = this.storage;
-        AssistantAgent agent = kit.agent;
-        // In line behind what stops the chat's commands: one that still ran would write into what is being removed.
-        controlExecutor.execute(() -> {
-            if (agent != null) agent.chatDeleted(chatId);
-            closeAgent(chatId);
-            if (files && storage != null) removeFiles(() -> storage.deleteFiles(chatId));
-            if (storage != null) storage.clearGone(AssistantStorage.Kind.CHATS);
-        });
-        deleteImages(chatId);
-        AssistantExtensions extensions = kit.extensions;
-        if (extensions != null) extensions.chatDeleted(chatId);
-        AssistantTerminal shell = kit.terminal;
-        if (shell != null) shell.endChat(chatId);
-    }
-
-    /** Ends the program of the chat's agent and closes its web page, which may take a moment: on a thread of its own. */
-    private void closeAgent(long chatId) {
-        AgentLinks links = kit.links;
-        streamExecutor.execute(() -> {
-            if (links != null) links.close(chatId);
-            AssistantWeb.chatDeleted(chatId);
-        });
-    }
-
-    /** This process is the home screen's: a phone with no room left keeps what it had, and the list still shows it. */
-    private static void onDisk(Runnable work) {
-        try {
-            work.run();
-        } catch (RuntimeException e) {
-            Log.w(LOG_TAG, "Could not be stored: " + e.getMessage());
-        }
-    }
-
-    /** On a thread of its own: a project can be a hundred thousand files, and Stop waits for nobody. */
-    private void removeFiles(Runnable work) {
-        Thread thread = daemon(() -> {
-            // What a command left in the background still writes stays, and can be deleted.
-            turns.awaitStopped(5_000L);
-            work.run();
-            notifyChats();
-        }, "assistant-files");
-        thread.setPriority(Thread.MIN_PRIORITY);
-        thread.start();
+        removal.gone(chatId, files);
     }
 
     /**
@@ -607,43 +537,17 @@ public final class AssistantEngine implements Conversation.Runner {
      * made in the chats, those deleted before too. Main thread; the disk is worked on later.
      */
     public void deleteAllChats(boolean files) {
-        // The chats first in line: a question that waits behind an answer stopped below finds none to be asked in.
-        controlExecutor.execute(() -> {
-            List<AssistantChat> gone = store.allChats();
-            onDisk(store::deleteAllChats);
-            // One that was begun meanwhile has no chat any more.
-            for (long chat : generatingChats()) stop(chat);
-            AssistantAgent agent = kit.agent;
-            if (agent != null) for (AssistantChat chat : gone) agent.chatDeleted(chat.id);
-            for (AssistantChat chat : gone) closeAgent(chat.id);
-            for (AssistantChat chat : gone) deleteImages(chat.id);
-            store.compact();
-            AssistantStorage storage = this.storage;
-            if (storage != null) {
-                clearGone(storage);
-                // Behind the stops above, as in chatDeleted.
-                if (files) controlExecutor.execute(() -> removeFiles(() -> storage.clearGone(AssistantStorage.Kind.FILES)));
-            }
-            notifyChats();
-        });
-        for (long chat : generatingChats()) stop(chat);
-        kit.approvals.forgetAllChats();
-        AssistantTerminal shell = kit.terminal;
-        if (shell != null) shell.endAllChats();
-        AssistantExtensions extensions = kit.extensions;
-        if (extensions != null) extensions.allChatsDeleted();
+        removal.deleteAll(files);
     }
 
     /** Removes the sandbox with all that was installed and saved in it, unless a chat works in it. In line behind a deletion of chats. */
     public void deleteSandbox() {
-        AssistantStorage storage = this.storage;
-        if (storage != null) controlExecutor.execute(() -> removeFiles(storage::deleteSandbox));
+        removal.deleteSandbox();
     }
 
     /** Deletes the Assistant's own browser profile, and closes its pages. */
     public void deleteWeb() {
-        AssistantStorage storage = this.storage;
-        if (storage != null) controlExecutor.execute(() -> removeFiles(storage::deleteWeb));
+        removal.deleteWeb();
     }
 
     /** The id of the answer being written in the chat, or 0. */
@@ -663,7 +567,7 @@ public final class AssistantEngine implements Conversation.Runner {
     @NonNull
     private Generation generation(long chatId, @Nullable String text, long retryMessageId) {
         LiveAnswer[] made = new LiveAnswer[1];
-        LiveAnswer live = made[0] = new LiveAnswer(chatId, store, clock, () -> notifyMessage(chatId, made[0].messageId()));
+        LiveAnswer live = made[0] = new LiveAnswer(store, clock, () -> notifyMessage(chatId, made[0].messageId()));
         return new Generation(chatId, text, retryMessageId, store, live,
             g -> new SentQuestions(store, chatId, kit.agent != null, new ChatOf(g), controlExecutor, clock),
             g -> new AnswerRequests(live, (body, sink, purpose) -> start(g, body, sink, purpose)));
@@ -812,24 +716,10 @@ public final class AssistantEngine implements Conversation.Runner {
             EarlierFiles.Outcome outcome = files.swap(chatId, kept.name, file, kept.left);
             if (outcome != EarlierFiles.Outcome.FAILED) {
                 String left = EarlierFiles.mark(file);
-                onDisk(() -> store.setJob(messageId, job.earlier(step, new AssistantJob.Earlier(kept.path, kept.name, left, !kept.isBack)).toJson()));
+                ChatRemoval.onDisk(() -> store.setJob(messageId, job.earlier(step, new AssistantJob.Earlier(kept.path, kept.name, left, !kept.isBack)).toJson()));
                 notifyMessage(chatId, messageId);
             }
             notifier.execute(() -> done.accept(outcome, file));
-        });
-    }
-
-    /** A chat's pictures go with it. */
-    private void deleteImages(long chatId) {
-        File root = kit.images;
-        if (root == null) return;
-        controlExecutor.execute(() -> {
-            File folder = new File(root, String.valueOf(chatId));
-            File[] files = folder.listFiles();
-            //noinspection ResultOfMethodCallIgnored
-            if (files != null) for (File each : files) each.delete();
-            //noinspection ResultOfMethodCallIgnored
-            folder.delete();
         });
     }
 

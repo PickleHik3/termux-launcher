@@ -21,7 +21,6 @@ import java.util.regex.Pattern;
 final class LiveAnswer {
     private static final Pattern STRAY_MOOD = Pattern.compile("`?\\[\\[\\s*mood\\s*:[^\\]]*\\]\\]?`?");
 
-    final long chatId;
     private final AssistantChatStore store;
     private final LongSupplier clock;
     /** Tells who watches that it is not what it was. */
@@ -64,8 +63,7 @@ final class LiveAnswer {
     /** Whether the words of a round are none for the user, but the beginning of a call. */
     @Nullable private volatile Predicate<CharSequence> call;
 
-    LiveAnswer(long chatId, @NonNull AssistantChatStore store, @NonNull LongSupplier clock, @NonNull Runnable changed) {
-        this.chatId = chatId;
+    LiveAnswer(@NonNull AssistantChatStore store, @NonNull LongSupplier clock, @NonNull Runnable changed) {
         this.store = store;
         this.clock = clock;
         this.changed = changed;

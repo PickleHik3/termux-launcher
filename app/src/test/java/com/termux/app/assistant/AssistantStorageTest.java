@@ -2,10 +2,12 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.database.sqlite.SQLiteDatabase;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -194,6 +196,47 @@ public class AssistantStorageTest {
         gone(now.getParentFile());
         gone(kept.getParentFile());
         assertTrue(notes.exists() && memory.exists());
+    }
+
+    /** The chats list, a chat's row in Settings, all of them in Settings: whichever way, nothing of it is left. */
+    @Test
+    public void whicheverWayAChatIsDeletedAllOfItGoes() throws Exception {
+        File earlier = new File(cache, "earlier_" + System.nanoTime());
+        AssistantApprovals approvals = new AssistantApprovals();
+        engine.setTerminal(null, approvals);
+        engine.setImages(pictures);
+        engine.setStorage(new AssistantStorage(store, home, pictures, earlier, id -> false), planned::add);
+        for (int way = 0; way < 3; way++) {
+            long its = store.createChat(way), stays = store.createChat(way);
+            List<File> goes = Arrays.asList(file(pictures, its + "/a.jpg", 1), file(earlier, its + "/b", 1), made(its, "c", 1));
+            File other = file(pictures, stays + "/a.jpg", 1);
+            approvals.open(way + 1, 0);
+            assertTrue(approvals.answer(way + 1, 0, AssistantApprovals.Answer.ALLOW_CHAT));
+            assertTrue(approvals.await(its, 0, way + 1, () -> false));
+            assertTrue(approvals.isAllowed(its, 0));
+            if (way == 0) {
+                store.deleteChat(its);
+                engine.chatDeleted(its, true);
+            } else if (way == 1) engine.deleteChat(its, true);
+            else engine.deleteAllChats(true);
+            for (File each : goes) gone(each.getParentFile());
+            assertFalse("way " + way, approvals.isAllowed(its, 0));
+            assertEquals("way " + way, way < 2, other.exists());
+        }
+    }
+
+    /** A chat that cannot be taken out is still in the list: what is of it stays with it. */
+    @Test
+    public void aPhoneWithNoRoomLeftKeepsTheChatWhole() throws Exception {
+        engine.setImages(pictures);
+        File picture = file(pictures, chat + "/a.jpg", 1);
+        try (SQLiteDatabase other = SQLiteDatabase.openDatabase(db.getPath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+            other.execSQL("CREATE TRIGGER full BEFORE DELETE ON chats BEGIN SELECT RAISE(ABORT, 'no room'); END");
+        }
+        engine.deleteChat(chat, false);
+        engine.deleteAllChats(false);
+        assertNotNull(store.chat(chat));
+        assertTrue(picture.exists());
     }
 
     private static void gone(File file) throws Exception {
