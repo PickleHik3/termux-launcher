@@ -2594,7 +2594,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             List<ControlBarFront.Workspace> workspaces = mDesktop.workspaces();
             int number = workspaces.isEmpty() ? 1 : workspaces.get(0).number;
             front = ControlBarFront.workspace(number, null, Collections.<ControlBarFront.Pane>emptyList(), -1L)
-                .withWorkspaces(workspaces).withDisplayLevel(mDesktop.displayLevel());
+                .withWorkspaces(workspaces).withDisplayLevel(mDesktop.displayLevel()).withAiPage(mAiPage.shows());
         }
         return ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
     }
@@ -3858,7 +3858,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return ControlBarFront.workspace(place.workspaceNumber(), badge,
             panes, mDesktop.frontFocusedPaneId()).named(mDesktop.frontName()).withWindows(mDesktop.frontWindows())
             .withWorkspaces(mDesktop.workspaces()).withFoldTabs(mDesktop.frontFoldTabs())
-            .withDisplayLevel(displayLevel);
+            .withDisplayLevel(displayLevel).withAiPage(mAiPage.shows());
     }
 
     /** Home as it stands, in front or not: its pages and the page in front. */
@@ -3887,16 +3887,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         ControlBarRows rows = mRows;
         if (rows == null || index < 0 || index >= rows.marks.size()) return;
         long target = rows.marks.get(index).target;
+        if (rows.home && rows.marks.get(index).isAssistant()) {
+            onAssistantMark();
+            return;
+        }
         if (rows.home) {
-            if (rows.marks.get(index).isAssistant()) {
-                mAiPage.show();
-            } else {
-                mHost.showHomePage((int) target);
-            }
+            mHost.showHomePage((int) target);
             onFrontChanged();
         } else {
             mDesktop.focusPane(target);
         }
+        used();
+    }
+
+    /** The Assistant's page comes: from Home's pill, or from the icon before a Workspace's windows. */
+    @Override
+    public void onAssistantMark() {
+        mAiPage.show();
+        onFrontChanged();
         used();
     }
 

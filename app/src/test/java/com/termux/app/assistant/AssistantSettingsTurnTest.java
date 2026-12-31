@@ -520,11 +520,12 @@ public class AssistantSettingsTurnTest {
 
     @Test
     public void nothingChangesUntilApplyAndApplyGoesThroughTheRegistryAndTheApplier() throws Exception {
-        transport.script = (body, sink) -> sink.onEvent(toolCall("set_setting", SET_INSET_UP));
+        transport.script = (body, sink) -> sink.onEvent(toolCall("set_setting", "{\"id\":\"theme.mode\",\"value\":\"dark\"}"));
         long chat = store.createChat(1);
-        engine.send(chat, "about the camera");
+        engine.send(chat, "make it dark");
         long answer = store.messages(chat).get(1).id;
-        assertEquals("4", stored("cutout.inset"));
+        String before = stored("theme.mode");
+        assertFalse("dark".equals(before));
         assertTrue(refreshed.isEmpty());
 
         SettingsApplier applier = new SettingsApplier(new SettingsApplier.Host() {
@@ -539,8 +540,8 @@ public class AssistantSettingsTurnTest {
             }
         });
         assertTrue(cards.apply(answer, registry, applier));
-        assertEquals("6", stored("cutout.inset"));
-        assertEquals(SettingRefresh.RESTYLE, refreshed.get(0));
+        assertEquals("dark", stored("theme.mode"));
+        assertEquals(SettingRefresh.THEME, refreshed.get(0));
         assertEquals(SettingsCard.State.APPLIED, cards.get(answer).state());
         assertFalse("a second tap writes nothing", cards.apply(answer, registry, applier));
         assertEquals(1, refreshed.size());
