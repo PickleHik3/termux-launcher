@@ -18,6 +18,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.DiffUtil;
@@ -25,6 +26,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.app.haptics.Haptics;
+import com.termux.app.material.M3;
 import com.termux.shared.termux.font.NerdFontSpans;
 
 import java.util.ArrayList;
@@ -89,6 +91,40 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
         }
     }
     public void setPreviewLoader(@Nullable PreviewLoader value) { previews = value; }
+
+    /** A row bound again for this alone keeps everything but its inks. */
+    private static final Object INKS = new Object();
+    /** How strong a count, a chevron and a description are beside the names. */
+    private static final int QUIET_ALPHA = 0xB3;
+    /** What the names are written in, and the quieter words; 0 for the theme's own. */
+    @ColorInt private int ink, quietInk;
+
+    /** The theme's ink {@code ink} as the rows' quieter words wear it. */
+    @ColorInt
+    static int quiet(@ColorInt int ink) {
+        return (ink & 0x00FFFFFF) | (QUIET_ALPHA << 24);
+    }
+
+    /** The inks the rows read in on the sheet's glass: the names' and the quieter words'. */
+    void setInks(@ColorInt int names, @ColorInt int quieter) {
+        if (names == ink && quieter == quietInk) return;
+        ink = names; quietInk = quieter;
+        notifyItemRangeChanged(0, rows.size(), INKS);
+    }
+
+    private void inkRow(@NonNull View row, boolean header) {
+        int theme = M3.onSurfaceVariant(row.getContext());
+        int names = ink == 0 ? theme : ink;
+        int quieter = quietInk == 0 ? quiet(theme) : quietInk;
+        ink(row, header ? "label" : "title", names);
+        ink(row, header ? "count" : "description", quieter);
+        ink(row, header ? "chevron" : "span", header ? quieter : names);
+    }
+
+    private static void ink(@NonNull View row, @NonNull String tag, @ColorInt int color) {
+        TextView text = row.findViewWithTag(tag);
+        if (text.getCurrentTextColor() != color) text.setTextColor(color);
+    }
 
     /** An empty catalog is the picker closing: collapse state and the query go with it. */
     public void submit(@NonNull List<WidgetAppGroup> groups) {
@@ -170,12 +206,11 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
             lp.setMarginStart(Math.round(10 * density)); row.addView(label, lp);
             TextView count = new TextView(parent.getContext()); count.setTag("count");
-            count.setAlpha(0.7f);
             LinearLayout.LayoutParams countParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             countParams.setMarginStart(Math.round(8 * density)); row.addView(count, countParams);
             TextView chevron = new TextView(parent.getContext()); chevron.setTag("chevron");
-            chevron.setAlpha(0.7f); chevron.setGravity(Gravity.CENTER);
+            chevron.setGravity(Gravity.CENTER);
             chevron.setTypeface(NerdFontSpans.typeface(parent.getContext()));
             chevron.setTextSize(14f);
             LinearLayout.LayoutParams chevronParams = new LinearLayout.LayoutParams(
@@ -205,16 +240,23 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
         TextView title = new TextView(parent.getContext()); title.setTag("title");
         TextView span = new TextView(parent.getContext()); span.setTag("span");
         TextView description = new TextView(parent.getContext()); description.setTag("description");
-        description.setAlpha(0.7f); description.setVisibility(View.GONE);
+        description.setVisibility(View.GONE);
         labels.addView(title); labels.addView(description); labels.addView(span);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         lp.setMarginStart(Math.round(12 * density)); card.addView(labels, lp);
         return new Holder(card, true);
     }
+    @Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position,
+                                           @NonNull List<Object> payloads) {
+        if (payloads.isEmpty()) { onBindViewHolder(holder, position); return; }
+        inkRow(holder.itemView, rows.get(position) instanceof Section);
+    }
+
     @Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         Object row = rows.get(position);
         Holder cell = (Holder) holder;
         cell.bound = row;
+        inkRow(holder.itemView, row instanceof Section);
         if (row instanceof Section) { bindSection(holder, (Section) row); return; }
         WidgetProviderItem item = (WidgetProviderItem) row;
         TextView title = holder.itemView.findViewWithTag("title");
@@ -333,7 +375,7 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
         if (row.getBackground() != null) return;
         android.graphics.drawable.StateListDrawable states =
             new android.graphics.drawable.StateListDrawable();
-        int wash = (com.termux.app.material.M3.onSurface(row.getContext()) & 0x00FFFFFF) | 0x24000000;
+        int wash = (M3.onSurface(row.getContext()) & 0x00FFFFFF) | 0x24000000;
         states.addState(new int[]{android.R.attr.state_focused},
             new android.graphics.drawable.ColorDrawable(wash));
         row.setBackground(states);
