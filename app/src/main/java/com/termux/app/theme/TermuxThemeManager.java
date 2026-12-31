@@ -90,8 +90,10 @@ public final class TermuxThemeManager {
     @NonNull
     public static Context launcherTheme(@NonNull Context app) {
         ContextThemeWrapper themed = new ContextThemeWrapper(app, com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
-        android.content.res.Configuration pinned = com.termux.shared.theme.NightMode.pinned(app.getResources().getConfiguration());
-        if (pinned != null) themed.applyOverrideConfiguration(pinned);
+        com.termux.shared.theme.NightMode mode = com.termux.shared.theme.NightMode.getAppNightMode();
+        if (mode != com.termux.shared.theme.NightMode.SYSTEM) {
+            themed.applyOverrideConfiguration(com.termux.shared.theme.NightMode.only(mode.forcesNight()));
+        }
         Context worn = AppOnlyWallpaperColors.wrap(themed);
         layBlack(worn);
         return worn;

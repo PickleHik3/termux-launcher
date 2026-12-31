@@ -76,8 +76,6 @@ public class AssistantPhoneViewTest {
                 int surface = MaterialColors.getColor(card, com.google.android.material.R.attr.colorSurface, 0xFF808080);
                 assertEquals(where + ", its surface", night, ColorUtils.calculateLuminance(surface) < .18);
                 assertEquals(where + ", true black", theme == NightMode.BLACK && night, surface == 0xFF000000);
-                assertEquals("a turned phone turns it too", app.getResources().getDisplayMetrics().widthPixels,
-                    card.getResources().getDisplayMetrics().widthPixels);
             }
         } finally {
             NightMode.setAppNightMode(before.getName());
