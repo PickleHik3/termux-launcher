@@ -120,9 +120,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         /** Whether shells may be started now: the launcher's start has settled. */
         boolean shellsReady();
 
-        /** The place in front has come to rest: nothing of the one before it shows. */
-        default void atRest() {}
-
         /** The running shell with handle {@code handle}, or null. */
         @Nullable TerminalSession liveShell(@NonNull String handle);
 
@@ -165,36 +162,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         /** What a pane of {@code kind} shows, for every kind but a shell; null when this launcher has none. */
         @Nullable TilingPaneContent content(@NonNull PaneKind kind);
 
-        /**
-         * Home's own float layer, pinned to Home's pages over their grid, where a Home page's
-         * Floats stand (#421); null when there is none.
-         */
-        @Nullable
-        default ViewGroup homeFloatLayer() {
-            return null;
+        @NonNull default HomeRow homeRow() {
+            return HomeRow.NONE;
         }
-
-        /**
-         * Home's pages by their own ids, in order (v1's page ids, as v1's floats keep them); empty
-         * when that is not known yet. A Home page's Floats follow its id wherever it moves.
-         */
-        @NonNull
-        default List<Integer> homePageIds() {
-            return Collections.emptyList();
-        }
-
-        /** The Home page in front (or last in front), counting from 0. */
-        default int homePageInFront() {
-            return 0;
-        }
-
-        /**
-         * v1's Home (its pages and whatever stands with them) rides above Workspace 1: it has gone
-         * {@code travel} of its own height up (0 at rest, 1 wholly off the screen). A Workspace's
-         * air is see-through, so Home must never stand behind it. Called as the stack slides, so
-         * only a translation is set, and the visibility once it is away or back.
-         */
-        default void moveHome(float travel) {}
 
         /** The Linux side of saved Workspaces (#431); null where Linux apps have no panes here. */
         @Nullable default SavedLinuxApps savedLinuxApps() {
@@ -831,7 +801,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         if (marks.equals(mMarks)) return;
         mMarks = marks;
-        mView.setPaneMarks(marks, mHost.homeFloatLayer());
+        mView.setPaneMarks(marks, mHost.homeRow().homeFloatLayer());
         FrontListener listener = mFrontListener;
         if (listener != null) listener.onFrontChanged();
     }
@@ -1081,7 +1051,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // back to the page it shows and the Float would stay out of sight.
         Place at = mStack.placeOf(paneId);
         HomeTurner turner = mHomeTurner;
-        if (turner != null && at != null && at.isHome() && at.homePage() != mHost.homePageInFront()) {
+        if (turner != null && at != null && at.isHome() && at.homePage() != mHost.homeRow().homePageInFront()) {
             turner.showHomePage(at.homePage());
         }
         // A minimised pane in focus (the only one its Workspace had) is shown by going to it.
@@ -2149,7 +2119,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     private boolean syncHomePages() {
         if (!mHasHome) return false;
-        List<Integer> ids = mHost.homePageIds();
+        List<Integer> ids = mHost.homeRow().homePageIds();
         if (ids.isEmpty() || ids.equals(mStack.homePageIds())) return false;
         mStack.setHomePages(ids);
         return true;
@@ -2167,7 +2137,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** On Home, the stack's Home page follows the one Home shows; true when it moved. */
     private boolean syncHomePage() {
         if (isWorkspaceInFront() || mStack.homePageCount() == 0) return false;
-        int page = Math.max(0, Math.min(mHost.homePageInFront(), mStack.homePageCount() - 1));
+        int page = Math.max(0, Math.min(mHost.homeRow().homePageInFront(), mStack.homePageCount() - 1));
         if (mStack.current().homePage() == page) return false;
         return mStack.goTo(Place.home(page));
     }
@@ -3235,7 +3205,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void onPanesAtRest() {
         if (mDestroyed) return;
         // A row of windows that jumps says so too, with the place it is in still on its way.
-        if (mView.standsOn(currentLevel())) mHost.atRest();
+        if (mView.standsOn(currentLevel())) mHost.homeRow().atRest();
         Runnable listener = mRestListener;
         if (listener != null) listener.run();
     }
@@ -4005,7 +3975,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     @Override
     public void onHomeMoved(float travel) {
-        if (!mDestroyed) mHost.moveHome(travel);
+        if (!mDestroyed) mHost.homeRow().moveHome(travel);
     }
 
     /** Told where the stack stands as it moves, for the wallpaper's drift. */
@@ -5738,7 +5708,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (pinnedOver && laidOut) for (TilingPane pane : TilingStack.stacked(mStack.pinnedFloats()))
             if (!pane.isMinimised() && !pane.isFullScreen() && pane.id() != mFloatLands) pinned.add(pane);
         mView.setPinnedFloats(floatSpecs(pinned, room, focused, shown, PINNED_LEVEL), room);
-        ViewGroup layer = mHasHome ? mHost.homeFloatLayer() : null;
+        ViewGroup layer = mHasHome ? mHost.homeRow().homeFloatLayer() : null;
         watchHomeLayer(layer);
         if (layer != null) {
             FloatGeometry.Room homeRoom = homeFloatRoom(layer);
@@ -5746,7 +5716,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             boolean homeLive = mHeldLevels.contains(0);
             if (homeLive && homeRoom.width > 0f && homeRoom.height > 0f) {
                 int page = workspaceFront
-                    ? Math.max(0, Math.min(mHost.homePageInFront(), mStack.homePageCount() - 1))
+                    ? Math.max(0, Math.min(mHost.homeRow().homePageInFront(), mStack.homePageCount() - 1))
                     : mStack.current().homePage();
                 // While the pinned layer shows, Home's pinned Floats stand in it instead.
                 for (TilingPane pane : TilingStack.stacked(mStack.homeFloats(page)))
@@ -5981,7 +5951,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         Place place = mStack.placeOf(paneId);
         FloatGeometry.Box own = pane == null ? null : pane.floatBox();
         if (own == null || place == null) return to;
-        ViewGroup layer = place.isHome() && !isWorkspaceInFront() ? mHost.homeFloatLayer() : null;
+        ViewGroup layer = place.isHome() && !isWorkspaceInFront() ? mHost.homeRow().homeFloatLayer() : null;
         FloatGeometry.Room room = layer == null ? floatRoom() : homeFloatRoom(layer);
         if (room.width <= 0f || room.height <= 0f) return to;
         return FloatGeometry.kept(own, FloatGeometry.clamp(own, room), to);
@@ -5993,7 +5963,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     @NonNull
     private FloatGeometry.Box overWorkspaces(@NonNull FloatGeometry.Box box) {
-        ViewGroup layer = mHasHome ? mHost.homeFloatLayer() : null;
+        ViewGroup layer = mHasHome ? mHost.homeRow().homeFloatLayer() : null;
         if (layer == null || layer.getWidth() <= 0 || mRoom.isEmpty()) return box;
         FloatGeometry.Room home = homeFloatRoom(layer);
         FloatGeometry.Room theirs = floatRoom();

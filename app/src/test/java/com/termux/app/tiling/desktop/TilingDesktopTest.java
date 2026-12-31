@@ -13361,7 +13361,9 @@ public class TilingDesktopTest {
         return shell;
     }
 
-    private final class FakeHost implements TilingDesktop.Host {
+    private final class FakeHost implements TilingDesktop.Host, HomeRow {
+        @Override @NonNull public HomeRow homeRow() { return this; }
+
         TerminalPaneController panes;
         final Map<String, TerminalSession> live = new HashMap<>();
         final List<TerminalSession> created = new ArrayList<>();
