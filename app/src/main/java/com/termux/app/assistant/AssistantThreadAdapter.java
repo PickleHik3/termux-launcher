@@ -471,8 +471,15 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             if (position >= rows.size()) return;
             outRect.top = AssistantUi.dp(parent.getContext(), roomAbove(rows, position));
             // In the Dock a button stands at the thread's lower corner: beside what an answer ends with, else under it.
-            if (((AssistantThreadAdapter) parent.getAdapter()).palette.plain && position == rows.size() - 1 && !leavesCorner(rows.get(position)))
-                outRect.bottom = AssistantUi.dp(parent.getContext(), UNDER_LAST_DP);
+            if (!((AssistantThreadAdapter) parent.getAdapter()).palette.plain || position != rows.size() - 1) return;
+            AssistantRows.Row last = rows.get(position);
+            if (!leavesCorner(last)) outRect.bottom = AssistantUi.dp(parent.getContext(), UNDER_LAST_DP);
+            // The steps' one line ends before it, however long the command in it is.
+            else if (!last.hasActions()) {
+                int side = AssistantUi.dp(parent.getContext(), CORNER_DP - 9);
+                if (AssistantRail.isRtl(parent)) outRect.left = side;
+                else outRect.right = side;
+            }
         }
     }
 

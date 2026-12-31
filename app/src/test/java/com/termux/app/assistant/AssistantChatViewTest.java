@@ -1121,4 +1121,27 @@ public class AssistantChatViewTest {
         assertTrue(file.delete());
         assertFalse(said(worked(job), "edit app.js").contains("Open"));
     }
+
+    /** In the Dock the button that opens the page stands beside the running steps' one line, however long the command in it is. */
+    @Test
+    public void theRunningLineEndsBeforeTheButtonAtItsSide() {
+        AssistantUi.Palette palette = AssistantUi.Palette.read(new View(themed()));
+        palette.plain = true;
+        AssistantJob job = AssistantJob.NONE.with("ls", AssistantJob.State.RUNNING, null, 0, false).lastBecame(AssistantJob.State.DONE, 0, "a")
+            .with("for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do echo tick $i; sleep 1; done",
+                AssistantJob.State.RUNNING, null, 0, false);
+        AssistantMessage answer = new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_STREAMING, null, 2,
+            null, null, null, null, null, null, null, job.toJson());
+        List<AssistantRows.Row> rows = AssistantRows.build(Arrays.asList(user(1, "go"), answer), 2, new AssistantRows.Context());
+        AssistantRows.Row last = rows.get(rows.size() - 1);
+        assertEquals(AssistantRows.Type.JOB, last.type);
+        assertTrue("its steps are one line", last.hides());
+        assertFalse(last.hasActions());
+        AssistantChatView chat = new AssistantChatView(themed(), palette, NO_ACTIONS);
+        chat.adapter().submit(rows);
+        float d = chat.getResources().getDisplayMetrics().density;
+        layout(chat, Math.round(360 * d), Math.round(500 * d));
+        View line = chat.thread().getChildAt(chat.thread().getChildCount() - 1);
+        assertTrue(line.getRight() <= chat.thread().getWidth() - chat.thread().getPaddingRight() - 31 * d + 1);
+    }
 }
