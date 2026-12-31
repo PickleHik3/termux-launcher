@@ -3446,6 +3446,31 @@ public class TilingDesktopTest {
         }
     }
 
+    /** [1] [2 3], 3 floated: the pane used last is no tile any more, and the screen still drags on to 1. */
+    @Test public void aSidewaysDragGoesOnFromTheWindowUnderAFloat() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.frontFocusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.split();
+        idle();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        assertTrue("a Float has the focus", desktop.floatsInFront());
+        assertEquals("the map shows the window under it", 1f, desktop.columnAt(1), 0f);
+
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(true, -1));
+        assertTrue("there is a window that way", screen.canStep(-1));
+        float commit = screen.commitPx();
+        screen.follow(2f * commit, commit);
+        screen.end(2f * commit, 0f, commit);
+        idle();
+
+        assertEquals(first, desktop.frontFocusedPaneId());
+    }
+
     /** [1] [2] [3], visited 1 then 3: 3 minimised lands where 3 closed does, on the window visited last. */
     @Test public void aWindowMinimisedLandsOnTheWindowVisitedLastAsAClosedOneDoes() {
         TilingDesktop desktop = start();
