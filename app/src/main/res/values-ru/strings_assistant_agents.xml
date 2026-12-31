@@ -24,4 +24,10 @@
     <string name="assistant_agent_open_again">Открыть снова</string>
     <string name="assistant_agent_sign_in_failed">Вход не завершён</string>
     <string name="assistant_agent_account">С вашим аккаунтом %s</string>
+    <string name="assistant_model_search">Поиск моделей</string>
+    <string name="assistant_model_none">Нет моделей</string>
+    <string name="assistant_effort_off">Выкл.</string>
+    <string name="assistant_effort_minimal">Минимум</string>
+    <string name="assistant_effort_xhigh">Очень много</string>
+    <string name="assistant_effort_max">Максимум</string>
 </resources>

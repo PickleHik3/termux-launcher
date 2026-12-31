@@ -226,12 +226,12 @@ public class ConversationTest {
         c.attach();
         c.open(old);
         settle();
-        c.setNext(CodingAgent.CLAUDE);
+        c.setNext(new AgentPick(CodingAgent.CLAUDE, null, null));
         assertNull("one that has begun stays whose it is", c.snapshot().agent);
 
         c.newChat();
         c.setSandbox(true);
-        c.setNext(CodingAgent.CODEX);
+        c.setNext(new AgentPick(CodingAgent.CODEX, null, null));
         assertFalse("no agent runs in there", c.snapshot().sandbox);
         assertEquals(CodingAgent.CODEX, c.snapshot().agent.kind);
         assertTrue(c.snapshot().agent.usersOwn());
@@ -252,13 +252,35 @@ public class ConversationTest {
         assertEquals(CodingAgent.CODEX, c.snapshot().agent.kind);
     }
 
+    @Test public void aChatWithAnAgentGoesOnWithAnotherOfItsModelsOnly() {
+        runner.store = store;
+        c.attach();
+        settle();
+        c.setNext(new AgentPick(CodingAgent.CODEX, "gpt-one", "low"));
+        assertEquals("gpt-one", c.snapshot().agent.model);
+        c.send("fix it");
+        settle();
+        long made = c.openChatId();
+        assertEquals("low", runner.agents.get(made).effort);
+
+        c.setAgentPick(new AgentPick(CodingAgent.CODEX, "gpt-two", "high"));
+        settle();
+        assertEquals("gpt-two", c.snapshot().agent.model);
+        assertEquals("high", c.snapshot().agent.effort);
+        assertEquals(new AgentPick(CodingAgent.CODEX, "gpt-two", "high"), runner.agents.get(made).pick());
+
+        c.setAgentPick(new AgentPick(CodingAgent.CLAUDE, "opus", null));
+        settle();
+        assertEquals("another agent has none of what was said in it", "gpt-two", runner.agents.get(made).model);
+    }
+
     /** It would go on in the wrong folder for good. */
     @Test public void anAgentWhoseFolderIsGoneIsNotAsked() {
         runner.store = store;
         runner.refusesFolders = true;
         c.attach();
         settle();
-        c.setNext(CodingAgent.CLAUDE);
+        c.setNext(new AgentPick(CodingAgent.CLAUDE, null, null));
         c.setFolder("/gone");
         c.send("fix it");
         settle();
@@ -1075,7 +1097,7 @@ public class ConversationTest {
 
     @Test public void anAgentsChatNeedsNoModelOfTheAssistants() {
         long parent = chatWith("fix it", "On it."), child = chatWith("run the tests", "Done.");
-        runner.agents.put(child, new StartedAgent(child, com.termux.app.assistant.link.CodingAgent.CODEX, "tests", null, "s1", parent));
+        runner.agents.put(child, new StartedAgent(child, com.termux.app.assistant.link.CodingAgent.CODEX, "tests", null, null, "s1", parent));
         c.attach();
         c.setModelReady(false);
         c.open(child);

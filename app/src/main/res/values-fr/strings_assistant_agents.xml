@@ -24,4 +24,10 @@
     <string name="assistant_agent_open_again">Rouvrir</string>
     <string name="assistant_agent_sign_in_failed">La connexion n’a pas abouti</string>
     <string name="assistant_agent_account">Avec votre compte %s</string>
+    <string name="assistant_model_search">Rechercher des modèles</string>
+    <string name="assistant_model_none">Aucun modèle</string>
+    <string name="assistant_effort_off">Désactivée</string>
+    <string name="assistant_effort_minimal">Minimale</string>
+    <string name="assistant_effort_xhigh">Très élevée</string>
+    <string name="assistant_effort_max">Maximale</string>
 </resources>

@@ -79,7 +79,7 @@ public class AssistantPageBackTest {
     @Test public void aPageIsBuiltAndShownWithTheAgentThatWasPicked() {
         OtherAgentSettings agents = new OtherAgentSettings(androidx.test.core.app.ApplicationProvider.getApplicationContext());
         agents.setOn(true);
-        agents.setPicked(com.termux.app.assistant.link.CodingAgent.CLAUDE);
+        agents.setPicked(new AgentPick(com.termux.app.assistant.link.CodingAgent.CLAUDE, null, null));
         AssistantPageView view = page();
         view.controllerForTest().onShown();
         assertTrue(says(view, "Claude Code"));
@@ -96,13 +96,45 @@ public class AssistantPageBackTest {
         agents.setOn(true);
         AssistantPageView view = page();
         view.controllerForTest().onShown();
-        view.controllerForTest().chooseAgent(com.termux.app.assistant.link.CodingAgent.CODEX);
-        assertEquals(com.termux.app.assistant.link.CodingAgent.CODEX, agents.picked());
+        view.controllerForTest().chooseAgent(new AgentPick(com.termux.app.assistant.link.CodingAgent.CODEX, null, null));
+        assertEquals(new AgentPick(com.termux.app.assistant.link.CodingAgent.CODEX, null, null), agents.picked());
         assertTrue(says(view, "Codex"));
+        view.controllerForTest().chooseAgent(new AgentPick(com.termux.app.assistant.link.CodingAgent.CODEX, "gpt-6.3-astra", null));
+        view.controllerForTest().setThinking("xhigh");
+        assertEquals("xhigh", agents.picked().effort);
+        assertFalse(says(view, "Codex"));
+        assertTrue("the model with how hard it thinks", says(view, "Extra high"));
         view.controllerForTest().chooseOnline("some-model");
         assertEquals(null, agents.picked());
         assertFalse(says(view, "Codex"));
         view.controllerForTest().onHidden();
+        agents.setOn(false);
+    }
+
+    @Test public void aLevelInAnOlderChatIsNotTheNewOnes() throws Exception {
+        android.content.Context app = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+        OtherAgentSettings agents = new OtherAgentSettings(app);
+        agents.setOn(true);
+        com.termux.app.assistant.link.CodingAgent codex = com.termux.app.assistant.link.CodingAgent.CODEX;
+        StartedAgent older = AssistantChatStore.getInstance(app).startAgent(new AgentPick(codex, "gpt-6.3-astra", null), "", 0L, null, 1L);
+        AssistantPageView view = page();
+        view.controllerForTest().onShown();
+        AgentPick[] now = {null, new AgentPick(codex, "gpt-6.1-terra", "low"), new AgentPick(codex, "gpt-6.3-astra", "low")};
+        String[] levels = {"high", "medium", "xhigh"}, seen = {"High", "Medium", "Extra high"};
+        for (int i = 0; i < now.length; i++) {
+            agents.setPicked(now[i]);
+            view.controllerForTest().showChat(older.chatId);
+            for (int waits = 0; waits < 200 && !says(view, "Astra"); waits++) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper();
+                Thread.sleep(10L);
+            }
+            view.controllerForTest().setThinking(levels[i]);
+            assertTrue(seen[i], says(view, seen[i]));
+            AgentPick then = i == 2 ? new AgentPick(codex, "gpt-6.3-astra", "xhigh") : now[i];
+            assertEquals(i == 2 ? "it is what new ones have too" : "what new ones have stays", then, agents.picked());
+        }
+        view.controllerForTest().onHidden();
+        agents.setPicked(null);
         agents.setOn(false);
     }
 

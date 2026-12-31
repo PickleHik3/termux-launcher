@@ -82,7 +82,7 @@ public class AssistantFieldRenderTest {
         chat.submit(AssistantRows.build(messages, -1, context));
         chat.showEmpty(false);
         AssistantComposer composer = chat.composer();
-        composer.setModel("Fable 5.2", PageDock.Model.READY, 62);
+        composer.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
         composer.setShares(true, Collections.emptyList());
         dress.on(composer);
         for (int i = 0; i < 4; i++) ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);

@@ -5,7 +5,6 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.assistant.link.CodingAgent;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -18,6 +17,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.IntSupplier;
@@ -135,8 +135,12 @@ final class Conversation {
             return null;
         }
 
-        /** A new chat with {@code kind}, in {@code folder} of the user's or, for null, in its own. Below 0 when it cannot be. Off the main thread. */
-        default long beginWith(@NonNull CodingAgent kind, @Nullable String folder) {
+        /** What the chat's agent answers with, from its next turn on. Off the main thread. */
+        default void setAgentPick(long chatId, @NonNull AgentPick pick) {
+        }
+
+        /** A new chat with {@code pick}, in {@code folder} of the user's or, for null, in its own. Below 0 when it cannot be. Off the main thread. */
+        default long beginWith(@NonNull AgentPick pick, @Nullable String folder) {
             return -1L;
         }
 
@@ -453,7 +457,7 @@ final class Conversation {
     private boolean sandbox;
     @Nullable private StartedAgent agent;
     /** Who answers in the chats to come; null for the Assistant. */
-    @Nullable private CodingAgent next;
+    @Nullable private AgentPick next;
     @Nullable private String startedIn;
     /** Chats that are being made for a question. */
     private int beginning;
@@ -718,13 +722,24 @@ final class Conversation {
         changed(Change.THREAD);
     }
 
-    /** New chats are held with {@code kind}, or the Assistant for null. One that is open stays whose it is. */
-    void setNext(@Nullable CodingAgent kind) {
-        if (kind == next) return;
-        next = kind;
+    /** New chats are held with {@code pick}, or the Assistant for null. One that is open stays whose it is. */
+    void setNext(@Nullable AgentPick pick) {
+        if (Objects.equals(pick, next)) return;
+        next = pick;
         // An agent brings its own programs, and none of them runs in there.
-        if (kind != null && chatId <= 0) sandbox = false;
+        if (pick != null && chatId <= 0) sandbox = false;
         if (chatId <= 0) changed(Change.THREAD);
+    }
+
+    /** The agent of the open chat answers as {@code pick} says from its next turn on; nothing where another agent answers, or none. */
+    void setAgentPick(@NonNull AgentPick pick) {
+        long id = chatId;
+        if (id <= 0 || agent == null || agent.kind != pick.kind || agent.pick().equals(pick)) return;
+        agent = agent.with(pick);
+        io.execute(() -> runner.setAgentPick(id, pick));
+        // One that was read before that does not land on it.
+        reload();
+        changed(Change.THREAD);
     }
 
     void open(long id) {
@@ -834,7 +849,7 @@ final class Conversation {
         startedNew();
         beginning++;
         final String works = folder;
-        final CodingAgent with = next;
+        final AgentPick with = next;
         final boolean boxed = sandbox && with == null;
         io.execute(() -> {
             long made = with != null ? runner.beginWith(with, works) : store.createChat(clock.getAsLong());
@@ -857,7 +872,7 @@ final class Conversation {
                 switchTo(id);
                 if (there) folder = works;
                 sandbox = boxed;
-                if (with != null) agent = new StartedAgent(id, with, "", null, null, 0L);
+                if (with != null) agent = StartedAgent.own(id, with);
                 Observer o = observer;
                 if (!there && works != null && o != null) o.onFolderRefused();
                 dispatch(id, text, images);

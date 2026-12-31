@@ -171,7 +171,10 @@ public final class AssistantPopupCard {
         @NonNull Card types(@NonNull LayerPopupWindow.PressTest keyboard) { this.keyboard = keyboard; scrolls = true; return this; }
 
         /** It takes the place of what it opens at, from that one's foot up. */
-        @NonNull Card covers(float mostDp) { covers = true; this.mostDp = mostDp; return this; }
+        @NonNull Card covers(float mostDp) { covers = true; return most(mostDp); }
+
+        /** As tall as it gets, where there is the room. */
+        @NonNull Card most(float mostDp) { this.mostDp = mostDp; return this; }
 
         /** Asked before Back closes it: true for a step of its own. */
         @NonNull Card back(@NonNull java.util.function.BooleanSupplier back) { this.back = back; return this; }

@@ -22,7 +22,10 @@ final class AssistantStepSlider extends SeekBar {
     private final int full, track;
     private final String[] steps;
     private final float knob, line;
-    @Nullable private IntConsumer onStep;
+    /** Told at each step it passes, and once the user has settled on one: at once with a key, else as the finger is off it. */
+    @Nullable private IntConsumer onStep, onChosen;
+    private boolean held;
+    private int from;
 
     AssistantStepSlider(@NonNull Context context, @NonNull AssistantUi.Palette p, @NonNull String name, @NonNull String[] steps) {
         super(context);
@@ -46,11 +49,18 @@ final class AssistantStepSlider extends SeekBar {
                 if (!byUser) return;
                 performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                 if (onStep != null) onStep.accept(step);
+                if (!held && onChosen != null) onChosen.accept(step);
             }
 
-            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStartTrackingTouch(SeekBar bar) {
+                held = true;
+                from = getProgress();
+            }
 
-            @Override public void onStopTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                held = false;
+                if (getProgress() != from && onChosen != null) onChosen.accept(getProgress());
+            }
         });
         say();
     }
@@ -59,9 +69,21 @@ final class AssistantStepSlider extends SeekBar {
         this.onStep = onStep;
     }
 
-    void setStep(int step) {
+    void setOnChosen(@NonNull IntConsumer onChosen) {
+        this.onChosen = onChosen;
+    }
+
+    /** False while a finger has it: it stays where that holds it. */
+    boolean setStep(int step) {
+        if (held) return false;
         setProgress(step);
         say();
+        return true;
+    }
+
+    @androidx.annotation.VisibleForTesting
+    String stepForTest(int at) {
+        return steps[at];
     }
 
     private void say() {

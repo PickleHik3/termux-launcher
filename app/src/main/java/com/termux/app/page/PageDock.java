@@ -25,10 +25,10 @@ public interface PageDock {
     void removeField(@NonNull View field);
 
     /**
-     * The model item's words: its readable name and state. {@code percent}: how much of its window the open
+     * The model item's words: its readable name, how hard it is told to think ("" for its own choice) and its state. {@code percent}: how much of its window the open
      * chat takes, {@link ModelMark#NO_RING} where that is not known.
      */
-    void setModel(@NonNull String name, @NonNull Model state, int percent);
+    void setModel(@NonNull String name, @NonNull String level, @NonNull Model state, int percent);
 
     /**
      * The plate the Dock would stand the field on, for one at the page's own foot; null while the Dock draws

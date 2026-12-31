@@ -204,8 +204,8 @@ public final class PageDockLink implements PageDock {
     }
 
     @Override
-    public void setModel(@NonNull String name, @NonNull Model state, int percent) {
-        model = new DockModel(name, state, percent);
+    public void setModel(@NonNull String name, @NonNull String level, @NonNull Model state, int percent) {
+        model = new DockModel(name, level, state, percent);
         if (bar != null) bar.setDockModel(model);
     }
 

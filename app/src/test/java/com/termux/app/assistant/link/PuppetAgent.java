@@ -35,6 +35,8 @@ public final class PuppetAgent implements AgentLink.Starter {
     public final List<String> told = new CopyOnWriteArrayList<>();
     /** The folder each program was started in, and the conversation it took up. */
     public final List<String> starts = new CopyOnWriteArrayList<>();
+    /** The words of each of those starts. */
+    public final List<List<String>> startedWith = new CopyOnWriteArrayList<>();
     public final List<Its> running = new CopyOnWriteArrayList<>();
     /** One that ends keeps its output open, as when the end has not been read yet. */
     public volatile boolean endsUnread;
@@ -56,6 +58,7 @@ public final class PuppetAgent implements AgentLink.Starter {
     @NonNull @Override public synchronized Process start(@NonNull List<String> argv, @NonNull File folder, @NonNull Map<String, String> more) throws IOException {
         int at = argv.indexOf("--resume");
         starts.add(folder.getPath() + (at < 0 ? "" : " " + argv.get(at + 1)));
+        startedWith.add(argv);
         if (starting != null) starting.run();
         Its its = new Its(folder, at < 0 ? "session-" + ++sessions : argv.get(at + 1));
         running.add(its);

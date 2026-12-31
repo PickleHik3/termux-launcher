@@ -24,4 +24,10 @@
     <string name="assistant_agent_open_again">Open again</string>
     <string name="assistant_agent_sign_in_failed">The sign-in did not finish</string>
     <string name="assistant_agent_account">With your %s account</string>
+    <string name="assistant_model_search">Search models</string>
+    <string name="assistant_model_none">No models</string>
+    <string name="assistant_effort_off">Off</string>
+    <string name="assistant_effort_minimal">Minimal</string>
+    <string name="assistant_effort_xhigh">Extra high</string>
+    <string name="assistant_effort_max">Max</string>
 </resources>

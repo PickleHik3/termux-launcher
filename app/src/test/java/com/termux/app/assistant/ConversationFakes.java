@@ -175,13 +175,17 @@ final class ConversationFakes {
         /** Where agents' chats are made; null makes none. */
         @Nullable Store store;
 
-        @Override public long beginWith(@NonNull com.termux.app.assistant.link.CodingAgent kind, @Nullable String folder) {
-            calls.add("begin " + kind.program + " " + folder);
+        @Override public long beginWith(@NonNull AgentPick pick, @Nullable String folder) {
+            calls.add("begin " + pick.kind.program + " " + folder);
             if (store == null || folder != null && refusesFolders) return -1L;
             long id = store.add("");
-            agents.put(id, new StartedAgent(id, kind, "", null, null, 0L));
+            agents.put(id, new StartedAgent(id, pick.kind, "", pick.model, pick.effort, null, 0L));
             if (folder != null) folders.put(id, folder);
             return id;
+        }
+
+        @Override public void setAgentPick(long chatId, @NonNull AgentPick pick) {
+            agents.put(chatId, agents.get(chatId).with(pick));
         }
 
         final java.util.Set<Long> inSandbox = new java.util.HashSet<>();

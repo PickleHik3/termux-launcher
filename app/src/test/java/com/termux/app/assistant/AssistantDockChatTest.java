@@ -78,7 +78,7 @@ public class AssistantDockChatTest {
         // One that reads files and terminals, with nothing to install or to sign in to.
         agents = new OtherAgentSettings(activity);
         agents.setOn(true);
-        agents.setPicked(CodingAgent.CLAUDE);
+        agents.setPicked(new AgentPick(CodingAgent.CLAUDE, null, null));
         page = new AssistantPageView(activity, new PageHost() {
             @Override public void fieldFocusChanged(boolean focused) { }
             @Override public boolean lowerKeyboard() { return true; }

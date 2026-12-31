@@ -30,6 +30,11 @@ public final class AgentLink {
     /** Starts a program that is to run on its own, in a group of its own. */
     public interface Starter {
         @NonNull Process start(@NonNull List<String> argv, @NonNull File folder, @NonNull Map<String, String> more) throws IOException;
+
+        /** The home folder of what it starts, with the settings the user gave it; null where nobody can say. */
+        @Nullable default File home() {
+            return null;
+        }
     }
 
     /** What an agent that was asked to stop gets to do so. */
@@ -57,6 +62,11 @@ public final class AgentLink {
         return wire.start.told;
     }
 
+    /** Whether it answers with {@code model}, thinking as hard as {@code effort} says. */
+    public boolean answersWith(@Nullable String model, @Nullable String effort) {
+        return java.util.Objects.equals(wire.start.model, model) && java.util.Objects.equals(wire.start.effort, effort);
+    }
+
     private AgentLink(AgentWire wire, Process process, Consumer<Process> kill) {
         this.wire = wire;
         this.process = process;
@@ -65,16 +75,16 @@ public final class AgentLink {
 
     /**
      * Starts {@code agent}, {@code program}, in {@code folder}. {@code model}: the user's own name for one, null for the
-     * agent's choice. {@code session}: the conversation to go on with, null for a new one. {@code own}: a folder of the
+     * agent's choice, as is {@code effort}. {@code session}: the conversation to go on with, null for a new one. {@code own}: a folder of the
      * launcher's. {@code told}: what it is to know of where it answers, null for nothing. {@code kill} ends the program and
      * all it started.
      */
     @NonNull
     public static AgentLink start(@NonNull CodingAgent agent, @NonNull File program, @NonNull File folder, @Nullable String model,
-                                  @Nullable String session, @NonNull File own, @Nullable String told, @NonNull Starter starter,
+                                  @Nullable String effort, @Nullable String session, @NonNull File own, @Nullable String told, @NonNull Starter starter,
                                   @NonNull Consumer<Process> kill) throws IOException {
         int version = agent == CodingAgent.OPENCODE ? OpenCodeWire.known(version(program, folder, starter, kill)) : 0;
-        AgentWire.Start start = new AgentWire.Start(folder, model, session, version, told);
+        AgentWire.Start start = new AgentWire.Start(folder, model, effort, session, version, told);
         for (java.util.Map.Entry<String, String> each : agent.given(start).entrySet()) {
             if (!own.isDirectory() && !own.mkdirs()) throw new IOException("Cannot make " + own);
             File file = new File(own, each.getKey());
@@ -82,7 +92,7 @@ public final class AgentLink {
             // Another one may be reading it.
             if (!file.isFile() || !java.util.Arrays.equals(text, Files.readAllBytes(file.toPath()))) Files.write(file.toPath(), text);
         }
-        AgentWire wire = agent.wire(start, own);
+        AgentWire wire = agent.wire(start, own, starter.home());
         List<String> argv = new ArrayList<>();
         argv.add(program.getPath());
         argv.addAll(wire.words());

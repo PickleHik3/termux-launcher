@@ -78,7 +78,7 @@ public class DockAssistantRenderTest {
         kit.fontScale = type;
         ToolDrawer tools = new ToolDrawer(kit, new EnumMap<>(ControlBarTool.class), Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
         DockModelDrawer model = new DockModelDrawer(kit, tools, icon(context, R.drawable.ic_assistant_chevron));
-        model.set(new DockModel("Qwen3 4B", com.termux.app.page.PageDock.Model.READY, com.termux.app.page.ModelMark.NO_RING), "No model");
+        model.set(new DockModel("Qwen3 4B", "", com.termux.app.page.PageDock.Model.READY, com.termux.app.page.ModelMark.NO_RING), "No model");
         float gap = 14f, wide = 2f * 390f + 3f * gap;
         Map<String, DockAssistant> states = states();
         float each = 41f + 41f + 85f + 85f + 129f + 5f * gap + 20f;

@@ -22,6 +22,7 @@ import androidx.annotation.Nullable;
 import androidx.core.app.ActivityCompat;
 
 import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 import com.termux.R;
@@ -134,6 +135,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantModelMenu modelMenu;
     private final OtherAgentSettings agentSettings;
     private final AgentAccounts accounts;
+    private final AgentModelLists agentModels;
+    private final UsedModels usedModels;
     /** The coding agents that are installed, as they were found last; none while they are switched off. */
     @NonNull private List<CodingAgent> agentsHere = java.util.Collections.emptyList();
     /** What the online service last said it has, and the address of that. */
@@ -179,6 +182,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         this.conversation.setObserver(this);
         agentSettings = new OtherAgentSettings(app);
         accounts = AgentAccounts.getInstance(app);
+        agentModels = AgentModelLists.getInstance(app);
+        usedModels = new UsedModels(app);
         offers = new AssistantOffersController(app, chatView.composer()::setOffer, prefs(), io, new AssistantOffersController.Host() {
             @Override public void sortNow() { CategorySortNow.start(context); }
             @Override public void say(@NonNull String message) { AppNotice.show(context, message); }
@@ -248,6 +253,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         conversation.setNext(agentSettings.picked());
         lookForAgents();
         accounts.setObserver(this::onAccounts);
+        agentModels.setObserver(this::onAgentModels);
         StartedAgent answers = conversation.snapshot().agent;
         if (answers != null) accounts.look(answers.kind);
         render();
@@ -282,6 +288,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantShells.shared().setSharedChanged(null);
         offers.onHidden();
         accounts.setObserver(null);
+        agentModels.setObserver(null);
         engine.removeListener(engineListener);
         page.removeCallbacks(steps);
         screen.setDictating(false);
@@ -780,7 +787,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** The search in an open card, while it is typed into; null else. */
     @Nullable
     android.widget.EditText cardField() {
-        return folderCard.typing() != null ? folderCard.typing() : chatsCard.typing();
+        android.widget.EditText its = folderCard.typing() != null ? folderCard.typing() : chatsCard.typing();
+        return its != null ? its : modelMenu.typing();
     }
 
     /** What the folder card asks of the page. */
@@ -1588,23 +1596,28 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Nullable private Runnable opening;
 
     /**
-     * Runs {@code open}, which opens a card over the field, once two looks find the field in one place on screen: the page
-     * may be on its way in, or the keyboard on its way out. Never for a page the user has left meanwhile.
+     * Runs {@code open}, which opens a card over the field, once two looks find the page and the field each in one place on
+     * screen: the page may be on its way in, while its field stands on the Dock already, or the keyboard on its way out. Never
+     * for a page the user has left meanwhile.
      */
     private void onceStill(@NonNull Runnable open) {
-        AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer().foot());
+        AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer().foot()), whole = AssistantPopupCard.Anchor.of(page);
         android.graphics.Rect was = new android.graphics.Rect(), now = new android.graphics.Rect();
+        android.graphics.Rect pageWas = new android.graphics.Rect(), pageNow = new android.graphics.Rect();
         int[] left = {STILL_LOOKS};
         if (opening != null) page.removeCallbacks(opening);
         opening = new Runnable() {
             @Override public void run() {
                 // Beside the screen it waits for the page's way in to begin.
-                boolean stands = field.inWindow(now) && now.left >= 0 && now.right <= page.getRootView().getWidth();
-                if (stands && now.equals(was)) {
+                int wide = page.getRootView().getWidth();
+                boolean stands = field.inWindow(now) && now.left >= 0 && now.right <= wide
+                    && whole.inWindow(pageNow) && pageNow.left >= 0 && pageNow.right <= wide;
+                if (stands && now.equals(was) && pageNow.equals(pageWas)) {
                     opening = null;
                     open.run();
                 } else if (left[0]-- > 0) {
                     was.set(now);
+                    pageWas.set(pageNow);
                     page.postDelayed(this, STILL_MS);
                 } else {
                     opening = null;
@@ -1614,20 +1627,34 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         opening.run();
     }
 
-    /** Where the Dock has {@code tool}, or the field where it does not; a card stands over the field either way. */
+    /**
+     * Where the Dock has {@code tool}, or the field where it does not; a card stands over the field either way. A keyboard
+     * takes the Dock's tools away: the card goes up with the field then, and stays on the side it opened at.
+     */
     @NonNull
     private AssistantPopupCard.Anchor onDock(@NonNull String tool) {
         AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer().foot());
-        android.graphics.Rect over = new android.graphics.Rect();
-        return out -> {
-            boolean stands = field.inWindow(over);
-            if (dock == null || !dock.inWindow(tool, out)) {
-                out.set(over);
-                return stands;
+        return new AssistantPopupCard.Anchor() {
+            private final android.graphics.Rect over = new android.graphics.Rect(), last = new android.graphics.Rect();
+
+            @Override public boolean inWindow(@NonNull android.graphics.Rect out) {
+                boolean stands = field.inWindow(over);
+                if (dock == null || !dock.inWindow(tool, out)) {
+                    out.set(over);
+                    // Of a Dock at the page's side, the end of the field that is nearest to it.
+                    if (stands && !last.isEmpty()) {
+                        out.left = Math.max(over.left, Math.min(last.left, over.right));
+                        out.right = Math.max(out.left, Math.min(last.right, over.right));
+                    }
+                    return stands;
+                }
+                last.set(out);
+                // Beside a side Dock the field is on the page.
+                if (stands && over.bottom <= out.top && over.left < out.right && over.right > out.left) out.top = over.top;
+                return true;
             }
-            // Beside a side Dock the field is on the page.
-            if (stands && over.bottom <= out.top && over.left < out.right && over.right > out.left) out.top = over.top;
-            return true;
+
+            @Override public boolean moves() { return true; }
         };
     }
 
@@ -1819,8 +1846,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         StartedAgent agent = conversation.snapshot().agent;
         if (agent != null) {
             PageDock.Model its = isSignedOut(agent.kind) ? PageDock.Model.IDLE : PageDock.Model.READY;
-            chatView.composer().setModel(agent.kind.title, its, com.termux.app.page.ModelMark.NO_RING);
-            if (dock != null) dock.setModel(agent.kind.title, its, com.termux.app.page.ModelMark.NO_RING);
+            String answers = agent.model == null ? agent.kind.title : agentModels.nameOf(agent.kind, agent.model);
+            String level = levelName(agent.effort);
+            chatView.composer().setModel(answers, level, its, com.termux.app.page.ModelMark.NO_RING);
+            if (dock != null) dock.setModel(answers, level, its, com.termux.app.page.ModelMark.NO_RING);
             return;
         }
         AssistantModelStatus.Snapshot snap = snapshot;
@@ -1829,11 +1858,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             : chip == AssistantModelPresenter.Chip.LOADING ? PageDock.Model.BUSY
             : chip == AssistantModelPresenter.Chip.NOT_LOADED ? PageDock.Model.IDLE : PageDock.Model.NONE;
         String name = snap == null ? "" : modelName(snap.defaultModel.modelId, true);
+        String level = snap != null && AssistantModelPresenter.isRemote(snap.defaultModel.modelId) ? levelName(thinking()) : "";
         // The ring is that of a chat that has begun and goes to its model whole; the card has the numbers of any.
         AssistantChatMeter.Reading reading = meter.reading();
         int percent = reading == null || reading.context.onlyWhatFits || conversation.openChatId() <= 0L ? com.termux.app.page.ModelMark.NO_RING : reading.context.percent();
-        chatView.composer().setModel(name, state, percent);
-        if (dock != null) dock.setModel(name, state, percent);
+        chatView.composer().setModel(name, level, state, percent);
+        if (dock != null) dock.setModel(name, level, state, percent);
+    }
+
+    /** How hard a model is told to think, in words; its own choice goes without saying. */
+    @NonNull
+    private String levelName(@Nullable String level) {
+        return level == null ? "" : AssistantModelMenu.levelName(context, level);
     }
 
     @NonNull
@@ -1884,6 +1920,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     private void onAccounts() {
         render();
+        modelMenu.onAgents(agentsNow());
+    }
+
+    private void onAgentModels() {
+        updateChip();
         modelMenu.onAgents(agentsNow());
     }
 
@@ -2005,9 +2046,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         List<CodingAgent> found = new ArrayList<>();
         away(() -> found.addAll(OtherAgentSettings.present()), () -> {
             agentsHere = found;
-            CodingAgent picked = agentSettings.picked();
-            conversation.setNext(picked != null && found.contains(picked) ? picked : null);
+            AgentPick picked = agentSettings.picked();
+            conversation.setNext(picked != null && found.contains(picked.kind) ? picked : null);
             for (CodingAgent each : found) if (accounts.signedIn(each) == null) accounts.look(each);
+            // Each starts a program for it: only for who looks at the list.
+            if (modelMenu.isShowing()) for (CodingAgent each : found) if (!isSignedOut(each)) agentModels.look(each);
             modelMenu.onAgents(agentsNow());
         });
     }
@@ -2015,21 +2058,87 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @NonNull
     private AssistantModelMenu.Agents agentsNow() {
         StartedAgent now = conversation.snapshot().agent;
-        return new AssistantModelMenu.Agents(agentsHere, now == null ? null : now.kind, accounts.signedOut());
+        Map<CodingAgent, List<com.termux.app.assistant.link.AgentModel>> models = new java.util.EnumMap<>(CodingAgent.class);
+        for (CodingAgent each : agentsHere) {
+            List<com.termux.app.assistant.link.AgentModel> its = agentModels.of(each);
+            if (its != null) models.put(each, its);
+        }
+        return new AssistantModelMenu.Agents(agentsHere, now == null ? null : now.pick(), accounts.signedOut(), models);
     }
 
     @Override
-    public void chooseAgent(@NonNull CodingAgent agent) {
-        answersWith(agent);
+    public void chooseAgent(@NonNull AgentPick pick) {
+        if (pick.model != null) uses(UsedModels.of(pick.kind, pick.model));
+        answersWith(pick);
     }
 
-    /** Chats are held with {@code agent} from now on, or with the Assistant for null. A chat stays whose it is: one that has begun is left for a new one. */
-    private void answersWith(@Nullable CodingAgent agent) {
+    /** {@code next} is chosen: with the one it takes the place of, it is at the head of the list from now on. */
+    private void uses(@NonNull String next) {
+        StartedAgent now = conversation.snapshot().agent;
+        String model = snapshot == null ? "" : snapshot.defaultModel.modelId;
+        if (now != null) {
+            if (now.model != null) usedModels.use(UsedModels.of(now.kind, now.model));
+        } else if (AssistantModelPresenter.isRemote(model)) {
+            usedModels.use(UsedModels.online(model.substring(TaiFunctionModels.REMOTE_PREFIX.length())));
+        } else if (!model.isEmpty() && AssistantModelPresenter.selectable(snapshot.defaultModel.state)) {
+            usedModels.use(UsedModels.local(model));
+        }
+        usedModels.use(next);
+    }
+
+    @NonNull
+    @Override
+    public List<String> used() {
+        return usedModels.all();
+    }
+
+    @Nullable
+    @Override
+    public String thinking() {
+        return new AssistantAgentSettings(context.getApplicationContext()).thinking();
+    }
+
+    @Override
+    public void setThinking(@Nullable String level) {
+        StartedAgent now = conversation.snapshot().agent;
+        if (now != null) {
+            AgentPick next = new AgentPick(now.kind, now.model, level), later = agentSettings.picked();
+            // An older chat with another model than new ones have: the level is that chat's alone.
+            boolean its = conversation.snapshot().chatId > 0L && (later == null || later.kind != now.kind || !java.util.Objects.equals(later.model, now.model));
+            if (its) conversation.setAgentPick(next);
+            else answersWith(next);
+            modelMenu.onAgents(agentsNow());
+        } else {
+            SettingsRegistry.Change change = registry().set(SettingDeclarations.ASSISTANT_THINKING.id,
+                level == null ? TERMUX_APP.ASSISTANT_DEFAULT : level).change();
+            if (change != null) LauncherSettings.applier().apply(change);
+        }
+        updateChip();
+    }
+
+    @Override
+    public void searches(boolean focused) {
+        typingFocusChanged(focused);
+    }
+
+    @Override
+    public boolean onKeyboard(float rawX, float rawY) {
+        return host.onKeyboard(rawX, rawY);
+    }
+
+    /**
+     * Chats are held with {@code pick} from now on, or with the Assistant for null. A chat stays whose it is: it goes on with
+     * another model of its agent, and is left for a new one where another is to answer.
+     */
+    private void answersWith(@Nullable AgentPick pick) {
         Conversation.Snapshot now = conversation.snapshot();
-        agentSettings.setPicked(agent);
-        conversation.setNext(agent);
-        if (agent != null) accounts.look(agent);
-        boolean leaves = now.chatId > 0L && (now.agent == null ? agent != null : now.agent.kind != agent);
+        agentSettings.setPicked(pick);
+        conversation.setNext(pick);
+        if (pick != null) {
+            accounts.look(pick.kind);
+            conversation.setAgentPick(pick);
+        }
+        boolean leaves = now.chatId > 0L && (now.agent == null ? pick != null : pick == null || now.agent.kind != pick.kind);
         if (leaves) {
             leaveChat();
             conversation.newChat();
@@ -2140,19 +2249,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         return new AssistantModelMenu.Online(settings.isConfigured(), settings.modelId(), settings.usedModels(), all);
     }
 
-    @NonNull
-    @Override
-    public String thinking() {
-        return registry().get(SettingDeclarations.ASSISTANT_THINKING.id);
-    }
-
-    @Override
-    public void setThinking(@NonNull String value) {
-        registry().set(SettingDeclarations.ASSISTANT_THINKING.id, value);
-    }
-
     @Override
     public void chooseOnline(@NonNull String id) {
+        uses(UsedModels.online(id));
         answersWith(null);
         Context app = context.getApplicationContext();
         new TaiRemoteSettings(app).setModelId(id);
@@ -2181,6 +2280,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void choose(@NonNull String modelId) {
+        uses(UsedModels.local(modelId));
         answersWith(null);
         status.setDefaultAssistantModel(modelId, r -> {
             failures.remove(modelId);

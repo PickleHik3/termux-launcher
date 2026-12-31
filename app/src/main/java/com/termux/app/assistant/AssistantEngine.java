@@ -36,6 +36,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -286,7 +287,15 @@ public final class AssistantEngine implements Conversation.Runner {
             }
 
             @NonNull @Override public com.termux.app.assistant.link.AgentLink.Starter starter(long chatId) {
-                return (argv, folder, more) -> bash.converse(argv, folder, more, chatId);
+                return new com.termux.app.assistant.link.AgentLink.Starter() {
+                    @NonNull @Override public Process start(@NonNull List<String> argv, @NonNull File folder, @NonNull Map<String, String> more) throws IOException {
+                        return bash.converse(argv, folder, more, chatId);
+                    }
+
+                    @NonNull @Override public File home() {
+                        return new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH);
+                    }
+                };
             }
 
             @Override public void end(@NonNull Process process) {
@@ -1282,11 +1291,16 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** A chat the user has with a coding agent themselves (ADR 0094): it is answered as those are that the Assistant gives work to. */
     @Override
-    public long beginWith(@NonNull com.termux.app.assistant.link.CodingAgent kind, @Nullable String folder) {
+    public long beginWith(@NonNull AgentPick pick, @Nullable String folder) {
         String works = folder == null ? null : folderAt(folder);
         if (kit.links == null || folder != null && works == null) return -1L;
-        StartedAgent made = store.startAgent(kind, "", null, 0L, works, clock.getAsLong());
+        StartedAgent made = store.startAgent(pick, "", 0L, works, clock.getAsLong());
         return made == null ? -1L : made.chatId;
+    }
+
+    @Override
+    public void setAgentPick(long chatId, @NonNull AgentPick pick) {
+        store.setAgentPick(chatId, pick);
     }
 
     /** The folder of the user's the chat works in; null for its own. Off the main thread. */

@@ -124,6 +124,9 @@ and in the source files' own headers. The same texts are in the app's
 - **[Simple Icons](https://simpleicons.org)** — CC0-1.0 — distro logos (version 13.21.0) in
   `app/src/main/res/drawable/ic_distro_*.xml`, drawn as a badge on a distro app's icon. The marks
   belong to their owners and are used only to name the distro.
+- **[LobeHub icons](https://github.com/lobehub/lobe-icons)** — MIT — Copyright (c) 2023 LobeHub. The marks of
+  Claude Code, Codex, OpenCode and pi (version 1.107.0) in `app/src/main/res/drawable/ic_agent_*.xml`. The marks belong to
+  their owners and are used only to say which agent a model comes from.
 
 - **[Symbols Nerd Font Mono](https://github.com/ryanoasis/nerd-fonts)** — MIT for the Symbols-only font,
   with additional licenses for its constituent glyphs — Copyright 2014 Ryan L McIntyre and
