@@ -44,8 +44,9 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
     private final ParakeetSttRuntime parakeetStt;
     private final TinyAsrSttRuntime tinyAsrStt;
     private final ParakeetReduxSttRuntime parakeetReduxStt;
-    /** Speech output; serialises its own synthesis and close, like the STT engines. */
-    private final KittenTtsRuntime tts;
+    /** Speech output, one engine per model family; one at a time holds a model, see {@link #ttsFor}. */
+    private final KittenTtsRuntime kittenTts;
+    private final PhononTtsRuntime phononTts;
     /** Text-to-image; serialises its own generation and close, and never takes the router lock. */
     private final MnnDiffusionRuntime image;
     private final TaiResidency residency;
@@ -97,7 +98,8 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
         parakeetStt = new ParakeetSttRuntime(residency, context);
         tinyAsrStt = new TinyAsrSttRuntime(residency, context);
         parakeetReduxStt = new ParakeetReduxSttRuntime(residency, context);
-        tts = new KittenTtsRuntime(residency, context);
+        kittenTts = new KittenTtsRuntime(residency, context);
+        phononTts = new PhononTtsRuntime(residency, context);
         image = new MnnDiffusionRuntime(residency, context);
         activeAssistant = liteRt;
     }
@@ -137,8 +139,9 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
             litertLmEmbeddings.close();
             mnnEmbeddings.close();
             closeStt();
-            tts.interrupt();
-            tts.close();
+            interruptSpeech();
+            kittenTts.close();
+            phononTts.close();
             // A generation in flight is not interrupted by an unload (the engine cannot be stopped
             // mid-run); a resident image model of an idle runtime is closed with the rest.
             if (!image.isActive()) image.close();
@@ -225,7 +228,8 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
                         break;
                     case TTS:
                         // Waits on the TTS monitor for a sentence that started since the plan.
-                        tts.close();
+                        if (phononTts.isLoaded(victim.modelId)) phononTts.close();
+                        else kittenTts.close();
                         break;
                     case IMAGE:
                         // A generation that started since the plan holds the image monitor; skip it.
@@ -551,28 +555,34 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
                                        @NonNull TtsRuntime.Sink sink, @NonNull TtsRuntime.Cancellation cancellation)
             throws JSONException {
         if (!isTextToSpeechModel(model)) return notTextToSpeech(model);
-        return tts.synthesize(model, text, voice, speed, sink, cancellation);
+        return ttsFor(model).synthesize(model, text, voice, speed, sink, cancellation);
     }
 
     /** Loads a {@code text_to_speech} model ahead of its first sentence. */
     @NonNull
     public JSONObject ttsWarm(@NonNull TaiModelSpec model) throws JSONException {
         if (!isTextToSpeechModel(model)) return notTextToSpeech(model);
-        return tts.warm(model);
+        return ttsFor(model).warm(model);
     }
 
     /** Asks a running speech graph to stop; never blocks on the TTS monitor. */
     public void interruptSpeech() {
-        tts.interrupt();
+        kittenTts.interrupt();
+        phononTts.interrupt();
     }
 
-    public int ttsSampleRate() {
-        return tts.sampleRate();
+    /** The engine for {@code model}, the other one's model closed: two voices are never kept at once. */
+    @NonNull
+    private TtsRuntime ttsFor(@NonNull TaiModelSpec model) {
+        boolean phonon = hasArchitecture(model, PhononTtsRuntime.ARCHITECTURE);
+        (phonon ? kittenTts : phononTts).close();
+        return phonon ? phononTts : kittenTts;
     }
 
     static boolean isTextToSpeechModel(@NonNull TaiModelSpec model) {
         String path = model.localPath == null ? "" : model.localPath.toLowerCase(Locale.ROOT);
-        return model.capabilities.contains(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH) && path.endsWith(".tflite");
+        return model.capabilities.contains(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH)
+            && path.endsWith(hasArchitecture(model, PhononTtsRuntime.ARCHITECTURE) ? ".gguf" : ".tflite");
     }
 
     @NonNull

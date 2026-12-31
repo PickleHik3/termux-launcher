@@ -75,7 +75,7 @@ final class TaiSpeechOutput {
         long started = SystemClock.elapsedRealtime();
         Session session = new Session(true);
         current = session;
-        TaiTtsPlayer player = new TaiTtsPlayer(context, router.ttsSampleRate());
+        TaiTtsPlayer player = new TaiTtsPlayer(context, TtsRuntime.SAMPLE_RATE);
         try {
             if (!player.start()) {
                 return error(409, "tts_audio_busy", "The phone's audio is busy (a call or another app has it); try again in a moment.");
@@ -122,7 +122,7 @@ final class TaiSpeechOutput {
         Session session = new Session(false);
         current = session;
         String batch = UUID.randomUUID().toString();
-        int sampleRate = router.ttsSampleRate();
+        int sampleRate = TtsRuntime.SAMPLE_RATE;
         try {
             return router.synthesizeSpeech(spec, request.text, request.voice, request.speed, (samples, count, index) -> {
                 File out = new File(dir, FILE_PREFIX + batch + "-" + index + ".pcm");

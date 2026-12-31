@@ -295,7 +295,6 @@ public final class TaiReadAloud {
             awaitStop(pendingStop);
             List<TaiTtsChunker.Span> sentences = TaiTtsChunker.spans(text);
             TaiManager manager = TaiManager.getInstance(app);
-            TaiSettings settings = voice == null ? new TaiSettings(app) : null;
             int count = sentences.size();
             // Nothing to say (punctuation only) ends as a reading that was heard through.
             completed = count == 0;
@@ -306,9 +305,11 @@ public final class TaiReadAloud {
                     int index = i;
                     MAIN.post(() -> listener.onSentence(index, count, sentence.start, sentence.end));
                 }
-                JSONObject body = new JSONObject().put("input", sentence.text);
-                // Read now rather than once: a voice picked on the card is heard from this sentence.
-                body.put("voice", voice != null ? voice : settings.getTtsVoice());
+                // As it was written: how a sentence has to end for a model is that model's own matter.
+                JSONObject body = new JSONObject().put("input", text.substring(sentence.start, sentence.end));
+                // None leaves it to the settings, read for every sentence: a voice picked on the card is
+                // heard from the next one.
+                if (voice != null) body.put("voice", voice);
                 if (speed != null) body.put("speed", (double) speed);
                 JSONObject result;
                 reading.setInFlight(true);

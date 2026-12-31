@@ -26,7 +26,7 @@ Usage:
   tai benchmark --results | --clear [model] | --skip-wait
   tai benchmark --native [model] [--gpu|--cpu] [--prefill N] [--decode N] [--runs N] [--force]
   tai transcribe <file.wav> [--model id] [--language xx] [--prompt "words"]
-  tai speak [--voice Bruno|Hugo|Jasper|Rosie] [--speed N] [--out file.wav] [text]
+  tai speak [--voice NAME] [--speed N] [--out file.wav] [text]
   agent | tai speak [--whole|--stream]
   tai speak --stop
   tai image "prompt" [--model ID | --model-dir DIR] [--type sd15|taiyi|sana] [--out FILE.png] [--steps N]
@@ -463,7 +463,7 @@ case "$cmd" in
     out=""
     stream=0
     whole=0
-    usage_speak() { echo "usage: tai speak [--voice Bruno|Hugo|Jasper|Rosie] [--speed N] [--out file.wav] [--whole|--stream] [text...]  (reads stdin when no text is given and speaks piped lines as they arrive; tai speak --stop stops)" >&2; exit 2; }
+    usage_speak() { echo "usage: tai speak [--voice NAME] [--speed N] [--out file.wav] [--whole|--stream] [text...]  (reads stdin when no text is given and speaks piped lines as they arrive; tai speak --stop stops)" >&2; exit 2; }
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --voice) shift; [ "$#" -gt 0 ] || usage_speak; voice="$1" ;;

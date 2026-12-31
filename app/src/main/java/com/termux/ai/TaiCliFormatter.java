@@ -628,7 +628,7 @@ public final class TaiCliFormatter {
         int sentences = data.optInt("sentences", 0);
         String counted = sentences + (sentences == 1 ? " sentence" : " sentences");
         if (data.optBoolean("stopped", false) || data.optBoolean("cancelled", false)) {
-            return "Stopped after " + counted + ".\n";
+            return data.has("sentences") ? "Stopped after " + counted + ".\n" : "Stopped.\n";
         }
         StringBuilder out = new StringBuilder();
         out.append("Spoke ").append(counted)

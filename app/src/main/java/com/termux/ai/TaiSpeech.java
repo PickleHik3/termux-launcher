@@ -152,10 +152,10 @@ public final class TaiSpeech {
     @NonNull
     public JSONObject speak(@NonNull String body) throws JSONException {
         JSONObject request = manager.parseBody(body);
-        TaiSpeechRequest parsed = parseSpeechRequest(request, TaiSpeechRequest.MAX_SPEAK_CHARS);
-        if (!parsed.isValid()) return speechRefusal(parsed);
-        TaiModelSpec spec = resolveTtsModel(request, parsed);
-        if (spec == null) return ttsModelError(request, parsed);
+        SpeechAsk ask = askFor(request, TaiSpeechRequest.MAX_SPEAK_CHARS);
+        if (ask.spec == null) return ask.refusal;
+        TaiSpeechRequest parsed = ask.parsed;
+        TaiModelSpec spec = ask.spec;
         if (manager.shouldDelegateRuntime()) {
             if (manager.runtimeClient == null) return manager.error(500, "runtime_client_unavailable", "On-device AI runtime service client is unavailable.");
             return manager.runtimeClient.request(TaiRuntimeIpc.OP_TTS_SPEAK, delegatedTtsBody(parsed, spec),
@@ -237,10 +237,10 @@ public final class TaiSpeech {
     @NonNull
     public JSONObject ttsWarm(@NonNull String body) throws JSONException {
         JSONObject request = manager.parseBody(body);
-        TaiSpeechRequest parsed = TaiSpeechRequest.parse(new JSONObject(request.toString()).put("input", "."),
-            manager.settings.getTtsVoice(), manager.settings.getTtsSpeed(), TaiSpeechRequest.MAX_SPEAK_CHARS);
-        TaiModelSpec spec = resolveTtsModel(request, parsed);
-        if (spec == null) return ttsModelError(request, parsed);
+        SpeechAsk ask = askFor(new JSONObject(request.toString()).put("input", "."), TaiSpeechRequest.MAX_SPEAK_CHARS);
+        if (ask.spec == null) return ask.refusal;
+        TaiSpeechRequest parsed = ask.parsed;
+        TaiModelSpec spec = ask.spec;
         if (manager.shouldDelegateRuntime()) return manager.runtimeRequest(TaiRuntimeIpc.OP_TTS_WARM, delegatedTtsBody(parsed, spec));
         MultiBackendTaiRuntime router = ttsRouter();
         if (router == null) return noTtsRuntime();
@@ -257,17 +257,14 @@ public final class TaiSpeech {
     @Nullable
     public JSONObject checkSpeechRequest(@NonNull String body, int maxChars) throws JSONException {
         JSONObject request = manager.parseBody(body);
-        TaiSpeechRequest parsed = parseSpeechRequest(request, maxChars);
-        if (!parsed.isValid()) return speechRefusal(parsed);
-        return resolveTtsModel(request, parsed) == null ? ttsModelError(request, parsed) : null;
+        return askFor(request, maxChars).refusal;
     }
 
     /** {@code wav} or {@code pcm} for a request that {@link #checkSpeechRequest} accepted. */
     @NonNull
     public static String speechResponseFormat(@NonNull String body) {
         try {
-            return TaiSpeechRequest.parse(new JSONObject(body.trim().isEmpty() ? "{}" : body), TaiTtsVoices.DEFAULT_VOICE,
-                TaiTtsVoices.DEFAULT_SPEED, Integer.MAX_VALUE).format;
+            return TaiSpeechRequest.formatOf(new JSONObject(body.trim().isEmpty() ? "{}" : body));
         } catch (JSONException e) {
             return TaiSpeechRequest.FORMAT_WAV;
         }
@@ -300,10 +297,10 @@ public final class TaiSpeech {
     public JSONObject synthesizeSpeech(@NonNull String body, int maxChars, @NonNull SpeechAudioSink sink)
             throws JSONException, IOException {
         JSONObject request = manager.parseBody(body);
-        TaiSpeechRequest parsed = parseSpeechRequest(request, maxChars);
-        if (!parsed.isValid()) return speechRefusal(parsed);
-        TaiModelSpec spec = resolveTtsModel(request, parsed);
-        if (spec == null) return ttsModelError(request, parsed);
+        SpeechAsk ask = askFor(request, maxChars);
+        if (ask.spec == null) return ask.refusal;
+        TaiSpeechRequest parsed = ask.parsed;
+        TaiModelSpec spec = ask.spec;
         if (!manager.shouldDelegateRuntime()) {
             // In-process (a runtime override): synthesise straight into the sink.
             MultiBackendTaiRuntime router = ttsRouter();
@@ -313,7 +310,7 @@ public final class TaiSpeech {
                 byte[] pcm = new byte[count * 2];
                 TaiWav.floatToPcm16(samples, 0, count, pcm, 0);
                 try {
-                    sink.onAudio(pcm, router.ttsSampleRate());
+                    sink.onAudio(pcm, TtsRuntime.SAMPLE_RATE);
                     return true;
                 } catch (IOException e) {
                     failure[0] = e;
@@ -333,7 +330,7 @@ public final class TaiSpeech {
                     if (!file.isEmpty()) {
                         File pcm = new File(file);
                         try {
-                            sink.onAudio(readAllBytes(pcm), event.optInt("sampleRate", KittenTtsRuntime.SAMPLE_RATE));
+                            sink.onAudio(readAllBytes(pcm), event.optInt("sampleRate", TtsRuntime.SAMPLE_RATE));
                         } finally {
                             //noinspection ResultOfMethodCallIgnored
                             pcm.delete();
@@ -364,14 +361,13 @@ public final class TaiSpeech {
     /** The runtime-process half of {@link #synthesizeSpeech}: files out, one event per sentence, then the summary. */
     void synthesizeSpeechToEvents(@NonNull String body, @NonNull OpenAiStreamSink sink) throws JSONException, IOException {
         JSONObject request = manager.parseBody(body);
-        TaiSpeechRequest parsed = parseSpeechRequest(request, TaiSpeechRequest.MAX_SPEAK_CHARS);
-        TaiModelSpec spec = parsed.isValid() ? resolveTtsModel(request, parsed) : null;
+        SpeechAsk ask = askFor(request, TaiSpeechRequest.MAX_SPEAK_CHARS);
+        TaiSpeechRequest parsed = ask.parsed;
+        TaiModelSpec spec = ask.spec;
         MultiBackendTaiRuntime router = ttsRouter();
         JSONObject result;
-        if (!parsed.isValid()) {
-            result = speechRefusal(parsed);
-        } else if (spec == null) {
-            result = ttsModelError(request, parsed);
+        if (spec == null) {
+            result = ask.refusal;
         } else if (router == null) {
             result = noTtsRuntime();
         } else {
@@ -407,9 +403,30 @@ public final class TaiSpeech {
         sink.onDone();
     }
 
+    /** A speech request and the model that speaks it, or why it is refused: one of {@link #spec} and {@link #refusal} is set. */
+    private static final class SpeechAsk {
+        @NonNull final TaiSpeechRequest parsed;
+        @Nullable final TaiModelSpec spec;
+        @Nullable final JSONObject refusal;
+
+        SpeechAsk(@NonNull TaiSpeechRequest parsed, @Nullable TaiModelSpec spec, @Nullable JSONObject refusal) {
+            this.parsed = parsed;
+            this.spec = refusal == null ? spec : null;
+            this.refusal = refusal;
+        }
+    }
+
+    /** The model first, since it says which voices there are; a voice nobody has with no model installed is about the model. */
     @NonNull
-    private TaiSpeechRequest parseSpeechRequest(@NonNull JSONObject request, int maxChars) {
-        return TaiSpeechRequest.parse(request, manager.settings.getTtsVoice(), manager.settings.getTtsSpeed(), maxChars);
+    private SpeechAsk askFor(@NonNull JSONObject request, int maxChars) throws JSONException {
+        TaiModelSpec spec = resolveTtsModel(request);
+        TaiTtsVoices voices = TaiTtsVoices.of(spec);
+        TaiSpeechRequest parsed = TaiSpeechRequest.parse(request, voices, manager.settings.getTtsVoice(voices),
+            manager.settings.getTtsSpeed(), maxChars);
+        boolean badVoice = TaiSpeechRequest.VOICE_NOT_FOUND.equals(parsed.errorCode);
+        JSONObject refusal = spec == null && (parsed.isValid() || badVoice) ? ttsModelError(request)
+            : parsed.isValid() ? null : speechRefusal(parsed);
+        return new SpeechAsk(parsed, spec, refusal);
     }
 
     @NonNull
@@ -427,25 +444,29 @@ public final class TaiSpeech {
      * The speech-output model a request names, or the installed one when it names none, one of
      * OpenAI's speech model names, or an id this phone has never heard of (OpenAI-shaped clients
      * send a model field they may not know how to leave out); {@code null} when that does not
-     * resolve to a {@code text_to_speech} model. In the runtime process the app process's
-     * resolved spec rides along in the body.
+     * resolve to a {@code text_to_speech} model. A request that names no model but a voice of
+     * another installed one gets that one ({@link TaiTtsModels#speaking}). In the runtime process
+     * the app process's resolved spec rides along in the body.
      */
     @Nullable
-    private TaiModelSpec resolveTtsModel(@NonNull JSONObject request, @NonNull TaiSpeechRequest parsed) {
-        String modelId = parsed.model;
+    private TaiModelSpec resolveTtsModel(@NonNull JSONObject request) {
+        String modelId = TaiSpeechRequest.modelOf(request);
         if (manager.runtimeProcess) {
             TaiModelSpec supplied = manager.resolveModel(request, modelId);
             return supplied != null && TaiTtsModels.isTtsModel(supplied) ? supplied : null;
         }
-        if (TaiSpeechRequest.isDefaultModelAlias(modelId)) return TaiTtsModels.resolveActive(manager.appContext, manager.modelStore);
-        TaiModelSpec spec = manager.resolveModel(request, modelId);
-        if (spec == null && TaiModelCatalog.get(modelId) == null) return TaiTtsModels.resolveActive(manager.appContext, manager.modelStore);
-        return spec != null && TaiTtsModels.isTtsModel(spec) ? spec : null;
+        TaiModelSpec spec = TaiSpeechRequest.isDefaultModelAlias(modelId) ? null : manager.resolveModel(request, modelId);
+        if (spec == null && TaiModelCatalog.get(modelId) == null) {
+            return TaiTtsModels.speaking(manager.appContext, manager.modelStore, TaiSpeechRequest.voiceOf(request));
+        }
+        // The catalogue knows a model that is not on the phone too; it has no file.
+        boolean installed = spec != null && spec.localPath != null && !spec.localPath.trim().isEmpty();
+        return installed && TaiTtsModels.isTtsModel(spec) ? spec : null;
     }
 
     @NonNull
-    private JSONObject ttsModelError(@NonNull JSONObject request, @NonNull TaiSpeechRequest parsed) throws JSONException {
-        String modelId = parsed.model;
+    private JSONObject ttsModelError(@NonNull JSONObject request) throws JSONException {
+        String modelId = TaiSpeechRequest.modelOf(request);
         TaiModelSpec spec = TaiSpeechRequest.isDefaultModelAlias(modelId) ? null : manager.resolveModel(request, modelId);
         if (spec != null && !TaiTtsModels.isTtsModel(spec)) {
             return manager.openAiRequestError(400, "not_a_tts_model", "Model '" + modelId + "' is not a voice model.", "model");

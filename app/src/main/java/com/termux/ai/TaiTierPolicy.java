@@ -70,14 +70,16 @@ public final class TaiTierPolicy {
         public final boolean english;
         /** TinyASR hears a language this phone is set to; without one, Whisper dictates. */
         public final boolean tinyAsr;
+        /** The processor can run Phonon ({@link PhononNative#supported}). */
+        public final boolean phonon;
 
         public Env(@NonNull TaiDeviceTier tier, long ramClassBytes, int sdkInt, boolean liteRtAbiOk, boolean mnnAbiOk,
                    @NonNull TaiPlatformCaps.GpuPath gpuPath, boolean english) {
-            this(tier, ramClassBytes, sdkInt, liteRtAbiOk, mnnAbiOk, gpuPath, english, true);
+            this(tier, ramClassBytes, sdkInt, liteRtAbiOk, mnnAbiOk, gpuPath, english, true, true);
         }
 
         private Env(@NonNull TaiDeviceTier tier, long ramClassBytes, int sdkInt, boolean liteRtAbiOk, boolean mnnAbiOk,
-                    @NonNull TaiPlatformCaps.GpuPath gpuPath, boolean english, boolean tinyAsr) {
+                    @NonNull TaiPlatformCaps.GpuPath gpuPath, boolean english, boolean tinyAsr, boolean phonon) {
             this.tier = tier;
             this.ramClassBytes = ramClassBytes;
             this.sdkInt = sdkInt;
@@ -86,12 +88,19 @@ public final class TaiTierPolicy {
             this.gpuPath = gpuPath;
             this.english = english;
             this.tinyAsr = tinyAsr;
+            this.phonon = phonon;
         }
 
         /** This phone, set to languages TinyASR does ({@code hears}) or does not hear. */
         @NonNull
         Env withTinyAsr(boolean hears) {
-            return new Env(tier, ramClassBytes, sdkInt, liteRtAbiOk, mnnAbiOk, gpuPath, english, hears);
+            return new Env(tier, ramClassBytes, sdkInt, liteRtAbiOk, mnnAbiOk, gpuPath, english, hears, phonon);
+        }
+
+        /** This phone, with a processor that can or can't run Phonon. */
+        @NonNull
+        Env withPhonon(boolean runs) {
+            return new Env(tier, ramClassBytes, sdkInt, liteRtAbiOk, mnnAbiOk, gpuPath, english, tinyAsr, runs);
         }
 
         /** The tier, the RAM class and the platform caps put together. */
@@ -110,7 +119,8 @@ public final class TaiTierPolicy {
             long ram = TaiDeviceTier.deviceRamClassBytes(context);
             TaiDeviceTier tier = TaiDeviceTier.forDevice(context);
             boolean english = "en".equals(Locale.getDefault().getLanguage());
-            return of(tier, ram, TaiPlatformCaps.cached(context), english).withTinyAsr(TinyAsrLanguages.suitsPhone(context));
+            return of(tier, ram, TaiPlatformCaps.cached(context), english)
+                .withTinyAsr(TinyAsrLanguages.suitsPhone(context)).withPhonon(PhononNative.supported());
         }
 
         /** The 8 GB row of Tier 2: it never gets E4B by default, and uses E2B wherever 10 and 12 GB use E4B. */
@@ -294,6 +304,9 @@ public final class TaiTierPolicy {
                     chain.add(Choice.without(WithoutModel.OFF));
                 }
                 break;
+            case READ_ALOUD:
+                if (env.phonon) chain.add(Choice.model(TaiModelCatalog.PHONON_TTS_ID, null));
+                break;
             case EMBEDDINGS:
                 // Any installed EmbeddingGemma serves: the other v2 file, then the v1 300M a phone
                 // may still carry from before 2026-10-06.
@@ -354,6 +367,8 @@ public final class TaiTierPolicy {
                 return t1 ? Offer.LISTED : Offer.SUGGESTED;
             case TaiModelCatalog.KITTEN_TTS_NANO_ID:
                 return t1 ? Offer.SUGGESTED : Offer.PRESELECTED;
+            case TaiModelCatalog.PHONON_TTS_ID:
+                return env.phonon ? Offer.SUGGESTED : Offer.HIDDEN;
             case TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_VISION_440M_ID:
                 return t1 ? Offer.LISTED : Offer.PRESELECTED;
             case TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_270M_ID:
