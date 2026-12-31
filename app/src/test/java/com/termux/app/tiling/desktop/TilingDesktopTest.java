@@ -9706,6 +9706,20 @@ public class TilingDesktopTest {
         assertEquals("matched by the app id it learnt", id, second.paneOfLinux(91));
     }
 
+    /** The Dock's marks wear both: no one else tells it (#564). */
+    @Test public void aLinuxAppsNameAndIconAreToldToWhoeverReadsTheFront() {
+        TilingDesktop desktop = start();
+        List<String> told = new ArrayList<>();
+        desktop.setFrontListener(new TilingDesktop.FrontListener() {
+            @Override public void onFrontChanged() { told.add("front"); }
+            @Override public void paneIconsChanged() { told.add("icons"); }
+        });
+
+        desktop.linuxAppsChanged();
+
+        assertEquals(Arrays.asList("front", "icons"), told);
+    }
+
     @Test public void savedLinuxWindowsStopWaitingWhenNoReplayComes() {
         TilingDesktop first = start();
         first.run(TilingInput.Command.DOWN);
@@ -11951,12 +11965,14 @@ public class TilingDesktopTest {
         host.homePage = 1;
         desktop.onHomePagesChanged(true);
         assertEquals("the page is known at once", Place.home(1), desktop.front());
-        assertEquals("nothing in sight to render", 0, fronts[0]);
+        assertEquals("nothing in sight to render: the Dock's pages hear of the turn, and that is all", 1, fronts[0]);
         desktop.onHomePageAtRest();
         int rendered = fronts[0];
-        assertNotEquals(0, rendered);
+        assertNotEquals("rendered as it stands", 1, rendered);
         desktop.onHomePageAtRest();
         assertEquals("rendered once", rendered, fronts[0]);
+        desktop.onHomePagesChanged(false);
+        assertEquals("the same page again: heard, not rendered", rendered + 1, fronts[0]);
 
         host.homePage = 2;
         desktop.onHomePagesChanged(true);

@@ -251,12 +251,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Told after the desktop renders: the place in front, its panes or the focus may have
-     * changed. The control bar reads the front through {@link #front} and friends and redraws
-     * only when what it shows changed.
+     * Told after the desktop renders, and when what it shows of the front may have changed without a render: a pane's
+     * name or mark, Home's pages. The control bar reads the front through {@link #front} and friends and redraws only
+     * when what it shows changed.
      */
     public interface FrontListener {
         void onFrontChanged();
+
+        /** A Linux app's icon resolved or changed. */
+        default void paneIconsChanged() { }
     }
 
     private static final String LOG_TAG = "TilingDesktop";
@@ -806,8 +809,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (marks.equals(mMarks)) return;
         mMarks = marks;
         mView.setPaneMarks(marks, mHost.homeRow().homeFloatLayer());
-        FrontListener listener = mFrontListener;
-        if (listener != null) listener.onFrontChanged();
+        tellFrontChanged();
     }
 
     /**
@@ -2176,15 +2178,34 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      *                {@link #onHomePageAtRest} rather than take the first frame of the settle
      */
     public void onHomePagesChanged(boolean turning) {
-        if (mDestroyed || !mHasHome) return;
+        if (!mDestroyed && !takeHomePages(turning)) tellFrontChanged();
+    }
+
+    /** {@link #onHomePagesChanged}; whether it rendered, which tells the {@link FrontListener} by itself. */
+    private boolean takeHomePages(boolean turning) {
+        if (!mHasHome) return false;
         boolean floats = homeFloatsShown();
         boolean pages = syncHomePages();
-        if (!syncHomePage() && !pages) return;
+        if (!syncHomePage() && !pages) return false;
         if (turning && !pages && !floats && !homeFloatsShown()) {
             mRenderAtRest = true;
-            return;
+            return false;
         }
         focusChanged();
+        return true;
+    }
+
+    /** What the front shows may have changed with no render to say so. */
+    private void tellFrontChanged() {
+        FrontListener listener = mFrontListener;
+        if (listener != null) listener.onFrontChanged();
+    }
+
+    /** A Linux app's name or icon may have changed: who shows the panes reads both again. */
+    public void linuxAppsChanged() {
+        tellFrontChanged();
+        FrontListener listener = mFrontListener;
+        if (listener != null) listener.paneIconsChanged();
     }
 
     /** The page the finger turned to stands: the render {@link #onHomePagesChanged} left for it. */
@@ -5642,9 +5663,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         android.os.Trace.beginSection("Render.marks");
         if (markSource != null) markSource.marksMayHaveChanged();
         android.os.Trace.endSection();
-        FrontListener listener = mFrontListener;
         android.os.Trace.beginSection("Render.frontChanged");
-        if (listener != null) listener.onFrontChanged();
+        tellFrontChanged();
         android.os.Trace.endSection();
     }
 
@@ -6533,8 +6553,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (mStack.renamePane(paneId, trimmed.isEmpty() ? null : trimmed)) {
                 scheduleSave();
                 refreshHeaders();
-                FrontListener listener = mFrontListener;
-                if (listener != null) listener.onFrontChanged();
+                tellFrontChanged();
             }
         });
     }

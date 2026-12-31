@@ -19442,7 +19442,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Workspace the keyboard is the Workspace's: the page left was left with it down, and it stays.
      */
     private void onHomePageAtRest() {
-        if (mControlBar != null) mControlBar.onFrontChanged();
         if (mTilingDesktop != null) mTilingDesktop.onHomePagesChanged(false);
         if (!mResting.is(com.termux.app.page.PageKind.HOME)) return;
         int front = mHomeSeam.pageInFront();
@@ -20246,10 +20245,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         attachLinuxWindows();
         mPaneWallController.setLanding(new com.termux.app.wall.WallLanding() {
             @Override public void moved(float offsetPx) { onWallOffsetChanged(offsetPx); }
+            // The Dock's pages pill follows the Assistant's page (#485).
+            @Override public void frontChanged() { if (mControlBar != null) mControlBar.onFrontChanged(); }
             @Override public void landed(
                     @NonNull com.termux.app.page.PageKind page) {
-                // At rest the pill agrees with the page in front, whatever the commit read (#485).
-                if (mControlBar != null) mControlBar.onFrontChanged();
                 // Home's hints step aside on the AI page and come back on the next Home page.
                 if (mFirstRunTips != null) mFirstRunTips.refresh();
                 if (MotionLog.enabled) {
@@ -20278,8 +20277,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void committed(
                     @NonNull com.termux.app.page.PageKind page) {
-                // Onto or off the AI page: the bar's pages pill thumb sets off now (#485).
-                if (mControlBar != null) mControlBar.onFrontChanged();
                 // A landing still waiting for its post lands before the page changes again.
                 flushLandedFrameSettle();
                 // One surface pass for the whole change, however many syncs ask.
@@ -21562,8 +21559,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_AI_PAGE.equals(key)) {
                 if (mPaneWallController != null) mPaneWallController.refreshPages();
                 offerAssistantShare();
-                // The bar's pages pill gains or drops the Assistant mark (#485).
-                if (mControlBar != null) mControlBar.onFrontChanged();
                 return;
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_X11_DISPLAY_AUTOSTART.equals(key)) {
@@ -22364,9 +22359,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void onWidgetPageRendered() {
                     boolean turning = mWidgetPaneController != null
                         && mWidgetPaneController.isHomePageSettling();
-                    // The Floats of the page in front, then the bar's marks, which read them.
                     if (mTilingDesktop != null) mTilingDesktop.onHomePagesChanged(turning);
-                    if (mControlBar != null) mControlBar.onFrontChanged();
                     // A widget added or removed may change which Home page holds a terminal.
                     mHomeTerminalPageId = -1;
                     // Another Home page in front may wear another ground, on screen or beside it.
@@ -22593,11 +22586,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             com.termux.app.wayland.LinuxWindowsController.App app = mLinuxWindows.appOf(id);
                             if (app != null) mTilingDesktop.linuxWindowChanged(id, app.appId, app.label);
                         }
-                    }
-                    // A window's app name or icon may have changed: the Dock's window marks wear them.
-                    if (mControlBar != null) {
-                        mControlBar.onFrontChanged();
-                        mControlBar.paneIconsChanged();
+                        mTilingDesktop.linuxAppsChanged();
                     }
                 }
                 @Override public void attentionChanged() {
@@ -24339,7 +24328,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences.setTrmxAiPageEnabled(on);
                 // Laid out (or taken away) now, so Overview reads the wall as it stands.
                 if (mPaneWallController != null) mPaneWallController.refreshPages();
-                if (mControlBar != null) mControlBar.onFrontChanged();
             }
         });
         // Overview's cards show the window pictures the desktop takes.

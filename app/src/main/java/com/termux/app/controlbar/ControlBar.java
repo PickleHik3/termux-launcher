@@ -3280,7 +3280,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mDesktop.splitOutcome(false) != com.termux.app.tiling.SplitOutcome.BELOW;
     }
 
-    /** A Linux app's icon resolved or changed: the window marks wear what the desktop now answers. */
+    /** The window marks wear what the desktop now answers. */
+    @Override
     public void paneIconsChanged() {
         mFeed.each(ControlBarView::paneIconsChanged);
     }
@@ -3903,7 +3904,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         if (rows.home) {
             mHost.showHomePage((int) target);
-            onFrontChanged();
         } else {
             mDesktop.focusPane(target);
         }
@@ -3914,7 +3914,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onAssistantMark() {
         mAiPage.show();
-        onFrontChanged();
         used();
     }
 
