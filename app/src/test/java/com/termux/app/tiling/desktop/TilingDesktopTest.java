@@ -7046,6 +7046,37 @@ public class TilingDesktopTest {
         assertEquals("one settle, the abort's", 1, page.mSettles);
     }
 
+    /** With Android's animations reduced a row fades in where it goes; a layout meanwhile neither ends that nor cuts it off. */
+    @Test public void aLayoutWhileARowFadesInLetsItGoOn() {
+        host.motion = false;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+        try {
+            desktop.focusPane(1);
+            TilingDesktopView.Page page = pageOf(frame(desktop, 1));
+            assertEquals("the row fades in where it goes", StackMotion.FADE_FROM, page.mStrip.getAlpha(), 0f);
+            for (int frame = 0; frame < 4; frame++)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS);
+            float part = page.mStrip.getAlpha();
+            assertTrue("part of the way: " + part, part > 0f && part < 1f);
+
+            desktop.onRoomChanged();
+            assertEquals("the layout leaves it as it is", part, page.mStrip.getAlpha(), 0f);
+            for (int frame = 0; frame < 30; frame++)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertEquals("the row shows whole", 1f, page.mStrip.getAlpha(), 0f);
+            assertEquals("and its panes' halos", 1f, page.mHaloLayer.getAlpha(), 0f);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+    }
+
     @Test public void onePaneTakingTheRoomUnderAHeldFingerCancelsTheSwipeWithoutAStep() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
