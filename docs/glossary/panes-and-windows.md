@@ -42,6 +42,12 @@ stretch of work while unseen. Focusing the pane clears both. Code: `WindowStateM
 `PaneMarkPainter` (`com.termux.app.tiling`).
 _Avoid_: badge (alone), dot, notification, status, window state mark
 
+**Shell reports** (2026-12-31, ADR 0095):
+What a shell tells the app for its whole life: output, title, bell, messages, the clipboard, its end.
+They go to the service, which passes each on to the activity that shows the shell. Code:
+`SessionReports`, `ShellScreen` (`com.termux.app.terminal`).
+_Avoid_: session client (the interface it implements), roster
+
 **Shell watch** (2026-12-10):
 The one module that reads what every shell on the desktop tells: whether its command works, asks for
 the user or finished, which agent runs in it, and what program has the terminal. The desktop hands it

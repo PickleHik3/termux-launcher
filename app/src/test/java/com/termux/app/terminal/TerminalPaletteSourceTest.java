@@ -42,7 +42,7 @@ public class TerminalPaletteSourceTest {
     @Test
     public void withoutASchemeTheExportDescribesTheDefaultColours() {
         Properties exported =
-            TermuxTerminalSessionActivityClient.schemeExport(null, new Properties());
+            TerminalPalette.schemeExport(null, new Properties());
 
         assertEquals("#000000", exported.getProperty("terminal_background"));
         assertEquals("#FFFFFF", exported.getProperty("terminal_foreground"));
@@ -55,7 +55,7 @@ public class TerminalPaletteSourceTest {
     public void aSchemeExportCarriesEveryColourTheBundledTemplatesUse() throws Exception {
         Properties scheme = new Properties();
         scheme.setProperty("background", "#FDF6E3");
-        Properties exported = TermuxTerminalSessionActivityClient.schemeExport(null, scheme);
+        Properties exported = TerminalPalette.schemeExport(null, scheme);
         assertEquals("light", exported.getProperty("mode"));
         assertEquals("#000000", exported.getProperty("terminal_cursor"));
 
@@ -101,7 +101,7 @@ public class TerminalPaletteSourceTest {
         exported.setProperty("terminal_selection_bg", "#222222");
         exported.setProperty("terminal_cursor_text", "#000000");
 
-        Properties terminal = TermuxTerminalSessionActivityClient.terminalColorsOf(exported);
+        Properties terminal = TerminalPalette.terminalColorsOf(exported);
 
         assertEquals(5, terminal.size());
         assertEquals("#FFFFFF", terminal.getProperty("foreground"));
@@ -118,7 +118,7 @@ public class TerminalPaletteSourceTest {
     public void anExportWithoutTerminalKeysYieldsNothing() {
         Properties exported = new Properties();
         exported.setProperty("primary", "#4080C0");
-        assertTrue(TermuxTerminalSessionActivityClient.terminalColorsOf(exported).isEmpty());
+        assertTrue(TerminalPalette.terminalColorsOf(exported).isEmpty());
     }
 
     @Test
@@ -130,7 +130,7 @@ public class TerminalPaletteSourceTest {
         props.setProperty("color0", "#101010");
         props.setProperty("color15", "#EEEEEE");
 
-        Properties filtered = TermuxTerminalSessionActivityClient.colorKeysOnly(props);
+        Properties filtered = TerminalPalette.colorKeysOnly(props);
 
         assertEquals(props.stringPropertyNames(), filtered.stringPropertyNames());
         assertEquals("#FF0000", filtered.getProperty("cursor"));
@@ -146,7 +146,7 @@ public class TerminalPaletteSourceTest {
         props.setProperty("colorX", "#123456");
         props.setProperty("", "#123456");
 
-        Properties filtered = TermuxTerminalSessionActivityClient.colorKeysOnly(props);
+        Properties filtered = TerminalPalette.colorKeysOnly(props);
 
         assertEquals(1, filtered.size());
         assertEquals("#000000", filtered.getProperty("background"));
@@ -167,7 +167,7 @@ public class TerminalPaletteSourceTest {
         props.setProperty("color6", "#89b4fa ");
 
         com.termux.terminal.TerminalColorScheme scheme = new com.termux.terminal.TerminalColorScheme();
-        scheme.updateWith(TermuxTerminalSessionActivityClient.colorKeysOnly(props));
+        scheme.updateWith(TerminalPalette.colorKeysOnly(props));
         assertEquals(0xff89b4fa, scheme.mDefaultColors[6]);
     }
 
@@ -177,6 +177,6 @@ public class TerminalPaletteSourceTest {
         Properties props = new Properties();
         for (int i = 0; i < 16; i++) props.setProperty("color" + i, "#010101");
 
-        assertEquals(16, TermuxTerminalSessionActivityClient.colorKeysOnly(props).size());
+        assertEquals(16, TerminalPalette.colorKeysOnly(props).size());
     }
 }

@@ -172,7 +172,7 @@ public final class TerminalActionDispatcher {
     }
 
     /**
-     * Called from {@link TermuxTerminalSessionActivityClient#onSessionFinished}, for every
+     * Called from {@link SessionReports#onSessionFinished}, for every
      * session, not just ones a caller might have held the keyboard for — cheaper than asking
      * first. If {@code session} was holding the in-app keyboard down via
      * {@code keyboard.hide --hold}, nothing will ever call {@code keyboard.show} for it now that

@@ -9,14 +9,12 @@ import android.net.Uri;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.terminal.ClipboardOffer;
 import com.termux.terminal.KittyClipboard;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
-import com.termux.terminal.TerminalSession;
 
 import org.junit.Assume;
 import org.junit.Before;
@@ -90,13 +88,7 @@ public class TerminalClipboardTest {
     public void setUp() throws IOException {
         Context context = FakeTerminalHost.testContext();
         host = new FakeTerminalHost(context, FakeTerminalHost.testProperties());
-        signals = new ShellSignals(context, host, new ShellSignals.Notices() {
-            @Override @Nullable public String describe(@NonNull TerminalSession session) {
-                return null;
-            }
-
-            @Override public void bringToFront(@NonNull TerminalSession session) {}
-        });
+        signals = new TermuxTerminalSessionActivityClient(context, host).signals();
         pasted = new File(tmp.getRoot(), "tmp/clipboard");
         // Where the provider's paths say copied pictures live, or it will not hand out a link.
         copied = new File(context.getCacheDir(), "clipboard");
