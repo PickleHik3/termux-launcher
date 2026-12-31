@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.app.ActivityManager;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
@@ -35,6 +36,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadow.api.Shadow;
+import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.shadows.ShadowActivityManager;
 import org.robolectric.shadows.ShadowAppTask;
 
@@ -137,6 +139,17 @@ public class SeparateTerminalTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
 
         assertTrue("it says that shell has closed, and opens no other", rebuilt.isFinishing());
+    }
+
+    @Test
+    public void rebuiltBeforeItHadAShellItKeepsTheEmptyServiceRunning() {
+        ActivityController<SeparateTerminalActivity> first = Robolectric.buildActivity(SeparateTerminalActivity.class,
+            SeparateTerminalActivity.intent(context, null)).create();
+        ReflectionHelpers.setField(Activity.class, first.get(), "mChangingConfigurations", true);
+        first.destroy();
+        service.onUnbind(new Intent());
+
+        assertFalse("the one that comes back would lose it, and close", Shadows.shadowOf(service).isStoppedBySelf());
     }
 
     @Test

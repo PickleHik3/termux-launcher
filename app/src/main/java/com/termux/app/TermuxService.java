@@ -1140,7 +1140,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     /** {@code screen} opened: from now on it hears the shells it shows. */
     public void attachScreen(@NonNull ShellScreen screen) {
-        if (screen.takesLooseShells()) sActivityReturns = false;
+        sActivityReturns = false;
         mReports.attach(screen);
     }
 
