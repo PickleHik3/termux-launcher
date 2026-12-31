@@ -99,6 +99,19 @@ public enum NightMode {
     }
 
     /**
+     * Only the day or night of {@link #worn}, to lay over a context that goes on following the phone in all else, a
+     * turned screen too ({@code applyOverrideConfiguration}). Null while the app follows the phone in this as well.
+     */
+    @Nullable
+    public static Configuration pinned(@NonNull Configuration phone) {
+        if (getAppNightMode() == SYSTEM) return null;
+        Configuration only = new Configuration();
+        only.fontScale = 0f;
+        only.uiMode = worn(phone).uiMode;
+        return only;
+    }
+
+    /**
      * Get {@link NightMode} for {@code name} if found, otherwise {@code null}.
      */
     @Nullable
