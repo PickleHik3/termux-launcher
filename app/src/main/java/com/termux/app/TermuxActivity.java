@@ -7164,7 +7164,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Nullable @Override public com.termux.app.terminal.inappkeyboard.ScreenColours plastic() {
                     boolean front = !mDrawerTypes && (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()
                         || mRetro.isAssistantInFront());
-                    return front ? mRetro.keyboardColours(trmxKeyboardLook().plasticPercent()) : null;
+                    return front ? mRetro.keyboardColours(trmxKeyboardLook().worn().opacityPercent) : null;
                 }
                 @Override public boolean keyboardShown() { return isInAppKeyboardShown(); }
                 @Override public boolean keyboardStands() {

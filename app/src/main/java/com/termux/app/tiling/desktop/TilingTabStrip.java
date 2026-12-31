@@ -815,7 +815,7 @@ final class TilingTabStrip {
     private void tintIcons() {
         for (int i = 0; i < mTabs.size() && i < mIcons.size(); i++) {
             Drawable icon = mIcons.get(i);
-            if (icon != null && mTabs.get(i).icon == null) icon.setTint(inkOf(sole() || i == mShownIndex));
+            if (icon != null && mTabs.get(i).icon == null) icon.setTint(inkOf(sole() || i == mShownIndex, !sole() && i == mShownIndex));
         }
     }
 
@@ -829,8 +829,10 @@ final class TilingTabStrip {
         return mBarColour;
     }
 
-    private int inkOf(boolean lit) {
-        return lit ? mInk : ColorUtils.setAlphaComponent(mInk, QUIET_INK_ALPHA);
+    /** A name's ink, quiet but for the shown tab's; on its {@code ground} the case's own, which is no part of the bar. */
+    private int inkOf(boolean lit, boolean ground) {
+        int ink = ground && mCase != null ? mCase.frontTabInk() : mInk;
+        return lit ? ink : ColorUtils.setAlphaComponent(ink, QUIET_INK_ALPHA);
     }
 
     /**
@@ -1254,7 +1256,7 @@ final class TilingTabStrip {
             x += size + gap;
         }
         if (text != null) {
-            mText.setColor(inkOf(lit));
+            mText.setColor(inkOf(lit, ground));
             canvas.drawText(text, x, cy + mBaselineOffset, mText);
         }
     }

@@ -965,20 +965,20 @@ public final class TrmxGlassWear {
         /** The equipment this surface is dressed as while a screen effect is on, over its glass. */
         @Nullable private RetroCaseSkin mCase;
         private float mCaseCornerPx;
-        private float mCaseSolid = 1f;
+        @NonNull private RetroCaseSkin.Slab mCaseSlab = RetroCaseSkin.Slab.BARS;
         private boolean mCaseFootGives;
         private int mFootPx;
         private float mFootCovered;
 
         /**
          * Wears {@code skin}'s plastic over the glass, as far as it has come in, in a corner of {@code radiusPx} and
-         * {@code solid} of the way to hiding the glass. {@code footGives}: where a see-through keyboard covers the
+         * as see-through as {@code slab} is. {@code footGives}: where a see-through keyboard covers the
          * foot ({@link GlassFoot}), its bed is the plastic there and this gives way to it.
          */
-        void setCase(@NonNull RetroCaseSkin skin, float radiusPx, float solid, boolean footGives) {
+        void setCase(@NonNull RetroCaseSkin skin, float radiusPx, @NonNull RetroCaseSkin.Slab slab, boolean footGives) {
             mCase = skin;
             mCaseCornerPx = radiusPx;
-            mCaseSolid = solid;
+            mCaseSlab = slab;
             mCaseFootGives = footGives;
         }
 
@@ -991,17 +991,18 @@ public final class TrmxGlassWear {
         }
 
         /** The plastic, but for its foot, of which only {@code foot} is left. */
-        private void drawCaseOnFoot(@NonNull Canvas canvas, @NonNull RetroCaseSkin skin, float radiusPx, float foot) {
+        private void drawCaseOnFoot(@NonNull Canvas canvas, @NonNull RetroCaseSkin skin, float radiusPx, float solid,
+                                    float foot) {
             Rect b = getBounds();
             int from = b.bottom - mFootPx;
             int save = canvas.save();
             canvas.clipRect(b.left, b.top, b.right, from);
-            skin.drawSlab(canvas, b, radiusPx, mTopPx, mCaseSolid);
+            skin.drawSlab(canvas, mCaseSlab, b, radiusPx, mTopPx, solid);
             canvas.restoreToCount(save);
             if (foot <= 0f) return;
             save = canvas.save();
             canvas.clipRect(b.left, from, b.right, b.bottom);
-            skin.drawSlab(canvas, b, radiusPx, mTopPx, foot);
+            skin.drawSlab(canvas, mCaseSlab, b, radiusPx, mTopPx, foot);
             canvas.restoreToCount(save);
         }
 
@@ -1009,12 +1010,18 @@ public final class TrmxGlassWear {
         public void draw(@NonNull Canvas canvas) {
             RetroCaseSkin skin = mCase;
             float foot = mCaseFootGives && mFootPx > 0 ? 1f - mFootCovered : 1f;
-            boolean through = skin == null || !skin.hides() || mCaseSolid < 1f || foot < 1f;
-            if (getDrawable() != null && through) super.draw(canvas);
+            // A slab held solid for its print keeps its glass drawn: Android empties a picture nothing draws, and
+            // the next style would come up with none.
+            boolean through = skin == null || !skin.hides() || skin.asked(mCaseSlab) < 100 || foot < 1f;
+            float solid = skin == null ? 1f : skin.solid(mCaseSlab);
+            if (getDrawable() != null && through) {
+                GlassWash.apply(getDrawable(), skin == null || solid >= 1f ? 1f : 1f - skin.share());
+                super.draw(canvas);
+            }
             if (skin == null) return;
             float corner = mCornerPx >= 0f ? mCornerPx : mCaseCornerPx;
-            if (foot < 1f) drawCaseOnFoot(canvas, skin, corner, foot);
-            else skin.drawSlab(canvas, getBounds(), corner, mTopPx, mCaseSolid);
+            if (foot < 1f) drawCaseOnFoot(canvas, skin, corner, solid, foot);
+            else skin.drawSlab(canvas, mCaseSlab, getBounds(), corner, mTopPx, solid);
         }
 
         @Override
