@@ -402,9 +402,7 @@ public final class WallpaperLiveHost {
                 }
 
                 @Override public void onRate(int hz) {
-                    SharedPreferences prefs = prefs();
-                    if (prefs != null) ShaderStore.writeVideoRate(prefs, hz);
-                    onVideoRate(hz);
+                    chooseRate(hz);
                 }
             });
             mVideo.setContentChangedListener(() -> {
@@ -695,8 +693,8 @@ public final class WallpaperLiveHost {
 
     /**
      * Closing without Done: the tries of the visit stop playing and their staged files go; the
-     * stored choice was never written, so only what a non-card pick wrote (and the rate an
-     * import moved) goes back. The preview copies go too.
+     * stored choice was never written, so only what a non-card pick wrote (and a rate
+     * tapped or moved by an import) goes back. The preview copies go too.
      */
     private void revertPreview() {
         final SharedPreferences prefs = prefs();
@@ -1107,6 +1105,30 @@ public final class WallpaperLiveHost {
             ShaderStore.readVideoRate(prefs), mContext.getString(R.string.video_version_suffix));
         if (suffix == null) return;
         mVideo.setHint(videoStatus(stored.id, videoHint(prefs)) + " \u00b7 " + suffix);
+    }
+
+    /**
+     * A rate pill: the rate is written at once, so what plays draws at it. In edit mode's card that
+     * is one Undo step; Done keeps the rate, and closing without it puts the opened one back.
+     */
+    private void chooseRate(int hz) {
+        SharedPreferences prefs = prefs();
+        if (prefs != null) {
+            final int was = ShaderStore.readVideoRate(prefs);
+            ShaderStore.writeVideoRate(prefs, hz);
+            if (mOtherSteps != null && was != hz) mOtherSteps.accept(() -> rateBack(was));
+        }
+        onVideoRate(hz);
+    }
+
+    /** The journal's Undo of a rate: also with the card let go, as the rate is stored by then. */
+    private boolean rateBack(int hz) {
+        SharedPreferences prefs = prefs();
+        if (prefs == null) return false;
+        ShaderStore.writeVideoRate(prefs, hz);
+        if (!mReleased && mVideo != null) mVideo.selectRate(hz);
+        onVideoRate(hz);
+        return true;
     }
 
     /** A rate pill was tapped (the draw rate is already written): make that version when it is missing. */
@@ -1581,10 +1603,17 @@ public final class WallpaperLiveHost {
 
     /** Where each previewed video or shader is recorded as one Undo step (edit mode's journal); null for none. */
     @Nullable private Consumer<WallpaperSteps.Back> mSteps;
+    /** The same for a change that is not the choice of what plays: the video's frame rate. */
+    @Nullable private Consumer<WallpaperSteps.Back> mOtherSteps;
 
-    /** Each preview of a video or shader goes to {@code recorder} with the way back to what it replaced. */
-    public void setStepRecorder(@Nullable Consumer<WallpaperSteps.Back> recorder) {
-        mSteps = recorder;
+    /**
+     * Each preview of a video or shader goes to {@code motion} with the way back to what it
+     * replaced, and a change that leaves the choice alone (the frame rate) to {@code other}.
+     */
+    public void setStepRecorder(@Nullable Consumer<WallpaperSteps.Back> motion,
+                                @Nullable Consumer<WallpaperSteps.Back> other) {
+        mSteps = motion;
+        mOtherSteps = other;
     }
 
     /** The activity's system-keyboard hooks, for a field in one of the editor's dialogs. */
@@ -1611,6 +1640,12 @@ public final class WallpaperLiveHost {
 
             @Override public void putOpeningBack() {
                 playOpening();
+                if (!mReleased && mOtherSteps != null) chooseRate(mOpenedRate);
+            }
+
+            @Override public void done() {
+                SharedPreferences prefs = prefs();
+                if (prefs != null) mOpenedRate = ShaderStore.readVideoRate(prefs);
             }
         };
     }
