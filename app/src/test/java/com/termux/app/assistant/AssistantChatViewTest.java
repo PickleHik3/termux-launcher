@@ -1203,7 +1203,7 @@ public class AssistantChatViewTest {
         assertTrue("within the bubble", made.getLeft() > 0 && made.getRight() < bubble.getWidth() && made.getBottom() < bubble.getHeight());
         assertTrue("under what the answer ends with", made.getTop() >= bubble.end.getBottom() - AssistantUi.dp(made, 10));
         made.getChildAt(2).performClick();
-        ((ViewGroup) made.getChildAt(2)).getChildAt(3).performClick();
+        ((ViewGroup) made.getChildAt(2)).getChildAt(2).performClick();
         TextView words = (TextView) bubble.column.getChildAt(0);
         ((android.text.Spanned) words.getText()).getSpans(0, words.length(), AssistantMarkdown.FileSpan.class)[0].onClick(words);
         assertEquals(Arrays.asList("open a.css", "go a.css", "open c.md"), did);

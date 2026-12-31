@@ -5,6 +5,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -100,9 +101,9 @@ final class AssistantFilesView extends LinearLayout {
         named.setSingleLine(true);
         named.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         named.setText(name);
-        LayoutParams np = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        np.setMarginStart(AssistantUi.dp(c, BESIDE_DP));
-        row.addView(named, np);
+        // As wide as it is, and of one that is too long the name gives way: a weight takes from it what is missing.
+        LinearLayout words = new LinearLayout(c);
+        words.addView(named, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView count = AssistantUi.text(c);
         AssistantUi.meta(count, p.onSurfaceVariant);
         count.setSingleLine(true);
@@ -110,7 +111,12 @@ final class AssistantFilesView extends LinearLayout {
         count.setText(has);
         LayoutParams cp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cp.setMarginStart(AssistantUi.dp(c, BESIDE_DP));
-        row.addView(count, cp);
+        words.addView(count, cp);
+        FrameLayout room = new FrameLayout(c);
+        room.addView(words, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LayoutParams rp = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        rp.setMarginStart(AssistantUi.dp(c, BESIDE_DP));
+        row.addView(room, rp);
         ImageButton folder = AssistantUi.iconButton(c, R.drawable.ic_ms_terminal, R.string.assistant_file_folder, p.primary, 20f, ROW_DP);
         folder.setOnClickListener(v -> actions.openFolderOf(file));
         row.addView(folder, new LayoutParams(AssistantUi.dp(c, ROW_DP), AssistantUi.dp(c, ROW_DP)));
