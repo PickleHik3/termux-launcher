@@ -5058,16 +5058,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /** The screen a swipe on the Dock or its top row moves; null before there is one. */
-    @Nullable private com.termux.app.tiling.ScreenDrag mScreenDrag;
+    @Nullable private com.termux.app.touch.ScreenDrag mScreenDrag;
 
     @Nullable
     @Override
-    public com.termux.app.tiling.ScreenDrag screenDrag() {
+    public com.termux.app.touch.ScreenDrag screenDrag() {
         return mScreenDrag;
     }
 
     /** The Dock and its top row follow the screen under a finger, wherever that finger is. */
-    private final class ScreenDragShown implements com.termux.app.tiling.ScreenDrag.Watcher {
+    private final class ScreenDragShown implements com.termux.app.touch.ScreenDrag.Watcher {
         @Override public void onScreenDragged(boolean sideways, int step, float share) {
             mView.screenDragged(sideways, step, share);
             if (mTopBar != null) mTopBar.screenDragged(sideways, step, share);

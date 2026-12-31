@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="setting_home_ai_page_name">KI-Seite</string>
-    <string name="setting_home_ai_page_line">Fügt den Assistenten als Seite links von deiner ersten Home-Seite hinzu.</string>
+    <string name="setting_home_ai_page_line">Fügt den Assistenten als Seite links von Home und deinen Workspaces hinzu.</string>
     <string name="setting_home_label_size_line">Wie groß die Namen unter Symbolen und Ordnern auf Home sind.</string>
     <string name="setting_home_label_two_lines_line">Lange Namen unter einem Home-Symbol dürfen eine zweite Zeile nutzen.</string>
     <string name="setting_home_label_shadow_line">Legt einen weichen Schatten unter die Namen auf Home, damit sie auf hellem Hintergrund lesbar sind.</string>

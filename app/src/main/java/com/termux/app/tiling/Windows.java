@@ -55,7 +55,7 @@ public final class Windows {
 
     /** No pane: nothing that way. */
     public static final long NONE = -1L;
-    /** Up or down past the window's top or bottom: the Workspace above or below. */
+    /** Past the windows: what lies there is the stack's to say ({@link Beyond}). */
     public static final long EDGE = -2L;
 
     /** The narrowest window a wide view shows, in dp (Proposed). */
@@ -1701,28 +1701,12 @@ public final class Windows {
     /**
      * The pane a move {@code direction} from {@code id} goes to, read off the layout at home (its
      * shape, never the current sizes): the neighbour inside the window; left or right at the window's edge,
-     * the next window's pane on that side; {@link #EDGE} up or down at the window's top or bottom;
-     * {@link #NONE} where nothing lies that way. Of two candidates, the one focused last in that
-     * window; on a first visit, the top one entering from the side and the bottom left one going down.
+     * the next window's pane on that side; {@link #EDGE} past the window's top or bottom and past the
+     * first and last window ({@link Beyond} says what lies there); {@link #NONE} for a pane outside the
+     * windows (a Float). Of two candidates, the one focused last in that window; on a first visit, the top
+     * one entering from the side and the bottom left one going down.
      */
     public static long neighbour(@NonNull State state, long id, int direction, @NonNull Metrics metrics) {
-        return neighbour(state, id, direction, metrics, StackAxis.BELOW);
-    }
-
-    /**
-     * {@link #neighbour(State, long, int, Metrics)} for the stack's {@code axis}
-     * ({@link StackAxis#stepOf}): past a pane edge along the axis it is {@link #EDGE} (the next
-     * or previous Workspace), including sideways past the first or last window under
-     * {@link StackAxis#BESIDE}; across the axis nothing lies there, so {@link #NONE}.
-     */
-    public static long neighbour(@NonNull State state, long id, int direction, @NonNull Metrics metrics,
-                                 @NonNull StackAxis axis) {
-        return neighbour(state, id, direction, metrics, axis, 2);
-    }
-
-    /** {@link #neighbour(State, long, int, Metrics, StackAxis)} on the place at {@code level}, whose edges lead where the axis says there. */
-    public static long neighbour(@NonNull State state, long id, int direction, @NonNull Metrics metrics,
-                                 @NonNull StackAxis axis, int level) {
         int b = state.windowOf(id);
         if (b < 0) return NONE;
         Map<Long, Placed> home = homeOf(state, metrics);
@@ -1733,9 +1717,9 @@ public final class Windows {
             if (adjacent(from, p, direction, metrics.gap)) candidates.add(p);
         }
         if (!candidates.isEmpty()) return pick(state.windows.get(b), candidates, direction == DOWN);
-        if (direction == UP || direction == DOWN) return axis.stepOf(direction, level) != 0 ? EDGE : NONE;
+        if (direction == UP || direction == DOWN) return EDGE;
         int next = direction == RIGHT ? b + 1 : b - 1;
-        if (next < 0 || next >= state.windows.size()) return axis.stepOf(direction, level) != 0 ? EDGE : NONE;
+        if (next < 0 || next >= state.windows.size()) return EDGE;
         Box box = null;
         List<Placed> side = new ArrayList<>();
         for (Placed p : home.values()) if (p.window == next) side.add(p);
@@ -1751,32 +1735,16 @@ public final class Windows {
 
     /**
      * The pane a row swipe from {@code id} lands on: in the window {@code step} places from its own
-     * (-1 left, 1 right), the one focused last there, else its first in fill order. {@link #NONE}
-     * past the first or last window (no wrap) and for a pane outside the windows (a Float). The view
+     * (-1 left, 1 right), the one focused last there, else its first in fill order. {@link #EDGE}
+     * past the first or last window (no wrap), {@link #NONE} for a pane outside the windows (a Float). The view
      * rests on whole windows, so one window is the whole step; focus there scrolls the row as any focus
      * does ({@link #focus}, the shown windows following it). Allocation-free.
      */
     public static long windowStep(@NonNull State state, long id, int step) {
-        return windowStep(state, id, step, StackAxis.BELOW);
-    }
-
-    /**
-     * {@link #windowStep(State, long, int)} for the stack's {@code axis}: past the first or last window
-     * the swipe goes on to the previous or next Workspace under {@link StackAxis#BESIDE}, which
-     * is {@link #EDGE}; under {@link StackAxis#BELOW} it is {@link #NONE}.
-     */
-    public static long windowStep(@NonNull State state, long id, int step, @NonNull StackAxis axis) {
-        return windowStep(state, id, step, axis, 2);
-    }
-
-    /** {@link #windowStep(State, long, int, StackAxis)} on the place at {@code level}. */
-    public static long windowStep(@NonNull State state, long id, int step, @NonNull StackAxis axis, int level) {
         int b = state.windowOf(id);
         if (b < 0 || step == 0) return NONE;
         int next = b + (step < 0 ? -1 : 1);
-        if (next < 0 || next >= state.windows.size()) {
-            return axis.stepOf(step < 0 ? LEFT : RIGHT, level) != 0 ? EDGE : NONE;
-        }
+        if (next < 0 || next >= state.windows.size()) return EDGE;
         Window window = state.windows.get(next);
         // A window caught empty mid-change steps nowhere rather than failing under the finger.
         return paneOf(window);

@@ -1,5 +1,6 @@
 package com.termux.app.tiling;
 
+import com.termux.app.touch.ScreenDrag;
 import com.termux.app.wall.PagePolicy;
 
 /**

@@ -577,7 +577,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration HOME_AI_PAGE = SettingDeclaration.bool(
         "home.ai_page", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_AI_PAGE,
         TERMUX_APP.DEFAULT_VALUE_TRMX_AI_PAGE, SettingRefresh.LISTENER).described("AI page",
-        "Adds the Assistant as a page to the left of your first Home page.")
+        "Adds the Assistant as a page to the left of Home and your Workspaces.")
         .saidAs("where is the assistant", "add the AI page", "I want to chat with the assistant",
             "remove the assistant page").notOffered();
 
