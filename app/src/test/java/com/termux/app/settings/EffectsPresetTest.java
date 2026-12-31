@@ -65,12 +65,15 @@ public class EffectsPresetTest {
             LiveBlurSettingAdapter.over(preferences, gib << 30, false), glass);
     }
 
-    /** As a row does it: room is made, then the switch is saved. */
+    /** As every door does it: through the registry. */
     private void flip(String id, boolean on) {
-        effects.byHand(id, on);
-        if (id.equals(IDLE)) preferences.setLazyModeEnabled(on);
-        else if (id.equals(REFRACTION)) preferences.setFancierGlassEnabled(on);
-        else preferences.setLiveBlurEnabled(on);
+        com.termux.shared.termux.settings.registry.SettingStore store =
+            LauncherSettings.preferencesStore(preferences.getSharedPreferences());
+        SettingsRegistry registry = new SettingsRegistry(which -> store, SettingDeclarations.ALL,
+            java.util.Collections.singletonList(new LiveBlurSettingAdapter(
+                LiveBlurSettingAdapter.over(preferences, 4L << 30, false))), null, new ChangedByHand(() -> effects, () -> true));
+        assertNull(registry.set(id, String.valueOf(on)).refusal());
+        assertEquals("what Settings shows", isOn(id), Boolean.parseBoolean(registry.shown(id)));
     }
 
     private boolean isOn(String id) {
@@ -383,8 +386,7 @@ public class EffectsPresetTest {
         EffectsPresetAdapter adapter = new EffectsPresetAdapter(EffectsPresetAdapter.over(effects));
         SettingDeclaration old = adapter.declaration("battery.low_memory_preset");
         adapter.set(old, "true");
-        effects.byHand(REFRACTION, true);
-        preferences.setFancierGlassEnabled(true);
+        flip(REFRACTION, true);
 
         SettingsRegistry.Outcome off = adapter.set(old, "false");
 
