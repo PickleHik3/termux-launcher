@@ -52,6 +52,8 @@ A click by a place in a picture, uploads and scripts run in the page are left ou
 - A site that tells people by a phone's window size gets a page for phones; one that refuses such browsers refuses.
 - On a phone with few packages it takes 1.2 GB and a download of 222 MB (measured on the hub phone, 2026-12-31), nearly all of
   it Termux's Electron and the libraries that needs.
+- A box that asks for words is cancelled by the browser itself while no pane shows the page: the page hears that nothing was
+  typed.
 - Pages of one site share a process, and a question open in one of them stops the others, also a page of the user's own. The
   browser says so and names the command that answers it. The Assistant is told only that such a question is open: it may be
   the user's to answer.
