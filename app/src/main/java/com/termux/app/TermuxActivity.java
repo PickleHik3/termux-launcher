@@ -21536,7 +21536,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void applyHomeSettings() {
         if (mWidgetPaneController == null) return;
-        mWidgetPaneController.setPageMotion(com.termux.app.AnimationSpeed.multiplier(this));
         mWidgetPaneController.setIconStyle(com.termux.app.launcher.home.HomeSettings.iconStyle(this));
         mWidgetPaneController.setLayoutLocked(
             com.termux.app.launcher.home.HomeSettings.isLayoutLocked(this));
@@ -25111,6 +25110,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mInAppKeyboard.previewSurfaceEditorKeyMarginScale(mPreferences.getInAppKeyboardKeyMarginScale());
                 mInAppKeyboard.previewSurfaceEditorKeyCornerRadiusDp(
                     trmxKeyboardLook().keyCornerRadiusDp(mPreferences.getInAppKeyboardOwnKeyCornersDp()));
+                break;
+            case KEYBOARD:
+                if (mInAppKeyboard != null) mInAppKeyboard.onPreferencesReloaded();
+                break;
+            case GLASS:
+                updateTerminalGlassFrost();
+                mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+                break;
+            case RECENTS:
+                syncRecentsVisibilityPolicy();
                 break;
             case CAMERA:
                 syncControlBarPlacement();

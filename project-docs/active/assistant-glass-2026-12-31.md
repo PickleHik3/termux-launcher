@@ -2,8 +2,7 @@
 
 The drawings are `.lavish/assistant-glass/index.html` in the main checkout (gitignored). The developer picked: the glass
 design; in a Workspace everything happens in the Dock; the icon is a cursor which **turns** while it works; bubbles on the
-page and plain text in the Dock; "Build it like this". They try it before it is merged. Nothing is merged while the hold
-of 31 December stands.
+page and plain text in the Dock; "Build it like this". On 1 January they had it merged with the other waiting branches.
 
 ## What it has to be
 
@@ -28,7 +27,8 @@ the chip "This screen". Nothing floats over the terminal.
 
 **All changes** of an answer in one view: each file a card, an arrow puts it back.
 
-**The model card** has Thinking.
+**The model card** has Thinking, over the list: the list has its search at the foot since every model stands in it (ADR
+0098). The slider has the levels the model itself has.
 
 **Stays:** Don't run, Run, Always allow; red for what is lost; folders as paths; the number on Chats; no Run in a
 notification; every swipe on the Dock; the user's own buttons on the page's Dock.

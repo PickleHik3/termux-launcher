@@ -36,6 +36,11 @@ public final class CursorSign implements DockAssistantSign {
     private static final float HOLDS = .01f;
     private static final float SETS_OUT = timeOf(HOLDS), ARRIVES = timeOf(1f - HOLDS);
     private static final long NEVER = Long.MIN_VALUE;
+    /**
+     * Between two drawn moments of the turn. Every one draws the launcher's window again, and a job can take minutes:
+     * asked for this long after a frame, the next falls on the screen's 33rd ms at 60, 90 and 120 Hz alike.
+     */
+    static final long TURNS_EVERY_MS = 25L;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path check = new Path(), cross = new Path();
@@ -113,7 +118,7 @@ public final class CursorSign implements DockAssistantSign {
         if (state != State.WORKS) return STILL;
         float step = (Math.max(0L, time - since) % STEP_MS) / (float) STEP_MS;
         if (step >= ARRIVES) return (long) Math.ceil((1f - step + SETS_OUT) * STEP_MS);
-        return step < SETS_OUT ? (long) Math.ceil((SETS_OUT - step) * STEP_MS) : 0L;
+        return step < SETS_OUT ? (long) Math.ceil((SETS_OUT - step) * STEP_MS) : TURNS_EVERY_MS;
     }
 
     @Override

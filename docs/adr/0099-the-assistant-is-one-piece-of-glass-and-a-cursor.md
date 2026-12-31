@@ -15,7 +15,8 @@ chose from drawings that could be tapped, and then: it turns; bubbles on the pag
 1. **The Assistant's sign is a terminal's cursor.** Upright at rest. At work it turns in place, an eighth at a time. "!"
    when it needs the user: amber, red where something would be lost. A check at the end, a cross where it failed. With
    motion off, work is the bar at a slant. It is the same in the Dock, on the page, in a notification and in the share
-   menu, and there is no face, no mood and no sheet of dots (`CursorSign`).
+   menu, and there is no face, no mood and no sheet of dots (`CursorSign`). It turns at 30 frames a second, not at the
+   screen's own rate: every frame draws the launcher's whole window again, for as long as a job takes.
 2. **Its page has no frame.** The wallpaper is blurred from one end of the screen to the other, and what stands on it are
    the chat's own pieces and the field's. With a terminal effect the page keeps the effect's case.
 3. **The field stands free** where its Dock holds only buttons and the model (`FreeField`): the folder and the model in a

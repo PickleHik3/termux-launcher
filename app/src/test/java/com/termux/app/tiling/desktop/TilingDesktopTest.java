@@ -2950,7 +2950,7 @@ public class TilingDesktopTest {
         assertTrue("the motion ended", slides(desktop).isEmpty());
         assertEquals("the whole width", desktop.view().getWidth(), room.getLayoutParams().width);
         assertTrue(desktop.frontFullScreen());
-        assertTrue("the page knows", pageOf(frame(desktop, desktop.frontFocusedPaneId())).mFullScreen);
+        assertTrue("the page knows", pageOf(frame(desktop, desktop.frontFocusedPaneId())).picture().fullScreen());
     }
 
     /**
@@ -6703,7 +6703,7 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
         TilingDesktopView.Page page = pageOf(bottom);
-        com.termux.app.tiling.Windows.Edge edge = page.mEdges.get(0);
+        com.termux.app.tiling.Windows.Edge edge = page.picture().edges().get(0);
         int middle = Math.round((edge.left + edge.right) / 2f);
         int gapY = Math.round((edge.top + edge.bottom) / 2f);
         int resting = drawn(page).getPixel(middle, gapY);
@@ -6729,7 +6729,7 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         int[] at = inRoot(frame(desktop, 2));
         float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
-        float gap = pageOf(frame(desktop, 2)).mEdges.get(0).middleY();
+        float gap = pageOf(frame(desktop, 2)).picture().edges().get(0).middleY();
         float[] from = new float[] {at[0] + 40f, at[1] - 2f};
         long now = android.os.SystemClock.uptimeMillis();
         touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
@@ -6815,8 +6815,8 @@ public class TilingDesktopTest {
         TilingDesktop desktop = twoRows();
         TilingDesktopView.Page page = pageOf(frame(desktop, 2));
         assertNotNull(page);
-        assertFalse("an edge lies between the rows", page.mEdges.isEmpty());
-        com.termux.app.tiling.Windows.Edge edge = page.mEdges.get(0);
+        assertFalse("an edge lies between the rows", page.picture().edges().isEmpty());
+        com.termux.app.tiling.Windows.Edge edge = page.picture().edges().get(0);
         int x = Math.round((edge.left + edge.right) / 2f);
         int y = Math.round((edge.top + edge.bottom) / 2f);
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
@@ -6849,7 +6849,7 @@ public class TilingDesktopTest {
 
         // A relayout under the finger (the keyboard moving) leaves the strip to the finger.
         float held = page.mStrip.getTranslationX();
-        page.setPanes(page.mLayout, 50f, 2L, new java.util.HashSet<>(page.mFrames.keySet()), true);
+        layAgainAt(page, 50f);
         assertEquals("the relayout did not move the held strip", held, page.mStrip.getTranslationX(), 0.001f);
 
         // A cancel settles to the rest that relayout set.
@@ -6857,6 +6857,13 @@ public class TilingDesktopTest {
         page.swipeSettleBack();
         idle();
         assertEquals("the settle went to the latest rest", -50f, page.mStrip.getTranslationX(), 0.5f);
+    }
+
+    /** A render lays {@code page} out as it is, the row at rest at {@code scroll}. */
+    private static void layAgainAt(@NonNull TilingDesktopView.Page page, float scroll) {
+        PagePicture now = page.picture();
+        page.show(new PagePicture(now.shown, now.layout, scroll, 2L, now.floatPane, now.floatPinned, now.beneath,
+            now.newTerminal, now.emptyDisplay), new java.util.HashSet<>(page.mFrames.keySet()), true);
     }
 
     @Test public void aRelayoutUnderAHeldSwipeReportsTheVisibilityOfTheStripsOffset() {
@@ -6867,7 +6874,7 @@ public class TilingDesktopTest {
         page.swipeTo(-90f);
         float held = -page.mStrip.getTranslationX();
         assertEquals("the page reports the offset under the finger", held, page.heldSwipeScroll(), 0.001f);
-        page.setPanes(page.mLayout, 50f, 2L, new java.util.HashSet<>(page.mFrames.keySet()), true);
+        layAgainAt(page, 50f);
         assertEquals("a relayout still reports the held offset", held, page.heldSwipeScroll(), 0.001f);
         page.swipeEnd();
         assertTrue("no offset is held after the swipe", Float.isNaN(page.heldSwipeScroll()));
@@ -7057,7 +7064,7 @@ public class TilingDesktopTest {
         assertEquals("one settle, the abort's", 1, page.mSettles);
     }
 
-    @Test public void theRowFoldingUnderAHeldFingerCancelsTheSwipeWithoutAStep() {
+    @Test public void onePaneTakingTheRoomUnderAHeldFingerCancelsTheSwipeWithoutAStep() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_WINDOW);
@@ -7083,7 +7090,7 @@ public class TilingDesktopTest {
         }
         assertTrue("the row is held by the finger", page.mStrip.getTranslationX() < rest);
 
-        page.setRowMode(1);
+        desktop.run(TilingInput.Command.MAXIMISE);
         idle();
         assertEquals("the row went back to its rest", rest, page.mStrip.getTranslationX(), 1f);
         android.view.MotionEvent more = android.view.MotionEvent.obtain(now, now + 90L,
@@ -7098,7 +7105,7 @@ public class TilingDesktopTest {
         idle();
         assertEquals("the lift stepped nothing", 1L, desktop.frontFocusedPaneId());
 
-        // A new swipe, then a switch from folded to full screen: any mode change ends it.
+        // A new swipe, then a switch from maximised to full screen: any mode change ends it.
         down = android.view.MotionEvent.obtain(now + 200L, now + 200L, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
         root.dispatchTouchEvent(down);
         down.recycle();
@@ -7109,14 +7116,13 @@ public class TilingDesktopTest {
             move.recycle();
         }
         int settles = page.mSettles;
-        page.setRowMode(3);
+        desktop.run(TilingInput.Command.TOGGLE_FULLSCREEN);
         assertEquals("the switch of mode cancelled it", settles + 1, page.mSettles);
         android.view.MotionEvent end = android.view.MotionEvent.obtain(now + 200L, now + 300L,
             android.view.MotionEvent.ACTION_UP, x - 240f, y, 0);
         root.dispatchTouchEvent(end);
         end.recycle();
         idle();
-        page.setRowMode(0);
     }
 
     // ---- round 3's chord table (K1-K10) -------------------------------------------------------------

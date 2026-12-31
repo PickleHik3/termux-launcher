@@ -37,7 +37,7 @@ public class CursorSignTest {
             long wait = sign.waitAt(now);
             assertTrue("it goes on by itself", wait != DockAssistantSign.STILL);
             float before = sign.turnAt(now);
-            if (wait > 0L) {
+            if (wait > CursorSign.TURNS_EVERY_MS) {
                 held += wait;
                 float moved = Math.abs(sign.turnAt(now + wait) - before);
                 assertEquals("it stood through its hold", 0f, Math.min(moved, 180f - moved), 1.2f);
@@ -45,6 +45,23 @@ public class CursorSignTest {
             now += Math.max(wait, 8L);
         }
         assertTrue("a part of every turn is held, " + held, held > 4 * STEP / 5);
+    }
+
+    /** HTC, 1 Jan: at the screen's own rate a job kept two thirds of a core busy, since each frame draws the whole window. */
+    @Test
+    public void itTurnsAtThirtyFramesASecond() {
+        for (int hertz : new int[] {60, 90, 120}) {
+            sign.show(State.REST, TEAL, 0L, true);
+            sign.show(State.WORKS, TEAL, 0L, false);
+            double vsync = 1000d / hertz, now = CursorSign.CHANGE_MS;
+            int drawn = 0;
+            while (now < CursorSign.CHANGE_MS + 8 * STEP) {
+                drawn++;
+                // Drawn a little after the vsync, and shown again on the first one past the wait.
+                now = Math.ceil((now + 2d + sign.waitAt((long) now)) / vsync) * vsync;
+            }
+            assertTrue(hertz + " Hz: " + drawn + " frames in " + 8 * STEP + " ms", drawn > 80 && drawn < 8 * STEP * 30 / 1000);
+        }
     }
 
     @Test
@@ -66,12 +83,12 @@ public class CursorSignTest {
     public void motionTurnedOffWhileItWorksHoldsIt() {
         sign.show(State.WORKS, TEAL, 0L, false);
         long now = 5 * STEP + STEP / 2;
-        assertEquals(0L, sign.waitAt(now));
+        assertEquals(CursorSign.TURNS_EVERY_MS, sign.waitAt(now));
         sign.show(State.WORKS, TEAL, now, true);
         assertEquals(DockAssistantSign.STILL, sign.waitAt(now));
         assertEquals(sign.turnAt(now), sign.turnAt(now + STEP / 3), 0f);
         sign.show(State.WORKS, TEAL, now, false);
-        assertEquals(0L, sign.waitAt(now));
+        assertEquals(CursorSign.TURNS_EVERY_MS, sign.waitAt(now));
     }
 
     @Test
