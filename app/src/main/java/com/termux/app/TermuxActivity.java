@@ -13106,17 +13106,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 setKeyboardFormForCurrentPlace(form);
             }
 
-            @Override public void hide() {
-                PlaceLayoutStore store = placeLayoutStore();
-                if (store != null)
-                    new com.termux.app.place.KeyboardOptions(store, currentWallPage(),
-                        currentPlaceOrientation()).turnOff();
-                if (mInAppKeyboard != null)
-                    mInAppKeyboard.hide(
-                        com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
-                syncPlaceLayout();
-                mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-            }
+            @Override public void hide() { putKeyboardAwayByUser(); }
         }
 
         @Nullable @Override public com.termux.app.surfaces.SurfaceLongPress.Keyboard keyboard() {
@@ -19589,17 +19579,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The layout the keyboard on screen wears, to read and write its type: the committed page's,
-     * the one {@link #pageLayout()} reads (under Trmx that is Home's while a Workspace is in
-     * front, since the wall stays on Home under the Workspaces). The handle's pills, the surface popup's segment and edit mode's card all go
-     * through it, so what they offer, write and show is the type the keyboard wears. Null before
-     * there are preferences.
+     * The keyboard's type, to read and write: one for every page. The handle's pills, the surface
+     * popup's segment and edit mode's card all go through it, so what they offer, write and show is
+     * the type the keyboard wears. Null before there are preferences.
      */
     @Nullable
     private com.termux.app.place.KeyboardOptions keyboardOptions() {
         PlaceLayoutStore store = placeLayoutStore();
-        return store == null ? null : new com.termux.app.place.KeyboardOptions(store,
-            mLastWallPage, currentPlaceOrientation());
+        return store == null ? null
+            : new com.termux.app.place.KeyboardOptions(store, currentPlaceOrientation());
     }
 
     /** The keyboard type of the layout the keyboard on screen wears ({@link #keyboardOptions}). */

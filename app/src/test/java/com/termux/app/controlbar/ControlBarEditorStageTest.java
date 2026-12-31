@@ -541,6 +541,23 @@ public class ControlBarEditorStageTest {
         assertEquals(homeChip, view.zoneBounds(ControlBarRows.Zone.PLACE));
     }
 
+    /** Home's row stands on the Assistant's page behind the Workspace: the Assistant's mark is the lit one, as Home would show it. */
+    @Test
+    public void homesLayoutOnAWorkspaceOpenedFromTheAssistantLightsTheAssistantsMark() {
+        bar.setAiPage(new com.termux.app.page.AiPageReach() {
+            @Override public boolean shows() { return true; }
+            @Override public boolean inFront() { return false; }
+            @Override public boolean behind() { return true; }
+            @Override public boolean show() { return true; }
+        });
+        front(Place.workspace(2), homeWithKeys());
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        List<ControlBarRows.Mark> marks = view.placedRows().marks;
+        assertTrue("the Assistant's", marks.get(0).lit);
+        assertFalse("Home page 1", marks.get(1).lit);
+    }
+
     @Test
     public void noKeyIsSentAndNoToolRunsWhileShownAndAPressInFlightIsCancelled() {
         front(Place.home(0), homeWithKeys());
