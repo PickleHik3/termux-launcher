@@ -693,8 +693,8 @@ public final class WallpaperLiveHost {
 
     /**
      * Closing without Done: the tries of the visit stop playing and their staged files go; the
-     * stored choice was never written, so only what a non-card pick wrote (and the rate an
-     * import moved) goes back. The preview copies go too.
+     * stored choice was never written, so only what a non-card pick wrote (and a rate
+     * tapped or moved by an import) goes back. The preview copies go too.
      */
     private void revertPreview() {
         final SharedPreferences prefs = prefs();
