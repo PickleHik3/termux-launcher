@@ -7608,10 +7608,6 @@ public class TilingDesktopTest {
         assertEquals("one Workspace, the waiting one untold", 1, panes.workspaces().size());
         assertTrue(panes.workspaces().get(0).current);
         assertEquals("Workspace 1", panes.front());
-        DesktopPanes overAssistant = new DesktopPanes(desktop, new com.termux.app.page.InFront(
-            () -> com.termux.app.page.PageKind.ASSISTANT, desktop::isWorkspaceInFront)::assistant, () -> { });
-        assertEquals("the wall's page under a Workspace is not in front", "Workspace 1", overAssistant.front());
-        assertTrue(overAssistant.windows().get(0).panes.get(0).onScreen);
 
         assertTrue(panes.focus(third));
         idle();

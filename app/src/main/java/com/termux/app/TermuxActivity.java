@@ -13106,12 +13106,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 setKeyboardFormForCurrentPlace(form);
             }
 
-            /** Down until something raises it, a tap on a terminal too: only Keyboard on/off keeps it shut. */
-            @Override public void hide() {
-                if (mInAppKeyboard != null)
-                    mInAppKeyboard.hide(
-                        com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
-            }
+            @Override public void hide() { putKeyboardAwayByUser(); }
         }
 
         @Nullable @Override public com.termux.app.surfaces.SurfaceLongPress.Keyboard keyboard() {
