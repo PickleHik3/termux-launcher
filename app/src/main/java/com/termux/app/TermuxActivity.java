@@ -19504,12 +19504,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void onHomePageAtRest() {
         if (mControlBar != null) mControlBar.onFrontChanged();
-        // The bar's ink is the page's own, kept per page (ADR 0029 section 9).
-        if (mControlBar != null) {
-            mControlBar.reink();
-            syncAzJoinedRowInk();
-        }
-        syncStatusIcons();
         if (mTilingDesktop != null) mTilingDesktop.onHomePagesChanged(false);
         if (mLastWallPage != com.termux.app.page.PageKind.HOME) {
             mHomeKeyboardPageId = -1;
