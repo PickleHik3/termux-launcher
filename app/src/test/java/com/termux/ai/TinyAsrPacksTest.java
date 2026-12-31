@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -92,5 +93,15 @@ public class TinyAsrPacksTest {
         assertEquals(Arrays.asList("en", "ar"), TinyAsrLanguages.assumed(null, phone));
         assertEquals(Arrays.asList("de"), TinyAsrLanguages.assumed("de", phone));
         assertTrue("the setting names a language it does not hear", TinyAsrLanguages.assumed("sw", phone).isEmpty());
+    }
+
+    @Test
+    public void thePhonesFirstLanguageDecidesWhetherItIsOffered() {
+        List<Locale> catalan = Arrays.asList(Locale.forLanguageTag("ca"), Locale.UK);
+        assertTrue(TinyAsrLanguages.suits("auto", Arrays.asList(Locale.UK, Locale.forLanguageTag("ca"))));
+        assertFalse("Whisper knows Catalan", TinyAsrLanguages.suits("auto", catalan));
+        assertTrue("the setting names English", TinyAsrLanguages.suits("en", catalan));
+        assertTrue("neither knows Zulu", TinyAsrLanguages.suits(null, Arrays.asList(Locale.forLanguageTag("zu"), Locale.UK)));
+        assertFalse(TinyAsrLanguages.suits(null, Arrays.asList(Locale.forLanguageTag("zu"))));
     }
 }

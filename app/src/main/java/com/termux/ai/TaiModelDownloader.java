@@ -306,8 +306,10 @@ public final class TaiModelDownloader {
             boolean keptExisting = !partial.exists() && whole && output.renameTo(partial);
             // A run stopped while it checked the file left every byte here: only the check is left.
             // Asked to go on from the file's end, the server refuses, and the whole file came again.
-            boolean fetched = keptExisting || (isFileAlreadyComplete(partial, primaryExpectedBytes)
-                && resumeOffset(partial, url) == primaryExpectedBytes);
+            // Where the size is that of several files, the hash tells here too.
+            boolean fetched = keptExisting || (sidecars.isEmpty() || expectedSha256.isEmpty()
+                ? isFileAlreadyComplete(partial, primaryExpectedBytes) && resumeOffset(partial, url) == primaryExpectedBytes
+                : resumeOffset(partial, url) > 0L && expectedSha256.equalsIgnoreCase(sha256(partial, control, null)));
             if (fetched) {
                 bytesRead = partial.length();
                 startBytes = bytesRead;

@@ -263,6 +263,79 @@ public class TaiSpeechModelsTest {
     }
 
     @Test
+    public void aFailedSwapOfLanguagesGoesBackToWhatWasTicked() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk");
+        TinyAsrLanguages.choose(context, Arrays.asList("en"));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("ja"));
+        recordDownload(TinyAsrPacks.MODEL_ID, TaiModelStore.STATE_CANCELLED, here.localPath, "cancelled");
+
+        assertEquals(TaiSpeechModels.Outcome.LANGUAGES_KEPT, TaiSpeechModels.settlePending(settings, store).outcome);
+        assertEquals(Arrays.asList("en"), TinyAsrLanguages.chosen(context));
+    }
+
+    @Test
+    public void aLanguageTickedDuringADownloadIsFetchedAfterIt() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk");
+        TinyAsrLanguages.choose(context, Arrays.asList("en"));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("en", "de"));
+        JSONObject german = TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID);
+        assertNotNull(german);
+        assertEquals(Collections.singleton("fr-de"), TinyAsrLanguages.packsOf(german));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("en", "de", "ja"));
+
+        // The engine kept to the download that was running: only German has landed.
+        installPacks("fr-de");
+        store.upsertDownload(german.put("status", TaiModelStore.STATE_INSTALLED));
+        assertEquals(TaiSpeechModels.Outcome.IN_PROGRESS, TaiSpeechModels.settlePending(settings, store).outcome);
+        JSONObject next = TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID);
+        assertNotNull(next);
+        assertEquals(TaiModelStore.STATE_QUEUED, next.getString("status"));
+        java.util.Set<String> japanese = TinyAsrLanguages.packsOf(next);
+        assertEquals(1, japanese.size());
+        assertTrue(TinyAsrPacks.heardBy(japanese).contains("ja"));
+
+        // It fails: German stays, for it did land.
+        store.upsertDownload(next.put("status", TaiModelStore.STATE_FAILED));
+        assertEquals(TaiSpeechModels.Outcome.LANGUAGES_KEPT, TaiSpeechModels.settlePending(settings, store).outcome);
+        assertEquals(Arrays.asList("en", "de"), TinyAsrLanguages.chosen(context));
+    }
+
+    @Test
+    public void aDownloadWhoseFilesAreNotThereIsNotAskedForAgain() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk");
+        TinyAsrLanguages.choose(context, Arrays.asList("en"));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("en", "de"));
+        JSONObject german = TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID);
+        assertNotNull(german);
+        store.upsertDownload(german.put("status", TaiModelStore.STATE_INSTALLED));
+
+        assertEquals(TaiSpeechModels.Outcome.LANGUAGES_KEPT, TaiSpeechModels.settlePending(settings, store).outcome);
+        assertEquals(Arrays.asList("en"), TinyAsrLanguages.chosen(context));
+        assertNull(TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID));
+    }
+
+    @Test
+    public void takingALanguageBackWhileItDownloadsStopsTheDownload() throws Exception {
+        TaiModelSpec here = installPacks("en-ru-uk");
+        TinyAsrLanguages.choose(context, Arrays.asList("en"));
+        TaiSpeechModels.changeLanguages(context, here, Arrays.asList("en", "de"));
+
+        assertTrue(TaiSpeechModels.changeLanguages(context, here, Arrays.asList("ru")).optBoolean("ok", false));
+
+        assertEquals(Arrays.asList("ru"), TinyAsrLanguages.chosen(context));
+        assertNull(TaiSpeechModels.findDownload(store, TinyAsrPacks.MODEL_ID));
+        assertEquals("", settings.getSttPendingDownloadJson());
+        assertEquals(TaiSpeechModels.Outcome.NONE, TaiSpeechModels.settlePending(settings, store).outcome);
+    }
+
+    @Test
+    public void theLanguagesOfADownloadAreTickedWhenItStarts() throws Exception {
+        assertTrue(settings.getTinyAsrLanguages().isEmpty());
+        TaiManager.getInstance(context).modelManagement().downloadCatalogModel(TinyAsrPacks.MODEL_ID);
+        assertEquals(Arrays.asList("en"), new java.util.ArrayList<>(settings.getTinyAsrLanguages()));
+    }
+
+    @Test
     public void languagesThatAreHereAlreadyNeedNoDownload() throws Exception {
         TaiModelSpec here = installPacks("en-ru-uk", "fr-de");
         TinyAsrLanguages.choose(context, Arrays.asList("en", "de"));

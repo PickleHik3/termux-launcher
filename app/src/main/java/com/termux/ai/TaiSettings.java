@@ -455,6 +455,8 @@ public final class TaiSettings {
      */
     @NonNull
     public String getSttAccelerator(@Nullable String modelId) {
+        // It has no such row: what an older build stored for all models is not a pick for this one.
+        if (TinyAsrPacks.MODEL_ID.equals(modelId)) return SttAccelerator.AUTO.id;
         String own = modelId == null || modelId.isEmpty() ? null : preferences.getString(sttAcceleratorKey(modelId), null);
         return resolveSttAccelerator(own, preferences.getString(KEY_STT_ACCELERATOR, null));
     }

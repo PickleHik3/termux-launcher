@@ -6,9 +6,12 @@ import android.os.LocaleList;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.inappkeyboard.voice.VoiceLanguage;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
+import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -28,9 +31,18 @@ import java.util.Set;
 public final class TinyAsrLanguages {
     private TinyAsrLanguages() {}
 
-    /** Whether TinyASR hears any language this phone is likely to be spoken to in; without one, Whisper is offered. */
+    /** Whether TinyASR is the model to offer on this phone; if not, Whisper is. */
     public static boolean suitsPhone(@NonNull Context context) {
-        return !assumed(context).isEmpty();
+        return suits(voiceSetting(context), phoneLanguages(context));
+    }
+
+    /**
+     * TinyASR hears the language {@code setting} names, or with Auto the phone's first one. A first one it
+     * lacks goes to Whisper where Whisper knows it, whatever else is on the phone's list.
+     */
+    static boolean suits(@Nullable String setting, @NonNull List<Locale> phone) {
+        if (assumed(setting, phone).isEmpty()) return false;
+        return isNamed(setting) || TinyAsrPacks.tagFor(phone.get(0)) != null || !VoiceLanguage.isKnown(phone.get(0).getLanguage());
     }
 
     /** The languages ticked, or until then the assumed ones, as {@link TinyAsrPacks} tags. */
@@ -46,17 +58,32 @@ public final class TinyAsrLanguages {
 
     @NonNull
     static List<String> assumed(@NonNull Context context) {
+        return assumed(voiceSetting(context), phoneLanguages(context));
+    }
+
+    @Nullable
+    private static String voiceSetting(@NonNull Context context) {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context.getApplicationContext(), false);
+        return prefs == null ? null : prefs.getInAppKeyboardVoiceLanguage();
+    }
+
+    @NonNull
+    private static List<Locale> phoneLanguages(@NonNull Context context) {
         List<Locale> phone = new ArrayList<>();
         LocaleList locales = context.getResources().getConfiguration().getLocales();
         for (int i = 0; i < locales.size(); i++) phone.add(locales.get(i));
-        return assumed(prefs == null ? null : prefs.getInAppKeyboardVoiceLanguage(), phone);
+        return phone;
+    }
+
+    /** Whether the Language setting names a language; Auto does not. */
+    private static boolean isNamed(@Nullable String setting) {
+        return setting != null && !setting.isEmpty() && !"auto".equals(setting);
     }
 
     /** The language {@code setting} names (Auto names none), else every language of the phone's list TinyASR hears. */
     @NonNull
     static List<String> assumed(@Nullable String setting, @NonNull List<Locale> phone) {
-        if (setting != null && !setting.isEmpty() && !"auto".equals(setting)) {
+        if (isNamed(setting)) {
             String named = TinyAsrPacks.tagFor(setting);
             return named == null ? Collections.<String>emptyList() : Collections.singletonList(named);
         }
@@ -130,12 +157,35 @@ public final class TinyAsrLanguages {
         return "nn".equals(language) ? "nb" : language;
     }
 
-    /** A download of more languages did not finish: the ticks go back to what the phone can hear. */
-    static void keepWhatIsHere(@NonNull Context context) {
-        List<String> heard = chosen(context);
-        heard.retainAll(TinyAsrPacks.heardBy(installed(context)));
-        if (!heard.isEmpty()) choose(context, heard);
+    /** Of {@code tags}, those the packs on the phone hear. */
+    @NonNull
+    static List<String> heard(@NonNull Context context, @NonNull Collection<String> tags) {
+        List<String> out = known(tags);
+        out.retainAll(TinyAsrPacks.heardBy(installed(context)));
+        return out;
+    }
+
+    /** A change of languages did not finish: the ticks go back to {@code before}, as far as the phone hears them. */
+    static void undo(@NonNull Context context, @NonNull Collection<String> before) {
+        List<String> back = heard(context, before);
+        if (back.isEmpty()) back = heard(context, chosen(context));
+        if (back.isEmpty()) back = heard(context, TinyAsrPacks.languages());
+        if (!back.isEmpty()) choose(context, back);
         deleteUnneeded(context);
+    }
+
+    /** The packs {@code download} was to bring. */
+    @NonNull
+    static Set<String> packsOf(@NonNull JSONObject download) {
+        Set<String> out = new LinkedHashSet<>();
+        TinyAsrPacks.Pack main = TinyAsrPacks.packOf(new File(download.optString("path", "")).getName());
+        if (main != null) out.add(main.id);
+        JSONArray beside = download.optJSONArray("sidecars");
+        for (TaiModelCatalog.CatalogEntry.Sidecar file : TaiModelDownloader.sidecarsFromJson(beside == null ? null : beside.toString())) {
+            TinyAsrPacks.Pack pack = TinyAsrPacks.packOf(file.localName);
+            if (pack != null) out.add(pack.id);
+        }
+        return out;
     }
 
     /**

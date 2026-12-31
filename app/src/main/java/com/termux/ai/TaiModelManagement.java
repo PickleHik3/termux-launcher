@@ -275,8 +275,12 @@ public final class TaiModelManagement {
                 return error;
             }
         }
-        // TinyASR's one entry stands for whichever languages were picked.
-        if (TinyAsrPacks.MODEL_ID.equals(modelId)) entry = TinyAsrLanguages.entry(manager.appContext);
+        // TinyASR's one entry stands for whichever languages were picked. Those only assumed are ticked now:
+        // the phone's language may change later, and what is on it does not change along.
+        if (TinyAsrPacks.MODEL_ID.equals(modelId)) {
+            TinyAsrLanguages.choose(manager.appContext, TinyAsrLanguages.chosen(manager.appContext));
+            entry = TinyAsrLanguages.entry(manager.appContext);
+        }
         return manager.modelDownloader.startCatalogDownload(entry, manager.settings.getHuggingFaceToken());
     }
 
