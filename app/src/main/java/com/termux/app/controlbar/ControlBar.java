@@ -3650,6 +3650,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * again on that page's face (ADR 0029 section 9), its glass left as it is.
      */
     public void reink() {
+        // First, for the inks below are the case's where one is worn.
+        if (mRetroCase != null) mRetroCase.readGround();
         mFeed.inks.refresh();
         mFeed.tint.refresh();
         recoat();

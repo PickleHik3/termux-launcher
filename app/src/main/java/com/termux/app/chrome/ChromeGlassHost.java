@@ -197,7 +197,8 @@ public final class ChromeGlassHost {
         RetroCaseSkin.Slab slab = wearer == Wearer.DOCK ? RetroCaseSkin.Slab.BARS : RetroCaseSkin.Slab.KEYBOARD;
         RetroCaseSkin skin = mSurfaces.retroCase();
         if (skin != null) {
-            tellGround(skin, worn);
+            skin.setGroundReader(() -> tellGround(skin, worn));
+            skin.readGround();
             skin.setOpacity(slab, opacityPercent);
         }
         return inCase(dressed, radiusPx, anchor, slab, wearer == Wearer.DOCK && opacityPercent < 100);

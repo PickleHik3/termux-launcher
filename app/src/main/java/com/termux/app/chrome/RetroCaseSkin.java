@@ -65,6 +65,7 @@ public final class RetroCaseSkin {
     @ColorInt private int mUnderDock;
     @ColorInt private int mUnderTop;
     private double mReads;
+    @Nullable private Runnable mGroundReader;
     @Nullable private Runnable mOnPrintChanged;
     @NonNull private final Set<View> mWearers = Collections.newSetFromMap(new WeakHashMap<>());
     @NonNull private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -147,7 +148,7 @@ public final class RetroCaseSkin {
         if (percent == asked(slab)) return;
         if (slab == Slab.BARS) mBarsAsked = percent;
         else mKeyboardAsked = percent;
-        resettle();
+        resettle(false);
     }
 
     /**
@@ -161,10 +162,24 @@ public final class RetroCaseSkin {
         mUnderDock = underDock;
         mUnderTop = underTop;
         mReads = target;
-        resettle();
+        // Who asked for no other Opacity does not know that its slab is held at another.
+        resettle(true);
     }
 
-    /** {@code told} runs when the bars or the keyboard are printed in other colours than the picked case's or go back. */
+    /** {@code reader} reads what lies under the bars and tells it ({@link #setGround}). */
+    void setGroundReader(@NonNull Runnable reader) {
+        mGroundReader = reader;
+    }
+
+    /** What lies under the bars may read anew: another wallpaper, or the first picture of it after a start. */
+    public void readGround() {
+        if (mPicked != null && mGroundReader != null) mGroundReader.run();
+    }
+
+    /**
+     * {@code told} runs when the bars or the keyboard are printed in other colours than the picked case's or go back,
+     * and when what lies under them has them held more solid or less.
+     */
     void setOnPrintChanged(@Nullable Runnable told) {
         mOnPrintChanged = told;
     }
@@ -220,14 +235,14 @@ public final class RetroCaseSkin {
         return changed;
     }
 
-    /** {@link #settle} between two picks: what is drawn again, and who is told. */
-    private void resettle() {
+    /** {@link #settle} between two picks: what is drawn again, and who is told; always, for another {@code ground}. */
+    private void resettle(boolean ground) {
         RetroCase before = inFront();
         RetroCase bars = mCase;
         RetroCase keyboard = mKeyboardCase;
         if (!settle()) return;
         redraw(before);
-        if ((bars != mCase || keyboard != mKeyboardCase) && mOnPrintChanged != null) mOnPrintChanged.run();
+        if ((ground || bars != mCase || keyboard != mKeyboardCase) && mOnPrintChanged != null) mOnPrintChanged.run();
     }
 
     /** {@code glassInk} for what is not drawn again on each frame of a slide: the case's print from halfway in. */

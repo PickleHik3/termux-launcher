@@ -163,6 +163,43 @@ public class ChromeGlassHostTest {
         assertEquals("whole", worn.bed, middleOf(before));
     }
 
+    /** The keyboard reads its colours when it is told to: also where a pale wallpaper only has a dark case held solid. */
+    @Test
+    public void anotherGroundIsToldAlsoWhereTheCaseStaysTheSame() {
+        RetroCaseSkin skin = new RetroCaseSkin(1f);
+        RetroCase graphite = RetroCase.of(PaneRetroStyle.CRT_GREEN, RetroCase.Finish.GRAPHITE, 0);
+        skin.setCase(graphite);
+        int[] told = {0};
+        skin.setOnPrintChanged(() -> told[0]++);
+        skin.setOpacity(RetroCaseSkin.Slab.BARS, 0);
+        skin.setGround(0, Color.BLACK, Color.BLACK, 4.5);
+        int before = told[0];
+        float thin = skin.solid(RetroCaseSkin.Slab.BARS);
+        skin.setGround(0, Color.WHITE, Color.WHITE, 4.5);
+        assertTrue("held more solid", skin.solid(RetroCaseSkin.Slab.BARS) > thin);
+        assertEquals("the case is the same", graphite, skin.worn());
+        assertEquals(before + 1, told[0]);
+        skin.setGround(0, Color.WHITE, Color.WHITE, 4.5);
+        assertEquals("the same again", before + 1, told[0]);
+    }
+
+    /** The bars are dressed before the wallpaper is first read, and nothing dresses them again once it is. */
+    @Test
+    public void aWallpaperReadAfterTheBarsAreDressedIsTakenWhenTheyAreInkedAgain() {
+        RetroCaseSkin skin = new RetroCaseSkin(1f);
+        skin.setCase(RetroCase.of(PaneRetroStyle.CRT_GREEN, RetroCase.Finish.GRAPHITE, 0));
+        mSurfaces.retroCase = skin;
+        mSurfaces.bar = new View(mContext);
+        mSurfaces.trmxLooks.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 0);
+        mHost.glass(Wearer.DOCK, 8f, new View(mContext));
+        assertEquals("no bar laid out yet", RetroCase.slab(0), skin.solid(RetroCaseSkin.Slab.BARS), 0f);
+
+        mSurfaces.bar.layout(0, 0, 400, 100);
+        mSurfaces.wallpaperSampleable = false;
+        skin.readGround();
+        assertEquals(RetroCase.slab(94), skin.solid(RetroCaseSkin.Slab.BARS), 0f);
+    }
+
     /** With no picture of the wallpaper to read, the plastic covers it as far as the glass without an effect does. */
     @Test
     public void overAWallpaperThatCannotBeReadTheBarsStayNearlyWhole() {

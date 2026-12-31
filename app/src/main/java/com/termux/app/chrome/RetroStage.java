@@ -69,11 +69,11 @@ public final class RetroStage {
         return mSkin;
     }
 
-    /** The case's print turned pale over what shows through it, or back: told on the next frame, a bar being dressed in this one. */
+    /** The case's print turned pale over what shows through it, or back: told afterwards, a bar being dressed right now. */
     private void tellPrint() {
         android.view.View window = mActivity.getWindow().getDecorView();
         window.removeCallbacks(mTellPrint);
-        window.postOnAnimation(mTellPrint);
+        window.post(mTellPrint);
     }
 
     @NonNull private final Runnable mTellPrint;
