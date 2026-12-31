@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -76,6 +77,20 @@ public class AssistantFilesTest {
         assertTrue(looked.toString(), looked.isEmpty());
     }
 
+    /** Seen in a review: a path no app can be given was underlined, and a tap on it could only fail. */
+    @Test
+    public void onlyWhatAnAppCanBeGivenOpens() throws Exception {
+        File home = new File(AssistantChatViewTest.home(), "a.md"), settings = new File(context.getFilesDir().getParentFile(), "shared_prefs/keys.xml");
+        for (File each : new File[] {home, settings}) {
+            each.getParentFile().mkdirs();
+            Files.write(each.toPath(), "a".getBytes(StandardCharsets.UTF_8));
+        }
+        assertTrue(AssistantFiles.opens(context, home));
+        assertFalse("the app's own", AssistantFiles.opens(context, settings));
+        assertFalse("Android's", AssistantFiles.opens(context, other));
+        assertFalse("not there", AssistantFiles.opens(context, new File(home.getParentFile(), "b.md")));
+    }
+
     @Test
     public void whatIsTextOpensAsText() throws Exception {
         org.robolectric.Shadows.shadowOf(android.webkit.MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("html", "text/html");
@@ -106,8 +121,7 @@ public class AssistantFilesTest {
     /** This app takes every file itself, to save it: that is no way to open one. */
     @Test
     public void itOpensInAnotherApp() throws Exception {
-        File file = new File(context.getFilesDir(), "home/notes.md");
-        assertTrue(file.getParentFile().mkdirs());
+        File file = new File(AssistantChatViewTest.home(), "notes.md");
         Files.write(file.toPath(), "a".getBytes(StandardCharsets.UTF_8));
         AssistantFiles.open(context, file);
         assertNull(Shadows.shadowOf((Application) context).getNextStartedActivity());

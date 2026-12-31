@@ -469,7 +469,7 @@ final class AssistantWorkView extends LinearLayout {
             if (changed) diff.show(change, p);
             boolean goesBack = open && step.earlier != null && !row.jobLive;
             java.io.File file = open && step.path != null && step.state == AssistantJob.State.DONE ? new java.io.File(step.path) : null;
-            boolean opens = file != null && file.isFile();
+            boolean opens = file != null && AssistantFiles.opens(getContext(), file);
             if ((goesBack || opens) && acts == null) {
                 acts = new LinearLayout(context);
                 for (int i = 0; i < 2; i++) acts.addView(button(context));

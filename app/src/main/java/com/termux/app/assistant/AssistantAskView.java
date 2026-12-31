@@ -72,6 +72,8 @@ final class AssistantAskView extends LinearLayout {
     private static final float ANSWER_SP = 14f;
     /** The answers of a choice stand apart from the ends as the buttons do, and this far from each other. */
     private static final int CHOICE_DP = 48, CHOICE_GAP_DP = 3, CHOICE_RADIUS_DP = 12, CHOICE_SIDE_DP = 14, STOP_DP = 40;
+    /** So far over the end of the answers it stands over the field's round button, which ends an answer at any other time. */
+    private static final float OVER_END_DP = SIDE_DP - (48 - STOP_DP) / 2f;
     /** The next question comes in the last one's place: taps meant for that one do nothing yet. */
     private static final long READ_MS = 700L;
 
@@ -87,6 +89,8 @@ final class AssistantAskView extends LinearLayout {
     /** What the user is to choose, with {@link #stop} at its end, and the answers. */
     private final LinearLayout title, choices;
     private final TextView chooses;
+    /** The step's sign, what scrolls, and what it takes. */
+    private final LinearLayout asked;
     /** Ends the answer, where the round button of the field is the microphone's while the user is to choose. */
     private final ImageButton stop;
     @NonNull private final Answers listener;
@@ -101,7 +105,9 @@ final class AssistantAskView extends LinearLayout {
         super(context);
         this.listener = listener;
         setOrientation(VERTICAL);
-        LinearLayout asked = new LinearLayout(context);
+        // What the user is to choose reaches into it.
+        setClipToPadding(false);
+        asked = new LinearLayout(context);
         mark = new ImageView(context);
         mark.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         mark.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -128,17 +134,16 @@ final class AssistantAskView extends LinearLayout {
         stop.setOnClickListener(v -> {
             if (onStop != null) onStop.run();
         });
-        // Over the field's round button, which ends an answer at any other time.
-        LayoutParams sp = new LayoutParams(AssistantUi.dp(context, STOP_DP), AssistantUi.dp(context, STOP_DP));
-        sp.setMarginEnd(-AssistantUi.dp(context, SIDE_DP - (48 - STOP_DP) / 2f));
-        title.addView(stop, sp);
+        title.addView(stop, new LayoutParams(AssistantUi.dp(context, STOP_DP), AssistantUi.dp(context, STOP_DP)));
         choices = new LinearLayout(context);
         choices.setOrientation(VERTICAL);
         LinearLayout all = new LinearLayout(context);
         all.setOrientation(VERTICAL);
         all.addView(command, wide());
         all.addView(title, wide());
-        all.addView(choices, wide());
+        LayoutParams cp = wide();
+        cp.setMarginEnd(AssistantUi.dp(context, OVER_END_DP));
+        all.addView(choices, cp);
         block = new Command(context, all);
         words.addView(block, wide());
         asked.addView(words, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -218,6 +223,10 @@ final class AssistantAskView extends LinearLayout {
         boolean choice = asksToChoose();
         for (View each : new View[] {mark, command, answers}) AssistantUi.setVisible(each, !choice);
         for (View each : new View[] {title, choices}) AssistantUi.setVisible(each, choice);
+        // What scrolls is wider than the answers in it: the stop and the scroll bar stand beside them.
+        LayoutParams lp = (LayoutParams) asked.getLayoutParams();
+        lp.setMarginEnd(choice ? -AssistantUi.dp(c, OVER_END_DP) : 0);
+        asked.setLayoutParams(lp);
         if (choice) {
             fillChoices(q);
             return;
@@ -381,7 +390,7 @@ final class AssistantAskView extends LinearLayout {
         android.graphics.Paint.FontMetrics first = (place.getVisibility() == VISIBLE ? place : command).getPaint().getFontMetrics();
         mark.setTranslationY(Math.max(0f, AssistantUi.dp(this, WORDS_DOWN_DP) + (first.descent - first.ascent - AssistantUi.dp(this, MARK_DP)) / 2f));
         ((LayoutParams) answers.getLayoutParams()).topMargin = AssistantUi.dp(this, low ? 2 : 6);
-        block.leastPx = AssistantUi.dp(this, asksToChoose() ? LEAST_CHOICE_DP : low ? LEAST_LOW_DP : LEAST_DP);
+        block.leastPx = AssistantUi.dp(this, asksToChoose() ? low ? LEAST_CHOICE_LOW_DP : LEAST_CHOICE_DP : low ? LEAST_LOW_DP : LEAST_DP);
         block.setFadingEdgeLength(AssistantUi.dp(this, low ? 7 : 28));
     }
 
@@ -441,8 +450,8 @@ final class AssistantAskView extends LinearLayout {
 
     /** The least of a command that shows: two lines, or one on a low screen. */
     private static final int LEAST_DP = 36, LEAST_LOW_DP = 19;
-    /** The question, one answer, and that there are more. */
-    private static final int LEAST_CHOICE_DP = 120;
+    /** The question, one answer, and that there are more; on a low screen as much as leaves the field whole over the keyboard. */
+    private static final int LEAST_CHOICE_DP = 120, LEAST_CHOICE_LOW_DP = 100;
 
     /** All of a command where there is room, else as much as fits, fading where it goes on. */
     private final class Command extends ScrollView {

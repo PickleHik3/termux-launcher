@@ -47,13 +47,13 @@ final class AssistantFilesView extends LinearLayout {
         setOrientation(VERTICAL);
     }
 
-    /** The files of {@code files} that were made and are still there, with how many lines each has. Whether there is one. */
+    /** The files of {@code files} that were made and still open, with how many lines each has. Whether there is one. */
     boolean show(long messageId, @NonNull Map<String, Integer> files, @NonNull AssistantUi.Palette p) {
         removeAllViews();
         List<File> made = new ArrayList<>();
         for (Map.Entry<String, Integer> each : files.entrySet()) {
             File file = new File(each.getKey());
-            if (each.getValue() >= 0 && file.isFile()) made.add(file);
+            if (each.getValue() >= 0 && AssistantFiles.opens(getContext(), file)) made.add(file);
         }
         Set<String> names = new HashSet<>(), twice = new HashSet<>();
         for (File each : made) if (!names.add(each.getName())) twice.add(each.getName());

@@ -555,6 +555,12 @@ public class AssistantComposerTest {
         View vim = find(c, "Vim. The one you know"), nano = find(c, "Nano");
         assertTrue(vim.getHeight() >= dp(c, 48) && nano.getHeight() >= dp(c, 48));
         assertEquals(c.getContext().getString(R.string.assistant_composer_hint_choice), String.valueOf(c.field().getHint()));
+        // All of the stop takes a finger, over the round button of the field: what scrolls the answers reaches as far.
+        View stop = button(c, R.string.assistant_stop);
+        android.graphics.Rect seen = new android.graphics.Rect();
+        assertTrue(stop.getGlobalVisibleRect(seen));
+        assertEquals(stop.getWidth(), seen.width());
+        assertTrue("the answers end before it", nano.getWidth() < c.getWidth() - 2 * dp(c, 12));
         nano.performClick();
         assertEquals("not before it could be read", "", did[0]);
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2));

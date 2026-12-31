@@ -1166,7 +1166,7 @@ public class AssistantChatViewTest {
     /** ADR 0092 \u00a77: what the answer made stands in its bubble; what it only changed, or is gone, does not. */
     @Test
     public void whatAnAnswerMadeStandsUnderItsWords() throws Exception {
-        java.io.File dir = java.nio.file.Files.createTempDirectory("made").toFile();
+        java.io.File dir = home();
         List<String> did = new ArrayList<>();
         AssistantThreadAdapter.Actions actions = new AssistantThreadAdapter.Actions() {
             @Override public void copy(@NonNull String text) { }
@@ -1226,10 +1226,19 @@ public class AssistantChatViewTest {
         assertEquals(java.util.Collections.singletonList("build it"), new ArrayList<>(adapter.questions(themed()).values()));
     }
 
+    /** From where other apps are given files. */
+    static java.io.File home() {
+        // Its folders are looked up once, and each test has others.
+        org.robolectric.util.ReflectionHelpers.<java.util.Map<?, ?>>getStaticField(androidx.core.content.FileProvider.class, "sCache").clear();
+        java.io.File home = new java.io.File(ApplicationProvider.getApplicationContext().getFilesDir(), "home");
+        home.mkdirs();
+        return home;
+    }
+
     /** What a step wrote opens from the step too, beside the way back. */
     @Test
     public void aStepsFileOpensFromIt() throws Exception {
-        java.io.File file = java.io.File.createTempFile("app", ".js");
+        java.io.File file = java.io.File.createTempFile("app", ".js", home());
         AssistantJob job = alone(AssistantJob.Kind.FILE, "edit app.js\n- old\n+ new", AssistantJob.State.DONE, "").lastCounts(1, 1).lastIn(file.getPath());
         assertTrue(said(worked(job), "edit app.js").contains(" | - old\n+ new | Open"));
         assertTrue(file.delete());

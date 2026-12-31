@@ -1509,7 +1509,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Nullable
     @Override
     public java.io.File fileNamed(@NonNull String said, @NonNull java.util.Collection<String> made) {
-        return AssistantFiles.named(said, made, conversation::leads);
+        java.io.File file = AssistantFiles.named(said, made, conversation::leads);
+        return file != null && AssistantFiles.opens(context, file) ? file : null;
     }
 
     @Override

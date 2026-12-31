@@ -9,5 +9,6 @@
     <!-- Files the Assistant's answers made and name (AssistantFiles): each is given when it is tapped, and by itself. -->
     <files-path name="home" path="home/" />
     <files-path name="usr" path="usr/" />
-    <external-path name="storage" path="." />
+    <!-- Shared storage and SD cards. -->
+    <root-path name="storage" path="storage/" />
 </paths>

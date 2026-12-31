@@ -66,6 +66,20 @@ final class AssistantFiles {
         return file != null && file.isFile() ? file : null;
     }
 
+    /** Whether it is there and lies where another app can be given it: not among Android's own, nor the app's settings. */
+    static boolean opens(@NonNull Context context, @NonNull File file) {
+        try {
+            return file.isFile() && uri(context, file) != null;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    @NonNull
+    private static Uri uri(@NonNull Context context, @NonNull File file) {
+        return androidx.core.content.FileProvider.getUriForFile(context, ShareFileProvider.AUTHORITY, given(context.getFilesDir(), file));
+    }
+
     /** Opens it in the user's app for it, to change it there too; says so where none can. */
     static void open(@NonNull Context context, @NonNull File file) {
         if (!file.isFile()) {
@@ -73,7 +87,7 @@ final class AssistantFiles {
             return;
         }
         try {
-            Uri uri = androidx.core.content.FileProvider.getUriForFile(context, ShareFileProvider.AUTHORITY, given(context.getFilesDir(), file));
+            Uri uri = uri(context, file);
             Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, type(file))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             view.setClipData(ClipData.newRawUri("", uri));
@@ -84,7 +98,7 @@ final class AssistantFiles {
                 return;
             }
         } catch (RuntimeException ignored) {
-            // It lies where the app gives nothing from, or what opens it went away meanwhile.
+            // What opens it went away meanwhile.
         }
         AppNotice.show(context, context.getString(R.string.assistant_file_no_app, file.getName()));
     }

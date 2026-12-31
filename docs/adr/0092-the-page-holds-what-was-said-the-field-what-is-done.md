@@ -49,7 +49,8 @@ chose all of the following from drawings over real screens.
 7. **Files are things.** One an answer made stands in its bubble under the words: name, how many lines, and a terminal sign
    that goes to its folder, to a prompt that stands there already or a new one. Three, and the rest behind one row. A file
    that was there before is not listed; it opens from its step, beside "Put back". A path in an answer is a link when that
-   file is there, looked up where the chat works, once the answer is written. A tap opens the file in the user's app for it,
+   file is there and an app can be given it (home, the programs' folder, shared storage), looked up where the chat works,
+   once the answer is written. A tap opens the file in the user's app for it,
    which may write to it; what is text goes as text, since few editors ask for a script's or a list's own type. Only files
    the Assistant's own tools wrote are known, not what a command or another agent left.
 8. **A command in an answer is one row**: all of it to be read, a button that types it in a terminal, and Copy. It is
