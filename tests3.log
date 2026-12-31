@@ -1,49 +1,83 @@
-waiting for the other build in this checkout (build back1 :app:assembleDebug, since 02:05)
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/LauncherLayoutDirectionTest.java:47: warning: [deprecation] Locale(String) in Locale has been deprecated
-        Locale.setDefault(new Locale("ar"));
-                          ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/StylingFontPickTest.java:71: warning: [deprecation] EXTRA_RELOAD_STYLE in TERMUX_ACTIVITY has been deprecated
-        if (what != null) intent.putExtra(TERMUX_ACTIVITY.EXTRA_RELOAD_STYLE, what);
+2 other Gradle slot(s) in use: running with --max-workers=4
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/controlbar/dock/editor/DockEditorOverlay.java:406: warning: [deprecation] scaledDensity in DisplayMetrics has been deprecated
+        float textSize = 12f * context.getResources().getDisplayMetrics().scaledDensity;
+                                                                         ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/controlbar/dock/editor/DockEditorOverlay.java:413: warning: [deprecation] scaledDensity in DisplayMetrics has been deprecated
+        mTopLabelPaint.setTextSize(TOP_LABEL_SP * getResources().getDisplayMetrics().scaledDensity);
+                                                                                    ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/controlbar/dock/editor/DockEditorOverlay.java:532: warning: [deprecation] announceForAccessibility(CharSequence) in View has been deprecated
+            if (over) announceForAccessibility(getContext().getString(R.string.dock_editor_bin));
+                      ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/editmode/EditOutlinesView.java:161: warning: [deprecation] scaledDensity in DisplayMetrics has been deprecated
+        float scaled = getResources().getDisplayMetrics().scaledDensity;
                                                          ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/TermuxActivityVoiceTypingTest.java:32: warning: [deprecation] <T>getParcelableExtra(String) in Intent has been deprecated
-        Intent target = chooser.getParcelableExtra(Intent.EXTRA_INTENT);
-                               ^
-  where T is a type-variable:
-    T extends Parcelable declared in method <T>getParcelableExtra(String)
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/TrmxJoinedAzRowTest.java:300: warning: [deprecation] addResolveInfoForIntent(Intent,ResolveInfo) in ShadowPackageManager has been deprecated
-                packageManager.addResolveInfoForIntent(launcherIntent, resolveInfo);
-                              ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/controlbar/ControlBarAppIconsTest.java:157: warning: [deprecation] TRIM_MEMORY_RUNNING_LOW in ComponentCallbacks2 has been deprecated
-        bar.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
-                                            ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/controlbar/ControlBarTest.java:402: warning: [deprecation] updateConfiguration(Configuration,DisplayMetrics) in Resources has been deprecated
-        view.getResources().updateConfiguration(config, view.getResources().getDisplayMetrics());
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/editmode/EditOutlinesView.java:262: warning: [deprecation] scaledDensity in DisplayMetrics has been deprecated
+        float scaled = getResources().getDisplayMetrics().scaledDensity;
+                                                         ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:4982: warning: [deprecation] setStatusBarColor(int) in Window has been deprecated
+            getWindow().setStatusBarColor(targetColor);
+                       ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:4988: warning: [deprecation] setNavigationBarColor(int) in Window has been deprecated
+                getWindow().setNavigationBarColor(Color.TRANSPARENT);
                            ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/controlbar/ControlBarTest.java:406: warning: [deprecation] updateConfiguration(Configuration,DisplayMetrics) in Resources has been deprecated
-        view.getResources().updateConfiguration(config, view.getResources().getDisplayMetrics());
-                           ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/controlbar/ControlBarTest.java:420: warning: [deprecation] updateConfiguration(Configuration,DisplayMetrics) in Resources has been deprecated
-        view.getResources().updateConfiguration(config, view.getResources().getDisplayMetrics());
-                           ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/controlbar/ControlBarRideViewTest.java:695: warning: [deprecation] obtain() in AccessibilityNodeInfo has been deprecated
-            android.view.accessibility.AccessibilityNodeInfo.obtain();
-                                                            ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/launcher/drawer/AppDrawerControllerRopeTest.java:48: warning: [deprecation] LEGACY in Mode has been deprecated
-@LooperMode(LooperMode.Mode.LEGACY)
-                           ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/launcher/drawer/AppDrawerControllerRopeTest.java:181: warning: [deprecation] setMetrics(AppDrawerGridMetrics) in AppDrawerContentView has been deprecated
-        content.setMetrics(AppDrawerGridMetrics.resolve(WIDTH - content.getColumnWidthPx(),
-               ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/launcher/drawer/AppDrawerEdgeToEdgeTest.java:35: warning: [deprecation] LEGACY in Mode has been deprecated
-@LooperMode(LooperMode.Mode.LEGACY)
-                           ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/launcher/drawer/AppDrawerWarmUpTest.java:53: warning: [deprecation] LEGACY in Mode has been deprecated
-@LooperMode(LooperMode.Mode.LEGACY)
-                           ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/launcher/drawer/AppDrawerWarmUpTest.java:177: warning: [deprecation] addResolveInfoForIntent(Intent,ResolveInfo) in ShadowPackageManager has been deprecated
-            shadowPackageManager.addResolveInfoForIntent(launcherIntent, resolveInfo);
-                                ^
-/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/wall/PageStillsTest.java:178: warning: [deprecation] scaledDensity in DisplayMetrics has been deprecated
-        assertEquals(16f * metrics.scaledDensity, at, 0.5f);
-                                  ^
-15 warnings
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:8855: warning: [deprecation] TRIM_MEMORY_RUNNING_LOW in ComponentCallbacks2 has been deprecated
+        if (level >= TRIM_MEMORY_RUNNING_LOW) dropTerminalAnimationFrames();
+                     ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:8858: warning: [deprecation] TRIM_MEMORY_RUNNING_LOW in ComponentCallbacks2 has been deprecated
+        if (level >= TRIM_MEMORY_RUNNING_LOW && mPaneController != null) {
+                     ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:8864: warning: [deprecation] TRIM_MEMORY_RUNNING_CRITICAL in ComponentCallbacks2 has been deprecated
+        if (mLinuxWindows != null && level >= TRIM_MEMORY_RUNNING_CRITICAL) mLinuxWindows.onTrimMemory();
+                                              ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:8878: warning: [deprecation] TRIM_MEMORY_RUNNING_MODERATE in ComponentCallbacks2 has been deprecated
+        if (level >= TRIM_MEMORY_RUNNING_MODERATE) mGround.forgetGlass();
+                     ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:8879: warning: [deprecation] TRIM_MEMORY_RUNNING_MODERATE in ComponentCallbacks2 has been deprecated
+        if (level >= TRIM_MEMORY_RUNNING_MODERATE && mPreferences != null) {
+                     ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:9686: warning: [deprecation] FLAG_TRANSLUCENT_STATUS in LayoutParams has been deprecated
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+                                                         ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:9691: warning: [deprecation] FLAG_TRANSLUCENT_NAVIGATION in LayoutParams has been deprecated
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+                                                         ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:9692: warning: [deprecation] setStatusBarColor(int) in Window has been deprecated
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+                   ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:9693: warning: [deprecation] setNavigationBarColor(int) in Window has been deprecated
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+                   ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:14836: warning: [deprecation] getDefaultDisplay() in WindowManager has been deprecated
+        getWindowManager().getDefaultDisplay().getRealMetrics(realMetrics);
+                          ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:14836: warning: [deprecation] getRealMetrics(DisplayMetrics) in Display has been deprecated
+        getWindowManager().getDefaultDisplay().getRealMetrics(realMetrics);
+                                              ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:16639: warning: [deprecation] onBackPressed() in ComponentActivity has been deprecated
+    public void onBackPressed() {
+                ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:16790: warning: [deprecation] startActivityForResult(Intent,int) in ComponentActivity has been deprecated
+            startActivityForResult(launch, REQUEST_CODE_VOICE_TYPING);
+            ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:16953: warning: [deprecation] Locale(String) in Locale has been deprecated
+                    new java.util.Locale(setting).getDisplayLanguage()), true);
+                    ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:20053: warning: [deprecation] getDefaultDisplay() in WindowManager has been deprecated
+        float hz = getWindowManager().getDefaultDisplay().getRefreshRate();
+                                     ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:22662: warning: [deprecation] getDefaultDisplay() in WindowManager has been deprecated
+                ? getDisplay() : getWindowManager().getDefaultDisplay();
+                                                   ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:28620: warning: [deprecation] EXTRA_RELOAD_STYLE in TERMUX_ACTIVITY has been deprecated
+        String extraReloadStyle = intent.getStringExtra(TERMUX_ACTIVITY.EXTRA_RELOAD_STYLE);
+                                                                       ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:28622: warning: [deprecation] EXTRA_RELOAD_STYLE in TERMUX_ACTIVITY has been deprecated
+            intent.removeExtra(TERMUX_ACTIVITY.EXTRA_RELOAD_STYLE);
+                                              ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:28812: warning: [deprecation] getOpacity() in Drawable has been deprecated
+        public int getOpacity() {
+                   ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/main/java/com/termux/app/TermuxActivity.java:28813: warning: [deprecation] getOpacity() in Drawable has been deprecated
+            return mSource.getOpacity();
+                          ^
+27 warnings
