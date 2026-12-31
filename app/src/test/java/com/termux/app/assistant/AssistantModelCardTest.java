@@ -188,6 +188,7 @@ public class AssistantModelCardTest {
         open(menu, activity, page, new AssistantModelMenu.Online(false, "", Collections.emptyList(), null));
         assertEquals("[Models, Gemma, Set up an online model]", said(settled(menu)));
         assertEquals(null, find(menu.listForTest().getRootView(), android.widget.EditText.class));
+        assertEquals("nor is there anything to tell how hard to think", "[]", levels(settled(menu)));
     }
 
     private static <V extends View> V find(View in, Class<V> what) {

@@ -427,7 +427,7 @@ final class AssistantModelMenu {
     @NonNull
     private List<String> levels() {
         if (agents.chosen != null) return agents.levels();
-        return AssistantModelPresenter.isRemote(models.defaultModel.modelId) ? ONLINE_LEVELS : Collections.emptyList();
+        return online.ready && AssistantModelPresenter.isRemote(models.defaultModel.modelId) ? ONLINE_LEVELS : Collections.emptyList();
     }
 
     private void showLevels() {
