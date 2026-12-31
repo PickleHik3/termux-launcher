@@ -24,8 +24,9 @@ import java.util.Set;
 
 /**
  * Any mix of changes leaves every pane in its place (#564): random steps over the pane model the desktop draws from
- * ({@link TilingStack}, {@link Windows}, {@link PaneDrop}, {@link LandingPlan}, {@link ShownLayout}), and after each
- * one every {@link Rule}, with the keyboard down and up, the panes shortened and folded into tabs. A run has its own
+ * ({@link TilingStack}, {@link Windows}, {@link PaneDrop}, {@link LandingPlan}, {@link ShownLayout}). After each one
+ * the panes must stand as every {@link Rule} says, with the keyboard down and up, shortened and folded into tabs; the
+ * rules about a restart, a turn, a search, a drop and a pane that goes are asked at those steps. A run has its own
  * screen: phone, phone on its side, open foldable or tablet, with or without a camera at the side, at one of five
  * densities. It has its own settings too: single terminals and Linux apps framed or bare, One Linux app at a time, and
  * Fit panes for new Workspaces.
@@ -34,13 +35,15 @@ import java.util.Set;
  * fewest steps: its seed, the steps (the last one broke it) and what stood where. When a decision changes what panes
  * do, the rule changes with it.
  *
- * <p>Not seen from here: whether {@code TilingDesktop} calls the model at the right moment, motion, and glass.
+ * <p>Not seen from here: panes on Home, the Display, a split made by hand ({@link Windows#split}), a window sent whole
+ * to another Workspace, a Float put back in its old place ({@link Windows#restore}), whether {@code TilingDesktop}
+ * calls the model at the right moment, motion, and glass.
  */
 public class TilingModelMixTest {
 
     private static final int RUNS = 300;
     private static final int STEPS = 40;
-    /** Frames are rounded on their own, so two may differ by a pixel. */
+    /** How far two places may lie apart and still be the same one, in pixels. */
     private static final float EPS = 1.01f;
 
     private enum Rule {
@@ -51,6 +54,7 @@ public class TilingModelMixTest {
         FOCUS_IN_VIEW("the window of the pane in focus is in view"),
         HAS_A_SIZE("a pane has a width and a height, also one pushed out of view"),
         ABOVE_THE_KEYBOARD("a shown pane ends in the room, above the keyboard"),
+        NONE_VANISHES("the keyboard makes panes shorter and hides none"),
         NO_OVERLAP("no pane lies over another"),
         ONE_WHEN_FOLDED("folded into tabs one pane shows, the one in focus"),
         BARE_REACHES_UP("a bare pane reaches the top of the screen"),
@@ -74,7 +78,7 @@ public class TilingModelMixTest {
 
     /** What can happen to the panes, and how often: a drag, a drop, a turn and a restart have broken the most. */
     private enum Step {
-        OPEN(2), OPEN_AS_WINDOW(1), CLOSE(1), MINIMISE(1), SEND(1), FLOAT(1), MAXIMISE(1), FULL_SCREEN(1), TAB(1),
+        OPEN(2), OPEN_AS_WINDOW(1), CLOSE(1), MINIMISE(1), SEND(1), FLOAT(3), MAXIMISE(1), FULL_SCREEN(1), TAB(1),
         TAB_OR_NOT(1), FOCUS(2), GO(1), DROP(3), DRAG_AN_EDGE(6), NUDGE(1), SWAP(1), FIT_PANES(1), AUTO_TILE(1), TURN(1),
         TURN_AND_BACK(3), SEARCH(1), RESTART(2);
 
@@ -111,8 +115,7 @@ public class TilingModelMixTest {
             try {
                 for (int i = 0; i < STEPS; i++) run.step();
             } catch (RuntimeException e) {
-                StackTraceElement[] at = e.getStackTrace();
-                run.broke(Rule.NO_CRASH, e + (at.length == 0 ? "" : " at " + at[0]));
+                run.broke(Rule.NO_CRASH, "after the steps below, " + run.mDoing + " threw " + thrown(e));
             }
         }
         if (!mBroken.isEmpty()) {
@@ -131,11 +134,22 @@ public class TilingModelMixTest {
         }
     }
 
+    /** {@code e}, what caused it, and the first place in the app it came from. */
+    private static String thrown(Throwable e) {
+        String at = "";
+        for (StackTraceElement each : e.getStackTrace()) {
+            if (at.isEmpty() && each.getClassName().startsWith("com.termux")) at = " at " + each;
+        }
+        return e + at + (e.getCause() == null ? "" : ", caused by " + thrown(e.getCause()));
+    }
+
     /** One seed's screen, its panes and what was done to them. */
     private final class Run {
         private final int mSeed;
         private final Random mRandom;
         private final List<String> mDone = new ArrayList<>();
+        /** The step going on, for one that throws before it is told as done. */
+        private String mDoing = "";
 
         private final float mDensity;
         private final float mGap;
@@ -222,7 +236,7 @@ public class TilingModelMixTest {
             mBook.putAll(next);
         }
 
-        /** {@code TilingDesktop#heirOf}, which needs the whole desktop to be called. */
+        /** A copy of {@code TilingDesktop#heirOf}, which is private and needs the whole desktop. */
         private long heirOf(long id, boolean withTabs) {
             Place place = mStack.placeOf(id);
             TilingPane pane = mStack.pane(id);
@@ -274,6 +288,7 @@ public class TilingModelMixTest {
             long id = any(ids);
             Step step = ids.size() < 2 ? Step.OPEN : MIX.get(mRandom.nextInt(MIX.size()));
             if (ids.size() > 9 && (step == Step.OPEN || step == Step.OPEN_AS_WINDOW)) step = Step.CLOSE;
+            mDoing = step + " with pane " + id;
             switch (step) {
                 case OPEN: did("open " + mStack.open(spec())); break;
                 case OPEN_AS_WINDOW: did("open as a window " + mStack.openAsWindow(spec())); break;
@@ -376,7 +391,7 @@ public class TilingModelMixTest {
             boolean floats = !mStack.pane(id).isFloat();
             did((floats ? "float " : "tile ") + id + ok(mStack.setFloat(id, floats)));
             layOut();
-            if (mRandom.nextInt(3) == 0) leave("close", id, () -> mStack.close(id));
+            if (mRandom.nextBoolean()) leave("close", id, () -> mStack.close(id));
         }
 
         private void maximise(long id) {
@@ -406,12 +421,16 @@ public class TilingModelMixTest {
             same(Rule.SAME_AFTER_ON_AND_OFF, before);
         }
 
+        /** The pane in focus trades places, as the desktop's keys do it. */
         private void swap(long id, long other) {
             TilingWorkspace workspace = workspaceOf(id);
             if (workspace == null || workspace != workspaceOf(other)) return;
-            mBook.put(workspace, Windows.swap(mBook.get(workspace), PaneDrop.shownTabOf(mStack, id),
-                PaneDrop.shownTabOf(mStack, other)));
-            did("swap " + id + " and " + other);
+            mStack.focusPane(id);
+            layOut();
+            Windows.State before = mBook.get(workspace);
+            Windows.State after = Windows.swap(before, PaneDrop.shownTabOf(mStack, id), PaneDrop.shownTabOf(mStack, other));
+            mBook.put(workspace, after);
+            did("swap " + id + " and " + other + ok(after != before));
         }
 
         private void nudge(long id) {
@@ -419,8 +438,10 @@ public class TilingModelMixTest {
             if (workspace == null) return;
             boolean across = mRandom.nextBoolean();
             float by = (mRandom.nextBoolean() ? 24 : -24) * mDensity;
-            mBook.put(workspace, Windows.nudge(mBook.get(workspace), id, across, by, mMetrics.withFits(workspace.fitPanes())));
-            did((across ? "widen " : "heighten ") + id + " by " + Math.round(by));
+            Windows.State before = mBook.get(workspace);
+            Windows.State after = Windows.nudge(before, id, across, by, mMetrics.withFits(workspace.fitPanes()));
+            mBook.put(workspace, after);
+            did((across ? "widen " : "heighten ") + id + " by " + Math.round(by) + ok(after != before));
         }
 
         private void dragAnEdge() {
@@ -435,7 +456,7 @@ public class TilingModelMixTest {
             List<Windows.Edge> edges = Windows.arrange(state, metrics).edges;
             if (edges.isEmpty()) return;
             int which = mRandom.nextInt(edges.size());
-            float travel = (mRandom.nextFloat() - 0.5f) * mHeight;
+            float travel = (mRandom.nextFloat() * 2f - 1f) * mHeight; // up to the whole screen, past where the edge stops
             mBook.put(workspace, Windows.beginDrag(state, edges.get(which), travel > 0 ? 1 : -1, metrics).to(travel));
             did("drag edge " + which + " on " + n + " by " + Math.round(travel));
         }
@@ -450,14 +471,16 @@ public class TilingModelMixTest {
             layOut();
         }
 
+        /** Turned back, the row may rest a window further on: it moves only as far as the focus needs (Windows#withFirst). */
         private void turnThereAndBack() {
-            String before = everyPane();
+            String before = everyPane(false);
             turn();
             did("turn the phone");
             check();
             turn();
             did("turn it back");
-            same(Rule.SAME_AFTER_TURNING, before);
+            String now = everyPane(false);
+            must(Rule.SAME_AFTER_TURNING, before.equals(now), "stood " + before + "\n  stands " + now);
         }
 
         private void search() {
@@ -493,6 +516,7 @@ public class TilingModelMixTest {
             }
             mStack.heir = this::heirOf;
             mBook.clear();
+            mLastTile.clear();
             layOut();
             same(Rule.SAME_AFTER_RESTART, before);
         }
@@ -528,8 +552,7 @@ public class TilingModelMixTest {
                 must(Rule.HEIR_UNDER_THE_FLOAT, inFront.contains(now), "under " + id + " stood " + inFront + ", the focus went to " + now);
                 layOut();
                 long front = frontFolded(workspace);
-                // With windows side by side the pane left of them comes forward instead (Windows#landingUnderFloat).
-                if (under != TilingStack.NO_PANE && mMetrics.shown() == 1) {
+                if (under != TilingStack.NO_PANE) {
                     must(Rule.STAYS_IN_FRONT, front == under, "under " + id + " stood pane " + under + ", then pane " + front);
                 }
             }
@@ -570,6 +593,7 @@ public class TilingModelMixTest {
             long[] uids = new long[mStack.workspaceCount() + 1];
             for (int n = 1; n < uids.length; n++) uids[n] = mStack.workspace(n).uid();
 
+            boolean floats = mStack.pane(id).isFloat();
             LandingPlan.Landing plan = LandingPlan.plan(mStack, mBook, mMetrics, room, id, header, whole, level, drop, -1);
             boolean changed = header ? PaneDrop.dropFromHeader(mStack, mBook, mMetrics, id, whole, level, drop, -1)
                 : PaneDrop.dropPane(mStack, mBook, mMetrics, id, level, drop);
@@ -579,8 +603,8 @@ public class TilingModelMixTest {
                 + drop.type + " " + drop.targetId + " " + drop.side + ok(changed));
 
             if (!changed || plan.home) {
-                // The preview may go home for a drop it cannot show, but never says "no change" of one that changes.
-                must(Rule.LANDS_AS_SHOWN, changed ? !plan.isNoChange() : plan.home, "the preview "
+                // For a Float the preview may go home though the drop changes something, but never says "no change" of it.
+                must(Rule.LANDS_AS_SHOWN, changed ? floats && !plan.isNoChange() : plan.home, "the preview "
                     + (plan.home ? "went home" : "stood at " + text(plan.frame)) + ", the drop " + (changed ? "changed it" : "did nothing"));
                 return;
             }
@@ -650,12 +674,18 @@ public class TilingModelMixTest {
             boolean anyShown = false;
             for (TilingPane pane : workspace.panes()) anyShown |= !pane.isMinimised();
             must(Rule.FOCUS_IS_SHOWN, focused == null ? !anyShown
-                : workspace.panes().contains(focused) && (!anyShown || !focused.isMinimised()),
+                : workspace.panes().contains(focused) && (!anyShown || !focused.isMinimised()
+                    && (focused.isFloat() || PaneDrop.shownTabOf(mStack, focused.id()) == focused.id())),
                 "on " + n + " the focus is on " + (focused == null ? "nothing" : "pane " + focused.id()));
             if (state.focused == Windows.NONE) return;
             int window = state.windowOf(state.focused);
             must(Rule.FOCUS_IN_VIEW, window >= state.first && window < state.first + mMetrics.shown(),
                 "on " + n + " pane " + state.focused + " is in window " + window + ", the first in view is " + state.first);
+        }
+
+        /** Whether {@code window} wears no frame: alone on the screen, with one pane that wants none. */
+        private boolean bare(Windows.Window window) {
+            return mMetrics.shown() == 1 && window.size() == 1 && !framed(window.panes()[0]);
         }
 
         /** Workspace {@code n} as its page shows it, {@code share} of the room left by the keyboard. */
@@ -674,6 +704,10 @@ public class TilingModelMixTest {
                         || Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) <= EPS, where + text(p) + " and " + text(q));
                 }
             }
+            if (mode == KeyboardFold.Mode.SHORTEN && share < 1f) {
+                Set<Long> up = idsOf(frames), down = idsOf(LandingPlan.frames(mStack, n, mBook, mMetrics, room(mode, 1f)));
+                must(Rule.NONE_VANISHES, up.equals(down), where + up + " show, with it down " + down);
+            }
             // Full screen is a look of its own, past every edge of the room.
             if (mStack.fullScreenPane(n) != null) return;
 
@@ -685,12 +719,11 @@ public class TilingModelMixTest {
                 must(Rule.ONE_WHEN_FOLDED, frames.size() == 1 && (state.focused == Windows.NONE || frames.get(0).id == state.focused),
                     where + "the focus is on " + state.focused + ", " + texts(frames));
             }
-            boolean[] bareWindows = Windows.bareWindows(state, mMetrics);
             for (LandingPlan.Frame p : frames) {
                 if (staysPut) break;
                 // Maximised, a pane wears its frame. Folded, each has the room to itself, whatever its window holds.
                 boolean bare = ShownLayout.maximisedOf(workspace) != p.id
-                    && (folds ? mMetrics.shown() == 1 && !framed(p.id) : bareWindows[state.windowOf(p.id)]);
+                    && (folds ? mMetrics.shown() == 1 && !framed(p.id) : bare(state.windows.get(state.windowOf(p.id))));
                 float foot = share < 1f ? room.visibleBottom : mMetrics.height + (bare ? mBleed[3] : 0f);
                 must(Rule.ABOVE_THE_KEYBOARD, p.bottom <= foot + EPS, where + text(p) + ", the room ends at " + foot);
                 if (bare) must(Rule.BARE_REACHES_UP, near(p.top, -mBleed[1]), where + text(p) + ", the top is " + -mBleed[1]);
@@ -706,22 +739,40 @@ public class TilingModelMixTest {
             List<Windows.Box> laid = Windows.arrange(state, mMetrics).windows;
             for (int w = 0; w < shown.windows.size(); w++) {
                 Windows.Box box = shown.windows.get(w);
-                must(Rule.WINDOW_BOX, near(box.stop, laid.get(w).stop) && box.bottom <= room.visibleBottom + EPS
-                    && (!bareWindows[w] || near(box.top, -mBleed[1])), where + "window " + w + " goes from " + box.top + " to "
+                must(Rule.WINDOW_BOX, near(box.stop, laid.get(w).stop) && near(box.bottom, room.visibleBottom)
+                    && (!bare(state.windows.get(w)) || near(box.top, -mBleed[1])), where + "window " + w + " goes from " + box.top + " to "
                     + box.bottom + " and stops at " + box.stop + "; laid out it stops at " + laid.get(w).stop);
             }
+        }
+
+        private Set<Long> idsOf(List<LandingPlan.Frame> frames) {
+            Set<Long> out = new HashSet<>();
+            for (LandingPlan.Frame p : frames) out.add(p.id);
+            return out;
         }
 
         private boolean near(float a, float b) {
             return Math.abs(a - b) <= EPS;
         }
 
-        /** Every Workspace's panes as they stand with the keyboard down. */
         private String everyPane() {
+            return everyPane(true);
+        }
+
+        /**
+         * Every Workspace's panes as they stand in its row with the keyboard down, and where the row {@code rests}. A
+         * maximised one stands wherever the row rests, so without that it is told from there.
+         */
+        private String everyPane(boolean rests) {
             StringBuilder out = new StringBuilder();
             for (int n = 1; n <= mStack.workspaceCount(); n++) {
-                out.append(n == 1 ? "" : " | ").append(n).append(": ")
-                    .append(texts(LandingPlan.frames(mStack, n, mBook, mMetrics, room(KeyboardFold.Mode.SHORTEN, 1f))));
+                TilingWorkspace workspace = mStack.workspace(n);
+                float rest = Windows.arrange(mBook.get(workspace), mMetrics).scroll;
+                boolean over = mStack.fullScreenPane(n) == null && ShownLayout.maximisedOf(workspace) != TilingStack.NO_PANE;
+                out.append(n == 1 ? "" : " | ").append(n).append(rests ? " resting at " + Math.round(rest) : "").append(": ");
+                for (LandingPlan.Frame p : LandingPlan.frames(mStack, n, mBook, mMetrics, room(KeyboardFold.Mode.SHORTEN, 1f))) {
+                    out.append(!rests && over ? "maximised, " + text(p, rest) : text(p, 0f)).append(' ');
+                }
             }
             return out.toString();
         }
@@ -745,8 +796,13 @@ public class TilingModelMixTest {
         }
 
         private String text(@NonNull LandingPlan.Frame p) {
-            return "pane " + p.id + " [" + Math.round(p.left) + "," + Math.round(p.top) + " " + Math.round(p.right) + ","
-                + Math.round(p.bottom) + "]";
+            return text(p, 0f);
+        }
+
+        /** {@code p} with its sides counted from {@code from}. */
+        private String text(@NonNull LandingPlan.Frame p, float from) {
+            return "pane " + p.id + " [" + Math.round(p.left - from) + "," + Math.round(p.top) + " "
+                + Math.round(p.right - from) + "," + Math.round(p.bottom) + "]";
         }
     }
 

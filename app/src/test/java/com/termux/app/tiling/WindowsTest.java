@@ -427,6 +427,19 @@ public class WindowsTest {
         assertEquals("nothing remembered", 1, Windows.landingUnderFloat(state, Windows.NONE, wide));
     }
 
+    /** Two windows side by side, [1] [2 3], 3 floated from the second and closed: 2 was used last, not 1. */
+    @Test
+    public void aFloatGoneLandsInTheWindowUsedLastWhereTwoShow() {
+        Windows.Metrics wide = new Windows.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
+        Windows.State state = Windows.focus(Windows.focus(Windows.focus(Windows.newWindow(open(2, 3), 1), 1), 2), 3);
+        state = Windows.sync(tiles(1, 2, 3), state, 3, wide);
+        state = Windows.sync(tiles(1, 2), state, Windows.NONE, wide);
+        assertEquals("both windows show", 2, wide.shown());
+        assertEquals(2, state.windows.size());
+        assertEquals(2, state.front(wide));
+        assertEquals(2, Windows.landingUnderFloat(state, 3, wide));
+    }
+
     @Test
     public void theTrailSurvivesAWindowGoingFromABayThatStays() {
         Windows.State state = Windows.focus(Windows.split(threeWindows(), 3, 4, false, PHONE), 1);
