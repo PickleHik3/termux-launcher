@@ -2272,6 +2272,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mLastLaunchWasLauncherEntry = isLauncherHomeIntent(getIntent());
         mFreshHomeLaunch = savedInstanceState == null && mLastLaunchWasLauncherEntry;
         if (savedInstanceState == null) noteHomeAppOffer(getIntent());
+        // Before the first palette: the colour kept of the wallpaper counts only for one described as it was.
+        readSystemWallpaperHint();
         setTermuxTerminalViewAndClients();
         createWidgetPaneController();
         installPageAdds();
@@ -5142,6 +5144,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return shouldUseWallpaperPassthroughMode() ? mSystemWallpaperHint : Color.TRANSPARENT;
     }
 
+    private void readSystemWallpaperHint() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return;
+        try {
+            readSystemWallpaperHint(WallpaperManager.getInstance(this).getWallpaperColors(WallpaperManager.FLAG_SYSTEM));
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to read the wallpaper's colours", e);
+        }
+    }
+
     private void readSystemWallpaperHint(@Nullable WallpaperColors colors) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 || colors == null) {
             mSystemWallpaperHint = Color.TRANSPARENT;
@@ -5163,7 +5174,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         try {
             WallpaperManager wallpaperManager = WallpaperManager.getInstance(this);
-            readSystemWallpaperHint(wallpaperManager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM));
+            readSystemWallpaperHint();
             mWallpaperColorsChangedListener = (WallpaperColors colors, int which) -> {
                 if ((which & WallpaperManager.FLAG_SYSTEM) != 0) {
                     LifecycleTrail.activity("wallpaper-colours", "system wallpaper colours changed");
