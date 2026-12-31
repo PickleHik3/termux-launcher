@@ -3819,6 +3819,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mTopBar.topSpot() != null) mTopBar.topSpot().dressGlass();
         }
         dressDockGlass(radius);
+        // The lines joined to the bars are cards of their own: left out, they would keep the last look's glass.
+        if (mTitleLine != null) mTitleLine.restyle();
+        if (mDockLine != null) mDockLine.restyle();
         mView.foldRow().dressPills(mHost::glass, true);
         dressHandle();
         inkKeyboardPeek();
