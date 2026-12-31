@@ -5260,11 +5260,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             ShownLayout.Shown shownNow = ShownLayout.of(workspace, state,
                 fullScreen != null ? fullScreen.id() : TilingStack.NO_PANE, slid, metrics, room);
             float scroll = shownNow.scroll;
-            // A tab group's shown pane stands under its tab strip (ADR 0045), in the row.
-            // A maximised group keeps its whole header, every tab.
-            ScrollingColumns.Tabbed tabbed = fullScreen != null || fills || mLook.titleBarOff()
-                ? ScrollingColumns.Tabbed.none(shownNow.maxed)
-                : ScrollingColumns.withTabStrips(workspace, shownNow.maxed, headerPx());
             // Folding (#487, keyboard up or down), the focused pane takes the room and every pane
             // is a tab, which the bar shows as capsules above it. With the switch off and the
             // keyboard up (ADR 0048 §6: laid out for the room with it down) every pane shortens to
@@ -5349,7 +5344,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
-                ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
+                ? Collections.<ScrollingColumns.TabStrip>emptyList()
+                // A tab group's shown pane stands under its tab strip (ADR 0045), in the row.
+                : headersOf(live, ScrollingColumns.tabStrips(workspace, shownNow.maxed, headerPx()));
             mHeaders.put(number, headers);
             // Maximize shows only where it would change the pane's bounds by more than the
             // pane gap (the room is the same viewport over() fills); a maximised pane shows Restore.
