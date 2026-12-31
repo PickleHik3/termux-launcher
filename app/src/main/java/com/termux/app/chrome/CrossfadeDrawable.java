@@ -16,7 +16,7 @@ import androidx.annotation.Nullable;
  * and whoever holds the surface fades the surface itself. Moving the share redraws; it builds
  * nothing.
  */
-public final class CrossfadeDrawable extends Drawable {
+public final class CrossfadeDrawable extends Drawable implements GlassWash.Washed {
 
     @Nullable private final Drawable mHere;
     @Nullable private final Drawable mThere;
@@ -89,6 +89,12 @@ public final class CrossfadeDrawable extends Drawable {
     public int thereAlpha() {
         if (mThere == null) return 0;
         return mHere == null ? 255 : Math.round(255f * mShare);
+    }
+
+    @Override
+    public void setWash(float share) {
+        GlassWash.apply(mHere, share);
+        GlassWash.apply(mThere, share);
     }
 
     @Override

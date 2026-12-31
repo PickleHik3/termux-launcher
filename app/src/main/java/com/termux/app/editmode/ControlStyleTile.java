@@ -91,7 +91,7 @@ final class ControlStyleTile extends View {
         RetroCase worn = mSkin.worn();
         if (worn == null) return;
         mSlab.set(0, 0, getWidth(), getHeight());
-        mSkin.drawSlab(canvas, mSlab, CORNER_DP * mDensity, 0, 1f);
+        mSkin.drawSlab(canvas, mSlab, CORNER_DP * mDensity, 0);
         float inset = INSET_DP * mDensity;
         float gap = GAP_DP * mDensity;
         float width = getWidth() - 2f * inset;

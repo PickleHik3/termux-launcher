@@ -70,6 +70,7 @@ public final class KeyboardBed {
         @NonNull private final Paint mFill = new Paint();
         @NonNull private final Paint mEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float mRadius = -1f;
+        private float mShare;
         private boolean mWhole;
         @Nullable private RetroCaseSkin mFinish;
 
@@ -79,6 +80,7 @@ public final class KeyboardBed {
         }
 
         void set(@ColorInt int fill, @ColorInt int edge, float share) {
+            mShare = share;
             int fillNow = GlassGround.faded(fill, Math.round(255f * share));
             int edgeNow = GlassGround.faded(edge, Math.round(255f * share));
             if (fillNow == mFill.getColor() && edgeNow == mEdge.getColor()) return;
@@ -102,6 +104,8 @@ public final class KeyboardBed {
 
         void setInner(@Nullable Drawable inner) {
             if (mInner == inner) return;
+            // The glass let go of has its own tint again.
+            GlassWash.apply(mInner, 1f);
             mInner = inner;
             if (inner != null) inner.setBounds(getBounds());
             invalidateSelf();
@@ -114,7 +118,11 @@ public final class KeyboardBed {
 
         @Override
         public void draw(@NonNull Canvas canvas) {
-            if (mInner != null && !mWhole) mInner.draw(canvas);
+            if (mInner != null && !mWhole) {
+                // A case is the only colour over the glass, as on the bars (SwappingGlass); a window's colour is whole.
+                GlassWash.apply(mInner, mFinish == null ? 1f : 1f - mShare);
+                mInner.draw(canvas);
+            }
             Rect b = getBounds();
             canvas.drawRect(b, mFill);
             if (mFinish != null) mFinish.drawFinish(canvas, b, 0f, mFill.getAlpha() / 255f);
