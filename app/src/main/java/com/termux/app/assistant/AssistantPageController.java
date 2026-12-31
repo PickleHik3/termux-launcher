@@ -1663,23 +1663,28 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Nullable private Runnable opening;
 
     /**
-     * Runs {@code open}, which opens a card over the field, once two looks find the field in one place on screen: the page
-     * may be on its way in, or the keyboard on its way out. Never for a page the user has left meanwhile.
+     * Runs {@code open}, which opens a card over the field, once two looks find the page and the field each in one place on
+     * screen: the page may be on its way in, while its field stands on the Dock already, or the keyboard on its way out. Never
+     * for a page the user has left meanwhile.
      */
     private void onceStill(@NonNull Runnable open) {
-        AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer());
+        AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer()), whole = AssistantPopupCard.Anchor.of(page);
         android.graphics.Rect was = new android.graphics.Rect(), now = new android.graphics.Rect();
+        android.graphics.Rect pageWas = new android.graphics.Rect(), pageNow = new android.graphics.Rect();
         int[] left = {STILL_LOOKS};
         if (opening != null) page.removeCallbacks(opening);
         opening = new Runnable() {
             @Override public void run() {
                 // Beside the screen it waits for the page's way in to begin.
-                boolean stands = field.inWindow(now) && now.left >= 0 && now.right <= page.getRootView().getWidth();
-                if (stands && now.equals(was)) {
+                int wide = page.getRootView().getWidth();
+                boolean stands = field.inWindow(now) && now.left >= 0 && now.right <= wide
+                    && whole.inWindow(pageNow) && pageNow.left >= 0 && pageNow.right <= wide;
+                if (stands && now.equals(was) && pageNow.equals(pageWas)) {
                     opening = null;
                     open.run();
                 } else if (left[0]-- > 0) {
                     was.set(now);
+                    pageWas.set(pageNow);
                     page.postDelayed(this, STILL_MS);
                 } else {
                     opening = null;
@@ -1981,9 +1986,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (agent != null) {
             PageDock.Model its = isSignedOut(agent.kind) ? PageDock.Model.IDLE : PageDock.Model.READY;
             String answers = agent.model == null ? agent.kind.title : agentModels.nameOf(agent.kind, agent.model);
-            answers = withLevel(answers, agent.effort);
-            chatView.composer().setModel(answers, its, com.termux.app.page.ModelMark.NO_RING);
-            if (dock != null) dock.setModel(answers, its, com.termux.app.page.ModelMark.NO_RING);
+            String level = levelName(agent.effort);
+            chatView.composer().setModel(answers, level, its, com.termux.app.page.ModelMark.NO_RING);
+            if (dock != null) dock.setModel(answers, level, its, com.termux.app.page.ModelMark.NO_RING);
             return;
         }
         AssistantModelStatus.Snapshot snap = snapshot;
@@ -1992,18 +1997,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             : chip == AssistantModelPresenter.Chip.LOADING ? PageDock.Model.BUSY
             : chip == AssistantModelPresenter.Chip.NOT_LOADED ? PageDock.Model.IDLE : PageDock.Model.NONE;
         String name = snap == null ? "" : modelName(snap.defaultModel.modelId, true);
-        if (snap != null && AssistantModelPresenter.isRemote(snap.defaultModel.modelId)) name = withLevel(name, thinking());
+        String level = snap != null && AssistantModelPresenter.isRemote(snap.defaultModel.modelId) ? levelName(thinking()) : "";
         // The ring is that of a chat that has begun and goes to its model whole; the card has the numbers of any.
         AssistantChatMeter.Reading reading = meter.reading();
         int percent = reading == null || reading.context.onlyWhatFits || conversation.openChatId() <= 0L ? com.termux.app.page.ModelMark.NO_RING : reading.context.percent();
-        chatView.composer().setModel(name, state, percent);
-        if (dock != null) dock.setModel(name, state, percent);
+        chatView.composer().setModel(name, level, state, percent);
+        if (dock != null) dock.setModel(name, level, state, percent);
     }
 
-    /** A model's name with how hard it is told to think; its own choice goes without saying. */
+    /** How hard a model is told to think, in words; its own choice goes without saying. */
     @NonNull
-    private String withLevel(@NonNull String name, @Nullable String level) {
-        return level == null || name.isEmpty() ? name : name + " " + AssistantModelMenu.levelName(context, level);
+    private String levelName(@Nullable String level) {
+        return level == null ? "" : AssistantModelMenu.levelName(context, level);
     }
 
     @NonNull

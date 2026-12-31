@@ -104,14 +104,8 @@ public final class AssistantPopupCard {
         show(content, at, beside, false, widthDp, title, p, gone);
     }
 
-    /** {@code content} has a list of its own that scrolls in the room it gets. */
-    void showScrolling(@NonNull View content, @NonNull Anchor at, float widthDp, @NonNull String title, @NonNull AssistantUi.Palette p,
-                       @Nullable Runnable gone) {
-        show(content, at, false, true, widthDp, title, p, gone);
-    }
-
     /**
-     * As {@link #showScrolling}, for what has a text field: a press {@code keyboard} says is on the launcher's keyboard
+     * {@code content} has a list of its own that scrolls in the room it gets, and a text field: a press {@code keyboard} says is on the launcher's keyboard
      * types into it, and the card stays over what it was opened at, which a keyboard moves as it comes and goes.
      */
     void showTyping(@NonNull View content, @NonNull Anchor at, float widthDp, @NonNull String title, @NonNull AssistantUi.Palette p,
