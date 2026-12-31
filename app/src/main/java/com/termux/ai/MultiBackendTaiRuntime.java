@@ -42,6 +42,8 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
     /** The speech engines, one per model family; at most one holds a graph at a time, see {@link #sttFor}. */
     private final WhisperSttRuntime whisperStt;
     private final ParakeetSttRuntime parakeetStt;
+    private final TinyAsrSttRuntime tinyAsrStt;
+    private final ParakeetReduxSttRuntime parakeetReduxStt;
     /** Speech output; serialises its own synthesis and close, like the STT engines. */
     private final KittenTtsRuntime tts;
     /** Text-to-image; serialises its own generation and close, and never takes the router lock. */
@@ -93,6 +95,8 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
         mnnEmbeddings = new MnnEmbeddingRuntime(residency, context);
         whisperStt = new WhisperSttRuntime(residency, context);
         parakeetStt = new ParakeetSttRuntime(residency, context);
+        tinyAsrStt = new TinyAsrSttRuntime(residency, context);
+        parakeetReduxStt = new ParakeetReduxSttRuntime(residency, context);
         tts = new KittenTtsRuntime(residency, context);
         image = new MnnDiffusionRuntime(residency, context);
         activeAssistant = liteRt;
@@ -132,8 +136,7 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
             embeddings.close();
             litertLmEmbeddings.close();
             mnnEmbeddings.close();
-            whisperStt.close();
-            parakeetStt.close();
+            closeStt();
             tts.interrupt();
             tts.close();
             // A generation in flight is not interrupted by an unload (the engine cannot be stopped
@@ -216,6 +219,8 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
                     case STT:
                         // Waits on the STT monitor for a transcription that started since the plan.
                         if (parakeetStt.isLoaded(victim.modelId)) parakeetStt.close();
+                        else if (tinyAsrStt.isLoaded(victim.modelId)) tinyAsrStt.close();
+                        else if (parakeetReduxStt.isLoaded(victim.modelId)) parakeetReduxStt.close();
                         else whisperStt.close();
                         break;
                     case TTS:
@@ -530,10 +535,12 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
         return sttFor(model).warm(model);
     }
 
-    /** Closes both speech engines (each waits for a transcription in progress), so the next load is cold. */
+    /** Closes every speech engine (each waits for a transcription in progress), so the next load is cold. */
     public void closeStt() {
         whisperStt.close();
         parakeetStt.close();
+        tinyAsrStt.close();
+        parakeetReduxStt.close();
     }
 
     /**
@@ -589,19 +596,25 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
     }
 
     /**
-     * The engine for a speech model, by family: Parakeet by the catalog's architecture (or a
-     * {@code parakeet} file name for an import), Whisper otherwise. The other engine is closed
-     * first, so one STT graph is resident at a time — what {@link TaiResidency#creditedAvailable}
-     * assumes when it credits an STT load every STT resident. Closing an idle engine is free.
+     * The engine for a speech model, by family: TinyASR and Parakeet Redux by the catalog's
+     * architecture, Parakeet by the catalog's architecture (or a {@code parakeet} file name for an
+     * import), Whisper otherwise. The others are closed first, so one STT graph is resident at a
+     * time — what {@link TaiResidency#creditedAvailable} assumes when it credits an STT load every
+     * STT resident. Closing an idle engine is free.
      */
     @NonNull
     private SttRuntime sttFor(@NonNull TaiModelSpec model) {
-        if (isParakeetModel(model)) {
-            whisperStt.close();
-            return parakeetStt;
+        SttRuntime chosen = hasArchitecture(model, TinyAsrSttRuntime.ARCHITECTURE) ? tinyAsrStt
+            : hasArchitecture(model, ParakeetReduxSttRuntime.ARCHITECTURE) ? parakeetReduxStt
+            : isParakeetModel(model) ? parakeetStt : whisperStt;
+        for (SttRuntime other : new SttRuntime[] {whisperStt, parakeetStt, tinyAsrStt, parakeetReduxStt}) {
+            if (other != chosen) other.close();
         }
-        parakeetStt.close();
-        return whisperStt;
+        return chosen;
+    }
+
+    private static boolean hasArchitecture(@NonNull TaiModelSpec model, @NonNull String architecture) {
+        return architecture.equalsIgnoreCase(model.architecture);
     }
 
     static boolean isParakeetModel(@NonNull TaiModelSpec model) {

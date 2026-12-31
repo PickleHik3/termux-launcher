@@ -61,7 +61,7 @@ public final class SttBench {
     }
 
     public static void main(String[] args) throws Exception {
-        String clipsDir = null, whisper = null, parakeet = null, language = null;
+        String clipsDir = null, whisper = null, parakeet = null, tinyasr = null, redux = null, language = null;
         String path = "default";
         SttAccelerator accel = SttAccelerator.INTERPRETER;
         int runs = 5, warmup = 1;
@@ -77,6 +77,8 @@ public final class SttBench {
                 case "--clips": clipsDir = value; break;
                 case "--whisper": whisper = value; break;
                 case "--parakeet": parakeet = value; break;
+                case "--tinyasr": tinyasr = value; break;
+                case "--redux": redux = value; break;
                 case "--runs": runs = Integer.parseInt(value); break;
                 case "--warmup": warmup = Integer.parseInt(value); break;
                 case "--path": path = value; break;
@@ -94,7 +96,7 @@ public final class SttBench {
                     return;
             }
         }
-        if (clipsDir == null || (whisper == null && parakeet == null) || runs < 1 || warmup < 0) {
+        if (clipsDir == null || (whisper == null && parakeet == null && tinyasr == null && redux == null) || runs < 1 || warmup < 0) {
             usage();
             return;
         }
@@ -129,6 +131,14 @@ public final class SttBench {
         if (parakeet != null) {
             targets.add(new Target("parakeet", spec(TaiModelCatalog.PARAKEET_TDT_V3_ID, parakeet, "parakeet-tdt"),
                 new ParakeetSttRuntime(new TaiResidency(), null, SttGraphChooser.standard(), () -> chosen)));
+        }
+        if (tinyasr != null) {
+            targets.add(new Target("tinyasr", spec("bench-tinyasr", tinyasr, TinyAsrSttRuntime.ARCHITECTURE),
+                new TinyAsrSttRuntime(new TaiResidency(), null, SttGraphChooser.standard(), InterpreterGraph.LOADER, () -> chosen)));
+        }
+        if (redux != null) {
+            targets.add(new Target("redux", spec("bench-redux", redux, ParakeetReduxSttRuntime.ARCHITECTURE),
+                new ParakeetReduxSttRuntime(new TaiResidency(), null, SttGraphChooser.standard(), InterpreterGraph.LOADER, () -> chosen)));
         }
         SttBenchBattery.Sampler sampler = new SttBenchBattery.Sampler(battery, intervalMs);
         for (Target target : targets) {
@@ -272,7 +282,7 @@ public final class SttBench {
     }
 
     private static void usage() {
-        System.out.println("usage: SttBench --clips DIR [--whisper W.tflite] [--parakeet P.tflite] [--runs 5] "
+        System.out.println("usage: SttBench --clips DIR [--whisper W.tflite] [--parakeet P.tflite] [--tinyasr PACK/encoder.tflite] [--redux PACK/encoder.tflite] [--runs 5] "
             + "[--warmup 1] [--path LABEL] [--accel interp|cpu|gpu|auto] [--language en] [--interval-ms 200]");
     }
 }
