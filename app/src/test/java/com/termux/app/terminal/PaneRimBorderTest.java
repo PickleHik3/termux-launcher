@@ -260,6 +260,7 @@ public class PaneRimBorderTest {
             return rim;
         }
         @Override public boolean isPaneGlassActive() { return true; }
+        @Override public int paneGlassBlurDp() { return 0; }
         @Override @Nullable public Bitmap paneGlassBlurFrame() { return null; }
         @Override @NonNull public Rect paneGlassBlurFrameRect() { return new Rect(); }
         @Override @Nullable public android.graphics.ColorFilter paneGlassFrostFilter() {

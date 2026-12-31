@@ -372,6 +372,7 @@ public class GlanceWidgetTest {
         @Override public int widgetWallpaper(@NonNull Rect rootRect) { return wallpaper; }
 
         @Override public boolean isPaneGlassActive() { return true; }
+        @Override public int paneGlassBlurDp() { return 0; }
         @Override public Bitmap paneGlassBlurFrame() { return frame; }
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(0, 0, 100, 200); }
         @Override public android.graphics.ColorFilter paneGlassFrostFilter() { return null; }

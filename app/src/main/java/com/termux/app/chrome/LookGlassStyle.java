@@ -261,6 +261,10 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         return mFrame;
     }
 
+    @Override public int paneGlassBlurDp() {
+        return mPage != null ? mPage.paneGlassBlurDp() : spec().blurDp;
+    }
+
     @Override @Nullable public Bitmap paneGlassClearFrame() {
         if (mPage != null) return mPage.paneGlassClearFrame();
         LookGlassSpec spec = spec();

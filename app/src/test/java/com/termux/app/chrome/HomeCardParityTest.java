@@ -60,6 +60,7 @@ public class HomeCardParityTest {
     @NonNull private PaneSurfaceStyle terminalStyle(@Nullable LookGlassStyle lookGlass) {
         return new PaneSurfaceStyle() {
             @Override public boolean isPaneGlassActive() { return true; }
+            @Override public int paneGlassBlurDp() { return 0; }
             @Override public Bitmap paneGlassBlurFrame() {
                 return Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
             }

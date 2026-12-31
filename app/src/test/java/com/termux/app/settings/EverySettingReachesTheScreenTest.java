@@ -74,8 +74,8 @@ public class EverySettingReachesTheScreenTest {
 
     /** Settings that reload the whole styling on purpose; each says why beside its declaration. */
     private static final List<String> RELOADS = Arrays.asList("battery.effects", "dock.style",
-        "glass.live_blur", "keyboard.input_method", "terminal.adaptive_legibility", "terminal.bell",
-        "terminal.colours", "terminal.contrast", "terminal.scrollback", "theme.mode", "windows.corners", "windows.gap");
+        "glass.live_blur", "keyboard.input_method", "terminal.bell", "terminal.colours", "terminal.scrollback",
+        "theme.mode", "windows.corners", "windows.gap");
 
     /**
      * Settings nothing on screen has to follow: each is read as a motion starts, a terminal, a Linux app or a sheet opens,
