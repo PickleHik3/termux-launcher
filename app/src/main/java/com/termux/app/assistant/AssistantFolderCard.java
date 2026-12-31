@@ -2,12 +2,9 @@ package com.termux.app.assistant;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.text.Editable;
-import android.text.InputType;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
-import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.TypefaceSpan;
 import android.view.Gravity;
@@ -24,7 +21,6 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
-import androidx.core.graphics.ColorUtils;
 import androidx.core.widget.ImageViewCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -208,6 +204,7 @@ final class AssistantFolderCard {
         content.setOrientation(LinearLayout.VERTICAL);
         // The card's focus is its own to begin with: a search nobody tapped would bring the keyboard over the list.
         content.setFocusableInTouchMode(true);
+        content.setDefaultFocusHighlightEnabled(false);
         content.addView(searchBox(c, p));
         RecyclerView list = (RecyclerView) LayoutInflater.from(c).inflate(R.layout.assistant_model_list, content, false);
         list.setLayoutManager(new LinearLayoutManager(c));
@@ -231,47 +228,13 @@ final class AssistantFolderCard {
 
     @NonNull
     private View searchBox(@NonNull Context c, @NonNull AssistantUi.Palette p) {
-        LinearLayout box = new LinearLayout(c);
-        box.setGravity(Gravity.CENTER_VERTICAL);
-        int high = AssistantUi.dp(c, 48), inset = AssistantUi.dp(c, 10);
-        box.setBackground(AssistantUi.fill(ColorUtils.setAlphaComponent(p.onSurface, 20), high / 2f));
-        box.setPaddingRelative(AssistantUi.dp(c, 14), 0, 0, 0);
-        ImageView mark = new ImageView(c);
-        mark.setImageResource(R.drawable.ic_assistant_search);
-        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        ImageViewCompat.setImageTintList(mark, ColorStateList.valueOf(p.onSurfaceVariant));
-        box.addView(mark, new LinearLayout.LayoutParams(AssistantUi.dp(c, 20), AssistantUi.dp(c, 20)));
-        EditText field = new EditText(c);
-        field.setBackground(null);
-        AssistantUi.body(field, p.onSurface);
-        field.setHint(R.string.assistant_folder_search);
-        field.setHintTextColor(p.onSurfaceVariant);
-        field.setSingleLine(true);
-        // The launcher's own keyboard types into it (AssistantFieldKeys).
-        field.setShowSoftInputOnFocus(false);
-        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        field.setPaddingRelative(AssistantUi.dp(c, 12), 0, 0, 0);
-        box.addView(field, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-        ImageButton clear = AssistantUi.iconButton(c, R.drawable.ic_assistant_close, R.string.assistant_search_clear, p.onSurfaceVariant, 20f);
-        clear.setVisibility(View.GONE);
-        clear.setOnClickListener(v -> field.setText(""));
-        box.addView(clear, new LinearLayout.LayoutParams(high, high));
-        field.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
-            @Override public void afterTextChanged(Editable s) {
-                AssistantUi.setVisible(clear, s.length() > 0);
-                find();
-            }
-        });
-        field.setOnFocusChangeListener((v, focused) -> {
+        AssistantSearchBox box = new AssistantSearchBox(c, p, R.string.assistant_folder_search, this::find, focused -> {
             if (focused) grow(AssistantUi.dp(c, MOST_DP));
             host.searches(focused);
         });
-        field.setOnClickListener(v -> host.searches(true));
-        search = field;
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, high);
+        search = box.field;
+        int inset = AssistantUi.dp(c, 10);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AssistantUi.dp(c, AssistantSearchBox.HIGH_DP));
         lp.setMargins(inset, inset, inset, AssistantUi.dp(c, 6));
         box.setLayoutParams(lp);
         return box;

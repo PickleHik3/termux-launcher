@@ -30,7 +30,7 @@ public final class AssistantPopupCard {
     @Nullable private PopupWindow popup;
     @Nullable private View content;
     @Nullable private Anchor at;
-    private float widthDp;
+    private float widthDp, mostDp = MOST_DP;
 
     /** What the card opens at: where it is in the window now; false when it is not there any more. */
     public interface Anchor {
@@ -116,10 +116,18 @@ public final class AssistantPopupCard {
      */
     void showTyping(@NonNull View content, @NonNull Anchor at, float widthDp, @NonNull String title, @NonNull AssistantUi.Palette p,
                     @NonNull LayerPopupWindow.PressTest keyboard, @Nullable Runnable gone) {
+        showTyping(content, at, widthDp, MOST_DP, title, p, keyboard, gone);
+    }
+
+    /** {@code mostDp}: as tall as it gets, where there is the room. */
+    void showTyping(@NonNull View content, @NonNull Anchor at, float widthDp, float mostDp, @NonNull String title, @NonNull AssistantUi.Palette p,
+                    @NonNull LayerPopupWindow.PressTest keyboard, @Nullable Runnable gone) {
         dismiss();
         types = true;
+        this.mostDp = mostDp;
         show(content, at, false, true, widthDp, title, p, () -> {
             types = false;
+            this.mostDp = MOST_DP;
             if (gone != null) gone.run();
         });
         PopupWindow card = popup;
@@ -200,9 +208,9 @@ public final class AssistantPopupCard {
         int width = Math.min(AssistantUi.dp(context, widthDp), room.width() - 2 * edge);
         content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             // A list asked without a limit makes every row it has.
-            scrolls ? View.MeasureSpec.makeMeasureSpec(AssistantUi.dp(context, MOST_DP), View.MeasureSpec.AT_MOST)
+            scrolls ? View.MeasureSpec.makeMeasureSpec(AssistantUi.dp(context, mostDp), View.MeasureSpec.AT_MOST)
                 : View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int wanted = Math.min(content.getMeasuredHeight(), AssistantUi.dp(context, MOST_DP)), top, bottom;
+        int wanted = Math.min(content.getMeasuredHeight(), AssistantUi.dp(context, mostDp)), top, bottom;
         // Opened from a Dock at the page's side it stands beside the Dock, over the page.
         int[] corner = new int[2];
         if (host == null) owner.getLocationOnScreen(corner);

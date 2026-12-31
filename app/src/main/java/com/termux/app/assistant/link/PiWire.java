@@ -57,6 +57,7 @@ final class PiWire extends AgentWire {
         List<String> out = new ArrayList<>(Arrays.asList("--mode", "rpc", "--extension", extension.getPath()));
         if (start.told != null) Collections.addAll(out, "--extension", telling.getPath());
         if (start.model != null) Collections.addAll(out, "--model", start.model);
+        if (start.effort != null) Collections.addAll(out, "--thinking", start.effort);
         if (start.session != null) Collections.addAll(out, "--session", start.session);
         return out;
     }
