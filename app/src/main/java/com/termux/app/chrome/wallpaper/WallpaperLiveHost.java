@@ -2386,11 +2386,14 @@ public final class WallpaperLiveHost {
         return null;
     }
 
-    /** What plays: the newest try of edit mode's card, else the stored choice. */
+    /**
+     * What plays: the newest try of edit mode's card, else the stored choice. A Revert plays the
+     * stored choice too, which a command may have changed since the card opened.
+     */
     @NonNull
     private WallpaperMotion readStored() {
         Tried newest = newestTried();
-        if (newest != null) return newest.motion;
+        if (newest != null && !newest.opening) return newest.motion;
         SharedPreferences prefs = prefs();
         return prefs == null ? WallpaperMotion.photo() : ShaderStore.readMotion(prefs);
     }
