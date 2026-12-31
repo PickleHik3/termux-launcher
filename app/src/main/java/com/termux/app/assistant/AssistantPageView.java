@@ -382,6 +382,8 @@ public class AssistantPageView extends PaneContentFrame
             isShown(), asks) ? look : null);
         float density = getResources().getDisplayMetrics().density;
         setFramed(!host.effect().isNone());
+        // Without a frame the sheet goes on past the screen: no edge of it bends the wallpaper.
+        glass.setOpen(!framed);
         float radiusPx = !framed ? 0f : look == null ? 24f * density : PaneGlass.radiusPx(look, density);
         boolean slab = look != null && com.termux.app.chrome.HomeCardSkin.glassWorn(look,
             look.widgetFrameReady(), asks) && (framed ? PaneGlass.apply(look, this, glass, radiusPx)
