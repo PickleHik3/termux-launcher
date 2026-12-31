@@ -134,6 +134,31 @@ public class ChromeGlassHostTest {
         assertEquals("a see-through one keeps it", 1, drawn[0]);
     }
 
+    /** Under a see-through slab the glass gives up its own colour with the slide, and has it back without the case. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void theGlassGivesUpItsOwnTintAsTheCaseComesIn() {
+        ColorDrawable tint = new ColorDrawable(Color.RED);
+        TrmxGlassWear.SwappingGlass glass = new TrmxGlassWear.SwappingGlass();
+        glass.show(new GlassWash.Layers(new Drawable[] {tint, new ColorDrawable(Color.TRANSPARENT)}));
+        RetroCaseSkin skin = new RetroCaseSkin(1f);
+        glass.setCase(skin, 8f, RetroCaseSkin.Slab.BARS, false);
+        middleOf(glass);
+        assertEquals("no case", 255, tint.getAlpha());
+
+        skin.setCase(RetroCase.of(PaneRetroStyle.CRT, RetroCase.Finish.INK, 0));
+        skin.setOpacity(RetroCaseSkin.Slab.BARS, 30);
+        skin.setShare(0.5f);
+        middleOf(glass);
+        assertEquals("half way in", 128, tint.getAlpha(), 1);
+        skin.setShare(1f);
+        middleOf(glass);
+        assertEquals("in front", 0, tint.getAlpha());
+        skin.setCase(null);
+        middleOf(glass);
+        assertEquals("taken off", 255, tint.getAlpha());
+    }
+
     /**
      * Under a screen effect the bars and the palette are as see-through as the Dock's glass is without one: a Look's
      * Opacity or its own, every one of them alike, also one dressed before that moved.
