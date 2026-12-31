@@ -291,7 +291,7 @@ public final class LauncherAppDataProvider {
         int icon = com.termux.app.launcher.LauncherEntries.DISPLAY.equals(id)
             ? com.termux.R.drawable.ic_symbol_desktop_windows
             : com.termux.app.launcher.LauncherEntries.ASSISTANT.equals(id)
-                ? com.termux.R.drawable.ic_symbol_smart_toy : com.termux.R.drawable.ic_symbol_terminal;
+                ? com.termux.R.drawable.ic_rl_assistant : com.termux.R.drawable.ic_symbol_terminal;
         return androidx.core.content.ContextCompat.getDrawable(context, icon);
     }
 

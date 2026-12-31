@@ -58,7 +58,10 @@ public class ControlBarTest {
             @Override public boolean behind() { return true; }
             @Override public boolean show() { return true; }
         });
-        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false));
+        // One with apps in it: with buttons alone the field stands free and carries them (FreeField).
+        com.termux.app.controlbar.dock.DockLayouts shipped = com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false);
+        bar.setDockLayouts(shipped.with(com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT,
+            shipped.of(com.termux.app.controlbar.dock.DockLayoutKind.HOME)));
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         DockFieldHolder field = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
         field.addView(new android.view.View(activity));
