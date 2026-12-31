@@ -226,7 +226,7 @@ public final class AssistantEngine implements Conversation.Runner {
     /** The online models' address; null when nobody says. */
     @Nullable private volatile Supplier<String> serverAddress;
 
-    private static final class Generation {
+    private final class Generation {
         final long chatId;
         /** The user text of a send; null for a retry. */
         @Nullable final String userText;
@@ -299,23 +299,17 @@ public final class AssistantEngine implements Conversation.Runner {
         @Nullable String refusedCall;
         /** This answer is an agent's: its calls, as the page shows them; null otherwise. */
         @Nullable volatile AssistantAgentTurn agent;
-        /** Whether a question can still be sent into it. Guarded by the engine's lock. */
-        boolean takesSteer;
-        /** Questions sent into it that its model does not have yet; guarded by itself. */
-        final java.util.List<Waiting> queued = new java.util.ArrayList<>();
-        /** Those the loop has taken and not yet kept, in order; guarded by {@link #disk}. */
-        final java.util.ArrayDeque<Waiting> delivering = new java.util.ArrayDeque<>();
+        /** What the user sends into it while it is made. */
+        final SentQuestions sent;
         /** The picture files a question is sent with. */
         @NonNull java.util.List<File> files = java.util.Collections.emptyList();
         /** The extensions were hashed and loaded for its question: the answer does not do it again. */
         boolean extensionsLoaded;
-        /** Held while the store's copy of the queue changes, so none is written after it has left. */
-        final Object disk = new Object();
-
         Generation(long chatId, @Nullable String userText, long retryMessageId) {
             this.chatId = chatId;
             this.userText = userText;
             this.retryMessageId = retryMessageId;
+            sent = new SentQuestions(store, chatId, AssistantEngine.this.agent != null, new ChatOf(this), controlExecutor, clock);
         }
 
         @NonNull
@@ -947,28 +941,6 @@ public final class AssistantEngine implements Conversation.Runner {
         return true;
     }
 
-    /** A question sent into an answer, until its model has it. */
-    private static final class Waiting {
-        /** What the input hook made of it once {@link #passed}; written under the answer's disk lock. */
-        @NonNull volatile String text;
-        /** The input hook has seen it. */
-        volatile boolean passed;
-        @NonNull final java.util.List<File> files;
-        /** The chat's copies of {@link #files}; null until made. Guarded by the answer's disk lock, as {@link #row}. */
-        @Nullable java.util.List<AgentImage> images;
-        /** Its row in the store; 0 while it has none. */
-        long row;
-
-        Waiting(@NonNull String text, @NonNull java.util.List<File> files) {
-            this.text = text;
-            this.files = files;
-        }
-
-        @Nullable String imagesJson() {
-            return images == null || images.isEmpty() ? null : AgentImage.toJson(images).toString();
-        }
-    }
-
     /**
      * Sends a question into the answer the chat is writing: the model gets it after the step it is at
      * and before its next request, and goes on with it if it has just answered in words. False when
@@ -984,43 +956,70 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public boolean steer(long chatId, @NonNull String text, @NonNull List<File> images) {
         if (text.trim().isEmpty() || !images.isEmpty() && this.images == null) return false;
-        Waiting waiting = new Waiting(text, new java.util.ArrayList<>(images));
-        Generation g;
-        synchronized (lock) {
-            g = runningIn(chatId);
-            if (g == null || !g.takesSteer) return false;
-            synchronized (g.queued) {
-                g.queued.add(waiting);
-            }
-        }
-        controlExecutor.execute(() -> {
-            synchronized (g.disk) {
-                synchronized (g.queued) {
-                    if (!g.queued.contains(waiting)) return;
-                }
-                if (!pictured(g, waiting)) return;
-                waiting.row = store.addSteer(chatId, waiting.text, waiting.imagesJson(), clock.getAsLong());
-                if (waiting.passed) store.passedSteer(waiting.row, waiting.text);
-            }
-        });
-        notifyQueue(chatId);
-        return true;
+        SentQuestions into = sentInto(chatId);
+        return into != null && into.add(text, images);
     }
 
-    /**
-     * Makes the chat's copies of its pictures. False, and it is handed back, when one cannot be read. Called
-     * with the disk lock held.
-     */
-    private boolean pictured(Generation g, Waiting waiting) {
-        if (waiting.images != null) return true;
-        waiting.images = copies(g.chatId, waiting.files);
-        if (waiting.images != null) return true;
-        synchronized (g.queued) {
-            g.queued.remove(waiting);
+    /** What is sent into the chat's answer; null without one. */
+    @Nullable
+    private SentQuestions sentInto(long chatId) {
+        synchronized (lock) {
+            Generation g = runningIn(chatId);
+            return g == null ? null : g.sent;
         }
-        notifyRejected(g.chatId, waiting.text, waiting.files);
-        notifyQueue(g.chatId);
-        return false;
+    }
+
+    /** The chat of an answer, to the questions sent into it. */
+    private final class ChatOf implements SentQuestions.Chat {
+        private final Generation g;
+
+        ChatOf(Generation g) {
+            this.g = g;
+        }
+
+        @Nullable @Override public List<AgentImage> copies(@NonNull List<File> files) {
+            return AssistantEngine.this.copies(g.chatId, files);
+        }
+
+        @Nullable @Override public SentQuestions.Heard hear(@NonNull String text) {
+            AssistantExtensions extensions = AssistantEngine.this.extensions;
+            AssistantAgent agent = AssistantEngine.this.agent;
+            if (g.other != null || extensions == null || agent == null || !extensions.active()) return null;
+            AssistantExtensions.Input heard = extensions.input(g.chatId, text, agent.knowledge(),
+                agent.workingFolder(g.chatId), 0L, true, () -> g.stopped);
+            return new SentQuestions.Heard(heard.handled, heard.text);
+        }
+
+        @Nullable @Override public String expand(@NonNull String text) {
+            AssistantAgent agent = g.other == null ? AssistantEngine.this.agent : null;
+            return agent == null ? null : agent.expand(g.chatId, text);
+        }
+
+        @Override public boolean stopped() {
+            return g.stopped;
+        }
+
+        @Override public void rejected(@NonNull String text, @NonNull List<File> files) {
+            notifyRejected(g.chatId, text, files);
+        }
+
+        @Override public void handled(@NonNull String text) {
+            notifyHandled(g.chatId, text);
+        }
+
+        @Override public void given(long messageId, @NonNull String text) {
+            notifier.execute(() -> {
+                for (Listener l : listeners) l.onSteered(g.chatId, messageId, text);
+            });
+        }
+
+        @Override public void held(long waiting) {
+            notifyMessage(g.chatId, waiting);
+        }
+
+        @Override public void changed() {
+            notifyQueue(g.chatId);
+        }
     }
 
     /** The chat's own copies of {@code files}; null when one cannot be read. */
@@ -1086,42 +1085,6 @@ public final class AssistantEngine implements Conversation.Runner {
         });
     }
 
-    /** What was steered into the chat's answer and has not reached the model, oldest first. */
-    @NonNull
-    public List<String> queuedSteers(long chatId) {
-        List<String> out = new java.util.ArrayList<>();
-        synchronized (lock) {
-            Generation g = runningIn(chatId);
-            if (g == null) return out;
-            synchronized (g.queued) {
-                for (Waiting each : g.queued) out.add(each.text);
-            }
-        }
-        return out;
-    }
-
-    /** Takes back what has not reached the model, and returns it. */
-    @NonNull
-    public List<String> clearSteers(long chatId) {
-        List<String> texts = new java.util.ArrayList<>();
-        Generation g;
-        List<Waiting> gone;
-        synchronized (lock) {
-            g = runningIn(chatId);
-            if (g == null) return texts;
-            gone = takeQueued(g);
-        }
-        if (gone.isEmpty()) return texts;
-        for (Waiting each : gone) texts.add(each.text);
-        controlExecutor.execute(() -> {
-            synchronized (g.disk) {
-                for (Waiting each : gone) store.removeSteer(each.row);
-            }
-        });
-        notifyQueue(chatId);
-        return texts;
-    }
-
     /** What the user sent into an answer, with its picture files. */
     public static final class Sent {
         @NonNull public final String text;
@@ -1131,70 +1094,30 @@ public final class AssistantEngine implements Conversation.Runner {
             this.text = text;
             this.images = images;
         }
-
-        private static Sent of(@NonNull Waiting waiting) {
-            List<AgentImage> copied = waiting.images;
-            if (copied == null) return new Sent(waiting.text, waiting.files);
-            List<File> files = new java.util.ArrayList<>();
-            for (AgentImage image : copied) files.add(new File(image.path));
-            return new Sent(waiting.text, files);
-        }
     }
 
-    /** {@link #queuedSteers} with their pictures. */
+    /** What was steered into the chat's answer and has not reached its model, oldest first. */
     @NonNull
     @Override
     public List<Sent> queued(long chatId) {
-        List<Sent> out = new java.util.ArrayList<>();
-        synchronized (lock) {
-            Generation g = runningIn(chatId);
-            if (g == null) return out;
-            synchronized (g.queued) {
-                for (Waiting each : g.queued) out.add(Sent.of(each));
-            }
-        }
-        return out;
+        SentQuestions into = sentInto(chatId);
+        return into == null ? java.util.Collections.emptyList() : into.waiting();
     }
 
     /** Takes back the newest that says {@code text} and has not reached the model; null when there is none. */
     @Nullable
     @Override
     public Sent takeBack(long chatId, @NonNull String text) {
-        List<Sent> taken = takeBack(chatId, each -> each.text.equals(text), true);
-        return taken.isEmpty() ? null : taken.get(0);
+        SentQuestions into = sentInto(chatId);
+        return into == null ? null : into.takeBack(text);
     }
 
     /** Takes back all that has not reached the model, oldest first. */
     @NonNull
     @Override
     public List<Sent> takeAllBack(long chatId) {
-        return takeBack(chatId, each -> true, false);
-    }
-
-    /** {@code newest}: only the newest of those it finds. */
-    @NonNull
-    private List<Sent> takeBack(long chatId, @NonNull java.util.function.Predicate<Waiting> which, boolean newest) {
-        List<Waiting> gone = new java.util.ArrayList<>();
-        Generation g;
-        synchronized (lock) {
-            g = runningIn(chatId);
-            if (g == null) return java.util.Collections.emptyList();
-            synchronized (g.queued) {
-                for (Waiting each : g.queued) if (which.test(each)) gone.add(each);
-                if (newest && gone.size() > 1) gone.subList(0, gone.size() - 1).clear();
-                g.queued.removeAll(gone);
-            }
-        }
-        if (gone.isEmpty()) return java.util.Collections.emptyList();
-        List<Sent> out = new java.util.ArrayList<>();
-        for (Waiting each : gone) out.add(Sent.of(each));
-        controlExecutor.execute(() -> {
-            synchronized (g.disk) {
-                for (Waiting each : gone) store.removeSteer(each.row);
-            }
-        });
-        notifyQueue(chatId);
-        return out;
+        SentQuestions into = sentInto(chatId);
+        return into == null ? java.util.Collections.emptyList() : into.takeAllBack();
     }
 
     /** A question a model got in the middle of an answer. */
@@ -1275,108 +1198,7 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** What the answer's steps are about to forget was asked: it is asked again of the one made now. */
     private void queueAgain(Generation g, long messageId) {
-        for (JSONObject step : userSteps(g.chatId, messageId)) {
-            Waiting waiting = new Waiting(step.optString("content"), java.util.Collections.emptyList());
-            synchronized (g.disk) {
-                waiting.images = AgentImage.read(step.optJSONArray("_tai_images"));
-                waiting.row = store.addSteer(g.chatId, waiting.text, waiting.imagesJson(), clock.getAsLong());
-                // The hook saw it when it was steered in.
-                waiting.passed = true;
-                store.passedSteer(waiting.row, waiting.text);
-                synchronized (g.queued) {
-                    g.queued.add(waiting);
-                }
-            }
-        }
-    }
-
-    @NonNull
-    private static List<Waiting> takeQueued(Generation g) {
-        synchronized (g.queued) {
-            List<Waiting> taken = new java.util.ArrayList<>(g.queued);
-            g.queued.clear();
-            return taken;
-        }
-    }
-
-    /** What the loop takes in before its next request. */
-    @NonNull
-    private List<AgentSteer> steered(Generation g) {
-        List<AgentSteer> out = new java.util.ArrayList<>();
-        List<Waiting> taken = passed(g);
-        if (taken.isEmpty()) return out;
-        synchronized (g.disk) {
-            for (Waiting each : taken) {
-                if (!pictured(g, each)) continue;
-                g.delivering.add(each);
-                AssistantAgent expander = g.other == null ? agent : null;
-                String expanded = expander == null ? null : expander.expand(g.chatId, each.text);
-                out.add(new AgentSteer(expanded == null ? each.text : expanded, each.text, each.images));
-            }
-        }
-        return out;
-    }
-
-    /**
-     * Takes what waits, each shown to the input hook first. They stay in the queue while the hook looks, so
-     * that an answer that ends meanwhile holds them for later; the disk lock is not held for it.
-     */
-    @NonNull
-    private List<Waiting> passed(Generation g) {
-        List<Waiting> waiting;
-        synchronized (g.queued) {
-            waiting = new java.util.ArrayList<>(g.queued);
-        }
-        List<Waiting> taken = new java.util.ArrayList<>();
-        AssistantExtensions extensions = this.extensions;
-        AssistantAgent agent = this.agent;
-        for (Waiting each : waiting) {
-            if (!each.passed && g.other == null && extensions != null && agent != null && extensions.active()) {
-                String typed = each.text;
-                AssistantExtensions.Input heard = extensions.input(g.chatId, typed, agent.knowledge(),
-                    agent.workingFolder(g.chatId), 0L, true, () -> g.stopped);
-                if (heard.handled) {
-                    synchronized (g.queued) {
-                        if (!g.queued.remove(each)) continue;
-                    }
-                    synchronized (g.disk) {
-                        store.removeSteer(each.row);
-                    }
-                    notifyHandled(g.chatId, typed);
-                    notifyQueue(g.chatId);
-                    continue;
-                }
-                // A Stop may have cut the hook short: it has not seen this one.
-                if (g.stopped) break;
-                synchronized (g.disk) {
-                    each.text = heard.text;
-                    each.passed = true;
-                    if (each.row > 0) store.passedSteer(each.row, each.text);
-                }
-            }
-            synchronized (g.queued) {
-                if (g.queued.remove(each)) taken.add(each);
-            }
-        }
-        return taken;
-    }
-
-    /** The answer will take nothing more: what its model did not get becomes held questions, in order. */
-    private void holdUndelivered(Generation g) {
-        List<Waiting> left;
-        synchronized (lock) {
-            g.takesSteer = false;
-            left = takeQueued(g);
-        }
-        if (left.isEmpty()) return;
-        synchronized (g.disk) {
-            for (Waiting each : left) {
-                if (!pictured(g, each)) continue;
-                long waiting = store.holdSteer(each.row, g.chatId, each.text, each.imagesJson(), each.passed, clock.getAsLong());
-                if (waiting >= 0) notifyMessage(g.chatId, waiting);
-            }
-        }
-        notifyQueue(g.chatId);
+        for (JSONObject step : userSteps(g.chatId, messageId)) g.sent.again(step);
     }
 
     /** Keeps one message of an agent's answer; a steered question leaves the queue with it. */
@@ -1387,7 +1209,6 @@ public final class AssistantEngine implements Conversation.Runner {
             store.appendAgentStep(g.chatId, g.messageId, message.toString());
             return;
         }
-        String text = message.optString("content");
         try {
             synchronized (g) {
                 message.put("_tai_at", g.said.length());
@@ -1397,14 +1218,7 @@ public final class AssistantEngine implements Conversation.Runner {
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
-        synchronized (g.disk) {
-            Waiting waiting = g.delivering.poll();
-            store.deliverSteer(waiting == null ? 0L : waiting.row, g.chatId, g.messageId, message.toString());
-        }
-        notifier.execute(() -> {
-            for (Listener l : listeners) l.onSteered(g.chatId, g.messageId, text);
-        });
-        notifyQueue(g.chatId);
+        g.sent.kept(g.messageId, message);
     }
 
     /**
@@ -1560,7 +1374,6 @@ public final class AssistantEngine implements Conversation.Runner {
     private void put(Generation g) {
         running.remove(g.chatId);
         running.put(g.chatId, g);
-        g.takesSteer = agent != null;
     }
 
     /** Gives it one of the places there are for its model; false when all are taken. Called with the lock held. */
@@ -1753,9 +1566,7 @@ public final class AssistantEngine implements Conversation.Runner {
      */
     private void awaitAgents(@NonNull Generation g) {
         while (!g.stopped && working(g) > 0 && store.agentsWithNews(g.chatId).stream().allMatch(each -> atWork(each.chatId))) {
-            synchronized (g.queued) {
-                if (!g.queued.isEmpty()) return;
-            }
+            if (!g.sent.isEmpty()) return;
             try {
                 Thread.sleep(AGENTS_LOOK_MS);
             } catch (InterruptedException e) {
@@ -1825,7 +1636,7 @@ public final class AssistantEngine implements Conversation.Runner {
         String serving = g.placed || g.other != null ? g.modelId : modelId;
         List<AgentImage> pictures = copies(g.chatId, g.files);
         if (pictures == null) {
-            holdUndelivered(g);
+            g.sent.end();
             clear(g);
             notifyRejected(g.chatId, g.userText, g.files);
             notifyChats();
@@ -1879,7 +1690,7 @@ public final class AssistantEngine implements Conversation.Runner {
         notifyChats();
         notifyMessage(g.chatId, g.messageId);
         if (!placed) {
-            holdUndelivered(g);
+            g.sent.end();
             // One may have become free meanwhile.
             drainWaiting();
             return;
@@ -1916,7 +1727,7 @@ public final class AssistantEngine implements Conversation.Runner {
                     //noinspection ResultOfMethodCallIgnored
                     new File(image.path).delete();
                 }
-                holdUndelivered(g);
+                g.sent.end();
                 clear(g);
                 notifyHandled(g.chatId, question.text);
                 notifyChats();
@@ -2191,11 +2002,7 @@ public final class AssistantEngine implements Conversation.Runner {
         AssistantAgent agent = this.agent;
         boolean agentic = remote && agent != null && !toolless(modelId) && !stored.isEmpty()
             && !(notifications != null && AssistantMissed.asks(request));
-        if (!agentic) {
-            synchronized (lock) {
-                g.takesSteer = false;
-            }
-        }
+        if (!agentic) g.sent.close();
         if (notifications != null && AssistantMissed.asks(request)) {
             sumUp(g, notifications, modelId, window);
             return;
@@ -2410,11 +2217,7 @@ public final class AssistantEngine implements Conversation.Runner {
         transcript.keepWith(message -> keepStep(g, message));
         ToolContext[] made = new ToolContext[1];
         AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
-            job -> onJob(g, job), () -> stepSaid(g), () -> forgetThought(g), () -> made[0]).answersFor(agent::mode).keepsIn(earlier).hears(() -> {
-                synchronized (g.queued) {
-                    return !g.queued.isEmpty();
-                }
-            });
+            job -> onJob(g, job), () -> stepSaid(g), () -> forgetThought(g), () -> made[0]).answersFor(agent::mode).keepsIn(earlier).hears(() -> !g.sent.isEmpty());
         g.agent = turn;
         ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.outputs(g.chatId), agent.home, () -> g.stopped,
             turn::onProgress, agent.activated(g.chatId))
@@ -2467,7 +2270,7 @@ public final class AssistantEngine implements Conversation.Runner {
             if (more != null) system = more.start(lastUserText(withoutCards(stored, tells)), system);
             outcome = new AgentLoop(watched, aside(g), tools).run(
                 new AgentLoop.Request(chosenModel, system, agent.window(name), AssistantAgent.MAX_STEPS, agent.mode(), agent.compaction(),
-                    agent.options()).steeredBy(() -> steered(g)).told(() -> agentNews(g.chatId), () -> awaitAgents(g)).seeing(agent::takesImages),
+                    agent.options()).steeredBy(g.sent::next).told(() -> agentNews(g.chatId), () -> awaitAgents(g)).seeing(agent::takesImages),
                 transcript, context, turn, turn, more != null ? more : AgentHooks.NONE);
             aborted = outcome.end == AgentLoop.End.STOPPED;
         } finally {
@@ -2580,7 +2383,7 @@ public final class AssistantEngine implements Conversation.Runner {
 
             @NonNull @Override public List<String> heard() {
                 List<String> texts = new java.util.ArrayList<>();
-                for (AgentSteer steer : steered(g)) {
+                for (AgentSteer steer : g.sent.next()) {
                     // It stands after what the agent has said by then.
                     turn.onStep("");
                     keepStep(g, AgentTranscript.steered(steer.typed, steer.images));
@@ -3237,7 +3040,7 @@ public final class AssistantEngine implements Conversation.Runner {
         if (other != null && other.parent > 0L && !g.quiet) store.setAgentNews(g.chatId, true);
         store.updateMessage(g.messageId, text, state, errorCode, now, duration, ttft, tokens);
         store.setThinking(g.messageId, thinking, thinkingMs);
-        holdUndelivered(g);
+        g.sent.end();
         clear(g);
         // As it was stored: one the user stopped ended stopped, whatever this thread was told.
         String ended = state;

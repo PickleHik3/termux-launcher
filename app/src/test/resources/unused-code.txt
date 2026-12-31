@@ -1970,8 +1970,6 @@ com.termux.privileged.lane.PrivilegedLaneBinding.isBinding()
 com.termux.privileged.lane.RootLaneCommands.spawnArgv(String, String[], String[])
 # What the Assistant's harness offers a page that is still to be made (ADR 0078, 0081; the developer, 2026-12-29).
 # A line goes once the page uses it, like any other here.
-com.termux.app.assistant.AssistantEngine.clearSteers(long)
-com.termux.app.assistant.AssistantEngine.queuedSteers(long)
 com.termux.app.assistant.AssistantEngine.steered(long)
 com.termux.app.assistant.agent.knowledge.AgentCommand.argumentHint
 com.termux.app.assistant.agent.knowledge.AgentCommand.description
