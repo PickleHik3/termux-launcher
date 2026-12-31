@@ -19,6 +19,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowToast;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -70,6 +71,30 @@ public class AssistantShareActivityTest {
     @Test
     public void whatWasPassedOnIsNotPassedOnAgain() {
         assertNull(passedOn(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "a"), new Bundle()));
+    }
+
+    /** As Android does with an address the app that shares it may not pass on. */
+    public static class Refused extends AssistantShareActivity {
+        @Override
+        public void startActivity(Intent intent) {
+            if (intent.getClipData() != null) throw new SecurityException("no right to it");
+            super.startActivity(intent);
+        }
+    }
+
+    @Test
+    public void aFileNobodyMayReadIsToldAndTheWordsGoOnWithoutIt() {
+        Intent shared = new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, ONE);
+        AssistantShareActivity alone = Robolectric.buildActivity(Refused.class, shared).create().get();
+        assertNull(shadowOf(alone).getNextStartedActivity());
+        assertEquals("A file could not be read", ShadowToast.getTextOfLatestToast());
+        ShadowToast.reset();
+        AssistantShareActivity withWords = Robolectric.buildActivity(Refused.class, shared.putExtra(Intent.EXTRA_TEXT, "look")).create().get();
+        AssistantEntry.Shared read = AssistantEntry.takeShared(shadowOf(withWords).getNextStartedActivity());
+        assertEquals("look", read.text);
+        assertTrue(read.files.isEmpty());
+        assertEquals("A file could not be read", ShadowToast.getTextOfLatestToast());
+        assertTrue(withWords.isFinishing());
     }
 
     /** A chat opened from a notification carries nothing shared. */

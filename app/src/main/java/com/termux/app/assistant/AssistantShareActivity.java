@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -26,7 +27,7 @@ import java.util.List;
  * "Assistant" in Android's share sheet: what another app shares goes on to the launcher, which puts it in the field of a
  * new chat. It shows nothing itself. Off in the manifest, and on only while the wall has the Assistant's page ({@link #offer}).
  */
-public final class AssistantShareActivity extends Activity {
+public class AssistantShareActivity extends Activity {
     private static final String LOG_TAG = "AssistantShare";
     /** The share sheet's own shortcut to it, in its row of suggestions; the category is shortcuts.xml's. */
     private static final String SHORTCUT = "assistant", CATEGORY = "com.termux.category.ASSISTANT_SHARE";
@@ -42,16 +43,23 @@ public final class AssistantShareActivity extends Activity {
         if (state == null && shared != null) {
             String text = text(shared);
             List<Uri> files = files(shared);
-            if (!text.isEmpty() || !files.isEmpty()) {
-                try {
-                    startActivity(AssistantEntry.share(this, text, files));
-                } catch (RuntimeException e) {
-                    // An address its app gives nobody the right to read.
-                    Logger.logStackTraceWithMessage(LOG_TAG, "Not passed on", e);
-                }
+            if ((!text.isEmpty() || !files.isEmpty()) && !passOn(text, files)) {
+                // An address its app gives nobody the right to read: the words go on without it.
+                Toast.makeText(getApplicationContext(), R.string.assistant_files_failed, Toast.LENGTH_LONG).show();
+                if (!text.isEmpty()) passOn(text, Collections.emptyList());
             }
         }
         finish();
+    }
+
+    private boolean passOn(@NonNull String text, @NonNull List<Uri> files) {
+        try {
+            startActivity(AssistantEntry.share(this, text, files));
+            return true;
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Not passed on", e);
+            return false;
+        }
     }
 
     @VisibleForTesting
