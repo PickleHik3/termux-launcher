@@ -631,7 +631,7 @@ final class AssistantChatView extends LinearLayout {
         int lift = Math.max(0, px);
         if (lift == footLiftPx) return;
         footLiftPx = lift;
-        if (!slackKnown) slackPx = atBottom() ? layout.roomPx() : Integer.MAX_VALUE;
+        if (!slackKnown) slackPx = atBottom() && !waitsAtQuestion() ? layout.roomPx() : Integer.MAX_VALUE;
         jump.setTranslationY(-lift);
         foot.setTranslationY(-lift);
         cutThread();
@@ -685,7 +685,7 @@ final class AssistantChatView extends LinearLayout {
         int position = mark == null ? -1 : thread.getChildLayoutPosition(mark), top = mark == null ? 0 : mark.getTop();
         super.onLayout(changed, l, t, r, b);
         placeSheet();
-        if (stoodAtEnd && thread.getHeight() < before && !atBottom()) thread.scrollBy(0, PAST_THE_END_PX);
+        if (stoodAtEnd && thread.getHeight() < before && !atBottom() && !waitsAtQuestion()) thread.scrollBy(0, PAST_THE_END_PX);
         View now = thread.getHeight() <= before || position < 0 ? null : layout.findViewByPosition(position);
         if (now != null) {
             slackKnown = true;
@@ -890,6 +890,13 @@ final class AssistantChatView extends LinearLayout {
     /** How many questions the chat had at the last {@link #submit}; and whether that had a new one, or was the first of a chat. */
     private int said;
     private boolean asks, opens = true;
+    /** An answer is being written. */
+    private boolean writes;
+
+    /** It stands at a question whose answer still comes in: at the end of that it would run out at the top with every word. */
+    private boolean waitsAtQuestion() {
+        return writes && layout.stands();
+    }
 
     /**
      * After new rows: a new question stands at the top, with the page for its answer, and so does the last one of a chat
@@ -1067,7 +1074,11 @@ final class AssistantChatView extends LinearLayout {
             }
         }
         int questions = 0;
-        for (AssistantRows.Row row : rows) if (row.type == AssistantRows.Type.USER) questions++;
+        writes = !rows.isEmpty() && rows.get(rows.size() - 1).type == AssistantRows.Type.USER;
+        for (AssistantRows.Row row : rows) {
+            if (row.type == AssistantRows.Type.USER) questions++;
+            writes |= row.streaming || row.jobLive;
+        }
         asks = !opens && questions > said;
         said = questions;
         // Another question is not to pull away who still reads the answer before it.

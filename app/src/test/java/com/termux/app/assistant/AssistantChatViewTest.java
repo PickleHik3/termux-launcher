@@ -805,6 +805,62 @@ public class AssistantChatViewTest {
             described(chat, chat.getContext().getString(com.termux.R.string.assistant_jump_latest)));
     }
 
+    /** Seen on an emulator: read further up while it was written, a long answer had an empty page under its last line. */
+    @Test
+    public void aLongAnswerHasNoRoomUnderItsEndHoweverItCame() {
+        StringBuilder lines = new StringBuilder("one");
+        for (int i = 0; i < 60; i++) lines.append("\n\nline ").append(i);
+        for (boolean longOne : new boolean[] {true, false}) {
+            AssistantChatView chat = attached();
+            float d = chat.getResources().getDisplayMetrics().density;
+            int w = Math.round(360 * d), h = Math.round(420 * d);
+            chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
+            List<AssistantMessage> now = new ArrayList<>();
+            for (int i = 0; i < 12; i++) now.add(i % 2 == 0 ? user(10 + i, "and " + i) : answer(10 + i, lines.toString(), AssistantMessage.STATE_COMPLETE, null));
+            read(chat, now, w, h);
+            now.add(user(30, "And this?"));
+            read(chat, now, w, h);
+            // What Send does.
+            chat.followEnd(true);
+            layout(chat, w, h);
+            int top = topOf(chat, "And this?");
+            for (int i = 0; i < 12; i++) drag(chat.thread(), -300);
+            assertFalse("it is out of sight", seen(chat.thread()).stream().anyMatch(view -> view.getText().toString().equals("And this?")));
+            now.add(answer(31, longOne ? lines.toString() : "yes", AssistantMessage.STATE_COMPLETE, null));
+            read(chat, now, w, h);
+            for (int i = 0; i < 80; i++) drag(chat.thread(), 100);
+            String last = longOne ? "line 59" : "yes";
+            int foot = topOf(chat, last);
+            if (longOne) assertTrue("its end is at the page's foot: " + foot, foot > h - 120 * d);
+            else assertEquals("a short one has the room", top, topOf(chat, "And this?"));
+            layout(chat, w, h);
+            assertEquals("and stays there", foot, topOf(chat, last));
+        }
+    }
+
+    /** The keyboard comes up for the next question: what is being answered stays where it is read. */
+    @Test
+    public void theKeyboardTakesNobodyToTheEndOfAnAnswerBeingWritten() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d), low = Math.round(180 * d);
+        chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
+        List<AssistantMessage> now = new ArrayList<>(Arrays.asList(user(1, "first"), answer(2, "yes", AssistantMessage.STATE_COMPLETE, null)));
+        read(chat, now, w, h);
+        now.add(user(3, "And this?"));
+        read(chat, now, w, h);
+        int top = topOf(chat, "And this?");
+        StringBuilder said = new StringBuilder("one\n\ntwo\n\nthree\n\nfour\n\nfive");
+        now.add(writing(said.toString()));
+        read(chat, now, w, h);
+        for (int i = 0; i < 20; i++) {
+            said.append("\n\nline ").append(i);
+            now.set(3, writing(said.toString()));
+            read(chat, now, w, i < 14 ? low : h);
+            assertEquals("after " + i, top, topOf(chat, "And this?"));
+        }
+    }
+
     /** What is asked in two goes stands there as one; of a pasted log only the end does, or its answer were out of sight. */
     @Test
     public void whatIsAskedLeavesRoomForItsAnswer() {
@@ -882,7 +938,9 @@ public class AssistantChatViewTest {
 
     private static void read(AssistantChatView chat, List<AssistantMessage> now, int w, int h) {
         boolean follows = chat.followsEnd();
-        chat.submit(AssistantRows.build(now, -1, new AssistantRows.Context()));
+        AssistantRows.Context context = new AssistantRows.Context();
+        for (AssistantMessage each : now) if (AssistantMessage.STATE_STREAMING.equals(each.state)) context.generatingId = each.id;
+        chat.submit(AssistantRows.build(now, -1, context));
         if (follows) chat.followEnd(false);
         chat.showEmpty(now.isEmpty());
         layout(chat, w, h);

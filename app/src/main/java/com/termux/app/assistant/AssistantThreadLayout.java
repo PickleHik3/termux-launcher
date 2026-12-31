@@ -141,16 +141,17 @@ class AssistantThreadLayout extends LinearLayoutManager {
 
     private int roomUnder(int at, int over) {
         View question = findViewByPosition(at), last = findViewByPosition(getItemCount() - 1);
-        // Its end is out of sight: standing at it, the answer is taller than the page, and else that cannot be told.
-        if (last == null) return stands ? 0 : roomPx;
-        if (question == null) return 0;
+        // Of an answer whose end is out of sight that is worked out once it comes ({@link #scrollVerticallyBy}).
+        if (last == null || question == null) return 0;
         int tall = getDecoratedBottom(last) - getDecoratedTop(question);
         return Math.max(0, getHeight() - super.getPaddingBottom() - getPaddingTop() - offsetOf(at) + over - tall);
     }
 
     @Override
     public int scrollVerticallyBy(int dy, RecyclerView.Recycler recycler, RecyclerView.State state) {
-        int by = super.scrollVerticallyBy(dy, recycler, state);
+        int by = super.scrollVerticallyBy(dy, recycler, state), at = rows.asked();
+        // The end came into sight, with room under it that was not known before: that is part of the way.
+        if (roomPx == 0 && hasRoom && at >= 0 && (roomPx = roomUnder(at, overPx)) > 0 && by < dy) by += super.scrollVerticallyBy(dy - by, recycler, state);
         if (by != 0) letGo();
         return by;
     }
