@@ -20930,8 +20930,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * com.termux.app.chrome.TrmxBackPolicy.Surface#KEYBOARD}).
      */
     private boolean closeKeyboardForBack() {
-        // The wallpaper picker covers the keyboard: a press spent on it would seem to do nothing.
-        if (mPicker.isOpen()) return false;
+        // The wallpaper picker covers the keyboard: a press spent on it would seem to do nothing. In edit mode the
+        // keyboard is part of the miniature: Back is the edit page's own, and leaving finds the keyboard as it was.
+        boolean settingHeight = mInAppKeyboard != null && mInAppKeyboard.isHeightAdjusting();
+        if (mPicker.isOpen() || mEditMode.isOpen() && !settingHeight) return false;
         boolean onHome = homeInFrontNow();
         // A keyboard the drawer is already sliding out is going: the next press is the drawer's.
         com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();
@@ -20940,7 +20942,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean keyboardUp = committedKeyboardVisible() && !touchpad
             && (drawer == null || !drawer.isKeyboardGoingDown());
         // Its height being set holds the keyboard up: Back is that panel's Cancel.
-        if (keyboardUp && mInAppKeyboard != null && mInAppKeyboard.isHeightAdjusting()) {
+        if (keyboardUp && settingHeight) {
             mInAppKeyboard.cancelHeightAdjustment();
             return true;
         }

@@ -668,6 +668,45 @@ public class MiniatureShellTest {
         assertFalse(controller.isOpen());
     }
 
+    /** On a page opened from another, Back goes to that page; what the miniature previews waits for the top page. */
+    @Test public void backGoesUpAPageBeforeItLowersAPreview() {
+        openAndLayOut();
+        Thing inner = new Thing("inner", "inner", ThingIds.HOME, "Inner", () -> null);
+        controller.registerProvider(new ThingProvider() {
+            @Nullable @Override public Thing hitTest(float x, float y) { return null; }
+            @Override public void things(@NonNull List<Thing> out) { out.add(inner); }
+            @Nullable @Override public String backTo(@NonNull Thing thing) {
+                return "inner".equals(thing.id) ? ThingIds.GLOBAL : null;
+            }
+        });
+        controller.select("inner");
+        ShadowLooper.idleMainLooper();
+        controller.previewKeyboardButton().performClick();
+        controller.previewPaletteButton().performClick();
+        assertTrue(keyboard && palette);
+
+        assertTrue(controller.onBack());
+        assertEquals("up one page first", ThingIds.GLOBAL, controller.selectedThing());
+        assertTrue("the previews stand", keyboard && palette);
+        assertTrue(controller.onBack());
+        assertTrue("then the palette", keyboard && !palette);
+        assertTrue(controller.onBack());
+        assertFalse("then the keyboard", keyboard);
+        assertTrue(controller.isOpen());
+        assertTrue(controller.onBack());
+        assertFalse(controller.isOpen());
+    }
+
+    /** The keyboard you came in with is the Workspace's: Back leaves past it and it stays up. */
+    @Test public void backLeavesPastTheKeyboardYouCameInWith() {
+        keyboard = true;
+        openAndLayOut();
+        controller.select(ThingIds.GLOBAL);
+        assertTrue(controller.onBack());
+        assertFalse(controller.isOpen());
+        assertTrue(keyboard);
+    }
+
     @Test public void selectingAThingNeverChangesWhatThePreviewButtonsShow() {
         openAndLayOut();
         controller.select(ThingIds.KEYBOARD);

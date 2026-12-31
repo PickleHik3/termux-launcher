@@ -1,0 +1,49 @@
+waiting for the other build in this checkout (build back1 :app:assembleDebug, since 02:05)
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/LauncherLayoutDirectionTest.java:47: warning: [deprecation] Locale(String) in Locale has been deprecated
+        Locale.setDefault(new Locale("ar"));
+                          ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/StylingFontPickTest.java:71: warning: [deprecation] EXTRA_RELOAD_STYLE in TERMUX_ACTIVITY has been deprecated
+        if (what != null) intent.putExtra(TERMUX_ACTIVITY.EXTRA_RELOAD_STYLE, what);
+                                                         ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/TermuxActivityVoiceTypingTest.java:32: warning: [deprecation] <T>getParcelableExtra(String) in Intent has been deprecated
+        Intent target = chooser.getParcelableExtra(Intent.EXTRA_INTENT);
+                               ^
+  where T is a type-variable:
+    T extends Parcelable declared in method <T>getParcelableExtra(String)
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/TrmxJoinedAzRowTest.java:300: warning: [deprecation] addResolveInfoForIntent(Intent,ResolveInfo) in ShadowPackageManager has been deprecated
+                packageManager.addResolveInfoForIntent(launcherIntent, resolveInfo);
+                              ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/controlbar/ControlBarAppIconsTest.java:157: warning: [deprecation] TRIM_MEMORY_RUNNING_LOW in ComponentCallbacks2 has been deprecated
+        bar.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+                                            ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/controlbar/ControlBarTest.java:402: warning: [deprecation] updateConfiguration(Configuration,DisplayMetrics) in Resources has been deprecated
+        view.getResources().updateConfiguration(config, view.getResources().getDisplayMetrics());
+                           ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/controlbar/ControlBarTest.java:406: warning: [deprecation] updateConfiguration(Configuration,DisplayMetrics) in Resources has been deprecated
+        view.getResources().updateConfiguration(config, view.getResources().getDisplayMetrics());
+                           ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/controlbar/ControlBarTest.java:420: warning: [deprecation] updateConfiguration(Configuration,DisplayMetrics) in Resources has been deprecated
+        view.getResources().updateConfiguration(config, view.getResources().getDisplayMetrics());
+                           ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/controlbar/ControlBarRideViewTest.java:695: warning: [deprecation] obtain() in AccessibilityNodeInfo has been deprecated
+            android.view.accessibility.AccessibilityNodeInfo.obtain();
+                                                            ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/launcher/drawer/AppDrawerControllerRopeTest.java:48: warning: [deprecation] LEGACY in Mode has been deprecated
+@LooperMode(LooperMode.Mode.LEGACY)
+                           ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/launcher/drawer/AppDrawerControllerRopeTest.java:181: warning: [deprecation] setMetrics(AppDrawerGridMetrics) in AppDrawerContentView has been deprecated
+        content.setMetrics(AppDrawerGridMetrics.resolve(WIDTH - content.getColumnWidthPx(),
+               ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/launcher/drawer/AppDrawerEdgeToEdgeTest.java:35: warning: [deprecation] LEGACY in Mode has been deprecated
+@LooperMode(LooperMode.Mode.LEGACY)
+                           ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/launcher/drawer/AppDrawerWarmUpTest.java:53: warning: [deprecation] LEGACY in Mode has been deprecated
+@LooperMode(LooperMode.Mode.LEGACY)
+                           ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/launcher/drawer/AppDrawerWarmUpTest.java:177: warning: [deprecation] addResolveInfoForIntent(Intent,ResolveInfo) in ShadowPackageManager has been deprecated
+            shadowPackageManager.addResolveInfoForIntent(launcherIntent, resolveInfo);
+                                ^
+/home/amalvajdan/Projects/termux-launcher/app/wt-assistant-icon/app/src/test/java/com/termux/app/wall/PageStillsTest.java:178: warning: [deprecation] scaledDensity in DisplayMetrics has been deprecated
+        assertEquals(16f * metrics.scaledDensity, at, 0.5f);
+                                  ^
+15 warnings

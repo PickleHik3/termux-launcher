@@ -1022,9 +1022,9 @@ public final class EditModeController {
 
     /**
      * Back, one layer at a time: the wallpaper picker, the Add sheet, the list of
-     * everything, a palette or keyboard the preview buttons raised, a mode the selected thing's card
-     * opened ({@link ThingProvider#back}), up one card ({@link ThingProvider#backTo}), then edit mode. Back never closes
-     * the card: something is always selected. False when edit mode is not open.
+     * everything, a mode the selected thing's card opened ({@link ThingProvider#back}), up one card
+     * ({@link ThingProvider#backTo}), and at the top a palette or keyboard the preview buttons raised, then edit mode.
+     * Back never closes the card: something is always selected. False when edit mode is not open.
      */
     public boolean onBack() {
         if (!isOpen()) return false;
@@ -1043,6 +1043,18 @@ public final class EditModeController {
             return true;
         }
         if (closeCard()) return true;
+        if (mArranging && mBoardFromCard) {
+            setDockTab(0);
+            return true;
+        }
+        ThingProvider selectedProvider = mThings.providerOf(mSelection.primary());
+        if (selectedProvider != null && selectedProvider.back()) return true;
+        String up = backTarget();
+        if (up != null) {
+            // A card opened from another card's door: Back goes up to that card.
+            selectThing(up, false, true);
+            return true;
+        }
         if (mHost instanceof MiniatureHost && ((MiniatureHost) mHost).paletteShown()) {
             // A palette in the miniature is a preview: Back puts it fully down, and its button with it.
             ((MiniatureHost) mHost).showPalette(false);
@@ -1054,18 +1066,6 @@ public final class EditModeController {
             mHost.hideKeyboard();
             mPreviewKeyboard = false;
             place();
-            return true;
-        }
-        if (mArranging && mBoardFromCard) {
-            setDockTab(0);
-            return true;
-        }
-        ThingProvider selectedProvider = mThings.providerOf(mSelection.primary());
-        if (selectedProvider != null && selectedProvider.back()) return true;
-        String up = backTarget();
-        if (up != null) {
-            // A card opened from another card's door: Back goes up to that card.
-            selectThing(up, false, true);
             return true;
         }
         if (hasChanges()) askBeforeLeaving();
