@@ -4887,6 +4887,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void onGroundChanged(boolean underBar) {
             if (mChrome != null) mChrome.ink().invalidate();
             if (underBar && mControlBar != null) mControlBar.reink();
+            else mRetro.skin().readGround();
             syncStatusIcons();
         }
 
@@ -6549,7 +6550,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Nullable @Override public com.termux.app.terminal.inappkeyboard.ScreenColours plastic() {
                     boolean front = !mDrawerTypes && (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()
                         || mRetro.isAssistantInFront());
-                    return front ? mRetro.keyboardColours(trmxKeyboardLook().plasticPercent()) : null;
+                    return front ? mRetro.keyboardColours(trmxKeyboardLook().worn().opacityPercent) : null;
                 }
                 @Override public boolean keyboardShown() { return isInAppKeyboardShown(); }
                 @Override public boolean keyboardStands() {
@@ -10844,7 +10845,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Under Floating a pass that took the keyboard's card off (its state with no keyboard
             // shown) dressed the end with no keyboard, which the blend already crosses from or to,
             // so the blend goes back up as it was. Docked keeps the host as the pass left it.
-            Drawable now = surfaceHost == null ? null : surfaceHost.getBackground();
+            Drawable now = surfaceHost == null ? null
+                : com.termux.app.chrome.KeyboardMaterialHost.blendsFrom(isKeyboardFloating(), mKeyboardHostInner);
             com.termux.app.chrome.CrossfadeDrawable next = surfaceHost == null ? null
                 : com.termux.app.chrome.CrossfadeDrawable.afterPass(keyboardBlend, now,
                     mKeyboardLookBlendArrives,
@@ -10911,7 +10913,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // A Floating card's frame alone owns its material, so there is no blend to run.
             if (!com.termux.app.chrome.KeyboardMaterialHost.blendOnKeysHost(isKeyboardFloating()))
                 return;
-            Drawable here = surfaceHost.getBackground();
+            Drawable here = com.termux.app.chrome.KeyboardMaterialHost.blendsFrom(isKeyboardFloating(), mKeyboardHostInner);
             if (here == null) return;
             mKeyboardLookBlend = new com.termux.app.chrome.CrossfadeDrawable(here,
                 new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT), 0f);
@@ -10938,7 +10940,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mLookIdOverride = NO_LOOK;
         }
         if (thereMaterial == null) return;
-        Drawable here = surfaceHost.getBackground();
+        Drawable here = com.termux.app.chrome.KeyboardMaterialHost.blendsFrom(isKeyboardFloating(), mKeyboardHostInner);
         mKeyboardLookBlend = new com.termux.app.chrome.CrossfadeDrawable(
             here != null ? here : new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
             thereMaterial, 0f);
@@ -10959,8 +10961,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.CrossfadeDrawable keyboardBlend = mKeyboardLookBlend;
         mKeyboardLookBlend = null;
         View surfaceHost = findViewById(R.id.inapp_keyboard_view_host);
-        if (keyboardBlend != null && surfaceHost != null
-            && surfaceHost.getBackground() == keyboardBlend)
+        if (keyboardBlend != null && surfaceHost != null && mKeyboardHostInner == keyboardBlend)
             setKeyboardHostBackground(surfaceHost, keyboardBlend.endpoint());
     }
 
@@ -28761,7 +28762,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Drawable delegate whose pixels participate in rendering but never in wrap-content sizing. */
-    static final class LayoutNeutralDrawable extends Drawable {
+    static final class LayoutNeutralDrawable extends Drawable
+            implements com.termux.app.chrome.GlassWash.Washed {
         @NonNull private final Drawable mSource;
 
         LayoutNeutralDrawable(@NonNull Drawable source) {
@@ -28796,6 +28798,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSource.setColorFilter(colorFilter);
             invalidateSelf();
         }
+
+        @Override public void setWash(float share) { com.termux.app.chrome.GlassWash.apply(mSource, share); }
 
         @Override public int getIntrinsicWidth() { return 0; }
         @Override public int getIntrinsicHeight() { return 0; }

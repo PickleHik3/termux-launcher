@@ -97,16 +97,42 @@ public final class ChromeGlassHost {
      */
     @Nullable
     public Drawable paletteCard(float radiusPx, @NonNull View anchor) {
-        return inCase(glass(Wearer.SHEET, radiusPx, anchor, false), radiusPx, anchor, 1f, false);
+        return inCase(glass(Wearer.SHEET, radiusPx, anchor, false), radiusPx, anchor, RetroCaseSkin.Slab.BARS, false);
+    }
+
+    /** Tells {@code skin} what lies under its slabs, for print to read there; what it was told stands in a crossing. */
+    private void tellGround(@NonNull RetroCaseSkin skin) {
+        View bar = mSurfaces.controlBarView();
+        TrmxLookStore looks = mSurfaces.trmxLooks();
+        if (bar == null || bar.getWidth() == 0 || looks == null || mChrome.ink().measuringStopped()) return;
+        TrmxGlass.Worn worn = looks.wear(Wearer.DOCK);
+        int[] at = new int[2];
+        bar.getLocationOnScreen(at);
+        int right = at[0] + bar.getWidth();
+        // With no picture of the wallpaper to be had, a slab covers it as the glass does.
+        boolean pictured = mSurfaces.wallpaperStillPossible() || sceneFrameStands(worn.blurDp, worn.opacityPercent);
+        skin.setGround(pictured ? 0 : TrmxGlass.BARE_COVER_OPACITY_PERCENT,
+            under(at[0], at[1], right, at[1] + bar.getHeight()),
+            under(0, 0, bar.getRootView().getWidth(), Math.round(TOP_DP * density())),
+            mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
+    }
+
+    /** How far down the screen the top bar reaches, near enough to read what lies under it, dp. */
+    private static final float TOP_DP = 88f;
+
+    /** What lies under a bar there with no glass on it: the wallpaper and the Workspace's tint; 0 until it is read. */
+    @ColorInt
+    private int under(int left, int top, int right, int bottom) {
+        return mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(left, top, right, bottom), 0f, 0);
     }
 
     /** {@code dressed}, {@code anchor}'s glass, wearing the equipment's plastic over it while a CRT is on. */
     @Nullable
-    private Drawable inCase(@Nullable Drawable dressed, float radiusPx, @NonNull View anchor, float solid,
-                            boolean footGives) {
+    private Drawable inCase(@Nullable Drawable dressed, float radiusPx, @NonNull View anchor,
+                            @NonNull RetroCaseSkin.Slab slab, boolean footGives) {
         RetroCaseSkin skin = mSurfaces.retroCase();
         if (skin != null && dressed instanceof TrmxGlassWear.SwappingGlass) {
-            ((TrmxGlassWear.SwappingGlass) dressed).setCase(skin, radiusPx, solid, footGives);
+            ((TrmxGlassWear.SwappingGlass) dressed).setCase(skin, radiusPx, slab, footGives);
             skin.follow(anchor);
         }
         return dressed;
@@ -180,10 +206,15 @@ public final class ChromeGlassHost {
                 }
             });
         if (!plastic) return dressed;
-        // The Dock is always whole; a keyboard whose Opacity is set lets some through, over the Dock's sheet too.
-        int percent = com.termux.app.look.TrmxKeyboardLook.plasticPercent(wearer.surface, looks);
-        boolean dock = wearer == Wearer.DOCK;
-        return inCase(dressed, radiusPx, anchor, dock ? 1f : RetroCase.keyboardBed(percent), dock && percent < 100);
+        // As see-through as its Opacity says; over a Docked sheet the keyboard's bed is the plastic there.
+        RetroCaseSkin.Slab slab = wearer == Wearer.DOCK ? RetroCaseSkin.Slab.BARS : RetroCaseSkin.Slab.KEYBOARD;
+        RetroCaseSkin skin = mSurfaces.retroCase();
+        if (skin != null) {
+            skin.setGroundReader(() -> tellGround(skin));
+            skin.readGround();
+            skin.setOpacity(slab, opacityPercent);
+        }
+        return inCase(dressed, radiusPx, anchor, slab, wearer == Wearer.DOCK && opacityPercent < 100);
     }
 
     /** Trmx's glass as {@link #glass} builds it: over {@code live}, else over the stored frame. */

@@ -2125,6 +2125,29 @@ public class ControlBarFullScreenTest {
         assertEquals(0x99FFFFFF, ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor());
     }
 
+    /** The row under the top bar is a card of its own: kept out of a new look, the bar stood in two shades. */
+    @Test public void aNewLookReachesTheTitleLineUnderTheTopBar() {
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        activity.setContentView(layer);
+        glass = new android.graphics.drawable.ColorDrawable(0x33FFFFFF);
+        bar.attachTopBar(layer);
+        bar.setTitleLineHeightPx(40);
+        View decor = activity.getWindow().getDecorView();
+        bar.setTitleLine(java.util.Collections.singletonList(plainTitle()), false, true);
+        bar.followTitleLine(1f, true);
+        bar.onFrontChanged();
+        for (int i = 0; i < 3; i++) {
+            lay(decor);
+            decor.getViewTreeObserver().dispatchOnGlobalLayout();
+            shadowOf(Looper.getMainLooper()).idle();
+        }
+        TitleLineView line = find(decor, TitleLineView.class);
+        Drawable before = line.getBackground();
+        assertTrue("dressed", before != null);
+        bar.restyle();
+        assertTrue("dressed again", line.getBackground() != null && line.getBackground() != before);
+    }
+
     /** The handle's glass, recording a Linux window beneath it, kept the window off its own layer (ADR 0058). */
     @Test public void theHandleWearsGlassOverATerminalAndLetsItGoOverALinuxWindow() {
         com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.firstStart(0, "/home");

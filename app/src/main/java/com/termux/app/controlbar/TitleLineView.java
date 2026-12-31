@@ -225,6 +225,11 @@ final class TitleLineView extends View
         cut();
     }
 
+    /** The look changed: the line is dressed again, as the bar it is joined to is. */
+    void restyle() {
+        dressGlass();
+    }
+
     private void letGlassGo() {
         TopSpot.GlassSource source = mGlassSource;
         if (source != null && mGlassWorn) source.letGo(this);

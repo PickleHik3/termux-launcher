@@ -371,6 +371,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     private int mGlassBase;
     private int mPrimary;
     private int mOnSurface;
+    /** {@link #mOnSurface} for the glance, which stands on the card itself. */
+    private int mGlanceInk;
     private int mOnSurfaceVariant;
     private int mMeta;
     private int mChipFill;
@@ -559,12 +561,13 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     }
 
     /** The words and fills of the case, over the ones chosen for glass. */
-    private void inkForCase(@NonNull RetroCase worn, double target) {
+    private void inkForCase(@NonNull RetroCase worn, @ColorInt int slab, double target) {
         // The glance and the names between the chips stand on the slab, the chips' own words on their caps.
         mOnSurface = worn.letter;
-        mOnSurfaceVariant = InAppKeyboardPaletteFactory.ensureContrast(worn.dim, worn.bed, target);
+        mGlanceInk = worn.words;
+        mOnSurfaceVariant = InAppKeyboardPaletteFactory.ensureContrast(worn.quiet, slab, target);
         mMeta = InAppKeyboardPaletteFactory.ensureContrast(worn.dim, worn.key, target);
-        mPrimary = InAppKeyboardPaletteFactory.ensureContrast(worn.lit, worn.bed, target);
+        mPrimary = InAppKeyboardPaletteFactory.ensureContrast(worn.lit, slab, target);
         mSelectedFill = worn.enter;
         mSelectedInk = worn.enterInk;
         mSelectedMeta = InAppKeyboardPaletteFactory.ensureContrast(
@@ -665,14 +668,17 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         // The sun and a caution wear the widgets' warm accent, checked like the other inks.
         mWarm = InAppKeyboardPaletteFactory.ensureContrast(
             ContextCompat.getColor(context, R.color.termux_place_display), overGlass, target);
+        mGlanceInk = mOnSurface;
         RetroCase was = mCase;
         mCase = mCaseSkin == null || !mOverHostGlass ? null : mCaseSkin.inFront();
         // The display has less room for the hint: it is fitted again.
         if ((was == null) != (mCase == null)) mPlaceholderFitWidth = -1f;
         if (mCase != null) {
-            inkForCase(mCase, target);
+            // What shows through a thin slab is part of what they stand on.
+            int slab = mCaseSkin.slabSeen();
+            inkForCase(mCase, slab, target);
             mWarm = InAppKeyboardPaletteFactory.ensureContrast(
-                ContextCompat.getColor(context, R.color.termux_place_display), mCase.bed, target);
+                ContextCompat.getColor(context, R.color.termux_place_display), slab, target);
         }
         mActionInk = InAppKeyboardPaletteFactory.ensureContrast(mOnSurface, mChipFill | 0xFF000000, target);
         mActionInked = null;
@@ -857,7 +863,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
             mGlanceSky = drawable;
         }
         mGlanceItemIcon = com.termux.app.launcher.widget.builtin.WidgetIcons.drawable(getContext(),
-            line.itemGlyph, line.itemCaution ? mWarm : mOnSurface);
+            line.itemGlyph, line.itemCaution ? mWarm : mGlanceInk);
     }
 
     /** Whether the Glance line is shown. */
@@ -1302,7 +1308,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         t.setTextSize(sp(SIZE_ROW));
         float baseline = baseline(top, height, t);
         float x = mFrame.left + dp(ROW_PAD_LEFT);
-        t.setColor(withBodyAlpha(mOnSurface, alpha));
+        t.setColor(withBodyAlpha(mGlanceInk, alpha));
         canvas.drawText(line.date, x, baseline, t);
         x += t.measureText(line.date);
         ensureGlanceIcons(line);
@@ -1342,7 +1348,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
         float wordsWidth = t.measureText(words);
         float start = right - wordsWidth - iconWidth;
         drawGlanceIcon(canvas, mGlanceItemIcon, start, top, height, alpha);
-        t.setColor(withBodyAlpha(line.itemCaution ? mWarm : mOnSurface, alpha));
+        t.setColor(withBodyAlpha(line.itemCaution ? mWarm : mGlanceInk, alpha));
         canvas.drawText(words, right - wordsWidth, baseline(top, height, t), t);
         mGlanceEndRect.set(start, top, right, top + height);
     }
