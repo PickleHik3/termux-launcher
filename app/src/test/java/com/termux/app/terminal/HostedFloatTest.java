@@ -686,7 +686,7 @@ public class HostedFloatTest {
         mController.attachHostedFloat(mController.openHostedFloat(terminal(),
             HostedOwner.workspacePane(1)), mSlot);
         idle();
-        View pane = mSlot.paneFrame.findViewById(R.id.terminal_pane_glass);
+        View pane = mSlot.paneFrame.findViewById(R.id.terminal_view);
         while (!(pane instanceof PaneContentFrame)) pane = (View) pane.getParent();
         int[] at = new int[2];
 
@@ -727,6 +727,32 @@ public class HostedFloatTest {
         return new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
     }
 
+    /** The text is held to read on what the window shows: its ground, over what lies behind it where that shows. */
+    @Test
+    public void aTerminalIsToldWhatItsTextStandsOnAsItsWindowPutsOnItsGround() {
+        TerminalSession shell = terminal();
+        mSlot.alpha = 128;
+        mSlot.behind = 0xFFF0EEE6;
+        mController.attachHostedFloat(mController.openHostedFloat(shell, HostedOwner.workspacePane(1)), mSlot);
+        TerminalView view = mController.getViewForSession(shell);
+        int ground = 128 << 24 | com.termux.terminal.TerminalColors.COLOR_SCHEME
+            .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND] & 0xFFFFFF;
+        assertEquals(com.termux.view.ContrastFloor.composite(ground, 0xFFF0EEE6), view.contrastBackdrop());
+
+        mSlot.behind = 0xFF14181C;
+        mController.layGroundsAgain();
+        assertEquals("another wallpaper", com.termux.view.ContrastFloor.composite(ground, 0xFF14181C),
+            view.contrastBackdrop());
+
+        mSlot.behind = 0;
+        mController.layGroundsAgain();
+        assertEquals("nothing known behind it: the palette's own background", 0, view.contrastBackdrop());
+
+        mSlot.alpha = 255;
+        mController.layGroundsAgain();
+        assertEquals("a whole ground", ground | 0xFF000000, view.contrastBackdrop());
+    }
+
     /** A widget's slot: its pane frame, and the cell the grid lays it out in. */
     private static final class Slot implements HostedFloatSlot {
         final FrameLayout paneFrame;
@@ -735,6 +761,9 @@ public class HostedFloatTest {
         @Nullable PaneRetroStyle effect;
         /** A tile of a Workspace. */
         boolean tiled;
+        int alpha = 255;
+        /** What lies behind its ground; 0 while nothing is known of it. */
+        int behind;
 
         Slot(@NonNull FrameLayout paneFrame, @NonNull View cell) {
             this.paneFrame = paneFrame;
@@ -746,7 +775,8 @@ public class HostedFloatTest {
         @Override public boolean tiled() { return tiled; }
         @Override @Nullable public PaneRetroStyle ownScreenEffect() { return effect; }
         @Override public float cornerRadiusPx() { return 24f; }
-        @Override public int groundAlpha() { return 255; }
+        @Override public int groundAlpha() { return alpha; }
+        @Override public int behindGround(int foreground) { return behind; }
     }
 
     private static final class RecordingHost implements TerminalPaneController.Host {

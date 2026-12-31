@@ -10,8 +10,14 @@ public interface AiPageReach {
     /** Whether the wall lays the AI page out now. */
     boolean shows();
 
-    /** Whether the AI page is the page in front. */
+    /** Whether the AI page is in front, with no Workspace over it. */
     boolean inFront();
+
+    /** Whether Home's row stands on the AI page, in front or behind a Workspace. */
+    boolean behind();
+
+    /** Whether it is in front beside a Workspace, whose place the screen goes on from; not beside Home. */
+    default boolean besideWorkspace() { return false; }
 
     /** Goes to the AI page; false when it does not show. */
     boolean show();
@@ -20,6 +26,7 @@ public interface AiPageReach {
     AiPageReach NONE = new AiPageReach() {
         @Override public boolean shows() { return false; }
         @Override public boolean inFront() { return false; }
+        @Override public boolean behind() { return false; }
         @Override public boolean show() { return false; }
     };
 }

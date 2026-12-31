@@ -17,6 +17,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
+import com.termux.shared.theme.NightMode;
 import com.termux.terminal.TerminalColorScheme;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalSession;
@@ -54,9 +55,6 @@ public final class TerminalPalette {
 
         /** What its text stands on: see {@link TerminalHost#terminalTextGround()}. */
         int textGround();
-
-        /** See {@link TerminalHost#terminalBandPolarity()}. */
-        @Nullable com.termux.app.chrome.ChromeInk.Polarity bandPolarity();
 
         /** Whether it is the launcher, whose glass the palette is measured on before anything else. */
         boolean isLauncher();
@@ -187,19 +185,16 @@ public final class TerminalPalette {
                 // What the text stands on: the palette's own background while the terminal is
                 // opaque, the measured glass ground while it is translucent.
                 int ground = asker.textGround();
-                // The pane band's own verdict, when it has one: the ground is its worst end for
-                // that ink, and judging the ink again there flips it (see decidedInk).
-                com.termux.app.chrome.ChromeInk.Polarity band = asker.bandPolarity();
-                com.termux.app.chrome.ChromeInk.Polarity leaning = decidedInk(asker, band, ground);
-                // The glass floors are on while the panes are evened out, set before the build.
+                com.termux.app.chrome.ChromeInk.Polarity leaning = decidedInk(asker, ground);
+                // The glass floors are set before the build, which reads them.
                 MaterialTerminalColorScheme.setGlassFloors(true);
                 props = MaterialTerminalColorScheme.create(context, level, ground, leaning,
-                    inkIsDecided(context, band));
+                    NightMode.isNight(context));
                 mInk = MaterialTerminalColorScheme.polarityOf(props);
                 // The next launch starts on it, so only the launcher's own glass is worth keeping.
                 if (asker.isLauncher()) MaterialTerminalColorScheme.rememberGround(context, ground, mInk);
                 mMaterialSignature = MaterialTerminalColorScheme.signature(
-                    context, level, ground, leaning, inkIsDecided(context, band));
+                    context, level, ground, leaning, NightMode.isNight(context));
                 mSchemeSignature = Long.MIN_VALUE;
                 // The active roles are built here, on the main thread, from the activity's theme, so
                 // the files describe the same palette the terminal just took. The dark and light
@@ -249,7 +244,7 @@ public final class TerminalPalette {
     /**
      * {@link #apply} only if the Material roles, the contrast level or the ground the text
      * stands on actually moved. This is the path for resume, configuration changes, wallpaper-colour
-     * callbacks and the pane band's measured ground settling: they fire whether or not
+     * callbacks and the wallpaper being read: they fire whether or not
      * anything changed, and the work behind them is a full HCT palette build, a recolour and repaint of
      * every session, and two file writes that open shells watch.
      */
@@ -269,10 +264,9 @@ public final class TerminalPalette {
             return;
         }
         int ground = asker.textGround();
-        com.termux.app.chrome.ChromeInk.Polarity band = asker.bandPolarity();
         int signature = MaterialTerminalColorScheme.signature(context,
             com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences),
-            ground, decidedInk(asker, band, ground), inkIsDecided(context, band));
+            ground, decidedInk(asker, ground), NightMode.isNight(context));
         if (signature == mMaterialSignature) return;
         apply(asker);
     }
@@ -412,36 +406,14 @@ public final class TerminalPalette {
     }
 
     /**
-     * The ink the palette is built with on {@code ground}: the pane band's verdict ({@code band})
-     * when it has one, else the leaning the glass gives ({@link #inkLeaning}). The band weighs
-     * both inks against every pane's shortfall and hands the palette its worst end for the ink it
-     * chose; asked again on that end alone, the palette sent the ink to the other side, the band
-     * then re-measured for that ink and moved the worst end with it, and on a wallpaper neither
-     * ink reads at the level's target the two flipped each other on every pass (Harder, the
-     * screen recording of 2026-10-29). The signature asks here too, so a verdict that moves
-     * rebuilds the palette and one that stands leaves it alone.
+     * The ink the palette is built with on {@code ground}: pale in the dark theme
+     * ({@link TerminalSurfacePolicy#trmxWindowInk}), where it is taken as it is and not weighed on the
+     * ground again; in the light theme the leaning the glass gives ({@link #inkLeaning}). The
+     * signature asks here too, so an ink that moves rebuilds the palette and one that stands does not.
      */
     @Nullable
-    private com.termux.app.chrome.ChromeInk.Polarity decidedInk(
-            @NonNull Wearer asker, @Nullable com.termux.app.chrome.ChromeInk.Polarity band, int ground) {
-        com.termux.app.chrome.ChromeInk.Polarity decided = band != null ? band : inkLeaning(asker, ground);
-        return TerminalSurfacePolicy.trmxWindowInk(isNightTheme(asker.context()), decided);
-    }
-
-    /**
-     * Whether {@link #decidedInk} is a verdict the palette takes as it is: the band's, or the
-     * dark theme's windows ({@link TerminalSurfacePolicy#trmxWindowInk}), which the
-     * ground must not weigh over again.
-     */
-    private static boolean inkIsDecided(@NonNull Context context, @Nullable com.termux.app.chrome.ChromeInk.Polarity band) {
-        return band != null || isNightTheme(context);
-    }
-
-    /** Whether the activity wears its dark theme (the app's night mode, pinned or the system's). */
-    private static boolean isNightTheme(@NonNull Context context) {
-        return (context.getResources().getConfiguration().uiMode
-            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    private com.termux.app.chrome.ChromeInk.Polarity decidedInk(@NonNull Wearer asker, int ground) {
+        return TerminalSurfacePolicy.trmxWindowInk(NightMode.isNight(asker.context()), inkLeaning(asker, ground));
     }
 
     /**

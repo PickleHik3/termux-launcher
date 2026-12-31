@@ -123,6 +123,7 @@ public class NodeExtensionHostTest {
         }
 
         @Override public int exitValue() {
+            if (ended.getCount() > 0) throw new IllegalThreadStateException();
             return 0;
         }
 
@@ -175,6 +176,14 @@ public class NodeExtensionHostTest {
     public void aLineNestedTooDeepEndsTheHostAndNothingElse() throws Exception {
         fake.say("{\"type\":\"diagnostic\",\"message\":" + repeat('[', 1_000_000));
         assertEnded();
+    }
+
+    /** Its output stays open, as when the end has not been read yet. */
+    @Test
+    public void aHostWhoseProcessEndedIsNotAlive() {
+        assertTrue(host.alive());
+        fake.ended.countDown();
+        assertFalse(host.alive());
     }
 
     @Test

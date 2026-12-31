@@ -26,6 +26,7 @@ public class TaiTierPolicyTest {
 
     private static final String E2B = TaiModelRegistry.MODEL_GEMMA_4_E2B_IT;
     private static final String E4B = TaiModelRegistry.MODEL_GEMMA_4_E4B_IT;
+    private static final String TINY = TinyAsrPacks.MODEL_ID;
 
     private static Env env(int gb, GpuPath gpu) {
         return env(gb, 34, gpu, false);
@@ -49,9 +50,9 @@ public class TaiTierPolicyTest {
         assertEquals(WithoutModel.NONE, TaiTierPolicy.automatic(env, TaiFunction.ASSISTANT).without);
         assertEquals(WithoutModel.RAW_TEXT, TaiTierPolicy.automatic(env, TaiFunction.TIDY_DICTATION).without);
         assertEquals(WithoutModel.OFF, TaiTierPolicy.automatic(env, TaiFunction.APP_CATEGORIES).without);
-        assertEquals("whisper-acft-base", TaiTierPolicy.automatic(env, TaiFunction.VOICE_TYPING).modelId);
+        assertEquals(TINY, TaiTierPolicy.automatic(env, TaiFunction.VOICE_TYPING).modelId);
         // Voice, read aloud and search are offered, never preselected; LLMs are only listed.
-        assertEquals(Offer.SUGGESTED, TaiTierPolicy.offer(env, "whisper-acft-base"));
+        assertEquals(Offer.SUGGESTED, TaiTierPolicy.offer(env, TINY));
         assertEquals(Offer.SUGGESTED, TaiTierPolicy.offer(env, TaiModelCatalog.KITTEN_TTS_NANO_ID));
         assertEquals(Offer.SUGGESTED, TaiTierPolicy.offer(env, TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_270M_ID));
         assertEquals(Offer.LISTED, TaiTierPolicy.offer(env, TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_VISION_440M_ID));
@@ -62,13 +63,27 @@ public class TaiTierPolicyTest {
     }
 
     @Test
+    public void phononIsOfferedWhereTheProcessorRunsItAndNeverReplacesKitten() {
+        for (int gb : new int[] {6, 12, 16}) {
+            Env runs = env(gb, GpuPath.YES), cannot = runs.withPhonon(false);
+            assertEquals(Offer.SUGGESTED, TaiTierPolicy.offer(runs, TaiModelCatalog.PHONON_TTS_ID));
+            assertEquals(Offer.HIDDEN, TaiTierPolicy.offer(cannot, TaiModelCatalog.PHONON_TTS_ID));
+            assertEquals(TaiModelCatalog.KITTEN_TTS_NANO_ID, TaiTierPolicy.automatic(runs, TaiFunction.READ_ALOUD).modelId);
+            assertEquals(TaiModelCatalog.PHONON_TTS_ID, TaiTierPolicy.fallbackChain(runs, TaiFunction.READ_ALOUD).get(0).modelId);
+            for (Choice choice : TaiTierPolicy.fallbackChain(cannot, TaiFunction.READ_ALOUD)) assertNull(choice.modelId);
+        }
+        // What the other facts about the phone make of it does not lose this one.
+        assertFalse(env(12, GpuPath.YES).withPhonon(false).withTinyAsr(false).phonon);
+    }
+
+    @Test
     public void tier2At12GbIsE2bAssistant() {
         Env env = env(12, GpuPath.YES);
         assertModel(E2B, "gpu", TaiTierPolicy.automatic(env, TaiFunction.ASSISTANT));
         assertModel(E2B, "gpu", TaiTierPolicy.automatic(env, TaiFunction.TIDY_DICTATION));
         // Categories moved to E2B on Tier 2 (pong benchmark 2026-10-05): same accuracy, half the time.
         assertModel(E2B, "gpu", TaiTierPolicy.automatic(env, TaiFunction.APP_CATEGORIES));
-        assertEquals("whisper-acft-small", TaiTierPolicy.automatic(env, TaiFunction.VOICE_TYPING).modelId);
+        assertEquals(TINY, TaiTierPolicy.automatic(env, TaiFunction.VOICE_TYPING).modelId);
         assertEquals(TaiModelCatalog.KITTEN_TTS_NANO_ID, TaiTierPolicy.automatic(env, TaiFunction.READ_ALOUD).modelId);
         assertEquals(TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_VISION_440M_ID, TaiTierPolicy.automatic(env, TaiFunction.EMBEDDINGS).modelId);
         assertEquals(Offer.PRESELECTED, TaiTierPolicy.offer(env, TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_VISION_440M_ID));
@@ -79,9 +94,6 @@ public class TaiTierPolicyTest {
         assertEquals(WithoutModel.OFF, categoriesChain.get(0).without);
         assertEquals(Offer.PRESELECTED, TaiTierPolicy.offer(env, E2B));
         assertEquals(Offer.SUGGESTED, TaiTierPolicy.offer(env, E4B));
-        assertEquals(Offer.PRESELECTED, TaiTierPolicy.offer(env, "whisper-acft-small"));
-        assertEquals(Offer.SUGGESTED, TaiTierPolicy.offer(env, "whisper-acft-base"));
-        assertEquals(Offer.SUGGESTED, TaiTierPolicy.offer(env, TaiModelCatalog.PARAKEET_TDT_V3_ID));
     }
 
     @Test
@@ -112,21 +124,47 @@ public class TaiTierPolicyTest {
         assertModel(E2B, "gpu", TaiTierPolicy.automatic(env, TaiFunction.TIDY_DICTATION));
         assertEquals(E2B, TaiTierPolicy.fallbackChain(env, TaiFunction.ASSISTANT).get(0).modelId);
         assertEquals(Offer.PRESELECTED, TaiTierPolicy.offer(env, E4B));
-        assertEquals(Offer.PRESELECTED, TaiTierPolicy.offer(env, "whisper-acft-small"));
-        assertEquals(Offer.LISTED, TaiTierPolicy.offer(env, "whisper-acft-base"));
     }
 
     @Test
-    public void englishPhonesGetTheEnFiles() {
-        Env english = env(12, 34, GpuPath.YES, true);
-        assertEquals("whisper-acft-small-en", TaiTierPolicy.automatic(english, TaiFunction.VOICE_TYPING).modelId);
-        assertEquals(Offer.PRESELECTED, TaiTierPolicy.offer(english, "whisper-acft-small-en"));
-        assertEquals(Offer.LISTED, TaiTierPolicy.offer(english, "whisper-acft-small"));
-        Env other = env(12, 34, GpuPath.YES, false);
-        assertEquals("whisper-acft-small", TaiTierPolicy.automatic(other, TaiFunction.VOICE_TYPING).modelId);
-        assertEquals(Offer.LISTED, TaiTierPolicy.offer(other, "whisper-acft-small-en"));
-        Env tier1English = env(4, 34, GpuPath.YES, true);
-        assertEquals("whisper-acft-base-en", TaiTierPolicy.automatic(tier1English, TaiFunction.VOICE_TYPING).modelId);
+    public void threeSpeechModelsAreOfferedOnEveryPhone() {
+        for (int gb : new int[] {4, 6, 8, 12, 16}) {
+            Env env = env(gb, GpuPath.YES);
+            boolean small = env.tier == TaiDeviceTier.TIER_1;
+            assertEquals(small ? Offer.SUGGESTED : Offer.PRESELECTED, TaiTierPolicy.offer(env, TINY));
+            assertEquals(small ? Offer.LISTED : Offer.SUGGESTED, TaiTierPolicy.offer(env, TaiModelCatalog.PARAKEET_REDUX_ID));
+            assertEquals(Offer.LISTED, TaiTierPolicy.offer(env, TaiTierPolicy.WHISPER_SMALL));
+            for (String id : TaiModelCatalog.speechEntries().keySet()) {
+                boolean offered = id.equals(TINY) || id.equals(TaiModelCatalog.PARAKEET_REDUX_ID) || id.equals(TaiTierPolicy.WHISPER_SMALL);
+                assertEquals(id, offered, TaiTierPolicy.offer(env, id) != Offer.HIDDEN);
+            }
+        }
+    }
+
+    @Test
+    public void aPhoneInALanguageTinyAsrDoesNotHearDictatesWithWhisperSmall() {
+        Env env = env(12, GpuPath.YES).withTinyAsr(false);
+        assertEquals(TaiTierPolicy.WHISPER_SMALL, TaiTierPolicy.automatic(env, TaiFunction.VOICE_TYPING).modelId);
+        assertEquals(Offer.PRESELECTED, TaiTierPolicy.offer(env, TaiTierPolicy.WHISPER_SMALL));
+        assertEquals(Offer.LISTED, TaiTierPolicy.offer(env, TINY));
+        assertEquals(TaiTierPolicy.WHISPER_SMALL, row(TaiTierPolicy.welcomeRows(env), "voice_typing").modelIds.get(0));
+    }
+
+    /** The models no longer offered go on serving a phone that has them. */
+    @Test
+    public void dictationFallsBackOnWhateverSpeechModelIsHere() {
+        for (boolean english : new boolean[] {true, false}) {
+            for (boolean tiny : new boolean[] {true, false}) {
+                Env env = env(12, 34, GpuPath.YES, english).withTinyAsr(tiny);
+                List<String> ids = new java.util.ArrayList<>();
+                for (Choice choice : TaiTierPolicy.fallbackChain(env, TaiFunction.VOICE_TYPING)) if (choice.modelId != null) ids.add(choice.modelId);
+                assertFalse(ids.contains(TaiTierPolicy.automatic(env, TaiFunction.VOICE_TYPING).modelId));
+                assertEquals(ids.size(), new java.util.HashSet<>(ids).size());
+                assertEquals(TaiModelCatalog.PARAKEET_REDUX_ID, ids.get(0));
+                assertTrue(ids.contains(english ? "whisper-acft-small-en" : "whisper-acft-base"));
+                assertTrue(ids.contains(TaiModelCatalog.PARAKEET_TDT_V3_ID));
+            }
+        }
     }
 
     // -------------------------------------------------------------------------------- platform
@@ -203,12 +241,12 @@ public class TaiTierPolicyTest {
         List<WelcomeRow> t1 = TaiTierPolicy.welcomeRows(env(4, GpuPath.YES));
         assertEquals(java.util.Arrays.asList("voice_typing", "read_aloud", "dawn_notes"), rowIds(t1, false));
         assertTrue(rowIds(t1, true).isEmpty());
-        assertEquals("whisper-acft-base", row(t1, "voice_typing").modelIds.get(0));
+        assertEquals(TINY, row(t1, "voice_typing").modelIds.get(0));
 
         List<WelcomeRow> t8 = TaiTierPolicy.welcomeRows(env(8, GpuPath.YES));
         assertEquals(java.util.Arrays.asList("voice_typing", "read_aloud", "assistant", "dawn_notes"),
             rowIds(t8, true));
-        assertEquals("whisper-acft-small", row(t8, "voice_typing").modelIds.get(0));
+        assertEquals(TINY, row(t8, "voice_typing").modelIds.get(0));
 
         List<WelcomeRow> t12 = TaiTierPolicy.welcomeRows(env(12, GpuPath.YES));
         assertNull(row(t12, "e4b_assistant"));

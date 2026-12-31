@@ -8,8 +8,10 @@ import android.net.Uri;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.scene.SceneStill;
 import com.termux.app.chrome.scene.ShaderLook;
@@ -120,12 +122,8 @@ public final class LiveWallpaperApplier {
             VideoFramingStore.carryRecord(app, motion.kind == WallpaperMotion.Kind.VIDEO
                 && VideoFramingStore.read(app) != null, stillFile);
 
-            LiveRestorePlan.Memory stored = readMemory(app);
-            int homeId = ManagedWallpaper.currentSystemWallpaperId(app);
-            int lockId = ManagedWallpaper.currentLockWallpaperId(app);
-            LiveRestorePlan.Remember remember = LiveRestorePlan.remember(true, stored, homeId, lockId);
-            LiveRestorePlan.Memory memory = stored;
-            if (remember == LiveRestorePlan.Remember.TAKE) memory = takeMemory(app);
+            LiveRestorePlan.Remember remember = rememberNow(app);
+            LiveRestorePlan.Memory memory = memoryForStill(app, remember);
 
             // Staged and set under the one wallpaper lock: the staging file is shared with the
             // photo sets and previews, and a pending preview learns that Home changed under it.
@@ -139,7 +137,8 @@ public final class LiveWallpaperApplier {
                 } catch (RuntimeException e) {
                     Logger.logWarn(LOG_TAG, "Suggesting wallpaper dimensions failed: " + e.getMessage());
                 }
-                if (!ManagedWallpaper.apply(app, wm, staged, ManagedWallpaper.FLAGS_BOTH, size[0], size[1], prefs)) {
+                if (!ManagedWallpaper.apply(app, wm, staged, ManagedWallpaper.FLAGS_BOTH, size[0], size[1], prefs,
+                        com.termux.app.chrome.HomeViewPolicy.Kind.STILL)) {
                     // Nothing was set: a memory taken for this set goes again.
                     if (remember == LiveRestorePlan.Remember.TAKE) clearMemory(app);
                     return Result.FAILED;
@@ -199,7 +198,8 @@ public final class LiveWallpaperApplier {
 
     @WorkerThread
     @NonNull
-    private static Result restore(@NonNull Context app) {
+    @VisibleForTesting
+    static Result restore(@NonNull Context app) {
         try {
             LiveRestorePlan.Memory memory = readMemory(app);
             int homeId = ManagedWallpaper.currentSystemWallpaperId(app);
@@ -209,6 +209,8 @@ public final class LiveWallpaperApplier {
                 deleteStill(app);
                 return Result.IN_APP_ONLY;
             }
+            // The scene may have run in the launcher only, over a photo that is the launcher's alone.
+            memory = withLaunchersPhoto(app, memory);
             File restoreDir = dir(app, LiveRestorePlan.DIR);
             for (LiveRestorePlan.Step step : LiveRestorePlan.steps(memory)) {
                 String error;
@@ -216,6 +218,14 @@ public final class LiveWallpaperApplier {
                     case HOME_APP_ONLY:
                         error = WallpaperSlots.applyAppOnlyNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE),
                             HomeWallpaper.SetKind.LIVE_RESTORE);
+                        break;
+                    case LAUNCHER_ONLY:
+                        error = WallpaperSlots.applyAppOnlyNow(app, new File(restoreDir, LiveRestorePlan.LAUNCHER_FILE),
+                            HomeWallpaper.SetKind.LIVE_RESTORE);
+                        break;
+                    case HOME_BEHIND:
+                        error = WallpaperSlots.applyBehindNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE),
+                            step.flags, step.recordLock);
                         break;
                     case LOCK_PHONE:
                         error = WallpaperSlots.applyPhotoNow(app, new File(restoreDir, LiveRestorePlan.LOCK_FILE),
@@ -282,8 +292,28 @@ public final class LiveWallpaperApplier {
         return dir;
     }
 
+    /** Whether a still set now needs a new memory, or keeps the one there is. */
+    @WorkerThread
+    @NonNull
+    @VisibleForTesting
+    static LiveRestorePlan.Remember rememberNow(@NonNull Context app) {
+        return LiveRestorePlan.remember(true, readMemory(app), ManagedWallpaper.currentSystemWallpaperId(app),
+            ManagedWallpaper.currentLockWallpaperId(app));
+    }
+
+    /** What to come back to once the still is on the phone; null when nothing is known. Call before its set. */
+    @WorkerThread
     @Nullable
-    private static LiveRestorePlan.Memory readMemory(@NonNull Context app) {
+    @VisibleForTesting
+    static LiveRestorePlan.Memory memoryForStill(@NonNull Context app, @NonNull LiveRestorePlan.Remember remember) {
+        if (remember == LiveRestorePlan.Remember.TAKE) return takeMemory(app);
+        LiveRestorePlan.Memory kept = readMemory(app);
+        return kept == null ? null : withLaunchersPhoto(app, kept);
+    }
+
+    @Nullable
+    @VisibleForTesting
+    static LiveRestorePlan.Memory readMemory(@NonNull Context app) {
         File marker = new File(dir(app, LiveRestorePlan.DIR), LiveRestorePlan.MARKER_FILE);
         if (!marker.isFile()) return null;
         try {
@@ -294,14 +324,16 @@ public final class LiveWallpaperApplier {
             // A memory whose pictures are gone has nothing to put back.
             if (memory.hasHome && !new File(dir, LiveRestorePlan.HOME_FILE).isFile()) return null;
             if (memory.hasLockFile && !new File(dir, LiveRestorePlan.LOCK_FILE).isFile()) return null;
-            return memory;
+            return memory.hasLauncherFile && !new File(dir, LiveRestorePlan.LAUNCHER_FILE).isFile()
+                ? memory.withLauncherFile(false) : memory;
         } catch (IOException | RuntimeException e) {
             Logger.logWarn(LOG_TAG, "Reading the photo memory failed: " + e.getMessage());
             return null;
         }
     }
 
-    private static void writeMemory(@NonNull Context app, @NonNull LiveRestorePlan.Memory memory) {
+    @VisibleForTesting
+    static void writeMemory(@NonNull Context app, @NonNull LiveRestorePlan.Memory memory) {
         File dir = dir(app, LiveRestorePlan.DIR);
         File marker = new File(dir, LiveRestorePlan.MARKER_FILE);
         File staged = new File(dir, LiveRestorePlan.MARKER_FILE + ".tmp");
@@ -314,12 +346,16 @@ public final class LiveWallpaperApplier {
     }
 
     /** Forgets the memory: the marker first (the reader's gate), then the pictures. */
-    private static void clearMemory(@NonNull Context app) {
+    @VisibleForTesting
+    static void clearMemory(@NonNull Context app) {
         File dir = dir(app, LiveRestorePlan.DIR);
-        for (String name : new String[] {LiveRestorePlan.MARKER_FILE, LiveRestorePlan.MARKER_FILE + ".tmp",
-            LiveRestorePlan.HOME_FILE, LiveRestorePlan.LOCK_FILE}) {
+        for (String name : new String[] {LiveRestorePlan.MARKER_FILE, LiveRestorePlan.MARKER_FILE + ".tmp"}) {
             //noinspection ResultOfMethodCallIgnored
             new File(dir, name).delete();
+        }
+        for (String name : new String[] {LiveRestorePlan.HOME_FILE, LiveRestorePlan.LOCK_FILE,
+            LiveRestorePlan.LAUNCHER_FILE}) {
+            FramedPicture.delete(new File(dir, name));
         }
     }
 
@@ -350,10 +386,29 @@ public final class LiveWallpaperApplier {
         return memory;
     }
 
+    /**
+     * {@code memory} with the photo the launcher alone wears now, if it wears one: it was set after
+     * the still went to the phone, which its set left alone, so only the launcher's copy knows it.
+     * With none, {@code memory} as it is: one remembered before stays through a change of scene.
+     */
+    @WorkerThread
+    @NonNull
+    private static LiveRestorePlan.Memory withLaunchersPhoto(@NonNull Context app, @NonNull LiveRestorePlan.Memory memory) {
+        WallpaperMutationLock.lock();
+        try {
+            File own = new PendingWallpaperPort(app).launchersOwnPhoto();
+            if (own == null) return memory;
+            return memory.withLauncherFile(copy(own, new File(dir(app, LiveRestorePlan.DIR), LiveRestorePlan.LAUNCHER_FILE)));
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    /** Copies a photo with its framing. */
     private static boolean copy(@Nullable File from, @NonNull File to) {
         if (from == null || !from.isFile()) return false;
         try {
-            RecentWallpapers.copy(from, to);
+            FramedPicture.copy(from, to);
             return to.isFile() && to.length() > 0;
         } catch (IOException | RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Keeping a photo for later failed", e);

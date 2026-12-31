@@ -337,40 +337,27 @@ public class TilingStackTest {
     }
 
     @Test
-    public void focusMovesUpAndDownBetweenPlacesAndRemembersEachWorkspacesPane() {
+    public void eachWorkspaceRemembersItsPane() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
         long one = stack.workspace(1).panes().get(0).id();
         long two = openInto(stack, 2);
-        long twoB = openInto(stack, 2);
+        openInto(stack, 2);
         stack.focusPane(two);
 
-        stack.goTo(Place.home(0));
-        assertTrue(stack.focusDown());
-        assertEquals(Place.workspace(1), stack.current());
+        stack.goTo(Place.workspace(1));
         assertEquals(one, stack.focusedPaneId());
-        assertTrue(stack.focusDown());
-        assertEquals(Place.workspace(2), stack.current());
+        stack.goTo(Place.home(0));
+        stack.goTo(Place.workspace(2));
         assertEquals(two, stack.focusedPaneId());
-        assertFalse("the waiting Workspace is out of reach", stack.focusDown());
-        assertTrue(stack.focusUp());
-        assertTrue(stack.focusUp());
-        assertEquals(Place.home(0), stack.current());
-        assertFalse(stack.focusUp());
-        assertNotNull(stack.pane(twoB));
     }
 
     @Test
-    public void upFromAWorkspaceReturnsToTheHomePageLastShown() {
+    public void homesPagesTurnUpToTheLast() {
         TilingStack stack = TilingStack.firstStart(3, "/home");
         assertTrue(stack.focusRight());
         assertTrue(stack.focusRight());
         assertEquals(Place.home(2), stack.current());
         assertFalse(stack.focusRight());
-
-        stack.focusDown();
-        stack.focusUp();
-
-        assertEquals(Place.home(2), stack.current());
         assertTrue(stack.focusLeft());
         assertEquals(Place.home(1), stack.current());
     }
@@ -383,12 +370,12 @@ public class TilingStackTest {
         stack.stack(bottom, top);
         stack.focusPane(top);
 
-        assertTrue(stack.focusDown());
+        assertTrue(StackWalk.down(stack));
         assertEquals(bottom, stack.focusedPaneId());
         assertEquals(Place.workspace(1), stack.current());
-        assertTrue(stack.focusUp());
+        assertTrue(StackWalk.up(stack));
         assertEquals(top, stack.focusedPaneId());
-        assertTrue(stack.focusUp());
+        assertTrue(StackWalk.up(stack));
         assertEquals(Place.home(0), stack.current());
     }
 
@@ -1225,7 +1212,7 @@ public class TilingStackTest {
         assertEquals(2, stack.reachableCount());
 
         stack.goTo(Place.workspace(2));
-        assertFalse("down stops at the last Workspace with windows", stack.focusDown());
+        assertFalse("down stops at the last Workspace with windows", StackWalk.down(stack));
         assertEquals(Place.workspace(2), stack.current());
         assertFalse("a direct go cannot enter it either", stack.goTo(Place.workspace(3)));
         assertEquals(Place.workspace(2), stack.current());
@@ -1234,7 +1221,7 @@ public class TilingStackTest {
         assertTrue("it is a place once a window is in it", stack.goTo(Place.workspace(3)));
         assertTrue(stack.goTo(Place.workspace(2)));
         assertEquals(3, stack.reachableCount());
-        assertTrue(stack.focusDown());
+        assertTrue(StackWalk.down(stack));
         assertEquals(Place.workspace(3), stack.current());
     }
 

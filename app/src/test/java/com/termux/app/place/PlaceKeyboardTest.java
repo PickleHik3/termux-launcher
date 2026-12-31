@@ -26,6 +26,14 @@ public class PlaceKeyboardTest {
     }
 
     @Test
+    public void aPageBehindAWorkspaceIsNotLeftWithTheWorkspacesKeyboard() {
+        assertTrue(PlaceKeyboard.leftUp(true, false, false));
+        assertFalse(PlaceKeyboard.leftUp(false, false, false));
+        assertFalse("raised by a field, not by the user", PlaceKeyboard.leftUp(true, true, false));
+        assertFalse("the Workspace's", PlaceKeyboard.leftUp(true, false, true));
+    }
+
+    @Test
     public void backClosesTheKeyboardOnHomeOnlyWhenItIsUp() {
         assertTrue(PlaceKeyboard.backClosesKeyboard(HOME, true));
         assertFalse("nothing up, nothing to close", PlaceKeyboard.backClosesKeyboard(HOME, false));

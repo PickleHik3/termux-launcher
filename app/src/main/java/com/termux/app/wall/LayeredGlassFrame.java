@@ -120,22 +120,29 @@ public final class LayeredGlassFrame {
     }
 
     /**
-     * True when {@code a} and {@code b} name the same rest, the layers parted alike, whatever
-     * picture of the widget behind each was cut with: the older one is never wanted again.
+     * True when {@code a} and {@code b} name the same rest, the layers parted alike and the widget
+     * behind there in both or in neither, whatever picture of it each was cut with: the older one
+     * is never wanted again.
      */
     public static boolean samePlace(long a, long b) {
-        return (a & ~BEHIND_MASK) == (b & ~BEHIND_MASK);
+        return (a & ~BEHIND_MASK) == (b & ~BEHIND_MASK) && hasBehind(a) == hasBehind(b);
     }
 
+    /** What the whole widget behind counts for beside the layers' offsets, in px: more than any of them. */
+    private static final float BEHIND_WEIGHT_PX = 256f;
+
     /**
-     * How far the layers standing as {@code now} have come from the rest {@code from} toward the
-     * rest {@code to}: 0 at {@code from}, 1 at {@code to}, below 0 or past 1 off that way; the
-     * layers' offsets projected onto the line between the two rests. {@link Float#NaN} when the
-     * two name the same place. The widget behind's picture is not a place: it is left out.
+     * How far the layers standing as {@code now}, with {@code behind} of the widget there (0 to 1), have
+     * come from the rest {@code from} toward the rest {@code to}: 0 at {@code from}, 1 at {@code to},
+     * below 0 or past 1 off that way; the layers' offsets and the widget's share projected onto the
+     * line between the two rests. {@link Float#NaN} when the two name the same place. Which picture of
+     * the widget each has is not a place: it is left out.
      */
-    public static float along(long from, long now, long to) {
-        float ex = 0f;
-        float dot = 0f;
+    public static float along(long from, long now, float behind, long to) {
+        float fromBehind = hasBehind(from) ? BEHIND_WEIGHT_PX : 0f;
+        float eb = (hasBehind(to) ? BEHIND_WEIGHT_PX : 0f) - fromBehind;
+        float ex = eb * eb;
+        float dot = (behind * BEHIND_WEIGHT_PX - fromBehind) * eb;
         for (int i = 0; i < 4; i++) {
             int e = field(to, i) - field(from, i);
             int d = field(now, i) - field(from, i);
@@ -146,12 +153,15 @@ public final class LayeredGlassFrame {
     }
 
     /**
-     * The square of how far the layers standing as {@code now} lie off the line from the rest
-     * {@code from} toward {@code to}, at {@link #along} {@code s}: the one rest a slide heads for
-     * is the one whose line the layers follow.
+     * The square of how far the layers standing as {@code now}, with {@code behind} of the widget there,
+     * lie off the line from the rest {@code from} toward {@code to}, at {@link #along} {@code s}: the
+     * one rest a slide heads for is the one whose line the layers follow.
      */
-    public static float offLine(long from, long now, long to, float s) {
-        float off = 0f;
+    public static float offLine(long from, long now, float behind, long to, float s) {
+        float fromBehind = hasBehind(from) ? BEHIND_WEIGHT_PX : 0f;
+        float toBehind = hasBehind(to) ? BEHIND_WEIGHT_PX : 0f;
+        float db = behind * BEHIND_WEIGHT_PX - (fromBehind + s * (toBehind - fromBehind));
+        float off = db * db;
         for (int i = 0; i < 4; i++) {
             float at = field(from, i) + s * (field(to, i) - field(from, i));
             float d = field(now, i) - at;

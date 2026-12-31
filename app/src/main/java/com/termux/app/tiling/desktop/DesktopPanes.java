@@ -25,13 +25,13 @@ public final class DesktopPanes implements TrmxPanes {
     @NonNull private final TilingDesktop desktop;
     /** The user was taken somewhere: what lies over the desktop goes. */
     @NonNull private final Runnable wentThere;
-    /** Whether the Assistant's page is the wall's, which the desktop takes for the Home page beside it. */
-    @NonNull private final BooleanSupplier assistantPage;
+    /** Whether the Assistant's page is in front, which the desktop takes for the Home page beside it. */
+    @NonNull private final BooleanSupplier onAssistant;
 
-    public DesktopPanes(@NonNull TilingDesktop desktop, @NonNull BooleanSupplier assistantPage,
+    public DesktopPanes(@NonNull TilingDesktop desktop, @NonNull BooleanSupplier onAssistant,
                         @NonNull Runnable wentThere) {
         this.desktop = desktop;
-        this.assistantPage = assistantPage;
+        this.onAssistant = onAssistant;
         this.wentThere = wentThere;
     }
 
@@ -79,7 +79,7 @@ public final class DesktopPanes implements TrmxPanes {
         for (TilingPane each : desktop.panes()) if (each.id() == id) pane = each;
         if (pane == null) return;
         out.add(new Pane(id, desktop.paneName(id), pane.kind().name().toLowerCase(Locale.ROOT), id == focused,
-            pane.isFloat(), desktop.paneOnView(id) && (pane.isPinned() || !onAssistant()), desktop.paneShell(id), at));
+            pane.isFloat(), desktop.paneOnView(id) && (pane.isPinned() || !onAssistant.getAsBoolean()), desktop.paneShell(id), at));
     }
 
     @NonNull
@@ -87,11 +87,6 @@ public final class DesktopPanes implements TrmxPanes {
         int shown = place.isHome() ? 0 : desktop.shownNumber(place.workspaceNumber());
         return new Window(shown, placeName(place), name != null ? name : desktop.paneName(lead), lead,
             Collections.unmodifiableList(panes));
-    }
-
-    /** Whether the Assistant's page is in front: a Workspace lies over the wall, whichever page that shows. */
-    private boolean onAssistant() {
-        return desktop.front().isHome() && assistantPage.getAsBoolean();
     }
 
     /** {@code place} as the user reads it: the Display place takes no number. */
@@ -119,7 +114,7 @@ public final class DesktopPanes implements TrmxPanes {
     @NonNull
     @Override
     public String front() {
-        return onAssistant() ? "Assistant" : placeName(desktop.front());
+        return onAssistant.getAsBoolean() ? "Assistant" : placeName(desktop.front());
     }
 
     @Nullable

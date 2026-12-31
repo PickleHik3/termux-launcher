@@ -934,16 +934,6 @@ public final class TilingStack {
         return sideways(1);
     }
 
-    /** One step up: the pane above in a stacked column, else the place above. */
-    public boolean focusUp() {
-        return vertical(-1);
-    }
-
-    /** One step down: the pane below in a stacked column, else the place below. */
-    public boolean focusDown() {
-        return vertical(1);
-    }
-
     // ---- ordering Workspaces ---------------------------------------------------------------------
 
     /**
@@ -1617,26 +1607,17 @@ public final class TilingStack {
         return true;
     }
 
-    private boolean vertical(int step) {
-        if (current >= 0) {
-            TilingWorkspace workspace = workspaces.get(current);
-            TilingPane focused = workspace.focused;
-            int g = focused == null ? -1 : groupIndexOf(workspace, focused);
-            // A stacked column's other pane, or a tab group's next tab (leader+Up/Down): the
-            // other pane in this tile; past the first or last, the place above or below.
-            if (g >= 0) {
-                TileGroup group = workspace.groups.get(g);
-                int index = group.panes.indexOf(focused) + step;
-                if (index >= 0 && index < group.panes.size()) {
-                    focusIn(workspace, group.panes.get(index));
-                    return true;
-                }
-            }
-        }
-        int top = homeFloats.isEmpty() ? 0 : -1;
-        int next = current + step;
-        if (next < top || next >= reachableCount()) return false;
-        setCurrent(next);
+    /** One step up ({@code -1}) or down in the tile in front: a stacked column's other pane, or a tab group's next tab. */
+    public boolean focusInTile(int step) {
+        if (current < 0) return false;
+        TilingWorkspace workspace = workspaces.get(current);
+        TilingPane focused = workspace.focused;
+        int g = focused == null ? -1 : groupIndexOf(workspace, focused);
+        if (g < 0) return false;
+        TileGroup group = workspace.groups.get(g);
+        int index = group.panes.indexOf(focused) + step;
+        if (index < 0 || index >= group.panes.size()) return false;
+        focusIn(workspace, group.panes.get(index));
         return true;
     }
 

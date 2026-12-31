@@ -2,6 +2,16 @@
 <!-- Speech model names and warnings shared by the Model centre and the Keyboard's speech model
      picker. The rest of their strings live in strings.xml. -->
 <resources>
-    <string name="speech_model_engine_whisper">Whisper</string>
     <string name="speech_model_engine_parakeet_ram_warning">This phone has %1$s of RAM: Parakeet may fail to load, or push other apps out of memory.</string>
+    <!-- TinyASR: the languages it is downloaded for, and the words dictation leans towards. -->
+    <string name="speech_languages_title">Languages</string>
+    <string name="speech_languages_hint">Tick the languages you speak.</string>
+    <string name="speech_languages_hint_first">Tick the languages you speak. After one download, your voice stays on this phone.</string>
+    <string name="speech_languages_download">Download · %1$s</string>
+    <string name="speech_languages_done">Done</string>
+    <string name="speech_languages_added">Dictation now hears %1$s</string>
+    <string name="speech_languages_kept">The download didn\'t finish. Dictation still hears %1$s.</string>
+    <string name="speech_words_title">Your words</string>
+    <string name="speech_words_summary">Names and terms to listen for</string>
+    <string name="speech_words_message">One word or phrase on each line, up to %1$d. Dictation then prefers them to words that sound alike.</string>
 </resources>

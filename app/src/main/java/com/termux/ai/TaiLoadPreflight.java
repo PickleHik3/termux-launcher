@@ -270,7 +270,7 @@ public final class TaiLoadPreflight {
             }
             String lowerName = file.getName().toLowerCase(Locale.ROOT);
             if (TaiModelSpec.BACKEND_LITERT_LM.equals(model.backend)) {
-                boolean formatLooksRight = lowerName.endsWith(".litertlm") || lowerName.endsWith(".task") || lowerName.endsWith(".tflite");
+                boolean formatLooksRight = TaiModelSpec.isModelFile(file.getName(), model.architecture);
                 check("model_format", formatLooksRight, "LiteRT-LM model package has an expected extension.",
                     "LiteRT-LM models must be .litertlm, .task, or .tflite packages.");
                 if (!formatLooksRight) block("model_file_wrong_format",

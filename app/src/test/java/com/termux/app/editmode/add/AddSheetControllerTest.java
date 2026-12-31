@@ -598,6 +598,41 @@ public class AddSheetControllerTest {
         }
     }
 
+    /** The chips keep the theme's own colours, the ones not chosen fainter, until the sheet's glass asks for others. */
+    @Test public void theChipsAndNamesWearTheThemesInksOrWhatTheirGlassAsksFor() {
+        Fixture f = new Fixture();
+        f.providers.add(new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_APP));
+        f.sheet.open(null, null);
+        com.google.android.material.button.MaterialButton plain = new com.google.android.material.button.MaterialButton(
+            f.activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        int accent = plain.getCurrentTextColor();
+        assertEquals("the chosen one", accent, chip(f, 0).getCurrentTextColor());
+        assertEquals("a quiet one", accent & 0x00FFFFFF | 0xB3000000, chip(f, 1).getCurrentTextColor());
+        int outline = plain.getStrokeColor().getColorForState(plain.getDrawableState(), 0);
+        assertEquals("the chosen one's outline", outline, chip(f, 0).getStrokeColor().getDefaultColor());
+        f.sheet.close();
+
+        f.glass = new EditSurfaceLook.Glass() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+            @Override public int ink(@NonNull View anchor, int themeInk) { return 0xFF400000 | themeInk >>> 24; }
+        };
+        f.sheet.open(null, null);
+        chip(f, 1).performClick();
+        assertEquals("chosen now", 0xFF4000FF, chip(f, 1).getCurrentTextColor());
+        assertEquals("quiet now", 0xFF4000B3, chip(f, 0).getCurrentTextColor());
+        androidx.recyclerview.widget.RecyclerView list = f.view().list();
+        list.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1500, View.MeasureSpec.EXACTLY));
+        list.layout(0, 0, 1080, 1500);
+        android.widget.TextView name = (android.widget.TextView) ((ViewGroup) list.getChildAt(0)).getChildAt(1);
+        assertEquals("an app's name", "Mail", name.getText().toString());
+        assertEquals(0xFF4000FF, name.getCurrentTextColor());
+    }
+
+    private static com.google.android.material.button.MaterialButton chip(Fixture f, int at) {
+        return (com.google.android.material.button.MaterialButton) f.view().sectionBar().getChildAt(at);
+    }
+
     private static final class Fixture {
         final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         final FrameLayout layer;
@@ -607,6 +642,7 @@ public class AddSheetControllerTest {
         final List<String> selected = new ArrayList<>();
         final List<String> notices = new ArrayList<>();
         @Nullable WidgetAddSource widgets;
+        @Nullable EditSurfaceLook.Glass glass;
         final AddSheetController sheet;
         /** Edit mode's miniature as the host maps it: a scale about the origin, and its bottom on screen. */
         float miniature = 1f;
@@ -619,7 +655,7 @@ public class AddSheetControllerTest {
             sheet = new AddSheetController(new AddSheetController.Host() {
                 @NonNull @Override public Context context() { return activity; }
                 @Nullable @Override public ViewGroup layer() { return layer; }
-                @Nullable @Override public EditSurfaceLook.Glass glass() { return null; }
+                @Nullable @Override public EditSurfaceLook.Glass glass() { return glass; }
                 @Nullable @Override public WidgetAddSource widgets() { return widgets; }
                 @NonNull @Override public List<AddItem> dockItems() {
                     List<AddItem> out = new ArrayList<>();

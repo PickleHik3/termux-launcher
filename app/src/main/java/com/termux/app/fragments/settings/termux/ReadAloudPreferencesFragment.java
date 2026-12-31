@@ -52,10 +52,8 @@ public class ReadAloudPreferencesFragment extends TaiFeaturePageFragment {
     protected void bind(@NonNull Context context) {
         ListPreference voice = findPreference(KEY_OUTPUT_VOICE);
         if (voice != null) {
-            voice.setEntries(TaiTtsVoices.VOICES);
-            voice.setEntryValues(TaiTtsVoices.VOICES);
             voice.setOnPreferenceChangeListener((row, value) -> {
-                new TaiSettings(context).setTtsVoice(String.valueOf(value));
+                new TaiSettings(context).setTtsVoice(voices(context), String.valueOf(value));
                 return true;
             });
         }
@@ -86,7 +84,13 @@ public class ReadAloudPreferencesFragment extends TaiFeaturePageFragment {
     protected void refresh(@NonNull Context context) {
         TaiSettings settings = new TaiSettings(context);
         ListPreference voice = findPreference(KEY_OUTPUT_VOICE);
-        if (voice != null) voice.setValue(settings.getTtsVoice());
+        if (voice != null) {
+            // Which ones there are goes by the model picked above.
+            TaiTtsVoices voices = voices(context);
+            voice.setEntries(voices.names());
+            voice.setEntryValues(voices.names());
+            voice.setValue(settings.getTtsVoice(voices));
+        }
         ListPreference speed = findPreference(KEY_OUTPUT_SPEED);
         if (speed != null) speed.setValue(speedLabel(nearestSpeed(settings.getTtsSpeed())));
         Preference sample = findPreference(KEY_OUTPUT_SAMPLE);
@@ -96,6 +100,12 @@ public class ReadAloudPreferencesFragment extends TaiFeaturePageFragment {
             sample.setSummary(samplePlaying ? R.string.speech_output_sample_playing
                 : installed ? R.string.speech_output_sample_summary : R.string.speech_output_missing_summary);
         }
+    }
+
+    /** The voices of the model Read aloud runs on now. */
+    @NonNull
+    private static TaiTtsVoices voices(@NonNull Context context) {
+        return TaiTtsVoices.of(TaiTtsModels.resolveActive(context, new TaiModelStore(context)));
     }
 
     /** The offered speed closest to a stored one, which a request or an older version may have set freely. */
@@ -118,7 +128,7 @@ public class ReadAloudPreferencesFragment extends TaiFeaturePageFragment {
             return;
         }
         TaiSettings settings = new TaiSettings(context);
-        String voice = settings.getTtsVoice();
+        String voice = settings.getTtsVoice(voices(context));
         samplePlaying = true;
         refresh(context);
         TaiReadAloud.speak(context, getString(R.string.speech_output_sample_text, voice), voice, settings.getTtsSpeed(), error -> {

@@ -302,8 +302,10 @@ final class NodeExtensionHost implements ExtensionHost {
         if (!out.offer(message.toString()) && !closed.get()) kill("The extension host takes nothing more; it was restarted.");
     }
 
+    /** The process is asked: its output's end is read a moment after it, or never while something it started holds the output open. */
     @Override
     public boolean alive() {
+        if (!closed.get() && !process.isAlive()) kill("The extension host stopped.");
         return !closed.get();
     }
 

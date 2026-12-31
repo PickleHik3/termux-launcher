@@ -19,7 +19,7 @@ public final class WallShaderView {
 
     /**
      * The view's offset from the home view in screens: the anchored pan
-     * ({@link WallCanvas#anchoredPanPx}) over the screen's width. Zero for a screen with no width.
+     * ({@link WallMap#acrossPx}) over the screen's width. Zero for a screen with no width.
      */
     public static float offsetScreens(float panPx, int screenWidthPx) {
         return screenWidthPx > 0 ? panPx / screenWidthPx : 0f;

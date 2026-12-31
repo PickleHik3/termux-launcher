@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="speech_model_engine_whisper">Whisper</string>
     <string name="speech_model_engine_parakeet_ram_warning">В телефоне %1$s ОЗУ: Parakeet может не загрузиться или вытеснить другие приложения из памяти.</string>
+    <string name="speech_languages_title">Языки</string>
+    <string name="speech_languages_hint">Отметьте языки, на которых вы говорите.</string>
+    <string name="speech_languages_hint_first">Отметьте языки, на которых вы говорите. После одной загрузки ваш голос остаётся на телефоне.</string>
+    <string name="speech_languages_download">Скачать · %1$s</string>
+    <string name="speech_languages_done">Готово</string>
+    <string name="speech_languages_added">Диктовка теперь понимает: %1$s</string>
+    <string name="speech_languages_kept">Загрузка не завершилась. Диктовка по-прежнему понимает: %1$s.</string>
+    <string name="speech_words_title">Ваши слова</string>
+    <string name="speech_words_summary">Имена и термины, к которым прислушиваться</string>
+    <string name="speech_words_message">По одному слову или выражению в строке, не больше %1$d. Диктовка предпочтёт их похожим по звучанию.</string>
 </resources>

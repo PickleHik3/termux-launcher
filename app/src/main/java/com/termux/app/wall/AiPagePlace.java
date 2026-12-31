@@ -29,12 +29,18 @@ public final class AiPagePlace implements AiPageReach {
         /** Whether the wall lays an Assistant page out now, by its own rule. */
         boolean laidOut();
 
-        /** Whether the Assistant page is the page in front. */
+        /** Whether the Assistant page is in front, with no Workspace over it. */
         boolean inFront();
 
+        /** Whether the wall stands on the Assistant page, in front or behind a Workspace. */
+        boolean behind();
+
+        /** Whether it stands beside a Workspace while it is in front. */
+        boolean besideWorkspace();
+
         /**
-         * Goes to the Assistant page's cell: the wall lays it out first and Home's row comes
-         * forward. False when the wall has none.
+         * Goes to the Assistant's page: from a Workspace the one beside it comes in, else the wall turns to
+         * its cell in Home's row. False when the wall has none.
          */
         boolean goToPage(boolean animate);
 
@@ -56,6 +62,16 @@ public final class AiPagePlace implements AiPageReach {
     @Override
     public boolean inFront() {
         return shows() && host.inFront();
+    }
+
+    @Override
+    public boolean behind() {
+        return shows() && host.behind();
+    }
+
+    @Override
+    public boolean besideWorkspace() {
+        return inFront() && host.besideWorkspace();
     }
 
     @Override

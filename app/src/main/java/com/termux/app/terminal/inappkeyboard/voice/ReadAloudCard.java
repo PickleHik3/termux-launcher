@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.ai.TaiReadAloud;
 import com.termux.ai.TaiSettings;
+import com.termux.ai.TaiTtsVoices;
 import com.termux.app.notice.AppNotice;
 
 /**
@@ -40,6 +41,7 @@ public final class ReadAloudCard {
     /** Bumped by every start and close, so a reading that ends late does not touch a newer card. */
     private int session;
     private boolean done;
+    @NonNull private TaiTtsVoices voices = TaiTtsVoices.KITTEN;
     private final Runnable closeAfterDone = this::dismiss;
 
     public ReadAloudCard(@NonNull Activity activity, @NonNull View anchor,
@@ -55,7 +57,9 @@ public final class ReadAloudCard {
         int mine = ++session;
         done = false;
         anchor.removeCallbacks(closeAfterDone);
-        indicator.showReading(callbacks(mine), text, new TaiSettings(activity).getTtsVoice());
+        // The voices of the model that reads this: a pick on the card is kept for that one.
+        voices = TaiReadAloud.voices(activity);
+        indicator.showReading(callbacks(mine), text, voices.names(), new TaiSettings(activity).getTtsVoice(voices));
         if (!indicator.isShowing()) {
             // No window to put it in; read anyway, as before the card.
             session++;
@@ -131,7 +135,7 @@ public final class ReadAloudCard {
 
             @Override
             public void onVoice(@NonNull String voice) {
-                new TaiSettings(activity).setTtsVoice(voice);
+                new TaiSettings(activity).setTtsVoice(voices, voice);
             }
 
             @Override

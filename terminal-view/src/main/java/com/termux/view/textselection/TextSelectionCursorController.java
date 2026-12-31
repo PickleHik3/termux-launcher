@@ -47,6 +47,8 @@ public class TextSelectionCursorController implements CursorController {
 
     public final int ACTION_READ_ALOUD = 4;
 
+    public final int ACTION_SWIPES = 5;
+
     public TextSelectionCursorController(TerminalView terminalView) {
         this.terminalView = terminalView;
         mStartHandle = new TextSelectionHandleView(terminalView, this, TextSelectionHandleView.LEFT);
@@ -240,6 +242,9 @@ public class TextSelectionCursorController implements CursorController {
                 menu.add(Menu.NONE, ACTION_COPY, Menu.NONE, R.string.copy_text).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS | MenuItem.SHOW_AS_ACTION_WITH_TEXT);
                 menu.add(Menu.NONE, ACTION_PASTE, Menu.NONE, R.string.paste_text).setEnabled(clipboard != null && clipboard.hasPrimaryClip()).setShowAsAction(show);
                 TerminalViewClient client = terminalView.mClient;
+                // Ahead of Read aloud: what does not fit goes behind the toolbar's own overflow.
+                CharSequence swipes = client == null ? null : client.swipesActionLabel(terminalView);
+                if (swipes != null) menu.add(Menu.NONE, ACTION_SWIPES, Menu.NONE, swipes).setShowAsAction(show);
                 if (client != null && (client.isReadingAloud() || client.isReadAloudAvailable())) {
                     menu.add(Menu.NONE, ACTION_READ_ALOUD, Menu.NONE, client.isReadingAloud()
                         ? R.string.text_selection_stop_reading : R.string.text_selection_read_aloud).setShowAsAction(show);
@@ -274,6 +279,10 @@ public class TextSelectionCursorController implements CursorController {
                         String toRead = getSelectedText();
                         terminalView.stopTextSelectionMode();
                         if (terminalView.mClient != null) terminalView.mClient.onReadAloud(toRead);
+                        break;
+                    case ACTION_SWIPES:
+                        terminalView.stopTextSelectionMode();
+                        if (terminalView.mClient != null) terminalView.mClient.onSwipesAction(terminalView);
                         break;
                     case ACTION_MORE:
                         // We first store the selected text in case TerminalViewClient needs the

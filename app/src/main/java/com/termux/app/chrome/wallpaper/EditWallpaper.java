@@ -261,6 +261,10 @@ public final class EditWallpaper implements ThingProvider {
          */
         default void putOpeningBack() {
         }
+
+        /** Done was pressed, whatever wins it: what the scene's page wrote during the visit stays. */
+        default void done() {
+        }
     }
 
     /** A picture made on the wallpaper's worker (a crop's cut), written to {@code out}; true when written. */
@@ -713,6 +717,7 @@ public final class EditWallpaper implements ThingProvider {
         final Motion motion = mMotion;
         // A crop still up is cut now, so its picture is the newest pick Done sets.
         if (motion != null) motion.beforeLeaving(done);
+        if (done && mPhotoTries != null) mPhotoTries.done();
         final boolean motionWins = done && motion != null && !photoIsLast() && motion.pending();
         final boolean commit = done && !motionWins;
         final boolean motionWon = motionWins;
@@ -1055,7 +1060,7 @@ public final class EditWallpaper implements ThingProvider {
         mEnv.onWorker(work);
     }
 
-    /** Records a step that is not a photo (Depth effects, the clock): its way back is the caller's. */
+    /** Records a step that is not a photo (Depth effects, the clock, a frame rate): its way back is the caller's. */
     @MainThread
     @NonNull
     public java.util.function.BooleanSupplier recordOther(@NonNull WallpaperSteps.Back back) {

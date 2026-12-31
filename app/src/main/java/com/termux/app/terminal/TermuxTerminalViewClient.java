@@ -945,6 +945,20 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     @Override
+    public CharSequence swipesActionLabel(TerminalView view) {
+        Boolean toProgram = view.mTermSession == null ? null : mHost.swipesToProgram(view.mTermSession);
+        if (toProgram == null) return null;
+        return mContext.getString(toProgram ? R.string.window_card_swipes_to_windows
+            : R.string.window_card_swipes_to_program);
+    }
+
+    @Override
+    public void onSwipesAction(TerminalView view) {
+        Boolean toProgram = view.mTermSession == null ? null : mHost.swipesToProgram(view.mTermSession);
+        if (toProgram != null) mHost.setSwipesToProgram(view.mTermSession, !toProgram);
+    }
+
+    @Override
     public boolean onCodePoint(final int codePoint, boolean ctrlDown, TerminalSession session) {
         TerminalKeyInspector inspector = TerminalKeyInspector.active();
         if (inspector != null)

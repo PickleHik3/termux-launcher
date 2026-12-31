@@ -2,6 +2,7 @@ package com.termux.ai;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,11 +13,15 @@ import java.util.List;
 import java.util.Map;
 
 public final class TaiModelCatalog {
-    /** The one Parakeet speech-to-text entry; the speech model picker's "Parakeet" engine. */
     public static final String WHISPER_BASE_GPU_ID = "whisper-base-gpu";
+    /** The Parakeet offered: 25 European languages, half the download of {@link #PARAKEET_TDT_V3_ID}. */
+    public static final String PARAKEET_REDUX_ID = "parakeet-redux";
+    /** The Parakeet before it; only a phone that has it still lists it. */
     public static final String PARAKEET_TDT_V3_ID = "parakeet-tdt-0.6b-v3";
-    /** The one speech-output entry: KittenTTS nano 0.8, the Model centre's "Read aloud" row. */
+    /** KittenTTS nano 0.8, the voice model a first download of Read aloud gets. */
     public static final String KITTEN_TTS_NANO_ID = "kittentts-nano-0.8";
+    /** Phonon 31M, the one that starts to speak almost at once. */
+    public static final String PHONON_TTS_ID = "phonon-31m-en";
     /** EmbeddingGemma 300M: the v1 .tflite embedder, kept below the EmbeddingGemma 2 entries. */
     public static final String EMBEDDING_GEMMA_300M_ID = "embeddinggemma-300m";
     /** EmbeddingGemma 2 Text+Vision 440M: the recommended embedder (text input only for now). */
@@ -53,7 +58,7 @@ public final class TaiModelCatalog {
 
     /** {@link #entries()} minus speech models (speech-to-text and speech output) and embedding-only
      *  models — the chat catalog screen, the installed chat-model list, and the default-assistant
-     *  picker should never show a Whisper, KittenTTS or EmbeddingGemma entry alongside chat models.
+     *  picker should never show a Whisper, voice or EmbeddingGemma entry alongside chat models.
      *  Speech models get their own sections on the Speech segment, embedders their own section at
      *  the foot of the Chat segment ({@link #embeddingEntries()}). */
     @NonNull
@@ -134,10 +139,32 @@ public final class TaiModelCatalog {
         // speech models and EmbeddingGemma below. Every other model (Qwen, DeepSeek, FunctionGemma,
         // the MNN packages, other embedding models) still runs when imported or added by link; it
         // just is not offered here, so the model centre stays a list a person can read in one glance.
-        // Whisper ACFT speech-to-text (litert-community/whisper-acft, phase 1: catalog + downloader
-        // only — MultiBackendTaiRuntime routing is phase 2). Each size/language id ships two window
-        // graphs (5s, 10s, chosen at download time); the default artifact here is the 10s graph and
-        // the 5s graph is offered as a CatalogEntry.WindowVariant swapped in by CatalogEntry#withWindow.
+        // Speech-to-text. Offered: TinyASR, Parakeet Redux and Whisper Small in many languages
+        // (TaiTierPolicy#offer); the rest are here for the phones that have them.
+        // TinyASR (dkaraush/tinyasr, Apache-2.0): one entry whatever the languages. This one stands for
+        // English; TinyAsrLanguages#entry makes the one a download fetches.
+        entries.put(TinyAsrPacks.MODEL_ID, tinyAsrEntry(TinyAsrPacks.covering(
+            Collections.singletonList("en"), Collections.<String>emptySet())));
+        // Parakeet Redux (25 European languages, found by itself; CC-BY-4.0), the int4 10 s encoder with
+        // its CPU front end, decoder and tokenizer, served by ParakeetReduxSttRuntime. sizeBytes is the
+        // whole package. Sizes and hashes from the Hugging Face API; the tokenizer is a plain git blob,
+        // hashed after download.
+        final String reduxRepo = "litert-community/parakeet-redux";
+        final String reduxRevision = "72b84ef9d5a4acc8d78e7d0a9cbd0e3bbb5635b5";
+        entries.put(PARAKEET_REDUX_ID, speechPackage(
+            PARAKEET_REDUX_ID, "Parakeet", "Speech-to-text (25 European languages)", reduxRepo, reduxRevision,
+            "parakeet_redux_encoder_10s_i4.tflite", "CC-BY-4.0", 366_530_380L,
+            "39717b883a0b3bb55b2316dac828306521b3a4337bf6ddcf264b334ca46fe3a8",
+            ParakeetReduxSttRuntime.ARCHITECTURE, "int4", "350 MB", "6GB+",
+            Arrays.asList(
+                hfSidecar(reduxRepo, reduxRevision, "parakeet_redux_mel_10s.tflite", ParakeetReduxSttRuntime.MEL_FILE,
+                    "89cdd51d80f1fb829584b6d8d24e188a8f0c880b1aefae070245b71dc8977ccd"),
+                hfSidecar(reduxRepo, reduxRevision, "parakeet_redux_decoder_i8.tflite", ParakeetReduxSttRuntime.DECODER_FILE,
+                    "4af0dbd6d29420b59263f14f224ba249cb53b6fb81c0a56d6cd339e819c8b212"),
+                hfSidecar(reduxRepo, reduxRevision, "tokenizer.json", ParakeetReduxSttRuntime.TOKENIZER_FILE,
+                    "bd321b096832a3f270bd3b2a88823957920f1a5c5ada71114a26ea729d0cbe91"))));
+        // Whisper ACFT (litert-community/whisper-acft). Each size/language id has two window graphs; the
+        // 10 s one is what is downloaded, and a phone may still hold the 5 s one.
         // The tokenizer.json sidecar comes from the matching openai/whisper-{size}{.en} repo.
         final String whisperAcftRevision = "f8ab0a00ea95f6e0f2cee200b18671a599a0b0d6";
         entries.put("whisper-acft-base", whisperAvailable(
@@ -147,12 +174,7 @@ public final class TaiModelCatalog {
             "61d7dba161c3c1b77a940e5c658eaa9012b6f7cbec1058f845276abeed2805b5",
             "97 MB", "6GB+",
             whisperTokenizerSidecar("whisper-base", "e37978b90ca9030d5170a5c07aadb050351a65bb",
-                "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"),
-            whisperWindows(
-                "base/acft_whisper_base_5s_drq.tflite", 100_879_632L,
-                "7a9dcec5528c37577cfe5df0bd53720cebaeb63981549fffc70825bab689e225",
-                "base/acft_whisper_base_10s_drq.tflite", 101_391_632L,
-                "61d7dba161c3c1b77a940e5c658eaa9012b6f7cbec1058f845276abeed2805b5")));
+                "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566")));
         entries.put("whisper-acft-base-en", whisperAvailable(
             "whisper-acft-base-en", "Whisper ACFT Base (English)", "Speech-to-text (English only)",
             "litert-community/whisper-acft", whisperAcftRevision,
@@ -160,12 +182,7 @@ public final class TaiModelCatalog {
             "d993bf12bb49bb7ddf94779613293cca2c277d5c0582e4f04b4d4f7d8d331102",
             "97 MB", "6GB+",
             whisperTokenizerSidecar("whisper-base.en", "911407f4214e0e1d82085af863093ec0b66f9cd6",
-                "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0"),
-            whisperWindows(
-                "base.en/acft_whisper_base.en_5s_drq.tflite", 100_878_600L,
-                "aacded4e706c559d7e840716c54d872167754f57467ad4a80ac4e4d05a8d6d2f",
-                "base.en/acft_whisper_base.en_10s_drq.tflite", 101_390_600L,
-                "d993bf12bb49bb7ddf94779613293cca2c277d5c0582e4f04b4d4f7d8d331102")));
+                "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0")));
         entries.put("whisper-acft-small", whisperAvailable(
             "whisper-acft-small", "Whisper ACFT Small", "Speech-to-text (multilingual)",
             "litert-community/whisper-acft", whisperAcftRevision,
@@ -173,12 +190,7 @@ public final class TaiModelCatalog {
             "f74c4c464b96ee1f52afb3d876e5eb89a87212cf538404b2747febf61c00ba1b",
             "273 MB", "8GB+",
             whisperTokenizerSidecar("whisper-small", "973afd24965f72e36ca33b3055d56a652f456b4d",
-                "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"),
-            whisperWindows(
-                "small/acft_whisper_small_5s_drq.tflite", 285_509_672L,
-                "4695243bffbe1b7c8799b06e058395dec02c798f8a0a3dcff093c0797d562fc7",
-                "small/acft_whisper_small_10s_drq.tflite", 286_277_672L,
-                "f74c4c464b96ee1f52afb3d876e5eb89a87212cf538404b2747febf61c00ba1b")));
+                "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566")));
         entries.put("whisper-acft-small-en", whisperAvailable(
             "whisper-acft-small-en", "Whisper ACFT Small (English)", "Speech-to-text (English only)",
             "litert-community/whisper-acft", whisperAcftRevision,
@@ -186,14 +198,9 @@ public final class TaiModelCatalog {
             "58edc288e8aad1da2a3df0545edadf5f1c6119ff70682e37031119ad89130daf",
             "273 MB", "8GB+",
             whisperTokenizerSidecar("whisper-small.en", "e8727524f962ee844a7319d92be39ac1bd25655a",
-                "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0"),
-            whisperWindows(
-                "small.en/acft_whisper_small.en_5s_drq.tflite", 285_508_128L,
-                "7c71a5d8f9b59f93ab17e63b568ef674716420bc8bbabcc5da315ab0576b96ef",
-                "small.en/acft_whisper_small.en_10s_drq.tflite", 286_276_128L,
-                "58edc288e8aad1da2a3df0545edadf5f1c6119ff70682e37031119ad89130daf")));
+                "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0")));
         // Whisper Base at full float precision, run on the GPU (litert-community/whisper-base). One
-        // 30 s window, no window choice. The GPU's FP16 default turns this graph's text to garbage, so
+        // 30 s window. The GPU's FP16 default turns this graph's text to garbage, so
         // the entry asks for FP32 (CatalogEntry#gpuPrecisionFp32) and defaults to the GPU. The
         // tokenizer is the same multilingual openai/whisper-base one the ACFT base entry uses.
         entries.put(WHISPER_BASE_GPU_ID, whisperGpuFp32Available(
@@ -205,7 +212,7 @@ public final class TaiModelCatalog {
             whisperTokenizerSidecar("whisper-base", "e37978b90ca9030d5170a5c07aadb050351a65bb",
                 "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566")));
         // NVIDIA Parakeet TDT 0.6B v3 (25 European languages, auto-detected; CC-BY-4.0 weights),
-        // Google's int8 stateful LiteRT conversion: one 5 s graph, no window choice, served by
+        // Google's int8 stateful LiteRT conversion: one 5 s graph, served by
         // ParakeetSttRuntime. The tokenizer.json sidecar comes from NVIDIA's own repo (the
         // conversion repo ships none). Sizes and hashes from the Hugging Face API (LFS sha256 for
         // the graph; the tokenizer is a plain git blob, hashed after download). See
@@ -230,9 +237,9 @@ public final class TaiModelCatalog {
         // download). See scripts/tts-eval/.
         final String kittenRevision = "d4662d891f9bf54b3d93432610d0d296d229e026";
         final String matchaRevision = "8d650e794583c0b0869c87027c2f3a7c293902cb";
-        entries.put(KITTEN_TTS_NANO_ID, kittenTtsAvailable(
+        entries.put(KITTEN_TTS_NANO_ID, voiceAvailable(
             KITTEN_TTS_NANO_ID, "KittenTTS Nano 0.8", "Read aloud (English)",
-            "litert-community/kitten-tts-nano-0.8", kittenRevision,
+            "litert-community/kitten-tts-nano-0.8", kittenRevision, KittenTtsRuntime.ARCHITECTURE, "fp32",
             KittenTtsRuntime.PREDICTOR_FILE, 94_365_672L,
             "0ca50bbf3c2fa1ba2c779e3851a5d3c8e59dbb68790a6c392d03eff4fac49296",
             "90 MB", "4GB+",
@@ -249,6 +256,37 @@ public final class TaiModelCatalog {
                     "5b3493a8cd4d20b72c7b91415afaf3f32335ebd81f349698e1cedc898c59f979"),
                 hfSidecar("litert-community/Matcha-TTS", matchaRevision, KittenTtsRuntime.PHONEMIZER_META_FILE,
                     "7b87bfeaaa072be236e8491d771b0cb97cc92c3e5d83e3558fff8849868810f5"))));
+        // Phonon 31M speech output (gradium/phonon-31m-en, Apache-2.0, not gated), served by
+        // PhononTtsRuntime: the q8 weights, the config and the tokenizer from the model's repo, and four
+        // of the voices of gradium/phonon-voices (Apache-2.0), which names its files by id. sizeBytes is
+        // the whole package. Hashes: Hugging Face's for the LFS files, taken after download for the two
+        // JSON files.
+        final String phononRepo = "gradium/phonon-31m-en", phononVoicesRepo = "gradium/phonon-voices";
+        final String phononRevision = "92741c5b07d085ff840e26fea8ce43110b87852f";
+        final String phononVoicesRevision = "6eb682034a8b7ddf8b0cc14664975b93f1bcb403";
+        entries.put(PHONON_TTS_ID, voiceAvailable(
+            PHONON_TTS_ID, "Phonon 31M", "Read aloud (English)",
+            phononRepo, phononRevision, PhononTtsRuntime.ARCHITECTURE, "q8",
+            PhononTtsRuntime.WEIGHTS_FILE, 65_819_497L,
+            "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae",
+            "63 MB", "4GB+",
+            Arrays.asList(
+                hfSidecar(phononRepo, phononRevision, PhononTtsRuntime.CONFIG_FILE,
+                    "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"),
+                hfSidecar(phononRepo, phononRevision, PhononTtsRuntime.TOKENIZER_FILE,
+                    "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"),
+                hfSidecar(phononVoicesRepo, phononVoicesRevision, "voices/zUCxzrOrugTSis03.safetensors",
+                    PhononTtsRuntime.voiceFile(TaiTtsVoices.EDWIN),
+                    "ff1d0735b8b45710462b1d1f846da040f970c6eb62c7c2f36dbfb8e5bde74f1e"),
+                hfSidecar(phononVoicesRepo, phononVoicesRevision, "voices/GgfEkEJtxZR7gnpy.safetensors",
+                    PhononTtsRuntime.voiceFile(TaiTtsVoices.FREYA),
+                    "eb3cd47418349e618408c16bea7153988b3ad04b41a6033039dd474a9a4dcd23"),
+                hfSidecar(phononVoicesRepo, phononVoicesRevision, "voices/4SZHfMpw-p46Ywgs.safetensors",
+                    PhononTtsRuntime.voiceFile(TaiTtsVoices.HARPER),
+                    "6b3da6e2d796a20c51af892c482bd6509fb88267a221aff83c870843dee2a123"),
+                hfSidecar(phononVoicesRepo, phononVoicesRevision, "voices/d9XCyhjo4JhkHF1d.safetensors",
+                    PhononTtsRuntime.voiceFile(TaiTtsVoices.MILES),
+                    "eab20e4f159b48cfbc01b1885804e24f681f80e7a64f909182763a4e3361bee8"))));
 
         // EmbeddingGemma 2 (litert-community, Apache-2.0, not gated), one .litertlm bundle each with
         // its tokenizer inside, served by LiteRtLmEmbeddingRuntime through LiteRT-LM's EmbeddingEngine.
@@ -360,7 +398,7 @@ public final class TaiModelCatalog {
             false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, architecture, quantization,
             128, 128, 128, ramGb(ramTier), sha256, setOf(capability), null, null,
             "wallpaper_vision", "wallpaper_vision", tags(tag), sizeEstimate, ramTier, false, true, "",
-            sidecars, null);
+            sidecars);
     }
 
     private static CatalogEntry liteRtAvailable(String id, String name, String jobGroup, String priority, boolean recommended,
@@ -374,68 +412,87 @@ public final class TaiModelCatalog {
             jobGroup, priority, displayTags, sizeEstimate, ramTier, recommended, true, "");
     }
 
-    /** A Whisper ACFT speech-to-text entry: {@code defaultArtifactPath/defaultSize/defaultSha256} is
-     *  the 10s window (the entry's resting state); {@code windows} carries both window variants so
-     *  {@link CatalogEntry#withWindow} can swap in the 5s graph at download time. */
+    /** A Whisper ACFT speech-to-text entry: its 10 s graph and the tokenizer beside it. */
     private static CatalogEntry whisperAvailable(String id, String name, String role, String repo, String revision,
-                                                  String defaultArtifactPath, long defaultSize, String defaultSha256,
+                                                  String artifactPath, long size, String sha256,
                                                   String sizeEstimate, String ramTier,
-                                                  CatalogEntry.Sidecar tokenizerSidecar,
-                                                  Map<Integer, CatalogEntry.WindowVariant> windows) {
+                                                  CatalogEntry.Sidecar tokenizerSidecar) {
         List<CatalogEntry.Sidecar> sidecars = Collections.singletonList(tokenizerSidecar);
         LinkedHashSet<String> capabilities = setOf(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
-        return new CatalogEntry(id, name, role, repo, revision, defaultArtifactPath, "Apache-2.0", defaultSize,
+        return new CatalogEntry(id, name, role, repo, revision, artifactPath, "Apache-2.0", size,
             false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, "whisper-acft", "int8_drq",
-            128, 128, 128, ramGb(ramTier), defaultSha256, capabilities, null, null,
+            128, 128, 128, ramGb(ramTier), sha256, capabilities, null, null,
             "speech_to_text", "speech_to_text", tags("Speech"), sizeEstimate, ramTier, false, true, "",
-            sidecars, windows);
+            sidecars);
     }
 
-    /** The GPU full-precision Whisper entry: one 30 s graph that is also its only window variant. */
+    /** The TinyASR entry that fetches {@code packs}: the first one's encoder as the artifact, every other file beside it. */
+    @NonNull
+    static CatalogEntry tinyAsrEntry(@NonNull List<TinyAsrPacks.Pack> packs) {
+        String repo = TinyAsrPackTable.REPOSITORY, revision = TinyAsrPackTable.REVISION;
+        List<CatalogEntry.Sidecar> sidecars = new ArrayList<>();
+        for (TinyAsrPacks.Pack pack : packs) {
+            for (int i = pack == packs.get(0) ? 1 : 0; i < TinyAsrPacks.FILES.length; i++) {
+                sidecars.add(hfSidecar(repo, revision, pack.path(i), pack.localName(i), pack.sha256(i)));
+            }
+        }
+        long bytes = TinyAsrPacks.bytes(packs);
+        return speechPackage(TinyAsrPacks.MODEL_ID, "TinyASR", "Speech-to-text (the languages you pick)", repo, revision,
+            packs.get(0).path(0), "Apache-2.0", bytes, packs.get(0).sha256(0), TinyAsrSttRuntime.ARCHITECTURE, "int4",
+            ModelSize.text(bytes), "4GB+", sidecars);
+    }
+
+    /** A speech-to-text entry of several files, {@code packageSize} counting all of them. */
+    private static CatalogEntry speechPackage(String id, String name, String role, String repo, String revision,
+                                              String artifactPath, String license, long packageSize, String sha256,
+                                              String architecture, String quantization, String sizeEstimate,
+                                              String ramTier, List<CatalogEntry.Sidecar> sidecars) {
+        return new CatalogEntry(id, name, role, repo, revision, artifactPath, license, packageSize,
+            false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, architecture, quantization,
+            128, 128, 128, ramGb(ramTier), sha256, setOf(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT), null, null,
+            "speech_to_text", "speech_to_text", tags("Speech", "Multilingual"), sizeEstimate, ramTier, false, true, "",
+            sidecars);
+    }
+
+    /** The GPU full-precision Whisper entry: one 30 s graph. */
     private static CatalogEntry whisperGpuFp32Available(String id, String name, String role, String repo, String revision,
                                                         String artifactPath, long size, String sha256,
                                                         String sizeEstimate, String ramTier,
                                                         CatalogEntry.Sidecar tokenizerSidecar) {
-        LinkedHashMap<Integer, CatalogEntry.WindowVariant> windows = new LinkedHashMap<>();
-        windows.put(30, new CatalogEntry.WindowVariant(30, artifactPath, size, sha256));
         return new CatalogEntry(id, name, role, repo, revision, artifactPath, "Apache-2.0", size,
             false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, "whisper-acft", "float32",
             128, 128, 128, ramGb(ramTier), sha256, setOf(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT), null, null,
             "speech_to_text", "speech_to_text", tags("Speech"), sizeEstimate, ramTier, false, true, "",
-            Collections.singletonList(tokenizerSidecar), windows, true);
+            Collections.singletonList(tokenizerSidecar), true);
     }
 
-    /** A Parakeet TDT speech-to-text entry: one 5 s graph (its only window variant, so
-     *  {@link CatalogEntry#withWindow} is a no-op for any other window), the NVIDIA tokenizer as
-     *  its sidecar, {@link ParakeetSttRuntime#ARCHITECTURE} so the router picks that engine. */
+    /** A Parakeet TDT speech-to-text entry: one 5 s graph, the NVIDIA tokenizer as its sidecar, {@link ParakeetSttRuntime#ARCHITECTURE} so the router picks that engine. */
     private static CatalogEntry parakeetAvailable(String id, String name, String role, String repo, String revision,
                                                    String artifactPath, long size, String sha256,
                                                    String sizeEstimate, String ramTier,
                                                    CatalogEntry.Sidecar tokenizerSidecar) {
         List<CatalogEntry.Sidecar> sidecars = Collections.singletonList(tokenizerSidecar);
         LinkedHashSet<String> capabilities = setOf(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
-        LinkedHashMap<Integer, CatalogEntry.WindowVariant> windows = new LinkedHashMap<>();
-        windows.put(5, new CatalogEntry.WindowVariant(5, artifactPath, size, sha256));
         return new CatalogEntry(id, name, role, repo, revision, artifactPath, "CC-BY-4.0", size,
             false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, ParakeetSttRuntime.ARCHITECTURE, "int8",
             128, 128, 128, ramGb(ramTier), sha256, capabilities, null, null,
             "speech_to_text", "speech_to_text", tags("Speech", "Multilingual"), sizeEstimate, ramTier, false, true, "",
-            sidecars, windows);
+            sidecars);
     }
 
-    /** A speech-output entry: the predictor graph as the artifact, the rest of the package as
-     *  sidecars, {@link KittenTtsRuntime#ARCHITECTURE} so the router picks that engine. No window
-     *  variants: speech output has no window to choose. */
-    private static CatalogEntry kittenTtsAvailable(String id, String name, String role, String repo, String revision,
-                                                   String artifactPath, long packageSize, String sha256,
-                                                   String sizeEstimate, String ramTier,
-                                                   List<CatalogEntry.Sidecar> sidecars) {
+    /** A speech-output entry: the main file as the artifact, the rest of the package as sidecars,
+     *  and the architecture by which the router picks the engine. */
+    private static CatalogEntry voiceAvailable(String id, String name, String role, String repo, String revision,
+                                               String architecture, String quantization,
+                                               String artifactPath, long packageSize, String sha256,
+                                               String sizeEstimate, String ramTier,
+                                               List<CatalogEntry.Sidecar> sidecars) {
         LinkedHashSet<String> capabilities = setOf(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH);
         return new CatalogEntry(id, name, role, repo, revision, artifactPath, "Apache-2.0", packageSize,
-            false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, KittenTtsRuntime.ARCHITECTURE, "fp32",
+            false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, architecture, quantization,
             128, 128, 128, ramGb(ramTier), sha256, capabilities, null, null,
             "text_to_speech", "text_to_speech", tags("Voice"), sizeEstimate, ramTier, false, true, "",
-            sidecars, null);
+            sidecars);
     }
 
     /** A text-embedding entry: the widest window graph as the artifact, the smaller windows and the
@@ -450,7 +507,7 @@ public final class TaiModelCatalog {
             true, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, TaiImportProfiles.FAMILY_EMBEDDINGGEMMA,
             "mixed-precision", 1024, 1024, 128, ramGb(ramTier), sha256, capabilities, null, null,
             "text_embeddings", "text_embeddings_legacy", tags("Embeddings"), sizeEstimate, ramTier, false, true, "",
-            sidecars, null);
+            sidecars);
     }
 
     /** An EmbeddingGemma 2 entry: one hash-pinned .litertlm with its tokenizer inside, no sidecars,
@@ -465,12 +522,17 @@ public final class TaiModelCatalog {
             false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, TaiImportProfiles.FAMILY_EMBEDDINGGEMMA,
             "int4", LiteRtLmEmbeddingRuntime.MAX_INPUT_TOKENS, 8192, 128, ramGb("4GB+"), sha256, capabilities, null, null,
             "text_embeddings", priority, displayTags, sizeEstimate, "4GB+", recommended, true, "",
-            null, null);
+            null);
     }
 
     /** A sidecar file from a Hugging Face repo at a pinned revision. */
     private static CatalogEntry.Sidecar hfSidecar(String repo, String revision, String file, String sha256) {
-        return new CatalogEntry.Sidecar("https://huggingface.co/" + repo + "/resolve/" + revision + "/" + file, file, sha256);
+        return hfSidecar(repo, revision, file, file, sha256);
+    }
+
+    /** As {@link #hfSidecar(String, String, String, String)}, saved under a name of its own. */
+    private static CatalogEntry.Sidecar hfSidecar(String repo, String revision, String file, String localName, String sha256) {
+        return new CatalogEntry.Sidecar("https://huggingface.co/" + repo + "/resolve/" + revision + "/" + file, localName, sha256);
     }
 
     /** {@code url/localName/sha256} for the {@code tokenizer.json} sidecar of the matching
@@ -479,14 +541,6 @@ public final class TaiModelCatalog {
         return new CatalogEntry.Sidecar(
             "https://huggingface.co/openai/" + tokenizerRepo + "/resolve/" + revision + "/tokenizer.json",
             "tokenizer.json", sha256);
-    }
-
-    private static Map<Integer, CatalogEntry.WindowVariant> whisperWindows(
-            String path5s, long size5s, String sha5s, String path10s, long size10s, String sha10s) {
-        LinkedHashMap<Integer, CatalogEntry.WindowVariant> windows = new LinkedHashMap<>();
-        windows.put(5, new CatalogEntry.WindowVariant(5, path5s, size5s, sha5s));
-        windows.put(10, new CatalogEntry.WindowVariant(10, path10s, size10s, sha10s));
-        return windows;
     }
 
     private static CatalogEntry entry(String id, String name, String role, String repo, String revision, @Nullable String file,
@@ -522,7 +576,8 @@ public final class TaiModelCatalog {
     }
 
     public static final class CatalogEntry {
-        public final String modelId, displayName, roleHint, repositoryId, revision, artifactPath, license;
+        public final String modelId, displayName, roleHint, revision, artifactPath, license;
+        @VisibleForTesting final String repositoryId;
         public final long sizeBytes;
         public final boolean gated;
         public final String backend, format, architecture, quantization;
@@ -536,10 +591,6 @@ public final class TaiModelCatalog {
         /** Extra files a download must also fetch (e.g. a Whisper {@code tokenizer.json} from the
          *  matching {@code openai/whisper-*} repo), reusing the downloader's .part/resume/hash helpers. */
         public final List<Sidecar> sidecars;
-        /** Speech-only: the window graphs this entry's model id can be downloaded as (Whisper's
-         *  5s/10s pair; Parakeet's one 5s graph). Empty for every non-speech entry.
-         *  {@link #withWindow} swaps the active artifact. */
-        public final Map<Integer, WindowVariant> speechWindows;
         /** Speech-only: the graph is only right at full float precision on the GPU (FP16 gives garbage
          *  text), so it defaults to the GPU at FP32 and never falls back to the CPU on its own. */
         public final boolean gpuPrecisionFp32;
@@ -558,8 +609,7 @@ public final class TaiModelCatalog {
                 backend, format, architecture, quantization, endpointContextWindow, sourceContextWindow,
                 defaultMaxOutputTokens, recommendedRamGb, sha256, sourceCapabilities, endpointCapabilities,
                 toolMode, jobGroup, priority, displayCapabilityTags, sizeEstimate, ramTier, recommended,
-                downloadAvailable, unavailableReason, Collections.<Sidecar>emptyList(),
-                Collections.<Integer, WindowVariant>emptyMap());
+                downloadAvailable, unavailableReason, Collections.<Sidecar>emptyList());
         }
 
         private CatalogEntry(String modelId, String displayName, String roleHint, String repositoryId,
@@ -572,12 +622,12 @@ public final class TaiModelCatalog {
                              String jobGroup, String priority,
                              LinkedHashSet<String> displayCapabilityTags, String sizeEstimate, String ramTier,
                              boolean recommended, boolean downloadAvailable, String unavailableReason,
-                             @Nullable List<Sidecar> sidecars, @Nullable Map<Integer, WindowVariant> speechWindows) {
+                             @Nullable List<Sidecar> sidecars) {
             this(modelId, displayName, roleHint, repositoryId, revision, artifactPath, license, sizeBytes, gated, backend,
                 format, architecture, quantization, endpointContextWindow, sourceContextWindow, defaultMaxOutputTokens,
                 recommendedRamGb, sha256, sourceCapabilities, endpointCapabilities, toolMode, jobGroup, priority,
                 displayCapabilityTags, sizeEstimate, ramTier, recommended, downloadAvailable, unavailableReason,
-                sidecars, speechWindows, false);
+                sidecars, false);
         }
 
         private CatalogEntry(String modelId, String displayName, String roleHint, String repositoryId, String revision,
@@ -588,8 +638,7 @@ public final class TaiModelCatalog {
                              @Nullable LinkedHashSet<String> endpointCapabilities, @Nullable String toolMode,
                              String jobGroup, String priority, LinkedHashSet<String> displayCapabilityTags,
                              String sizeEstimate, String ramTier, boolean recommended, boolean downloadAvailable,
-                             String unavailableReason, @Nullable List<Sidecar> sidecars,
-                             @Nullable Map<Integer, WindowVariant> speechWindows, boolean gpuPrecisionFp32) {
+                             String unavailableReason, @Nullable List<Sidecar> sidecars, boolean gpuPrecisionFp32) {
             this.gpuPrecisionFp32 = gpuPrecisionFp32;
             this.modelId = modelId; this.displayName = displayName; this.roleHint = roleHint;
             this.repositoryId = repositoryId; this.revision = revision; this.artifactPath = artifactPath;
@@ -611,23 +660,12 @@ public final class TaiModelCatalog {
             this.downloadUrl = !downloadAvailable || artifactPath == null ? null : providerPageUrl + "/resolve/" + revision + "/" + artifactPath + "?download=true";
             this.sidecars = sidecars == null || sidecars.isEmpty()
                 ? Collections.<Sidecar>emptyList() : Collections.unmodifiableList(new ArrayList<>(sidecars));
-            this.speechWindows = speechWindows == null || speechWindows.isEmpty()
-                ? Collections.<Integer, WindowVariant>emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(speechWindows));
         }
 
-        /** Returns this entry with the given window's graph as its active artifact (id/capabilities
-         *  unchanged) so a download can fetch the 5s graph instead of the 10s default, or vice versa.
-         *  Returns {@code this} unchanged for a window this entry doesn't have (or a non-speech entry). */
-        @NonNull
-        public CatalogEntry withWindow(int windowSeconds) {
-            WindowVariant variant = speechWindows.get(windowSeconds);
-            if (variant == null) return this;
-            return new CatalogEntry(modelId, displayName, roleHint, repositoryId, revision, variant.artifactPath,
-                license, variant.sizeBytes, gated, backend, format, architecture, quantization,
-                endpointContextWindow, sourceContextWindow, defaultMaxOutputTokens, recommendedRamGb,
-                variant.sha256, sourceCapabilities, endpointCapabilities, toolMode, jobGroup, priority,
-                displayCapabilityTags, sizeEstimate, ramTier, recommended, downloadAvailable, unavailableReason,
-                sidecars, speechWindows, gpuPrecisionFp32);
+        /** The main file's name on the phone where the repository's own will not do: TinyASR's packs, one folder there. */
+        @Nullable
+        String localFileName() {
+            return TinyAsrPacks.MODEL_ID.equals(modelId) ? artifactPath.replace('/', '.') : null;
         }
 
         /** A required extra file (e.g. Whisper's {@code tokenizer.json} from the paired
@@ -638,18 +676,6 @@ public final class TaiModelCatalog {
             @Nullable public final String sha256;
             public Sidecar(@NonNull String url, @NonNull String localName, @Nullable String sha256) {
                 this.url = url; this.localName = localName; this.sha256 = sha256;
-            }
-        }
-
-        /** One window-length graph of a speech-to-text model (Whisper's 5s/10s ACFT exports). */
-        public static final class WindowVariant {
-            public final int windowSeconds;
-            public final String artifactPath;
-            public final long sizeBytes;
-            @Nullable public final String sha256;
-            public WindowVariant(int windowSeconds, @NonNull String artifactPath, long sizeBytes, @Nullable String sha256) {
-                this.windowSeconds = windowSeconds; this.artifactPath = artifactPath;
-                this.sizeBytes = sizeBytes; this.sha256 = sha256;
             }
         }
     }

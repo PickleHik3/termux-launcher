@@ -2587,6 +2587,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 FirstUse.coming(context, TaiFunction.VOICE_TYPING, need), false);
             return;
         }
+        Activity over = activity();
+        if (over != null && FirstUse.asksLanguages(need)) {
+            com.termux.app.fragments.settings.termux.TaiSpeechLanguagesSheet.askToDictate(over,
+                context.getString(R.string.flow_ai_none), () -> {});
+            return;
+        }
         boolean never = need.stand == FirstUse.Stand.NEVER;
         composerNotice = new AssistantNoticeView.Content(context.getString(never
                 ? R.string.first_use_dictation_never : R.string.first_use_dictation_title),

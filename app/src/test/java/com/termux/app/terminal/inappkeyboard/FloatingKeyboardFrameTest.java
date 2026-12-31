@@ -342,6 +342,22 @@ public class FloatingKeyboardFrameTest {
         assertEquals("the finger leaving the handle is what commits the place", 1, last[2]);
     }
 
+    @Test
+    public void aSecondFingerOnTheHandleDoesNotTakeTheCard() {
+        FloatingKeyboardFrame frame = new FloatingKeyboardFrame(context);
+        frame.layout(0, 0, 600, 412);
+        frame.setTravelPx(400, 1000);
+        frame.setPositionPx(200, 1000);
+        int[] commits = new int[1];
+        frame.setOnFrameMovedListener((x, y, committed) -> { if (committed) commits[0]++; });
+
+        new com.termux.app.touch.Fingers(frame.grabHandle()).down(0, 300, 6).move(0, 260, -194)
+            .down(1, 420, -190).up(0).move(1, 460, -100).up(1);
+        assertEquals(160, frame.positionXPx());
+        assertEquals(800, frame.positionYPx());
+        assertEquals("placed once, where the first finger let go", 1, commits[0]);
+    }
+
     // ---------------------------------------------------------------- the hosting
 
     @Test
@@ -576,6 +592,20 @@ public class FloatingKeyboardFrameTest {
         layoutHost();
         assertEquals(700, frame.getWidth());
         assertEquals(100f / 300f, store.floatingKeyboardX(PlaceOrientation.LANDSCAPE), 1e-6f);
+    }
+
+    /** The first finger's lift keeps the size it stood at; one still on the keys does not size the card. */
+    @Test
+    public void aSecondFingerOnTheKeysDoesNotTakeTheGrip() {
+        floatAndLayout();
+        FloatingKeyboardFrame frame = controller.frame();
+
+        new com.termux.app.touch.Fingers(frame).down(0, 8, 400).move(0, -92, 400)
+            .down(1, 400, 100).up(0).move(1, 410, 90).up(1);
+        assertFalse(frame.isResizing());
+        assertEquals(1, fakeHost.resizeCommits);
+        assertEquals(0.7f, fakeHost.widthScale, 1e-6f);
+        assertEquals(1f, fakeHost.heightScale, 1e-6f);
     }
 
     @Test

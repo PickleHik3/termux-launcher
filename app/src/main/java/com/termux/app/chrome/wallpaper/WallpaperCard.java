@@ -50,9 +50,6 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         /** Puts {@code view} over the live screen under edit mode's touch owner; null takes it away. */
         void mount(@Nullable View view);
 
-        /** A page sits left of Home page 1 now (the framing's left reach). */
-        boolean pageLeftOfHome();
-
         /** Whether a framed picture is for the launcher alone (the picker's launcher card, not set on the phone). */
         boolean framedForLauncherAlone();
 
@@ -97,10 +94,6 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         mFramer = new WallpaperFramer(context, new WallpaperFramer.Host() {
             @Override public File picture() {
                 return mWallpaper.depthPhoto();
-            }
-
-            @Override public boolean pageLeftOfHome() {
-                return mHost.pageLeftOfHome();
             }
 
             @Override public void mount(@Nullable View view) {

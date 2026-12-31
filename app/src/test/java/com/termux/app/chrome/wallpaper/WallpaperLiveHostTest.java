@@ -126,6 +126,39 @@ public class WallpaperLiveHostTest {
         assertEquals(View.VISIBLE, host.picker().root().getVisibility());
     }
 
+    /** Emulator, 12-31: with edit mode open, the shader came back over a photo set by command. */
+    @Test
+    public void aPhotoSetByCommandWhileOpenIsNotUndoneByClosing() {
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.shader("abc"));
+        WallpaperLiveHost host = open(true);
+
+        PhotoShaderNotification.photoSetOutside(mActivity);
+        host.release();
+
+        assertEquals(WallpaperMotion.photo(), ShaderStore.readMotion(mStore));
+    }
+
+    /** The shader the card opened with, back by Revert, is not what plays once a command set a photo. */
+    @Test
+    public void aPhotoSetByCommandAfterARevertStaysThroughDone() throws Exception {
+        String id = savedShader("Waves");
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.shader("abc"));
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add, step -> {});
+        host.previewMotion(WallpaperMotion.shader(id));
+        host.photoTries().putOpeningBack();
+        assertEquals("the try and the Revert", 2, steps.size());
+
+        PhotoShaderNotification.photoSetOutside(mActivity);
+
+        assertFalse("Done has nothing to set", host.hasPendingChanges());
+        assertTrue(steps.get(1).undo());
+        assertEquals("Undo of the Revert plays the tried shader", WallpaperMotion.shader(id), ScenePreview.motion());
+        host.release();
+        assertEquals(WallpaperMotion.photo(), stored());
+    }
+
     @Test
     public void opensOnShaderWhileOneIsInUse_withBackToPhotoOnTheList() {
         ShaderStore.apply(mActivity, mStore, WallpaperMotion.shader("abc"));
@@ -246,6 +279,68 @@ public class WallpaperLiveHostTest {
         assertEquals(60, mStore.getInt(ShaderStore.KEY_VIDEO_RATE, 0));
         assertTrue("and shows as the one in force", chip.isSelected());
         host.release();
+    }
+
+    private int rate() {
+        return mStore.getInt(ShaderStore.KEY_VIDEO_RATE, 0);
+    }
+
+    /** The card open on Video with every step recorded, and its pill for {@code label}. */
+    @NonNull
+    private View ratePill(@NonNull WallpaperLiveHost host, int label) {
+        host.forCard(com.termux.app.editmode.EditRows.KIT, () -> {});
+        MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
+        group.check(R.id.segmented_pill_capsule);
+        View chip = shownWith(host.root(), mActivity.getString(label));
+        assertNotNull(chip);
+        return chip;
+    }
+
+    /** Seen: 60 fps tapped, "nothing to undo" stood on, and Revert left 60 while Back gave 30. */
+    @Test
+    public void inTheCardAFrameRateIsOneUndoStep_andRevertPutsTheOpenedOneBack() {
+        ShaderStore.writeVideoRate(mStore, 30);
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> choices = new java.util.ArrayList<>();
+        java.util.List<WallpaperSteps.Back> others = new java.util.ArrayList<>();
+        host.setStepRecorder(choices::add, others::add);
+        View sixty = ratePill(host, R.string.live_rate_60);
+
+        tap(sixty);
+        tap(sixty);
+        assertEquals("the same rate again is no step", 1, others.size());
+        assertTrue("it is no choice of what plays", choices.isEmpty());
+        assertFalse("nothing for Done to set on the phone", host.hasPendingChanges());
+
+        assertTrue(others.get(0).undo());
+        assertEquals(30, rate());
+        assertFalse("the pill follows", sixty.isSelected());
+
+        tap(sixty);
+        host.photoTries().putOpeningBack();
+        assertEquals("Revert gives the rate the card opened with", 30, rate());
+        assertEquals("as a step", 3, others.size());
+        assertTrue(others.get(2).undo());
+        assertEquals("whose Undo gives the tapped one again", 60, rate());
+        host.release();
+    }
+
+    @Test
+    public void doneKeepsAFrameRateChangedOnItsOwn_andLeavingWithoutItDoesNot() {
+        ShaderStore.writeVideoRate(mStore, 30);
+        WallpaperLiveHost host = open(true);
+        host.setStepRecorder(step -> {}, step -> {});
+        tap(ratePill(host, R.string.live_rate_60));
+        host.photoTries().done();
+        host.release();
+        assertEquals("Done", 60, rate());
+
+        WallpaperLiveHost again = open(true);
+        again.setStepRecorder(step -> {}, step -> {});
+        tap(ratePill(again, R.string.live_rate_15));
+        assertEquals(15, rate());
+        again.release();
+        assertEquals("no Done", 60, rate());
     }
 
     /** Live blur off stops every moving wallpaper: the card says so in a row that opens the setting, and the row goes once it is on. */
@@ -394,7 +489,7 @@ public class WallpaperLiveHostTest {
         String id = savedShader("Rain");
         WallpaperLiveHost host = open(true);
         java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
-        host.setStepRecorder(steps::add);
+        host.setStepRecorder(steps::add, step -> {});
         java.lang.reflect.Method added = WallpaperLiveHost.class.getDeclaredMethod("onSceneAdded",
             androidx.activity.result.ActivityResult.class);
         added.setAccessible(true);
@@ -603,7 +698,7 @@ public class WallpaperLiveHostTest {
         java.util.Map<String, ?> prefsBefore = new java.util.HashMap<>(mStore.getAll());
         WallpaperLiveHost host = open(true);
         java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
-        host.setStepRecorder(steps::add);
+        host.setStepRecorder(steps::add, step -> {});
         importInCard(host, steps, "b.mp4");
 
         // The try plays from staging; the stored choice, its files and the folder key are as they were.
@@ -635,12 +730,50 @@ public class WallpaperLiveHostTest {
         host.release();
     }
 
+    /** Whatever the card tries, the journal's listener hears of it: Undo, Revert and Done light by it. */
+    @Test
+    public void everyChangeOfTheCardReachesTheJournal() throws Exception {
+        String id = savedShader("Waves");
+        ShaderStore.writeVideoRate(mStore, 30);
+        WallpaperLiveHost host = open(true);
+        com.termux.app.journal.EditJournal journal = new com.termux.app.journal.EditJournal();
+        WallpaperSteps steps = new WallpaperSteps();
+        steps.attach(journal);
+        int[] heard = {0};
+        journal.listen(() -> heard[0]++);
+        java.util.List<WallpaperSteps.Back> made = new java.util.ArrayList<>();
+        host.setStepRecorder(back -> {
+            steps.record(WallpaperSteps.Kind.MOTION, back);
+            made.add(back);
+        }, back -> steps.record(WallpaperSteps.Kind.OTHER, back));
+
+        host.previewMotion(WallpaperMotion.shader(id));
+        assertEquals("a shader", 1, heard[0]);
+        importInCard(host, made, "b.mp4");
+        assertEquals("a video", 2, heard[0]);
+        tap(ratePill(host, R.string.live_rate_60));
+        assertEquals("its frame rate", 3, heard[0]);
+        tap(host.list().backToPhotoButton());
+        ShadowLooper.idleMainLooper();
+        assertEquals("Back to Photo", 4, heard[0]);
+        assertEquals(4, journal.changes());
+
+        for (int left = 3; left >= 0; left--) {
+            assertTrue(journal.undo());
+            assertEquals(left, journal.changes());
+        }
+        assertEquals(8, heard[0]);
+        assertEquals(null, ScenePreview.motion());
+        assertEquals(30, rate());
+        host.release();
+    }
+
     @Test
     public void undoAfterARevertPlaysTheTriedVideoAgain() throws Exception {
         storedVideo("a.mp4", "mine");
         WallpaperLiveHost host = open(true);
         java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
-        host.setStepRecorder(steps::add);
+        host.setStepRecorder(steps::add, step -> {});
         importInCard(host, steps, "b.mp4");
         java.io.File b = ScenePreview.videoDir();
 
@@ -662,7 +795,7 @@ public class WallpaperLiveHostTest {
         java.io.File a = storedVideo("a.mp4", "mine");
         WallpaperLiveHost host = open(true);
         java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
-        host.setStepRecorder(steps::add);
+        host.setStepRecorder(steps::add, step -> {});
         importInCard(host, steps, "b.mp4");
         java.io.File b = ScenePreview.videoDir();
         importInCard(host, steps, "c.mp4");
@@ -694,7 +827,7 @@ public class WallpaperLiveHostTest {
         java.io.File a = storedVideo("a.mp4", "mine");
         WallpaperLiveHost host = open(true);
         java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
-        host.setStepRecorder(steps::add);
+        host.setStepRecorder(steps::add, step -> {});
         importInCard(host, steps, "b.mp4");
         java.io.File staged = ScenePreview.videoDir();
         assertNotNull(staged);
@@ -755,7 +888,7 @@ public class WallpaperLiveHostTest {
         String id = savedShader("Waves");
         WallpaperLiveHost host = open(true);
         java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
-        host.setStepRecorder(steps::add);
+        host.setStepRecorder(steps::add, step -> {});
         host.previewMotion(WallpaperMotion.shader(id));
         assertEquals(WallpaperMotion.shader(id), ScenePreview.motion());
         assertTrue(host.hasPendingChanges());
@@ -847,7 +980,7 @@ public class WallpaperLiveHostTest {
         ShaderStore.apply(mActivity, mStore, WallpaperMotion.shader("abc"));
         WallpaperLiveHost host = open(true);
         java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
-        host.setStepRecorder(steps::add);
+        host.setStepRecorder(steps::add, step -> {});
         assertFalse(host.hasPendingChanges());
         tap(host.list().backToPhotoButton());
         ShadowLooper.idleMainLooper();
@@ -875,7 +1008,7 @@ public class WallpaperLiveHostTest {
         String id = savedShader("Waves");
         WallpaperLiveHost host = open(true);
         java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
-        host.setStepRecorder(steps::add);
+        host.setStepRecorder(steps::add, step -> {});
         host.previewMotion(WallpaperMotion.shader(id));
         assertEquals(WallpaperMotion.shader(id), ScenePreview.motion());
 
@@ -896,7 +1029,7 @@ public class WallpaperLiveHostTest {
     @Test
     public void aPhotoTriedWithNothingPlayingLeavesTheSceneAlone() {
         WallpaperLiveHost host = open(true);
-        host.setStepRecorder(step -> {});
+        host.setStepRecorder(step -> {}, step -> {});
         host.photoTries().tried(new java.io.File(mActivity.getCacheDir(), "p-2.png"));
         assertEquals(null, ScenePreview.motion());
         host.release();
@@ -907,7 +1040,7 @@ public class WallpaperLiveHostTest {
         String id = savedShader("Waves");
         WallpaperLiveHost host = open(true);
         java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
-        host.setStepRecorder(steps::add);
+        host.setStepRecorder(steps::add, step -> {});
         // The card's own path: a tap on a saved shader's tile.
         java.lang.reflect.Method pick = WallpaperLiveHost.class.getDeclaredMethod("pickShader", String.class);
         pick.setAccessible(true);

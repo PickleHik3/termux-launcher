@@ -7,8 +7,8 @@ The switch beside Contrast on the Global and Terminal cards (one stored value, o
 Off, the wallpaper's lightness range and ink are measured once from the whole still picture and
 every glass item (panes, Floats, widgets, the Dock, keyboard) takes its
 correction and ink tone from that one measurement, so moving an item changes nothing about it.
-On, each item measures the wallpaper behind itself (ADR 0014, amendment of 2026-11-20;
-`LegibilityScope`).
+On, each item measures the wallpaper behind itself (ADR 0014, amendments of 2026-11-20 and, for the
+terminals' windows, 2026-12-31; `LegibilityScope`, `WindowWallpaper`).
 _Avoid_: even-out (in user-facing text), per-item contrast
 
 **Ambient effect**:
@@ -146,6 +146,15 @@ property, set on the Global card. A surface **follows** Global where it holds no
 presets, the wallpaper policy and launcherctl write Global unless they name a surface.
 _Avoid_: Base (the earlier word, renamed in ADR 0031), default (the shipped value is the default; Global is what the
 user set), inherited and detached (the old flag words)
+
+**Ground**:
+What stands behind the windows, over the wallpaper: each page's tint, the Wallpaper tint round a
+Workspace's windows, what a bare window runs on to the screen's edges, and the colour under a Linux
+window that made room for the keyboard. Glass shows it, and ink on glass is measured on it. With Show
+wallpaper off it is one colour. `chrome/ScreenGround` keeps it and says when it changed;
+`GroundStripView` draws it. The **ground** of the **Backdrop layers** is another thing, a glass's own
+wallpaper frame.
+_Avoid_: dim, background
 
 **Guard**:
 One of three checks every layer's writer runs while the motion log is on: a **foreign writer** (a property the writer owns was changed by someone else), **landing wrote** (the landing frame changed something) and **crossing laid out** (a layout request from a pose writer, or one a pre-draw step made late in the frame, which draws the new look on the old layout). A guard logs and counts in the **Counter table** and never crashes.

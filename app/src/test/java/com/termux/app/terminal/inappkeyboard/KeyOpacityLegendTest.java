@@ -76,13 +76,13 @@ public class KeyOpacityLegendTest {
     @Test
     public void everyLegendReadsOnItsCapAsDrawnAtEveryKeyOpacity() {
         for (int face : new int[] {DARK_FACE, BRIGHT_FACE}) {
-            Theme.Palette theme = InAppKeyboardPaletteFactory.createGlass(context(), "system",
+            Theme.Palette theme = GlassKeys.palette(context(), "system",
                 GlassLook.SCHEME, new int[] {face});
             double themeEnter = minRatio(theme.actionLabelColor,
                 capsOn(theme.actionKeyBackground, Math.round(
                     100f * (theme.actionKeyBackground >>> 24) / 255f), theme, face));
             for (int percent : new int[] {0, 50, 100}) {
-                Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context(), "system",
+                Theme.Palette palette = GlassKeys.palette(context(), "system",
                     GlassLook.SCHEME, new int[] {face}, percent);
                 String at = "keys " + percent + "% on #" + Integer.toHexString(face);
                 assertReads(at + " letter", palette.labelColor,
@@ -99,9 +99,9 @@ public class KeyOpacityLegendTest {
     /** At 0 the caps are clear: the legends are chosen on the glass face itself. */
     @Test
     public void atZeroTheLegendsStandOnTheFace() {
-        Theme.Palette onDark = InAppKeyboardPaletteFactory.createGlass(context(), "system",
+        Theme.Palette onDark = GlassKeys.palette(context(), "system",
             GlassLook.SCHEME, new int[] {DARK_FACE}, 0);
-        Theme.Palette onBright = InAppKeyboardPaletteFactory.createGlass(context(), "system",
+        Theme.Palette onBright = GlassKeys.palette(context(), "system",
             GlassLook.SCHEME, new int[] {BRIGHT_FACE}, 0);
         assertTrue(ColorUtils.calculateContrast(onDark.labelColor | 0xFF000000, DARK_FACE) >= BODY_TEXT);
         assertTrue(ColorUtils.calculateContrast(onBright.labelColor | 0xFF000000, BRIGHT_FACE)
@@ -118,9 +118,9 @@ public class KeyOpacityLegendTest {
     @Test
     public void theThemesOpacityIsThePaletteAsBefore() {
         int[] faces = {DARK_FACE};
-        Theme.Palette before = InAppKeyboardPaletteFactory.createGlass(context(), "system",
+        Theme.Palette before = GlassKeys.palette(context(), "system",
             GlassLook.SCHEME, faces);
-        Theme.Palette theme = InAppKeyboardPaletteFactory.createGlass(context(), "system",
+        Theme.Palette theme = GlassKeys.palette(context(), "system",
             GlassLook.SCHEME, faces, TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_OPACITY);
         assertEquals(before.labelColor, theme.labelColor);
         assertEquals(before.functionLabelColor, theme.functionLabelColor);
@@ -142,7 +142,7 @@ public class KeyOpacityLegendTest {
         assertEquals(0xFF404040, InAppKeyboardPaletteFactory.secondaryOf(0xFF000000));
         assertEquals(0xFFBFBFBF, InAppKeyboardPaletteFactory.secondaryOf(0xFFFFFFFF));
         for (int face : new int[] {DARK_FACE, BRIGHT_FACE}) {
-            Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context(), "light",
+            Theme.Palette palette = GlassKeys.palette(context(), "light",
                 GlassLook.SCHEME, new int[] {face}, 0);
             String at = "on #" + Integer.toHexString(face);
             assertReads(at + " Ctrl as drawn",
@@ -154,7 +154,7 @@ public class KeyOpacityLegendTest {
             assertReads(at + " letter", palette.labelColor, new int[] {face});
         }
         int mid = 0xFF8C8C8C;
-        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context(), "light",
+        Theme.Palette palette = GlassKeys.palette(context(), "light",
             GlassLook.SCHEME, new int[] {mid}, 0);
         double white = ColorUtils.calculateContrast(0xFFBFBFBF, mid);
         double black = ColorUtils.calculateContrast(0xFF404040, mid);

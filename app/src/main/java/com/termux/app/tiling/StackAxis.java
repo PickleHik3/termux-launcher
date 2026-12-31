@@ -15,8 +15,7 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
  *
  * <p>Everything that depends on the axis asks here: where a place stands ({@link #offsetXPx},
  * {@link #offsetYPx}), how a throw moves the stack ({@link #placeVelocity}), what a focus direction does at a Workspace's edge ({@link #stepOf}, read by
- * {@link Windows#neighbour}), where Home goes as the stack leaves it, and whether the wallpaper
- * drifts down ({@link #wallpaperDriftsDown}). Pure: no Android views.
+ * {@link Windows#neighbour}), and where Home goes as the stack leaves it. Pure: no Android views.
  */
 public enum StackAxis {
     BELOW,
@@ -112,26 +111,6 @@ public enum StackAxis {
         if (target < 0f) return target;
         if (target > max) return target - max;
         return 0f;
-    }
-
-    /** The stack's x shift of Home's column at {@code travel} (0 at rest, 1 wholly away), px. */
-    public float homeShiftXPx(float travel, int widthPx) {
-        return sideways() ? -travel * widthPx : 0f;
-    }
-
-    /** The stack's y shift of Home's column at {@code travel} (0 at rest, 1 wholly away), px. */
-    public float homeShiftYPx(float travel, int heightPx) {
-        return sideways() ? 0f : -travel * heightPx;
-    }
-
-    /**
-     * Whether the wallpaper drifts down as the stack moves, and keeps its reach below the home
-     * view: only under {@link #BELOW}. Beside, the stack pans the picture sideways along Home's
-     * line by the reach to the right Home's pages share ({@code WallCanvas#besidePanPx}), and it
-     * holds still down the Workspaces.
-     */
-    public boolean wallpaperDriftsDown() {
-        return !sideways();
     }
 
     /**

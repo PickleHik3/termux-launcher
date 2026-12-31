@@ -38,6 +38,8 @@ public class AiPagePlaceTest {
         @Override public void turnSettingOn() { calls.add("turnOn"); settingOn = true; }
         @Override public boolean laidOut() { return settingOn && wallShowsWhenOn; }
         @Override public boolean inFront() { return front; }
+        @Override public boolean behind() { return front; }
+        @Override public boolean besideWorkspace() { return false; }
         @Override public boolean goToPage(boolean animate) {
             calls.add("goToPage");
             if (!laidOut()) return false;
@@ -95,6 +97,16 @@ public class AiPagePlaceTest {
         assertFalse(place.inFront());
         assertTrue(place.show());
         assertTrue(place.inFront());
+    }
+
+    /** Turned off with a Workspace over it: what Home's row stands on is no Assistant page any more. */
+    @Test public void aPageTheWallNoLongerLaysOutIsNotBehindEither() {
+        FakeHost host = new FakeHost(true);
+        AiPagePlace place = new AiPagePlace(host);
+        place.show();
+        assertTrue(place.behind());
+        host.settingOn = false;
+        assertFalse(place.behind());
     }
 
     @Test public void aPageTheWallCannotShowIsAFailedWayIn() {

@@ -80,7 +80,6 @@ public class PaneGlassTilesTest {
         @Override public float paneGlassCornerRadiusPx() { return 0f; }
         @Override public int paneGapDp() { return 0; }
         @Nullable @Override public GlassRefraction.Look paneGlassRefraction() { return look; }
-        @Override public int paneGlassVeil(@NonNull Rect rootRect) { return 0; }
         @Nullable @Override public Drawable paneGlassRim(float radiusPx) {
             rims++;
             return new ColorDrawable(0);

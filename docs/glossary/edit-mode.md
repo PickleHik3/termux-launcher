@@ -77,7 +77,7 @@ panes, and the screen effect over every pane), Shape (Frame a single terminal, F
 Corner radius, which follows **Global** until moved, Gap between panes, Title bar position, where the
 Workspaces stand), Terminal (font, size, cursor and its trail, for every terminal) and Display (the
 Display's scale, touch and keyboard). The Wallpaper card holds the picker itself (Photo, Video and
-Shader, recent thumbnails, the Android picker, a crop glyph for framing on the live screen), Wallpaper
+Shader, recent thumbnails, and **+** for Android's picker with the framing step after it), Wallpaper
 tint, Parallax and the **Depth effects** switch (the theme and Colours from wallpaper are on the Global
 card's Colour tab). The live screen is the preview. A picked photo, video or shader, and the Depth
 effects layers, show in the launcher at once and are kept only on Done (a tried video plays from a

@@ -50,6 +50,19 @@ and in the source files' own headers. The same texts are in the app's
   `scripts/tts-eval/` and `scripts/parakeet_replay_server.py` use the same upstream work.
   The adaptations change language, runtime integration, chunking and decoding; their comments
   describe the changes. This code ships in the APK; the model weights described below do not.
+- **[Phonon engine](https://github.com/gradium-ai/xn-ptts)** (`ptts` 0.10.2, with `xn` 0.2.17 by Laurent
+  Mazare) — MIT OR Apache-2.0 — by Gradium. `libtlphonon.so` is built from the unmodified crates and the
+  small binding in `phonon-host/`; it ships in the APK for arm64-v8a and x86_64. It statically links the
+  Rust standard library and the crates pinned in `phonon-host/Cargo.lock`, whose license texts are in
+  THIRD_PARTY_LICENSES.txt.
+- **[LiteRT-Models, TinyASR sample](https://github.com/john-rocky/LiteRT-Models)** — Apache-2.0.
+  `TinyAsrFeatures.java`, `TinyAsrPack.java`, `TinyAsrSearch.java` and `TinyAsrSttRuntime.java`
+  adapt the sample's `Mel.kt` and `TinyAsr.kt`, as the headers of the files say. The adaptations
+  change language, runtime integration and the search's bookkeeping. This code ships in the APK;
+  no TinyASR model does.
+- **[TinyASR](https://github.com/dkaraush/tinyasr)** — Apache-2.0. `TinyAsrWords.java` (the lean towards
+  the user's own words) follows the method of its `context.rs`; it was written anew in Java and takes only
+  phrases the user listed.
 - **[LiquidGlass](https://github.com/shayann07/liquidglass)** — Apache-2.0 — LiquidGlass
   contributors. The glass slab's superellipse lens profile and its self-bounding Snell shift (the
   tangent-difference form of `snellShift`) in `app/.../chrome/GlassSlab.java` and the AGSL in
@@ -316,11 +329,19 @@ by URL or from a file remain under the terms of their own model cards.
 
 ### Speech input models
 
+- **[TinyASR](https://huggingface.co/litert-community/TinyASR)** — Apache-2.0 — the language packs by
+  [dkaraush](https://github.com/dkaraush/tinyasr), converted for LiteRT by litert-community. They were
+  trained mainly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet,
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), whose dataset card credits the sources.
+- **[Parakeet Redux](https://huggingface.co/litert-community/parakeet-redux)** — CC-BY-4.0 — NVIDIA's
+  Parakeet, licensed under
+  [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/), converted
+  for LiteRT and quantized by litert-community, with its tokenizer.
 - **[Whisper ACFT](https://huggingface.co/litert-community/whisper-acft)** (base, base.en, small,
   small.en) — Apache-2.0 — the audio-context fine-tuned checkpoints by
   [FUTO](https://github.com/futo-org/whisper-acft) of OpenAI's Whisper (Copyright (c) 2022 OpenAI),
   converted for LiteRT by litert-community. Their `tokenizer.json` files come from the matching
-  `openai/whisper-*` repositories, Apache-2.0.
+  `openai/whisper-*` repositories, Apache-2.0. The page offers small; the others serve phones that have them.
 - **[Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)** — CC-BY-4.0 —
   by NVIDIA, licensed under
   [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
@@ -328,7 +349,7 @@ by URL or from a file remain under the terms of their own model cards.
   [litert-community](https://huggingface.co/litert-community/parakeet-tdt-0.6b-v3), which changes
   the format and quantization of NVIDIA's weights, and the tokenizer from NVIDIA's own repository.
   That conversion's model card says Apache-2.0, but the CC-BY-4.0 terms of NVIDIA's weights still
-  apply.
+  apply. The page no longer offers it; it serves phones that have it.
 
 ### Speech output model
 
@@ -344,6 +365,11 @@ by URL or from a file remain under the terms of their own model cards.
   and `g2p_meta.json`, OpenPhonemizer's checkpoint converted for LiteRT) — MIT — Copyright (c) 2021
   Axel Springer News Media & Tech GmbH & Co. KG - Ideas Engineering. The MIT terms are those of the
   nlohmann/json notice below with this copyright line.
+
+- **[Phonon 31M](https://huggingface.co/gradium/phonon-31m-en)** and four of the
+  **[Phonon voices](https://huggingface.co/gradium/phonon-voices)** — Apache-2.0 — by Gradium. The app
+  downloads the q8 weights, the configuration, the tokenizer and the voice files as Gradium publishes
+  them. The bundled engine that runs them is credited under Vendored and adapted code above.
 
 No GPL phonemizer (espeak-ng) is used or downloaded.
 
@@ -420,7 +446,7 @@ SOFTWARE.
 
 [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) reproduces the individual license notices
 from the pinned X11 dependencies, Noctalia, Nerd Fonts and its glyph sources, Chromium, DrJava,
-OpenAI CLIP, and the `tlstore-ui` crates and font. It is bundled
+OpenAI CLIP, the `tlstore-ui` crates and font, and the Phonon engine's crates. It is bundled
 with this document in the app's Open-source licenses screen. Source URLs identify each notice's
 origin; the X11 revisions are those pinned by termux-x11 at
 `9df8b767645aa0d0a2f2576767449df55b41962f`.

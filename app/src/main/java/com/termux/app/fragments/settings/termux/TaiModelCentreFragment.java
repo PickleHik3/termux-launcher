@@ -33,6 +33,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.TaiDeviceCapabilities;
+import com.termux.ai.ModelSize;
+import com.termux.ai.TinyAsrLanguages;
 import com.termux.ai.TaiDownloadEngine;
 import com.termux.ai.ModelAvailability;
 import com.termux.ai.TaiDownloadHub;
@@ -56,6 +58,7 @@ import com.termux.ai.TaiSpeechModels;
 import com.termux.ai.TaiTierPolicy;
 import com.termux.ai.TaiReadAloud;
 import com.termux.ai.TaiTtsModels;
+import com.termux.ai.TaiTtsVoices;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.SettingsGroupDecoration;
 import com.termux.app.fragments.settings.SettingsPageTitle;
@@ -124,7 +127,7 @@ public class TaiModelCentreFragment extends Fragment
     private static final String ACTION_TOKEN = "huggingface-token";
     // The rows of a model's own page.
     private static final String ACTION_USE = "model-use:";
-    private static final String ACTION_WINDOW = "model-window";
+    private static final String ACTION_LANGUAGES = "model-languages";
     private static final String ACTION_VOICE = "model-voice";
     private static final String ACTION_LOAD = "model-load";
     private static final String ACTION_PARAMETERS = "model-parameters";
@@ -745,10 +748,9 @@ public class TaiModelCentreFragment extends Fragment
         if (row.voiceOutput) {
             addPageRow(items, opens(ACTION_VOICE, R.string.tai_centre_voice_settings, ""));
         } else if (row.speech) {
-            int window = TaiSpeechModels.windowSeconds(spec);
-            if (TaiSpeechActions.otherWindow(spec) > 0 && window > 0) {
-                addPageRow(items, opens(ACTION_WINDOW, R.string.speech_model_window_label,
-                    getString(R.string.tai_fn_window_value, window)));
+            if (TaiSpeechModels.isTinyAsr(spec.id)) {
+                addPageRow(items, opens(ACTION_LANGUAGES, R.string.speech_languages_title,
+                    TaiSpeechLanguagesSheet.names(context, TinyAsrLanguages.chosen(context))));
             }
         } else if (isChatModel(row, spec)) {
             if (!inMemory) addPageRow(items, opens(ACTION_LOAD, R.string.termux_ai_model_load_action, ""));
@@ -792,8 +794,8 @@ public class TaiModelCentreFragment extends Fragment
         if (mode != MODE_MODEL || row == null || spec == null) return false;
         if (id.startsWith(ACTION_USE)) {
             toggleUse(context, spec, id.substring(ACTION_USE.length()));
-        } else if (ACTION_WINDOW.equals(id)) {
-            TaiSpeechActions.showWindowDialog(context, spec, TaiSpeechActions.otherWindow(spec), this::rebuild);
+        } else if (ACTION_LANGUAGES.equals(id)) {
+            changeLanguages(context, spec);
         } else if (ACTION_VOICE.equals(id)) {
             openVoiceSettings();
         } else if (ACTION_LOAD.equals(id)) {
@@ -808,6 +810,14 @@ public class TaiModelCentreFragment extends Fragment
             return false;
         }
         return true;
+    }
+
+    private void changeLanguages(@NonNull Context context, @NonNull TaiModelSpec spec) {
+        TaiSpeechLanguagesSheet.change(context, spec, () -> {
+            if (!isAdded()) return;
+            loadInstalled(requireContext());
+            rebuild();
+        });
     }
 
     /** A "Used for" switch: on makes this model the feature's choice, off gives the choice back. */
@@ -958,8 +968,9 @@ public class TaiModelCentreFragment extends Fragment
         row.voiceOutput = group == TaiFunctionRows.Group.VOICE_OUTPUT;
         row.highlighted = entry.modelId.equals(highlightKey);
         row.title = group == TaiFunctionRows.Group.SPEECH ? centreName(entry.modelId, entry.displayName, null, true) : entry.displayName;
-        String size = entry.sizeEstimate == null || entry.sizeEstimate.isEmpty()
-            ? TaiModelCentreRows.formatBytes(entry.sizeBytes) : entry.sizeEstimate;
+        String size = TaiSpeechModels.isTinyAsr(entry.modelId) ? ModelSize.text(ModelSize.catalog(context).bytesOf(entry.modelId))
+            : entry.sizeEstimate == null || entry.sizeEstimate.isEmpty()
+                ? TaiModelCentreRows.formatBytes(entry.sizeBytes) : entry.sizeEstimate;
         // What it turns on says what kind it is; a model no feature here uses still says its kind.
         String turnsOn = TaiFunctionRows.forLine(env, get.item.info, labels);
         row.subtitle = !turnsOn.isEmpty() ? turnsOn : getString(group == TaiFunctionRows.Group.SPEECH
@@ -990,11 +1001,11 @@ public class TaiModelCentreFragment extends Fragment
             // The failed download said it in the app's language, which needsToken cannot read.
             gatedNote = error.equals(getString(R.string.tai_centre_gated_note));
         } else if (gpuAdvice != null) {
-            row.note = TaiSpeechActions.gpuAdviceLine(context, gpuAdvice, false);
+            row.note = TaiSpeechActions.gpuAdviceLine(context, gpuAdvice);
             row.dimmed = gpuAdvice == TaiSpeechGpuAdvice.Advice.NO_GPU;
             if (gpuAdvice == TaiSpeechGpuAdvice.Advice.RECOMMENDED) row.pillPrimary = getString(R.string.speech_gpu_advice_recommended);
-        } else if (TaiModelCatalog.PARAKEET_TDT_V3_ID.equals(entry.modelId)) {
-            String warning = TaiSpeechActions.parakeetRamWarning(context, deviceMemory(context));
+        } else if (group == TaiFunctionRows.Group.SPEECH && TaiSpeechModels.isParakeet(entry.modelId, null)) {
+            String warning = TaiSpeechActions.parakeetRamWarning(context, entry.modelId, deviceMemory(context));
             row.note = warning == null ? "" : warning;
         } else if (group == TaiFunctionRows.Group.SPEECH && TaiSpeechActions.isSmall(entry.modelId) && deviceMemory(context) > 0L
             && deviceMemory(context) < TaiSpeechActions.SMALL_MIN_MEMORY_BYTES) {
@@ -1150,9 +1161,10 @@ public class TaiModelCentreFragment extends Fragment
         for (TaiModelSpec spec : speech) {
             TaiModelCentreAdapter.ModelRow row = new TaiModelCentreAdapter.ModelRow(spec.id, true, spec, TaiModelCatalog.get(spec.id));
             row.title = centreName(spec.id, spec.displayName, spec.localPath, true);
-            int window = TaiSpeechModels.windowSeconds(spec);
             StringBuilder subtitle = new StringBuilder(kindLine(context, true, spec.sizeBytes, false));
-            if (window > 0) subtitle.append(" · ").append(getString(R.string.speech_model_window_summary, window));
+            if (TaiSpeechModels.isTinyAsr(spec.id)) {
+                subtitle.append(" · ").append(TaiSpeechLanguagesSheet.names(context, TinyAsrLanguages.chosen(context)));
+            }
             if (spec.id.equals(voiceId)) subtitle.append(" · ").append(getString(R.string.tai_centre_meta_voice_input));
             row.subtitle = subtitle.toString();
             row.pillPrimary = spec.id.equals(voiceId) ? getString(R.string.tai_centre_pill_in_use) : "";
@@ -1163,7 +1175,7 @@ public class TaiModelCentreFragment extends Fragment
             TaiModelCentreAdapter.ModelRow row = new TaiModelCentreAdapter.ModelRow(spec.id, true, spec, TaiModelCatalog.get(spec.id));
             row.voiceOutput = true;
             row.title = spec.displayName;
-            row.subtitle = voiceKindLine(context, spec.sizeBytes) + " · " + new TaiSettings(context).getTtsVoice();
+            row.subtitle = voiceKindLine(context, spec.sizeBytes) + " · " + new TaiSettings(context).getTtsVoice(TaiTtsVoices.of(spec));
             row.extra = usedBy.getOrDefault(spec.id, "");
             addModelRow(items, row);
         }
@@ -1509,37 +1521,32 @@ public class TaiModelCentreFragment extends Fragment
 
     /**
      * Starts the download of a catalogue entry, the way the Centre's Install button and the function
-     * picker sheet both do: a voice model is a plain download, a Whisper model first asks size,
-     * language and window, anything else just starts. {@code context} must be an activity (the Whisper
-     * sheet is a dialog).
+     * picker sheet both do: TinyASR first asks which languages, anything else just starts.
+     * {@code context} must be an activity (the languages are a sheet).
      */
     static void installEntry(@NonNull Context context, @NonNull TaiModelCatalog.CatalogEntry entry,
                              @NonNull InstallListener listener) {
         String modelId = entry.modelId;
         if (TaiModelCatalog.ttsEntries().containsKey(modelId)) {
-            // A voice model needs no window and no "use for" choice.
-            requestInstall(context, modelId, false, 0, listener);
+            // A voice model needs no "use for" choice.
+            requestInstall(context, modelId, false, listener);
             return;
         }
         boolean speech = entry.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT)
             || TaiModelCatalog.speechEntries().containsKey(modelId);
-        if (speech && TaiSpeechActions.isWhisper(modelId)) {
-            TaiSpeechInstallSheet.show(context, modelId, new TaiSettings(context).getSttWindowSeconds(),
-                TaiDeviceCapabilities.detect(context).memoryBytes,
-                new TaiModelStore(context.getApplicationContext()).getInstalledUserModels().keySet(),
-                TaiSpeechModels.activeModelId(context),
-                (chosen, window) -> requestInstall(context, chosen, true, window, listener));
+        if (TaiSpeechModels.isTinyAsr(modelId)) {
+            TaiSpeechLanguagesSheet.install(context, () -> requestInstall(context, modelId, true, listener));
             return;
         }
-        requestInstall(context, modelId, speech, speech ? TaiSpeechActions.PARAKEET_WINDOW_SECONDS : 0, listener);
+        requestInstall(context, modelId, speech, listener);
     }
 
     /**
      * The request itself: the space pre-check the engine would apply anyway (so a refusal is said
      * before anything starts), then the download call off the main thread. A speech model that is
-     * already here (the Whisper sheet can land on one) is a choice of voice model, not a download.
+     * already here is a choice of voice model, not a download.
      */
-    static void requestInstall(@NonNull Context context, @NonNull String modelId, boolean speech, int windowSeconds,
+    static void requestInstall(@NonNull Context context, @NonNull String modelId, boolean speech,
                                @NonNull InstallListener listener) {
         Context app = context.getApplicationContext();
         TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(modelId);
@@ -1554,7 +1561,7 @@ public class TaiModelCentreFragment extends Fragment
             listener.onInstallState(modelId, false, null);
             return;
         }
-        long needed = windowSeconds > 0 ? entry.withWindow(windowSeconds).sizeBytes : entry.sizeBytes;
+        long needed = ModelSize.catalog(app).bytesOf(modelId);
         File volume = modelsVolume(app);
         String refusal = spaceRefusal(app, volume.getUsableSpace(), volume.getTotalSpace(), needed);
         if (refusal != null) {
@@ -1571,9 +1578,9 @@ public class TaiModelCentreFragment extends Fragment
                 } else if (firstVoiceModel && noPendingVoiceChoice(app)) {
                     // The first speech model on the phone becomes the one voice input uses as
                     // soon as it lands; later ones wait for "Use for...".
-                    result = TaiSpeechModels.startDownload(app, modelId, windowSeconds);
+                    result = TaiSpeechModels.startDownload(app, modelId);
                 } else {
-                    result = TaiManager.getInstance(app).modelManagement().downloadSpeechModel(modelId, windowSeconds);
+                    result = TaiManager.getInstance(app).modelManagement().downloadCatalogModel(modelId);
                 }
             } catch (JSONException | RuntimeException ignored) {
             }
@@ -1588,7 +1595,7 @@ public class TaiModelCentreFragment extends Fragment
         });
     }
 
-    /** A window switch or an earlier first download already holds the one pending voice choice. */
+    /** More languages or an earlier first download already holds the one pending voice choice. */
     private static boolean noPendingVoiceChoice(@NonNull Context context) {
         String pending = new TaiSettings(context).getSttPendingDownloadJson();
         return pending == null || pending.isEmpty();
@@ -1645,13 +1652,12 @@ public class TaiModelCentreFragment extends Fragment
             });
         } else if (row.speech) {
             if (!servedFunctions(spec).isEmpty()) items.add(Menu.NONE, 1, Menu.NONE, R.string.tai_fn_use_for);
-            int other = TaiSpeechActions.otherWindow(spec);
-            if (other > 0) items.add(Menu.NONE, 2, Menu.NONE, R.string.speech_model_action_window);
+            if (TaiSpeechModels.isTinyAsr(spec.id)) items.add(Menu.NONE, 2, Menu.NONE, R.string.speech_languages_title);
             items.add(Menu.NONE, 3, Menu.NONE, R.string.speech_model_action_delete);
             menu.setOnMenuItemClickListener(item -> {
                 switch (item.getItemId()) {
                     case 1: showUseFor(context, spec); break;
-                    case 2: TaiSpeechActions.showWindowDialog(context, spec, other, this::rebuild); break;
+                    case 2: changeLanguages(context, spec); break;
                     default: confirmDeleteSpeech(context, spec); break;
                 }
                 return true;

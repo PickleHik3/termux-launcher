@@ -332,6 +332,61 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
     }
 
+    // ---- The page behind a Workspace ---------------------------------------------------------
+
+    /**
+     * Home from a Workspace that was reached from the Assistant's page: the wall turns from that page to Home behind
+     * the Workspace first. The keyboard up then is the Workspace's: it stays, and the Assistant's page was not left with it.
+     */
+    @Test
+    public void aWallThatTurnsBehindAWorkspaceLeavesItsKeyboardAlone() {
+        turnsFromTheAssistantToHome(true);
+        assertTrue("the Workspace's keyboard stays", mKeyboard.isVisible());
+        assertFalse("and is not remembered as the Assistant's", assistantKeyboardRemembered());
+    }
+
+    /** The same turn with no Workspace over it: the Assistant's page was left with its keyboard up. */
+    @Test
+    public void aWallThatTurnsInFrontRemembersThePagesKeyboard() {
+        turnsFromTheAssistantToHome(false);
+        assertFalse("Home has none", mKeyboard.isVisible());
+        assertTrue(assistantKeyboardRemembered());
+    }
+
+    /** From a Workspace straight to Home's other page: Home's pages turn behind it, and its keyboard stays. */
+    @Test
+    public void homesPagesThatTurnBehindAWorkspaceLeaveItsKeyboardAlone() {
+        ReflectionHelpers.setField(mActivity, "mInFront", new com.termux.app.page.InFront(
+            () -> com.termux.app.page.PageKind.HOME, () -> true));
+        ReflectionHelpers.setField(mActivity, "mLastWallPage", com.termux.app.page.PageKind.HOME);
+        // Home turned from page 7 to page 8.
+        ReflectionHelpers.setField(mActivity, "mHomeKeyboardPageId", 7);
+        ReflectionHelpers.setField(mActivity, "mHomeSeam", new com.termux.app.launcher.home.HomeWallSeam(
+            () -> null, () -> com.termux.app.wall.WallPagesStore.open(mActivity).current(), () -> java.util.Collections.singletonList(8)));
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        ReflectionHelpers.callInstanceMethod(mActivity, "onHomePageAtRest");
+        assertTrue("the Workspace's keyboard stays", mKeyboard.isVisible());
+    }
+
+    private void turnsFromTheAssistantToHome(boolean behindAWorkspace) {
+        ReflectionHelpers.setField(mActivity, "mInFront", new com.termux.app.page.InFront(
+            () -> com.termux.app.page.PageKind.HOME, () -> behindAWorkspace));
+        ReflectionHelpers.setField(mActivity, "mLastWallPage", com.termux.app.page.PageKind.ASSISTANT);
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        assertTrue(mKeyboard.isVisible());
+        ReflectionHelpers.callInstanceMethod(mActivity, "syncWallKeyboard",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.page.PageKind.class, com.termux.app.page.PageKind.HOME),
+            ReflectionHelpers.ClassParameter.from(boolean.class, true),
+            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+    }
+
+    private boolean assistantKeyboardRemembered() {
+        com.termux.app.place.PlaceLayoutStore store = ReflectionHelpers.callInstanceMethod(mActivity, "placeLayoutStore");
+        return store.wasKeyboardOpen(com.termux.app.page.PageKind.ASSISTANT);
+    }
+
     // ---- Round 9 (Codex review 0e3be) -------------------------------------------------------
 
     /** #2: switching off under the handle's drag goes through; a drag that settles up lands on nothing. */
