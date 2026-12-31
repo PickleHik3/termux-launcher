@@ -24,7 +24,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** What an answer made and changed, under its words: a tile for each file, pushed sideways, with what came and went in it (ADR 0097). */
+/** What an answer made and changed, under its words: a tile for each file, pushed sideways, with what came and went in it (ADR 0099). */
 @SuppressLint("ViewConstructor")
 final class AssistantFilesView extends HorizontalScrollView {
 

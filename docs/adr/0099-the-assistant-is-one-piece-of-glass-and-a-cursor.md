@@ -27,7 +27,9 @@ chose from drawings that could be tapped, and then: it turns; bubbles on the pag
    one line more on top. A question opens there with its answers. An end says how it went until it was looked at. Nothing
    floats over a terminal.
 6. **The line opens into the chat, in the Dock's glass** (`AssistantDockChat`). It takes the room of the Dock's rows, as
-   tall as what there is to read and at most half of the room; the Workspace gets the rest. There it is a text with the
+   tall as what there is to read and at most half of the room; the Workspace gets the rest. No terminal
+   changes its place for it: which way the splits lie is decided without the Assistant's share, and they give up the
+   room once the Dock has grown over it. There it is a text with the
    question as its heading, not bubbles: next to a terminal it is read, and the glass is narrow. A tap on the place over
    it, Back, or a swipe down makes it a line again. One button opens it on the page.
 7. **It can be called from any place**: the Dock's button, a key, Search, or Android's assistant gesture

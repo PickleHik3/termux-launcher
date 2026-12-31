@@ -52,7 +52,9 @@ notification; every swipe on the Dock; the user's own buttons on the page's Dock
 - [x] E. The chat inside the Dock's glass
 - [x] F. The thread, and all changes
 - [x] G. Another app, the notification, the share icon, the setting that goes
-- [ ] H. Docs, translations, decision record, tests, emulator in dark and light, frames
+- [x] H. Docs, translations, decision record, tests, emulator in dark and light
+
+Not measured: what the turning cursor costs a phone's battery and frames (the emulator draws too slowly to tell).
 
 ## Taken from feat/assistant-on-dock
 

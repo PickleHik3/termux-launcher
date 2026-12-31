@@ -22,7 +22,7 @@ import com.termux.app.window.WindowLayers;
 
 /**
  * A card at what was tapped, on the page or on the Dock: over it in the screen's lower half, else under it. One at a time.
- * On the page it is a piece of the page's own glass that grows out of what opened it, over the page darkened (ADR 0097).
+ * On the page it is a piece of the page's own glass that grows out of what opened it, over the page darkened (ADR 0099).
  */
 public final class AssistantPopupCard {
     private static final float EDGE_DP = 16f, GAP_DP = 8f, CORNER_DP = 24f, MOST_DP = 424f;

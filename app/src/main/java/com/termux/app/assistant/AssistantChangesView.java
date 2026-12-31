@@ -22,7 +22,7 @@ import java.util.List;
 
 /**
  * All an answer changed, in the chat's place: a card for each file with the lines that came and went, and the way back.
- * The field under it says what is to be changed about that (ADR 0097).
+ * The field under it says what is to be changed about that (ADR 0099).
  */
 @SuppressLint("ViewConstructor")
 final class AssistantChangesView extends NestedScrollView {

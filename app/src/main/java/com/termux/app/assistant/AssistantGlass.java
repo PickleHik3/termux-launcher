@@ -18,7 +18,7 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle;
 
 /**
- * One piece of the glass the Assistant's controls and cards are made of (ADR 0097): a body lit from its upper left, a
+ * One piece of the glass the Assistant's controls and cards are made of (ADR 0099): a body lit from its upper left, a
  * light edge on top and a hairline all round. It blurs nothing by itself: the page under it is blurred already, and what
  * opens in the Dock stands on the Dock's own glass.
  */

@@ -68,17 +68,17 @@ wide, once in each Dock. A second one, and one the user named or gave a swipe up
 Code: `AssistantStatus`, `AssistantDock`, `DockAssistant`, `DockAssistantDrawer`.
 _Avoid_: AI button, status dot
 
-**Assistant's cursor** (ADR 0097):
+**Assistant's cursor** (ADR 0099):
 The Assistant's sign everywhere: a terminal's cursor that turns while it works, a "!" when it needs the user, a check, a
 cross. Code: `CursorSign`, `CursorView`.
 _Avoid_: face, bot, spinner
 
-**Assistant's line** (ADR 0097):
+**Assistant's line** (ADR 0099):
 The one line on top of a Dock in every place but the Assistant's page, while a chat works, asks or has ended unseen
 (`PlaceLine`, `AssistantDockLine`). A question opens in it.
 _Avoid_: job card, pill, banner
 
-**Dock chat** (ADR 0097):
+**Dock chat** (ADR 0099):
 The chat open inside the Dock's glass, in the place of its rows, as a text (`AssistantDockChat`). It is the page's one
 view, lent to the Dock. Called, it is the text field alone, with what is on the screen as the chip **This screen**.
 _Avoid_: overlay, sheet, mini chat
@@ -202,7 +202,7 @@ The first line of the Assistant's Dock: a view its page lends the Dock (`PageDoc
 item of the layout. A question, an error, an offer or the answer's checklist opens in it, and the Dock grows by that.
 It is one thing at a time: the words, the job with its step and Stop, or a question. Over a Dock that holds only buttons
 and the model it stands free, with the folder, the model and those buttons over it, and the Dock is not drawn (`FreeField`,
-ADR 0097). Beside a side Dock it stands at the foot of the page. In code the view is `AssistantComposer`.
+ADR 0099). Beside a side Dock it stands at the foot of the page. In code the view is `AssistantComposer`.
 _Avoid_: message box, composer, input pill
 
 **Folded tabs**, or **capsules** (#487; a mode since 2026-12-16, spec

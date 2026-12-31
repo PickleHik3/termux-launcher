@@ -454,7 +454,7 @@ public class AssistantComposerTest {
         return new AssistantComposer.Work(plan == null ? "" : "2 of 3", says, false, plan, System.currentTimeMillis() - 14_000L);
     }
 
-    /** ADR 0097: while an answer is written the capsule is the job, and its checklist opens over that. */
+    /** ADR 0099: while an answer is written the capsule is the job, and its checklist opens over that. */
     @Test
     public void theCapsuleIsTheJobAndOpensItsChecklist() {
         AssistantComposer c = free();
@@ -523,7 +523,7 @@ public class AssistantComposerTest {
         assertNull("the caret stands before the field's own words", shownText(c, "Thinking"));
     }
 
-    /** ADR 0097: under all the changes the field says what to change, and the button beside it leads back. */
+    /** ADR 0099: under all the changes the field says what to change, and the button beside it leads back. */
     @Test
     public void underTheChangesItAsksWhatToChange() {
         AssistantComposer c = free();

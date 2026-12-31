@@ -15,7 +15,7 @@ import com.termux.app.page.PlaceLine;
 import com.termux.app.touch.OneFinger;
 
 /**
- * The page's one view while it is open in a place's Dock (ADR 0097), in the room of that one's rows: called, its field
+ * The page's one view while it is open in a place's Dock (ADR 0099), in the room of that one's rows: called, its field
  * alone, for a question about what is on the screen; looked into, the chat over it as a text. A tap beside it puts it
  * away. Main thread.
  */

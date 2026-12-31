@@ -848,7 +848,7 @@ public class AssistantChatViewTest {
         return found.stream().filter(View::isShown).findFirst().orElse(null);
     }
 
-    /** ADR 0097: an answer is its words in a bubble, no wider than they need, and under that how long it took, Copy and its menu. */
+    /** ADR 0099: an answer is its words in a bubble, no wider than they need, and under that how long it took, Copy and its menu. */
     @Test
     public void anAnswerIsABubbleWithItsEndUnderIt() {
         String full = String.join(" ", java.util.Collections.nCopies(40, "words"));

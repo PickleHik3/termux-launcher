@@ -17,7 +17,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Whether the Assistant's page needs its Dock drawn at all (ADR 0097), pure. A Dock that holds only buttons and the model
+ * Whether the Assistant's page needs its Dock drawn at all (ADR 0099), pure. A Dock that holds only buttons and the model
  * is not: the page's field stands free, and carries them. One with an item that draws itself (apps, a clock, the
  * battery) is drawn as anywhere else, and the field stands over its rows.
  */

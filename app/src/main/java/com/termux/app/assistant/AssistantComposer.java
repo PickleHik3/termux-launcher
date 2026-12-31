@@ -39,7 +39,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * The foot of the Assistant's page (ADR 0097): over it the pills of what the chat has (the folder it works in, the model,
+ * The foot of the Assistant's page (ADR 0099): over it the pills of what the chat has (the folder it works in, the model,
  * the user's own Dock buttons, then the files that go with the next question and the terminals shared with the chat);
  * under them the way to the chats, and the capsule. That is the text field, one line that grows to six (three in
  * landscape) and then scrolls inside, with Attach at its start and one round button at its end: the microphone, Send once
