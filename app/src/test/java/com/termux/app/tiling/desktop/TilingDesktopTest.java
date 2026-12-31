@@ -12857,6 +12857,65 @@ public class TilingDesktopTest {
         assertFalse(told.contains("stands"));
     }
 
+    /** The pane's spot is where it stands on the screen now, in window {@code column} of the place at {@code level}. */
+    private static void standsOnItsSpot(@NonNull TilingDesktop desktop, long pane, int level, int column) {
+        com.termux.app.glass.WindowSpot spot = frame(desktop, pane).spot();
+        int[] at = new int[2];
+        frame(desktop, pane).getLocationOnScreen(at);
+        assertEquals("pane " + pane, new android.graphics.Rect(at[0], at[1], at[0] + frame(desktop, pane).getWidth(),
+            at[1] + frame(desktop, pane).getHeight()), spot.onScreen);
+        assertEquals("pane " + pane, level, spot.level);
+        assertEquals("pane " + pane, column, spot.column);
+    }
+
+    /**
+     * What a terminal's text stands on is read at its window's spot, which is known before the window comes in view
+     * and is the same all through the slide there: read where it slid, the text changed its colours on landing.
+     */
+    @Test public void aWindowsSpotIsWhereItWillRest() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long second = desktop.stack().focusedPaneId();
+        standsOnItsSpot(desktop, second, 1, 1);
+        android.graphics.Rect away = frame(desktop, first).spot().onScreen;
+
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(true, -1));
+        screen.follow(((TilingDesktopView) desktop.view()).pageAt(1).getWidth() / 4f, screen.commitPx());
+        assertEquals("on its way", away, frame(desktop, first).spot().onScreen);
+        screen.cancel();
+        idle();
+        desktop.focusPane(first);
+        idle();
+        standsOnItsSpot(desktop, first, 1, 0);
+        assertEquals("where it was said to rest", away, frame(desktop, first).spot().onScreen);
+    }
+
+    /** Folded, every tab is a window of its own, and a Float is over the one in view. */
+    @Test public void aTabAndAFloatHaveTheSpotOfTheWindowTheyShowIn() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(foldingLook());
+        idle();
+        List<com.termux.app.tiling.KeyboardFold.Tab> tabs = desktop.frontFoldTabs();
+        assertEquals(2, tabs.size());
+        for (int i = 0; i < tabs.size(); i++) {
+            desktop.focusPane(tabs.get(i).paneId);
+            idle();
+            standsOnItsSpot(desktop, tabs.get(i).paneId, 1, i);
+        }
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        long floating = desktop.stack().focusedPaneId();
+        assertTrue(desktop.stack().pane(floating).isFloat());
+        standsOnItsSpot(desktop, floating, 1, Math.round(desktop.columnAt(1)));
+    }
+
     /** A window closed left of the one in view: that one has another number now, and the wallpaper is told. */
     @Test public void aWindowClosedBeforeTheOneInViewIsSaid() {
         TilingDesktop desktop = start();

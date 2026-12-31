@@ -1107,6 +1107,12 @@ public class TerminalPaneController {
         if (moves && view != null && mFocus.isFocused(targetOf(w))) keepKeysOf(view);
     }
 
+    /** Lays the ground of every hosted terminal again: the palette, the Look or the wallpaper is another. */
+    public void layGroundsAgain() {
+        for (HostedFloatContainer container : mHostedContainers.values())
+            if (container.isInSlot()) container.wearGround(container.mSlot);
+    }
+
     /**
      * The focused pane's view changed frames (floated, tiled again). Android took the keys from it
      * as it left and gave them to the next view it found, a pane out of sight, while the focus never
@@ -1222,7 +1228,7 @@ public class TerminalPaneController {
             wearGround(slot);
         }
 
-        /** The palette's background as the slot has it, behind the terminal. */
+        /** The palette's background as the slot has it, behind the terminal, and its text held to read on that. */
         private void wearGround(@NonNull HostedFloatSlot slot) {
             TerminalSession session = mWindow.active == null ? null : mWindow.active.session;
             TerminalEmulator emulator = session == null ? null : session.getEmulator();
@@ -1238,6 +1244,11 @@ public class TerminalPaneController {
                 slot.groundAlpha(background, foreground));
             setBackgroundColor(worn);
             slot.woreGround(worn);
+            TerminalView view = session == null ? null : mPaneViews.get(session);
+            if (view == null) return;
+            int behind = worn >>> 24 == 0xFF ? worn : slot.behindGround(foreground);
+            view.setContrastBackdrop(behind >>> 24 == 0xFF ? com.termux.view.ContrastFloor.composite(worn, behind)
+                : android.graphics.Color.TRANSPARENT);
         }
 
         @NonNull private final float[] mCurveInSlot = new float[4];

@@ -4026,8 +4026,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** The pane of that tab. */
     @NonNull private final Map<Integer, Long> mTabInViewPane = new HashMap<>();
 
+    /** The tabs of a folded Workspace, by its level. */
+    @NonNull private final Map<Integer, List<KeyboardFold.Tab>> mTabsAt = new HashMap<>();
+
     private void noteTabInView(int level, @NonNull ShownLayout.Shown shown) {
         List<KeyboardFold.Tab> tabs = shown.tabs();
+        mTabsAt.put(level, tabs);
         for (int i = 0; i < tabs.size(); i++) {
             if (!tabs.get(i).focused) continue;
             mTabInView.put(level, i);
@@ -4048,11 +4052,43 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (tab != null) return tab;
         float shown = mView.hasPage(level) ? mView.pageAt(level).windowInView() : Float.NaN;
         if (!Float.isNaN(shown)) return shown;
+        return windowInFocus(level);
+    }
+
+    /** The window that holds the tile focused last on the Workspace at {@code level}, from 0. */
+    private int windowInFocus(int level) {
         TilingWorkspace workspace = mStack.workspace(level);
         Windows.State state = workspace == null ? null : mWindows.get(workspace);
-        if (state == null) return 0f;
+        if (state == null) return 0;
         Long last = state.focused == TilingStack.NO_PANE ? mLastFocusedTile.get(level) : Long.valueOf(state.focused);
-        return last == null ? 0f : Math.max(0, state.windowOf(last));
+        return last == null ? 0 : Math.max(0, state.windowOf(last));
+    }
+
+    /**
+     * Tells {@code frame} which spot of the map ({@link com.termux.app.wall.WallMap}) its pane shows on: its
+     * place's level and the number of its window there. A pinned Float shows over the place in front, and a Float
+     * over the window that is in view when it is dressed.
+     */
+    private void placeOnMap(@NonNull TilingPane pane, @NonNull TilingDesktopView.PaneFrame frame) {
+        Place own = mStack.placeOf(pane.id());
+        Place place = own == null || pane.isFloat() && pane.isPinned() ? mStack.current() : own;
+        if (place.isHome()) {
+            frame.standsAt(0, place.homePage());
+            return;
+        }
+        int level = place.workspaceNumber();
+        frame.standsAt(level, columnOf(pane.id(), level));
+    }
+
+    private int columnOf(long pane, int level) {
+        List<KeyboardFold.Tab> tabs = mTabsAt.get(level);
+        if (tabs != null) for (int i = 0; i < tabs.size(); i++) if (tabs.get(i).paneId == pane) return i;
+        TilingWorkspace workspace = mStack.workspace(level);
+        Windows.State state = workspace == null ? null : mWindows.get(workspace);
+        int window = state == null ? -1 : state.windowOf(pane);
+        if (window >= 0) return window;
+        Integer tab = mTabInView.get(level);
+        return tab != null ? tab : windowInFocus(level);
     }
 
     private void tellWindowInView(boolean slides) {
@@ -6559,6 +6595,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 if (mOpensLeft > 0) mOpensLeft--;
             }
             frame.setNotReady(null);
+            placeOnMap(pane, frame);
             panes.attachHostedFloat(hosted, frame);
             if (mToSwitchOn.remove(id)) panes.switchOn(shellOf(id));
             // The bar was set before this content came: it wears the terminal's row from now on.

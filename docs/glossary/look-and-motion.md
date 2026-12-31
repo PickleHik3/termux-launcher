@@ -7,8 +7,8 @@ The switch beside Contrast on the Global and Terminal cards (one stored value, o
 Off, the wallpaper's lightness range and ink are measured once from the whole still picture and
 every glass item (panes, Floats, widgets, the Dock, keyboard) takes its
 correction and ink tone from that one measurement, so moving an item changes nothing about it.
-On, each item measures the wallpaper behind itself (ADR 0014, amendment of 2026-11-20;
-`LegibilityScope`).
+On, each item measures the wallpaper behind itself (ADR 0014, amendments of 2026-11-20 and, for the
+terminals' windows, 2026-12-31; `LegibilityScope`, `WindowWallpaper`).
 _Avoid_: even-out (in user-facing text), per-item contrast
 
 **Ambient effect**:

@@ -127,14 +127,22 @@ public final class PaneLook {
         default int shellGroundColour(int background) { return background; }
 
         /**
-         * The alpha a shell pane's ground wears over {@code frame}: {@code lookAlpha} (the
+         * The alpha a shell pane's ground wears at {@code spot}: {@code lookAlpha} (the
          * Windows Opacity's), raised by the contrast floor where the panes are held to pale ink
          * ({@link PaneInkFloor}). {@code ground} is the ground's colour, {@code foreground} the
          * palette's ink. Asked when the pane is dressed, never per frame.
          */
-        default int shellGroundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground,
+        default int shellGroundAlpha(@NonNull com.termux.app.glass.WindowSpot spot, int lookAlpha, int ground,
                                      int foreground) {
             return lookAlpha;
+        }
+
+        /**
+         * The opaque colour behind a shell pane's ground at {@code spot} which text in {@code foreground} is to
+         * read on; transparent where there is no wallpaper.
+         */
+        default int behindShell(@NonNull com.termux.app.glass.WindowSpot spot, int foreground) {
+            return android.graphics.Color.TRANSPARENT;
         }
 
         boolean rimOn();

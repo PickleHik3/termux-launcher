@@ -140,12 +140,20 @@ public final class GlassService {
         int face(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb);
 
         /**
-         * The alpha (0 to 255) the shell pane in {@code frame} wears its ground in where it
-         * stands: {@code lookAlpha} (the Windows Opacity's), lifted as far as its text needs to
+         * The alpha (0 to 255) the shell pane at {@code spot} wears its ground in:
+         * {@code lookAlpha} (the Windows Opacity's), lifted as far as its text needs to
          * read there. {@code ground} is the ground's colour, {@code foreground} the palette's ink.
          */
-        default int paneGroundAlpha(@NonNull View frame, int lookAlpha, int ground, int foreground) {
+        default int paneGroundAlpha(@NonNull WindowSpot spot, int lookAlpha, int ground, int foreground) {
             return lookAlpha;
+        }
+
+        /**
+         * The opaque colour behind that ground which text in {@code foreground} is to read on; transparent where
+         * the launcher shows no wallpaper.
+         */
+        default int behindPane(@NonNull WindowSpot spot, int foreground) {
+            return android.graphics.Color.TRANSPARENT;
         }
 
         /** Moves when something an answer was measured on has moved, so panes are dressed again. */
@@ -184,8 +192,13 @@ public final class GlassService {
     }
 
     /** {@link InkEngine#paneGroundAlpha}; {@code lookAlpha} with no engine. */
-    public int paneGroundAlpha(@NonNull View frame, int lookAlpha, int ground, int foreground) {
-        return mInk == null ? lookAlpha : mInk.paneGroundAlpha(frame, lookAlpha, ground, foreground);
+    public int paneGroundAlpha(@NonNull WindowSpot spot, int lookAlpha, int ground, int foreground) {
+        return mInk == null ? lookAlpha : mInk.paneGroundAlpha(spot, lookAlpha, ground, foreground);
+    }
+
+    /** {@link InkEngine#behindPane}; transparent with no engine. */
+    public int behindPane(@NonNull WindowSpot spot, int foreground) {
+        return mInk == null ? android.graphics.Color.TRANSPARENT : mInk.behindPane(spot, foreground);
     }
 
     /** {@link InkEngine#generation}; 0 with no engine. */

@@ -54,6 +54,12 @@ public interface WidgetInkSource {
     /** {@link ChromeInk#widgetWallpaper}. */
     @ColorInt int widgetWallpaper(@NonNull Rect rootRect);
 
+    /** {@link ChromeInk#widgetTextWallpaper}. */
+    @ColorInt
+    default int widgetTextWallpaper(@NonNull Rect rootRect, @ColorInt int foreground) {
+        return widgetWallpaper(rootRect);
+    }
+
     /**
      * {@link ChromeInk#wallpaperSample}: the wallpaper under a small rect on the page (a Home
      * label, the page dots), read afresh, {@link android.graphics.Color#TRANSPARENT} while
