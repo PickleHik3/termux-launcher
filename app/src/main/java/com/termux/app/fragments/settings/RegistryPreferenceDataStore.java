@@ -65,7 +65,6 @@ public final class RegistryPreferenceDataStore extends PreferenceDataStore {
         // AI › Assistant
         rows.put("terl_ai_page", SettingDeclarations.HOME_AI_PAGE.id);
         rows.put("assistant_ask_before", SettingDeclarations.ASSISTANT_ASK_BEFORE.id);
-        rows.put("assistant_moods", SettingDeclarations.ASSISTANT_MOODS.id);
         rows.put("assistant_temperature", SettingDeclarations.ASSISTANT_TEMPERATURE.id);
         rows.put("assistant_thinking", SettingDeclarations.ASSISTANT_THINKING.id);
         rows.put("assistant_context_window", SettingDeclarations.ASSISTANT_CONTEXT_WINDOW.id);

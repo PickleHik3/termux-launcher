@@ -76,11 +76,6 @@
             app:title="@string/assistant_set_instructions_title"
             app:summary="@string/assistant_set_instructions_line"
             app:persistent="false"/>
-        <SwitchPreferenceCompat
-            app:key="assistant_moods"
-            app:title="@string/assistant_set_moods_title"
-            app:summary="@string/assistant_set_moods_line"
-            app:defaultValue="true"/>
         <com.termux.app.fragments.settings.SliderPreference
             app:key="assistant_temperature_row"
             app:title="@string/assistant_set_temperature_title"

@@ -224,13 +224,11 @@ final class Conversation {
         @Nullable final AssistantJob job;
         /** The summary of the notifications it is, with the lines that have come; null for any other. */
         @Nullable final AssistantMissed missed;
-        /** The model writing it is known, and is not asked for its mood. */
-        final boolean moodless;
         /** The coding agent that writes it; null for the Assistant. */
         @Nullable final StartedAgent by;
 
         Live(long messageId, @Nullable String text, @NonNull String thinking, @NonNull AssistantEngine.AnswerPhase phase, long startedMs,
-             @Nullable AssistantJob job, @Nullable AssistantMissed missed, boolean moodless, @Nullable StartedAgent by) {
+             @Nullable AssistantJob job, @Nullable AssistantMissed missed, @Nullable StartedAgent by) {
             this.messageId = messageId;
             this.text = text;
             this.thinking = thinking;
@@ -238,7 +236,6 @@ final class Conversation {
             this.startedMs = startedMs;
             this.job = job;
             this.missed = missed;
-            this.moodless = moodless;
             this.by = by;
         }
     }
@@ -345,8 +342,6 @@ final class Conversation {
         @NonNull String liveThinking = "";
         /** When its model began on it, 0 while it waits or loads. */
         long startedMs;
-        /** The model writing the running answer of this chat says no mood: the face shows what it is doing. */
-        boolean moodless;
         /** What this chat's waiting questions wait for, and the title of the chat it names; null when none waits. */
         @Nullable Waits waits;
         @NonNull String waitsTitle = "";
@@ -567,7 +562,6 @@ final class Conversation {
             wroteId = writing;
             now.job = live.job;
             now.missed = live.missed;
-            now.moodless = live.moodless;
             now.startedMs = live.startedMs;
             now.liveThinking = live.thinking;
         } else {
@@ -1000,7 +994,7 @@ final class Conversation {
         if (chatId > 0) stop(chatId);
     }
 
-    /** Stops this chat's answer, no other. Its id is noted first, so a mood tag racing the stop is dropped. */
+    /** Stops this chat's answer, no other. Its id is noted first, so what comes for it after that is dropped. */
     void stop(long id) {
         noteStopped(runner.generatingMessageId(id));
         runner.stop(id);

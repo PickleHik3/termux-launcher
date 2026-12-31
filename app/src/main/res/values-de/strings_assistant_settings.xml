@@ -11,9 +11,6 @@
     <string name="assistant_set_ask_deleting">Nur dem Löschen oder Verschieben deiner Dateien</string>
     <string name="assistant_set_instructions_title">Anweisungen</string>
     <string name="assistant_set_instructions_line">Was dem Assistenten zu Beginn jedes Chats gesagt wird.</string>
-    <string name="assistant_set_moods_title">Stimmungen im Gesicht</string>
-    <string name="assistant_set_moods_line">Das Gesicht zeigt, wie sich der Chat für das Modell anfühlt. Ergänzt die Anweisungen um ein paar Zeilen.</string>
-    <string name="assistant_set_moods_adds">„Stimmungen im Gesicht“ ergänzt:</string>
     <string name="assistant_set_temperature_title">Temperatur</string>
     <string name="assistant_set_temperature_line">Niedrig bleiben Antworten gleichmäßig, hoch werden sie abwechslungsreicher.</string>
     <string name="assistant_set_thinking_title">Nachdenken</string>

@@ -1516,6 +1516,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public com.termux.app.page.PageDock dock() { return mPageDock; }
 
         @NonNull @Override public com.termux.app.chrome.PageEffect effect() { return mRetro.assistant(); }
+        @Override public void ground(@androidx.annotation.ColorInt int colour) { mGround.setAssistantGround(colour); }
         @Override public com.termux.app.chrome.DeclaredSlabs glassSlabs() {
             // Null before the pages and the glass service exist: the page then draws the stored frame.
             final com.termux.app.page.Pages pages = mPages;

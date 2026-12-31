@@ -2301,6 +2301,7 @@ public final class PaneWallLayout extends ViewGroup
 
     /** The air {@code child} keeps from the wall's edge on one side ({@link PaneWallPolicy#pageInsetPx}). */
     private int frameMarginPx(@NonNull View child, int marginPx, boolean side) {
+        if (child instanceof DressedPage && !((DressedPage) child).framed()) return 0;
         return PaneWallPolicy.pageInsetPx(pageKindOf(child), marginPx, side,
             getResources().getDisplayMetrics().density);
     }

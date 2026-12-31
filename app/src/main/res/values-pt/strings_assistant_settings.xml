@@ -11,9 +11,6 @@
     <string name="assistant_set_ask_deleting">Só excluir ou mover seus arquivos</string>
     <string name="assistant_set_instructions_title">Instruções</string>
     <string name="assistant_set_instructions_line">O que o Assistente recebe no início de cada chat.</string>
-    <string name="assistant_set_moods_title">Humor no rosto</string>
-    <string name="assistant_set_moods_line">O rosto mostra como o modelo sente o chat. Acrescenta algumas linhas às instruções.</string>
-    <string name="assistant_set_moods_adds">Humor no rosto acrescenta:</string>
     <string name="assistant_set_temperature_title">Temperatura</string>
     <string name="assistant_set_temperature_line">Baixa mantém as respostas estáveis, alta as deixa mais variadas.</string>
     <string name="assistant_set_thinking_title">Raciocínio</string>

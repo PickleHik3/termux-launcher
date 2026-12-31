@@ -72,4 +72,10 @@ public interface PageHost {
 
     /** A host that does nothing. */
     PageHost NONE = focused -> { };
+
+    /**
+     * The page lays {@code colour} over the wallpaper from one end of the screen to the other: the keyboard, the bar over
+     * it and Android's status icons stand on that. Transparent: it stands on Home's ground, as a card does.
+     */
+    default void ground(@androidx.annotation.ColorInt int colour) { }
 }

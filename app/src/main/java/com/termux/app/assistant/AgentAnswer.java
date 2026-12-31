@@ -13,7 +13,6 @@ import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.extensions.AssistantExtensions;
 import com.termux.app.assistant.extensions.ExtensionAnswer;
-import com.termux.app.assistant.mood.MoodTag;
 
 import org.json.JSONObject;
 
@@ -92,7 +91,7 @@ final class AgentAnswer {
         String project = kit.store.folder(g.chatId);
         ToolContext context = context(turn, boxed, project);
         made[0] = context;
-        String system = agent.system(g.chatId, name, kit.moodLine(modelId), project);
+        String system = agent.system(g.chatId, name, project);
         g.live.begins();
         Supplier<String> chosenModel = () -> {
             // Another service may have been chosen, which knows nothing of the old one's model.
@@ -152,7 +151,7 @@ final class AgentAnswer {
                 return AnswerEnd.STOPPED;
             case ENDED_BY_TOOL:
                 // The tool's result was the answer: there may be no words.
-                return AnswerEnd.complete(null, null);
+                return AnswerEnd.complete(null);
             case FAILED:
                 String code = g.requests.errorCode();
                 return AnswerEnd.failed(code != null ? code : AssistantMessage.ERROR_OTHER);
@@ -161,10 +160,8 @@ final class AgentAnswer {
                 // What it said while it worked is the answer.
                 // fall through
             default:
-                MoodTag mood = g.live.mood();
-                // A tag alone is no answer.
                 if (!g.live.tidy()) return AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER);
-                return AnswerEnd.complete(mood, outcome.end == AgentLoop.End.CUT_OFF ? AssistantMessage.NOTE_CUT_OFF : null);
+                return AnswerEnd.complete(outcome.end == AgentLoop.End.CUT_OFF ? AssistantMessage.NOTE_CUT_OFF : null);
         }
     }
 

@@ -234,6 +234,32 @@ final class AssistantInk {
     /** How far a role steps toward the ink to leave the card (a tenth of the way). */
     private static final float STEP = 0.1f;
 
+    /** What the page lays over the blurred wallpaper: deeper than its cards on the dark side, near white on the light one. */
+    private static final double SCRIM_DARK = 4d, SCRIM_LIGHT = 97d;
+    /** The least of it, of 255, at the top, a little under the middle and at the foot. */
+    private static final int[] SCRIM_DARK_ALPHAS = {158, 128, 168}, SCRIM_LIGHT_ALPHAS = {214, 204, 209};
+
+    @ColorInt
+    static int scrim(@NonNull AssistantUi.Palette palette) {
+        return BuiltinWidgetStyle.atTone(palette.surface, AssistantGlass.isDark(palette) ? SCRIM_DARK : SCRIM_LIGHT);
+    }
+
+    /** What stands on it reads this much of it: its least. */
+    static int scrimAlpha(boolean dark) {
+        return dark ? SCRIM_DARK_ALPHAS[1] : SCRIM_LIGHT_ALPHAS[1];
+    }
+
+    /** {@code colour} from the screen's top to its foot, never less than {@code least} of 255 of it. */
+    @NonNull
+    static android.graphics.drawable.Drawable scrim(@ColorInt int colour, boolean dark, int least) {
+        int[] alphas = dark ? SCRIM_DARK_ALPHAS : SCRIM_LIGHT_ALPHAS, colours = new int[3];
+        for (int i = 0; i < 3; i++) colours[i] = ColorUtils.setAlphaComponent(colour, Math.max(least, alphas[i]));
+        android.graphics.drawable.GradientDrawable ground = new android.graphics.drawable.GradientDrawable();
+        ground.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
+        ground.setColors(colours, new float[] {0f, .6f, 1f});
+        return ground;
+    }
+
     /** No veil: what a pane with no glass, or nothing to measure, lays. */
     static final int NO_VEIL = Color.TRANSPARENT;
 }

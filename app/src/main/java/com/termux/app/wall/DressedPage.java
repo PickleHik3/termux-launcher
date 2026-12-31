@@ -17,6 +17,11 @@ public interface DressedPage {
     /** Dress the frame from the wall's surface style; run again on every style change. */
     void applyStyle(@Nullable PaneSurfaceStyle style);
 
+    /** Whether the page is a framed pane, which the wall keeps clear of its edges; else it is laid out to them. */
+    default boolean framed() {
+        return true;
+    }
+
     /** How much of the page's rim the wall's slide leaves showing; 1 at rest. */
     void setOutlineTravelAlpha(float alpha);
 

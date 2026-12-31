@@ -129,13 +129,6 @@ final class AnswerKit {
         return !remote || notifications != null && Boolean.TRUE.equals(notifications.sends());
     }
 
-    /** What asks {@code modelId} for its mood: an online model while the user wants it, one on the phone never. */
-    @Nullable
-    String moodLine(@Nullable String modelId) {
-        AssistantAgent agent = this.agent;
-        return agent != null && TaiCallerRequests.isRemoteModel(modelId) ? agent.moods() : null;
-    }
-
     /** The guide, or null when help is off or the guide cannot be read. Never throws. */
     @Nullable
     AssistantHelpTurn help() {

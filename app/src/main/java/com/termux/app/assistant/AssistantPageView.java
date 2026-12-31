@@ -20,12 +20,11 @@ import com.termux.app.terminal.PaneSurfaceStyle;
 import com.termux.app.terminal.inappkeyboard.TypingPage;
 
 /**
- * The Assistant page (ADR 0022): one glass pane holding the chat and, over it, the Chats list. The
- * pane is dressed exactly as a Home widget card ({@link com.termux.app.chrome.HomeCardSkin}; ADR
- * 0025 amended 2026-12-06): the Look's glass, tint, rim and veil with the widget card's lift, and
- * where a card wears its solid card, the widget card. Everything inside is opaque and takes its
- * colour roles from the theme. The wall owns this view; it builds it through
- * {@link AssistantPageHost}.
+ * The Assistant page (ADR 0022, 0097): the chat and, over it, the Chats list, on one sheet of the Look's glass that runs
+ * from one end of the screen to the other, under the bar at its top, its field and the keyboard ({@link #stretch}). A
+ * veil over it holds every word that stands on it ({@link AssistantInk}); with no glass in the Look the sheet is solid.
+ * With a terminal effect the page is a screen in a case instead: a pane with its frame, dressed as a Home widget card is
+ * ({@link com.termux.app.chrome.HomeCardSkin}). The wall owns this view; it builds it through {@link AssistantPageHost}.
  */
 public class AssistantPageView extends PaneContentFrame
     implements Page, TypingPage, com.termux.app.wall.DressedPage {
@@ -39,6 +38,11 @@ public class AssistantPageView extends PaneContentFrame
     @Nullable private AssistantUi.Palette themePalette;
     private int veilColor = AssistantInk.NO_VEIL;
     private float veilRadiusPx = -1f;
+    /** It wears an effect's case, and is a pane; else the sheet runs under everything. */
+    private boolean framed;
+    private boolean framedKnown;
+    /** What an effect puts under and over the page's words. */
+    private final com.termux.app.assistant.screen.ScreenSkin screen;
     /** The frame a CRT's screen stands in; nothing for any other. */
     private final AssistantCabinet cabinet;
 
@@ -52,8 +56,6 @@ public class AssistantPageView extends PaneContentFrame
     private final AssistantChatsView chats;
     private final AssistantPageController controller;
     private final PageHost host;
-    /** The bot's director, bound by the controller; the page is its active state. */
-    @Nullable private com.termux.app.assistant.face.BotDirector bot;
     private AssistantUi.Palette palette;
     @Nullable private PaneSurfaceStyle style;
     /**
@@ -76,12 +78,6 @@ public class AssistantPageView extends PaneContentFrame
     }
 
     public AssistantPageView(@NonNull Context context, @NonNull PageHost host) {
-        this(context, host, null);
-    }
-
-    /** {@code faceClock} replaces the host's frame pipeline as the face's clock (tests). */
-    AssistantPageView(@NonNull Context context, @NonNull PageHost host,
-                      @Nullable com.termux.app.assistant.face.FaceClock faceClock) {
         super(context);
         this.host = host;
         skin.setDoorSource(() -> {
@@ -89,7 +85,7 @@ public class AssistantPageView extends PaneContentFrame
             return liveSlabs == null ? null
                 : com.termux.app.chrome.HomeCardSkin.declaredDoor(liveSlabs);
         });
-        setClipChildren(true);
+        setClipChildren(false);
         glass = new PaneGlassBackdropView(context);
         glass.wearAs(com.termux.app.look.Wearer.HOME_WIDGET);
         glass.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -135,9 +131,9 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void showTerminal() { holder[0].showTerminal(); }
             @Override public void goToWorkspace(int pane) { holder[0].goToWorkspace(pane); }
         });
-        if (host.frames() != null) chat.setFrames(host.frames());
         chats = new AssistantChatsView(context, palette);
-        addView(chat.sheet(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        screen = new com.termux.app.assistant.screen.ScreenSkin(context);
+        addView(screen, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         cabinet = new AssistantCabinet(context);
         addView(cabinet, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -147,16 +143,7 @@ public class AssistantPageView extends PaneContentFrame
         addView(chats, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         controller = new AssistantPageController(context, this, host, this, chat, chats, palette,
-            new AssistantPageController.FaceViews() {
-                @Override public void bindBot(@NonNull com.termux.app.assistant.face.BotDirector director) {
-                    bot = director;
-                    chat.bindBot(director);
-                }
-                @Override public void setScreen(@NonNull AssistantScreen.State state) {
-                    chat.setComposing(state.composing);
-                }
-            }, faceClock != null ? faceClock : host.frames() == null ? null
-                : new com.termux.app.assistant.face.PipelineFaceClock(host.frames()));
+            state -> chat.setComposing(state.composing));
         holder[0] = controller;
         applyStyle(null);
         // The views were made with the theme's roles; the first dress always reaches them.
@@ -170,6 +157,8 @@ public class AssistantPageView extends PaneContentFrame
 
     /** The field is in the Dock, and the Dock's ink and accent then. */
     private boolean fieldDocked;
+    /** The Dock is not drawn, and the field stands on the page's own ground. */
+    private boolean free;
     private int dockInk;
     private int dockAccent;
 
@@ -197,18 +186,25 @@ public class AssistantPageView extends PaneContentFrame
             chat.composer().setAlone(alone);
         }
 
+        @Override public void free(@Nullable com.termux.app.page.PageDock.Free carried) {
+            free = carried != null;
+            chat.composer().setFree(carried);
+            dressField();
+        }
+
         @Override public void move(@NonNull Runnable reparent) {
             chat.composer().move(reparent);
         }
     };
 
-    /** On the Dock's plate, in the Dock or on the page, the field wears the Dock's ink; else the page's roles. */
+    /** On the Dock's plate, or in the case a page with an effect stands in, the field wears the Dock's ink; else the page's roles. */
     private void dressField() {
-        android.graphics.drawable.Drawable plate = fieldDocked || host.dock() == null ? null : host.dock().plate();
-        boolean dock = dockInk != 0 && (fieldDocked || plate != null);
-        chat.composer().setCase(host.effect().worn);
-        chat.composer().applyPalette(dock ? AssistantInk.onBar(themePalette == null ? palette : themePalette, dockInk, dockAccent) : palette,
-            fieldDocked, plate);
+        AssistantComposer composer = chat.composer();
+        boolean onDock = fieldDocked && !free, cased = !onDock && framed && host.dock() != null && host.dock().plate() != null;
+        composer.setDocked(fieldDocked);
+        composer.setCase(host.effect().worn);
+        composer.applyPalette(dockInk != 0 && (onDock || cased) ? AssistantInk.onBar(themePalette == null ? palette : themePalette, dockInk, dockAccent)
+            : palette, cased ? () -> host.dock().plate() : null, slabWorn ? AssistantGlass.Body.CLEAR : AssistantGlass.Body.SOLID);
     }
 
     /** What the Dock's button or item of {@code tool} does here; false for one that is not the page's. */
@@ -244,9 +240,12 @@ public class AssistantPageView extends PaneContentFrame
         skin.holdFrame(com.termux.app.chrome.HomeCardSkin.frameWanted(isAttachedToWindow(),
             isShown(), asks) ? look : null);
         float density = getResources().getDisplayMetrics().density;
-        float radiusPx = look == null ? 24f * density : PaneGlass.radiusPx(look, density);
+        setFramed(!host.effect().isNone());
+        float radiusPx = !framed ? 0f : look == null ? 24f * density : PaneGlass.radiusPx(look, density);
         boolean slab = look != null && com.termux.app.chrome.HomeCardSkin.glassWorn(look,
-            look.widgetFrameReady(), asks) && PaneGlass.apply(look, this, glass, radiusPx);
+            look.widgetFrameReady(), asks) && (framed ? PaneGlass.apply(look, this, glass, radiusPx)
+            // The veil is the sheet's one colour.
+            : PaneGlass.applyUntinted(look, this, glass, 0f));
         if (!slab) PaneGlass.apply(null, this, glass, radiusPx);
         slabWorn = slab;
         if (look != null) liveBlurDp = look.spec().blurDp;
@@ -258,12 +257,17 @@ public class AssistantPageView extends PaneContentFrame
         boolean dark = !effect.isNone() || AssistantInk.darkSide(themePalette,
             look == null ? null : look.widgetPolarity());
         AssistantUi.Palette dressed = AssistantInk.onScreen(AssistantInk.onSide(themePalette, dark), effect);
-        chat.sheet().setEffect(effect.style, effect.amount);
+        screen.wear(effect.style, effect.amount);
         cabinet.wear(effect, radiusPx);
-        setPaneShape(radiusPx, true);
-        if (slab) rim.apply(this, true, radiusPx, look);
+        setPaneShape(radiusPx, framed);
+        if (slab && framed) rim.apply(this, true, radiusPx, look);
         else rim.clear(this);
-        measureInk(look, slab, dark, radiusPx, dressed);
+        if (framed) {
+            host.ground(android.graphics.Color.TRANSPARENT);
+            measureInk(look, slab, dark, radiusPx, dressed);
+        } else {
+            layGround(look, slab, dark, dressed);
+        }
         if (!AssistantInk.same(palette, dressed)) {
             palette = dressed;
             controller.applyPalette(palette);
@@ -295,6 +299,27 @@ public class AssistantPageView extends PaneContentFrame
      * Memoised by the band on the rect; asked on a dress pass and when the pane moves, never per
      * frame.
      */
+    private void layGround(@Nullable com.termux.app.chrome.LookGlassStyle look, boolean slab, boolean dark, @NonNull AssistantUi.Palette dressed) {
+        int card = slab ? AssistantInk.scrim(dressed) : com.termux.app.chrome.HomeCardSkin.card(getContext(), dark);
+        AssistantInk.apart(dressed, card);
+        skin.solve(this, look, glass, slab, card, android.graphics.Color.TRANSPARENT, dressed.onSurfaceVariant, dressed.primary);
+        int least = slab ? android.graphics.Color.alpha(skin.fill()) : 255;
+        if (solidColor != android.graphics.Color.TRANSPARENT || solidEdge || getBackground() != null) {
+            solidColor = android.graphics.Color.TRANSPARENT;
+            solidEdge = false;
+            solidRadiusPx = -1f;
+            setBackground(null);
+        }
+        int ground = androidx.core.graphics.ColorUtils.setAlphaComponent(card, Math.max(least, AssistantInk.scrimAlpha(dark)));
+        if (ground != veilColor || veilRadiusPx != 0f) {
+            veilColor = ground;
+            veilRadiusPx = 0f;
+            veil.setBackground(AssistantInk.scrim(card, dark, least));
+            AssistantUi.setVisible(veil, true);
+        }
+        host.ground(ground);
+    }
+
     private void measureInk(@Nullable com.termux.app.chrome.LookGlassStyle look, boolean slab,
                             boolean dark, float radiusPx, @NonNull AssistantUi.Palette dressed) {
         int card = com.termux.app.chrome.HomeCardSkin.card(getContext(), dark);
@@ -366,7 +391,8 @@ public class AssistantPageView extends PaneContentFrame
     @Override
     public void setTranslationX(float x) {
         super.setTranslationX(x);
-        if (chat != null) chat.sheet().slide(x);
+        if (screen != null) screen.slide(x);
+        if (sides) trimSides();
     }
 
     /** How much of the page's rim the wall's slide leaves showing. */
@@ -383,27 +409,13 @@ public class AssistantPageView extends PaneContentFrame
      */
     public void setKeyboardRidePx(int cutPx) {
         int cut = Math.max(0, cutPx);
-        setTravelBottomInsetPx(cut);
+        setTravelBottomInsetPx(framed ? cut : 0);
         cabinet.setCutPx(cut);
         chat.setFootLiftPx(cut);
-        chat.setRideCutPx(cut);
-        // A ride up lays nothing out at its start (the page stays where it was), so the chat is
-        // asked once, after this pass, to read the keyboard's change into its band.
-        boolean up = host.keyboardUp();
-        if (up != keyboardSeen) {
-            keyboardSeen = up;
-            post(chatRelayout);
-        }
         checkKeyboard();
     }
 
     private final Runnable keyboardCheck = this::keyboardCheckNow;
-    private final Runnable chatRelayout = this::chatRelayoutNow;
-    private boolean keyboardSeen;
-
-    private void chatRelayoutNow() {
-        chat.requestLayout();
-    }
 
     private void keyboardCheckNow() {
         controller.keyboardMayHaveChanged();
@@ -414,21 +426,69 @@ public class AssistantPageView extends PaneContentFrame
         if (controller != null && controller.watchesKeyboard()) post(keyboardCheck);
     }
 
-    /**
-     * The chat reads the host's keyboard in its measure, where the bot's band is written when
-     * {@code BotBand}'s answer changes: at a ride's start and landing, never on a frame of it.
-     */
-    @Override
-    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        keyboardSeen = host.keyboardUp();
-        chat.setKeyboardUp(keyboardSeen);
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-    }
-
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
+        stretch();
         checkKeyboard();
+    }
+
+    /** The screen's edges from the page's own, px, in the order left, top, right, bottom; and what they were at the last look. */
+    private final int[] past = new int[4], pastSeen = new int[4];
+    private final int[] origin = new int[2], rootOrigin = new int[2];
+    /** The screen goes on beside the page: a Dock stands there, or a camera. */
+    private boolean sides;
+    private final android.graphics.Rect trim = new android.graphics.Rect();
+    private final android.view.ViewTreeObserver.OnGlobalLayoutListener moved = () -> {
+        readPast();
+        if (!framed && !java.util.Arrays.equals(past, pastSeen)) stretch();
+    };
+
+    private void readPast() {
+        View root = getRootView();
+        com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(this, origin, rootOrigin);
+        int left = origin[0] - rootOrigin[0], top = origin[1] - rootOrigin[1];
+        past[0] = Math.max(0, left);
+        past[1] = Math.max(0, top);
+        past[2] = Math.max(0, root.getWidth() - left - getWidth());
+        past[3] = Math.max(0, root.getHeight() - top - getHeight());
+    }
+
+    /** Lays the sheet from one end of the screen to the other, past the page's own edges; within them while it is framed. */
+    private void stretch() {
+        if (framed) java.util.Arrays.fill(past, 0);
+        else readPast();
+        System.arraycopy(past, 0, pastSeen, 0, 4);
+        int w = getWidth() + past[0] + past[2], h = getHeight() + past[1] + past[3];
+        for (View each : new View[] {glass, veil}) {
+            if (each.getVisibility() == GONE) continue;
+            each.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+            each.layout(-past[0], -past[1], getWidth() + past[2], getHeight() + past[3]);
+        }
+        sides = past[0] > 0 || past[2] > 0;
+        trimSides();
+    }
+
+    /** On its way over the wall the sheet lets go of what is beside the page, which is the next page's. */
+    private void trimSides() {
+        int by = Math.round(Math.abs(getTranslationX())), w = getWidth() + past[0] + past[2], h = getHeight() + past[1] + past[3];
+        trim.set(Math.min(by, past[0]), 0, w - Math.min(by, past[2]), h);
+        boolean cuts = sides && by > 0;
+        glass.setClipBounds(cuts ? trim : null);
+        veil.setClipBounds(cuts ? trim : null);
+    }
+
+    private void setFramed(boolean framed) {
+        if (this.framed == framed && framedKnown) return;
+        framedKnown = true;
+        this.framed = framed;
+        setClipChildren(framed);
+        requestLayout();
+    }
+
+    @Override
+    public boolean framed() {
+        return framed;
     }
 
     @Nullable private AssistantFieldKeys fieldKeys;
@@ -465,9 +525,9 @@ public class AssistantPageView extends PaneContentFrame
         return controller;
     }
 
-    /** The wall is dropping this page for good: the face lets go of its clock and listeners. */
+    /** The wall is dropping this page for good. */
     public void destroy() {
-        controller.releaseFace();
+        controller.release();
         if (host.dock() != null) host.dock().removeField(chat.composer());
     }
 
@@ -516,8 +576,6 @@ public class AssistantPageView extends PaneContentFrame
             shownDressed = isVisible;
             applyStyle(style);
         }
-        // Under the Chats list the face is dark: it has nothing to draw.
-        if (bot != null) bot.setActive(isVisible && !controller.chatsOpen());
         if (isVisible) controller.onShown();
         else controller.onHidden();
     }
@@ -533,6 +591,7 @@ public class AssistantPageView extends PaneContentFrame
         super.onAttachedToWindow();
         // Battery saver, outline text and high contrast re-dress the pane as they do Home's cards.
         skin.watchSystem(getContext(), () -> applyStyle(style));
+        getViewTreeObserver().addOnGlobalLayoutListener(moved);
         // A dress may have come before there was a window to read the theme from.
         applyStyle(style);
     }
@@ -540,11 +599,11 @@ public class AssistantPageView extends PaneContentFrame
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        getViewTreeObserver().removeOnGlobalLayoutListener(moved);
         skin.unwatchSystem();
         // Detached: the frame is put down and the slab gives its entry back; the next attach
         // dresses it again.
         skin.release(glass);
-        if (bot != null) bot.setActive(false);
         controller.onHidden();
     }
 }

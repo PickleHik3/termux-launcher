@@ -1,4 +1,4 @@
-package com.termux.app.assistant.face;
+package com.termux.app.assistant.screen;
 
 import androidx.annotation.NonNull;
 
@@ -8,7 +8,7 @@ import com.termux.app.terminal.StarfieldSky;
  * The Starfield's stars on the AI page's sheet, worked out once as points: the panes' own sky ({@link StarfieldSky}),
  * whose program would run for every pixel of a page that hardly moves. One of its three layers each. Pure.
  */
-final class SheetSky {
+final class PageSky {
 
     /** A star's core and its halo, as multiples of the layer's own size: points are hard where the panes' stars are soft. */
     static final float CORE = .62f, HALO = 1.9f, HALO_ALPHA = .2f;
@@ -22,7 +22,7 @@ final class SheetSky {
     /** The core's radius, px. */
     final float radius;
 
-    private SheetSky(float[] stars, int count, float radius) {
+    private PageSky(float[] stars, int count, float radius) {
         this.stars = stars;
         this.count = count;
         this.radius = radius;
@@ -33,7 +33,7 @@ final class SheetSky {
      * panes measure by. Without a {@code face}, on its side, there are words all the way up.
      */
     @NonNull
-    static SheetSky build(@NonNull StarfieldSky.Layer layer, float width, float height, float screen, boolean face) {
+    static PageSky build(@NonNull StarfieldSky.Layer layer, float width, float height, float screen, boolean face) {
         float cell = Math.max(1f, screen) / layer.cells;
         int columns = (int) Math.ceil(width / cell), rows = (int) Math.ceil(height / cell);
         float[] out = new float[STRIDE * 64];
@@ -54,7 +54,7 @@ final class SheetSky {
                     : hash(cx + 9.4f, cy + 9.4f) >= .7f ? WARM : BLUE;
             }
         }
-        return new SheetSky(out, n, layer.size * cell * CORE);
+        return new PageSky(out, n, layer.size * cell * CORE);
     }
 
     /** Which part of the sky is over the page, in cells from its start: one that leaves the face without a star on its nose. */

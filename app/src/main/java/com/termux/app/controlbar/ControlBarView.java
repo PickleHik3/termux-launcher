@@ -9599,6 +9599,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return nameOf(tap);
     }
 
+    /** The icon of the app {@code act} opens ({@link DockButtonArt#elsewhere}). */
+    @Nullable
+    android.graphics.drawable.Drawable appIcon(@NonNull com.termux.app.controlbar.dock.DockAct act, @NonNull Runnable loaded) {
+        return mButtonArt.elsewhere(act, loaded);
+    }
+
     /** What {@code act} is called, in a hint and aloud: an app by its own name, a key in words. */
     @NonNull
     CharSequence nameOf(@NonNull com.termux.app.controlbar.dock.DockAct act) {

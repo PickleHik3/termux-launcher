@@ -36,11 +36,6 @@ final class AssistantAgentSettings {
         return prefs == null ? null : prefs.getAssistantInstructions();
     }
 
-    /** Whether the model is asked for its mood. */
-    boolean moods() {
-        return prefs == null || prefs.hasAssistantMoods();
-    }
-
     /** What a request carries of the user's: nothing for what stands on Default. */
     @NonNull
     Map<String, Object> options() {

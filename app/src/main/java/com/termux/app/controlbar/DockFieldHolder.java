@@ -54,6 +54,11 @@ final class DockFieldHolder extends FrameLayout {
         return getChildCount() == 0 ? 0 : getHeight();
     }
 
+    /** Whether a page lent it something. */
+    boolean isLent() {
+        return getChildCount() > 0;
+    }
+
     /** How far it shows, 0 to 1. */
     float shown() {
         return getVisibility() == VISIBLE ? getAlpha() : 0f;

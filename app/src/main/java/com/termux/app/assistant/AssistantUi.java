@@ -139,6 +139,34 @@ final class AssistantUi {
         androidx.core.widget.TextViewCompat.setLineHeight(view, android.util.TypedValue.COMPLEX_UNIT_SP, lineSp);
     }
 
+    private static Typeface serif;
+
+    /** What is asked, and what a page says of itself: in a serif. */
+    static void serif(@NonNull TextView view, float sizeSp, float lineSp, int color) {
+        type(view, sizeSp, lineSp, false, color);
+        view.setTypeface(serifFace(view.getContext()));
+        androidx.core.widget.TextViewCompat.setLineHeight(view, android.util.TypedValue.COMPLEX_UNIT_SP, lineSp);
+    }
+
+    /** Caladea, with the phone's own serif for the letters it has none of: it draws no Cyrillic. */
+    @NonNull
+    static Typeface serifFace(@NonNull Context context) {
+        if (serif != null) return serif;
+        Typeface made = null;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                made = new Typeface.CustomFallbackBuilder(new android.graphics.fonts.FontFamily.Builder(
+                    new android.graphics.fonts.Font.Builder(context.getAssets(), "fonts/Caladea-Regular.ttf").build()).build())
+                    .setSystemFallback("serif").build();
+            } else {
+                made = Typeface.createFromAsset(context.getAssets(), "fonts/Caladea-Regular.ttf");
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            // Without it the phone's own says the same words.
+        }
+        return serif = made == null ? Typeface.SERIF : made;
+    }
+
     /** {@link #type} at an exact weight (600 for the semibold titles); medium before API 28. */
     static void typeWeight(@NonNull TextView view, float sizeSp, float lineSp, int weight, int color) {
         type(view, sizeSp, lineSp, true, color);

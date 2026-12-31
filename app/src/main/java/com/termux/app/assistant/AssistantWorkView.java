@@ -236,7 +236,7 @@ final class AssistantWorkView extends LinearLayout {
             float turned = open ? 0f : -90f;
             sign.animate().cancel();
             if (same && this.open != open && isAttachedToWindow() && ValueAnimator.areAnimatorsEnabled()) {
-                sign.animate().rotation(turned).setDuration(AssistantThreadRide.MS).setInterpolator(AssistantChatFace.CURVE);
+                sign.animate().rotation(turned).setDuration(AssistantThreadRide.MS).setInterpolator(AssistantThreadRide.CURVE);
             } else {
                 sign.setRotation(turned);
             }
@@ -304,7 +304,7 @@ final class AssistantWorkView extends LinearLayout {
             if (!rolls || top == null) return;
             getOverlay().add(view);
             view.animate().translationYBy(-view.getHeight()).alpha(0f).setDuration(AssistantThreadRide.MS / 2)
-                .setInterpolator(AssistantChatFace.CURVE).withEndAction(() -> {
+                .setInterpolator(AssistantThreadRide.CURVE).withEndAction(() -> {
                     getOverlay().remove(view);
                     still(view);
                 });
@@ -331,7 +331,7 @@ final class AssistantWorkView extends LinearLayout {
                 if (Math.abs(by) < 1f) continue;
                 view.animate().cancel();
                 view.setTranslationY(by);
-                view.animate().translationY(0f).setDuration(AssistantThreadRide.MS).setInterpolator(AssistantChatFace.CURVE);
+                view.animate().translationY(0f).setDuration(AssistantThreadRide.MS).setInterpolator(AssistantThreadRide.CURVE);
             }
             was.clear();
         }

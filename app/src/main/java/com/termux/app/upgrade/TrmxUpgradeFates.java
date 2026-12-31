@@ -199,7 +199,6 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.HOME_LOCK_LAYOUT.id, Fate.CARRY);
         // The Assistant's agent is new with Trmx: v1 holds none of these.
         m.put(SettingDeclarations.ASSISTANT_ASK_BEFORE.id, Fate.CARRY);
-        m.put(SettingDeclarations.ASSISTANT_MOODS.id, Fate.CARRY);
         m.put(SettingDeclarations.ASSISTANT_TEMPERATURE.id, Fate.CARRY);
         m.put(SettingDeclarations.ASSISTANT_THINKING.id, Fate.CARRY);
         m.put(SettingDeclarations.ASSISTANT_CONTEXT_WINDOW.id, Fate.CARRY);

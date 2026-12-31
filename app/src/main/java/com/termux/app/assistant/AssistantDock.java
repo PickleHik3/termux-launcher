@@ -141,10 +141,15 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     private String words(@NonNull AssistantStatus.Doing doing) {
         if (shown == DockAssistant.State.FAILED) return context.getString(R.string.dock_assistant_failed);
         if (shown == DockAssistant.State.DONE) return doing.ended.isEmpty() ? context.getString(R.string.dock_assistant_done) : doing.ended;
-        if (doing.begins) return context.getString(R.string.assistant_status_thinking);
-        if (doing.step == null) return context.getString(R.string.dock_assistant_works);
+        return doing.begins ? context.getString(R.string.assistant_status_thinking) : does(context, doing.step);
+    }
+
+    /** What {@code step} does, in one line, as the Dock and the page's foot say it; null for none yet. */
+    @NonNull
+    static String does(@NonNull Context context, @Nullable AssistantJob.Step step) {
+        if (step == null || step.kind == AssistantJob.Kind.PLAN) return context.getString(R.string.dock_assistant_works);
         // Of the Workspace it sets up, the name: the panes are seen.
-        String does = doing.step.builds() && doing.step.workspace != null ? doing.step.workspace : TerminalStep.command(doing.step.command);
+        String does = step.builds() && step.workspace != null ? step.workspace : TerminalStep.command(step.command);
         does = does.trim().split("\n", 2)[0];
         return does.isEmpty() ? context.getString(R.string.dock_assistant_works) : does;
     }

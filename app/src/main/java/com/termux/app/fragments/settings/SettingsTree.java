@@ -497,7 +497,7 @@ public final class SettingsTree {
                     case "tai_delete_all_chats":
                         return "AssistantStorageFragment";
                     case "tai_assistant_category": case "assistant_ask_before":
-                    case "assistant_instructions_row": case "assistant_moods": case "assistant_temperature_row":
+                    case "assistant_instructions_row": case "assistant_temperature_row":
                     case "assistant_thinking": case "assistant_context_window": case "assistant_summarise":
                     case "assistant_summarise_at":
                         return "AssistantPreferencesFragment";

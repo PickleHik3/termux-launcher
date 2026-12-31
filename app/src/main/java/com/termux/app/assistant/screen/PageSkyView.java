@@ -1,4 +1,4 @@
-package com.termux.app.assistant.face;
+package com.termux.app.assistant.screen;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -14,10 +14,10 @@ import androidx.annotation.Nullable;
 import com.termux.app.terminal.StarfieldSky;
 
 /**
- * The night under the AI page's dots ({@link SheetSky}): a view for each depth, so that a slide of the page only
+ * The night under the Assistant page's words ({@link PageSky}): a view for each depth, so that a slide of the page only
  * moves them, the far ones least, and draws nothing again. At rest it asks for no frame.
  */
-final class SheetSkyView extends FrameLayout {
+final class PageSkyView extends FrameLayout {
 
     /** The panes' star colours. */
     private static final int BLUE = Color.rgb(191, 217, 255), WARM = Color.rgb(255, 217, 166);
@@ -25,7 +25,7 @@ final class SheetSkyView extends FrameLayout {
     private final Depth[] depths = new Depth[StarfieldSky.LAYERS.length];
     private float amount;
 
-    SheetSkyView(@NonNull Context context) {
+    PageSkyView(@NonNull Context context) {
         super(context);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         for (int i = 0; i < depths.length; i++) {
@@ -62,7 +62,7 @@ final class SheetSkyView extends FrameLayout {
 
         final StarfieldSky.Layer layer;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        @Nullable private SheetSky sky;
+        @Nullable private PageSky sky;
         private float[] points = new float[0];
 
         Depth(@NonNull Context context, @NonNull StarfieldSky.Layer layer) {
@@ -79,10 +79,10 @@ final class SheetSkyView extends FrameLayout {
 
         /** The page's width of it is enough: what a layer that stays behind leaves bare is past the screen's edge. */
         @NonNull
-        private SheetSky sky() {
+        private PageSky sky() {
             if (sky == null) {
                 android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
-                sky = SheetSky.build(layer, getWidth(), getHeight(), screen.heightPixels,
+                sky = PageSky.build(layer, getWidth(), getHeight(), screen.heightPixels,
                     screen.heightPixels >= screen.widthPixels);
                 points = new float[2 * sky.count];
             }
@@ -91,29 +91,29 @@ final class SheetSkyView extends FrameLayout {
 
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
-            float amount = ((SheetSkyView) getParent()).amount;
+            float amount = ((PageSkyView) getParent()).amount;
             if (amount <= 0f) return;
-            SheetSky s = sky();
+            PageSky s = sky();
             run(canvas, s, true, amount);
             run(canvas, s, false, amount);
             glints(canvas, s, amount);
         }
 
         /** Every star's halo, or every star: one run of points for each colour and step of brightness. */
-        private void run(Canvas canvas, SheetSky s, boolean halo, float amount) {
-            paint.setStrokeWidth(2f * s.radius * (halo ? SheetSky.HALO : 1f));
+        private void run(Canvas canvas, PageSky s, boolean halo, float amount) {
+            paint.setStrokeWidth(2f * s.radius * (halo ? PageSky.HALO : 1f));
             for (int warm = 0; warm < 2; warm++) {
                 for (int level = 0; level < LEVELS; level++) {
                     int n = 0;
                     for (int i = 0; i < s.count; i++) {
-                        int at = i * SheetSky.STRIDE;
-                        if ((s.stars[at + 3] == SheetSky.WARM) != (warm == 1)) continue;
+                        int at = i * PageSky.STRIDE;
+                        if ((s.stars[at + 3] == PageSky.WARM) != (warm == 1)) continue;
                         if (Math.min(LEVELS - 1, (int) (s.stars[at + 2] * LEVELS)) != level) continue;
                         points[n++] = s.stars[at];
                         points[n++] = s.stars[at + 1];
                     }
                     if (n == 0) continue;
-                    float bright = (level + .5f) / LEVELS * (halo ? SheetSky.HALO_ALPHA : 1f) * amount;
+                    float bright = (level + .5f) / LEVELS * (halo ? PageSky.HALO_ALPHA : 1f) * amount;
                     paint.setColor(warm == 1 ? WARM : BLUE);
                     paint.setAlpha(Math.round(255f * Math.min(1f, bright)));
                     canvas.drawPoints(points, 0, n, paint);
@@ -122,13 +122,13 @@ final class SheetSkyView extends FrameLayout {
         }
 
         /** The cross of light on the brightest few. */
-        private void glints(Canvas canvas, SheetSky s, float amount) {
+        private void glints(Canvas canvas, PageSky s, float amount) {
             if (layer.glint <= 0f) return;
             paint.setColor(BLUE);
             paint.setStrokeWidth(Math.max(1f, .3f * s.radius));
             for (int i = 0; i < s.count; i++) {
-                int at = i * SheetSky.STRIDE;
-                if (s.stars[at + 3] != SheetSky.GLINT) continue;
+                int at = i * PageSky.STRIDE;
+                if (s.stars[at + 3] != PageSky.GLINT) continue;
                 float x = s.stars[at], y = s.stars[at + 1];
                 for (int k = 1; k <= 3; k++) {
                     float reach = s.radius * (1f + 1.1f * k);

@@ -25,6 +25,8 @@ public final class PageDockLink implements PageDock {
     /** No button of the Dock is under it. */
     private boolean alone;
     @NonNull private DockModel model = DockModel.UNKNOWN;
+    /** What the field carries while it stands free; null on the Dock's plate. */
+    @Nullable private Free free;
     /** The bar's, 0 before it had any. */
     private int ink;
     private int accent;
@@ -41,6 +43,10 @@ public final class PageDockLink implements PageDock {
             bar.setPlaceLine(over, line::sync);
         }
         bar.setField(holder, this::sync, this::setAlone);
+        bar.setFreeField(free -> {
+            this.free = free;
+            if (seat != null) seat.free(free);
+        });
         bar.barView().setFieldInks((ink, accent) -> {
             this.ink = ink;
             this.accent = accent;
@@ -144,6 +150,7 @@ public final class PageDockLink implements PageDock {
             }
         });
         seat.alone(alone);
+        seat.free(free);
         if (bar != null) bar.fieldSized();
     }
 

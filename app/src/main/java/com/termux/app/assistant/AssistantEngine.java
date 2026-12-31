@@ -19,7 +19,6 @@ import com.termux.app.assistant.agent.AgentLoop;
 import com.termux.app.assistant.agent.knowledge.AgentKnowledge;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.extensions.AssistantExtensions;
-import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.terminal.TerminalActionDispatcher;
@@ -73,14 +72,6 @@ public final class AssistantEngine implements Conversation.Runner {
         void onMessageChanged(long chatId, long messageId);
 
         void onChatsChanged();
-
-        /**
-         * An answer ended with a mood tag that held at least one valid pair, stripped from its
-         * text. Called once, at the end of an answer that completed, before its last
-         * {@link #onMessageChanged}.
-         */
-        default void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
-        }
 
         /** The model of the running answer got a question sent with {@link AssistantEngine#steer}. */
         default void onSteered(long chatId, long messageId, @NonNull String text) {
@@ -425,7 +416,7 @@ public final class AssistantEngine implements Conversation.Runner {
         }
         String name = AnswerKit.nameOf(modelId);
         return AgentLoop.contextOf(SentHistory.transcript(store.messages(chatId), store.agentSteps(chatId), kit.tells(true)),
-            agent.system(chatId, name, kit.moodLine(modelId), store.folder(chatId)),
+            agent.system(chatId, name, store.folder(chatId)),
             agent.tools(agent.inSandbox(chatId)), agent.activated(chatId), agent.window(name), agent.compaction());
     }
 
@@ -568,7 +559,7 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public Conversation.Live live(long chatId) {
         Generation g = turns.in(chatId);
-        return g == null ? null : g.live.live(turns.isPlaced(g) && kit.moodLine(g.modelId) == null, g.other);
+        return g == null ? null : g.live.live(g.other);
     }
 
     @Nullable
@@ -1467,21 +1458,6 @@ public final class AssistantEngine implements Conversation.Runner {
         return kit.terminal != null && TaiCallerRequests.isRemoteModel(modelId) && !kit.toolless(modelId);
     }
 
-    /** Tells the listeners the tag's mood, if it was asked for. Logs only whether there was one, never the text. */
-    private void deliverMood(Generation g, @NonNull MoodTag tag) {
-        if (kit.moodLine(g.modelId) == null) return;
-        if (tag.isEmpty()) {
-            Log.d(LOG_TAG, "mood: no tag");
-            return;
-        }
-        Log.d(LOG_TAG, "mood: tag ok");
-        final long chatId = g.chatId;
-        final long messageId = g.live.messageId();
-        notifier.execute(() -> {
-            for (Listener l : listeners) l.onMoodTag(chatId, messageId, tag);
-        });
-    }
-
     /**
      * Makes the answer to what stands before it, the way its model or agent takes. Each way only says how it came out; that
      * ends the answer in {@link #end}. {@code shown} is what the user's shared terminals show; null for not looked at.
@@ -1519,7 +1495,6 @@ public final class AssistantEngine implements Conversation.Runner {
             if (started && !g.quiet) store.setAgentNews(g.chatId, true);
         });
         if (ended == null) return;
-        if (end.mood != null && AssistantMessage.STATE_COMPLETE.equals(ended)) deliverMood(g, end.mood);
         g.sent.end();
         clear(g);
         // One that ends while the chat that started it is at work is that chat's to hear of, and not the user's yet.

@@ -34,7 +34,6 @@ final class TrmxSettingWords {
 
     static {
         put(SettingDeclarations.ASSISTANT_ASK_BEFORE.id, R.string.assistant_set_ask_title, R.string.assistant_set_ask_line);
-        put(SettingDeclarations.ASSISTANT_MOODS.id, R.string.assistant_set_moods_title, R.string.assistant_set_moods_line);
         put(SettingDeclarations.ASSISTANT_TEMPERATURE.id, R.string.assistant_set_temperature_title, R.string.assistant_set_temperature_line);
         put(SettingDeclarations.ASSISTANT_THINKING.id, R.string.assistant_set_thinking_title, R.string.assistant_set_thinking_line);
         put(SettingDeclarations.ASSISTANT_CONTEXT_WINDOW.id, R.string.assistant_set_window_title, R.string.assistant_set_window_line);
