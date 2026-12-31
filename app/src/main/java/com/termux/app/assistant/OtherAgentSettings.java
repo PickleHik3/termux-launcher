@@ -16,7 +16,7 @@ import java.util.List;
  * {@code launcherctl} and the Assistant's own tool among them, must not switch this on.
  */
 public final class OtherAgentSettings {
-    private static final String FILE = "assistant_agents", ON = "on", PICKED = "picked";
+    private static final String FILE = "assistant_agents", ON = "on", PICKED = "picked", MODEL = "model", EFFORT = "effort";
 
     private final SharedPreferences store;
 
@@ -32,15 +32,17 @@ public final class OtherAgentSettings {
         store.edit().putBoolean(ON, on).apply();
     }
 
-    /** The one new chats are held with; null for the Assistant. */
+    /** What new chats are held with; null for the Assistant. */
     @Nullable
-    public CodingAgent picked() {
+    AgentPick picked() {
         String name = isOn() ? store.getString(PICKED, null) : null;
-        return name == null ? null : CodingAgent.of(name);
+        CodingAgent kind = name == null ? null : CodingAgent.of(name);
+        return kind == null ? null : new AgentPick(kind, store.getString(MODEL, null), store.getString(EFFORT, null));
     }
 
-    public void setPicked(@Nullable CodingAgent agent) {
-        store.edit().putString(PICKED, agent == null ? null : agent.program).apply();
+    void setPicked(@Nullable AgentPick pick) {
+        store.edit().putString(PICKED, pick == null ? null : pick.kind.program).putString(MODEL, pick == null ? null : pick.model)
+            .putString(EFFORT, pick == null ? null : pick.effort).apply();
     }
 
     /** The names of those the user has. */
