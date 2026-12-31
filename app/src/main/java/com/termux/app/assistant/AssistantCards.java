@@ -108,19 +108,16 @@ public final class AssistantCards {
         SettingsCard card = get(messageId);
         if (card == null || card.kind != SettingsCard.Kind.CHANGES
             || card.state() != SettingsCard.State.PROPOSED) return false;
-        List<SettingsCard.Item> along = new ArrayList<>();
+        List<SettingsCard.Item> items = card.items;
         boolean wrote = false;
         for (SettingsCard.Item item : card.items) {
             Made made = make(registry, applier, item.id, item.newValue);
             if (made.items.isEmpty()) continue;
             wrote = true;
-            item.before = made.items.get(0).before;
-            item.written = made.items.get(0).written;
-            along.addAll(made.items.subList(1, made.items.size()));
+            // Joined as each is written: the second change may be of a switch the first one moved.
+            items = joined(items, made.items);
         }
-        if (wrote) {
-            put(messageId, SettingsCard.restore(card.kind, SettingsCard.State.APPLIED, joined(card.items, along), card.links));
-        }
+        if (wrote) put(messageId, SettingsCard.restore(card.kind, SettingsCard.State.APPLIED, items, card.links));
         return wrote;
     }
 
@@ -192,6 +189,23 @@ public final class AssistantCards {
             both.before = first.written == null ? next.before : first.before;
             both.written = next.written;
             items.set(items.indexOf(first), both);
+        }
+        return items;
+    }
+
+    /** {@code items} with {@code id} listed as asked for where it only moved along; {@code items} itself when it did not. */
+    @NonNull
+    static List<SettingsCard.Item> askedForToo(@NonNull List<SettingsCard.Item> items, @NonNull String id) {
+        for (int i = 0; i < items.size(); i++) {
+            SettingsCard.Item item = items.get(i);
+            if (!item.along || !item.id.equals(id)) continue;
+            SettingsCard.Item listed = new SettingsCard.Item(item.id, item.title, item.oldValue, item.newValue,
+                item.oldLabel, item.newLabel);
+            listed.before = item.before;
+            listed.written = item.written;
+            List<SettingsCard.Item> out = new ArrayList<>(items);
+            out.set(i, listed);
+            return out;
         }
         return items;
     }

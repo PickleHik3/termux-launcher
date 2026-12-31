@@ -25,6 +25,11 @@ import java.util.Map;
 /** A migrated row saves through the registry; every other key falls through to the old store. */
 public class RegistryPreferenceDataStoreTest {
 
+    /** One that reloads the styling, of the tests' own: which of the launcher's do changes. */
+    private static final SettingDeclaration RELOADED = SettingDeclaration.choice("test.reloaded",
+        SettingDeclaration.Store.APP_PREFERENCES, "reloaded", java.util.Arrays.asList("soft", "hard"),
+        java.util.Arrays.asList("soft", "hard"), "soft", true, SettingRefresh.RESTYLE);
+
     private final InMemorySettingStore preferences = new InMemorySettingStore();
     private final InMemorySettingStore properties = new InMemorySettingStore();
     private final List<SettingRefresh> refreshed = new ArrayList<>();
@@ -43,7 +48,9 @@ public class RegistryPreferenceDataStoreTest {
     private RegistryPreferenceDataStore store(boolean launcherResumed) {
         SettingStore.Stores stores = which ->
             which == SettingDeclaration.Store.PROPERTIES ? properties : preferences;
-        SettingsRegistry registry = new SettingsRegistry(stores);
+        List<SettingDeclaration> declarations = new ArrayList<>(SettingDeclarations.ALL);
+        declarations.add(RELOADED);
+        SettingsRegistry registry = new SettingsRegistry(stores, declarations);
         SettingsApplier applier = new SettingsApplier(new SettingsApplier.Host() {
             @Override public boolean isLauncherResumed() { return launcherResumed; }
             @Override public void run(SettingRefresh refresh) { refreshed.add(refresh); }
@@ -51,14 +58,15 @@ public class RegistryPreferenceDataStoreTest {
         Map<String, String> rows = new HashMap<>();
         rows.put("terminal_contrast_level", "terminal.contrast");
         rows.put("status_bar_cutout_margin", "cutout.inset");
+        rows.put("reloaded_row", RELOADED.id);
         return new RegistryPreferenceDataStore(fallback, registry, applier, rows, messages::add);
     }
 
     @Test
     public void aMigratedChoiceSavesThroughTheRegistryAndRunsItsRefresh() {
         RegistryPreferenceDataStore store = store(true);
-        store.putString("terminal_contrast_level", "harder");
-        assertEquals("harder", store.getString("terminal_contrast_level", "x"));
+        store.putString("reloaded_row", "hard");
+        assertEquals("hard", store.getString("reloaded_row", "x"));
         assertEquals(Collections.singletonList(SettingRefresh.RESTYLE), refreshed);
         assertTrue(fallbackWrites.isEmpty());
     }
@@ -74,7 +82,7 @@ public class RegistryPreferenceDataStoreTest {
     @Test
     public void aSaveWhileTheLauncherIsAwayWaitsForItsNextResume() {
         RegistryPreferenceDataStore store = store(false);
-        store.putString("terminal_contrast_level", "harder");
+        store.putString("reloaded_row", "hard");
         assertTrue(refreshed.isEmpty());
     }
 

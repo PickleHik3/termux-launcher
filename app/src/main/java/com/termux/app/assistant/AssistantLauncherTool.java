@@ -155,6 +155,10 @@ public final class AssistantLauncherTool implements AgentTool {
         boolean refused = false;
         for (Asked one : asked) {
             Planned planned = plan(settings, one);
+            if (planned.already && AssistantCards.askedForToo(written, one.id) != written) {
+                out.append(one.id).append(": changed already, as said above.\n");
+                continue;
+            }
             if (planned.change == null) {
                 refused = true;
                 out.append(one.id).append(": not changed. ").append(planned.why).append('\n');
@@ -174,8 +178,10 @@ public final class AssistantLauncherTool implements AgentTool {
                     .append(" → ").append(item.newValue).append('\n');
             }
             if (change.missing != null) out.append(change.missing).append('\n');
-            written.addAll(made.items);
+            written = AssistantCards.joined(written, made.items);
         }
+        // One that another change took where it was asked to go is on the card like the rest.
+        for (Asked one : asked) written = AssistantCards.askedForToo(written, one.id);
         if (!written.isEmpty()) {
             keep(answerId, written);
             boolean along = false;
@@ -208,10 +214,17 @@ public final class AssistantLauncherTool implements AgentTool {
     private static final class Planned {
         @Nullable final SettingsRegistry.Change change;
         @NonNull final String why;
+        /** There is none because the setting holds that value. */
+        final boolean already;
 
         Planned(@Nullable SettingsRegistry.Change change, @NonNull String why) {
+            this(change, why, false);
+        }
+
+        Planned(@Nullable SettingsRegistry.Change change, @NonNull String why, boolean already) {
             this.change = change;
             this.why = why;
+            this.already = already;
         }
     }
 
@@ -255,7 +268,7 @@ public final class AssistantLauncherTool implements AgentTool {
             String stored = settings.canonical(d.id, next);
             if (stored != null) next = stored;
         }
-        if (old.equals(next)) return new Planned(null, "It already holds " + old + ".");
+        if (old.equals(next)) return new Planned(null, "It already holds " + old + ".", true);
         return new Planned(new SettingsRegistry.Change(d, old, next), "");
     }
 

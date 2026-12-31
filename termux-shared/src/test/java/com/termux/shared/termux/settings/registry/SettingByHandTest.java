@@ -26,11 +26,13 @@ public class SettingByHandTest {
     private static final String REFRACTION = SettingDeclarations.GLASS_REFRACTION.id;
     private static final String IDLE = SettingDeclarations.REDUCE_IDLE.id;
     private static final String CONTRAST = "terminal.contrast";
+    /** One that reloads the styling, of the tests' own: which of the launcher's do changes. */
+    private static final String RELOADED = "test.reloaded";
 
     private final InMemorySettingStore store = new InMemorySettingStore();
     private final List<String> saving = new ArrayList<>();
-    /** Refraction on puts Reduce idle activity off and, for the applier's sake, the contrast back. */
-    private final SettingsRegistry registry = new SettingsRegistry(which -> store, SettingDeclarations.ALL,
+    /** Refraction on puts Reduce idle activity off, the contrast back and the reloaded one at 5. */
+    private final SettingsRegistry registry = new SettingsRegistry(which -> store, declarations(),
         Collections.emptyList(), (declaration, value) -> value.equals("softer")
             ? new SettingsRegistry.Refusal("not here", null) : null, new SettingsRegistry.ByHand() {
         @Nullable @Override
@@ -40,6 +42,7 @@ public class SettingByHandTest {
             Map<String, String> along = new java.util.LinkedHashMap<>();
             along.put(CONTRAST, "default");
             along.put(IDLE, "false");
+            along.put(RELOADED, "5");
             return along;
         }
 
@@ -58,6 +61,14 @@ public class SettingByHandTest {
             return declaration.id.equals(REFRACTION) && value.equals("true") ? "A wallpaper." : null;
         }
     });
+
+    @NonNull
+    private static List<SettingDeclaration> declarations() {
+        List<SettingDeclaration> all = new ArrayList<>(SettingDeclarations.ALL);
+        all.add(SettingDeclaration.integer(RELOADED, SettingDeclaration.Store.APP_PREFERENCES, "reloaded", 0, 10, 1, 5,
+            SettingRefresh.RESTYLE));
+        return all;
+    }
 
     private void heldOff() {
         assertNull(registry.set(IDLE, "true").refusal());
@@ -118,7 +129,7 @@ public class SettingByHandTest {
         assertTrue(saving.isEmpty());
     }
 
-    /** Neither Glass refraction nor Reduce idle activity asks for a refresh; the contrast that moved along does. */
+    /** Neither Glass refraction nor Reduce idle activity asks for a refresh; what moved along does. */
     @Test
     public void theScreenIsRefreshedForWhatMovedAlong() {
         List<SettingRefresh> ran = new ArrayList<>();
@@ -128,6 +139,7 @@ public class SettingByHandTest {
             @Override public void run(@NonNull SettingRefresh refresh) { ran.add(refresh); }
         });
         heldOff();
+        assertNull(registry.set(RELOADED, "7").refusal());
         applier.apply(registry.set(REFRACTION, "true").change());
         assertEquals(Collections.singletonList(SettingRefresh.RESTYLE), ran);
     }

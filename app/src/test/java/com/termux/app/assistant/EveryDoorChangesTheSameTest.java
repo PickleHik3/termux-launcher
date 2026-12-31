@@ -275,4 +275,55 @@ public class EveryDoorChangesTheSameTest {
             values(new String[] {IDLE, REFRACTION, LIVE_BLUR}).toString());
         assertEquals("false", registry.shown(REFRACTION));
     }
+
+    /**
+     * Any mix of changes on one card: an offered card applied whole, or an agent's calls, one or two of them. Undo
+     * brings back what stood before the first, and the card lists each change that was asked for and happened.
+     */
+    @Test
+    public void undoOfAnyMixBringsBackWhatStoodBefore() throws Exception {
+        String[] ids = {IDLE, REFRACTION, LIVE_BLUR};
+        String[] keys = {"lazy_mode", "fancier_glass", "live_blur"};
+        for (int seed = 0; seed < 400; seed++) {
+            java.util.Random random = new java.util.Random(seed);
+            Map<String, Object> from = new TreeMap<>();
+            // A switch that was never touched is no value at all.
+            for (String key : keys) if (random.nextInt(4) != 0) from.put(key, random.nextBoolean());
+            start(from);
+            Map<String, String> before = values(ids);
+            StringBuilder what = new StringBuilder("seed " + seed + ", " + from);
+            AssistantCards cards = new AssistantCards();
+            boolean agent = random.nextBoolean();
+            Set<String> asked = new LinkedHashSet<>();
+            for (int call = agent ? 1 + random.nextInt(2) : 1; call > 0; call--) {
+                List<String> order = new ArrayList<>(Arrays.asList(ids));
+                java.util.Collections.shuffle(order, random);
+                org.json.JSONArray changes = new org.json.JSONArray();
+                List<SettingsCard.Item> items = new ArrayList<>();
+                for (String id : order.subList(0, 1 + random.nextInt(3))) {
+                    SettingDeclaration d = registry.declaration(id);
+                    String shown = registry.shown(id);
+                    String value = shown.equals("true") ? "false" : "true";
+                    changes.put(new JSONObject().put("id", id).put("value", value));
+                    items.add(new SettingsCard.Item(id, d.title, shown, value, shown, value));
+                    asked.add(d.title);
+                    what.append(", ").append(id).append('=').append(value);
+                }
+                what.append(';');
+                if (agent) {
+                    new AssistantLauncherTool(() -> registry, LauncherSettings::applier, cards).run(
+                        new JSONObject().put("action", "settings_set").put("changes", changes),
+                        new ToolContext(1, 7, context.getFilesDir(), context.getFilesDir(), () -> false, piece -> { },
+                            new java.util.HashSet<>()));
+                } else {
+                    cards.put(7, SettingsCard.changes(items, new ArrayList<>()));
+                    assertTrue(what.toString(), cards.apply(7, registry, LauncherSettings.applier()));
+                }
+            }
+            SettingsCard card = cards.get(7);
+            for (String title : asked) assertTrue(what + ": " + title + " is not on " + card.summary(), card.summary().contains(title));
+            assertTrue(what.toString(), cards.undo(7, registry, LauncherSettings.applier()));
+            assertEquals(what.toString(), before, values(ids));
+        }
+    }
 }
