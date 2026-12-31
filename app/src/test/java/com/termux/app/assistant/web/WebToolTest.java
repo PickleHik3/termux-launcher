@@ -459,6 +459,13 @@ public class WebToolTest {
     }
 
     @Test
+    public void whatAnEarlierLauncherLeftOpenIsGoneBeforeAPageIsOpened() throws Exception {
+        web.leftOver = 2;
+        does("action", "open", "url", SHOP);
+        assertEquals("[shutdown, shutdown, shutdown, --headless about:blank]", web.started.subList(0, 4).toString());
+    }
+
+    @Test
     public void aBrowserAndroidEndedIsOpenedAnew() throws Exception {
         does("action", "open", "url", SHOP);
         web.dies = true;

@@ -52,6 +52,8 @@ public final class WebFake implements WebBrowser.Program {
     private String opener = url;
     /** How often its helper has not heard of the tab yet. */
     int late;
+    /** How often a browser of an earlier launcher still answers after it was told to stop. */
+    int leftOver;
     /** How many of the next looks end in a tab that another browser opened meanwhile. */
     int astray;
 
@@ -111,6 +113,7 @@ public final class WebFake implements WebBrowser.Program {
                 throw new AssertionError(e);
             }
         }
+        if (words.get(0).equals("shutdown")) return new WebBrowser.Ran(0, leftOver-- > 0 ? "daemon stopped, with 1 open\n" : "no daemon running\n", "");
         if (!words.get(0).equals("action")) return new WebBrowser.Ran(0, "", "");
         if (words.contains("close")) {
             tabs--;

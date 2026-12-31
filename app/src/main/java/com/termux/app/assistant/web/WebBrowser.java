@@ -212,7 +212,9 @@ public final class WebBrowser {
     private void leftOver(BooleanSupplier cancelled) throws IOException {
         synchronized (beginning) {
             if (begun) return;
-            program.run(false, Collections.singletonList("shutdown"), null, cancelled);
+            // It says that it stopped before it has: until then it would take the next page, and end with it.
+            for (int asked = 0; asked < 10 && !cancelled.getAsBoolean(); asked++)
+                if (program.run(false, Collections.singletonList("shutdown"), null, cancelled).out.contains("no daemon running")) break;
             begun = true;
         }
     }
