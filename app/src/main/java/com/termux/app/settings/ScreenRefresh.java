@@ -7,6 +7,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.desktop.PaneLookSettings;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
+import com.termux.shared.termux.settings.registry.SettingDeclaration;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -41,6 +43,12 @@ public final class ScreenRefresh {
         DOCK_FACES,
         /** Whether the status shows, and where. */
         DOCK_STATUS,
+        /** Home's icons and folders with their names, and whether its layout is locked. */
+        HOME_ICONS,
+        /** Home's built-in widgets. */
+        HOME_WIDGETS,
+        /** The dots on app icons, wherever those show, and the ticks of a finger moving over them. */
+        APP_ICONS,
         /** The terminals' colours as edit mode draws them. */
         EDIT_COLOURS,
         /**
@@ -75,6 +83,12 @@ public final class ScreenRefresh {
         on(TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE, Part.DOCK_FACES);
         on(TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK, Part.DOCK_FACES);
         on(TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED, Part.EDIT_COLOURS);
+        for (SettingDeclaration each : new SettingDeclaration[] {SettingDeclarations.HOME_LABELS, SettingDeclarations.HOME_LABEL_SIZE,
+            SettingDeclarations.HOME_LABEL_SHADOW, SettingDeclarations.HOME_LABEL_TWO_LINES, SettingDeclarations.HOME_FOLDERS,
+            SettingDeclarations.HOME_LOCK_LAYOUT}) on(each.key, Part.HOME_ICONS);
+        on(SettingDeclarations.HOME_NUMERALS.key, Part.HOME_WIDGETS);
+        on(SettingDeclarations.NOTIFICATION_DOTS.key, Part.APP_ICONS);
+        on(SettingDeclarations.LAUNCHER_VIBRATION.key, Part.APP_ICONS);
     }
 
     private static void on(String key, Part first, Part... more) {
