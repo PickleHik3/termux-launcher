@@ -263,6 +263,8 @@ final class AssistantAskView extends LinearLayout {
         setBackground(null);
         fitScreen();
         chooses.setText(q.what.question());
+        // With no stop beside it the question ends where the answers do.
+        chooses.setPaddingRelative(0, chooses.getPaddingTop(), onStop == null ? AssistantUi.dp(c, OVER_END_DP) : 0, chooses.getPaddingBottom());
         choices.removeAllViews();
         if (palette == null) return;
         AssistantUi.typeWeight(chooses, 16f, 22f, 600, palette.onSurface);
