@@ -39,6 +39,8 @@ public class AssistantThreadRideTest {
     private RecyclerView thread;
     private AssistantThreadRide ride;
     private long time = 10_000L;
+    /** Where the thread's end is seen. */
+    private int foot = H;
 
     @Before
     public void setUp() {
@@ -61,7 +63,7 @@ public class AssistantThreadRideTest {
 
             @Override public int getItemCount() { return names.size(); }
         });
-        ride = new AssistantThreadRide(thread);
+        ride = new AssistantThreadRide(thread, () -> foot);
         activity.setContentView(thread, new ViewGroup.LayoutParams(W, H));
         put("u0", 50);
         put("tail", 40);
@@ -133,6 +135,27 @@ public class AssistantThreadRideTest {
         }
         assertEquals(question - 100, seenTop("u0"), 0f);
         assertEquals(1f, piece("a").getAlpha(), 0f);
+    }
+
+    /** Seen on an emulator: sent with the keyboard up, which goes with that, the question was at its place at once. */
+    @Test
+    public void whatIsSentRidesThoughThePageGetsTaller() {
+        float question = seenTop("u0");
+        ride.before(true);
+        names.add("u1");
+        heights.add(50);
+        thread.getAdapter().notifyDataSetChanged();
+        int tall = H + 300;
+        thread.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(tall, View.MeasureSpec.EXACTLY));
+        thread.layout(0, 0, W, tall);
+        // It ends where the field still stands, over the keyboard.
+        thread.setTranslationY(-300f);
+        foot = tall;
+        frame(0);
+        assertEquals("nothing has moved yet", question, seenTop("u0") + thread.getTranslationY(), 1f);
+        assertEquals("it leaves the field", H, seenTop("u1") + thread.getTranslationY(), 1f);
+        for (int i = 0; i < 25; i++) frame(16);
+        assertEquals(tall - 50, seenTop("u1"), 0f);
     }
 
     /** Seen on an emulator: each word sent the bubbles on from standstill, and the chat stood till the answer was done. */

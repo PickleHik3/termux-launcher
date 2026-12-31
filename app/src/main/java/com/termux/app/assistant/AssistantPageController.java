@@ -327,6 +327,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantInbox.shared().removeListener(inbox);
         AssistantInbox.shared().setOnPage(0L);
         stage.onHidden();
+        // Who comes back finds the whole Dock.
+        chatView.setReading(false);
         AssistantShells.shared().setSharedChanged(null);
         offers.onHidden();
         accounts.setObserver(null);
@@ -410,8 +412,31 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             case TODAY: return context.getString(R.string.assistant_group_today);
             case YESTERDAY: return context.getString(R.string.assistant_group_yesterday);
             case WEEK: return new SimpleDateFormat("EEEE", Locale.getDefault()).format(new Date(updatedMs));
-            default: return new SimpleDateFormat("d MMM", Locale.getDefault()).format(new Date(updatedMs));
+            default: return new SimpleDateFormat(sameYear(updatedMs, now) ? "d MMM" : "d MMM yyyy", Locale.getDefault()).format(new Date(updatedMs));
         }
+    }
+
+    /** The days' names as of {@link #namedOn}: a chat asks for each of its questions, at every word of an answer. */
+    private final java.util.Map<Long, String> dayNames = new java.util.HashMap<>();
+    private long namedOn = -1L;
+
+    @NonNull
+    private String dayName(long ms, long now) {
+        long today = dayOf(now);
+        if (today != namedOn) dayNames.clear();
+        namedOn = today;
+        return dayNames.computeIfAbsent(dayOf(ms), day -> whenLabel(ms, now));
+    }
+
+    private static long dayOf(long ms) {
+        return Math.floorDiv(ms + TimeZone.getDefault().getOffset(ms), 86_400_000L);
+    }
+
+    private static boolean sameYear(long a, long b) {
+        java.util.Calendar one = java.util.Calendar.getInstance(), two = java.util.Calendar.getInstance();
+        one.setTimeInMillis(a);
+        two.setTimeInMillis(b);
+        return one.get(java.util.Calendar.YEAR) == two.get(java.util.Calendar.YEAR);
     }
 
     @NonNull
@@ -474,6 +499,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.stillThere = (pane, name) -> AssistantShells.shared().stillThere(snap.chatId, pane, name);
         rc.modelName = snap.agent != null ? snap.agent.kind.title : model == null ? "" : modelName(model.defaultModel.modelId, false);
         rc.work = snap.work;
+        long now = System.currentTimeMillis();
+        rc.day = ms -> dayName(ms, now);
+        rc.today = dayName(now, now);
         boolean follow = !staysPut && (forceFollow || chatView.followsEnd());
         // What they read further up while it wrote does not fold away under their eyes.
         if (written != 0L && writtenIn == snap.chatId && written != snap.generatingId && !follow && !staysPut) unfolded.add(written);
@@ -487,6 +515,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.thoughts = chatView.openThoughts();
         rowsLeaveOut = rc.saidInField = saidInField();
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
+        boolean goes = forceFollow;
         forceFollow = false;
         if (snap.chatId != rowsOf) {
             // A new chat has no number (below 0) until its first question is kept: that is the same chat still.
@@ -498,7 +527,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
-        if (follow) chatView.followEnd();
+        if (follow) chatView.followEnd(goes);
         else chatView.updateJump();
         // An agent that waits for a place can be stopped before it has one.
         chatView.composer().setGenerating(snap.generatingHere || snap.agent != null && snap.waits != null);
@@ -558,6 +587,32 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         forceFollow = true;
         conversation.send(context.getString(R.string.assistant_missed_question));
     }
+
+    @Override
+    public void onReads(boolean on) {
+        // Moved with two fingers by who hears the page, the rows would be gone for the next touch.
+        if (dock != null) dock.fold(on && !touchExplored());
+    }
+
+    private boolean touchExplored() {
+        android.view.accessibility.AccessibilityManager spoken =
+            (android.view.accessibility.AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        return spoken != null && spoken.isTouchExplorationEnabled();
+    }
+
+    @Override
+    public void onQuestions(@NonNull View at) {
+        String title = context.getString(R.string.assistant_questions);
+        AssistantCardList list = new AssistantCardList(context, palette).title(title);
+        for (java.util.Map.Entry<String, String> each : chatView.questions().entrySet()) {
+            list.words(each.getValue(), () -> {
+                popup.dismiss();
+                chatView.goTo(each.getKey());
+            });
+        }
+        popup.show(list.view, AssistantPopupCard.Anchor.of(at), QUESTIONS_DP, title, palette, null);
+    }
+    private static final float QUESTIONS_DP = 300f;
 
     private void sendNotifications(long messageId, boolean sends) {
         notifications.setSends(sends);
@@ -1245,6 +1300,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
         chatView.composer().clearText();
         forceFollow = true;
+        // The answer has the page.
+        if (host.keyboardUp()) {
+            hideKeyboard();
+            host.lowerKeyboard();
+        }
         List<java.io.File> with = attached;
         attached = java.util.Collections.emptyList();
         renderExtras(conversation.snapshot());
@@ -1311,7 +1371,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         } else {
             conversation.retry(messageId);
         }
-        forceFollow = true;
+        chatView.readAgain();
     }
 
     /** What can be done about the newest answer, over the field: it failed, or it asks about the notifications. */

@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public final class AssistantRows {
 
-    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, JOB, MISSED, QUEUED, TERMINAL }
+    public enum Type { USER, ANSWER, WAITING, ERROR, CUTOFF, CARD, JOB, MISSED, QUEUED, TERMINAL, DAY }
 
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind {
@@ -334,6 +334,9 @@ public final class AssistantRows {
         @NonNull java.util.Map<String, Boolean> opened = Collections.emptyMap();
         /** The summary the running answer is, with the lines that have come; null for any other answer. */
         @Nullable public AssistantMissed missed;
+        /** What the day of a time is called, and what today is; a chat that is all of today says nothing of days. */
+        @NonNull public java.util.function.LongFunction<String> day = ms -> "";
+        @NonNull public String today = "";
         /** The settings cards of this process's answers, by message; null for none. */
         @Nullable public java.util.Map<Long, SettingsCard> cards;
     }
@@ -349,8 +352,11 @@ public final class AssistantRows {
     public static List<Row> build(@NonNull List<AssistantMessage> messages, int cutIndex, @NonNull Context context) {
         List<Row> rows = new ArrayList<>(messages.size() + 2);
         int last = messages.size() - 1;
+        String day = context.today;
         for (int i = 0; i <= last; i++) {
             AssistantMessage m = messages.get(i);
+            // An answer is of its question's day, though it may end in the next one.
+            if (i == 0 || m.isUser()) day = placeDay(rows, day, context.day.apply(m.createdMs));
             if (i == cutIndex && cutIndex >= 0) {
                 rows.add(new Row(Type.CUTOFF, 0, "", false, false, false, false, null, false, "cutoff"));
             }
@@ -441,6 +447,7 @@ public final class AssistantRows {
             if (m.id == context.terminalAt) placeTerminal(rows, before, m.id);
             if (live && !context.thoughts.contains(m.id)) leaveThoughts(rows, before);
         }
+        if (!context.sending.isEmpty()) placeDay(rows, day, context.today);
         for (int i = 0; i < context.queued.size(); i++) {
             List<String> paths = new ArrayList<>();
             for (java.io.File image : context.queued.get(i).images) paths.add(image.getPath());
@@ -458,6 +465,13 @@ public final class AssistantRows {
             row.ends = i + 1 == rows.size() || !rows.get(i + 1).goesOn;
         }
         return rows;
+    }
+
+    /** What is said next is of the day {@code now}: a line says so where that is another than {@code day}. */
+    @NonNull
+    private static String placeDay(@NonNull List<Row> rows, @NonNull String day, @NonNull String now) {
+        if (!now.equals(day)) rows.add(new Row(Type.DAY, 0, now, false, false, false, false, null, false, "d" + now));
+        return now;
     }
 
     /** Leaves out the rows from {@code from} on that have only what the answer thinks: the field says that it does. */

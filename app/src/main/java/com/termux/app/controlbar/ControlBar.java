@@ -2130,8 +2130,31 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncField();
     }
 
+    /** The page in front wants the rows' room ({@link com.termux.app.page.PageDock#fold}). */
+    private boolean mFieldFolds;
+
+    /** The rows under a page's field go, or come back; the card's edge moves there with the page on it. */
+    void foldField(boolean folds) {
+        if (mFieldFolds == folds) return;
+        mFieldFolds = folds;
+        if (mDockKind != DockLayoutKind.ASSISTANT) return;
+        mFieldMoves = true;
+        try {
+            syncButtonRows();
+        } finally {
+            mFieldMoves = false;
+        }
+        syncField();
+    }
+
+    private boolean mFieldMoves;
+
     private float fieldDp(@NonNull DockLayoutKind kind) {
         return mField == null || kind != DockLayoutKind.ASSISTANT ? 0f : mField.roomDp();
+    }
+
+    private boolean foldsRows(@NonNull DockLayoutKind kind) {
+        return mFieldFolds && kind == DockLayoutKind.ASSISTANT && mField != null && takesField() && !mTyping;
     }
 
     private void syncField() {
@@ -2142,7 +2165,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mField.show(here && takesField(), mView.getVisibility(), asideAsked());
         // In another place's Dock it keeps the dress it left in, while it fades.
         if (!here || mFieldAloneTold == null) return;
-        boolean alone = mView.fieldAlone();
+        // Folded away the rows are a scroll off: the field says nothing for them.
+        boolean alone = mView.fieldAlone() && !foldsRows(mDockKind);
         if (mFieldAlone != null && mFieldAlone == alone) return;
         mFieldAlone = alone;
         mFieldAloneTold.accept(alone);
@@ -2249,7 +2273,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncStatusItems();
         mView.setPinnedLook(layout == null ? PinnedLook.DEFAULT : layout.look());
         mView.setFrequentKind(mDockKind);
-        DockButtonRows rows = DockButtonRows.of(layout,
+        boolean folds = foldsRows(mDockKind);
+        DockButtonRows rows = DockButtonRows.of(folds ? null : layout,
             ControlBarPlacement.Place.of(mDockKind.onHome())).withField(fieldDp(mDockKind));
         if (mItemMove != null) {
             // Asked again with nothing changed (a window's mark, another front): the carry goes on.
@@ -2260,7 +2285,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setMatchesMayGiveWay(mDockKind == DockLayoutKind.TERMINAL);
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
         int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
-        sDockPages[mDockKind.ordinal()] = page;
+        if (!folds) sDockPages[mDockKind.ordinal()] = page;
         DockLayoutKind stood = mStoodKind;
         mStoodKind = mDockKind;
         // From Home's Dock to the Assistant's and back; with a Workspace the whole place changes.
@@ -2268,6 +2293,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (!rows.equals(mView.buttonRows())) {
             // The App buttons' icons follow what the view places (DockButtonArt).
             if (mPlayerMoves) mView.moveButtonRows(rows);
+            else if (mFieldMoves) mView.foldButtonRows(rows);
             else mView.setButtonRows(rows, mLandsItem);
             syncAzRow();
         }

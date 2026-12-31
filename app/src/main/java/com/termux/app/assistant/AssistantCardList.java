@@ -105,6 +105,25 @@ final class AssistantCardList {
         return this;
     }
 
+    /** A row that is only words, told by their beginning. */
+    @NonNull
+    AssistantCardList words(@NonNull String said, @NonNull Runnable tap) {
+        Context c = view.getContext();
+        TextView row = AssistantUi.text(c);
+        AssistantUi.body(row, palette.onSurface);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setSingleLine(true);
+        row.setEllipsize(TextUtils.TruncateAt.END);
+        row.setText(said);
+        int side = AssistantUi.dp(c, SIDE_DP), over = AssistantUi.dp(c, 6);
+        row.setPadding(side, over, side, over);
+        row.setMinHeight(AssistantUi.dp(c, ROW_DP));
+        row.setBackground(androidx.appcompat.content.res.AppCompatResources.getDrawable(c, AssistantUi.selectable(c)));
+        row.setOnClickListener(v -> tap.run());
+        view.addView(row, wide());
+        return this;
+    }
+
     /** Between two groups of rows. */
     @NonNull
     AssistantCardList rule() {

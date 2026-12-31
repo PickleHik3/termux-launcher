@@ -683,4 +683,25 @@ public class AssistantRowsTest {
             .about(job.steps.size(), chat).lastBecame(AssistantJob.State.DONE, 0, "");
     }
 
+    /** ADR 0092 §11: the day stands over its first question, also over one that is on its way; a chat of today has none. */
+    @Test
+    public void aDaySaysItsNameOnce() {
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.day = ms -> ms < 10 ? "Monday" : ms < 20 ? "Yesterday" : "Today";
+        context.today = "Today";
+        List<AssistantMessage> chat = new ArrayList<>(Arrays.asList(user(1, "a"), answer(2, "x", AssistantMessage.STATE_COMPLETE, null),
+            user(9, "b"), answer(10, "past midnight", AssistantMessage.STATE_COMPLETE, null), user(11, "c")));
+        assertEquals("[Monday, a, b, Yesterday, c]", days(build(chat, -1, context)));
+        context.sending = Collections.singletonList("d");
+        assertEquals("[Monday, a, b, Yesterday, c, Today, d]", days(build(chat, -1, context)));
+        assertEquals("[e, d]", days(build(Collections.singletonList(user(21, "e")), -1, context)));
+    }
+
+    private static String days(List<AssistantRows.Row> rows) {
+        List<String> told = new ArrayList<>();
+        for (AssistantRows.Row row : rows) {
+            if (row.type == AssistantRows.Type.DAY || row.type == AssistantRows.Type.USER) told.add(row.text);
+        }
+        return told.toString();
+    }
 }

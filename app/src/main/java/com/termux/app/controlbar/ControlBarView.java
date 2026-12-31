@@ -2058,7 +2058,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // What is under a finger may be gone or another: every gesture ends with nothing run.
         cancelGestures();
         boolean frequentComes = frequentPageComes(rows);
-        mFieldGrows = rows.fieldDp() > 0f && mButtonRows.fieldDp() > 0f && rows.fieldDp() != mButtonRows.fieldDp();
+        mFieldRides = mPageFolds;
+        mFieldGrows = mPageFolds || rows.fieldDp() > 0f && mButtonRows.fieldDp() > 0f && rows.fieldDp() != mButtonRows.fieldDp();
         mButtonRows = rows;
         mReadingDrawer.setPlayerLeaves(rows.playerLeaves());
         mRail.toStart();
@@ -2207,6 +2208,23 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mRoomAnimator = animator;
         animator.start();
     }
+
+    /**
+     * As {@link #moveButtonRows}, for a page that takes the rows away from under its field, or gives them back: the
+     * field rides on the card's edge, over them, and the page ends on that edge all the way.
+     */
+    void foldButtonRows(@NonNull DockButtonRows rows) {
+        mPageFolds = true;
+        try {
+            moveButtonRows(rows);
+        } finally {
+            mPageFolds = false;
+        }
+    }
+
+    private boolean mPageFolds;
+    /** The card is on its way for {@link #foldButtonRows}. */
+    private boolean mFieldRides;
 
     @NonNull private DockRoomMove mRoomMove = new DockRoomMove();
     @Nullable private ValueAnimator mRoomAnimator;
@@ -2917,11 +2935,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /**
      * Where the field's top is, own px, for a field {@code heightPx} tall. It hangs from the card's edge while
-     * that rides the keyboard or moves between two pages' Docks; else it stands on the rows, and the edge
-     * comes after it.
+     * that rides the keyboard or moves between two pages' Docks, and while the rows under it fold; else it
+     * stands on the rows, and the edge comes after it.
      */
     float fieldTopPx(int heightPx) {
-        if (ridesRows() || placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
+        if (ridesRows() || mFieldRides && morphing()
+            || placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
             return outlineTopPx() + dp(ControlBarPlacement.PAD_DP);
         }
         return roomTopPx() + dp(ControlBarPlacement.PAD_DP + mButtonRows.fieldDp()) - heightPx;
@@ -6978,6 +6997,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         int save = canvas.save();
         canvas.translate(0f, top);
+        if (mFieldRides) cutUnderField(canvas, top);
         if (mRowMove.on() && morphing() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
                 && canvas instanceof android.graphics.RecordingCanvas) {
             mRowMove.draw((android.graphics.RecordingCanvas) canvas, getWidth(), contentHeightPx(), rowMoveShown(),

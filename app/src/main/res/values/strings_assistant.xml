@@ -192,6 +192,8 @@
     <string name="assistant_copied">Copied</string>
     <string name="assistant_cutoff">Older messages are past what the model can see</string>
     <string name="assistant_jump_latest">Jump to latest</string>
+    <string name="assistant_question_line">Your question: %1$s</string>
+    <string name="assistant_questions">Your questions</string>
     <string name="assistant_error_stopped">The model stopped.</string>
     <string name="assistant_error_timeout">The model took too long to answer.</string>
     <string name="assistant_error_empty">The model sent no answer.</string>

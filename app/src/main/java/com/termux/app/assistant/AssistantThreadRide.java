@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntSupplier;
 
 /**
  * How the chat moves when something in it changes. The rows are laid out where they belong at once; what is seen of
@@ -35,7 +36,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     /** What is new is seen from when this much of the way is gone, and wholly from there on: what it would stand on has left by then. */
     private static final float FADES_FROM = .6f, FADES_TO = .97f, RISES_FROM = .4f, RISES_TO = .85f;
 
-    /** A piece as it was last seen, in the thread's px. */
+    /** A piece as it was last seen: px from the top of the page, which the thread may be moved over. */
     private static final class Seen {
         final float top, bottom;
 
@@ -101,10 +102,12 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     /** A piece that is no more: what of it is still seen, in the picture of the thread as it was. */
     private static final class Ghost {
         final Rect at;
-        final int top;
+        final int top, offPicture;
 
-        Ghost(@NonNull Rect at) {
+        /** @param offPicture how far down the picture from {@code at} it is, px */
+        Ghost(@NonNull Rect at, int offPicture) {
             this.at = at;
+            this.offPicture = offPicture;
             top = at.top;
         }
     }
@@ -120,12 +123,17 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     /** Where something was seen that is no more. */
     private final List<Seen> leftOver = new ArrayList<>();
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Rect from = new Rect();
     @Nullable private Bitmap picture;
     private long ghostsSince;
     /** The last frame: what was seen before a change was seen then. */
     private long shownAt;
     private boolean armed, rests = true, startsOver = true;
-    private int height;
+    private int width;
+    /** Where the thread's end is seen, in its px: the field stands there. */
+    @NonNull private final IntSupplier foot;
+    /** How far the thread was moved as {@link #picture} was taken, px. */
+    private float pictureAt;
     /** What the name of the piece begins with that stands for what the field asked about, once it is here. */
     @Nullable private String answered;
     /** What moves set out in the last frame, from rest; and how long all late frames held it up, ms. */
@@ -134,8 +142,9 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     /** A frame that comes later than this after the one that set out is late, and what of that is not counted at most. */
     private static final long LATE_MS = 24L, HELD_UP_MOST_MS = 80L;
 
-    AssistantThreadRide(@NonNull RecyclerView thread) {
+    AssistantThreadRide(@NonNull RecyclerView thread, @NonNull IntSupplier foot) {
         this.thread = thread;
+        this.foot = foot;
         thread.setClipChildren(false);
         thread.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
             @Override public void onChildViewAttachedToWindow(@NonNull View row) { }
@@ -195,17 +204,18 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         if (armed || startsOver || !thread.isShown() || thread.getHeight() == 0 || !ValueAnimator.areAnimatorsEnabled()
             || thread.getScrollState() != RecyclerView.SCROLL_STATE_IDLE || thread.hasPendingAdapterUpdates()) return;
         armed = true;
-        height = thread.getHeight();
+        width = thread.getWidth();
         before.clear();
         collect();
         for (View piece : pieces) {
-            float top = topOf(piece) + piece.getTranslationY();
+            float top = topOf(piece) + piece.getTranslationY() + thread.getTranslationY();
             Rect clip = piece.getClipBounds();
             before.put(nameOf(piece), new Seen(top, top + (clip == null ? piece.getHeight() : clip.bottom)));
         }
         if (!goes || pieces.isEmpty()) return;
         ghosts.clear();
-        picture = Bitmap.createBitmap(thread.getWidth(), height, Bitmap.Config.ARGB_8888);
+        picture = Bitmap.createBitmap(width, thread.getHeight(), Bitmap.Config.ARGB_8888);
+        pictureAt = thread.getTranslationY();
         Canvas canvas = new Canvas(picture);
         for (int i = 0; i < thread.getChildCount(); i++) {
             View row = thread.getChildAt(i);
@@ -231,8 +241,8 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         if (armed) {
             armed = false;
             collect();
-            // The page was laid out at another height meanwhile: where a row was says nothing now.
-            if (before.isEmpty() || height == thread.getHeight()) sendOn(time);
+            // The page was laid out at another width meanwhile: where a row was says nothing now.
+            if (before.isEmpty() || width == thread.getWidth()) sendOn(time);
             else forgetPicture();
             before.clear();
         }
@@ -296,12 +306,13 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
 
     private void sendOn(long time) {
         setOut = rides.isEmpty() && picture == null;
+        float moved = thread.getTranslationY();
         // What came into view from over the top goes with the first that was seen before.
         Float above = null;
         for (View piece : pieces) {
             Seen was = before.get(nameOf(piece));
             if (was == null) continue;
-            above = was.top - topOf(piece);
+            above = was.top - moved - topOf(piece);
             break;
         }
         boolean over = above != null;
@@ -313,8 +324,8 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
             boolean fades = false, rise = false;
             if (was != null) {
                 over = false;
-                off = was.top - top;
-                cut = top + off + piece.getHeight() - was.bottom;
+                off = was.top - moved - top;
+                cut = was.top + piece.getHeight() - was.bottom;
                 if (cut < 0f && !(piece instanceof AssistantWorkView && ((AssistantWorkView) piece).rolls())) {
                     // It closed: what stood at its lower end goes as a piece does that is gone.
                     if (picture != null && cut <= -1f) leftOver.add(new Seen(was.bottom + cut, was.bottom));
@@ -324,7 +335,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
                 off = above;
             } else if (name.startsWith("u")) {
                 // It leaves the field, which is under the thread.
-                off = Math.max(0f, thread.getHeight() - top);
+                off = Math.max(0f, foot.getAsInt() - top);
                 rise = true;
             } else {
                 off = 0f;
@@ -370,8 +381,10 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
             return;
         }
         for (Seen gone : leftOver) {
-            Rect at = new Rect(0, Math.max(0, Math.round(gone.top)), picture.getWidth(), Math.min(picture.getHeight(), Math.round(gone.bottom)));
-            if (at.height() > 0) ghosts.add(new Ghost(at));
+            Rect at = new Rect(0, Math.max(0, Math.round(gone.top - pictureAt)), picture.getWidth(),
+                Math.min(picture.getHeight(), Math.round(gone.bottom - pictureAt)));
+            at.offset(0, Math.round(pictureAt - moved));
+            if (at.height() > 0) ghosts.add(new Ghost(at, Math.round(moved - pictureAt)));
         }
         leftOver.clear();
         ghostsSince = time;
@@ -394,7 +407,12 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     @Override
     public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
         if (picture == null) return;
-        for (Ghost ghost : ghosts) if (ghost.at.height() > 0) canvas.drawBitmap(picture, ghost.at, ghost.at, paint);
+        for (Ghost ghost : ghosts) {
+            if (ghost.at.height() <= 0) continue;
+            from.set(ghost.at);
+            from.offset(0, ghost.offPicture);
+            canvas.drawBitmap(picture, from, ghost.at, paint);
+        }
     }
 
     // ---- the pieces, from the top down

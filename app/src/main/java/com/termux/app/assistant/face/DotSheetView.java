@@ -72,6 +72,20 @@ public final class DotSheetView extends FrameLayout {
         bot.setAccent(accent);
     }
 
+    private static final long BARE_MS = 220L;
+
+    /** Something is read on the page: dots are no ground for that. */
+    public void setBare(boolean is) {
+        for (View dots : new View[] {ground, bot}) {
+            if (isShown()) {
+                dots.animate().alpha(is ? 0f : 1f).setDuration(BARE_MS);
+            } else {
+                dots.animate().cancel();
+                dots.setAlpha(is ? 0f : 1f);
+            }
+        }
+    }
+
     // ---- the screen effect ----------------------------------------------------------------
 
     /** The stars under everything, and the lines over the dots and the face; null until an effect needs them. */

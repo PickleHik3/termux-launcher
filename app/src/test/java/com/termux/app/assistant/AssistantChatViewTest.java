@@ -411,7 +411,7 @@ public class AssistantChatViewTest {
             boolean follow = printed.isEmpty() || chat.followsEnd();
             chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "build it"),
                 answer(2, said.toString(), AssistantMessage.STATE_STREAMING, null)), -1, context));
-            if (follow) chat.followEnd();
+            if (follow) chat.scrollToEnd();
         }
         layout(chat, w, h);
         assertTrue(chat.atBottom());
@@ -621,7 +621,7 @@ public class AssistantChatViewTest {
             AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null,
             alone(AssistantJob.Kind.PROGRAM, "make", AssistantJob.State.DONE, "one\ntwo\nthree\nfour\nfive").toJson()));
         int top = topOf(chat, "make");
-        chat.followEnd();
+        chat.followEnd(false);
         View line = tap(chat, "make");
         assertTrue("a new view would have lost it", line.isAttachedToWindow());
         // What is written before the next layout finds the thread at its end still.
@@ -642,7 +642,7 @@ public class AssistantChatViewTest {
         List<AssistantMessage> now = new ArrayList<>(messages);
         now.add(writing(said.toString()));
         chat.submit(AssistantRows.build(now, -1, new AssistantRows.Context()));
-        chat.followEnd();
+        chat.scrollToEnd();
         layout(chat, chat.getWidth(), chat.getHeight());
         assertTrue(chat.atBottom());
         // Inside the answer, whose own top is out of view.
@@ -761,28 +761,191 @@ public class AssistantChatViewTest {
         }
     }
 
-    /** Seen with eight apps: the card's end stood in view, and the line on who waits was scrolled away. */
+    /** ADR 0092 §5: what is asked stands at the top and its answer comes in under it, a summary of eight apps too. */
     @Test
-    public void aSummaryTallerThanTheRoomIsReadFromItsSentence() {
+    public void anAnswerIsReadFromItsStart() {
         AssistantChatView chat = attached();
         float d = chat.getResources().getDisplayMetrics().density;
         int w = Math.round(360 * d), h = Math.round(420 * d);
-        layout(chat, w, h);
-        List<AssistantMissed.App> apps = new ArrayList<>();
-        for (int i = 0; i < AssistantMissed.MAX_APPS; i++) apps.add(new AssistantMissed.App("p" + i, "App " + i, "k", "Says something", ""));
-        AssistantMessage summed = new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Sara waits for an answer",
-            AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null,
-            new AssistantMissed(AssistantMissed.Kind.SUMMARY, apps, Arrays.asList("Clock")).toJson());
-        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "What did I miss?"), summed), -1, new AssistantRows.Context()));
-        layout(chat, w, h);
-        chat.followEnd();
-        layout(chat, w, h);
-        View sentence = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().readFrom());
-        assertTrue(sentence != null && sentence.getTop() >= 0);
-        assertFalse(chat.atBottom());
+        // The window lays it out as large as the test does.
+        chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
+        List<AssistantMessage> now = new ArrayList<>();
+        for (int i = 0; i < 8; i++) now.add(i % 2 == 0 ? user(10 + i, "and " + i) : answer(10 + i, "yes " + i, AssistantMessage.STATE_COMPLETE, null));
+        read(chat, now, w, h);
+        assertTrue("a chat that is opened stands at its end, where that is in view with its question", chat.atBottom());
+        now.add(user(30, "And this?"));
+        read(chat, now, w, h);
+        int top = topOf(chat, "And this?");
+        assertTrue("asked, it goes to the top: " + top, top < 30 * d);
+        StringBuilder said = new StringBuilder("one");
+        now.add(writing(said.toString()));
+        for (int i = 0; i < 60; i++) {
+            said.append("\n\nline ").append(i);
+            now.set(9, writing(said.toString()));
+            read(chat, now, w, h);
+            assertEquals("after " + i, top, topOf(chat, "And this?"));
+        }
+        assertFalse("the end is not followed", chat.atBottom());
         for (int i = 0; i < 40 && !chat.atBottom(); i++) drag(chat.thread(), 200);
+        assertTrue(chat.atBottom());
+        said.append("\n\nmore");
+        now.set(9, writing(said.toString()));
+        read(chat, now, w, h);
+        assertTrue("by who went there it is", chat.atBottom());
+        now.set(9, writing("one"));
+        read(chat, now, w, h);
+        assertEquals("the room is there for a short one", top, topOf(chat, "And this?"));
+        drag(chat.thread(), -100);
+        int read = topOf(chat, "And this?");
+        assertTrue("" + read, read > top);
+        now.set(9, writing("one\n\ntwo"));
+        read(chat, now, w, h);
+        assertEquals("scrolled away it stays there", read, topOf(chat, "And this?"));
+        assertEquals("there is nothing below to go to", 0,
+            described(chat, chat.getContext().getString(com.termux.R.string.assistant_jump_latest)));
+    }
+
+    /** Seen on an emulator: read further up while it was written, a long answer had an empty page under its last line. */
+    @Test
+    public void aLongAnswerHasNoRoomUnderItsEndHoweverItCame() {
+        StringBuilder lines = new StringBuilder("one");
+        for (int i = 0; i < 60; i++) lines.append("\n\nline ").append(i);
+        for (boolean longOne : new boolean[] {true, false}) {
+            AssistantChatView chat = attached();
+            float d = chat.getResources().getDisplayMetrics().density;
+            int w = Math.round(360 * d), h = Math.round(420 * d);
+            chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
+            List<AssistantMessage> now = new ArrayList<>();
+            for (int i = 0; i < 12; i++) now.add(i % 2 == 0 ? user(10 + i, "and " + i) : answer(10 + i, lines.toString(), AssistantMessage.STATE_COMPLETE, null));
+            read(chat, now, w, h);
+            now.add(user(30, "And this?"));
+            read(chat, now, w, h);
+            // What Send does.
+            chat.followEnd(true);
+            layout(chat, w, h);
+            int top = topOf(chat, "And this?");
+            for (int i = 0; i < 12; i++) drag(chat.thread(), -300);
+            assertFalse("it is out of sight", seen(chat.thread()).stream().anyMatch(view -> view.getText().toString().equals("And this?")));
+            now.add(answer(31, longOne ? lines.toString() : "yes", AssistantMessage.STATE_COMPLETE, null));
+            read(chat, now, w, h);
+            for (int i = 0; i < 80; i++) drag(chat.thread(), 100);
+            String last = longOne ? "line 59" : "yes";
+            int foot = topOf(chat, last);
+            if (longOne) assertTrue("its end is at the page's foot: " + foot, foot > h - 120 * d);
+            else assertEquals("a short one has the room", top, topOf(chat, "And this?"));
+            layout(chat, w, h);
+            assertEquals("and stays there", foot, topOf(chat, last));
+        }
+    }
+
+    /** The keyboard comes up for the next question: what is being answered stays where it is read. */
+    @Test
+    public void theKeyboardTakesNobodyToTheEndOfAnAnswerBeingWritten() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d), low = Math.round(180 * d);
+        chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
+        List<AssistantMessage> now = new ArrayList<>(Arrays.asList(user(1, "first"), answer(2, "yes", AssistantMessage.STATE_COMPLETE, null)));
+        read(chat, now, w, h);
+        now.add(user(3, "And this?"));
+        read(chat, now, w, h);
+        int top = topOf(chat, "And this?");
+        StringBuilder said = new StringBuilder("one\n\ntwo\n\nthree\n\nfour\n\nfive");
+        now.add(writing(said.toString()));
+        read(chat, now, w, h);
+        for (int i = 0; i < 20; i++) {
+            said.append("\n\nline ").append(i);
+            now.set(3, writing(said.toString()));
+            read(chat, now, w, i < 14 ? low : h);
+            assertEquals("after " + i, top, topOf(chat, "And this?"));
+        }
+    }
+
+    /** What is asked in two goes stands there as one; of a pasted log only the end does, or its answer were out of sight. */
+    @Test
+    public void whatIsAskedLeavesRoomForItsAnswer() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d);
+        chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
+        List<AssistantMessage> now = new ArrayList<>();
+        now.add(user(1, "first"));
+        now.add(answer(2, "yes", AssistantMessage.STATE_COMPLETE, null));
+        read(chat, now, w, h);
+        now.add(user(3, "second"));
+        read(chat, now, w, h);
+        int top = topOf(chat, "second");
+        now.add(user(4, "and that"));
+        read(chat, now, w, h);
+        assertEquals("the two stand together", top, topOf(chat, "second"));
+        now.add(answer(5, "yes, both", AssistantMessage.STATE_COMPLETE, null));
+        now.add(user(6, String.join("\n", java.util.Collections.nCopies(80, "E/Log: a line"))));
+        read(chat, now, w, h);
+        now.add(writing("It says"));
+        read(chat, now, w, h);
+        int answer = topOf(chat, "It says");
+        assertTrue("" + answer, answer > 100 * d && answer < 260 * d);
+    }
+
+    /** Seen on an emulator: the way to the end was missing until the first touch; it came up while the chat was laid out. */
+    @Test
+    public void aChatWithALongLastAnswerOpensAtItsQuestion() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d);
+        chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
         layout(chat, w, h);
-        assertTrue("Scrolled by the user, it stays there", chat.atBottom());
+        StringBuilder said = new StringBuilder("one");
+        for (int i = 0; i < 40; i++) said.append("\n\nline ").append(i);
+        List<AssistantMessage> now = new ArrayList<>();
+        for (int i = 0; i < 9; i++) now.add(i % 2 == 0 ? user(10 + i, "and " + i) : answer(10 + i, "yes " + i, AssistantMessage.STATE_COMPLETE, null));
+        now.add(answer(30, said.toString(), AssistantMessage.STATE_COMPLETE, null));
+        chat.submit(AssistantRows.build(now, -1, new AssistantRows.Context()));
+        chat.followEnd(false);
+        chat.showEmpty(false);
+        layout(chat, w, h);
+        assertTrue("" + topOf(chat, "and 8"), topOf(chat, "and 8") < 30 * d);
+        java.util.ArrayList<View> down = new java.util.ArrayList<>();
+        chat.findViewsWithText(down, chat.getContext().getString(com.termux.R.string.assistant_jump_latest),
+            View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        assertTrue("the way to the end is there at once", down.get(0).isShown() && down.get(0).getWidth() > 0);
+    }
+
+    /** Seen on an emulator: the Dock's rows went, the page grew, and the text under the finger went down with its foot. */
+    @Test
+    public void whatIsReadStaysAsThePageGetsTallerAndShorter() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d), rows = Math.round(56 * d);
+        chat.setLayoutParams(new android.widget.FrameLayout.LayoutParams(w, h));
+        List<AssistantMessage> now = new ArrayList<>();
+        for (int i = 0; i < 40; i++) now.add(user(10 + i, "and " + i));
+        read(chat, now, w, h);
+        for (int i = 0; i < 4; i++) drag(chat.thread(), -200);
+        assertFalse(chat.atBottom());
+        String said = "and " + chat.thread().getChildAdapterPosition(chat.thread().getChildAt(2));
+        int read = topOf(chat, said);
+        for (int tall : new int[] {h + rows, h, h - 3 * rows, h}) {
+            layout(chat, w, tall);
+            assertEquals("at " + tall, read, topOf(chat, said));
+        }
+        chat.scrollToEnd();
+        for (int tall : new int[] {h, h + rows, h, h - 3 * rows, h}) {
+            layout(chat, w, tall);
+            assertTrue("its end stays in view at " + tall, chat.atBottom());
+        }
+    }
+
+    private static void read(AssistantChatView chat, List<AssistantMessage> now, int w, int h) {
+        boolean follows = chat.followsEnd();
+        AssistantRows.Context context = new AssistantRows.Context();
+        for (AssistantMessage each : now) if (AssistantMessage.STATE_STREAMING.equals(each.state)) context.generatingId = each.id;
+        chat.submit(AssistantRows.build(now, -1, context));
+        if (follows) chat.followEnd(false);
+        chat.showEmpty(now.isEmpty());
+        layout(chat, w, h);
+        ShadowLooper.idleMainLooper();
+        layout(chat, w, h);
     }
 
     private static AssistantAnswerBubble bubble(View in) {
