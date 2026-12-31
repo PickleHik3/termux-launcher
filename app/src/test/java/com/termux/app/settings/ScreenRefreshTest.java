@@ -72,6 +72,13 @@ public class ScreenRefreshTest {
     }
 
     @Test
+    public void howFarWordsStandOutIsReadAgainBeforeEditModeShowsIt() {
+        store.edit().putString(TERMUX_APP.KEY_TERMINAL_CONTRAST_LEVEL, "harder")
+            .putBoolean(TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, true).commit();
+        assertEquals(Arrays.asList(Part.READING, Part.EDIT_CARD), ran());
+    }
+
+    @Test
     public void whatNoPartShowsRefreshesOnlyEditModesCard() {
         store.edit().putInt("app_launcher_something_else", 1).commit();
         assertEquals(Collections.singletonList(Part.EDIT_CARD), ran());
@@ -115,7 +122,7 @@ public class ScreenRefreshTest {
         for (SettingDeclaration each : SettingDeclarations.ALL) {
             if (each.refresh != SettingRefresh.LISTENER || each.store != SettingDeclaration.Store.APP_PREFERENCES) continue;
             if (!each.id.matches("(bar|windows)\\..*|linux\\.opacity|terl\\.drawer_tool|home\\.(label.*|folders|lock_layout|numerals)"
-                + "|notifications\\.dots|system\\.launcher_vibration")) continue;
+                + "|notifications\\.dots|system\\.launcher_vibration|terminal\\.(contrast|adaptive_legibility)")) continue;
             if (ScreenRefresh.of(each.key).isEmpty()) none.add(each.id);
         }
         assertEquals(Collections.emptyList(), none);

@@ -58,12 +58,12 @@ public class ConfigCommandTest {
 
     @Test
     public void setSavesAppliesAndAnswersOldAndNew() throws Exception {
-        JSONObject answer = handle("{\"op\":\"set\",\"id\":\"terminal.contrast\",\"value\":\"harder\"}");
+        JSONObject answer = handle("{\"op\":\"set\",\"id\":\"theme.mode\",\"value\":\"dark\"}");
         assertTrue(answer.toString(), answer.getBoolean("ok"));
-        assertEquals("default", answer.getString("old"));
-        assertEquals("harder", answer.getString("value"));
-        assertEquals("harder", store.getString("terminal_contrast_level"));
-        assertEquals(Collections.singletonList(SettingRefresh.RESTYLE), refreshed);
+        assertEquals("system", answer.getString("old"));
+        assertEquals("dark", answer.getString("value"));
+        assertEquals("true", store.getString("night-mode"));
+        assertEquals(Collections.singletonList(SettingRefresh.THEME), refreshed);
     }
 
     @Test

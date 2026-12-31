@@ -46,7 +46,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration TERMINAL_CONTRAST = SettingDeclaration.choice(
         "terminal.contrast", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERMINAL_CONTRAST_LEVEL, contrastLevels(), contrastLevels(),
-        TERMUX_APP.DEFAULT_VALUE_TERMINAL_CONTRAST_LEVEL, true, SettingRefresh.RESTYLE).resetBy(SettingDeclaration.ResetGroup.APPEARANCE)
+        TERMUX_APP.DEFAULT_VALUE_TERMINAL_CONTRAST_LEVEL, true, SettingRefresh.LISTENER).resetBy(SettingDeclaration.ResetGroup.APPEARANCE)
         .described("Terminal contrast",
             "How hard the terminal's colours are, from soft pastels to the deepest background and brightest text.")
         .saidAs("hard to read", "text is hard to read on my wallpaper", "colours are too harsh",
@@ -453,7 +453,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration TERMINAL_ADAPTIVE_LEGIBILITY = SettingDeclaration.bool(
         "terminal.adaptive_legibility", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, false, SettingRefresh.RESTYLE)
+        TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, false, SettingRefresh.LISTENER)
         .described("Keep text readable",
             "Shifts the terminal's colours with what is behind the glass, so text stays readable.")
         .saidAs("text is hard to read on my wallpaper", "the terminal text gets lost on the glass")

@@ -49,6 +49,8 @@ public final class ScreenRefresh {
         HOME_WIDGETS,
         /** The dots on app icons, wherever those show, and the ticks of a finger moving over them. */
         APP_ICONS,
+        /** How far words must stand out: the terminals' text, and what is written on glass, on the wallpaper and on the keys. */
+        READING,
         /** The terminals' colours as edit mode draws them. */
         EDIT_COLOURS,
         /**
@@ -82,6 +84,8 @@ public final class ScreenRefresh {
         on(TERMUX_APP.KEY_TERMINAL_BODY_SWIPE, Part.DOCK_ITEMS);
         on(TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE, Part.DOCK_FACES);
         on(TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK, Part.DOCK_FACES);
+        on(TERMUX_APP.KEY_TERMINAL_CONTRAST_LEVEL, Part.READING);
+        on(TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, Part.READING);
         on(TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED, Part.EDIT_COLOURS);
         for (SettingDeclaration each : new SettingDeclaration[] {SettingDeclarations.HOME_LABELS, SettingDeclarations.HOME_LABEL_SIZE,
             SettingDeclarations.HOME_LABEL_SHADOW, SettingDeclarations.HOME_LABEL_TWO_LINES, SettingDeclarations.HOME_FOLDERS,

@@ -251,7 +251,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
         switch (key) {
             case "terminal_contrast_level":
                 mPreferences.setTerminalContrastLevel(value);
-                scheduleTermuxActivityStylingSync(false);
                 break;
             case "theme_mode":
                 writeTermuxPropertyToProperties(TermuxPropertyConstants.KEY_NIGHT_MODE, value);

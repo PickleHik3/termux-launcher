@@ -2852,15 +2852,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         // A setting saved while away (launcherctl config) refreshes now; a field write otherwise.
         LauncherSettings.onLauncherResumed(mSettingsScreen);
-        // Android's High contrast text, turned on or off while away, moves the Reading floor (#518):
-        // the terminals' colours and the glass are dressed again, as for a Contrast change.
-        if (com.termux.app.chrome.AndroidReading.refresh(this)) {
-            if (mTermuxTerminalSessionActivityClient != null)
-                mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
-            reloadActivityStyling(false);
-            // The glass, the panes' lift and edit mode's Reading line hear it as a look change.
-            if (mPreferences != null) trmxLooks().floorMoved();
-        }
+        // Android's High contrast text, turned on or off while away, moves Contrast's floor (#518).
+        if (com.termux.app.chrome.AndroidReading.refresh(this)) refresh(com.termux.app.settings.ScreenRefresh.Part.READING);
         reopenPickerAfterRelaunch();
         reopenFramedVideoAfterRelaunch();
         mNoticeSequence.onResume(mPicker.isOpen() || mEditMode.isOpen());
@@ -4204,10 +4197,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.endSection();
         // The wallpaper under the bar may read anew (a new picture, its frame landed): its ink too.
         Trace.beginSection("Frost.terminal.reink");
-        if (mControlBar != null) {
-            mControlBar.reink();
-            syncAzJoinedRowInk();
-        }
+        if (mControlBar != null) mControlBar.reink();
         syncStatusIcons();
         Trace.endSection();
         if (mPaneController == null) return;
@@ -10949,10 +10939,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mBarInkBlendOn) {
             mBarInkBlendOn = false;
             // Landed: the ink the page in front keeps at rest.
-            if (mControlBar != null) {
-            mControlBar.reink();
-            syncAzJoinedRowInk();
-        }
+            if (mControlBar != null) mControlBar.reink();
         }
         if (mKeyboardBlendOn && mInAppKeyboard != null) mInAppKeyboard.endGlassBlend();
         mKeyboardBlendOn = false;
@@ -12415,9 +12402,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case RIM_COLOUR: mPreferences.setTrmxWindowsRimColour((String) value); break;
                     case CONTRAST:
                         mPreferences.setTerminalContrastLevel((String) value);
-                        if (mTermuxTerminalSessionActivityClient != null) {
-                            mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
-                        }
                         break;
                     case CURSOR_TRAIL: {
                         String text = (String) value;
@@ -12480,8 +12464,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case FULL_SCREEN: applyFullScreenSetting((Integer) value != 0); break;
                     case ADAPTIVE_LEGIBILITY:
                         mPreferences.setAdaptiveLegibility((Integer) value != 0);
-                        if (mTermuxTerminalSessionActivityClient != null)
-                            mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
                         break;
                     case KEYBOARD_HEIGHT:
                         mPreferences.setInAppKeyboardHeightScale((Integer) value / 100f);
@@ -18719,12 +18701,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mTilingDesktop != null) mTilingDesktop.setRetro(mRetro);
                 if (!changed) return;
                 if (mControlBar != null) mControlBar.retroCaseChanged();
-                syncAzJoinedRowInk();
                 syncKeyboardColours();
             }
             @Override public void onCaseTurned() {
                 if (mControlBar != null) mControlBar.retroCaseTurned();
-                syncAzJoinedRowInk();
                 syncKeyboardColours();
             }
             @Override public void onLinesMoved() { mGround.arm(); }
@@ -25034,6 +25014,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case APP_ICONS:
                 applyAppIconSettings();
+                break;
+            case READING:
+                if (mPreferences == null) break;
+                if (mTermuxTerminalSessionActivityClient != null)
+                    mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
+                // The windows, the Dock, the keys, an open sheet and edit mode's Reading line hear it as a change of Look.
+                trmxLooks().floorMoved();
+                if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
                 break;
             case EDIT_COLOURS:
                 mEditModePanes.forgetScheme();
