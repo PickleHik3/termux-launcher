@@ -128,8 +128,14 @@ public abstract class WallpaperPickerPageTestBase {
     @NonNull
     private WallpaperPickerPage open(@Nullable WallpaperPickerPage.ReturnState restore) {
         WallpaperPickerPage page = new WallpaperPickerPage(mThemed, mSlots, mListener, () -> {}, restore);
-        mActivity.setContentView(page.root());
-        settle();
+        return laidOut(page);
+    }
+
+    /** {@code page} in the activity after the usual frames. A run on GitHub once missed a card then, cause unknown: say what is there. */
+    @NonNull
+    private WallpaperPickerPage laidOut(@NonNull WallpaperPickerPage page) {
+        layOut(page.root());
+        assertTrue("no card at its size: " + layoutOf(page), page.sharedCard() != null);
         return page;
     }
 
@@ -137,9 +143,7 @@ public abstract class WallpaperPickerPageTestBase {
     @NonNull
     private WallpaperPickerPage openIn(@NonNull android.content.Context context) {
         WallpaperPickerPage page = new WallpaperPickerPage(context, mSlots, mListener, () -> {}, null);
-        mActivity.setContentView(page.root());
-        settle();
-        return page;
+        return laidOut(page);
     }
 
     /** Lays {@code root} out as the activity's content. */
@@ -156,9 +160,7 @@ public abstract class WallpaperPickerPageTestBase {
             return Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.ARGB_8888);
         });
         WallpaperPickerPage page = new WallpaperPickerPage(mThemed, mSlots, mListener, () -> {}, restore, thumbs);
-        mActivity.setContentView(page.root());
-        settle();
-        return page;
+        return laidOut(page);
     }
 
     private final List<File> mDecoded = new ArrayList<>();
@@ -179,6 +181,23 @@ public abstract class WallpaperPickerPageTestBase {
     @NonNull
     private WallpaperSlots.Choice picture(@NonNull String name) {
         return WallpaperSlots.Choice.photo(photoFile(name));
+    }
+
+    /** How far {@code page} is laid out, for a failure's message: short, as CI's summary cuts it at 200 characters. */
+    @NonNull
+    private static String layoutOf(@NonNull WallpaperPickerPage page) {
+        View root = page.root();
+        RecyclerView pager = root.findViewById(R.id.wallpaper_picker_pager);
+        StringBuilder said = new StringBuilder("page " + root.getWidth() + "x" + root.getHeight()
+            + (root.isAttachedToWindow() ? "" : " detached") + (root.isLayoutRequested() ? " owes a layout" : "")
+            + ", pager " + pager.getWidth() + "x" + pager.getHeight() + " pad " + pager.getPaddingStart()
+            + " cells " + pager.getChildCount());
+        for (WallpaperSlots.Slot slot : WallpaperSlots.Slot.values()) {
+            WallpaperPreviewView card = page.card(slot);
+            said.append(", ").append(slot).append(card == null ? " none" : " " + card.getWidth() + "x" + card.getHeight());
+        }
+        return said + ", next task " + shadowOf(Looper.getMainLooper()).getNextScheduledTaskTime().toMillis()
+            + " at " + android.os.SystemClock.uptimeMillis();
     }
 
     /** Runs the posted card sizing and the frames that lay it out. */
@@ -223,7 +242,7 @@ public abstract class WallpaperPickerPageTestBase {
         assertNull(page.root().findViewById(R.id.appearance_wallpaper_done));
         TextView home = page.cardLabel(WallpaperSlots.Slot.HOME);
         TextView lock = page.cardLabel(WallpaperSlots.Slot.LOCK);
-        assertTrue("both cards are bound", home != null && lock != null);
+        assertTrue("both cards are bound: " + layoutOf(page), home != null && lock != null);
         assertEquals(mThemed.getString(R.string.wallpaper_picker_slot_home), home.getText().toString());
         assertEquals(mThemed.getString(R.string.wallpaper_picker_slot_lock), lock.getText().toString());
         WallpaperPreviewView card = page.card(WallpaperSlots.Slot.HOME);

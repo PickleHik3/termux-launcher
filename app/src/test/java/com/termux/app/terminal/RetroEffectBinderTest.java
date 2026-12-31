@@ -285,6 +285,32 @@ public class RetroEffectBinderTest {
             android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
     }
 
+    /** A rate picked while the glitches play counts at once, not after the terminal was away; reading the same one again does nothing. */
+    @Test
+    public void aNewGlitchRateCountsWhileTheyPlay() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences settings =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(activity, false);
+        settings.setIdleTearRate("rare");
+        // No test window is in sight, and the glitches play only in one that is.
+        View seen = new View(activity) {
+            @Override public int getWindowVisibility() {
+                return View.VISIBLE;
+            }
+        };
+        root.addView(seen, new FrameLayout.LayoutParams(200, 300));
+        RetroEffectBinder binder = new RetroEffectBinder(seen, whole);
+        binder.setStyle(PaneRetroStyle.CRT);
+        binder.setAmbient(true);
+        long rare = binder.mNextAmbientTear;
+        assertTrue("the glitches play", rare >= PaneAmbient.Rate.RARE.minMs);
+        binder.setStyle(PaneRetroStyle.CRT);
+        assertEquals(rare, binder.mNextAmbientTear);
+        settings.setIdleTearRate("often");
+        binder.setStyle(PaneRetroStyle.CRT);
+        assertTrue(binder.mNextAmbientTear <= android.os.SystemClock.uptimeMillis() + PaneAmbient.Rate.OFTEN.maxMs);
+        binder.setAmbient(false);
+    }
+
     /** A touch tips a pane and shrinks it by a hair, over fifty frames; its picture is not made for each. */
     @Test
     public void aHairOfScaleMakesNoNewPicture() {
