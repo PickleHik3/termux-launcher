@@ -11,16 +11,18 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
-import com.termux.app.assistant.face.DockFace;
+import com.termux.app.assistant.cursor.CursorSign;
 import com.termux.app.controlbar.ControlBar;
 import com.termux.app.controlbar.DockAssistant;
-import com.termux.app.controlbar.DockAssistantFace;
+import com.termux.app.controlbar.DockAssistantSign;
+import com.termux.app.page.PlaceLine;
 
 import java.util.function.Predicate;
 
 /**
- * The Dock's Assistant widget and what a tap on it does: it opens the page, or, while a step waits for the
- * user's word, the page's own question ({@link AssistantAskView}) in a card at the widget. Main thread.
+ * The Assistant in the Dock, wherever the user is but on its page: a line over the rows with what it does, how that
+ * ended, or what it asks ({@link AssistantDockLine}), and the widget of those who keep one. A side Dock has no room for a
+ * line: there the widget's tap opens the question in a card beside it. Main thread.
  */
 public final class AssistantDock implements ControlBar.AssistantDoor {
 
@@ -41,22 +43,62 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
 
     private final Host host;
     private final AssistantStatus status;
-    private final AssistantStatus.Listener listener = this::onStatus;
+    private final AssistantStatus.Listener listener = new AssistantStatus.Listener() {
+        @Override public void onStatus(@NonNull DockAssistant now) {
+            host.show(now);
+            shown = now.state;
+            asksOn();
+            sayLine();
+        }
+
+        @Override public void onDoing() {
+            asksOn();
+            sayLine();
+        }
+    };
+    @NonNull private DockAssistant.State shown = DockAssistant.State.REST;
     private final AssistantInbox.Listener inbox;
     private final AssistantPopupCard card;
     private final Context context;
     @Nullable private AssistantStatus.Asked open;
+    private final PlaceLine place;
+    private final AssistantDockLine line;
+    /** A Dock along the bottom holds the line. */
+    private boolean stands;
 
-    /** {@code bar}: the view the widget's Dock stands in. */
-    public AssistantDock(@NonNull View bar, @NonNull Host host) {
+    /** {@code bar}: the view the widget's Dock stands in; {@code place}: its room over the rows. */
+    public AssistantDock(@NonNull View bar, @NonNull PlaceLine place, @NonNull Host host) {
         this.host = host;
+        this.place = place;
         status = AssistantStatus.shared();
         inbox = () -> host.waiting(AssistantInbox.shared().needs());
         card = new AssistantPopupCard(bar, true);
         context = bar.getContext();
+        line = new AssistantDockLine(context, new AssistantAskView.Answers() {
+            @Override public void answer(long message, int step, @NonNull AssistantApprovals.Answer answer) {
+                status.answer(message, step, answer);
+            }
+
+            @Override public void choose(long message, int step, @NonNull String choice) {
+                status.choose(message, step, choice);
+            }
+        }, new AssistantDockLine.Host() {
+            @Override public void onStop() { status.stop(); }
+
+            @Override public void onLine() { openChat(); }
+        });
     }
 
     public void start() {
+        place.setSeat(new PlaceLine.Seat() {
+            @Override public void wear(int ink, int accent) { line.wear(ink, accent); }
+
+            @Override public void stands(boolean inDock) {
+                stands = inDock;
+                if (inDock) close();
+                sayLine();
+            }
+        });
         status.setListener(listener);
         AssistantInbox.shared().addListener(inbox);
         inbox.onInbox();
@@ -64,34 +106,74 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
 
     public void stop() {
         close();
+        place.setLine(null);
         status.dropListener(listener);
         AssistantInbox.shared().removeListener(inbox);
     }
 
-    private void onStatus(@NonNull DockAssistant now) {
-        host.show(now);
+    /** The question on the card may be answered on the page, stopped, or gone with its chat. */
+    private void asksOn() {
         AssistantStatus.Asked asks = status.asked();
-        // Answered on the page, stopped, or gone with its chat.
         if (open != null && (asks == null || !asks.is(open.messageId, open.step))) close();
+    }
+
+    /** Gives the line its words, or takes it away: at rest the Dock is as the user left it. */
+    private void sayLine() {
+        AssistantStatus.Asked asks = status.asked();
+        if (shown == DockAssistant.State.REST && asks == null || !stands) {
+            place.setLine(null);
+            return;
+        }
+        if (asks != null) {
+            line.ask(question(asks));
+        } else {
+            AssistantStatus.Doing doing = status.doing();
+            String[] at = doing.plan == null ? new String[0] : AssistantPlanView.at(doing.plan);
+            boolean planned = doing.plan != null && !AssistantPlanView.name(doing.plan).isEmpty();
+            boolean typed = !planned && doing.step != null && doing.step.isCommand();
+            line.say(shown, planned ? AssistantPlanView.name(doing.plan) : words(doing), typed,
+                at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]));
+        }
+        place.setLine(line);
+    }
+
+    @NonNull
+    private String words(@NonNull AssistantStatus.Doing doing) {
+        if (shown == DockAssistant.State.FAILED) return context.getString(R.string.dock_assistant_failed);
+        if (shown == DockAssistant.State.DONE) return doing.ended.isEmpty() ? context.getString(R.string.dock_assistant_done) : doing.ended;
+        if (doing.begins) return context.getString(R.string.assistant_status_thinking);
+        if (doing.step == null) return context.getString(R.string.dock_assistant_works);
+        // Of the Workspace it sets up, the name: the panes are seen.
+        String does = doing.step.builds() && doing.step.workspace != null ? doing.step.workspace : TerminalStep.command(doing.step.command);
+        does = does.trim().split("\n", 2)[0];
+        return does.isEmpty() ? context.getString(R.string.dock_assistant_works) : does;
+    }
+
+    private void openChat() {
+        long chat = status.chat();
+        AssistantPageView page = host.openPage();
+        if (page != null && chat > 0L) page.showChat(chat);
     }
 
     @Override
     @NonNull
-    public DockAssistantFace face(float density) {
-        return new DockFace(density);
+    public DockAssistantSign sign() {
+        return new CursorSign();
     }
 
     @Override
     public void tapped(@NonNull Predicate<Rect> at, boolean beside) {
         AssistantStatus.Asked asks = status.asked();
-        // On the page the question stands over the text field already.
-        if (asks != null && !host.isPageInFront()) {
-            ask(asks, at::test, beside);
-            return;
-        }
-        long chat = status.chat();
-        AssistantPageView page = host.openPage();
-        if (page != null && chat > 0L) page.showChat(chat);
+        // On the page the question stands over the text field already, and over the Dock's own rows in every other place.
+        if (asks != null && !stands && !host.isPageInFront()) ask(asks, at::test, beside);
+        else openChat();
+    }
+
+    @NonNull
+    private AssistantAskView.Question question(@NonNull AssistantStatus.Asked asks) {
+        // What a page or an app shows goes to whom the agent's own program works with.
+        return new AssistantAskView.Question(asks.messageId, asks.step, asks.what, asks.agent != null ? asks.agent
+            : AssistantModelPresenter.nameOf(context, TaiFeaturePlans.modelOf(context, TaiFunction.ASSISTANT), false), asks.agent);
     }
 
     private void ask(@NonNull AssistantStatus.Asked asks, @NonNull AssistantPopupCard.Anchor at, boolean beside) {
@@ -108,9 +190,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         });
         AssistantUi.Palette palette = AssistantUi.Palette.read(view);
         view.setPalette(palette);
-        // What a page or an app shows goes to whom the agent's own program works with.
-        view.ask(new AssistantAskView.Question(asks.messageId, asks.step, asks.what, asks.agent != null ? asks.agent
-            : AssistantModelPresenter.nameOf(context, TaiFeaturePlans.modelOf(context, TaiFunction.ASSISTANT), false), asks.agent));
+        view.ask(question(asks));
         view.setVisibility(View.VISIBLE);
         card.dismiss();
         open = asks;

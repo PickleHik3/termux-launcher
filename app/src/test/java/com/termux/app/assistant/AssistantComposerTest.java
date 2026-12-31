@@ -327,6 +327,11 @@ public class AssistantComposerTest {
         assertNotNull("the name of who asks", text(c, "Claude Code \u00b7 cleaner"));
     }
 
+    private static boolean shownIn(View view, View in) {
+        for (View v = view; v != in; v = (View) v.getParent()) if (v.getVisibility() != View.VISIBLE) return false;
+        return true;
+    }
+
     /** Whether an app may be used is asked with who gets to see it, and each time: there is no "always". */
     @Test
     public void aQuestionAboutAnAppSaysWhoSeesItAndHasTwoAnswers() {
@@ -339,7 +344,10 @@ public class AssistantComposerTest {
         assertNotNull(text(c, c.getContext().getString(R.string.assistant_phone_allow)));
         assertNotNull(text(c, c.getContext().getString(R.string.assistant_phone_refuse)));
         assertNull(text(c, c.getContext().getString(R.string.assistant_job_allow_chat)));
-        assertTrue("on the ground of what touches something of the user's", c.ask().hasGround());
+        java.util.ArrayList<View> stops = new java.util.ArrayList<>();
+        c.ask().findViewsWithText(stops, c.getContext().getString(R.string.assistant_stop), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        stops.removeIf(v -> !shownIn(v, c));
+        assertEquals("and can be ended there, once", 1, stops.size());
         AssistantUi.Palette p = AssistantUi.Palette.read(c);
         for (Risk risk : new Risk[] {Risk.READ, Risk.ALWAYS}) {
             AssistantJob.Step step = AssistantJob.NONE.with("Tap", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PHONE, risk, -1, false).last();

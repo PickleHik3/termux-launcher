@@ -195,8 +195,6 @@
         <item quantity="other">%1$d échecs</item>
     </plurals>
     <string name="assistant_status_asking">En attente de votre réponse</string>
-    <string name="assistant_away_working">J’y travaille</string>
-    <string name="assistant_away_done">Voir la réponse</string>
     <string name="assistant_code">Code</string>
     <string name="assistant_code_to_terminal">L’écrire dans un terminal</string>
     <string name="assistant_copied">Copié</string>

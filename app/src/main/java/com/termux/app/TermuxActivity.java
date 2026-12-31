@@ -5639,7 +5639,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The Dock's Assistant widget: what it shows, and the page or the question its tap opens. */
     private void wireAssistantWidget() {
         if (mAssistantDock != null) mAssistantDock.stop();
-        mAssistantDock = new com.termux.app.assistant.AssistantDock(mControlBar.view(), new com.termux.app.assistant.AssistantDock.Host() {
+        mAssistantDock = new com.termux.app.assistant.AssistantDock(mControlBar.view(), mPageDock.placeLine(), new com.termux.app.assistant.AssistantDock.Host() {
             @Override public void show(@NonNull com.termux.app.controlbar.DockAssistant now) {
                 if (mControlBar != null) mControlBar.setAssistant(now);
             }

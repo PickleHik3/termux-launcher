@@ -78,6 +78,49 @@ public class ControlBarTest {
         assertEquals(whole, bar.barView().buttonRows());
     }
 
+    /** What the Assistant does stands over the rows of a Workspace's Dock and of Home's, and never on its own page's. */
+    @Test public void theLineOfTheAssistantsWorkTakesItsRoomInEveryPlaceButItsPage() {
+        boolean[] onPage = {false};
+        bar.setAiPage(new com.termux.app.page.AiPageReach() {
+            @Override public boolean shows() { return true; }
+            @Override public boolean inFront() { return onPage[0]; }
+            @Override public boolean behind() { return onPage[0]; }
+            @Override public boolean show() { return true; }
+        });
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false));
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        DockFieldHolder line = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
+        bar.setPlaceLine(line, () -> { });
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        DockButtonRows rest = bar.barView().buttonRows();
+        assertEquals("with nothing to say the Dock is as the user left it", 0f, rest.fieldDp(), 0f);
+        float down = bar.workspaceLayoutDp(false), typing = bar.workspaceLayoutDp(true);
+
+        line.addView(new android.view.View(activity));
+        line.layout(0, 0, 400, 46);
+        bar.fieldSized();
+        assertEquals(46f, bar.barView().buttonRows().fieldDp(), 0f);
+        assertEquals("the rows stay", rest.gridRows(false), bar.barView().buttonRows().gridRows(false));
+        assertTrue("the Workspace gets what is left", bar.workspaceLayoutDp(false) >= down + 46f);
+        assertTrue("also while typing", bar.workspaceLayoutDp(true) >= typing + 46f);
+        assertTrue(line.shown() > 0f);
+
+        front = Place.home(0);
+        bar.onFrontChanged();
+        assertEquals(46f, bar.barView().buttonRows().fieldDp(), 0f);
+        onPage[0] = true;
+        bar.onFrontChanged();
+        assertEquals("its page has its own field", 0f, bar.barView().buttonRows().fieldDp(), 0f);
+
+        onPage[0] = false;
+        line.removeAllViews();
+        front = Place.workspace(1);
+        bar.fieldSized();
+        bar.onFrontChanged();
+        assertEquals(rest, bar.barView().buttonRows());
+    }
+
     /** Navigation's cue teaches its button: a pane carried by its tab, which turns the mode on, leaves it unplayed. */
     /** Without notification access nothing can show as playing: the tap goes where access is given. */
     @Test public void nowPlayingWithoutAccessOpensTheSettingThatGrantsIt() {

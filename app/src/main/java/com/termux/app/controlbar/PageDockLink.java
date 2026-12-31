@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.page.PageDock;
+import com.termux.app.page.PlaceLine;
 
 /**
  * A page's hold on its Dock. The page may be there before the bar is, and the bar before the page: what either
@@ -34,16 +35,69 @@ public final class PageDockLink implements PageDock {
         if (!holder.standIn(host)) return;
         this.bar = bar;
         this.holder = holder;
+        DockFieldHolder over = new DockFieldHolder(host.getContext(), bar.barView(), bar::fieldSized);
+        if (over.standIn(host)) {
+            line.holder = over;
+            bar.setPlaceLine(over, line::sync);
+        }
         bar.setField(holder, this::sync, this::setAlone);
         bar.barView().setFieldInks((ink, accent) -> {
             this.ink = ink;
             this.accent = accent;
             bar.barView().invalidate();
             if (seat != null) seat.wear(ink, accent);
+            if (line.seat != null) line.seat.wear(ink, accent);
         });
         bar.setDockModel(model);
         bar.foldField(folded);
         sync();
+        line.sync();
+    }
+
+    @NonNull private final Line line = new Line();
+
+    /** What the Dock says of the Assistant in every other place. */
+    @NonNull
+    public PlaceLine placeLine() {
+        return line;
+    }
+
+    /** The line's hold on the Dock, as {@link PageDockLink} is the page's. */
+    private final class Line implements PlaceLine {
+        @Nullable private DockFieldHolder holder;
+        @Nullable private View view;
+        @Nullable private Seat seat;
+        @Nullable private Boolean told;
+
+        @Override
+        public void setLine(@Nullable View next) {
+            if (view == next) return;
+            view = next;
+            sync();
+        }
+
+        @Override
+        public void setSeat(@NonNull Seat next) {
+            seat = next;
+            told = null;
+            if (ink != 0) next.wear(ink, accent);
+            sync();
+        }
+
+        private void sync() {
+            boolean inDock = holder != null && bar != null && bar.takesField();
+            if (seat != null && (told == null || told != inDock)) {
+                told = inDock;
+                seat.stands(inDock);
+            }
+            if (holder == null) return;
+            View now = inDock ? view : null;
+            if (holder.getChildCount() == 0 ? now == null : holder.getChildAt(0) == now) return;
+            holder.removeAllViews();
+            if (now != null) holder.addView(now, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            // Its height comes with its layout; with none it is gone now.
+            else if (bar != null) bar.fieldSized();
+        }
     }
 
     @Override

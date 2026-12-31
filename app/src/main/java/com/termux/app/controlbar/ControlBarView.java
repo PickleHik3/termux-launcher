@@ -215,9 +215,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return false;
         }
 
-        /** A face for the Assistant's widget; null while nobody gives one, and it is asked again. */
+        /** A sign for the Assistant's widget; null while nobody gives one, and it is asked again. */
         @Nullable
-        default DockAssistantFace assistantFace(float density) {
+        default DockAssistantSign assistantSign() {
             return null;
         }
 
@@ -1038,7 +1038,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             icon(R.drawable.ic_ms_speed));
         mModelDrawer = new DockModelDrawer(mKit, mTools, icon(R.drawable.ic_assistant_chevron));
         mReadingDrawer.setModelArt(mModelDrawer, icon(R.drawable.ic_ms_smart_toy));
-        mAssistantDrawer = new DockAssistantDrawer(mKit, DockAssistant.REST.words(context), listener::assistantFace);
+        mAssistantDrawer = new DockAssistantDrawer(mKit, DockAssistant.REST.words(context), listener::assistantSign);
         mReadingDrawer.setAssistantArt(mAssistantDrawer);
         mReadingDrawer.setNoWeatherWords(context.getString(R.string.bw_feeds_weather_empty));
         mReadingDrawer.setItemNames(context.getString(R.string.dock_item_cpu), context.getString(R.string.dock_item_memory),
@@ -2768,7 +2768,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             : mButtonRows.placement(typing);
     }
 
-    // ---- a page's field over the rows (PageDock) --------------------------------------------------
+    // ---- what stands over the rows: a page's field (PageDock), or the line of what the Assistant does --------------
 
     /** The field over the rows, as the bar sees it. */
     interface FieldOver {
@@ -2776,8 +2776,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         void edgeMoved();
         /** Its height, px; 0 with nothing lent. */
         int heightPx();
-        /** How far it shows, 0 to 1. */
-        float shown();
+        /** How far the plate under it shows, 0 to 1; 0 for one that stands on the card itself. */
+        float plate();
     }
 
     /** Null without a field. */
@@ -2807,7 +2807,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * height the plate goes with it, over a field that is that tall already.
      */
     private void drawFieldPlate(@NonNull Canvas canvas) {
-        float shown = mField == null || mKit.form.isRail() ? 0f : mField.shown();
+        float shown = mField == null || mKit.form.isRail() ? 0f : mField.plate();
         if (shown <= 0f || mField.heightPx() <= 0) return;
         float top = fieldEdgePx(), side = dp(SIDE_PAD_DP);
         float foot = Math.min(fieldTopPx(mField.heightPx()) + mField.heightPx(), fieldFootMostPx());
@@ -7334,8 +7334,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 }
                 if (glows) mKit.endDisplay();
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
-                if (live && cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT
-                    && mAssistantDrawer.movingAt(android.os.SystemClock.uptimeMillis())) postInvalidateOnAnimation();
+                if (live && cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                    long wait = mAssistantDrawer.waitAt(android.os.SystemClock.uptimeMillis());
+                    if (wait <= 0L) postInvalidateOnAnimation();
+                    else if (wait != DockAssistantSign.STILL) postInvalidateDelayed(wait);
+                }
             }
             mReadingDrawer.endItems();
         } else {
@@ -7460,22 +7463,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     @NonNull private final DockAssistantDrawer mAssistantDrawer;
 
-    /** What the Assistant's widget shows: it turns to it, and is still again. */
+    /** What the Assistant's widget shows. */
     void setAssistant(@NonNull DockAssistant now) {
         if (now.equals(mAssistantDrawer.value())) return;
         boolean here = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.ASSISTANT);
-        boolean still = !here || !isShown() || ReducedMotion.isEnabled(getContext()) || !ValueAnimator.areAnimatorsEnabled()
+        // Out of sight it goes on too: it is drawn as far as it is then.
+        boolean still = ReducedMotion.isEnabled(getContext()) || !ValueAnimator.areAnimatorsEnabled()
             || com.termux.app.AnimationSpeed.isOff(getContext());
-        boolean rail = mKit.form.isRail(), right = rail && centreOnScreenX() > getRootView().getWidth() / 2f;
-        mAssistantDrawer.setCardAt(mTopSpot != null, right, rail && !right);
         mAssistantDrawer.set(now, now.words(getContext()), android.os.SystemClock.uptimeMillis(), still);
         if (here) invalidate();
-    }
-
-    private float centreOnScreenX() {
-        int[] at = new int[2];
-        getLocationInWindow(at);
-        return at[0] + getWidth() / 2f;
     }
 
     /** What the Notifications item lists beyond the bell, as last read. */

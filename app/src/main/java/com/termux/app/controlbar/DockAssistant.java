@@ -22,7 +22,7 @@ public final class DockAssistant {
         /** The answer broke off, which the user has not seen yet. */
         FAILED(R.string.dock_assistant_failed);
 
-        /** Beside the face, where there is little room; and read out. */
+        /** Beside the sign, where there is little room; and read out. */
         @StringRes final int words, spoken;
 
         State(@StringRes int words) {
@@ -35,21 +35,15 @@ public final class DockAssistant {
         }
     }
 
-    public static final DockAssistant REST = new DockAssistant(State.REST, false, false, 0);
+    public static final DockAssistant REST = new DockAssistant(State.REST, false);
 
     @NonNull public final State state;
-    /** A question the user put off still waits: a mark says so while the face rests. */
+    /** A question the user put off still waits: a mark says so while the sign rests. */
     public final boolean waits;
-    /** Its question's card is open, and it looks there. */
-    public final boolean looks;
-    /** How many times the user said yes: one more than before, and it is glad for a moment. */
-    public final int cheers;
 
-    public DockAssistant(@NonNull State state, boolean waits, boolean looks, int cheers) {
+    public DockAssistant(@NonNull State state, boolean waits) {
         this.state = state;
         this.waits = waits;
-        this.looks = looks;
-        this.cheers = cheers;
     }
 
     @NonNull
@@ -57,7 +51,7 @@ public final class DockAssistant {
         return waits && state == State.REST ? State.ASKS : state;
     }
 
-    /** What it says beside the face: at rest the Assistant's name, unless something waits. */
+    /** What it says beside the sign: at rest the Assistant's name, unless something waits. */
     @NonNull
     String words(@NonNull Context context) {
         return context.getString(said().words);
@@ -75,11 +69,11 @@ public final class DockAssistant {
     public boolean equals(@Nullable Object other) {
         if (!(other instanceof DockAssistant)) return false;
         DockAssistant o = (DockAssistant) other;
-        return state == o.state && waits == o.waits && looks == o.looks && cheers == o.cheers;
+        return state == o.state && waits == o.waits;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(state, waits, looks, cheers);
+        return Objects.hash(state, waits);
     }
 }

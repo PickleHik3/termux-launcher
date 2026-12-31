@@ -188,8 +188,6 @@
         <item quantity="other">%1$d failed</item>
     </plurals>
     <string name="assistant_status_asking">Waiting for your answer</string>
-    <string name="assistant_away_working">Working on it</string>
-    <string name="assistant_away_done">See the answer</string>
     <string name="assistant_code">Code</string>
     <string name="assistant_code_to_terminal">Type it in a terminal</string>
     <string name="assistant_copied">Copied</string>

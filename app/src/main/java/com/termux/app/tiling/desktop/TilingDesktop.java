@@ -3091,31 +3091,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return workspace.uid();
     }
 
-    /**
-     * Where {@code shell}'s text begins on screen, into {@code text}, and the upper right terminal of its
-     * Workspace, below what lies over its top, into {@code corner}; false while that Workspace is not in front.
-     */
-    public boolean onScreen(@NonNull TerminalSession shell, @NonNull android.graphics.Rect text, @NonNull android.graphics.Rect corner) {
-        TilingWorkspace workspace = !mDestroyed && isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        TerminalPaneController panes = mHost.panes();
-        boolean here = false;
-        corner.setEmpty();
-        int[] at = new int[2];
-        for (TilingPane pane : workspace == null || panes == null ? new ArrayList<TilingPane>() : workspace.panes()) {
-            TerminalSession each = shellOf(pane.id());
-            TerminalView view = panes.getViewForSession(each);
-            if (view == null || !view.isLaidOut() || !view.isShown() || view.mEmulator == null) continue;
-            view.getLocationOnScreen(at);
-            int right = at[0] + view.getWidth(), bottom = at[1] + view.getHeight(), top = at[1] + view.getTextTopInsetPx();
-            if (each == shell) {
-                here = true;
-                text.set(at[0] + view.getPointX(0), at[1] + view.getPointY(view.getTopRow()), right, bottom);
-            }
-            if (corner.isEmpty() || top < corner.top || top == corner.top && at[0] > corner.left) corner.set(at[0], top, right, bottom);
-        }
-        return here;
-    }
-
     /** When the focused terminal was last typed in, on the {@code uptimeMillis} clock, or 0. */
     public long lastTypedMs() {
         TerminalSession shell = shellOf(mStack.focusedPaneId());

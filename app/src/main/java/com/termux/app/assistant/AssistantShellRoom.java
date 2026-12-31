@@ -1,6 +1,5 @@
 package com.termux.app.assistant;
 
-import android.graphics.Rect;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -209,16 +208,5 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
         // The user said yes on the AI page and is taken along; one who has gone elsewhere stays there.
         if (uid == 0L && host.page().inFront()) host.goTo(shell);
         return in;
-    }
-
-    @Override
-    public boolean onScreen(@NonNull TerminalSession shell, @NonNull Rect text, @NonNull Rect corner) {
-        TilingDesktop desktop = host.desktop();
-        return desktop != null && desktop.onScreen(shell, text, corner);
-    }
-
-    @Override
-    public void openPage() {
-        host.page().show();
     }
 }

@@ -185,8 +185,6 @@
         <item quantity="other">%1$d Fehler</item>
     </plurals>
     <string name="assistant_status_asking">Wartet auf deine Antwort</string>
-    <string name="assistant_away_working">Bin dabei</string>
-    <string name="assistant_away_done">Antwort ansehen</string>
     <string name="assistant_code">Code</string>
     <string name="assistant_code_to_terminal">In ein Terminal schreiben</string>
     <string name="assistant_copied">Kopiert</string>

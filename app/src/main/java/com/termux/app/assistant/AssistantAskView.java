@@ -9,7 +9,6 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -19,6 +18,8 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
+import com.termux.app.assistant.cursor.CursorView;
+import com.termux.app.controlbar.DockAssistant;
 
 /**
  * A step the agent asks the user about, over the text field ({@link AssistantComposer}): its icon, all of it, and the
@@ -64,10 +65,8 @@ final class AssistantAskView extends LinearLayout {
         }
     }
 
-    /** Its ground stands in the field's, with the same round corner. */
-    private static final int GROUND_INSET_DP = 5, GROUND_RADIUS_DP = 20;
     /** How far in from its sides the buttons stand, dp. */
-    static final int SIDE_DP = GROUND_INSET_DP + 10;
+    static final int SIDE_DP = 12;
     private static final int MARK_DP = 20, WORDS_DOWN_DP = 2;
     private static final float ANSWER_SP = 14f;
     /** The answers of a choice stand apart from the ends as the buttons do, and this far from each other. */
@@ -79,7 +78,7 @@ final class AssistantAskView extends LinearLayout {
 
     /** Which of the user's terminals or Workspaces it is for; gone where that is neither. */
     private final TextView place;
-    private final ImageView mark;
+    private final CursorView mark;
     private final TextView command;
     private final Command block;
     /** What a delete takes, at the end of the command's first line. */
@@ -93,6 +92,8 @@ final class AssistantAskView extends LinearLayout {
     private final LinearLayout asked;
     /** Ends the answer, where the round button of the field is the microphone's while the user is to choose. */
     private final ImageButton stop;
+    /** The same for a command, a file or a setting, at the end of its first line. */
+    private final ImageButton end;
     @NonNull private final Answers listener;
     @Nullable private Runnable onStop;
     /** It stands in a window of its own, which is never as wide as a screen on its side. */
@@ -108,9 +109,7 @@ final class AssistantAskView extends LinearLayout {
         // What the user is to choose reaches into it.
         setClipToPadding(false);
         asked = new LinearLayout(context);
-        mark = new ImageView(context);
-        mark.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        mark.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mark = new CursorView(context, MARK_DP);
         int size = AssistantUi.dp(context, MARK_DP);
         LayoutParams mp = new LayoutParams(size, size);
         mp.setMarginEnd(AssistantUi.dp(context, 10));
@@ -151,6 +150,16 @@ final class AssistantAskView extends LinearLayout {
         takes.setPaddingRelative(AssistantUi.dp(context, 10), AssistantUi.dp(context, WORDS_DOWN_DP), 0, 0);
         takes.setFontFeatureSettings("tnum");
         asked.addView(takes, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        end = AssistantUi.iconButton(context, R.drawable.ic_assistant_stop, R.string.assistant_stop, android.graphics.Color.WHITE, 18f, STOP_DP);
+        end.setOnClickListener(v -> {
+            if (onStop != null) onStop.run();
+        });
+        LayoutParams ep = new LayoutParams(AssistantUi.dp(context, STOP_DP), AssistantUi.dp(context, STOP_DP));
+        // Its middle is the first line's, and its glyph ends where the buttons do.
+        ep.topMargin = -AssistantUi.dp(context, (STOP_DP - MARK_DP) / 2f - WORDS_DOWN_DP);
+        ep.bottomMargin = ep.topMargin;
+        ep.setMarginEnd(-AssistantUi.dp(context, (STOP_DP - 18) / 2f - 2));
+        asked.addView(end, ep);
         addView(asked, wide());
         answers = new AssistantAnswerRow(context);
         refuse = AssistantUi.pill(context);
@@ -185,7 +194,7 @@ final class AssistantAskView extends LinearLayout {
         narrow = true;
     }
 
-    /** The user can end the answer here while they are to choose. */
+    /** The user can end the answer here. */
     void setOnStop(@NonNull Runnable stop) {
         onStop = stop;
     }
@@ -212,17 +221,13 @@ final class AssistantAskView extends LinearLayout {
         return question != null && question.what.kind == AssistantJob.Kind.CHOICE;
     }
 
-    /** Whether it stands on the colour of its step. */
-    boolean hasGround() {
-        return getBackground() != null;
-    }
-
     private void fill(@NonNull Question q) {
         Context c = getContext();
         AssistantJob.Step what = q.what;
         boolean choice = asksToChoose();
         for (View each : new View[] {mark, command, answers}) AssistantUi.setVisible(each, !choice);
         for (View each : new View[] {title, choices}) AssistantUi.setVisible(each, choice);
+        AssistantUi.setVisible(end, !choice && onStop != null);
         // What scrolls is wider than the answers in it: the stop and the scroll bar stand beside them.
         LayoutParams lp = (LayoutParams) asked.getLayoutParams();
         lp.setMarginEnd(choice ? -AssistantUi.dp(c, OVER_END_DP) : 0);
@@ -248,7 +253,6 @@ final class AssistantAskView extends LinearLayout {
                 what.takes.files), android.text.format.Formatter.formatShortFileSize(c, what.takes.bytes)));
         }
         dress(what);
-        // After the ground, which sets a padding of its own.
         fitScreen();
     }
 
@@ -260,7 +264,6 @@ final class AssistantAskView extends LinearLayout {
         place.setContentDescription(null);
         AssistantUi.setVisible(takes, false);
         AssistantUi.setVisible(stop, onStop != null);
-        setBackground(null);
         fitScreen();
         chooses.setText(q.what.question());
         // With no stop beside it the question ends where the answers do.
@@ -336,15 +339,13 @@ final class AssistantAskView extends LinearLayout {
                 : what.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, what.workspace);
     }
 
-    /** In the colours the step has in the chat, where it goes from here, if it touches what the user has. */
+    /** Its sign and the button that says yes: red where something is lost. */
     private void dress(@NonNull AssistantJob.Step what) {
         if (palette == null) return;
         AssistantStepLook look = AssistantStepLook.of(what, palette);
         boolean marked = look.says != 0;
-        setBackground(marked ? new android.graphics.drawable.InsetDrawable(
-            AssistantUi.fill(look.fill, AssistantUi.dp(this, GROUND_RADIUS_DP)), AssistantUi.dp(this, GROUND_INSET_DP)) : null);
-        mark.setImageResource(look.icon);
-        mark.setColorFilter(look.ink);
+        mark.show(DockAssistant.State.ASKS, what.loses() ? palette.stepLoseInk : palette.stepOwnInk);
+        AssistantUi.tint(end, palette.onSurface);
         // The colour and the buttons are for the eye; this is the same for the ear.
         String said = (question != null && question.agent != null ? question.agent + ". " : "")
             + (marked ? getContext().getString(look.says) + ". " : "") + asks(what);
@@ -382,12 +383,12 @@ final class AssistantAskView extends LinearLayout {
         return out;
     }
 
-    /** The least room round it that the ground and the buttons' reach leave; less yet on a low screen. */
+    /** The room round it; less on a low screen. */
     private void fitScreen() {
         boolean low = isLow();
         int side = AssistantUi.dp(this, SIDE_DP);
         int over = asksToChoose() ? 0 : low ? 6 : 10;
-        setPadding(side, AssistantUi.dp(this, GROUND_INSET_DP + over), side, AssistantUi.dp(this, GROUND_INSET_DP + (low ? 2 : 5)));
+        setPadding(side, AssistantUi.dp(this, 5 + over), side, AssistantUi.dp(this, low ? 5 : 8));
         // Beside the first line, however large the words are.
         android.graphics.Paint.FontMetrics first = (place.getVisibility() == VISIBLE ? place : command).getPaint().getFontMetrics();
         mark.setTranslationY(Math.max(0f, AssistantUi.dp(this, WORDS_DOWN_DP) + (first.descent - first.ascent - AssistantUi.dp(this, MARK_DP)) / 2f));

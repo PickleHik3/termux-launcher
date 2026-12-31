@@ -133,7 +133,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantContextWindow window;
     private final AssistantOffersController offers;
     private final AssistantTerminalStage stage;
-    private final AssistantAway away;
     /** One card stands over the page at a time. */
     private final AssistantPopupCard popup;
     private final AssistantSharePicker sharePicker;
@@ -239,18 +238,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             this::scheduleRender);
         chatView.setTerminal(terminal);
         terminal.setActions(this::openTerminal, stage::dismiss);
-        away = new AssistantAway(context, engine, AssistantShells.shared(), this.faceClock, new AssistantAway.Host() {
-            @Override public android.view.ViewGroup layer() {
-                return com.termux.app.window.WindowLayers.host(page.getRootView()::findViewById, com.termux.app.window.WindowLayer.CHROME);
-            }
-
-            @Override public void stop(long chatId) { stopChat(chatId); }
-
-            @Override public void open(long chatId) {
-                showChat(chatId);
-                AssistantShells.shared().openPage();
-            }
-        });
         popup = new AssistantPopupCard(page);
         sharePicker = new AssistantSharePicker(popup);
         modelMenu = new AssistantModelMenu(popup, this);
@@ -289,7 +276,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         shown = true;
         arrives = true;
         stopFaceTail();
-        away.end();
         AssistantStatus.shared().setOnPage(true);
         AssistantInbox.shared().addListener(inbox);
         engine.addListener(engineListener);
@@ -343,7 +329,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         screen.setDictating(false);
         updateFace();
         if (conversation.isGeneratingHere()) startFaceTail();
-        if (conversation.isGenerating()) away.start();
         engine.releaseSettingsLookup();
         AssistantCards.shared().clear();
         // A question held for a model on its way (downloading, loading) is sent when it is ready,
@@ -360,7 +345,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void releaseFace() {
         status.removeObserver(this);
         stopFaceTail();
-        away.end();
         attachments.release();
         bot.release();
     }

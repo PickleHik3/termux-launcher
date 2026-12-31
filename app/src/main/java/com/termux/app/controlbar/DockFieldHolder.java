@@ -16,11 +16,12 @@ import com.termux.app.ReducedMotion;
 import com.termux.app.window.WindowLayers;
 
 /**
- * The view a page lends its Dock ({@link com.termux.app.page.PageDock}), standing over the bar at the top of its
- * card. It is as tall as it asks to be and the card grows by that; it fades with the Dock's own items as its page
- * comes and goes, and it moves by translation alone, so a keyboard's ride lays nothing out.
+ * The view a page lends its Dock ({@link com.termux.app.page.PageDock}), or the line of what the Assistant does in every
+ * other place ({@link com.termux.app.page.PlaceLine}), standing over the bar at the top of its card. It is as tall as it
+ * asks to be and the card grows by that; it fades with the Dock's own items as its page comes and goes, and it moves by
+ * translation alone, so a keyboard's ride lays nothing out.
  */
-final class DockFieldHolder extends FrameLayout implements ControlBarView.FieldOver {
+final class DockFieldHolder extends FrameLayout {
 
     /** The bar it stands in. */
     interface Bar {
@@ -43,22 +44,22 @@ final class DockFieldHolder extends FrameLayout implements ControlBarView.FieldO
         setAlpha(0f);
     }
 
-    @Override
-    public void edgeMoved() {
+    /** The card's edge is somewhere else on this frame. */
+    void edgeMoved() {
         place();
     }
 
-    @Override
-    public int heightPx() {
+    /** Its height, px; 0 with nothing lent. */
+    int heightPx() {
         return getChildCount() == 0 ? 0 : getHeight();
     }
 
-    @Override
-    public float shown() {
+    /** How far it shows, 0 to 1. */
+    float shown() {
         return getVisibility() == VISIBLE ? getAlpha() : 0f;
     }
 
-    /** The bar draws its plate, as far as it shows. */
+    /** The bar draws a page's field its plate, as far as that shows. */
     @Override
     public void setAlpha(float alpha) {
         if (alpha == getAlpha()) return;
