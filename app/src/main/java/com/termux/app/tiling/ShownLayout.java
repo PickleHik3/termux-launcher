@@ -117,7 +117,7 @@ public final class ShownLayout {
 
     /** A page's panes as shown. */
     public static final class Shown {
-        /** What the page places, every bare pane at its reach. A tab group's strip is left out: that is the page's to lay on. */
+        /** What the page places, every bare pane at its reach. */
         @NonNull public final ScrollingLayoutPolicy.Layout layout;
         /** The row as laid out, or the full-screen pane alone. */
         @NonNull public final ScrollingLayoutPolicy.Layout row;
@@ -208,11 +208,6 @@ public final class ShownLayout {
                 if (folded ? metrics.baresAlone(p.paneId) : p.column < bare.length && bare[p.column]) out.add(p.paneId);
             }
             return out;
-        }
-
-        /** Whether the panes stand as laid out for the room with the keyboard down: neither folded nor shortened. */
-        public boolean asLaidOut() {
-            return covered == null;
         }
 
         /** Each covered pane's move and clip, by its id ({@link KeyboardFold.Arranged#covers}). */

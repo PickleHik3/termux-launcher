@@ -27,7 +27,6 @@ import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.PushPreview;
 import com.termux.app.tiling.KeyboardFold;
-import com.termux.app.tiling.KeyboardRoom;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
@@ -5272,7 +5271,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // end above the keyboard (real resizes, nothing covered). Worked out per render and
             // never stored, so unfolded with the keyboard down the layout stands as laid out.
             // A bare pane goes edge to edge folded, and keeps its reach shortened over the keyboard.
-            ScrollingLayoutPolicy.Layout shown = shownNow.asLaidOut() ? tabbed.layout : shownNow.layout;
+            ScrollingLayoutPolicy.Layout shown = shownNow.layout;
             boolean folded = shownNow.mode == ShownLayout.FOLDED;
             if (folded) for (ScrollingLayoutPolicy.Placement p : shownNow.row.placements) {
                 if (!shownNow.shows(p.paneId)) mFoldedAway.add(p.paneId);
