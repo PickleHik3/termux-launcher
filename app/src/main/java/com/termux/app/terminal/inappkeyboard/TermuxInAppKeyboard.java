@@ -1956,6 +1956,13 @@ public final class TermuxInAppKeyboard {
     @NonNull private int[] mGlassFaces = new int[0];
     /** The legend tone the launcher chose ({@link #setGlassFaces(int[], int)}); any until told. */
     private int mGlassTone = InAppKeyboardPaletteFactory.TONE_ANY;
+    /** What the legends were held to when the faces were last given ({@link #textContrast}). */
+    private double mGlassContrast;
+
+    /** What the user's Contrast holds every legend to. */
+    private double textContrast() {
+        return InAppKeyboardPaletteFactory.textContrast(com.termux.app.chrome.LegibilityLevel.of(mPreferences));
+    }
 
     /**
      * The faces under the keys moved (an opacity, Shade, Tint, hue or Glass change, a new
@@ -1973,10 +1980,12 @@ public final class TermuxInAppKeyboard {
      * ({@code ChromeInk#bandTone}): the letters and function legends are held to it.
      */
     public void setGlassFaces(@NonNull int[] faces, int tone) {
-        if (java.util.Arrays.equals(faces, mGlassFaces) && tone == mGlassTone)
+        double contrast = textContrast();
+        if (java.util.Arrays.equals(faces, mGlassFaces) && tone == mGlassTone && contrast == mGlassContrast)
             return;
         mGlassFaces = faces.clone();
         mGlassTone = tone;
+        mGlassContrast = contrast;
         if (mDestroyed || mKeyboardView == null)
             return;
         juloo.keyboard2.Theme.Palette next = createPalette();
@@ -2183,10 +2192,10 @@ public final class TermuxInAppKeyboard {
         ScreenColours screen = mScreenColours;
         try {
             InAppKeyboardPaletteFactory.GlassInputs inputs = screen != null
-                ? screen.inputs(mKeyOpacity, context.getResources().getDisplayMetrics().density)
+                ? screen.inputs(mKeyOpacity, context.getResources().getDisplayMetrics().density, textContrast())
                 : InAppKeyboardPaletteFactory.glassInputs(context, theme,
                     glassLook(), glassFaces, mKeyOpacity,
-                    glassTone);
+                    glassTone, textContrast());
             palette = mGlassMemo.get(inputs);
             if (palette == null) {
                 android.os.Trace.beginSection("Keyboard.palette.glass.build");
@@ -2332,7 +2341,7 @@ public final class TermuxInAppKeyboard {
     @NonNull
     private String paletteInputsSignature() {
         return mPreferences.getInAppKeyboardTheme() + "|" + mPreferences.getInAppKeyboardColorScheme()
-            + "|" + mPreferences.getSurfaceGlassTint() + "|" + glassLook().hue
+            + "|" + mPreferences.getSurfaceGlassTint() + "|" + glassLook().hue + "|" + textContrast()
             + "|" + InAppKeyboardPaletteFactory.signature(requireContainer().getContext());
     }
 

@@ -208,4 +208,35 @@ public class InAppKeyboardPaletteFactoryTest {
             ColorUtils.compositeColors(palette.functionKeyBackground, obsidian | 0xFF000000))
             >= 4.5d);
     }
+
+    /** A higher Contrast writes the keys' names stronger and leaves the keys themselves as they are; Softer changes nothing. */
+    @Test
+    @Config(sdk = 28, qualifiers = "night", application = Application.class)
+    public void aHigherContrastMovesTheLegendsAndNeverTheKeys() {
+        for (int face : new int[] {0xFF101010, 0xFF585858, 0xFFB8B8B8}) {
+            Theme.Palette plain = at(com.termux.app.chrome.LegibilityLevel.DEFAULT, face);
+            Theme.Palette harder = at(com.termux.app.chrome.LegibilityLevel.HARDER, face);
+            Theme.Palette softer = at(com.termux.app.chrome.LegibilityLevel.SOFTER, face);
+            assertEquals(plain.keyBackground, harder.keyBackground);
+            assertEquals(plain.functionKeyBackground, harder.functionKeyBackground);
+            assertEquals(plain.functionLabelColor, softer.functionLabelColor);
+            assertEquals(plain.subLabelColor, softer.subLabelColor);
+        }
+        int dark = 0xFF101010;
+        assertTrue("Ctrl reads better on a dark face, where it had room to", drawn(
+            at(com.termux.app.chrome.LegibilityLevel.HARDER, dark), dark) >= 7d
+            && drawn(at(com.termux.app.chrome.LegibilityLevel.DEFAULT, dark), dark) < 7d);
+    }
+
+    /** What Ctrl, as the keyboard draws it, has on its key. */
+    private static double drawn(Theme.Palette keys, int face) {
+        return ColorUtils.calculateContrast(InAppKeyboardPaletteFactory.secondaryOf(keys.functionLabelColor),
+            ColorUtils.compositeColors(keys.functionKeyBackground, face));
+    }
+
+    private Theme.Palette at(com.termux.app.chrome.LegibilityLevel level, int face) {
+        return InAppKeyboardPaletteFactory.createGlass(InAppKeyboardPaletteFactory.glassInputs(context, "system",
+            com.termux.app.chrome.GlassLook.SCHEME, new int[] {face}, -1, InAppKeyboardPaletteFactory.TONE_ANY,
+            InAppKeyboardPaletteFactory.textContrast(level)));
+    }
 }

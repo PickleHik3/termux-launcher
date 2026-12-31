@@ -22,6 +22,11 @@ public final class InAppKeyboardPaletteFactory {
     /** The floor every legend is held to: WCAG body text. */
     public static final double TEXT_CONTRAST = MIN_TEXT_CONTRAST;
 
+    /** What every legend is held to at the user's Contrast: more at Harder, never less than {@link #TEXT_CONTRAST}. */
+    public static double textContrast(@NonNull com.termux.app.chrome.LegibilityLevel level) {
+        return Math.max(TEXT_CONTRAST, level.bodyText);
+    }
+
     /**
      * The palette's {@code secondaryDimming}: the keyboard draws every key flagged secondary (Ctrl,
      * Alt, Fn, Shift, the arrows, Esc, Tab, Backspace, Enter, 123+) in its legend colour moved this
@@ -327,7 +332,8 @@ public final class InAppKeyboardPaletteFactory {
     public static Theme.Palette createGlass(@NonNull Context context, String variant,
                                             @NonNull GlassLook look, @NonNull int[] faces,
                                             int keyOpacityPercent, int tone) {
-        return createGlass(glassInputs(context, variant, look, faces, keyOpacityPercent, tone));
+        return createGlass(glassInputs(context, variant, look, faces, keyOpacityPercent, tone,
+            TEXT_CONTRAST));
     }
 
     /**
@@ -336,14 +342,16 @@ public final class InAppKeyboardPaletteFactory {
      * density, the glass base (which carries the scheme-chrome and app-only wallpaper gates and the
      * system neutral) and every Material role the palette is built from. A theme, night-mode,
      * Material You, scheme or Look change moves one of them, so a memo keyed on it is never stale.
+     *
+     * @param contrast what every legend is held to ({@link #textContrast})
      */
     @NonNull
     public static GlassInputs glassInputs(@NonNull Context context, String variant,
                                           @NonNull GlassLook look, @NonNull int[] faces,
-                                          int keyOpacityPercent, int tone) {
+                                          int keyOpacityPercent, int tone, double contrast) {
         return new GlassInputs(variant, look, faces, keyOpacityPercent, tone,
             NightMode.isNight(context), context.getResources().getDisplayMetrics().density,
-            resolveGlassBase(context, look), resolve(context).values());
+            resolveGlassBase(context, look), resolve(context).values(), false, 0, contrast);
     }
 
     /** The glass palette for {@code in}: pure, it reads nothing but the inputs. */
@@ -355,6 +363,7 @@ public final class InAppKeyboardPaletteFactory {
         int keyOpacityPercent = in.keyOpacityPercent;
         int tone = in.tone;
         float density = in.density;
+        double contrast = in.contrast;
         Theme.Palette base = create(SourceRoles.of(in.roles), in.night, normalizedVariant, density);
         boolean night = in.night;
         int glassBase = in.glassBase;
@@ -415,25 +424,27 @@ public final class InAppKeyboardPaletteFactory {
                 space = ColorUtils.setAlphaComponent(space, alpha);
             }
         }
-        int label = legibleOnTone(baseLabel, keyOn, tone);
-        int subLabel = ensureContrastOnAll(baseSubLabel, keyOn);
+        int label = legibleOnTone(baseLabel, keyOn, tone, contrast);
+        int subLabel = ensureContrastOnAll(baseSubLabel, keyOn, contrast);
         // Enter stands on its own accent button, which the launcher's tone was not judged on:
         // its legend is chosen on that button over the faces, which no longer carry a veil
         // bought for the legends drawn before.
-        int actionLabel = legibleWithSecondary(base.actionLabelColor, actionOn);
-        int actionSubLabel = ensureContrastOnAll(base.actionSubLabelColor, actionOn);
+        int actionLabel = legibleWithSecondary(base.actionLabelColor, actionOn, contrast);
+        int actionSubLabel = ensureContrastOnAll(base.actionSubLabelColor, actionOn, contrast);
         // The function legends (Ctrl, Alt, Fn, the gear, Shift, Backspace, the right-hand
         // cluster) are chosen on their chip as the keyboard really draws it over every row's
         // face, and where no tone reads on that, the chip's fill is raised until one does (not
         // at a user key opacity, which the view draws in place of any fill).
         // Nearly every function legend is drawn secondary, so the tone is chosen for that too.
+        // A higher Contrast moves the legend alone: the fill is raised for the floor, no further,
+        // or the function keys would stand out as dark blocks among the letters.
         int[] functionOn = drawnChipsOn(function, gradientTop, gradientBottom, under);
-        int functionLabel = legibleOnTone(baseFunctionLabel, functionOn, tone);
+        int functionLabel = legibleOnTone(baseFunctionLabel, functionOn, tone, contrast);
         if (!userKeys && drawnContrast(functionLabel, functionOn) < MIN_TEXT_CONTRAST) {
             for (int alpha = Color.alpha(function) + 1; alpha <= 255; alpha++) {
                 int raised = ColorUtils.setAlphaComponent(baseFunction, alpha);
                 int[] on = drawnChipsOn(raised, gradientTop, gradientBottom, under);
-                int ink = legibleOnTone(baseFunctionLabel, on, tone);
+                int ink = legibleOnTone(baseFunctionLabel, on, tone, contrast);
                 if (alpha == 255 || drawnContrast(ink, on) >= MIN_TEXT_CONTRAST) {
                     function = raised;
                     functionLabel = ink;
@@ -441,10 +452,10 @@ public final class InAppKeyboardPaletteFactory {
                 }
             }
         }
-        int activatedLabel = ensureContrastOnAll(base.activatedLabelColor, activatedOn);
+        int activatedLabel = ensureContrastOnAll(base.activatedLabelColor, activatedOn, contrast);
         // Re-sunk against the composited chip; see the non-glass path for why RGB, not alpha.
         int pressedLabel = ColorUtils.blendARGB(activatedOnBase, activatedLabel, 130f / 255f);
-        int lockedLabel = ensureContrastOnAll(base.lockedModifierColor, activatedOn);
+        int lockedLabel = ensureContrastOnAll(base.lockedModifierColor, activatedOn, contrast);
 
         int border = lightChips
             ? ColorUtils.setAlphaComponent(Color.BLACK, 48)
@@ -668,12 +679,12 @@ public final class InAppKeyboardPaletteFactory {
      * rises.
      */
     @ColorInt
-    static int legibleWithSecondary(@ColorInt int foreground, @NonNull int[] backgrounds) {
-        int ink = ensureContrastOnAll(foreground, backgrounds);
+    static int legibleWithSecondary(@ColorInt int foreground, @NonNull int[] backgrounds, double target) {
+        int ink = ensureContrastOnAll(foreground, backgrounds, target);
         if (backgrounds.length == 0
-                || minContrast(secondaryOf(ink), backgrounds) >= MIN_TEXT_CONTRAST)
+                || minContrast(secondaryOf(ink), backgrounds) >= target)
             return ink;
-        double floor = Math.min(MIN_TEXT_CONTRAST, minContrast(ink, backgrounds));
+        double floor = Math.min(target, minContrast(ink, backgrounds));
         int best = ink;
         double bestSecondary = minContrast(secondaryOf(ink), backgrounds);
         for (int endpoint : new int[] {Color.WHITE, Color.BLACK}) {
@@ -694,24 +705,24 @@ public final class InAppKeyboardPaletteFactory {
      * Off the side, the endpoint.
      */
     @ColorInt
-    static int legibleOnTone(@ColorInt int foreground, @NonNull int[] backgrounds, int tone) {
+    static int legibleOnTone(@ColorInt int foreground, @NonNull int[] backgrounds, int tone, double target) {
         if (tone != TONE_DARK && tone != TONE_PALE)
-            return legibleWithSecondary(foreground, backgrounds);
+            return legibleWithSecondary(foreground, backgrounds, target);
         int endpoint = tone == TONE_PALE ? Color.WHITE : Color.BLACK;
         foreground = opaque(foreground);
         boolean onSide = (ColorUtils.calculateLuminance(foreground) > 0.5d) == (tone == TONE_PALE);
         if (!onSide) return endpoint;
         if (backgrounds.length == 0
-                || drawnContrast(foreground, backgrounds) >= MIN_TEXT_CONTRAST)
+                || drawnContrast(foreground, backgrounds) >= target)
             return foreground;
-        if (drawnContrast(endpoint, backgrounds) < MIN_TEXT_CONTRAST) return endpoint;
+        if (drawnContrast(endpoint, backgrounds) < target) return endpoint;
         int best = endpoint;
         float low = 0f;
         float high = 1f;
         for (int i = 0; i < 20; i++) {
             float amount = (low + high) / 2f;
             int candidate = ColorUtils.blendARGB(foreground, endpoint, amount);
-            if (drawnContrast(candidate, backgrounds) >= MIN_TEXT_CONTRAST) {
+            if (drawnContrast(candidate, backgrounds) >= target) {
                 best = candidate;
                 high = amount;
             } else {
@@ -737,24 +748,24 @@ public final class InAppKeyboardPaletteFactory {
      * background is exactly {@link #ensureContrast}.
      */
     @ColorInt
-    public static int ensureContrastOnAll(@ColorInt int foreground, @NonNull int[] backgrounds) {
+    private static int ensureContrastOnAll(@ColorInt int foreground, @NonNull int[] backgrounds, double target) {
         foreground = opaque(foreground);
         if (backgrounds.length == 0) return foreground;
-        if (backgrounds.length == 1) return ensureContrast(foreground, backgrounds[0]);
-        if (minContrast(foreground, backgrounds) >= MIN_TEXT_CONTRAST) return foreground;
+        if (backgrounds.length == 1) return ensureContrast(foreground, backgrounds[0], target);
+        if (minContrast(foreground, backgrounds) >= target) return foreground;
         double white = minContrast(Color.WHITE, backgrounds);
         double black = minContrast(Color.BLACK, backgrounds);
         // The endpoint that reads best on the worst background: the only one that can clear all
         // of them if either can, and the most legible tone where neither can.
         int endpoint = white >= black ? Color.WHITE : Color.BLACK;
-        if (minContrast(endpoint, backgrounds) < MIN_TEXT_CONTRAST) return endpoint;
+        if (minContrast(endpoint, backgrounds) < target) return endpoint;
         int best = endpoint;
         float low = 0f;
         float high = 1f;
         for (int i = 0; i < 20; i++) {
             float amount = (low + high) / 2f;
             int candidate = ColorUtils.blendARGB(foreground, endpoint, amount);
-            if (minContrast(candidate, backgrounds) >= MIN_TEXT_CONTRAST) {
+            if (minContrast(candidate, backgrounds) >= target) {
                 best = candidate;
                 high = amount;
             } else {
@@ -914,17 +925,21 @@ public final class InAppKeyboardPaletteFactory {
          * the quieter of the roles' two inks and a space bar like the letters.
          */
         @ColorInt final int functionInk;
+        /** What every legend is held to ({@link #textContrast}). */
+        final double contrast;
         private final int mHash;
 
         GlassInputs(String variant, @NonNull GlassLook look, @NonNull int[] faces,
                     int keyOpacityPercent, int tone, boolean night, float density,
                     @ColorInt int glassBase, @NonNull int[] roles) {
-            this(variant, look, faces, keyOpacityPercent, tone, night, density, glassBase, roles, false, 0);
+            this(variant, look, faces, keyOpacityPercent, tone, night, density, glassBase, roles, false, 0,
+                TEXT_CONTRAST);
         }
 
         GlassInputs(String variant, @NonNull GlassLook look, @NonNull int[] faces,
                     int keyOpacityPercent, int tone, boolean night, float density,
-                    @ColorInt int glassBase, @NonNull int[] roles, boolean flat, @ColorInt int functionInk) {
+                    @ColorInt int glassBase, @NonNull int[] roles, boolean flat, @ColorInt int functionInk,
+                    double contrast) {
             if (roles.length != ROLE_COUNT)
                 throw new IllegalArgumentException("roles: " + roles.length);
             this.variant = variant == null || "dock".equals(variant) ? "system" : variant;
@@ -938,6 +953,7 @@ public final class InAppKeyboardPaletteFactory {
             this.roles = roles.clone();
             this.flat = flat;
             this.functionInk = functionInk;
+            this.contrast = contrast;
             int h = this.variant.hashCode();
             h = 31 * h + look.hashCode();
             h = 31 * h + java.util.Arrays.hashCode(this.faces);
@@ -949,6 +965,7 @@ public final class InAppKeyboardPaletteFactory {
             h = 31 * h + java.util.Arrays.hashCode(this.roles);
             h = 31 * h + (flat ? 1 : 0);
             h = 31 * h + functionInk;
+            h = 31 * h + Double.hashCode(contrast);
             mHash = h;
         }
 
@@ -958,7 +975,7 @@ public final class InAppKeyboardPaletteFactory {
             GlassInputs that = (GlassInputs) other;
             return mHash == that.mHash && keyOpacityPercent == that.keyOpacityPercent
                 && tone == that.tone && night == that.night && flat == that.flat
-                && functionInk == that.functionInk
+                && functionInk == that.functionInk && Double.compare(contrast, that.contrast) == 0
                 && Float.compare(density, that.density) == 0 && glassBase == that.glassBase
                 && variant.equals(that.variant) && look.equals(that.look)
                 && java.util.Arrays.equals(faces, that.faces)

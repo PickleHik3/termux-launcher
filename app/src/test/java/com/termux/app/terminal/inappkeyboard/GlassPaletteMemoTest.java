@@ -90,6 +90,8 @@ public class GlassPaletteMemoTest {
             new GlassInputs("system", GlassLook.SCHEME, FACES, 80, TONE, true, 3f, GLASS_BASE, r),
             // Glass base: the scheme chrome, an app-only picture or the system neutral moved.
             new GlassInputs("system", GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f, 0xFF2B2930, r),
+            // Contrast.
+            new GlassInputs("system", GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f, GLASS_BASE, r, false, 0, 7d),
         };
         for (GlassInputs key : moved) assertNotEquals(base(), key);
     }
@@ -129,9 +131,9 @@ public class GlassPaletteMemoTest {
     public void inputsReadFromOneContextTwiceHitAndBuildTheContextsPalette() {
         Context context = RuntimeEnvironment.getApplication().getApplicationContext();
         GlassInputs a = InAppKeyboardPaletteFactory.glassInputs(context, "system",
-            GlassLook.SCHEME, FACES, 80, TONE);
+            GlassLook.SCHEME, FACES, 80, TONE, InAppKeyboardPaletteFactory.TEXT_CONTRAST);
         GlassInputs b = InAppKeyboardPaletteFactory.glassInputs(context, "system",
-            GlassLook.SCHEME, FACES.clone(), 80, TONE);
+            GlassLook.SCHEME, FACES.clone(), 80, TONE, InAppKeyboardPaletteFactory.TEXT_CONTRAST);
         assertEquals(a, b);
         Theme.Palette fromContext = InAppKeyboardPaletteFactory.createGlass(context, "system",
             GlassLook.SCHEME, FACES, 80, TONE);
