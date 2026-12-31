@@ -990,7 +990,8 @@ public final class ChromeInk {
      * @param tint the pane's tint as drawn, alpha included, for the nominal answer
      */
     @ColorInt
-    public int terminalPaneGround(@ColorInt int tint) {
+    @androidx.annotation.VisibleForTesting
+    int terminalPaneGround(@ColorInt int tint) {
         readMode();
         if (Color.alpha(mPaneGround) != 0) return mPaneGround;
         return OnGlass.backdrop(mCache.fallbackWallpaper(), mDimColor, tint);
@@ -1005,7 +1006,8 @@ public final class ChromeInk {
      * @param tint the pane's tint as drawn, alpha included, for the nominal answer
      */
     @ColorInt
-    public int terminalPaneSurface(@ColorInt int tint) {
+    @androidx.annotation.VisibleForTesting
+    int terminalPaneSurface(@ColorInt int tint) {
         if (Color.alpha(mPaneSurface) != 0) return mPaneSurface;
         return terminalPaneGround(tint);
     }
@@ -1017,7 +1019,8 @@ public final class ChromeInk {
      * inside whatever pass asked about the pane, a draw included, so it must only post. Null
      * removes it.
      */
-    public void setOnTerminalPaneGroundChanged(@Nullable Runnable listener) {
+    @androidx.annotation.VisibleForTesting
+    void setOnTerminalPaneGroundChanged(@Nullable Runnable listener) {
         mOnPaneGroundChanged = listener;
     }
 
@@ -1081,8 +1084,8 @@ public final class ChromeInk {
     @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mRaised =
         new java.util.LinkedHashMap<>(MAX_RAISED_ANSWERS, 0.75f, true);
 
-    /** The parts of each window's box on the picture ({@link #windowCells}), eldest first. */
-    @NonNull private final java.util.LinkedHashMap<Rect, int[]> mWindows =
+    /** What was read of each window's box on the picture ({@link #windowRead}), eldest first. */
+    @NonNull private final java.util.LinkedHashMap<Rect, WindowRead> mWindows =
         new java.util.LinkedHashMap<>(MAX_WINDOW_ANSWERS, 0.75f, true);
 
     /**
@@ -1246,67 +1249,61 @@ public final class ChromeInk {
      */
     @ColorInt
     public int windowWallpaper(@NonNull Rect inPicture) {
-        int[] cells = windowCells(inPicture);
-        if (cells == null) return wholeWallpaper();
-        int red = 0, green = 0, blue = 0;
-        for (int cell : cells) {
-            red += Color.red(cell);
-            green += Color.green(cell);
-            blue += Color.blue(cell);
-        }
-        return Color.rgb(red / cells.length, green / cells.length, blue / cells.length);
+        WindowRead read = windowRead(inPicture);
+        return read == null ? wholeWallpaper() : read.mean;
     }
 
     /**
-     * {@link #windowWallpaper} for the text on that window: with Adaptive legibility on, the part of
-     * {@code inPicture} that {@code foreground} reads worst on, so that a line reads wherever in the window it
-     * stands.
+     * {@link #windowWallpaper} for the text on that window: with Adaptive legibility on, the grey as light as the
+     * darkest or the lightest of {@code inPicture}, whichever {@code foreground} reads worse on, so that a line
+     * reads wherever in the window it stands. A fiftieth of the window at either end does not count.
      */
     @ColorInt
     public int windowTextWallpaper(@NonNull Rect inPicture, @ColorInt int foreground) {
-        int[] cells = windowCells(inPicture);
-        if (cells == null) return wholeWallpaper();
-        int worst = cells[0];
-        for (int cell : cells) {
-            if (ContrastFloor.contrast(cell, foreground) < ContrastFloor.contrast(worst, foreground)) worst = cell;
-        }
-        return worst;
+        WindowRead read = windowRead(inPicture);
+        if (read == null) return wholeWallpaper();
+        return ContrastFloor.contrast(read.darkest, foreground) < ContrastFloor.contrast(read.lightest, foreground)
+            ? read.darkest : read.lightest;
     }
 
-    /** A window is read in this many parts across and down: a line of text, not the window, meets a bright patch. */
-    static final int WINDOW_COLUMNS = 3;
-    static final int WINDOW_ROWS = 6;
+    /** One window's box on the picture as its glass shows it: greys as light as its two ends, and its mean colour. */
+    private static final class WindowRead {
+        @ColorInt final int darkest;
+        @ColorInt final int lightest;
+        @ColorInt final int mean;
+
+        WindowRead(@ColorInt int darkest, @ColorInt int lightest, @ColorInt int mean) {
+            this.darkest = darkest;
+            this.lightest = lightest;
+            this.mean = mean;
+        }
+    }
 
     /**
-     * The parts of {@code inPicture} as read, row by row; null with Adaptive legibility off, or while nothing can
-     * be read there. Kept for as long as the picture is ({@link #forgetPicture}): the box is one on the picture,
-     * so no change of page, dim or palette moves what was read, and a window that slides in is not read again.
+     * What {@code inPicture} is like; null with Adaptive legibility off, or while nothing can be read there. Kept
+     * for as long as the picture is ({@link #forgetPicture}): the box is one on the picture, so no change of page,
+     * dim or palette moves what was read, and a window that slides in is not read again.
      */
     @Nullable
-    private int[] windowCells(@NonNull Rect inPicture) {
+    private WindowRead windowRead(@NonNull Rect inPicture) {
         readMode();
         if (!mAdaptive || inPicture.isEmpty()) return null;
-        int[] cells = mWindows.get(inPicture);
-        if (cells != null) return cells;
-        cells = new int[WINDOW_COLUMNS * WINDOW_ROWS];
-        Rect cell = new Rect();
-        for (int i = 0; i < cells.length; i++) {
-            int column = i % WINDOW_COLUMNS;
-            int row = i / WINDOW_COLUMNS;
-            cell.set(inPicture.left + inPicture.width() * column / WINDOW_COLUMNS,
-                inPicture.top + inPicture.height() * row / WINDOW_ROWS,
-                inPicture.left + inPicture.width() * (column + 1) / WINDOW_COLUMNS,
-                inPicture.top + inPicture.height() * (row + 1) / WINDOW_ROWS);
-            cells[i] = mCache.sampleUncached(cell);
-            if (Color.alpha(cells[i]) == 0) return null;
-        }
+        WindowRead read = mWindows.get(inPicture);
+        if (read != null) return read;
+        GlassBackdropCache.Lightness raw = mCache.sampleLightnessUncached(inPicture);
+        if (raw == null) return null;
+        Bitmap frame = residentFrame();
+        read = new WindowRead(
+            throughGlass(frame, com.google.android.material.color.utilities.ColorUtils.argbFromLstar(raw.p2)),
+            throughGlass(frame, com.google.android.material.color.utilities.ColorUtils.argbFromLstar(raw.p98)),
+            throughGlass(frame, OnGlass.opaque(raw.meanColor)));
         if (mWindows.size() >= MAX_WINDOW_ANSWERS) {
             java.util.Iterator<Rect> eldest = mWindows.keySet().iterator();
             eldest.next();
             eldest.remove();
         }
-        mWindows.put(new Rect(inPicture), cells);
-        return cells;
+        mWindows.put(new Rect(inPicture), read);
+        return read;
     }
 
     /** What was read of the picture is stale: another picture, or its frames in another scheme. */
@@ -3274,16 +3271,22 @@ public final class ChromeInk {
                 ? GlassBackdropCache.sampleBitmapRegion(frame, mTmpSampleRect, grid)
                 : sampleThroughSoftwareCopy(frame, mTmpSampleRect, grid);
             if (Color.alpha(raw) == 0) return GlassBackdropCache.UNREADABLE;
-            // The program colours the raw frame as it draws it (#321): measure what it shows.
-            if (mBlurCache.glassColourOnDraw() && mBlurCache.radiusDpOf(frame) > 0) {
-                raw = glassColour(raw);
-            }
-            return frostColor(raw);
+            return throughGlass(frame, raw);
         } catch (Throwable ignored) {
             // A Sampler never throws: a band that cannot be read is a band that keeps the mode's
             // nominal glass and asks again next frame.
             return GlassBackdropCache.UNREADABLE;
         }
+    }
+
+    /** {@code raw}, read off {@code frame}, as the glass shows it. */
+    @ColorInt
+    private int throughGlass(@Nullable Bitmap frame, @ColorInt int raw) {
+        // The program colours the raw frame as it draws it (#321): measure what it shows.
+        if (frame != null && mBlurCache.glassColourOnDraw() && mBlurCache.radiusDpOf(frame) > 0) {
+            raw = glassColour(raw);
+        }
+        return frostColor(raw);
     }
 
     /**

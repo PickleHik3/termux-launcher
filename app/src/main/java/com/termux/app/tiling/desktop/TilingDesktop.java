@@ -4083,6 +4083,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private int columnOf(long pane, int level) {
         List<KeyboardFold.Tab> tabs = mTabsAt.get(level);
         if (tabs != null) for (int i = 0; i < tabs.size(); i++) if (tabs.get(i).paneId == pane) return i;
+        // Full screen out of the fold, it is still the tab it was, as columnAt has it.
+        Long inView = mTabInViewPane.get(level);
+        if (inView != null && inView == pane) return mTabInView.get(level);
         TilingWorkspace workspace = mStack.workspace(level);
         Windows.State state = workspace == null ? null : mWindows.get(workspace);
         int window = state == null ? -1 : state.windowOf(pane);

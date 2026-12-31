@@ -12,6 +12,7 @@ import android.os.Build;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.terminal.PaneGlass;
@@ -88,6 +89,14 @@ public class ChromeInkBandsTest {
             // The keyboard is measured row by row too: every row of it is the same wallpaper.
             if (KEYBOARD_RECT.contains(rect)) return keyboard;
             return other;
+        }
+
+        @Nullable @Override
+        public GlassBackdropCache.Lightness sampleLightness(@NonNull Rect rect) {
+            int colour = sampleWallpaper(rect);
+            if (Color.alpha(colour) == 0) return null;
+            double tone = com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(colour);
+            return new GlassBackdropCache.Lightness(tone, tone, tone, colour);
         }
     }
 

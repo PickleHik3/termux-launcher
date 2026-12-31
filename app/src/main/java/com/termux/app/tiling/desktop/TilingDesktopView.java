@@ -5302,13 +5302,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * How far right on the page the strip's own left stands with the row at rest on window {@code window}, px.
          * Where one pane has the room to itself, any other placed out of it comes to its left as it gets it.
          */
-        private int restLeft(@NonNull LayoutParams box, int window) {
+        private int restLeft(@NonNull Rect box, int window) {
             LayoutParams viewport = (LayoutParams) mViewport.getLayoutParams();
             int left = viewport.leftMargin + ((LayoutParams) mStrip.getLayoutParams()).leftMargin;
             if (!mRowFolded) return left - (window < mWindowLefts.length ? Math.round(mWindowLefts[window]) : 0);
             int rest = Float.isNaN(mStripRest) ? 0 : Math.round(mStripRest);
-            int at = box.leftMargin + rest;
-            return left + (at + box.width > 0 && at < viewport.width ? rest : -box.leftMargin);
+            return left + (box.right + rest > 0 && box.left + rest < viewport.width ? rest : -box.left);
         }
 
         /** Which panes show at {@code scroll}, as one number: it changes when a pane crosses the viewport's edge. */
@@ -8420,23 +8419,26 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * Where the pane stands once its place is in front and the row rests on its window, whatever slides now;
-         * null before it has a box. From where it is placed, not where it is laid out: its terminal comes in
-         * before the layout.
+         * null before it has a box. From where it is placed or will land, not where it is laid out: its terminal
+         * comes in before the layout.
          */
         @Nullable
         com.termux.app.glass.WindowSpot spot() {
             View boxed = mInFloat && getParent() instanceof FloatFrame ? (View) getParent() : this;
             if (!(boxed.getLayoutParams() instanceof LayoutParams) || !(boxed.getParent() instanceof View)) return null;
-            LayoutParams box = (LayoutParams) boxed.getLayoutParams();
-            if (box.width <= 0 || box.height <= 0) return null;
+            LayoutParams laid = (LayoutParams) boxed.getLayoutParams();
+            Rect box = new Rect(laid.leftMargin, laid.topMargin, laid.leftMargin + laid.width, laid.topMargin + laid.height);
             Page page = boxed == this ? mPages.get(mSpotLevel) : null;
             if (boxed == this && page == null) return null;
+            // On its way to another place it is laid out at the old one until it lands.
+            LandingSlide slide = page == null ? null : slideOn(page);
+            if (slide != null) slide.restOf(this, box);
+            if (box.isEmpty()) return null;
             GlassAnchor.layoutOriginOnScreen(page == null ? (View) boxed.getParent() : TilingDesktopView.this, mSpotAt,
                 mSpotRoot);
-            int left = mSpotAt[0] + box.leftMargin + (page == null ? 0 : page.restLeft(box, mSpotColumn));
-            int top = mSpotAt[1] + box.topMargin + (page == null ? 0 : page.stripTop());
-            return new com.termux.app.glass.WindowSpot(new Rect(left, top, left + box.width, top + box.height),
-                mSpotLevel, mSpotColumn);
+            box.offset(mSpotAt[0] + (page == null ? 0 : page.restLeft(box, mSpotColumn)),
+                mSpotAt[1] + (page == null ? 0 : page.stripTop()));
+            return new com.termux.app.glass.WindowSpot(box, mSpotLevel, mSpotColumn);
         }
 
         /** Whether {@link #bareGround} is this pane's own: a shell has none before it is dressed. */

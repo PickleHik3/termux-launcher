@@ -431,7 +431,8 @@ public final class MaterialTerminalColorScheme {
 
     /** The ground last recorded, before or since a restart; transparent when none ever was. */
     @ColorInt
-    public static int lastGroundColor(@NonNull Context context) {
+    @VisibleForTesting
+    static int lastGroundColor(@NonNull Context context) {
         return lastGround(context).ground;
     }
 

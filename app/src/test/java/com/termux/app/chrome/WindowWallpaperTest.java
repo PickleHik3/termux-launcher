@@ -11,6 +11,7 @@ import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.google.android.material.color.utilities.ColorUtils;
 import com.termux.app.glass.WindowSpot;
 
 import org.junit.Before;
@@ -62,11 +63,18 @@ public class WindowWallpaperTest {
         ink = new ChromeInk(surfaces, new WallpaperBlurCache(surfaces), () -> { });
         ink.setWholePictureForTest(PICTURE);
         ink.setMeasureFreeze(() -> frozen);
-        ink.backdrops().setSampler(rect -> {
-            reads++;
-            if (!readable) return GlassBackdropCache.UNREADABLE;
-            if (rect.equals(PICTURE)) return MEAN;
-            return rect.centerX() < 500 ? BRIGHT : DARK;
+        ink.backdrops().setSampler(new GlassBackdropCache.Sampler() {
+            @Override public int sampleWallpaper(@NonNull Rect rect) {
+                reads++;
+                return !readable ? GlassBackdropCache.UNREADABLE : ChromeInk.frostColor(meanOf(rect));
+            }
+
+            @Nullable @Override public GlassBackdropCache.Lightness sampleLightness(@NonNull Rect rect) {
+                reads++;
+                return !readable ? null : new GlassBackdropCache.Lightness(
+                    ColorUtils.lstarFromArgb(rect.right > 500 ? DARK : BRIGHT), 50d,
+                    ColorUtils.lstarFromArgb(rect.left < 500 ? BRIGHT : DARK), meanOf(rect));
+            }
         });
         wallpaper = new WindowWallpaper(new WindowWallpaper.Host() {
             @NonNull @Override public Context context() { return WindowWallpaperTest.context(); }
@@ -81,6 +89,20 @@ public class WindowWallpaperTest {
         });
     }
 
+    private static int meanOf(@NonNull Rect rect) {
+        return rect.left < 500 && rect.right > 500 ? MEAN : rect.left < 500 ? BRIGHT : DARK;
+    }
+
+    /** The wallpaper's colour as the glass shows it. */
+    private static int shown(int colour) {
+        return ChromeInk.frostColor(colour);
+    }
+
+    /** {@code expected} up to its hue: text is held to a grey as light as the wallpaper. */
+    private static void assertAsLight(int expected, int actual) {
+        assertEquals(ColorUtils.lstarFromArgb(shown(expected)), ColorUtils.lstarFromArgb(actual), 1d);
+    }
+
     private static Context context() {
         return RuntimeEnvironment.getApplication();
     }
@@ -89,27 +111,28 @@ public class WindowWallpaperTest {
     public void withTheSwitchOffEveryWindowStandsOnTheOneMeanOfTheWallpaper() {
         surfaces.adaptive = false;
         for (WindowSpot spot : new WindowSpot[] {LEFT, RIGHT, BOTH}) {
-            assertEquals(MEAN, wallpaper.behindWindow(spot));
-            assertEquals(MEAN, wallpaper.behindText(spot, PALE_INK));
-            assertEquals(MEAN, wallpaper.behindText(spot, DARK_INK));
+            assertEquals(shown(MEAN), wallpaper.behindWindow(spot));
+            assertEquals(shown(MEAN), wallpaper.behindText(spot, PALE_INK));
+            assertEquals(shown(MEAN), wallpaper.behindText(spot, DARK_INK));
         }
-        assertEquals(MEAN, wallpaper.forPalette());
+        assertEquals(shown(MEAN), wallpaper.forPalette());
         assertEquals("read once for them all", 1, reads);
     }
 
     @Test
     public void withTheSwitchOnAWindowStandsOnWhatIsBehindItAndThePaletteStays() {
         surfaces.adaptive = true;
-        assertEquals(BRIGHT, wallpaper.behindWindow(LEFT));
-        assertEquals(DARK, wallpaper.behindWindow(RIGHT));
-        assertEquals("one palette for all: no window moves it", MEAN, wallpaper.forPalette());
+        assertEquals(shown(BRIGHT), wallpaper.behindWindow(LEFT));
+        assertEquals(shown(DARK), wallpaper.behindWindow(RIGHT));
+        assertEquals("one palette for all: no window moves it", shown(MEAN), wallpaper.forPalette());
     }
 
     @Test
     public void textOverABrightAndADarkPartIsHeldToTheOneItReadsWorstOn() {
         surfaces.adaptive = true;
-        assertEquals(BRIGHT, wallpaper.behindText(BOTH, PALE_INK));
-        assertEquals(DARK, wallpaper.behindText(BOTH, DARK_INK));
+        assertAsLight(BRIGHT, wallpaper.behindText(BOTH, PALE_INK));
+        assertAsLight(DARK, wallpaper.behindText(BOTH, DARK_INK));
+        assertEquals("the glass goes by the mean", shown(MEAN), wallpaper.behindWindow(BOTH));
     }
 
     /** The wallpaper moves with the places: the second window of a row stands on another part of it. */
@@ -117,23 +140,23 @@ public class WindowWallpaperTest {
     public void aWindowIsReadWhereThePictureStandsWithItsPlaceInFront() {
         surfaces.adaptive = true;
         panPx = 520;
-        assertEquals(BRIGHT, wallpaper.behindWindow(LEFT));
-        assertEquals(DARK, wallpaper.behindWindow(new WindowSpot(LEFT.onScreen, 1, 1)));
+        assertEquals(shown(BRIGHT), wallpaper.behindWindow(LEFT));
+        assertEquals(shown(DARK), wallpaper.behindWindow(new WindowSpot(LEFT.onScreen, 1, 1)));
     }
 
     /** A page turn drops the bars' answers and allows no reading: a window keeps the ground it had. */
     @Test
     public void aSlideNeitherReadsAWindowAgainNorMovesItsGround() {
         surfaces.adaptive = true;
-        assertEquals(DARK, wallpaper.behindText(RIGHT, PALE_INK));
+        assertAsLight(DARK, wallpaper.behindText(RIGHT, PALE_INK));
         int before = reads;
         frozen = true;
         ink.invalidate();
-        assertEquals(DARK, wallpaper.behindText(RIGHT, PALE_INK));
+        assertAsLight(DARK, wallpaper.behindText(RIGHT, PALE_INK));
         assertEquals(before, reads);
         frozen = false;
         ink.framesCleared();
-        assertEquals(DARK, wallpaper.behindText(RIGHT, PALE_INK));
+        assertAsLight(DARK, wallpaper.behindText(RIGHT, PALE_INK));
         assertEquals("another picture is read again", true, reads > before);
     }
 
@@ -143,10 +166,10 @@ public class WindowWallpaperTest {
         wallpaper.forPalette();
         readable = false;
         restart();
-        assertEquals(MEAN, wallpaper.forPalette());
-        assertEquals(MEAN, wallpaper.behindText(LEFT, PALE_INK));
+        assertEquals(shown(MEAN), wallpaper.forPalette());
+        assertEquals(shown(MEAN), wallpaper.behindText(LEFT, PALE_INK));
         surfaces.adaptive = true;
-        assertEquals(MEAN, wallpaper.behindText(LEFT, PALE_INK));
+        assertEquals(shown(MEAN), wallpaper.behindText(LEFT, PALE_INK));
     }
 
     /** What was kept once stood in for every wallpaper after it, as nothing ever measured the one on the screen. */
@@ -158,7 +181,7 @@ public class WindowWallpaperTest {
         restart();
         assertEquals("a live wallpaper is never read", 0xFF203040, wallpaper.forPalette());
         readable = true;
-        assertEquals("the reading wins", MEAN, wallpaper.forPalette());
+        assertEquals("the reading wins", shown(MEAN), wallpaper.forPalette());
     }
 
     @Test
@@ -170,7 +193,7 @@ public class WindowWallpaperTest {
         restart();
         assertEquals(DESCRIBED, wallpaper.forPalette());
         RuntimeEnvironment.setQualifiers("+notnight");
-        assertEquals(MEAN, wallpaper.forPalette());
+        assertEquals(shown(MEAN), wallpaper.forPalette());
     }
 
     /** Home's tint lies under a Float there; the Workspaces' leaves the windows out. */
@@ -178,8 +201,8 @@ public class WindowWallpaperTest {
     public void onlyAWindowOnHomeStandsOnATint() {
         surfaces.adaptive = false;
         surfaces.dim = 0xCC000000;
-        assertEquals(MEAN, wallpaper.behindWindow(LEFT));
-        assertEquals(OnGlass.backdrop(MEAN, 0x80000000, Color.TRANSPARENT),
+        assertEquals(shown(MEAN), wallpaper.behindWindow(LEFT));
+        assertEquals(OnGlass.backdrop(shown(MEAN), 0x80000000, Color.TRANSPARENT),
             wallpaper.behindWindow(new WindowSpot(LEFT.onScreen, 0, 0)));
     }
 

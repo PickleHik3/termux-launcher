@@ -12860,10 +12860,7 @@ public class TilingDesktopTest {
     /** The pane's spot is where it stands on the screen now, in window {@code column} of the place at {@code level}. */
     private static void standsOnItsSpot(@NonNull TilingDesktop desktop, long pane, int level, int column) {
         com.termux.app.glass.WindowSpot spot = frame(desktop, pane).spot();
-        int[] at = new int[2];
-        frame(desktop, pane).getLocationOnScreen(at);
-        assertEquals("pane " + pane, new android.graphics.Rect(at[0], at[1], at[0] + frame(desktop, pane).getWidth(),
-            at[1] + frame(desktop, pane).getHeight()), spot.onScreen);
+        assertEquals("pane " + pane, onScreen(desktop, pane), spot.onScreen);
         assertEquals("pane " + pane, level, spot.level);
         assertEquals("pane " + pane, column, spot.column);
     }
@@ -12895,6 +12892,62 @@ public class TilingDesktopTest {
         assertEquals("where it was said to rest", away, frame(desktop, first).spot().onScreen);
     }
 
+    /**
+     * A pane that slides is laid out at its old place until it lands, and nothing dresses it after that: put back
+     * from maximised, its text kept the colours of the whole screen's wallpaper.
+     */
+    @Test public void aWindowOnItsWayIsReadWhereItWillLand() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        List<android.graphics.Rect> asked = new ArrayList<>();
+        desktop.setPaneLook(spotsLook(asked));
+        landSlides();
+        idle();
+        long pane = desktop.stack().focusedPaneId();
+        android.graphics.Rect tile = onScreen(desktop, pane);
+
+        for (boolean maximised : new boolean[] {true, false}) {
+            asked.clear();
+            desktop.run(TilingInput.Command.MAXIMISE);
+            assertEquals("it slides", 1, slides(desktop).size());
+            android.graphics.Rect said = frame(desktop, pane).spot().onScreen;
+            landSlides();
+            idle();
+            assertEquals("said as it set out", onScreen(desktop, pane), said);
+            assertTrue("its text is read there: " + asked, asked.contains(said));
+            assertEquals(maximised, !said.equals(tile));
+        }
+    }
+
+    @NonNull private static android.graphics.Rect onScreen(@NonNull TilingDesktop desktop, long pane) {
+        TilingDesktopView.PaneFrame frame = frame(desktop, pane);
+        int[] at = new int[2];
+        frame.getLocationOnScreen(at);
+        return new android.graphics.Rect(at[0], at[1], at[0] + frame.getWidth(), at[1] + frame.getHeight());
+    }
+
+    /** {@link #shorteningLook} with see-through windows, which writes down each spot it is asked about. */
+    @NonNull private static PaneLook.Source spotsLook(@NonNull List<android.graphics.Rect> asked) {
+        PaneLook.Source solid = shorteningLook();
+        return new PaneLook.Source() {
+            @Override public int gapDp() { return solid.gapDp(); }
+            @Override public int cornerDp() { return solid.cornerDp(); }
+            @Override public int glassOpacity() { return 30; }
+            @Override public int glassBlurDp() { return solid.glassBlurDp(); }
+            @Override public boolean rimOn() { return solid.rimOn(); }
+            @NonNull @Override public String rimColour() { return solid.rimColour(); }
+            @Override public int unfocusedDimPercent() { return solid.unfocusedDimPercent(); }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() { return solid.keyboardMode(); }
+            @Override public int behindShell(@NonNull com.termux.app.glass.WindowSpot spot, int foreground) {
+                asked.add(spot.onScreen);
+                return 0xFF808080;
+            }
+        };
+    }
+
     /** Folded, every tab is a window of its own, and a Float is over the one in view. */
     @Test public void aTabAndAFloatHaveTheSpotOfTheWindowTheyShowIn() {
         TilingDesktop desktop = twoRows();
@@ -12907,6 +12960,12 @@ public class TilingDesktopTest {
             idle();
             standsOnItsSpot(desktop, tabs.get(i).paneId, 1, i);
         }
+        desktop.run(TilingInput.Command.TOGGLE_FULLSCREEN);
+        idle();
+        assertEquals("the wallpaper stands at the tab still", 1f, desktop.columnAt(1), 0f);
+        standsOnItsSpot(desktop, tabs.get(1).paneId, 1, 1);
+        desktop.run(TilingInput.Command.TOGGLE_FULLSCREEN);
+        idle();
         desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
         desktop.run(TilingInput.Command.FLOAT);

@@ -18742,9 +18742,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : com.termux.app.material.M3.color(this, com.google.android.material.R.attr.colorOnSurface,
                 com.google.android.material.R.color.m3_sys_color_dark_on_surface);
         return com.termux.app.tiling.desktop.WindowTextGround.of(paneGroundTint().shell(background), foreground,
-            mPaneLook == null ? Color.TRANSPARENT : mWindowWallpaper.forPalette(),
-            mPaneLook == null ? 255
-                : com.termux.app.tiling.desktop.PaneLook.glassAlpha(mPaneLook.glassOpacity()),
+            mWindowWallpaper.forPalette(), com.termux.app.tiling.desktop.PaneLook.glassAlpha(
+                // Not from the panes' look: a start builds its first palette before there are any.
+                trmxLooks().wear(com.termux.app.look.Wearer.TILED_WINDOW).opacityPercent),
             trmxLooks().floorShare());
     }
 

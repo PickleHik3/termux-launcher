@@ -129,7 +129,8 @@ as it puts on its ground. The developer chose:
   the measurement is a mean, and coloured text over a part far from it falls short. The switch is the answer to that.
 - **On, each window measures behind itself**, where it stands with its place in front and nothing moving, so the
   known gap about the wallpaper's scroll is closed for windows (it stays for widgets on Home's later pages). The
-  text is held to the part of its window where plain text reads worst; the lift of Thicker glass behind text takes the
+  text is held to the darkest or the lightest of its window, whichever plain text reads worse on (a fiftieth of the
+  window at either end left out); the lift of Thicker glass behind text takes the
   window's mean, as a lift sized by the brightest part was rejected above. The palette stays one for all terminals and
   is always built on the one measurement.
 - **What is not promised:** over a window with both bright and dark parts, in a see-through Look by day, no ink may
