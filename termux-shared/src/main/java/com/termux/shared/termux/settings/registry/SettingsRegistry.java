@@ -26,6 +26,7 @@ public final class SettingsRegistry {
     @NonNull private final List<SettingDeclaration> mDeclarations;
     @NonNull private final List<SettingAdapter> mAdapters;
     @Nullable private final Veto mVeto;
+    @Nullable private final ByHand mByHand;
     @Nullable private Map<String, SettingDeclaration> mIndex;
 
     /**
@@ -36,6 +37,39 @@ public final class SettingsRegistry {
         /** The refusal for {@code value}, a name or digits the declaration allows; null to allow it. */
         @Nullable
         Refusal refuse(@NonNull SettingDeclaration declaration, @NonNull String value);
+    }
+
+    /**
+     * What a setting changed by hand takes with it: a switch that others hold off, or that needs
+     * another, turns those too, so it does what it says. Asked only for a value other than the one
+     * the setting shows, as a row can only be flipped away from where it stands. {@link #set} asks it for every door alike
+     * (a Settings row, launcherctl, the Assistant); {@link #setAlone} does not ask.
+     */
+    public interface ByHand {
+        /**
+         * The other settings that have to move for {@code value} to hold, by id, in the order to save
+         * them; null for a setting that moves no other, whatever its value. Writes nothing.
+         */
+        @Nullable
+        Map<String, String> along(@NonNull SettingDeclaration declaration, @NonNull String value);
+
+        /** A setting that may move others is about to be saved: whatever stands in its way that is no setting goes. */
+        void saving(@NonNull SettingDeclaration declaration, @NonNull String value);
+
+        /** What {@code id} reads as in Settings while it holds {@code held}: off where another holds it off. */
+        @NonNull
+        default String shown(@NonNull SettingDeclaration declaration, @NonNull String held) {
+            return held;
+        }
+
+        /**
+         * What the phone still has to give before {@code value} shows, as a sentence for whoever
+         * changed it away from Settings; null when nothing is missing.
+         */
+        @Nullable
+        default String missing(@NonNull SettingDeclaration declaration, @NonNull String value) {
+            return null;
+        }
     }
 
     /** The launcher's declarations ({@link SettingDeclarations#ALL}) over {@code stores}. */
@@ -59,10 +93,19 @@ public final class SettingsRegistry {
     public SettingsRegistry(@NonNull SettingStore.Stores stores,
                             @NonNull List<SettingDeclaration> declarations,
                             @NonNull List<SettingAdapter> adapters, @Nullable Veto veto) {
+        this(stores, declarations, adapters, veto, null);
+    }
+
+    /** As above, and {@code byHand} says what a setting changed by hand takes with it. */
+    public SettingsRegistry(@NonNull SettingStore.Stores stores,
+                            @NonNull List<SettingDeclaration> declarations,
+                            @NonNull List<SettingAdapter> adapters, @Nullable Veto veto,
+                            @Nullable ByHand byHand) {
         mStores = stores;
         mDeclarations = declarations;
         mAdapters = adapters;
         mVeto = veto;
+        mByHand = byHand;
         mAliases = new SettingAliases(stores, this);
     }
 
@@ -130,12 +173,81 @@ public final class SettingsRegistry {
     }
 
     /**
-     * Saves {@code value} (an integer's digits, a choice's name in any case) to {@code id}'s store:
-     * a {@link Change} with the old and new value, or a {@link Refusal} that writes nothing. Undo
-     * is {@code set(change.id, change.oldValue)}, or {@link #FOLLOW} where {@link #follows} was true before.
+     * The user changes {@code id} to {@code value} (an integer's digits, a choice's name in any
+     * case), whichever door they do it at: saves what the change takes with it ({@link ByHand}) and
+     * then the value. A {@link Change} with the old and new value, what moved {@link Change#along
+     * along} and what is still {@link Change#missing missing}, or a {@link Refusal} that writes nothing.
      */
     @NonNull
     public Outcome set(@Nullable String id, @Nullable String value) {
+        SettingDeclaration declaration = mByHand == null ? null : declaration(id);
+        String word = wordOf(id, value);
+        if (declaration == null || word.equals(FOLLOW) || word.equals(DEFAULT)) return setAlone(id, value);
+        List<Change> moved = new ArrayList<>();
+        Map<String, String> along = mByHand.along(declaration, word);
+        if (along != null && !word.equals(shown(id))) {
+            Refusal refusal = check(id, value);
+            if (refusal != null) return refusal;
+            mByHand.saving(declaration, word);
+            for (Map.Entry<String, String> each : along.entrySet()) {
+                Change change = setAlone(each.getKey(), each.getValue()).change();
+                if (change != null && change.changed()) moved.add(change);
+            }
+        }
+        Outcome outcome = setAlone(id, value);
+        Change change = outcome.change();
+        if (change == null) return outcome;
+        String missing = mByHand.missing(declaration, word);
+        return moved.isEmpty() && missing == null ? change
+            : new Change(change.declaration, change.oldValue, change.newValue, moved, missing);
+    }
+
+    /**
+     * The value of {@code id} as Settings shows it: what it holds ({@link #get}), or off where
+     * another setting holds it off. Null for an unknown id.
+     */
+    @Nullable
+    public String shown(@Nullable String id) {
+        SettingDeclaration declaration = declaration(id);
+        if (declaration == null) return null;
+        String held = valueOf(declaration);
+        return mByHand == null ? held : mByHand.shown(declaration, held);
+    }
+
+    /** What {@link #set} would move besides {@code id} itself, without saving. */
+    @NonNull
+    public List<Change> previewAlong(@Nullable String id, @Nullable String value) {
+        SettingDeclaration declaration = mByHand == null ? null : declaration(id);
+        String word = wordOf(id, value);
+        if (declaration == null || word.equals(FOLLOW) || word.equals(DEFAULT)) return Collections.emptyList();
+        Map<String, String> along = mByHand.along(declaration, word);
+        if (along == null || word.equals(shown(id)) || check(id, word) != null) return Collections.emptyList();
+        List<Change> moves = new ArrayList<>();
+        for (Map.Entry<String, String> each : along.entrySet()) {
+            SettingDeclaration other = declaration(each.getKey());
+            if (other == null) continue;
+            Change change = new Change(other, valueOf(other), each.getValue());
+            if (change.changed()) moves.add(change);
+        }
+        return moves;
+    }
+
+    /** {@code value} as it would be stored, or as written where its adapter reads it its own way. */
+    @NonNull
+    private String wordOf(@Nullable String id, @Nullable String value) {
+        String stored = canonical(id, value);
+        if (stored != null) return stored;
+        return value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * Saves {@code value} to {@code id}'s store and nothing else: a settings file, which says every
+     * value it means, and an Undo. A {@link Change} with the old and new value, or a {@link Refusal}
+     * that writes nothing. Undo is {@code setAlone(change.id, change.oldValue)}, or {@link #FOLLOW}
+     * where {@link #follows} was true before.
+     */
+    @NonNull
+    public Outcome setAlone(@Nullable String id, @Nullable String value) {
         SettingDeclaration declaration = declaration(id);
         if (declaration == null) return unknown(id);
         String word = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
@@ -464,16 +576,27 @@ public final class SettingsRegistry {
         @NonNull public final String id;
         @NonNull public final String oldValue;
         @NonNull public final String newValue;
+        /** The other settings that moved with it, in the order they were saved; empty for most. */
+        @NonNull public final List<Change> along;
+        /** What the phone still has to give before it shows, as a sentence; null for most. */
+        @Nullable public final String missing;
 
         public Change(@NonNull SettingDeclaration declaration, @NonNull String oldValue,
                @NonNull String newValue) {
+            this(declaration, oldValue, newValue, Collections.emptyList(), null);
+        }
+
+        public Change(@NonNull SettingDeclaration declaration, @NonNull String oldValue,
+               @NonNull String newValue, @NonNull List<Change> along, @Nullable String missing) {
             this.declaration = declaration;
             this.id = declaration.id;
             this.oldValue = oldValue;
             this.newValue = newValue;
+            this.along = Collections.unmodifiableList(along);
+            this.missing = missing;
         }
 
-        /** Whether the value moved; a save of the value already held writes and refreshes nothing. */
+        /** Whether the value moved; a save of the value already held writes nothing. */
         public boolean changed() {
             return !oldValue.equals(newValue);
         }

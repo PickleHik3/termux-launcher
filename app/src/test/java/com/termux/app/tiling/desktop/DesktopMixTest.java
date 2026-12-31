@@ -79,7 +79,6 @@ public class DesktopMixTest {
 
     private static final int RUNS = 8;
     private static final int STEPS = 25;
-    private static final boolean MOTION = true;
 
     private Activity mActivity;
     private FrameLayout mRoot;
@@ -205,7 +204,7 @@ public class DesktopMixTest {
             random = new Random(seed);
             TilingDesktop.forgetProcessCopy();
             host = new Host(apps);
-            host.motion = MOTION;
+            host.motion = seed % 2 == 1;
             ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class, "setDurationScale",
                 ReflectionHelpers.ClassParameter.from(float.class, host.motion ? 1f : 0f));
             android.provider.Settings.Global.putFloat(mActivity.getContentResolver(),

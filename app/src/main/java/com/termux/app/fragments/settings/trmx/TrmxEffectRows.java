@@ -4,9 +4,7 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
-import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
-import androidx.preference.PreferenceScreen;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.termux.R;
@@ -24,15 +22,12 @@ import java.util.Set;
 /**
  * System's Effects presets and the switches under them, which speak for each other: a preset moves
  * the switches, and a switch flipped by hand moves the preset's name. No row is ever greyed. A
- * switch reads as what is on in fact, says what it gives or gives up, and turning it on turns off
- * whatever kept it from working ({@link EffectsPreset#byHand}).
+ * switch reads as what is on in fact and says what it gives or gives up; what else turning it on
+ * moves is the registry's, for every door alike.
  */
 final class TrmxEffectRows {
 
     private TrmxEffectRows() {}
-
-    private static final String[] SWITCHES = {SettingDeclarations.REDUCE_IDLE.id,
-        SettingDeclarations.GLASS_REFRACTION.id, LiveBlurSettingAdapter.ID};
 
     /** The stored keys these rows answer to. */
     private static final Set<String> KEYS = EffectsPreset.storedKeys();
@@ -40,19 +35,6 @@ final class TrmxEffectRows {
     /** Whether a change of {@code key} may change what these rows show. */
     static boolean answersTo(@NonNull String key) {
         return KEYS.contains(key);
-    }
-
-    /** Makes room for each switch of {@code screen} as it is flipped, before it is saved. */
-    static void bind(@NonNull PreferenceScreen screen) {
-        Context context = screen.getContext();
-        for (String id : SWITCHES) {
-            Preference row = screen.findPreference(id);
-            if (row != null) row.setOnPreferenceChangeListener((flipped, value) -> {
-                TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
-                if (prefs != null) EffectsPreset.of(context, prefs).byHand(id, Boolean.TRUE.equals(value));
-                return true;
-            });
-        }
     }
 
     /** Shows the rows {@code page} has as things stand now. */

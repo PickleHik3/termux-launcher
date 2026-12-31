@@ -23,6 +23,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -208,23 +209,31 @@ public final class EffectsPreset {
     }
 
     /**
-     * The user flips the switch {@code settingId} by hand and it is about to be saved: turns off what
-     * would keep it from working and on what it needs, so a switch always does what it says.
+     * Where the other switches have to stand once {@code settingId} is flipped by hand, by id, in the
+     * order to save them: what would keep it from working goes off and what it needs goes on, so a
+     * switch always does what it says ({@link ChangedByHand}).
      */
-    public void byHand(@NonNull String settingId, boolean on) {
+    @NonNull
+    Map<String, String> along(@NonNull String settingId, boolean on) {
+        Map<String, String> along = new LinkedHashMap<>();
+        if (!on) return along;
         boolean idle = mPrefs.isLazyModeEnabled();
-        if (settingId.equals(Effect.REDUCE_IDLE.settingId)) {
-            // The glass switches it held off come back as they were, so nothing else may hold them.
-            if (!on) unmark();
-        } else if (on && settingId.equals(Effect.GLASS_REFRACTION.settingId)) {
+        if (settingId.equals(Effect.GLASS_REFRACTION.settingId)) {
             // Live blur read as off, and stays off until it is asked for.
-            if (idle) set(Effect.LIVE_BLUR, false);
-            if (idle) set(Effect.REDUCE_IDLE, false);
-        } else if (on && settingId.equals(Effect.LIVE_BLUR.settingId)) {
-            unmark();
-            set(Effect.GLASS_REFRACTION, true);
-            if (idle) set(Effect.REDUCE_IDLE, false);
+            if (idle && isStoredOn(Effect.LIVE_BLUR)) along.put(Effect.LIVE_BLUR.settingId, "false");
+        } else if (settingId.equals(Effect.LIVE_BLUR.settingId)) {
+            if (!isStoredOn(Effect.GLASS_REFRACTION)) along.put(Effect.GLASS_REFRACTION.settingId, "true");
+        } else {
+            return along;
         }
+        if (idle) along.put(Effect.REDUCE_IDLE.settingId, "false");
+        return along;
+    }
+
+    /** Low memory's mark goes where the flipped switch, or one it held off, would be kept from working by it. */
+    void unmarkFor(@NonNull String settingId, boolean on) {
+        // The glass switches Reduce idle activity held off come back as they were, so nothing else may hold them.
+        if (settingId.equals(Effect.REDUCE_IDLE.settingId) ? !on : on && settingId.equals(Effect.LIVE_BLUR.settingId)) unmark();
     }
 
     /** Low memory's mark alone keeps glass from following what moves; its record stays, to leave by. */

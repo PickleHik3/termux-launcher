@@ -5201,9 +5201,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             // A focus that scrolls slides the strip there: only its translation moves. A held swipe
             // owns the offset: it learns the new rest and the settle goes there.
-            if (!mSwipeActive) stopStrip();
+            // A row fading in where it stands goes on: only a slide, or a row that goes elsewhere, is stopped.
+            boolean fadesHere = mStrip.getAlpha() < 1f && mStrip.getTranslationX() == -scroll;
+            if (!mSwipeActive && !fadesHere) stopStrip();
             // A held swipe leaves the strip under the finger: what shows is what that offset shows.
-            else mVisibleSig = visibleSig(-mStrip.getTranslationX());
+            else if (mSwipeActive) mVisibleSig = visibleSig(-mStrip.getTranslationX());
             if (!mSwipeActive && mStrip.getTranslationX() != -scroll) {
                 if (animate && isShown() && mMotionKind == StackMotion.Kind.FADE) {
                     mStrip.setTranslationX(-scroll);
@@ -5257,10 +5259,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mSwipePlaced = mPlaced;
             mSwipeActive = true;
             mSwipeMode = mPicture.mode();
-            // A focus fade the stop cuts short leaves its alpha mid-value, and nothing fades it back.
-            if (mStrip.getAlpha() != 1f) mStrip.setAlpha(1f);
-            mHaloLayer.animate().cancel();
-            if (mHaloLayer.getAlpha() != 1f) mHaloLayer.setAlpha(1f);
             mSwipeStartScroll = -mStrip.getTranslationX();
             float rest = Float.isNaN(mPicture.scroll) ? mSwipeStartScroll : mPicture.scroll;
             mDragFoldShift = mSwipeStartScroll - rest;
@@ -5440,9 +5438,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The strip's slide after a navigation pan, on the wall's page spring; null at rest. */
         @Nullable private ValueAnimator mStripSpring;
 
-        /** Stops the strip's slide where it is drawn: the eased one and the spring alike. */
+        /** Stops the strip's slide where it is drawn: the eased one and the spring alike. One that was fading in shows whole. */
         void stopStrip() {
             mStrip.animate().setUpdateListener(null).cancel();
+            mHaloLayer.animate().cancel();
+            if (mStrip.getAlpha() != 1f) mStrip.setAlpha(1f);
+            if (mHaloLayer.getAlpha() != 1f) mHaloLayer.setAlpha(1f);
             ValueAnimator spring = mStripSpring;
             mStripSpring = null;
             if (spring != null) spring.cancel();
