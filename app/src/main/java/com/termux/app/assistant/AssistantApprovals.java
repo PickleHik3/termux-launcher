@@ -129,8 +129,4 @@ public final class AssistantApprovals {
     synchronized void forgetChat(long chatId) {
         allowed.remove(chatId);
     }
-
-    synchronized void forgetAllChats() {
-        allowed.clear();
-    }
 }

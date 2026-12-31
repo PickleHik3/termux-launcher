@@ -388,7 +388,7 @@ public final class WebTool implements AgentTool {
         } catch (WebBrowser.Failed e) {
             WebBrowser.Tab tab = browser.tab(context.chatId);
             // The page may have moved all the same.
-            return ToolResult.error(tab == null || tab.page == null || context.cancelled.getAsBoolean() ? String.valueOf(e.getMessage()) : e.getMessage() + "\n" + told(tab, args, context));
+            return ToolResult.error(tab == null || tab.page == null || e instanceof WebBrowser.Silent || context.cancelled.getAsBoolean() ? String.valueOf(e.getMessage()) : e.getMessage() + "\n" + told(tab, args, context));
         }
     }
 

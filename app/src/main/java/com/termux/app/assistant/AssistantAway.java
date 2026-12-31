@@ -158,7 +158,7 @@ final class AssistantAway {
         List<Long> answered = runner.generatingChats();
         for (Worker each : workers.values()) each.works = false;
         for (long chat : answered) {
-            AssistantJob job = runner.liveJob(runner.generatingMessageId(chat));
+            AssistantJob job = runner.liveJob(chat);
             if (job == null || job.away() == null) continue;
             Worker worker = workers.get(chat);
             if (worker == null) workers.put(chat, worker = new Worker(chat));

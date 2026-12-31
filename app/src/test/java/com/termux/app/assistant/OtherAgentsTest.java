@@ -119,7 +119,7 @@ public class OtherAgentsTest {
         OtherAgentTools.addTo(agent.tools, agents);
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
-                AssistantJob job = engine.liveJob(messageId);
+                AssistantJob job = engine.liveJob(chatId);
                 if (job == null || !job.asks()) return;
                 // It is told of more than once while it waits.
                 if (questions.add(messageId + " " + job.steps.size())) asked.add(chatId + " " + job.last().command);
@@ -384,7 +384,7 @@ public class OtherAgentsTest {
         puppet.awaitHeld("one");
         until("asked twice", () -> sent.size() == 2);
         long one = its("one").chatId;
-        until("its words are there", () -> "Holding one.".equals(String.valueOf(engine.liveText(engine.generatingMessageId(one))).trim()));
+        until("its words are there", () -> engine.live(one) != null && "Holding one.".equals(String.valueOf(engine.live(one).text).trim()));
         engine.stop(chat);
         untilEnded(chat);
         until("it has stopped", () -> AssistantMessage.STATE_STOPPED.equals(last(one).state));
@@ -764,12 +764,12 @@ public class OtherAgentsTest {
         StartedAgent its = agents.start(-3L, "one", "claude", null, "write " + keep + " new", home, false, () -> false);
         until("it asks", () -> agents.stands(its).state == OtherAgents.State.ASKS);
         assertEquals(OtherAgents.State.ASKS, agents.await(its, 100L, () -> false).state);
-        assertEquals("who asks is named", "one", engine.answering(its.chatId).name);
+        assertEquals("who asks is named", "one", engine.live(its.chatId).by.name);
         long message = engine.generatingMessageId(its.chatId);
         clock.schedule(() -> approvals.answer(message, 1, AssistantApprovals.Answer.RUN), 300, java.util.concurrent.TimeUnit.MILLISECONDS);
         assertEquals(OtherAgents.State.DONE, agents.await(its, 20_000L, () -> false).state);
         assertEquals("new", text(keep));
-        assertNull(engine.answering(its.chatId));
+        assertNull(engine.live(its.chatId));
         assertFalse("its folder is its conversation's", engine.setFolder(its.chatId, home.getPath()));
     }
 

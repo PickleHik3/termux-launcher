@@ -65,6 +65,15 @@ abstract class AgentHarness {
         return reply;
     }
 
+    /** What a server says whose model takes no tools. */
+    static Reply refusesTools() throws JSONException {
+        Reply reply = new Reply();
+        reply.error = FeatureRequest.Event.of(new JSONObject()
+            .put("error", new JSONObject().put("code", com.termux.ai.TaiRemoteClient.NO_TOOLS).put("message", "no tools"))
+            .put("tai", new JSONObject().put(com.termux.ai.TaiRemoteClient.REMOTE, true).put("_statusCode", 404)));
+        return reply;
+    }
+
     static Reply fails() {
         Reply reply = new Reply();
         reply.error = FeatureRequest.Event.error("unauthorized", "no");
@@ -146,7 +155,7 @@ abstract class AgentHarness {
         engine.setAgent(agent);
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
-                AssistantJob job = engine.liveJob(messageId);
+                AssistantJob job = engine.liveJob(chatId);
                 if (job == null || job.isEmpty() || job.last().state != AssistantJob.State.ASKING) return;
                 asked.add(job.last().command);
                 approvals.answer(messageId, job.steps.size(), word);

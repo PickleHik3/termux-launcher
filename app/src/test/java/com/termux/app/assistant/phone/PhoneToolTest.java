@@ -120,6 +120,8 @@ public class PhoneToolTest {
         open(node("Button", "c", "Photos"));
         assertEquals(Risk.READ, tool.risk(open, context));
         assertEquals("another chat was given nothing", Risk.ALWAYS, tool.risk(open, context(7)));
+        phone.forget(1);
+        assertEquals("it goes with the chat", Risk.ALWAYS, tool.risk(open, context));
     }
 
     @Test

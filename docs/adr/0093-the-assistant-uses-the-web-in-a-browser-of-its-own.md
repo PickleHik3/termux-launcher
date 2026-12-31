@@ -62,5 +62,8 @@ A click by a place in a picture, uploads and scripts run in the page are left ou
   comes. All of a page is waited for once, up to 5 s as it is opened by its address and up to 8 s elsewhere, and 1 s in each
   look after that: 18 s to open and 6 s for a look with a stopped frame, 9 s and 3 s with such a picture (measured on the hub
   phone, 2026-12-31).
+- A server that takes the connection and never answers holds its page up. The Assistant is told so after 46 s as it opens the
+  address and after 47 s as a link leads there, and then after 16 s for each look (measured on the hub phone, 2026-12-31).
+  Another address opens at once meanwhile, and a page that comes later is there at the next look.
 - The store builds the browser for the Termux edition only. Elsewhere the switch is not shown unless the program is there.
 - Downloads go to `~/.assistant/web/downloads`, or in the user's own profile where theirs go. Nobody is asked about them.
