@@ -5,7 +5,6 @@ import org.json.JSONObject;
 import org.junit.Test;
 
 import java.util.Arrays;
-import java.util.List;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -44,8 +43,6 @@ public class TinyAsrPackTest {
 
     @Test
     public void piecesBecomeWords() throws Exception {
-        List<TinyAsrSearch.Piece> found = Arrays.asList(new TinyAsrSearch.Piece(2, 0), new TinyAsrSearch.Piece(3, 1),
-            new TinyAsrSearch.Piece(5, 4), new TinyAsrSearch.Piece(1, 6));
-        assertEquals("good да.", pack(true).text(found));
+        assertEquals("good да.", pack(true).text(Arrays.asList(2, 3, 5, 1)));
     }
 }

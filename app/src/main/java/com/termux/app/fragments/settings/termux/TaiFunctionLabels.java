@@ -75,7 +75,7 @@ final class TaiFunctionLabels implements TaiFunctionRows.Labels {
     @Override
     public String modelDetail(@NonNull String modelId) {
         if (!TaiSpeechActions.isGpuModel(modelId)) return null;
-        return TaiSpeechActions.gpuAdviceLine(context, TaiSpeechGpuAdvice.forContext(context, modelId), false);
+        return TaiSpeechActions.gpuAdviceLine(context, TaiSpeechGpuAdvice.forContext(context, modelId));
     }
 
     @NonNull

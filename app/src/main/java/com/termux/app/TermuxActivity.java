@@ -17154,13 +17154,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences.isInAppKeyboardVoiceSoundsEnabled(), mPreferences.isInAppKeyboardHapticsEnabled(),
                 sensitivity);
         } else {
-            // Each installed graph carries its own window in its file name; the setting is only the
-            // preference for the next download.
-            int windowSeconds = com.termux.ai.TaiSpeechModels.windowSeconds(model);
-            if (windowSeconds <= 0) windowSeconds = tai.getSttWindowSeconds();
             language = resolveVoiceLanguage(model);
             config = new VoiceInputSession.Config(model.id, language.forced, language.hint,
-                mPreferences.getInAppKeyboardVoicePauseMs(), windowSeconds,
+                mPreferences.getInAppKeyboardVoicePauseMs(), com.termux.ai.TaiSpeechModels.windowSeconds(model),
                 mPreferences.getInAppKeyboardVoiceSilenceTimeoutMs(),
                 mPreferences.isInAppKeyboardVoiceSoundsEnabled(),
                 mPreferences.isInAppKeyboardHapticsEnabled(), sensitivity);
@@ -17201,11 +17197,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             String level = mPreferences.getInAppKeyboardVoicePolishLevel();
             VoiceSessionCleanup cleanup = new VoiceSessionCleanup(new LocalTaiVoiceTextPolisher(this, level), level);
             cleanup.carryOn(base, baseFinal, previous);
-            // A language the setting forces (or an English-only model) is certain; otherwise the
+            // A language the setting forces (or the only one the model hears) is certain; otherwise the
             // speech model's own guess arrives later (onSpeechLanguage), and the keyboard's or the
             // phone's language is assumed only for text that reads as no language in particular.
             cleanup.setLanguageHint(language.forced != null ? language.forced
-                : model != null && com.termux.ai.TaiSpeechModels.isEnglishOnly(model) ? "en" : null);
+                : model != null ? com.termux.ai.TaiSpeechModels.onlyLanguage(this, model) : null);
             cleanup.setLanguageFallback(VoiceLanguage.resolve(mPreferences.getInAppKeyboardVoiceLanguage(),
                 mInAppKeyboard == null ? null : mInAppKeyboard.getActiveTextLayoutId(), userLocale()).code);
             mVoiceCleanup = cleanup;
@@ -17254,7 +17250,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * What a dictation sends the speech model: the setting's language forced on a multilingual
      * Whisper graph, or with Auto no language and the layout's (then the locale's) as the hint
      * the graph falls back to while it is not sure what it hears; nothing for an English-only
-     * graph or Parakeet, which decide alone. Both one-time notices live here: a setting Whisper
+     * graph or Parakeet, which decide alone, or TinyASR, which hears the languages picked for it.
+     * Both one-time notices live here: a setting Whisper
      * does not know (English is used), and a non-English choice against an {@code .en} model (the
      * choice is ignored).
      */
@@ -17262,7 +17259,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private VoiceLanguage.Choice resolveVoiceLanguage(@NonNull com.termux.ai.TaiModelSpec model) {
         mVoiceSpokenLanguage = null;
         String setting = mPreferences.getInAppKeyboardVoiceLanguage();
-        if (com.termux.ai.TaiSpeechModels.isParakeet(model.id, model.localPath)) return VoiceLanguage.Choice.NONE;
+        if (com.termux.ai.TaiSpeechModels.isParakeet(model.id, model.localPath)
+            || com.termux.ai.TaiSpeechModels.isTinyAsr(model.id)) return VoiceLanguage.Choice.NONE;
         boolean englishOnly = com.termux.ai.TaiSpeechModels.isEnglishOnly(model);
         if (englishOnly) {
             if (!VoiceLanguage.AUTO.equals(setting) && !VoiceLanguage.FALLBACK.equals(setting)
@@ -17373,8 +17371,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void dictateWithoutModel() {
         boolean recognizerPicked = mPreferences.isInAppKeyboardVoiceSystemPicked();
-        if (recognizerPicked || !com.termux.ai.FirstUse.dictation(this, this::askFirstUse, recognizerLabel(),
-                () -> {
+        if (recognizerPicked || !com.termux.ai.FirstUse.dictation(this, this::askFirstUse,
+                (other, onOther) -> com.termux.app.fragments.settings.termux.TaiSpeechLanguagesSheet.askToDictate(this, other, onOther),
+                recognizerLabel(), () -> {
                     mPreferences.setInAppKeyboardVoiceEngine(com.termux.shared.termux.settings.preferences
                         .TermuxPreferenceConstants.TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_SYSTEM);
                     launchVoiceTyping(false);
@@ -18091,6 +18090,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override
         public void onTranscript(@NonNull String text) {
             appendVoicePhrase(text);
+        }
+
+        @Override
+        public void onDraft(@NonNull String text, int settled) {
+            if (mVoiceIndicator != null) mVoiceIndicator.setHearing(text, settled);
         }
 
         @Override

@@ -6,9 +6,9 @@ import androidx.annotation.Nullable;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -55,10 +55,6 @@ public class TinyAsrSearchTest {
         }
     }
 
-    private static int[] ids(List<TinyAsrSearch.Piece> found) {
-        return found.stream().mapToInt(piece -> piece.id).toArray();
-    }
-
     @Test
     public void greedyWritesTheBestPieceOfEachStep() {
         Fake graph = new Fake() {
@@ -68,10 +64,7 @@ public class TinyAsrSearchTest {
                 return id == best[step] ? 5 : 0;
             }
         };
-        List<TinyAsrSearch.Piece> found = TinyAsrSearch.search(graph, 4, ALL, 2, 1);
-        assertArrayEquals(new int[] {2, 1}, ids(found));
-        assertEquals("the step a piece began at", 1, found.get(0).step);
-        assertEquals(3, found.get(1).step);
+        assertEquals(Arrays.asList(2, 1), TinyAsrSearch.search(graph, 4, ALL, 2, 1, null).pieces);
     }
 
     @Test
@@ -84,8 +77,8 @@ public class TinyAsrSearchTest {
                 return last == 2 ? (id == 3 ? 9f : -9f) : 0f;
             }
         };
-        assertEquals(1, ids(TinyAsrSearch.search(graph, 2, ALL, 2, 1))[0]);
-        assertArrayEquals(new int[] {2, 3}, ids(TinyAsrSearch.search(graph, 2, ALL, 2, 4)));
+        assertEquals(1, (int) TinyAsrSearch.search(graph, 2, ALL, 2, 1, null).pieces.get(0));
+        assertEquals(Arrays.asList(2, 3), TinyAsrSearch.search(graph, 2, ALL, 2, 4, null).pieces);
     }
 
     @Test
@@ -116,7 +109,7 @@ public class TinyAsrSearchTest {
                 return 4;
             }
         };
-        assertArrayEquals(new int[] {1, 2}, ids(TinyAsrSearch.search(graph, 5, ALL, 2, 1)));
+        assertEquals(Arrays.asList(1, 2), TinyAsrSearch.search(graph, 5, ALL, 2, 1, null).pieces);
         assertTrue("steps 1 and 2 were passed over: " + joined, !joined.contains(1) && !joined.contains(2) && joined.contains(3));
     }
 
@@ -128,7 +121,7 @@ public class TinyAsrSearchTest {
                 return id == 3 ? 9 : id == 1 ? 1 : 0;
             }
         };
-        for (int id : ids(TinyAsrSearch.search(graph, 3, new int[] {0, 1, 2}, 2, 4))) assertTrue(id != 3);
+        assertEquals(false, TinyAsrSearch.search(graph, 3, new int[] {0, 1, 2}, 2, 4, null).pieces.contains(3));
     }
 
     @Test
@@ -139,7 +132,7 @@ public class TinyAsrSearchTest {
                 return id == 0 ? 9 : 0;
             }
         };
-        TinyAsrSearch.search(graph, 50, ALL, 2, 1);
+        TinyAsrSearch.search(graph, 50, ALL, 2, 1, null);
         assertEquals("fifty steps, one text", 1, graph.asked.size());
     }
 
@@ -150,6 +143,6 @@ public class TinyAsrSearchTest {
             float score(int step, int last, int id) {
                 throw new AssertionError("nothing to ask");
             }
-        }, 0, ALL, 2, 4).isEmpty());
+        }, 0, ALL, 2, 4, null).pieces.isEmpty());
     }
 }

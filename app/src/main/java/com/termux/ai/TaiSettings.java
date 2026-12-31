@@ -17,6 +17,8 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.util.Collections;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -49,11 +51,10 @@ public final class TaiSettings {
     public static final String KEY_API_AUTH_REQUIRED = "tai_api_auth_required";
     public static final String KEY_API_LAN_SESSION_STARTED_AT = "tai_api_lan_session_started_at";
     public static final String KEY_OPENAI_AUTO_LOAD = "tai_openai_auto_load";
-    // Speech-to-text: the model voice input uses, the preferred window for new downloads, how long
+    // Speech-to-text: the model voice input uses, how long
     // an idle speech model stays loaded, and the download that becomes the model in use once it
     // succeeds (see TaiSpeechModels).
     public static final String KEY_STT_MODEL_ID = "tai_stt_model_id";
-    public static final String KEY_STT_WINDOW_SECONDS = "tai_stt_window_seconds";
     public static final String KEY_STT_IDLE_UNLOAD_MINUTES = "tai_stt_idle_unload_minutes";
     /**
      * Where speech-to-text runs, before it was chosen per model: auto, cpu or gpu ({@link SttAccelerator}).
@@ -61,6 +62,11 @@ public final class TaiSettings {
      */
     public static final String KEY_STT_ACCELERATOR = "tai_stt_accelerator";
     public static final String KEY_STT_PENDING_DOWNLOAD = "tai_stt_pending_download";
+    /** The languages ticked for TinyASR, comma-separated tags ({@link TinyAsrLanguages}); absent until they are. */
+    public static final String KEY_TINYASR_LANGUAGES = "tai_tinyasr_languages";
+    /** Names and terms TinyASR leans towards, one a line. */
+    public static final String KEY_STT_OWN_WORDS = "tai_stt_own_words";
+    public static final int MAX_OWN_WORDS = 32;
     /** Speech output: the voice (one of {@link TaiTtsVoices#VOICES}) and the speed (a float, 1.0 = the voice's own pace). */
     public static final String KEY_TTS_VOICE = "tai_tts_voice";
     public static final String KEY_TTS_SPEED = "tai_tts_speed";
@@ -71,7 +77,6 @@ public final class TaiSettings {
      * {@code 1}, {@code 2} or {@code 3}. Set by {@code tai runtime --tier}; users get no picker.
      */
     public static final String KEY_TIER_OVERRIDE = "tai_tier_override";
-    public static final int DEFAULT_STT_WINDOW_SECONDS = 10;
     public static final int DEFAULT_STT_IDLE_UNLOAD_MINUTES = 2;
 
     public static final String BIND_MODE_LOCALHOST = "localhost";
@@ -409,17 +414,31 @@ public final class TaiSettings {
         else preferences.edit().putString(KEY_STT_PENDING_DOWNLOAD, json).apply();
     }
 
-    /** The preferred window (in seconds) for the next speech model download: 10 (default) or 5.
-     *  The window of an installed model is read off its file name ({@link TaiSpeechModels#windowSeconds}).
-     *  Falls back to the default for any stored value the plan doesn't offer (only 5s/10s are ever
-     *  downloaded; 30s hallucinates on short speech and isn't offered). */
-    public int getSttWindowSeconds() {
-        int value = preferences.getInt(KEY_STT_WINDOW_SECONDS, DEFAULT_STT_WINDOW_SECONDS);
-        return value == 5 ? 5 : DEFAULT_STT_WINDOW_SECONDS;
+    @NonNull
+    java.util.List<String> getTinyAsrLanguages() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String tag : preferences.getString(KEY_TINYASR_LANGUAGES, "").split(",")) if (!tag.trim().isEmpty()) out.add(tag.trim());
+        return out;
     }
 
-    public void setSttWindowSeconds(int windowSeconds) {
-        preferences.edit().putInt(KEY_STT_WINDOW_SECONDS, windowSeconds == 5 ? 5 : DEFAULT_STT_WINDOW_SECONDS).apply();
+    void setTinyAsrLanguages(@NonNull java.util.Collection<String> tags) {
+        preferences.edit().putString(KEY_TINYASR_LANGUAGES, android.text.TextUtils.join(",", tags)).apply();
+    }
+
+    /** Names and terms dictation leans towards, at most {@link #MAX_OWN_WORDS}; for engines that can (TinyASR). */
+    @NonNull
+    public List<String> getSttOwnWords() {
+        List<String> out = new ArrayList<>();
+        for (String line : preferences.getString(KEY_STT_OWN_WORDS, "").split("\n")) {
+            String word = line.trim();
+            if (!word.isEmpty() && !out.contains(word) && out.size() < MAX_OWN_WORDS) out.add(word);
+        }
+        return out;
+    }
+
+    /** {@code lines}: a word or a phrase on each. */
+    public void setSttOwnWords(@Nullable String lines) {
+        preferences.edit().putString(KEY_STT_OWN_WORDS, lines == null ? "" : lines.trim()).apply();
     }
 
     /** Minutes of idle time before the speech model unloads (default 2 — much shorter than a chat

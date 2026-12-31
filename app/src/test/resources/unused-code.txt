@@ -94,7 +94,6 @@ com.termux.ai.TaiLoadBudget.planFixed(long, String, long, long)
 com.termux.ai.TaiLoadPreflight.Builder.options
 com.termux.ai.TaiMemInfo.Reading.fromProc
 com.termux.ai.TaiMemInfo.Reading.swapKnown()
-com.termux.ai.TaiModelCatalog.CatalogEntry.WindowVariant.windowSeconds
 com.termux.ai.TaiModelExport.Manifest.displayName
 com.termux.ai.TaiModelExport.Model.id
 com.termux.ai.TaiModelImporter.ValidationResult.packageManifest

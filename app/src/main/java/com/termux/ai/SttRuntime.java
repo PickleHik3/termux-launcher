@@ -46,6 +46,18 @@ interface SttRuntime extends AutoCloseable {
         return transcribe(spec, audioFile, language, biasText);
     }
 
+    /** As {@link #transcribe(TaiModelSpec, File, String, String, String)}, with everything a request can ask. */
+    @NonNull
+    default JSONObject transcribe(@NonNull TaiModelSpec spec, @NonNull File audioFile, @NonNull SttAsk ask) throws JSONException {
+        return transcribe(spec, audioFile, ask.language, ask.languageHint, ask.prompt);
+    }
+
+    /** {@link #warm(TaiModelSpec)} for the requests that will ask {@code ask}. */
+    @NonNull
+    default JSONObject warm(@NonNull TaiModelSpec spec, @NonNull SttAsk ask) throws JSONException {
+        return warm(spec);
+    }
+
     /** Releases the graph; waits for a running transcription. A no-op when nothing is loaded. */
     @Override
     void close();

@@ -521,18 +521,16 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
      * must stay open while a chat generation runs (dictating to an agent as it answers).
      */
     @NonNull
-    public JSONObject transcribe(@NonNull TaiModelSpec model, @NonNull File audio,
-                                 @Nullable String language, @Nullable String languageHint,
-                                 @Nullable String biasPrompt) throws JSONException {
+    JSONObject transcribe(@NonNull TaiModelSpec model, @NonNull File audio, @NonNull SttAsk ask) throws JSONException {
         if (!isSpeechToTextModel(model)) return notSpeechToText(model);
-        return sttFor(model).transcribe(model, audio, language, languageHint, biasPrompt);
+        return sttFor(model).transcribe(model, audio, ask);
     }
 
     /** Loads a {@code speech_to_text} model ahead of its first request; see {@link SttRuntime#warm}. */
     @NonNull
-    public JSONObject sttWarm(@NonNull TaiModelSpec model) throws JSONException {
+    JSONObject sttWarm(@NonNull TaiModelSpec model, @NonNull SttAsk ask) throws JSONException {
         if (!isSpeechToTextModel(model)) return notSpeechToText(model);
-        return sttFor(model).warm(model);
+        return sttFor(model).warm(model, ask);
     }
 
     /** Closes every speech engine (each waits for a transcription in progress), so the next load is cold. */

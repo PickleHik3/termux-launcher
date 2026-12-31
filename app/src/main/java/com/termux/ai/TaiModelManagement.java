@@ -275,19 +275,9 @@ public final class TaiModelManagement {
                 return error;
             }
         }
+        // TinyASR's one entry stands for whichever languages were picked.
+        if (TinyAsrPacks.MODEL_ID.equals(modelId)) entry = TinyAsrLanguages.entry(manager.appContext);
         return manager.modelDownloader.startCatalogDownload(entry, manager.settings.getHuggingFaceToken());
-    }
-
-    /** Downloads a speech-to-text catalog entry with the given window's graph (5 or 10 seconds).
-     *  An unknown window (or a non-speech/window-less entry) downloads the entry's default artifact. */
-    @NonNull
-    public JSONObject downloadSpeechModel(@NonNull String modelId, int windowSeconds) throws JSONException {
-        TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(modelId);
-        if (entry == null) return manager.error(404, "model_not_found", "Unknown catalog model: " + modelId);
-        if (!entry.capabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT)) {
-            return manager.error(400, "not_a_speech_model", "Model " + modelId + " is not a speech-to-text model.");
-        }
-        return manager.modelDownloader.startCatalogDownload(entry.withWindow(windowSeconds), manager.settings.getHuggingFaceToken());
     }
 
     @NonNull

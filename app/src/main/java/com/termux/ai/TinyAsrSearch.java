@@ -44,14 +44,16 @@ final class TinyAsrSearch {
         int moves();
     }
 
-    /** A piece of text and the 40 ms step it began at. */
-    static final class Piece {
-        final int id;
-        final int step;
+    /** What was heard, and how likely it is (a log chance, without what the user's own words added). */
+    static final class Result {
+        static final Result NOTHING_HEARD = new Result(Collections.emptyList(), 0f);
+        /** The ids of the text's pieces. */
+        @NonNull final List<Integer> pieces;
+        final float score;
 
-        Piece(int id, int step) {
-            this.id = id;
-            this.step = step;
+        Result(@NonNull List<Integer> pieces, float score) {
+            this.pieces = pieces;
+            this.score = score;
         }
     }
 
@@ -61,57 +63,58 @@ final class TinyAsrSearch {
         final int id;
         private final HashMap<Integer, Node> next = new HashMap<>();
         @Nullable float[][] state;
+        /** The text's place in the user's own words, and what it gained by them. */
+        final int place;
+        final float gained;
 
-        Node(@Nullable Node before, int id) {
+        Node(@Nullable Node before, int id, int place, float gained) {
             this.before = before;
             this.id = id;
+            this.place = place;
+            this.gained = gained;
         }
 
         @NonNull
-        Node then(int id) {
+        Node then(int id, @Nullable TinyAsrWords words) {
             Node node = next.get(id);
-            if (node == null) next.put(id, node = new Node(this, id));
+            if (node == null) {
+                next.put(id, node = words == null ? new Node(this, id, 0, 0f)
+                    : new Node(this, id, words.move(place, id), gained + words.gain(place, id)));
+            }
             return node;
-        }
-    }
-
-    private static final class Path {
-        @Nullable final Path before;
-        final int step;
-
-        Path(@Nullable Path before, int step) {
-            this.before = before;
-            this.step = step;
         }
     }
 
     private static final class Candidate {
         final Node text;
-        @Nullable final Path path;
         float score;
 
-        Candidate(@NonNull Node text, @Nullable Path path, float score) {
+        Candidate(@NonNull Node text, float score) {
             this.text = text;
-            this.path = path;
             this.score = score;
         }
     }
 
     private TinyAsrSearch() {}
 
-    /** The best text of a sound of {@code steps} encoded steps, written with the pieces {@code allowed}. */
+    /**
+     * The best text of a sound of {@code steps} encoded steps, written with the pieces {@code allowed} (in
+     * rising order) and leaning towards {@code words}.
+     */
     @NonNull
-    static List<Piece> search(@NonNull Graph graph, int steps, @NonNull int[] allowed, int context, int beam) {
-        if (steps <= 0) return Collections.emptyList();
+    static Result search(@NonNull Graph graph, int steps, @NonNull int[] allowed, int context, int beam,
+                         @Nullable TinyAsrWords words) {
+        if (steps <= 0) return Result.NOTHING_HEARD;
         int width = Math.max(1, Math.min(BEAM, beam));
         boolean moving = graph.moves() > 0;
         float[] far = moving ? new float[graph.moves()] : new float[] {Float.NEGATIVE_INFINITY, 0f};
         float[] scores = new float[allowed.length];
+        float[] leaning = words == null ? scores : new float[allowed.length];
         float[] pairs = new float[width * far.length];
         List<Map<Node, Candidate>> waiting = new ArrayList<>(steps);
         for (int i = 0; i < steps; i++) waiting.add(new LinkedHashMap<>());
         Map<Node, Candidate> done = new LinkedHashMap<>();
-        offer(waiting.get(0), new Node(null, NOTHING), null, 0f);
+        offer(waiting.get(0), new Node(null, NOTHING, 0, 0f), 0f);
         for (int i = 0; i < steps; i++) {
             Map<Node, Candidate> now = waiting.get(i);
             waiting.set(i, Collections.emptyMap());
@@ -129,37 +132,41 @@ final class TinyAsrSearch {
                         for (int d = 0; d < far.length; d++) far[d] = graph.move(n, d);
                         logSoftmax(far);
                     }
-                    int[] top = best(scores, width);
+                    if (words != null) words.lean(c.text.place, scores, allowed, leaning);
+                    int[] top = best(leaning, width);
                     Arrays.fill(pairs, Float.NEGATIVE_INFINITY);
                     for (int a = 0; a < top.length; a++) {
                         for (int d = 0; d < far.length; d++) {
                             // Nothing written and nowhere gone is no step at all.
-                            if (allowed[top[a]] != NOTHING || d != 0) pairs[a * far.length + d] = scores[top[a]] + far[d];
+                            if (allowed[top[a]] != NOTHING || d != 0) pairs[a * far.length + d] = leaning[top[a]] + far[d];
                         }
                     }
                     for (int p : best(pairs, width)) {
                         if (pairs[p] == Float.NEGATIVE_INFINITY) continue;
                         int id = allowed[top[p / far.length]];
+                        float score = c.score + scores[top[p / far.length]] + far[p % far.length];
                         int to = i + p % far.length;
                         Map<Node, Candidate> place = to == i ? stay : to < steps ? waiting.get(to) : done;
-                        if (id == NOTHING) offer(place, c.text, c.path, c.score + pairs[p]);
-                        else offer(place, c.text.then(id), new Path(c.path, i), c.score + pairs[p]);
+                        offer(place, id == NOTHING ? c.text : c.text.then(id, words), score);
                     }
                 }
                 now = stay;
             }
             Map<Node, Candidate> next = i + 1 < steps ? waiting.get(i + 1) : done;
-            for (Candidate c : now.values()) offer(next, c.text, c.path, c.score);
+            for (Candidate c : now.values()) offer(next, c.text, c.score);
         }
-        List<Candidate> end = best(done.values(), 1);
-        if (end.isEmpty()) return Collections.emptyList();
-        ArrayList<Piece> out = new ArrayList<>();
-        Node text = end.get(0).text;
-        for (Path path = end.get(0).path; path != null && text != null; path = path.before, text = text.before) {
-            out.add(new Piece(text.id, path.step));
-        }
+        Candidate end = null;
+        for (Candidate c : done.values()) if (end == null || ended(c, words) > ended(end, words)) end = c;
+        if (end == null) return Result.NOTHING_HEARD;
+        List<Integer> out = new ArrayList<>();
+        for (Node text = end.text; text.before != null; text = text.before) out.add(text.id);
         Collections.reverse(out);
-        return out;
+        return new Result(out, end.score);
+    }
+
+    /** What a finished text is ranked by: its chance and what it gained, but not for a word it left unfinished. */
+    private static float ended(@NonNull Candidate c, @Nullable TinyAsrWords words) {
+        return c.score + c.text.gained - (words == null ? 0f : words.unfinished(c.text.place));
     }
 
     /** The decoder's memory after {@code text}, asked once per distinct text. */
@@ -175,16 +182,16 @@ final class TinyAsrSearch {
     }
 
     /** Adds a candidate; equal texts at one place are joined, their chances added up. */
-    private static void offer(@NonNull Map<Node, Candidate> place, @NonNull Node text, @Nullable Path path, float score) {
+    private static void offer(@NonNull Map<Node, Candidate> place, @NonNull Node text, float score) {
         Candidate old = place.get(text);
-        if (old == null) place.put(text, new Candidate(text, path, score));
+        if (old == null) place.put(text, new Candidate(text, score));
         else old.score = (float) (Math.max(old.score, score) + Math.log1p(Math.exp(-Math.abs(old.score - score))));
     }
 
     @NonNull
     private static List<Candidate> best(@NonNull Collection<Candidate> all, int count) {
         List<Candidate> sorted = new ArrayList<>(all);
-        sorted.sort((a, b) -> Float.compare(b.score, a.score));
+        sorted.sort((a, b) -> Float.compare(b.score + b.text.gained, a.score + a.text.gained));
         return sorted.size() <= count ? sorted : sorted.subList(0, count);
     }
 

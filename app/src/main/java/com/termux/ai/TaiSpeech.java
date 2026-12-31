@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -82,7 +83,7 @@ public final class TaiSpeech {
             }
             String language = manager.stringOverride(request, "language");
             String languageHint = manager.stringOverride(request, WhisperLanguageDetection.REQUEST_HINT);
-            return router.transcribe(spec, audio, language, languageHint, biasPromptFor(request));
+            return router.transcribe(spec, audio, SttAsk.of(request, language, languageHint, biasPromptFor(request)));
         } finally {
             // The upload was written for this one request; scripts' own files are left alone.
             if (isSttIpcFile(audio)) {
@@ -110,7 +111,7 @@ public final class TaiSpeech {
             JSONObject refusal = decideSttLoad(spec);
             if (refusal != null) return refusal;
         }
-        return router.sttWarm(spec);
+        return router.sttWarm(spec, SttAsk.of(request, null, null, null));
     }
 
     /** The idle limit for a resident speech model, for the runtime process's memory watch. */
@@ -565,6 +566,16 @@ public final class TaiSpeech {
         request.put("model", spec.id);
         request.put(TaiManager.INTERNAL_MODEL_SPEC, spec.toJson());
         request.put(TaiManager.INTERNAL_STT_IDLE_MINUTES, manager.settings.getSttIdleUnloadMinutes());
+        if (TaiSpeechModels.isTinyAsr(spec.id)) {
+            if (!request.has(SttAsk.REQUEST_VOICES)) {
+                JSONArray voices = new JSONArray();
+                for (TinyAsrPacks.Voice voice : TinyAsrLanguages.voices(manager.appContext, manager.stringOverride(request, "language"))) {
+                    voices.put(voice.toString());
+                }
+                request.put(SttAsk.REQUEST_VOICES, voices);
+            }
+            request.put(SttAsk.REQUEST_WORDS, new JSONArray(manager.settings.getSttOwnWords()));
+        }
         request.put(TaiManager.INTERNAL_STT_ACCELERATOR, sttAcceleratorFor(request, manager.settings.getSttAccelerator(spec.id)));
         return request.toString();
     }

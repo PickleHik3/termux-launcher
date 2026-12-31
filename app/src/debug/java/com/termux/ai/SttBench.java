@@ -54,6 +54,7 @@ public final class SttBench {
     private static final class Run {
         double wallMs;
         double cpuS;
+        double memoryMb;
         double microamps;
         Boolean charging;
         String text = "";
@@ -134,7 +135,7 @@ public final class SttBench {
         }
         if (tinyasr != null) {
             targets.add(new Target("tinyasr", spec("bench-tinyasr", tinyasr, TinyAsrSttRuntime.ARCHITECTURE),
-                new TinyAsrSttRuntime(new TaiResidency(), null, SttGraphChooser.standard(), InterpreterGraph.LOADER, () -> chosen)));
+                new TinyAsrSttRuntime(new TaiResidency(), null, SttGraphChooser.sharedWeights(), InterpreterGraph.LOADER, () -> chosen, () -> true)));
         }
         if (redux != null) {
             targets.add(new Target("redux", spec("bench-redux", redux, ParakeetReduxSttRuntime.ARCHITECTURE),
@@ -161,6 +162,7 @@ public final class SttBench {
         System.out.println(SttBenchStats.line("STTBENCH_LOAD", "runtime", target.runtime, "path", path,
             "model", model, "ok", String.valueOf(loaded.optBoolean("ok", false)),
             "loadMs", SttBenchStats.num(loadMs, 0), "cpuS", SttBenchStats.num(loadCpu, 2),
+            "memMb", SttBenchStats.num(memoryMb(), 0),
             "accel", loaded.optString("accelerator", ""),
             "fallback", loaded.optString("acceleratorFallback", ""),
             "sliceReads", loaded.has("sliceReads") ? String.valueOf(loaded.optBoolean("sliceReads")) : "",
@@ -245,6 +247,7 @@ public final class SttBench {
         run.wallMs = (System.nanoTime() - t0) / 1e6;
         SttBenchBattery.Sampler.Result battery = sampler.stop();
         run.cpuS = SttBenchStats.ticksToSeconds(cpuTicks() - cpu0, hz);
+        run.memoryMb = memoryMb();
         run.microamps = battery.meanMicroamps;
         run.charging = battery.charging;
         if (answer.optBoolean("ok", false)) run.text = answer.optString("text", "").trim().replaceAll("\\s+", " ");
@@ -256,6 +259,7 @@ public final class SttBench {
         return SttBenchStats.line("STTBENCH_RUN", "runtime", target.runtime, "path", path,
             "clip", clip.getName(), "audioS", SttBenchStats.num(audioS, 1), "run", run,
             "wallMs", SttBenchStats.num(result.wallMs, 0), "cpuS", SttBenchStats.num(result.cpuS, 2),
+            "memMb", SttBenchStats.num(result.memoryMb, 0),
             "mA", SttBenchStats.milliamps(result.microamps),
             "charging", result.charging == null ? "?" : String.valueOf(result.charging),
             result.error == null ? "text" : "error", result.error == null ? result.text : result.error);
@@ -279,6 +283,21 @@ public final class SttBench {
         } catch (IOException e) {
             return -1L;
         }
+    }
+
+    /** What this process holds that the system cannot take back by itself: not the model files it has mapped. NaN when unknown. */
+    private static double memoryMb() {
+        long kb = 0L;
+        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/self/status"))) {
+            for (String line; (line = reader.readLine()) != null; ) {
+                if (line.startsWith("RssAnon:") || line.startsWith("RssShmem:") || line.startsWith("VmSwap:")) {
+                    kb += Long.parseLong(line.replaceAll("\\D", ""));
+                }
+            }
+        } catch (IOException | NumberFormatException e) {
+            return Double.NaN;
+        }
+        return kb / 1024d;
     }
 
     private static void usage() {

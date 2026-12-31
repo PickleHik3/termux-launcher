@@ -55,6 +55,9 @@ and in the source files' own headers. The same texts are in the app's
   adapt the sample's `Mel.kt` and `TinyAsr.kt`, as the headers of the files say. The adaptations
   change language, runtime integration and the search's bookkeeping. This code ships in the APK;
   no TinyASR model does.
+- **[TinyASR](https://github.com/dkaraush/tinyasr)** — Apache-2.0. `TinyAsrWords.java` (the lean towards
+  the user's own words) follows the method of its `context.rs`; it was written anew in Java and takes only
+  phrases the user listed.
 - **[LiquidGlass](https://github.com/shayann07/liquidglass)** — Apache-2.0 — LiquidGlass
   contributors. The glass slab's superellipse lens profile and its self-bounding Snell shift (the
   tangent-difference form of `snellShift`) in `app/.../chrome/GlassSlab.java` and the AGSL in
@@ -318,11 +321,19 @@ by URL or from a file remain under the terms of their own model cards.
 
 ### Speech input models
 
+- **[TinyASR](https://huggingface.co/litert-community/TinyASR)** — Apache-2.0 — the language packs by
+  [dkaraush](https://github.com/dkaraush/tinyasr), converted for LiteRT by litert-community. They were
+  trained mainly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet,
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), whose dataset card credits the sources.
+- **[Parakeet Redux](https://huggingface.co/litert-community/parakeet-redux)** — CC-BY-4.0 — NVIDIA's
+  Parakeet, licensed under
+  [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/), converted
+  for LiteRT and quantized by litert-community, with its tokenizer.
 - **[Whisper ACFT](https://huggingface.co/litert-community/whisper-acft)** (base, base.en, small,
   small.en) — Apache-2.0 — the audio-context fine-tuned checkpoints by
   [FUTO](https://github.com/futo-org/whisper-acft) of OpenAI's Whisper (Copyright (c) 2022 OpenAI),
   converted for LiteRT by litert-community. Their `tokenizer.json` files come from the matching
-  `openai/whisper-*` repositories, Apache-2.0.
+  `openai/whisper-*` repositories, Apache-2.0. The page offers small; the others serve phones that have them.
 - **[Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)** — CC-BY-4.0 —
   by NVIDIA, licensed under
   [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
@@ -330,7 +341,7 @@ by URL or from a file remain under the terms of their own model cards.
   [litert-community](https://huggingface.co/litert-community/parakeet-tdt-0.6b-v3), which changes
   the format and quantization of NVIDIA's weights, and the tokenizer from NVIDIA's own repository.
   That conversion's model card says Apache-2.0, but the CC-BY-4.0 terms of NVIDIA's weights still
-  apply.
+  apply. The page no longer offers it; it serves phones that have it.
 
 ### Speech output model
 

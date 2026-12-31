@@ -57,9 +57,11 @@ final class TinyAsrPack {
         allowed = new int[languages.length][];
     }
 
+    /** The pack whose files' names begin with {@code prefix} in {@code dir}. */
     @NonNull
-    static TinyAsrPack fromDirectory(@NonNull File dir) throws IOException, JSONException {
-        return new TinyAsrPack(new JSONObject(read(new File(dir, CONFIG_FILE))), new JSONArray(read(new File(dir, TOKENS_FILE))));
+    static TinyAsrPack fromDirectory(@NonNull File dir, @NonNull String prefix) throws IOException, JSONException {
+        return new TinyAsrPack(new JSONObject(read(new File(dir, prefix + CONFIG_FILE))),
+            new JSONArray(read(new File(dir, prefix + TOKENS_FILE))));
     }
 
     @NonNull
@@ -110,6 +112,12 @@ final class TinyAsrPack {
         return allowed[language] = Arrays.copyOf(out, used);
     }
 
+    /** {@code words} spelled with the pieces {@code language} may write; null when there is nothing to lean towards. */
+    @Nullable
+    TinyAsrWords words(@NonNull List<String> words, int language, int rows) {
+        return words.isEmpty() ? null : TinyAsrWords.of(words, pieces, allowed(language, rows));
+    }
+
     @NonNull
     private Set<Integer> letters(int language) {
         Set<Integer> out = new HashSet<>();
@@ -118,11 +126,9 @@ final class TinyAsrPack {
     }
 
     @NonNull
-    String text(@NonNull List<TinyAsrSearch.Piece> found) {
+    String text(@NonNull List<Integer> found) {
         StringBuilder out = new StringBuilder();
-        for (TinyAsrSearch.Piece piece : found) {
-            if (piece.id != LANGUAGE_MARK) out.append(pieces[piece.id]);
-        }
+        for (int piece : found) if (piece != LANGUAGE_MARK) out.append(pieces[piece]);
         return out.toString().replace(WORD_START, ' ').trim();
     }
 }
