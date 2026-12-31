@@ -66,6 +66,16 @@ public final class ChromeGlassHost {
             @Override public void release(@NonNull View anchor) {
                 wear().letGo(anchor);
             }
+
+            @Override public int ink(@NonNull View anchor, int themeInk) {
+                TrmxLookStore looks = mSurfaces.trmxLooks();
+                com.termux.app.glass.GlassService service = com.termux.app.glass.GlassService.of(anchor);
+                if (looks == null || service == null) return themeInk;
+                TrmxGlass.Worn worn = looks.wear(Wearer.EDIT_MODE);
+                // Floored glass lays no ground: the page's Wallpaper tint is not under these words.
+                return service.ink(anchor, worn.opacityPercent / 100f,
+                    tintedGlass(TrmxGlassSpecs.hueName(worn)).tintBase(worn.tintAmountPercent), false, themeInk);
+            }
         };
     }
 

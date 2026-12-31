@@ -324,12 +324,12 @@ public final class ScreenColours {
 
     /** What the palette factory builds the keys from, at the user's key opacity. */
     @NonNull
-    InAppKeyboardPaletteFactory.GlassInputs inputs(int keyOpacityPercent, float density) {
+    InAppKeyboardPaletteFactory.GlassInputs inputs(int keyOpacityPercent, float density, double contrast) {
         return new InAppKeyboardPaletteFactory.GlassInputs("system",
             com.termux.app.chrome.GlassLook.SCHEME, new int[] {bed}, mCase != null
                 ? Math.round(100f * com.termux.app.chrome.RetroCase.keyboardKey(mPlasticPercent)) : keyOpacityPercent,
             InAppKeyboardPaletteFactory.TONE_ANY, !light, density, bed, mRoles, true,
-            mCase == null ? 0 : mCase.functionInk);
+            mCase == null ? 0 : mCase.functionInk, contrast);
     }
 
     /** Whether {@code other} looks the same: the picture moved, the colours did not. */
