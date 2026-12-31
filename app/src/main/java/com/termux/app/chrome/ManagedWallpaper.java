@@ -88,6 +88,25 @@ public final class ManagedWallpaper {
                                 @NonNull Uri source, int wallpaperFlags, int portraitWidth,
                                 int portraitHeight, @Nullable TermuxAppSharedPreferences preferences,
                                 @Nullable HomeViewPolicy.Kind kind) {
+        return apply(context, wallpaperManager, source, wallpaperFlags, portraitWidth, portraitHeight, preferences,
+            kind, true);
+    }
+
+    /**
+     * As {@link #apply}, for a photo on the phone's Home while the launcher goes on wearing one of
+     * its own: the launcher's copies, its mark and its colours stay as they are.
+     */
+    public static boolean applyBehind(@NonNull Context context, @NonNull WallpaperManager wallpaperManager,
+                                      @NonNull Uri source, int wallpaperFlags, int portraitWidth,
+                                      int portraitHeight, @Nullable TermuxAppSharedPreferences preferences) {
+        return apply(context, wallpaperManager, source, wallpaperFlags, portraitWidth, portraitHeight, preferences,
+            HomeViewPolicy.Kind.PLAIN_PHOTO, false);
+    }
+
+    private static boolean apply(@NonNull Context context, @NonNull WallpaperManager wallpaperManager,
+                                 @NonNull Uri source, int wallpaperFlags, int portraitWidth,
+                                 int portraitHeight, @Nullable TermuxAppSharedPreferences preferences,
+                                 @Nullable HomeViewPolicy.Kind kind, boolean onLauncherToo) {
         Rect fullImage = fullImageBounds(context, source);
         TermuxAppSharedPreferences lockPrefs = preferences != null ? preferences
             : TermuxAppSharedPreferences.build(context, false);
@@ -99,7 +118,7 @@ public final class ManagedWallpaper {
             if (!setCentre(context, wallpaperManager, source, fullImage, centre, wallpaperFlags)) {
                 return false;
             }
-            if ((wallpaperFlags & WallpaperManager.FLAG_SYSTEM) != 0) {
+            if (onLauncherToo && (wallpaperFlags & WallpaperManager.FLAG_SYSTEM) != 0) {
                 // The exported and exact copies are the home screen's picture; a lock-only set
                 // (the Lock slot) leaves them alone. A Layered photo ends before its picture is
                 // replaced; applying one records its id again once this returns.
@@ -126,10 +145,10 @@ public final class ManagedWallpaper {
     /**
      * The launcher's own picture only: {@code source} (a picture {@link #stageSource} staged)
      * becomes the exact copy and the exported copy, exactly as a Home set makes them, and is
-     * marked app-only. Android's home and lock wallpapers are not touched. The stored system id is
-     * cleared, since the exact copy is no longer the phone's picture, and the picture's Material
-     * seed is stored; the mark is written last, so a reader that sees it finds the copy (and the
-     * seed) already there. Blocking; call it off the main thread.
+     * marked app-only. Android's home and lock wallpapers are not touched. The picture's Material
+     * seed is stored before the mark, so a reader that sees it finds the copy (and the seed)
+     * already there, and the stored system id is cleared, since the exact copy is no longer the
+     * phone's picture. Blocking; call it off the main thread.
      *
      * @return false when the staged picture could not become the exact copy
      */
@@ -145,12 +164,11 @@ public final class ManagedWallpaper {
                 Logger.logError(LOG_TAG, "The app-only picture did not become the exact copy");
                 return false;
             }
-            preferences.setManagedWallpaperSystemId(TERMUX_APP.DEFAULT_VALUE_MANAGED_WALLPAPER_SYSTEM_ID);
             // The picture's Material seed, taken here on the worker from a small decode so no
             // activity creation ever decodes it; before the mark, so a theme that sees the mark
             // finds the seed beside it.
             com.termux.app.theme.AppOnlyWallpaperColors.takeAndStoreSeed(context, preferences);
-            preferences.setWallpaperAppOnly(true);
+            markAppOnly(preferences);
             return true;
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to keep the app-only wallpaper", e);
@@ -159,11 +177,21 @@ public final class ManagedWallpaper {
     }
 
     /**
+     * The exact copy is the launcher's own from here on: the mark first, then the phone's id goes. A
+     * redraw between the two in the other order found the picture to be neither's, and asked the
+     * phone for its wallpaper, with the card that offers to allow it (2026-12-31).
+     */
+    private static void markAppOnly(@NonNull TermuxAppSharedPreferences preferences) {
+        preferences.setWallpaperAppOnly(true);
+        preferences.setManagedWallpaperSystemId(TERMUX_APP.DEFAULT_VALUE_MANAGED_WALLPAPER_SYSTEM_ID);
+    }
+
+    /**
      * A picture tried on the launcher's own screen before it is set ({@code PendingWallpaper}):
      * the staged {@code source} becomes the exact copy and is marked app-only, as {@link
      * #applyAppOnly} does, but nothing else moves: no exported background copy, no end to a Layered
-     * photo, and the Android wallpaper is not touched. The caller keeps what it must put back. The
-     * mark is written last. Blocking; call it off the main thread.
+     * photo, and the Android wallpaper is not touched. The caller keeps what it must put back.
+     * Blocking; call it off the main thread.
      *
      * @return false when the staged picture could not become the exact copy
      */
@@ -177,9 +205,8 @@ public final class ManagedWallpaper {
                 Logger.logError(LOG_TAG, "The previewed picture did not become the exact copy");
                 return false;
             }
-            preferences.setManagedWallpaperSystemId(TERMUX_APP.DEFAULT_VALUE_MANAGED_WALLPAPER_SYSTEM_ID);
             com.termux.app.theme.AppOnlyWallpaperColors.takeAndStoreSeed(context, preferences);
-            preferences.setWallpaperAppOnly(true);
+            markAppOnly(preferences);
             return true;
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to preview the wallpaper in the launcher", e);

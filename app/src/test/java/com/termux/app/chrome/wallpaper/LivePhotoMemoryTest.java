@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.app.WallpaperManager;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -62,10 +63,12 @@ public class LivePhotoMemoryTest {
         private int lock = -1;
         /** What Home was set to: the picture and the part of it that shows. */
         String homeShows = "";
+        boolean refuses;
 
         @Implementation
         @Override
         protected int setStream(InputStream data, Rect crop, boolean backup, int which) {
+            if (refuses) throw new IllegalStateException("no wallpaper service");
             byte[] bytes;
             try {
                 bytes = data.readAllBytes();
@@ -80,6 +83,7 @@ public class LivePhotoMemoryTest {
         @Implementation
         @Override
         protected int setBitmap(Bitmap picture, Rect crop, boolean backup, int which) {
+            if (refuses) throw new IllegalStateException("no wallpaper service");
             int set = super.setBitmap(picture, crop, backup, which);
             landed(which, picture.getWidth() + "x" + picture.getHeight() + " " + crop);
             return set;
@@ -216,6 +220,62 @@ public class LivePhotoMemoryTest {
         assertEquals("no picture or record stays behind", 0, left == null ? 0 : left.length);
     }
 
+    /** Filmed: green stood in the launcher for two seconds before its own photo came. */
+    @Test
+    public void onTheWayBackTheLauncherNeverWearsThePhonesPhoto() throws IOException {
+        setOnPhone(picture(40, false));
+        sceneOnPhone();
+        setOnLauncher(picture(50, false));
+        sceneOnPhone();
+        List<Integer> seen = new ArrayList<>();
+        SharedPreferences.OnSharedPreferenceChangeListener look = (store, key) -> seen.add(worn());
+        prefs.getSharedPreferences().registerOnSharedPreferenceChangeListener(look);
+
+        assertEquals(LiveWallpaperApplier.Result.SET, LiveWallpaperApplier.restore(app));
+
+        prefs.getSharedPreferences().unregisterOnSharedPreferenceChangeListener(look);
+        assertTrue(seen.toString(), seen.contains(50));
+        assertFalse(seen.toString(), seen.contains(40));
+    }
+
+    /** Seen in the same film: "Allow wallpaper access" came up, for a picture that was neither's for a moment. */
+    @Test
+    public void aPhotoForTheLauncherAloneIsNeverNobodys() throws IOException {
+        setOnPhone(picture(40, false));
+        List<String> nobodys = new ArrayList<>();
+        SharedPreferences.OnSharedPreferenceChangeListener look = (store, key) -> {
+            if (!WallpaperPictureReader.managedPictureOnScreen(app, prefs)) nobodys.add(key);
+        };
+        prefs.getSharedPreferences().registerOnSharedPreferenceChangeListener(look);
+
+        setOnLauncher(picture(50, false));
+        PendingWallpaperPort port = new PendingWallpaperPort(app);
+        assertTrue(port.keepPrevious());
+        assertTrue(port.showInApp(picture(60, false)));
+
+        prefs.getSharedPreferences().unregisterOnSharedPreferenceChangeListener(look);
+        assertEquals(new ArrayList<>(), nobodys);
+    }
+
+    @Test
+    public void whenThePhoneRefusesTheNextTryStillGivesBothBack() throws IOException {
+        setOnPhone(picture(40, false));
+        String green = onPhone();
+        sceneOnPhone();
+        setOnLauncher(picture(50, true));
+        sceneOnPhone();
+        phone().refuses = true;
+        assertEquals(LiveWallpaperApplier.Result.FAILED, LiveWallpaperApplier.restore(app));
+        assertEquals("the launcher's needs no phone", 50, worn());
+        phone().refuses = false;
+
+        assertEquals(LiveWallpaperApplier.Result.SET, LiveWallpaperApplier.restore(app));
+
+        assertEquals(50, worn());
+        assertEquals(record(50), framing(50));
+        assertEquals(green, onPhone());
+    }
+
     /** The second scene runs in the launcher only, so no still says which photo was under it. */
     @Test
     public void aSceneInTheLauncherOnlyGivesTheLaunchersPhotoBack() throws IOException {
@@ -319,7 +379,10 @@ public class LivePhotoMemoryTest {
 
     /** What the phone's own Home shows. */
     private String onPhone() {
-        Phone phone = org.robolectric.shadow.api.Shadow.extract(WallpaperManager.getInstance(app));
-        return phone.homeShows;
+        return phone().homeShows;
+    }
+
+    private Phone phone() {
+        return org.robolectric.shadow.api.Shadow.extract(WallpaperManager.getInstance(app));
     }
 }

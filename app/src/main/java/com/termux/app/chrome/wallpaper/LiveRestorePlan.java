@@ -212,6 +212,8 @@ final class LiveRestorePlan {
             LOCK_PHONE,
             /** {@link #LAUNCHER_FILE} to the launcher alone. */
             LAUNCHER_ONLY,
+            /** Home's picture to the phone, behind the launcher's own. */
+            HOME_BEHIND,
         }
 
         @NonNull final Kind kind;
@@ -231,17 +233,18 @@ final class LiveRestorePlan {
      * The sets that put {@code memory} back, Home first. A Lock that was Same as Home rides along
      * with a phone Home set; a Lock photo is set after it. A Home that was the launcher's own goes
      * back to the launcher alone, and the lock picture beside it to the lock screen. A photo the
-     * launcher wore since comes last, over whatever Home got: a phone set would replace it. Empty
-     * when nothing is known.
+     * launcher wore since comes first and Home's goes to the phone behind it, so the launcher never
+     * shows the phone's on the way. Empty when nothing is known.
      */
     @NonNull
     static List<Step> steps(@NonNull Memory memory) {
         List<Step> out = new ArrayList<>(3);
         boolean sameAsHome = TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME.equals(memory.lockRecord);
+        if (memory.hasLauncherFile) out.add(new Step(Step.Kind.LAUNCHER_ONLY, 0, null));
         if (memory.hasHome && memory.homeAppOnly) {
             if (!memory.hasLauncherFile) out.add(new Step(Step.Kind.HOME_APP_ONLY, 0, null));
         } else if (memory.hasHome) {
-            out.add(new Step(Step.Kind.HOME_PHONE, sameAsHome ? FLAG_HOME | FLAG_LOCK : FLAG_HOME,
+            out.add(new Step(memory.hasLauncherFile ? Step.Kind.HOME_BEHIND : Step.Kind.HOME_PHONE, sameAsHome ? FLAG_HOME | FLAG_LOCK : FLAG_HOME,
                 sameAsHome ? TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME : null));
         }
         boolean lockApplied = memory.hasHome && !memory.homeAppOnly && sameAsHome;
@@ -249,7 +252,6 @@ final class LiveRestorePlan {
             out.add(new Step(Step.Kind.LOCK_PHONE, FLAG_LOCK,
                 memory.lockRecord != null ? memory.lockRecord : TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO));
         }
-        if (memory.hasLauncherFile) out.add(new Step(Step.Kind.LAUNCHER_ONLY, 0, null));
         return out;
     }
 }

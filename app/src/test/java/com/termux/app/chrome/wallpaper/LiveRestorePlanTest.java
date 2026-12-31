@@ -140,22 +140,22 @@ public class LiveRestorePlanTest {
         assertEquals(LiveRestorePlan.Step.Kind.LOCK_PHONE, steps.get(0).kind);
     }
 
-    /** The phone's photo goes first: a set on the phone takes the launcher's own photo away. */
+    /** The other way round the launcher showed the phone's photo for as long as its new colours took. */
     @Test
-    public void steps_aPhotoTheLauncherWoreSinceComesLast_besideThePhones() {
+    public void steps_aPhotoTheLauncherWoreSinceComesFirst_andThePhonesGoesBehindIt() {
         List<LiveRestorePlan.Step> steps = LiveRestorePlan.steps(mem(true, false, PHOTO, true).withLauncherFile(true));
         assertEquals(3, steps.size());
-        assertEquals(LiveRestorePlan.Step.Kind.HOME_PHONE, steps.get(0).kind);
-        assertEquals(LiveRestorePlan.Step.Kind.LOCK_PHONE, steps.get(1).kind);
-        assertEquals(LiveRestorePlan.Step.Kind.LAUNCHER_ONLY, steps.get(2).kind);
+        assertEquals(LiveRestorePlan.Step.Kind.LAUNCHER_ONLY, steps.get(0).kind);
+        assertEquals(LiveRestorePlan.Step.Kind.HOME_BEHIND, steps.get(1).kind);
+        assertEquals(LiveRestorePlan.Step.Kind.LOCK_PHONE, steps.get(2).kind);
     }
 
     @Test
     public void steps_aPhotoTheLauncherWoreSinceTakesThePlaceOfItsOlderOne() {
         List<LiveRestorePlan.Step> steps = LiveRestorePlan.steps(mem(true, true, SAME, true).withLauncherFile(true));
         assertEquals(2, steps.size());
-        assertEquals(LiveRestorePlan.Step.Kind.LOCK_PHONE, steps.get(0).kind);
-        assertEquals(LiveRestorePlan.Step.Kind.LAUNCHER_ONLY, steps.get(1).kind);
+        assertEquals(LiveRestorePlan.Step.Kind.LAUNCHER_ONLY, steps.get(0).kind);
+        assertEquals(LiveRestorePlan.Step.Kind.LOCK_PHONE, steps.get(1).kind);
     }
 
     @Test

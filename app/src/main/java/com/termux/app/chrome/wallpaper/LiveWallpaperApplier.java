@@ -223,6 +223,10 @@ public final class LiveWallpaperApplier {
                         error = WallpaperSlots.applyAppOnlyNow(app, new File(restoreDir, LiveRestorePlan.LAUNCHER_FILE),
                             HomeWallpaper.SetKind.LIVE_RESTORE);
                         break;
+                    case HOME_BEHIND:
+                        error = WallpaperSlots.applyBehindNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE),
+                            step.flags, step.recordLock);
+                        break;
                     case LOCK_PHONE:
                         error = WallpaperSlots.applyPhotoNow(app, new File(restoreDir, LiveRestorePlan.LOCK_FILE),
                             step.flags, false, step.recordLock, HomeWallpaper.SetKind.LIVE_RESTORE);
