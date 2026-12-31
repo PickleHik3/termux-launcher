@@ -1,5 +1,6 @@
 package com.termux.app.settings;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.fragments.settings.trmx.TrmxSettingsTree;
@@ -15,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -28,25 +30,34 @@ import java.util.stream.Stream;
  * No setting may outlive what it controls. Each row of Settings is read by the launcher itself, so
  * removing the last reader of one turns this red until its row goes too.
  *
- * <p>A setting that declares {@link SettingRefresh#LISTENER} also promises that something already
- * listens: the applier adds no refresh for it. The check is a source scan: the stored key, or its
+ * <p>The applier refreshes nothing for a setting that declares {@link SettingRefresh#LISTENER} or
+ * {@link SettingRefresh#NONE}, so somebody else must read it. The check is a source scan: the stored key, or its
  * declaration's, must appear in a launcher or preferences source outside the registry and the
- * Settings rows, the reader that picks the value up.
+ * Settings rows, the reader that picks the value up. That a listener is there for the first kind is
+ * {@link EverySettingReachesTheScreenTest}'s.
  */
 public class ListenerSettingsHaveAReaderTest {
 
+    /** Switches of the old status bar and the old menu: their ids stay for a settings file that names one. */
+    private static final Set<String> READ_BY_NOBODY = new HashSet<>(Arrays.asList("status.battery", "status.media",
+        "status.weather", "notifications.badge_style", "home.quick_reply_swipe"));
+
     @Test
-    public void everyListenerSettingsKeyIsReadByTheLauncher() throws IOException {
+    public void everySettingTheApplierLeavesAloneIsReadByTheLauncher() throws IOException {
         List<String> texts = new ArrayList<>();
         for (Path source : sources()) texts.add(read(source));
         Map<String, String> names = declarationNames();
         List<String> problems = new ArrayList<>();
         for (SettingDeclaration declaration : SettingDeclarations.ALL) {
-            if (declaration.refresh != SettingRefresh.LISTENER) continue;
+            if (declaration.refresh != SettingRefresh.LISTENER && declaration.refresh != SettingRefresh.NONE) continue;
+            if (READ_BY_NOBODY.contains(declaration.id)) {
+                assertFalse(declaration.id + " changes nothing, so nobody may offer it", declaration.mayOffer);
+                continue;
+            }
             boolean read = false;
             String byName = "SettingDeclarations." + names.get(declaration.id) + ".key";
             for (String text : texts) read |= text.contains("\"" + declaration.key + "\"") || text.contains(byName);
-            if (!read) problems.add(declaration.id + " declares LISTENER but nothing reads "
+            if (!read) problems.add(declaration.id + " declares " + declaration.refresh + " but nothing reads "
                 + declaration.key);
         }
         assertTrue(String.join("\n", problems), problems.isEmpty());
