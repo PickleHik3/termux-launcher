@@ -22,6 +22,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -68,6 +69,13 @@ public final class WebBrowser {
         }
     }
 
+    /** The page waits for a server that has not answered: all there is to tell of it, as the browser still has the page before. */
+    static final class Silent extends Failed {
+        Silent(@NonNull String why) {
+            super(why);
+        }
+    }
+
     /** What may have been done, but took too long to tell. */
     private static final class Late extends Failed {
         Late(@NonNull String why) {
@@ -106,6 +114,8 @@ public final class WebBrowser {
         volatile boolean shown;
         /** Where a picture or a frame of the page had not come after the whole wait, and may never; null once all of a page came. */
         @Nullable volatile String unfinished;
+        /** The host that has not begun to send the page it goes to; nothing can be seen or done until it does. */
+        @Nullable volatile String unanswered;
         volatile long usedMs;
 
         Tab(@NonNull String id, boolean mine) {
@@ -133,7 +143,8 @@ public final class WebBrowser {
     /** How often the page is looked at again when what was seen was not where the browser is. */
     private static final int LOOKS_MORE = 2;
     private static final long IDLE_MS = 5 * 60_000L, SOON_MS = 10_000L;
-    private static final String ID = "browser id: ", UNSEEN = "does not see terminal browser tab";
+    private static final String ID = "browser id: ", UNSEEN = "does not see terminal browser tab", UNANSWERED = " has not answered yet, and ";
+    private static final Pattern SILENT = Pattern.compile("^(https?://\\S+)" + UNANSWERED);
     /**
      * How the browser refuses everything but {@code dialog}: a box of the page's that its helper cannot answer, as it came up before
      * it did; and one in another page of the same site, which the browser runs in one with this. The page's own words follow.
@@ -272,6 +283,10 @@ public final class WebBrowser {
         WebPage before = tab.page, now = told.isEmpty() && tab.question == null ? before : new WebPage(told, before, !tab.mine);
         if (now != null && (before == null || !now.isAt(before.url))) tab.cursor = null;
         tab.page = now;
+        if (tab.unanswered != null && tab.question == null) {
+            String silent = tab.unanswered + UNANSWERED + "nothing can be read or done here until it does. Wait, then look again, or open another address.";
+            throw new Silent(failed == null ? silent : failed.contains(UNANSWERED) ? failed : failed + "\n" + silent);
+        }
         if (failed != null && tab.question == null) throw new Failed(failed);
         if (tab.question == null && !told.containsKey("snapshot")) throw new Failed("The page did not answer. Wait, then look again.");
         return answers.subList(0, Math.min(commands.size(), answers.size()));
@@ -287,10 +302,14 @@ public final class WebBrowser {
     private static Map<String, JSONObject> seen(Tab tab, List<List<String>> look, boolean whole, List<JSONObject> answers) {
         Map<String, JSONObject> told = new HashMap<>();
         boolean late = false;
+        tab.unanswered = null;
         for (int i = 0; i < Math.min(look.size(), answers.size()); i++) {
             JSONObject result = answers.get(i).optJSONObject("result");
             boolean done = answers.get(i).optBoolean("success");
             if (done && result != null) told.put(look.get(i).get(look.get(i).get(0).equals("eval") ? 1 : 0), result);
+            // What else is asked may carry words of the page's.
+            Matcher silent = SILENT.matcher(done || !look.get(i).contains("snapshot") ? "" : answers.get(i).optString("error"));
+            if (silent.find()) tab.unanswered = WebAddress.host(silent.group(1));
             if (!look.get(i).contains("load")) continue;
             late = isLate(answers.get(i).optString("error"));
             if (done) tab.unfinished = null;
