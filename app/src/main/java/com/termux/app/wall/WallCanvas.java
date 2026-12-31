@@ -21,15 +21,22 @@ public final class WallCanvas {
     /** The reach to the left, in screens: the Assistant's page, one column. */
     public static final float STANDARD_REACH_LEFT = WallMap.COLUMN_SCREENS;
     /**
-     * The reach below the home view, in screens: Home and four Workspaces under it ({@link WallMap#downPx}). Home
-     * stands on the home view, so nothing is kept above it.
+     * The most reach below the home view, in screens: Home and four Workspaces under it ({@link WallMap#downPx}).
+     * Home stands on the home view, so nothing above it is ever shown.
      */
     public static final float STANDARD_REACH_BELOW = 4 * WallMap.ROW_SCREENS;
     /**
      * The least reach to the right a photo that moves is given, in screens: two columns. With the room to the left
      * and below it says how large the picture stands ({@link #roomInto}); a wider picture has more.
      */
-    public static final float ROOM_RIGHT = 2 * WallMap.COLUMN_SCREENS;
+    public static final float ROOM_RIGHT = WallMap.STEPS_TO_EDGE * WallMap.COLUMN_SCREENS;
+    /** The least reach below such a photo is given, in screens: two rows. */
+    public static final float ROOM_BELOW = WallMap.STEPS_TO_EDGE * WallMap.ROW_SCREENS;
+    /**
+     * What such a photo keeps above its home view, in screens. No place shows it: it is as much as below, so that
+     * Home stands on the middle of the picture, where its subject mostly is (the developer, 2026-12-31).
+     */
+    public static final float ROOM_ABOVE = ROOM_BELOW;
 
     public static final int LEFT = 0;
     public static final int TOP = 1;
@@ -218,11 +225,11 @@ public final class WallCanvas {
 
     /**
      * {@code home} with the room every place needs, written to {@code out}; returns whether it differs. The room
-     * is a column to the left ({@link #STANDARD_REACH_LEFT}), two to the right ({@link #ROOM_RIGHT}) and four rows
-     * below ({@link #STANDARD_REACH_BELOW}), and what {@code rule} asks for around that, so a photo with layers
-     * keeps every step whole. The home view shrinks, which shows the picture larger, only where the whole picture
-     * is too small for the room; then it moves only as far as the room needs, so its middle stays the middle across
-     * and its top the top where they can. One that has the room (within a pixel) is left as it is. Pure; picture
+     * is a column to the left ({@link #STANDARD_REACH_LEFT}), two to the right ({@link #ROOM_RIGHT}) and two rows
+     * below ({@link #ROOM_BELOW}), and what {@code rule} asks for around that, so a photo with layers keeps every
+     * step whole. The home view shrinks, which shows the picture larger, only where the whole picture is too small
+     * for the room, with as much above as below ({@link #ROOM_ABOVE}); its middle stays where it is as far as the
+     * room lets it. One that has the room (within a pixel) is left as it is, whatever is above it. Pure; picture
      * pixels in and out.
      *
      * @param rule the layers' margins, or null for a plain photo
@@ -239,20 +246,21 @@ public final class WallCanvas {
         double needLeft = STANDARD_REACH_LEFT + margin(margins, LEFT);
         double needTop = margin(margins, TOP);
         double needRight = ROOM_RIGHT + margin(margins, RIGHT);
-        double needBelow = STANDARD_REACH_BELOW + margin(margins, BOTTOM);
+        double needBelow = ROOM_BELOW + margin(margins, BOTTOM);
         if (home[LEFT] >= needLeft * width - 1 && home[TOP] >= needTop * height - 1
             && pictureWidth - home[RIGHT] >= needRight * width - 1
             && pictureHeight - home[BOTTOM] >= needBelow * height - 1) {
             return false;
         }
         double share = Math.min(1, Math.min(pictureWidth / ((needLeft + 1 + needRight) * width),
-            pictureHeight / ((needTop + 1 + needBelow) * height)));
+            pictureHeight / ((ROOM_ABOVE + needTop + 1 + needBelow) * height)));
         int fittedWidth = (int) Math.floor(width * share);
         int fittedHeight = (int) Math.floor(height * share);
         if (fittedWidth <= 0 || fittedHeight <= 0) return false;
         double left = clamp((home[LEFT] + home[RIGHT] - fittedWidth) / 2.0, needLeft * fittedWidth,
             pictureWidth - (1 + needRight) * fittedWidth);
-        double top = clamp(home[TOP], needTop * fittedHeight, pictureHeight - (1 + needBelow) * fittedHeight);
+        double top = clamp((home[TOP] + home[BOTTOM] - fittedHeight) / 2.0, needTop * fittedHeight,
+            pictureHeight - (1 + needBelow) * fittedHeight);
         out[LEFT] = clampRound(left, pictureWidth - fittedWidth);
         out[TOP] = clampRound(top, pictureHeight - fittedHeight);
         out[RIGHT] = out[LEFT] + fittedWidth;

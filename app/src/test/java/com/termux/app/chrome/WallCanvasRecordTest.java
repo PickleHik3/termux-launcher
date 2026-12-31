@@ -46,6 +46,10 @@ public class WallCanvasRecordTest {
         assertNotNull(read);
         assertNull(read.source);
         assertEquals(0, read.photoWidth);
+        assertFalse("one from before says nothing about its room", read.roomChosen);
+        WallCanvasRecord chosen = new WallCanvasRecord(1800, 2472, layered().home, 3000, 4000, layered().source, true);
+        assertEquals(chosen, WallCanvasRecord.parse(chosen.format()));
+        assertTrue(WallCanvasRecord.parse(chosen.format()).roomChosen);
     }
 
     @Test

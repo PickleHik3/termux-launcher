@@ -873,6 +873,35 @@ public class LayeredPhotoWallpaperTest {
             != com.termux.app.wall.LayeredGlassFrame.behindStamp(glass.lastWanted()));
     }
 
+    /** The widget behind the subject is Home's: in a Workspace neither the picture nor the glass over it has it. */
+    @Test
+    public void inAWorkspaceTheWidgetIsGoneFromThePictureAndFromGlass() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = behindModule(glass, madeLoader(), new long[] {600_000L}, stage());
+        module.setInFront(true);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        module.dress(view);
+        int[] extents = {0, 0, 1000, 0};
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+        assertTrue(com.termux.app.wall.LayeredGlassFrame.hasBehind(glass.lastWanted()));
+        for (float share = 0.9f; share > 0f; share -= 0.2f) {
+            module.setBehindShare(share);
+            module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+            assertEquals(share, view.behindAlpha(), 1e-3f);
+        }
+        module.setBehindShare(0f);
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+        assertEquals(0f, view.behindAlpha(), 0f);
+        glass.quiet();
+        assertFalse(com.termux.app.wall.LayeredGlassFrame.hasBehind(glass.lastWanted()));
+        module.setBehindShare(1f);
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+        glass.quiet();
+        assertEquals(1f, view.behindAlpha(), 0f);
+        assertTrue("back on Home it is there again",
+            com.termux.app.wall.LayeredGlassFrame.hasBehind(glass.lastWanted()));
+    }
+
     @Test
     public void withAnEmptyMaskTheWidgetStillDrawsOnTop() throws IOException {
         FakeGlass glass = new FakeGlass();

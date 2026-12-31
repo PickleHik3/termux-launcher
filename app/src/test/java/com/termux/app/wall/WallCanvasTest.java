@@ -191,7 +191,7 @@ public class WallCanvasTest {
         float h = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
         assertTrue("a column to the left", home[WallCanvas.LEFT] >= WallMap.COLUMN_SCREENS * w - 1.5f);
         assertTrue("two to the right", width - home[WallCanvas.RIGHT] >= 2 * WallMap.COLUMN_SCREENS * w - 1.5f);
-        assertTrue("four rows below", height - home[WallCanvas.BOTTOM] >= 4 * WallMap.ROW_SCREENS * h - 1.5f);
+        assertTrue("two rows below", height - home[WallCanvas.BOTTOM] >= 2 * WallMap.ROW_SCREENS * h - 1.5f);
         assertTrue(home[WallCanvas.TOP] >= 0);
     }
 
@@ -201,10 +201,11 @@ public class WallCanvasTest {
         int[] roomy = new int[4];
         assertTrue(WallCanvas.roomInto(1080, 2400, home, null, roomy));
         assertRoom(1080, 2400, roomy);
-        assertEquals("the top stays", 0, roomy[WallCanvas.TOP]);
-        assertEquals("larger by the four rows, 1.4 times", 2400 / 1.4f, roomy[WallCanvas.BOTTOM], 1.5f);
+        assertEquals("the middle stays the middle", 1200, (roomy[WallCanvas.TOP] + roomy[WallCanvas.BOTTOM]) / 2f, 1f);
+        int height = roomy[WallCanvas.BOTTOM] - roomy[WallCanvas.TOP];
+        assertEquals("larger by two rows above and two below, 1.4 times", 2400 / 1.4f, height, 1.5f);
         assertEquals("the screen's shape is kept", 1080f / 2400f,
-            (roomy[WallCanvas.RIGHT] - roomy[WallCanvas.LEFT]) / (float) roomy[WallCanvas.BOTTOM], 1e-3f);
+            (roomy[WallCanvas.RIGHT] - roomy[WallCanvas.LEFT]) / (float) height, 1e-3f);
         int[] again = new int[4];
         assertTrue("a second pass changes nothing", !WallCanvas.roomInto(1080, 2400, roomy, null, again));
         assertArrayEquals(roomy, again);
@@ -225,7 +226,7 @@ public class WallCanvasTest {
         assertTrue(WallCanvas.roomInto(1080, 2400, new int[] {540, 1200, 1080, 2400}, null, roomy));
         assertRoom(1080, 2400, roomy);
         assertEquals("no larger than it was framed", 540, roomy[WallCanvas.RIGHT] - roomy[WallCanvas.LEFT]);
-        assertEquals("only as far up as the rows need", 2400 - 1.4f * 1200, roomy[WallCanvas.TOP], 1.5f);
+        assertEquals("only as far up as the rows need", 2400 - 1.2f * 1200, roomy[WallCanvas.TOP], 1.5f);
     }
 
     /** Any picture, however it was framed: the room is there, the shape kept, and it is shown no larger than needed. */

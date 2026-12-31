@@ -374,13 +374,13 @@ public final class LayeredPhotoWallpaper {
         if (framed != null) System.arraycopy(framed.home, 0, home, 0, 4);
         else WallCanvas.legacyHomeInto(photoWidth, photoHeight, screenWidth, screenHeight, new float[4], home);
         int[] canvas = new int[4];
-        aroundInto(home, photoWidth, photoHeight, screenWidth, screenHeight, canvas);
+        aroundInto(home, 0f, photoWidth, photoHeight, screenWidth, screenHeight, canvas);
         int homeHeight = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
         WallCanvasRecord moving = HomeViewPolicy.shown(HomeViewPolicy.Kind.LAYERED_PHOTO, true, framed,
             photoWidth, photoHeight, screenWidth, screenHeight);
         if (moving != null) {
             int[] around = new int[4];
-            aroundInto(moving.home, photoWidth, photoHeight, screenWidth, screenHeight, around);
+            aroundInto(moving.home, WallCanvas.ROOM_ABOVE, photoWidth, photoHeight, screenWidth, screenHeight, around);
             canvas[WallCanvas.LEFT] = Math.min(canvas[WallCanvas.LEFT], around[WallCanvas.LEFT]);
             canvas[WallCanvas.TOP] = Math.min(canvas[WallCanvas.TOP], around[WallCanvas.TOP]);
             canvas[WallCanvas.RIGHT] = Math.max(canvas[WallCanvas.RIGHT], around[WallCanvas.RIGHT]);
@@ -427,14 +427,18 @@ public final class LayeredPhotoWallpaper {
             clamp(Math.round((home[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT]) * scale), width),
             clamp(Math.round((home[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP]) * scale), height)};
         return WallCanvasRecord.write(to, new WallCanvasRecord(width, height, homeInPicture,
-            photoWidth, photoHeight, canvas));
+            photoWidth, photoHeight, canvas, framed != null && framed.roomChosen));
     }
 
-    /** The part of the photo that {@code home} needs around it: its reach and the layers' margins for that reach. */
-    private static void aroundInto(@NonNull int[] home, int photoWidth, int photoHeight, int screenWidth,
+    /**
+     * The part of the photo that {@code home} needs around it: its reach, the layers' margins for that reach, and
+     * {@code above} screens over it, which no place shows but {@link WallCanvas#roomInto} reckons with.
+     */
+    private static void aroundInto(@NonNull int[] home, float above, int photoWidth, int photoHeight, int screenWidth,
                                    int screenHeight, @NonNull int[] out) {
         float[] margins = new float[4];
         LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, margins);
+        margins[WallCanvas.TOP] += above;
         WallFraming.canvasAroundHomeInto(home, photoWidth, photoHeight, screenWidth, screenHeight,
             WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, WallCanvas.STANDARD_REACH_BELOW, margins, out);
     }
@@ -926,12 +930,25 @@ public final class LayeredPhotoWallpaper {
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_Y]);
         backdrop.setBehindPlacement(mOffsets[LayeredPhotoLayers.OUT_BEHIND_X],
             mOffsets[LayeredPhotoLayers.OUT_BEHIND_Y],
-            mOffsets[LayeredPhotoLayers.OUT_BEHIND_ALPHA]);
+            mOffsets[LayeredPhotoLayers.OUT_BEHIND_ALPHA] * mBehindShare);
         if (mEntranceProgress < 1f && !mEntranceFrameLogged) {
             mEntranceFrameLogged = true;
             Logger.logInfo(LOG_TAG, "Entrance: first frame");
         }
         noteGlassPlacement();
+    }
+
+    /** How much of the widget behind the subject shows, 0 to 1; the next {@link #place} draws it. */
+    private float mBehindShare = 1f;
+
+    /**
+     * The widget behind the subject is Home's and the Assistant's: {@code share} of it shows, 1 there and none in a
+     * Workspace, between two while the stack moves. In a Workspace glass is cut without it. Called before
+     * {@link #place}, on every frame of a slide.
+     */
+    @MainThread
+    public void setBehindShare(float share) {
+        mBehindShare = share;
     }
 
     private static void holdToFrame(@NonNull float[] out, float panPx, @NonNull int[] extents) {
@@ -1808,7 +1825,7 @@ public final class LayeredPhotoWallpaper {
     /** The composed frame the rest now wants: the layers' offsets and the widget's picture. */
     private long restKey() {
         if (!drawsLayers()) return LayeredGlassFrame.FLAT;
-        return LayeredGlassFrame.keyFor(mRestOffsets, mAnimationsOn, mBehindStamp);
+        return LayeredGlassFrame.keyFor(mRestOffsets, mAnimationsOn, mBehindShare < 1f ? 0 : mBehindStamp);
     }
 
     /** True while the re-cut tick is posted. For tests. */

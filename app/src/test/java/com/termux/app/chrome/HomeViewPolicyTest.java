@@ -47,6 +47,14 @@ public class HomeViewPolicyTest {
     }
 
     @Test
+    public void aPhotoTheUserFramedWhileItMovedIsShownAsTheyLeftIt() {
+        WallCanvasRecord whole = framedToItsEdges();
+        WallCanvasRecord chosen = new WallCanvasRecord(W, H, whole.home, 0, 0, null, true);
+        assertSame(chosen, shown(Kind.PLAIN_PHOTO, true, chosen));
+        assertSame(chosen, shown(Kind.LAYERED_PHOTO, true, chosen));
+    }
+
+    @Test
     public void aStillKeepsItsOwnFraming() {
         WallCanvasRecord record = framedToItsEdges();
         assertSame(record, shown(Kind.STILL, true, record));
@@ -62,7 +70,7 @@ public class HomeViewPolicyTest {
             WallCanvas.layout(W, H, next.home, 1080, 2412, HomeViewPolicy.marginRule(Kind.LAYERED_PHOTO), new float[4], layout);
             assertEquals(1080 * WallCanvas.STANDARD_REACH_LEFT, layout.reach[WallCanvas.LEFT], 2);
             assertTrue(layout.reach[WallCanvas.RIGHT] >= 1080 * WallCanvas.ROOM_RIGHT - 3);
-            assertEquals(2412 * WallCanvas.STANDARD_REACH_BELOW, layout.reach[WallCanvas.BOTTOM], 2);
+            assertTrue(layout.reach[WallCanvas.BOTTOM] >= 2412 * WallCanvas.ROOM_BELOW - 2);
             for (int side = 0; side < 4; side++) assertTrue("margin " + side, layout.margin[side] > 0);
         }
     }

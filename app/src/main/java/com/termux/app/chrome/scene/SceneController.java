@@ -616,6 +616,15 @@ public final class SceneController implements LatencyProbe.CommitListener {
             Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT * widthPx));
     }
 
+    /** As {@code LayeredPhotoWallpaper#setBehindShare}, for a shader on a photo with layers. */
+    public void setBehindShare(float share) {
+        mBehindShare = share;
+        ShaderFrontView front = mFront;
+        if (front != null) front.setBehindShare(share);
+    }
+
+    private float mBehindShare = 1f;
+
     private void applyStackDrift() {
         SceneLayerView layer = mLayer;
         int heightPx = mActivity.getResources().getDisplayMetrics().heightPixels;
@@ -669,6 +678,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
             ShaderFrontView front = new ShaderFrontView(mActivity, spec.layeredId, spec.photoHome,
                 layer::followsPan, mHost.behindStage());
             mFront = front;
+            front.setBehindShare(mBehindShare);
             host.addView(front, index + 1, new FrameLayout.LayoutParams(0, 0));
         }
         applyStackDrift();

@@ -4618,6 +4618,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void placed(float column, float row) {
             placeLayeredPhoto(mWallpaperParallax.offsetPx());
             if (mScene == null) return;
+            mScene.setBehindShare(behindShare());
             // How far along its row the place stands; beside Home, Workspace 1 ends the row.
             int stops = homePages() + (mPaneWallController == null ? 0 : mPaneWallController.homeRowStop(0))
                 + (mStackAxis.sideways() && mStackLastLevel > 0 ? 1 : 0);
@@ -4689,6 +4690,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** How much of the widget behind the wallpaper's subject shows: all on the stack's first level (Home), none below. */
+    private float behindShare() {
+        return 1f - com.termux.app.chrome.WorkspaceGround.share(mStackPosition - mStackFirstLevel);
+    }
+
     /**
      * Hands the layer policy's answer for the pan {@code offsetPx} to the wallpaper's own view,
      * held to the frame's reach past the screen; nothing while no Layered photo's pictures are
@@ -4696,6 +4702,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void placeLayeredPhoto(float offsetPx) {
         if (mLayeredPhoto == null || !mLayeredPhoto.drawsLayers()) return;
+        mLayeredPhoto.setBehindShare(behindShare());
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
         mLayeredPhoto.place(mWallpaperBackdropView, offsetPx,
             mPaneWallController == null ? null : mPaneWallController.currentPage(),
