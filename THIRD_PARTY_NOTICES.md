@@ -50,6 +50,11 @@ and in the source files' own headers. The same texts are in the app's
   `scripts/tts-eval/` and `scripts/parakeet_replay_server.py` use the same upstream work.
   The adaptations change language, runtime integration, chunking and decoding; their comments
   describe the changes. This code ships in the APK; the model weights described below do not.
+- **[LiteRT-Models, TinyASR sample](https://github.com/john-rocky/LiteRT-Models)** — Apache-2.0.
+  `TinyAsrFeatures.java`, `TinyAsrPack.java`, `TinyAsrSearch.java` and `TinyAsrSttRuntime.java`
+  adapt the sample's `Mel.kt` and `TinyAsr.kt`, as the headers of the files say. The adaptations
+  change language, runtime integration and the search's bookkeeping. This code ships in the APK;
+  no TinyASR model does.
 - **[LiquidGlass](https://github.com/shayann07/liquidglass)** — Apache-2.0 — LiquidGlass
   contributors. The glass slab's superellipse lens profile and its self-bounding Snell shift (the
   tangent-difference form of `snellShift`) in `app/.../chrome/GlassSlab.java` and the AGSL in
