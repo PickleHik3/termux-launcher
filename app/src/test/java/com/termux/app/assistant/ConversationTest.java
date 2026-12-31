@@ -608,6 +608,7 @@ public class ConversationTest {
         assertTrue("not before Undo is over", runner.gone.isEmpty());
         // The next delete ends the first one's Undo, and has a tick of its own.
         c.delete(Collections.singleton(b), false);
+        settle();
         assertEquals(Collections.singletonList(a + " with files"), runner.gone);
         c.delete(Collections.singleton(back), true);
         assertTrue(c.undoDelete(back));
@@ -615,6 +616,17 @@ public class ConversationTest {
         settle();
         assertEquals(java.util.Arrays.asList(a + " with files", String.valueOf(b)), runner.gone);
         assertTrue(store.chats.containsKey(back));
+    }
+
+    /** It comes back to the list, so nobody lets go of what they keep of it. */
+    @Test public void aChatThatCannotBeDeletedKeepsWhatIsItsOwn() {
+        long goes = chatWith("one", "two"), stays = chatWith("x", "y");
+        store.stuck = stays;
+        c.delete(new java.util.LinkedHashSet<>(java.util.Arrays.asList(goes, stays)), true);
+        c.commitDelete();
+        settle();
+        assertEquals(Collections.singletonList(goes + " with files"), runner.gone);
+        assertEquals(Collections.singletonList(stays), listedNow());
     }
 
     @Test public void theListsLeaveOutTheChatWaitingToBeDeleted() {

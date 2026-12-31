@@ -210,14 +210,14 @@ public class AssistantEngineTest {
             clock.addAndGet(10);
             sink.onEvent(delta("d"));
             assertEquals("abc", store.message(id).text);
-            assertEquals("abcd", engine.liveText(id));
+            assertEquals("abcd", engine.live(engine.generatingChats().get(0)).text);
             sink.onEvent(finish());
         };
         long chat = store.createChat(1);
         engine.send(chat, "x");
         assertEquals("abcd", store.message(seen[0]).text);
         assertEquals(AssistantMessage.STATE_COMPLETE, store.message(seen[0]).state);
-        assertNull(engine.liveText(seen[0]));
+        assertNull(engine.live(chat));
     }
 
     private long engineMessageId() {
@@ -812,8 +812,8 @@ public class AssistantEngineTest {
             public void onMessageChanged(long chatId, long messageId) {
                 AssistantMessage m = store.message(messageId);
                 if (m != null) snapshots.add(m.text);
-                String live = engine.liveText(messageId);
-                if (live != null) snapshots.add(live);
+                Conversation.Live live = engine.live(chatId);
+                if (live != null && live.text != null) snapshots.add(live.text);
                 moods.add("m");
             }
 
@@ -840,7 +840,7 @@ public class AssistantEngineTest {
         listenForMoods();
         List<Boolean> moodless = new ArrayList<>();
         transport.script = (body, sink) -> {
-            moodless.add(engine.isMoodless(engine.generatingMessageId(engine.generatingChats().get(0))));
+            moodless.add(engine.live(engine.generatingChats().get(0)).moodless);
             sink.onEvent(delta("ok\n" + TAG));
         };
         long chat = store.createChat(1);

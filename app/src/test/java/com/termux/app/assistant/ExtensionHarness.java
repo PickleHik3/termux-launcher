@@ -116,7 +116,7 @@ public abstract class ExtensionHarness {
         engine.setExtensions(extensions);
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
-                AssistantJob job = engine.liveJob(messageId);
+                AssistantJob job = engine.liveJob(chatId);
                 if (job == null || job.isEmpty() || job.last().state != AssistantJob.State.ASKING) return;
                 asked.add(job.last().command);
                 once.add(job.last().once);

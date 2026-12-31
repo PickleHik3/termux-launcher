@@ -250,9 +250,9 @@ public final class AssistantInbox implements AssistantEngine.Listener {
         Conversation.Runner runner = engine.get();
         if (runner == null) return asking;
         for (long chat : runner.generatingChats()) {
-            long message = runner.generatingMessageId(chat);
-            AssistantJob job = runner.liveJob(message);
-            if (job != null && job.asks()) asking.add(new AssistantStatus.Asked(chat, message, job.steps.size(), job.last()));
+            Conversation.Live live = runner.live(chat);
+            AssistantJob job = live == null ? null : live.job;
+            if (job != null && job.asks()) asking.add(new AssistantStatus.Asked(chat, live.messageId, job.steps.size(), job.last()));
         }
         return asking;
     }

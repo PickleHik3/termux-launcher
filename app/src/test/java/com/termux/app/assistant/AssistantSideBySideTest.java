@@ -187,12 +187,12 @@ public class AssistantSideBySideTest {
     }
 
     private boolean speaks(long chat) {
-        String live = engine.liveText(engine.generatingMessageId(chat));
-        return live != null && !live.isEmpty();
+        Conversation.Live live = engine.live(chat);
+        return live != null && live.text != null && !live.text.isEmpty();
     }
 
     private boolean asks(long chat) {
-        AssistantJob job = engine.liveJob(engine.generatingMessageId(chat));
+        AssistantJob job = engine.liveJob(chat);
         return job != null && job.asks();
     }
 

@@ -175,18 +175,13 @@ final class Conversation {
         /** The message being written in the chat, or 0. */
         long generatingMessageId(long chatId);
 
-        @Nullable String liveText(long messageId);
+        /** The answer being written in the chat, as it stands now; null for none. */
+        @Nullable Live live(long chatId);
 
-        @NonNull AssistantEngine.AnswerPhase answerPhase(long chatId);
-
-        /** What the answer being written thought so far; "" for nothing. */
-        @NonNull default String liveThinking(long messageId) {
-            return "";
-        }
-
-        /** When the model began on the answer being written in the chat; 0 while it waits or loads. */
-        default long startedMs(long chatId) {
-            return 0L;
+        /** What that answer has done so far; null for nothing, and for none. */
+        @Nullable default AssistantJob liveJob(long chatId) {
+            Live live = live(chatId);
+            return live == null ? null : live.job;
         }
 
         /** What a waiting answer waits for. */
@@ -194,29 +189,9 @@ final class Conversation {
             return Waits.FOR_MODEL;
         }
 
-        /** The coding agent that is answering in the chat now; null for the Assistant, and for none. */
-        @Nullable default StartedAgent answering(long chatId) {
-            return null;
-        }
-
         /** Those of the agents chat {@code parent} started that are at no work and not done with it either, and why. Off the main thread. */
         @NonNull default Map<Long, Work> offWork(long parent) {
             return Collections.emptyMap();
-        }
-
-        /** What an answer being written has done in the Assistant's terminal; null when it is none. */
-        @Nullable default AssistantJob liveJob(long messageId) {
-            return null;
-        }
-
-        /** The summary of the notifications that answer is, with the lines that have come; null for any other. */
-        @Nullable default AssistantMissed liveMissed(long messageId) {
-            return null;
-        }
-
-        /** The model writing this answer is known, and is not asked for its mood. */
-        default boolean isMoodless(long messageId) {
-            return false;
         }
 
         /** The first question of a new chat is about to go out. */
@@ -228,6 +203,40 @@ final class Conversation {
         }
     }
 
+
+    /** An answer being written, as it stood at one moment. */
+    static final class Live {
+        /** The message it is; 0 while it does not stand in the store. */
+        final long messageId;
+        /** Its text, exactly as received so far; null once it has ended. */
+        @Nullable final String text;
+        /** What it thought so far; "" for nothing. */
+        @NonNull final String thinking;
+        @NonNull final AssistantEngine.AnswerPhase phase;
+        /** When its model began on it; 0 while it waits or loads. */
+        final long startedMs;
+        /** What it has done so far; null for an answer that takes no steps. */
+        @Nullable final AssistantJob job;
+        /** The summary of the notifications it is, with the lines that have come; null for any other. */
+        @Nullable final AssistantMissed missed;
+        /** The model writing it is known, and is not asked for its mood. */
+        final boolean moodless;
+        /** The coding agent that writes it; null for the Assistant. */
+        @Nullable final StartedAgent by;
+
+        Live(long messageId, @Nullable String text, @NonNull String thinking, @NonNull AssistantEngine.AnswerPhase phase, long startedMs,
+             @Nullable AssistantJob job, @Nullable AssistantMissed missed, boolean moodless, @Nullable StartedAgent by) {
+            this.messageId = messageId;
+            this.text = text;
+            this.thinking = thinking;
+            this.phase = phase;
+            this.startedMs = startedMs;
+            this.job = job;
+            this.missed = missed;
+            this.moodless = moodless;
+            this.by = by;
+        }
+    }
 
     /** What a question that is not answered yet waits for. */
     static final class Waits {
@@ -540,17 +549,18 @@ final class Conversation {
 
     @NonNull
     Snapshot snapshot() {
-        boolean here = chatId > 0 && runner.isGenerating(chatId);
-        long writing = here ? runner.generatingMessageId(chatId) : 0L;
+        Live live = chatId > 0 ? runner.live(chatId) : null;
+        boolean here = live != null;
+        long writing = here ? live.messageId : 0L;
         Snapshot now = new Snapshot(chatId, title, messages, cutIndex, pending, writing, here,
-            writing == 0L ? null : runner.liveText(writing), here ? runner.answerPhase(chatId) : AssistantEngine.AnswerPhase.NONE);
+            writing == 0L ? null : live.text, here ? live.phase : AssistantEngine.AnswerPhase.NONE);
         if (writing != 0L) {
             wroteId = writing;
-            now.job = runner.liveJob(writing);
-            now.missed = runner.liveMissed(writing);
-            now.moodless = runner.isMoodless(writing);
-            now.startedMs = runner.startedMs(chatId);
-            now.liveThinking = runner.liveThinking(writing);
+            now.job = live.job;
+            now.missed = live.missed;
+            now.moodless = live.moodless;
+            now.startedMs = live.startedMs;
+            now.liveThinking = live.thinking;
         } else {
             now.ending = wroteId != 0L && now.staleStreaming() && messages.get(messages.size() - 1).id == wroteId;
         }
@@ -576,7 +586,7 @@ final class Conversation {
     Map<Long, Work> work() {
         Map<Long, Work> work = new LinkedHashMap<>();
         for (long chat : runner.generatingChats()) {
-            AssistantJob job = runner.liveJob(runner.generatingMessageId(chat));
+            AssistantJob job = runner.liveJob(chat);
             work.put(chat, job != null && job.asks() ? Work.ASKS : Work.WORKS);
         }
         return work;
@@ -1079,26 +1089,25 @@ final class Conversation {
         deleted = Collections.emptySet();
         io.execute(() -> {
             // With those that were started, or not yet known of, as the chats were taken out.
-            Set<Long> all = store.withAgents(gone), late = new LinkedHashSet<>(all);
-            late.removeAll(gone);
+            Set<Long> all = store.withAgents(gone), removed = new LinkedHashSet<>();
             try {
                 for (long id : all) {
                     AssistantCards.shared().forget(store.messages(id));
                     store.deleteChat(id);
+                    removed.add(id);
                 }
             } catch (RuntimeException e) {
                 // A phone with no room left keeps the chat, and the list shows it again.
                 android.util.Log.w("Conversation", "Could not delete: " + e.getMessage());
             }
             runner.setAside(gone, false);
-            if (!late.isEmpty()) main.execute(() -> {
-                for (long id : late) {
+            main.execute(() -> {
+                for (long id : removed) {
                     if (runner.isGenerating(id)) runner.stop(id);
                     runner.chatDeleted(id, files);
                 }
             });
         });
-        for (long id : gone) runner.chatDeleted(id, files);
         loadRecent();
         changed(Change.LISTS);
     }
