@@ -1091,6 +1091,7 @@
     <string name="window_card_pin_all">Épingler à tous</string>
     <string name="window_card_pin_all_description">Épingler à tous les Workspaces</string>
     <string name="window_card_swipes_to_program">Gestes vers le programme</string>
+    <string name="window_card_swipes_to_windows">Balayer pour changer de fenêtre</string>
     <string name="window_card_swipes_to_program_description">Envoyer les balayages latéraux au programme</string>
     <string name="window_card_swipes_to_windows_description">Changer de fenêtre par balayage latéral</string>
     <string name="window_card_send_to">Envoyer vers</string>

@@ -1177,6 +1177,7 @@
     <string name="window_card_pin_all">Pin to all</string>
     <string name="window_card_pin_all_description">Pin to every Workspace</string>
     <string name="window_card_swipes_to_program">Send swipes to program</string>
+    <string name="window_card_swipes_to_windows">Swipe to change window</string>
     <string name="window_card_swipes_to_program_description">Send sideways swipes to the program</string>
     <string name="window_card_swipes_to_windows_description">Use sideways swipes to change window</string>
     <string name="window_card_send_to">Send to</string>

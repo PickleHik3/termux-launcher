@@ -46,9 +46,10 @@ users the keys were made for already know.
    reverses the 2026-11-27 rule that nothing on a window's body changes the place, for terminals
    only: their text has no sideways use of its own. Since 2026-12-30 a program that tracks the
    mouse gives the swipe away too, as herdr does with a right-click: while it reads the mouse the
-   pane's pill has a swipe button, and its card **Send swipes to program**, which hands sideways
-   swipes back to that pane's program and is kept with the pane. With no window to go to, or with
-   Settings' Swipe on the terminal to switch windows off, the program keeps them.
+   pane's pill has a swipe button, and its card and the terminal's hold menu have **Send swipes to
+   program**, which hands sideways swipes back to that pane's program and is kept with the pane.
+   With no window to go to, or with Settings' Swipe on the terminal to switch windows off, the
+   program keeps them.
 
 By hand nothing changes: dragging a window or a gap keeps ADR 0048 §3, and splits from the window
 card or leader+J still go down to the least pane.

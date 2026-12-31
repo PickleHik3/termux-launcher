@@ -1109,6 +1109,7 @@
     <string name="window_card_pin_all">Закрепить везде</string>
     <string name="window_card_pin_all_description">Закрепить во всех Workspace</string>
     <string name="window_card_swipes_to_program">Свайпы — программе</string>
+    <string name="window_card_swipes_to_windows">Свайп меняет окно</string>
     <string name="window_card_swipes_to_program_description">Передавать боковые свайпы программе</string>
     <string name="window_card_swipes_to_windows_description">Менять окно боковым свайпом</string>
     <string name="window_card_send_to">Отправить в</string>

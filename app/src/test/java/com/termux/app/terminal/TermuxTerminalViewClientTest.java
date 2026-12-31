@@ -393,6 +393,25 @@ public class TermuxTerminalViewClientTest {
         keyboard.onDestroy();
     }
 
+    @Test
+    public void theHoldMenusSwipesItemSaysWhatATapWillDoAndDoesIt() throws IOException {
+        FakeTerminalHost host = host();
+        TermuxTerminalViewClient client = client(host);
+        TerminalView view = new TerminalView(FakeTerminalHost.testContext(), null);
+        view.mTermSession = shellWithEmulator();
+        assertNull("nothing to choose", client.swipesActionLabel(view));
+        client.onSwipesAction(view);
+        assertNull("the choice went while the menu stood open", host.swipesToProgram);
+
+        host.swipesToProgram = false;
+        assertEquals("Send swipes to program", client.swipesActionLabel(view));
+        client.onSwipesAction(view);
+        assertEquals(true, host.swipesToProgram);
+        assertEquals("Swipe to change window", client.swipesActionLabel(view));
+        client.onSwipesAction(view);
+        assertEquals(false, host.swipesToProgram);
+    }
+
     private static TerminalSession shellWithEmulator() {
         TerminalSessionClient quiet = (TerminalSessionClient) java.lang.reflect.Proxy.newProxyInstance(
             TerminalSessionClient.class.getClassLoader(), new Class<?>[] {TerminalSessionClient.class},
