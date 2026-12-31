@@ -948,8 +948,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void restyle(boolean recreate) {
-            // Home's own rows (its lock, labels, folders) are read here and as the launcher starts.
-            applyHomeSettings();
             reloadActivityStyling(recreate);
         }
 
@@ -10107,6 +10105,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 azEngine().resetAzGestureState(true);
                 mAzScrubRowView = next;
+                // A row's own default ticks: it takes the setting as it comes into use.
+                applyAppIconSettings();
                 next.setScrubCallback(azEngine().scrubCallback());
                 next.setLetterChosenListener(azEngine()::openFirstAppOf);
                 next.setBarEdge(mAzScrubEdge);
@@ -10523,11 +10523,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             && mLastLauncherIconPreferencesSignature != iconPreferencesSignature;
         mLastLauncherIconPreferencesSignature = iconPreferencesSignature;
         applyAppShelfStyling();
-        mAppShelf.setNotificationBadgesEnabled(mPreferences.isAppLauncherNotificationDotsEnabled());
-        boolean rowHapticsEnabled = mPreferences.isAppLauncherRowHapticsEnabled();
-        mAppShelf.setRowHapticsEnabled(rowHapticsEnabled);
-        if (mAzScrubRowView != null)
-            mAzScrubRowView.setRowHapticsEnabled(rowHapticsEnabled);
+        applyAppIconSettings();
         mAppShelf.setAppDataProvider(mLauncherAppDataProvider);
         mAppShelf.setConfigRepository(mLauncherConfigRepository);
         if (mLauncherTransitionController != null) {
@@ -10546,6 +10542,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mAppShelf.reloadAllApps();
         }
         syncAzScrubLettersAndTint();
+    }
+
+    /** The dots on app icons, and the ticks of a finger moving over them, as the settings say now. */
+    private void applyAppIconSettings() {
+        if (mAppShelf == null || mPreferences == null) return;
+        mAppShelf.setNotificationBadgesEnabled(mPreferences.isAppLauncherNotificationDotsEnabled());
+        boolean ticks = mPreferences.isAppLauncherRowHapticsEnabled();
+        mAppShelf.setRowHapticsEnabled(ticks);
+        if (mAzScrubRowView != null) mAzScrubRowView.setRowHapticsEnabled(ticks);
     }
 
     private int computeLauncherIconPreferencesSignature() {
@@ -12176,9 +12181,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void setAppsPerPage(int apps) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarAppsPerPage(apps);
-                applyBarDeck();
+                if (mPreferences != null) mPreferences.setTrmxBarAppsPerPage(apps);
             }
 
             @Override public int appsPerPageCapacity() {
@@ -12190,9 +12193,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void setAppIconSize(int percent) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarAppIconSize(percent);
-                applyBarDeck();
+                if (mPreferences != null) mPreferences.setTrmxBarAppIconSize(percent);
             }
 
             @Override public int largestAppIconSize() {
@@ -12204,9 +12205,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void setAppGap(int dp) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarAppGap(dp);
-                applyBarDeck();
+                if (mPreferences != null) mPreferences.setTrmxBarAppGap(dp);
             }
 
             @Override public boolean reading() {
@@ -12400,14 +12399,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         break;
                     case WORKSPACES_PLACE: mPreferences.setTrmxWorkspacesPlace((String) value); break;
                     case FOLD_TABS: mPreferences.setTrmxWindowsFoldTabs((Integer) value != 0); break;
-                    case DOCK_CLOCK_FACE:
-                        mPreferences.setTrmxDockClockFace((String) value);
-                        applyBarFaces();
-                        break;
-                    case DOCK_NAVIGATION_LOOK:
-                        mPreferences.setTrmxDockNavigationLook((String) value);
-                        applyBarFaces();
-                        break;
+                    case DOCK_CLOCK_FACE: mPreferences.setTrmxDockClockFace((String) value); break;
+                    case DOCK_NAVIGATION_LOOK: mPreferences.setTrmxDockNavigationLook((String) value); break;
                     case UNFOCUSED_DIM: mPreferences.setTrmxWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTrmxWindowsRimColour((String) value); break;
                     case CONTRAST:
@@ -12563,7 +12556,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         com.termux.app.launcher.home.HomeSettings.putBoolean(TermuxActivity.this,
                             com.termux.app.launcher.home.HomeSettings.KEY_LABELS_SHOWN,
                             com.termux.app.editmode.EditSession.ON.equals(value));
-                        applyHomeSettings();
                         break;
                     default: break;
                 }
@@ -12728,7 +12720,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void setLabels(@NonNull String size) {
                 com.termux.app.launcher.home.HomeSettings.putString(TermuxActivity.this,
                     com.termux.app.launcher.home.HomeSettings.KEY_LABEL_SIZE, size);
-                applyHomeSettings();
             }
 
             @NonNull @Override public String numerals() {
@@ -12737,10 +12728,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void setNumerals(@NonNull String face) {
-                if (mPreferences == null) return;
-                mPreferences.setAppLauncherBuiltinWidgetStyle(face);
-                // The restyle Settings' row runs: the built-in widgets and clock redress.
-                if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
+                if (mPreferences != null) mPreferences.setAppLauncherBuiltinWidgetStyle(face);
             }
 
             // Where the strip stands is the Dock layout's to say (spec az-engine-2026-12-10).
@@ -21468,8 +21456,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Settings › Home's rows that shape the Home pages ({@link
-     * com.termux.app.launcher.home.HomeSettings}), pushed into the pane as the launcher comes to
-     * the front: Settings is another activity, so a change there is always followed by this.
+     * com.termux.app.launcher.home.HomeSettings}), pushed into the pane as the launcher starts and
+     * comes to the front, and by {@link #refresh} when one that shows on Home is written.
      */
     private void applyHomeSettings() {
         if (mWidgetPaneController == null) return;
@@ -25026,6 +25014,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mControlBar != null) mControlBar.onReadingSettingChanged();
                 applyBarStatusPlace();
                 break;
+            case HOME_ICONS:
+                applyHomeSettings();
+                break;
+            case HOME_WIDGETS:
+                if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
+                break;
+            case APP_ICONS:
+                applyAppIconSettings();
+                break;
             case EDIT_COLOURS:
                 mEditModePanes.forgetScheme();
                 break;
@@ -26799,37 +26796,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mPaneController;
         }
 
-        @Override public void moveHome(float travel, @NonNull com.termux.app.tiling.StackStep step) {
-            // Home is v1's content column: it goes up by its own height (its bottom reaches under
-            // the control bar), so nothing of it jumps at the end of the slide. A translation each
-            // step; away, it is INVISIBLE too (no focus into a Home off the screen), set on change.
-            View column = findViewById(R.id.terminal_content_column);
-            if (column == null) return;
-            float x = step.homeShiftXPx(travel, column.getRight());
-            float y = step.homeShiftYPx(travel, column.getBottom());
-            if (column.getTranslationX() != x) column.setTranslationX(x);
-            if (column.getTranslationY() != y) column.setTranslationY(y);
-            int visibility = travel >= 1f ? View.INVISIBLE : View.VISIBLE;
-            if (column.getVisibility() != visibility) column.setVisibility(visibility);
-        }
-
-        @Override public void atRest() {
-            // Out of sight behind the Workspace, so at once: nothing of it slides.
-            if (mInFront.homeIsToWait()) turnToHome(false);
-        }
-
-        @Override public boolean assistantShows() { return aiPagePlace().shows(); }
-
-        @Override public boolean rowOnAssistant() { return aiPagePlace().behind(); }
-
-        @Override public void turnToAssistant() {
-            if (mPaneWallController != null) mPaneWallController.goToAssistantPage(false);
-        }
-
-        @Override public void turnToHome(boolean slide) {
-            if (mPaneWallController != null) mPaneWallController.goToHomePageAt(mHomeSeam.index(), slide && isVisible());
-        }
-
         @Override public boolean shellsReady() {
             return trmxShellsReady();
         }
@@ -26872,6 +26838,49 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return tilingContent(kind);
         }
 
+        @Override @NonNull public com.termux.app.tiling.desktop.HomeRow homeRow() { return mHomeRow; }
+
+        // Saved Workspaces' Linux apps (#431): launched again by the process's relauncher.
+        @Override @Nullable public com.termux.app.tiling.desktop.TilingDesktop.SavedLinuxApps savedLinuxApps() {
+            if (!com.termux.app.wayland.WaylandSupport.available()) return null;
+            if (mSavedLinuxApps == null) mSavedLinuxApps = new SavedLinuxAppsHost();
+            return mSavedLinuxApps;
+        }
+    }
+
+    /** Home's row as the tiling desktop asks about it and moves it. */
+    private final com.termux.app.tiling.desktop.HomeRow mHomeRow = new com.termux.app.tiling.desktop.HomeRow() {
+        @Override public void moveHome(float travel, @NonNull com.termux.app.tiling.StackStep step) {
+            // Home is v1's content column: it goes up by its own height (its bottom reaches under
+            // the control bar), so nothing of it jumps at the end of the slide. A translation each
+            // step; away, it is INVISIBLE too (no focus into a Home off the screen), set on change.
+            View column = findViewById(R.id.terminal_content_column);
+            if (column == null) return;
+            float x = step.homeShiftXPx(travel, column.getRight());
+            float y = step.homeShiftYPx(travel, column.getBottom());
+            if (column.getTranslationX() != x) column.setTranslationX(x);
+            if (column.getTranslationY() != y) column.setTranslationY(y);
+            int visibility = travel >= 1f ? View.INVISIBLE : View.VISIBLE;
+            if (column.getVisibility() != visibility) column.setVisibility(visibility);
+        }
+
+        @Override public void atRest() {
+            // Out of sight behind the Workspace, so at once: nothing of it slides.
+            if (mInFront.homeIsToWait()) turnToHome(false);
+        }
+
+        @Override public boolean assistantShows() { return aiPagePlace().shows(); }
+
+        @Override public boolean rowOnAssistant() { return aiPagePlace().behind(); }
+
+        @Override public void turnToAssistant() {
+            if (mPaneWallController != null) mPaneWallController.goToAssistantPage(false);
+        }
+
+        @Override public void turnToHome(boolean slide) {
+            if (mPaneWallController != null) mPaneWallController.goToHomePageAt(mHomeSeam.index(), slide && isVisible());
+        }
+
         // Home pages' Floats (#421) stand in v1's own float layer, carried with Home's pages.
         @Override @Nullable public ViewGroup homeFloatLayer() {
             return mPaneController == null ? null : mPaneController.homeFloatLayer();
@@ -26885,14 +26894,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public int homePageInFront() {
             return mWidgetPaneController == null ? 0 : mWidgetPaneController.homePageIndex();
         }
-
-        // Saved Workspaces' Linux apps (#431): launched again by the process's relauncher.
-        @Override @Nullable public com.termux.app.tiling.desktop.TilingDesktop.SavedLinuxApps savedLinuxApps() {
-            if (!com.termux.app.wayland.WaylandSupport.available()) return null;
-            if (mSavedLinuxApps == null) mSavedLinuxApps = new SavedLinuxAppsHost();
-            return mSavedLinuxApps;
-        }
-    }
+    };
 
     @Nullable private SavedLinuxAppsHost mSavedLinuxApps;
 

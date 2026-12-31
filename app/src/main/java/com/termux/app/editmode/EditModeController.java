@@ -4620,9 +4620,18 @@ public final class EditModeController {
 
     private static final int AMBER = 0xFFFFB300;
 
-    /** A setting changed from outside (launcherctl, terl.conf, Settings): the open card shows it. */
+    /**
+     * A stored setting changed: the open card shows it. That may be edit mode's own write coming back, so an amber meter
+     * a lift left on screen stays, and reads again.
+     */
     public void refreshFromOutside() {
-        refresh();
+        mKeepMeter = true;
+        try {
+            refresh();
+        } finally {
+            mKeepMeter = false;
+        }
+        if (mMeterHeld) scheduleMeter();
     }
 
     /** Shows the store and the session as they are now. */

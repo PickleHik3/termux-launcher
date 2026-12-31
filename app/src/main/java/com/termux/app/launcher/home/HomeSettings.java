@@ -15,7 +15,7 @@ import com.termux.shared.termux.TermuxConstants;
  * needs pinning for existing installs.
  *
  * <p>Settings writes them through its page store, which hands every key {@link #owns} here; the
- * launcher reads them when it comes back to the front, never per frame.
+ * launcher reads them when it comes to the front and when one is written, never per frame.
  */
 public final class HomeSettings {
 

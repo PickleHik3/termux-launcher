@@ -200,7 +200,7 @@ The launcher puts the phone in a tier by its RAM. Swap and "virtual RAM" do not 
 Whisper picks the English-only file when the phone is set to English. When the automatic pick is
 not installed, the feature falls back down its chain: for example, Tidy dictation tries E4B next
 and then raw text, and search by meaning takes the other EmbeddingGemma 2 file and then
-EmbeddingGemma 300M.
+EmbeddingGemma 300M. Read aloud takes Phonon when KittenTTS is not installed and Phonon is.
 
 ## Connect an AI app
 <!-- asked: how do i connect another app to local ai | my ai client cannot connect to the endpoint | openai endpoint -->

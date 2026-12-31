@@ -265,6 +265,9 @@ public final class TaiModelManagement {
             error.put("unavailableReason", entry.unavailableReason);
             return error;
         }
+        if (TaiModelCatalog.PHONON_TTS_ID.equals(modelId) && !PhononNative.supported()) {
+            return manager.error(409, "catalog_download_unavailable", PhononNative.UNSUPPORTED);
+        }
         if (entry.gated) {
             String token = manager.settings.getHuggingFaceToken();
             if (token.trim().isEmpty()) {

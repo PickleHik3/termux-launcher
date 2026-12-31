@@ -5,9 +5,9 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.editmode.EffectSettings;
 import com.termux.app.tiling.desktop.PaneLookSettings;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
+import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
 import java.util.EnumSet;
@@ -43,9 +43,18 @@ public final class ScreenRefresh {
         DOCK_FACES,
         /** Whether the status shows, and where. */
         DOCK_STATUS,
+        /** Home's icons and folders with their names, and whether its layout is locked. */
+        HOME_ICONS,
+        /** Home's built-in widgets. */
+        HOME_WIDGETS,
+        /** The dots on app icons, wherever those show, and the ticks of a finger moving over them. */
+        APP_ICONS,
         /** The terminals' colours as edit mode draws them. */
         EDIT_COLOURS,
-        /** What an open card of edit mode shows, after all it shows has moved. */
+        /**
+         * What an open card of edit mode shows, its Undo with it, after all it shows has moved. Any setting may be on a
+         * card, so this follows every write; it is nothing while edit mode is closed.
+         */
         EDIT_CARD
     }
 
@@ -53,19 +62,19 @@ public final class ScreenRefresh {
 
     static {
         on(TERMUX_APP.KEY_TRMX_WORKSPACES_PLACE, Part.WORKSPACES_PLACE);
-        on(TERMUX_APP.KEY_TRMX_DRAWER_TOOL, Part.DOCK_LAYOUTS, Part.DOCK_FRONT, Part.EDIT_CARD);
-        on(TERMUX_APP.KEY_TRMX_BAR_TOOLS_HOME, Part.DOCK_LAYOUTS, Part.DOCK_TOOLS, Part.EDIT_CARD);
-        on(TERMUX_APP.KEY_TRMX_BAR_TOOLS_TERMINAL, Part.DOCK_LAYOUTS, Part.DOCK_TOOLS, Part.EDIT_CARD);
-        on(TERMUX_APP.KEY_TRMX_BAR_TOOLS_LINUX, Part.DOCK_LAYOUTS, Part.DOCK_TOOLS, Part.EDIT_CARD);
-        on(TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE, Part.DOCK_LAYOUTS, Part.DOCK_STATUS, Part.EDIT_CARD);
-        on(TERMUX_APP.KEY_TRMX_BAR_READING, Part.DOCK_STATUS, Part.EDIT_CARD);
+        on(TERMUX_APP.KEY_TRMX_DRAWER_TOOL, Part.DOCK_LAYOUTS, Part.DOCK_FRONT);
+        on(TERMUX_APP.KEY_TRMX_BAR_TOOLS_HOME, Part.DOCK_LAYOUTS, Part.DOCK_TOOLS);
+        on(TERMUX_APP.KEY_TRMX_BAR_TOOLS_TERMINAL, Part.DOCK_LAYOUTS, Part.DOCK_TOOLS);
+        on(TERMUX_APP.KEY_TRMX_BAR_TOOLS_LINUX, Part.DOCK_LAYOUTS, Part.DOCK_TOOLS);
+        on(TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE, Part.DOCK_LAYOUTS, Part.DOCK_STATUS);
+        on(TERMUX_APP.KEY_TRMX_BAR_READING, Part.DOCK_STATUS);
         // The one Margin (#499) is the panes' and the Dock's.
-        on(TERMUX_APP.KEY_TRMX_WINDOWS_GAP, Part.PANES, Part.DOCK_PLACE, Part.EDIT_CARD);
-        on(TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE, Part.DOCK_PLACE, Part.EDIT_CARD);
-        on(TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE, Part.DOCK_PLACE, Part.EDIT_CARD);
-        on(TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE, Part.DOCK_ITEMS, Part.EDIT_CARD);
-        on(TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE, Part.DOCK_ITEMS, Part.EDIT_CARD);
-        on(TERMUX_APP.KEY_TRMX_BAR_APP_GAP, Part.DOCK_ITEMS, Part.EDIT_CARD);
+        on(TERMUX_APP.KEY_TRMX_WINDOWS_GAP, Part.PANES, Part.DOCK_PLACE);
+        on(TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE, Part.DOCK_PLACE);
+        on(TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE, Part.DOCK_PLACE);
+        on(TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE, Part.DOCK_ITEMS);
+        on(TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE, Part.DOCK_ITEMS);
+        on(TERMUX_APP.KEY_TRMX_BAR_APP_GAP, Part.DOCK_ITEMS);
         on(TERMUX_APP.KEY_TRMX_DOCK_HINTS, Part.DOCK_ITEMS);
         on(TERMUX_APP.KEY_TRMX_DOCK_NAMES, Part.DOCK_ITEMS);
         on(TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES, Part.DOCK_ITEMS);
@@ -73,27 +82,28 @@ public final class ScreenRefresh {
         on(TERMUX_APP.KEY_TERMINAL_BODY_SWIPE, Part.DOCK_ITEMS);
         on(TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE, Part.DOCK_FACES);
         on(TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK, Part.DOCK_FACES);
-        on(TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED, Part.EDIT_COLOURS, Part.EDIT_CARD);
-        for (String key : new String[] {
-            TERMUX_APP.KEY_TERMINAL_CONTRAST_LEVEL, TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL,
-            TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL_STYLE, TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT,
-            TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE, TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS,
-            TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, SettingDeclarations.GLASS_REFRACTION.key,
-            SettingDeclarations.TERMINAL_SCREEN_EVENTS.key, SettingDeclarations.IDLE_ANIMATIONS.key,
-            SettingDeclarations.IDLE_TEAR_RATE.key}) on(key, Part.EDIT_CARD);
+        on(TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED, Part.EDIT_COLOURS);
+        for (SettingDeclaration each : new SettingDeclaration[] {SettingDeclarations.HOME_LABELS, SettingDeclarations.HOME_LABEL_SIZE,
+            SettingDeclarations.HOME_LABEL_SHADOW, SettingDeclarations.HOME_LABEL_TWO_LINES, SettingDeclarations.HOME_FOLDERS,
+            SettingDeclarations.HOME_LOCK_LAYOUT}) on(each.key, Part.HOME_ICONS);
+        on(SettingDeclarations.HOME_NUMERALS.key, Part.HOME_WIDGETS);
+        on(SettingDeclarations.NOTIFICATION_DOTS.key, Part.APP_ICONS);
+        on(SettingDeclarations.LAUNCHER_VIBRATION.key, Part.APP_ICONS);
     }
 
     private static void on(String key, Part first, Part... more) {
         PARTS.put(key, EnumSet.of(first, more));
     }
 
-    /** The parts that show the setting stored under {@code key}; none for null and for one that is read when it is used. */
+    /**
+     * The parts that show the setting stored under {@code key}, but for {@link Part#EDIT_CARD}, which follows them all;
+     * none for null and for one that is read when it is used.
+     */
     @NonNull
     static EnumSet<Part> of(@Nullable String key) {
         EnumSet<Part> parts = PARTS.get(key);
         if (parts != null) return EnumSet.copyOf(parts);
-        if (PaneLookSettings.readsKey(key)) return EnumSet.of(Part.PANES, Part.EDIT_CARD);
-        return key != null && EffectSettings.shows(key) ? EnumSet.of(Part.EDIT_CARD) : EnumSet.noneOf(Part.class);
+        return PaneLookSettings.readsKey(key) ? EnumSet.of(Part.PANES) : EnumSet.noneOf(Part.class);
     }
 
     private final SharedPreferences store;
@@ -118,10 +128,9 @@ public final class ScreenRefresh {
     }
 
     private void onChanged(@Nullable String key) {
-        EnumSet<Part> parts = of(key);
-        if (parts.isEmpty()) return;
         boolean asked = !due.isEmpty();
-        due.addAll(parts);
+        due.addAll(of(key));
+        due.add(Part.EDIT_CARD);
         if (!asked) later.accept(() -> {
             EnumSet<Part> now = EnumSet.copyOf(due);
             due.clear();

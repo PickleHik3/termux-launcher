@@ -205,6 +205,7 @@ public final class SettingsBackupFormat {
         TaiSettings.KEY_STT_OWN_WORDS,
         TaiSettings.KEY_STT_IDLE_UNLOAD_MINUTES,
         TaiSettings.KEY_TTS_VOICE,
+        TaiSettings.KEY_TTS_VOICE_PHONON,
         TaiSettings.KEY_TTS_SPEED,
         TaiSettings.KEY_DOWNLOAD_PARALLEL,
         TaiRemoteSettings.KEY_BASE_URL,

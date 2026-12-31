@@ -195,7 +195,7 @@ public final class TaiModelStore {
             if (!config.isFile()) return null;
             path = config.getAbsolutePath();
         } else {
-            File pkg = TinyAsrPacks.MODEL_ID.equals(id) ? TinyAsrPacks.mainFile(dir) : firstLiteRtPackage(dir);
+            File pkg = TinyAsrPacks.MODEL_ID.equals(id) ? TinyAsrPacks.mainFile(dir) : firstModelFile(dir, entry.architecture);
             if (pkg == null) return null;
             path = pkg.getAbsolutePath();
         }
@@ -216,12 +216,11 @@ public final class TaiModelStore {
     }
 
     @Nullable
-    private File firstLiteRtPackage(@NonNull File dir) {
+    private File firstModelFile(@NonNull File dir, @Nullable String architecture) {
         File[] children = dir.listFiles();
         if (children == null) return null;
         for (File child : children) {
-            String name = child.getName().toLowerCase(Locale.ROOT);
-            if (child.isFile() && (name.endsWith(".litertlm") || name.endsWith(".task") || name.endsWith(".tflite"))) return child;
+            if (child.isFile() && TaiModelSpec.isModelFile(child.getName(), architecture)) return child;
         }
         return null;
     }
@@ -438,10 +437,7 @@ public final class TaiModelStore {
         if (TaiModelSpec.BACKEND_MNN_LLM.equals(spec.backend)) {
             return mnnPackageReadable(modelFile);
         }
-        String lowerName = modelFile.getName().toLowerCase(Locale.ROOT);
-        return modelFile.isFile()
-            && modelFile.canRead()
-            && (lowerName.endsWith(".litertlm") || lowerName.endsWith(".task") || lowerName.endsWith(".tflite"));
+        return modelFile.isFile() && modelFile.canRead() && TaiModelSpec.isModelFile(modelFile.getName(), spec.architecture);
     }
 
     private boolean mnnPackageReadable(@NonNull File modelFile) {

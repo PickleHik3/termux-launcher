@@ -67,8 +67,9 @@ public final class TaiSettings {
     /** Names and terms TinyASR leans towards, one a line. */
     public static final String KEY_STT_OWN_WORDS = "tai_stt_own_words";
     public static final int MAX_OWN_WORDS = 32;
-    /** Speech output: the voice (one of {@link TaiTtsVoices#VOICES}) and the speed (a float, 1.0 = the voice's own pace). */
+    /** Speech output: the voice, one key a model ({@link TaiTtsVoices#settingKey}), and the speed (a float, 1.0 = the voice's own pace). */
     public static final String KEY_TTS_VOICE = "tai_tts_voice";
+    public static final String KEY_TTS_VOICE_PHONON = "tai_tts_voice_phonon";
     public static final String KEY_TTS_SPEED = "tai_tts_speed";
     /** How many model downloads run side by side (D3): 1 to 3, default 2. */
     public static final String KEY_DOWNLOAD_PARALLEL = "tai_download_parallel";
@@ -488,16 +489,16 @@ public final class TaiSettings {
         preferences.edit().putInt(KEY_STT_IDLE_UNLOAD_MINUTES, Math.max(0, minutes)).apply();
     }
 
-    /** The voice speech output uses when a request names none; Jasper until the user picks. */
+    /** The one of {@code voices} speech output uses when a request names none; their default until the user picks. */
     @NonNull
-    public String getTtsVoice() {
-        String stored = TaiTtsVoices.canonical(preferences.getString(KEY_TTS_VOICE, TaiTtsVoices.DEFAULT_VOICE));
-        return stored == null ? TaiTtsVoices.DEFAULT_VOICE : stored;
+    public String getTtsVoice(@NonNull TaiTtsVoices voices) {
+        String stored = voices.canonical(preferences.getString(voices.settingKey, voices.defaultVoice));
+        return stored == null ? voices.defaultVoice : stored;
     }
 
-    public void setTtsVoice(@NonNull String voice) {
-        String canonical = TaiTtsVoices.canonical(voice);
-        preferences.edit().putString(KEY_TTS_VOICE, canonical == null ? TaiTtsVoices.DEFAULT_VOICE : canonical).apply();
+    public void setTtsVoice(@NonNull TaiTtsVoices voices, @NonNull String voice) {
+        String canonical = voices.canonical(voice);
+        preferences.edit().putString(voices.settingKey, canonical == null ? voices.defaultVoice : canonical).apply();
     }
 
     /** The speed speech output uses when a request names none, clamped to what the model says clearly. */
@@ -954,7 +955,7 @@ public final class TaiSettings {
         supportedEndpoints.put("/v1/embeddings");
         supportedEndpoints.put("/v1/audio/speech");
         json.put("supportedEndpoints", supportedEndpoints);
-        json.put("audioOutputNote", "/v1/audio/speech speaks with the installed voice model (KittenTTS): input, voice (Bruno, Hugo, Jasper, Rosie), speed, response_format wav|pcm.");
+        json.put("audioOutputNote", "/v1/audio/speech speaks with the installed voice model (KittenTTS or Phonon): input, voice (KittenTTS: Bruno, Hugo, Jasper, Rosie; Phonon: Edwin, Freya, Harper, Miles), speed, response_format wav|pcm.");
         json.put("embeddingsNote", "Embeddings support is model-capability dependent.");
         json.put("autoGenerationDefaultState", "nullable generation overrides use model profile or MNN config defaults in the selected runtime");
         return json;
