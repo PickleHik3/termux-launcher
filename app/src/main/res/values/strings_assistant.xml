@@ -325,4 +325,12 @@
     <string name="assistant_missed_keep">Don’t send</string>
     <string name="assistant_missed_kept">Your notifications are not sent to %1$s, so it can’t sum them up.</string>
     <string name="assistant_missed_change">Change this</string>
+    <!-- In the Dock: what the next question goes with, and its × ; the button to the page; and what an answer changed. -->
+    <string name="assistant_sees_screen">This screen</string>
+    <string name="assistant_sees_screen_off">Don’t show it this screen</string>
+    <string name="assistant_open_page">Open on the page</string>
+    <plurals name="assistant_files_changed">
+        <item quantity="one">%1$d file changed</item>
+        <item quantity="other">%1$d files changed</item>
+    </plurals>
 </resources>

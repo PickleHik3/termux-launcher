@@ -231,7 +231,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (shown) return;
         shown = true;
         arrives = true;
-        AssistantStatus.shared().setOnPage(true);
+        // Called over another place it shows the field alone: how a chat ended is not seen by that.
+        AssistantStatus.shared().setOnPage(!calls);
         AssistantInbox.shared().addListener(inbox);
         engine.addListener(engineListener);
         // Watched while away for a held question: taken again, so the state is told afresh and
@@ -270,6 +271,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     void onHidden() {
         if (!shown) return;
+        // Called on the page, by a Dock with no room for the field, and left with nothing asked.
+        if (inDock == null) endCall();
         shown = false;
         AssistantStatus.shared().setOnPage(false);
         AssistantInbox.shared().removeListener(inbox);
@@ -587,7 +590,141 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void renderShares() {
-        chatView.composer().setShares(takesFiles(), AssistantShells.shared().sharedWith(sharingChat()));
+        long chat = sharingChat();
+        List<OpenTerminal> shared = AssistantShells.shared().sharedWith(chat), others = new ArrayList<>();
+        Set<TerminalSession> asked = calls || chat <= 0L ? null : seenIn.get(AssistantShells.NEW_CHAT);
+        // The chat has its number from its first question on, and what was shown goes with it.
+        if (asked != null) for (OpenTerminal each : shared) {
+            if (!asked.contains(each.shell)) continue;
+            seenIn.remove(AssistantShells.NEW_CHAT);
+            seenIn.put(chat, asked);
+            break;
+        }
+        Set<TerminalSession> seen = seenIn.get(chat);
+        for (OpenTerminal each : shared) if (seen == null || !seen.contains(each.shell)) others.add(each);
+        boolean offered = takesFiles();
+        chatView.composer().setShares(offered, others);
+        chatView.composer().setScreen(offered && (others.size() < shared.size() || screenPicture != null && attached.contains(screenPicture)));
+    }
+
+    // ------------------------------------------------------------------------------- open in a place's Dock
+
+    /** Who has the chat open in a Dock; null on the page. */
+    @Nullable private AssistantPageView.InDock inDock;
+    /** It was called for a question about the screen, and nothing was sent yet; and the chat that was open before. */
+    private boolean calls;
+    private long calledFrom;
+    /** The terminals each called chat sees, which stand as one in its row. */
+    private final Map<Long, Set<TerminalSession>> seenIn = new HashMap<>();
+    /** The picture of what was no terminal on that screen, among {@link #attached}. */
+    @Nullable private java.io.File screenPicture;
+    @Nullable private AssistantSeen sees;
+
+    /** {@code calls}: for a question, not to look at a chat. */
+    void setInDock(@Nullable AssistantPageView.InDock dock, boolean calls) {
+        popup.dismiss();
+        chatsCard.close();
+        inDock = dock;
+        this.calls = calls;
+        AssistantPopupCard.Shelf shelf = dock == null ? null : new AssistantPopupCard.Shelf() {
+            @Override public void hold(@NonNull View card, boolean covers, int most) { chatView.setCard(card, covers, most); }
+            @Override public void letGo(@NonNull View card) { chatView.setCard(null, false, 0); }
+        };
+        popup.setShelf(shelf);
+        chatsPopup.setShelf(shelf);
+        if (shown) AssistantStatus.shared().setOnPage(!calls);
+    }
+
+    /** A new chat for a question about {@code seen}: it reads those terminals, and the chat before comes back when nothing is asked. */
+    void beginCall(@NonNull AssistantSeen seen) {
+        // Also from a Dock with no room for the field: then it is called on the page.
+        calls = true;
+        calledFrom = conversation.openChatId();
+        if (calledFrom > 0L) {
+            leaveChat();
+            conversation.newChat();
+        }
+        sees = seen;
+        Set<TerminalSession> shells = new HashSet<>();
+        // Its own terminal is all there is in the sandbox.
+        if (takesFiles() && !conversation.snapshot().sandbox) for (OpenTerminal each : seen.terminals) {
+            // One they shared themselves stays when the screen is taken back.
+            if (isShared(each)) continue;
+            AssistantShells.shared().share(AssistantShells.NEW_CHAT, each);
+            shells.add(each.shell);
+        }
+        seenIn.put(AssistantShells.NEW_CHAT, shells);
+        renderShares();
+    }
+
+    private static boolean isShared(@NonNull OpenTerminal terminal) {
+        for (OpenTerminal each : AssistantShells.shared().sharedWith(AssistantShells.NEW_CHAT)) if (each.shell == terminal.shell) return true;
+        return false;
+    }
+
+    /** The picture of what is no terminal on that screen; false when nobody asks about it any more. */
+    boolean callSees(@NonNull AssistantSeen seen, @NonNull java.io.File picture) {
+        // A model that reads words alone has no use for it.
+        if (!calls || seen != sees || !takesFiles() || !engine.seesPictures(conversation.snapshot().agent != null)
+            || attached.size() >= AssistantAttachments.MOST) return false;
+        screenPicture = picture;
+        attach(java.util.Collections.singletonList(picture));
+        renderShares();
+        return true;
+    }
+
+    /** They look at a chat now, sent or opened. */
+    private void endsCalling() {
+        if (!calls) return;
+        calls = false;
+        sees = null;
+        if (shown) AssistantStatus.shared().setOnPage(true);
+        if (inDock != null) inDock.looks();
+    }
+
+    /** The user goes on in the chat to come, on the page. */
+    void keepCall() {
+        endsCalling();
+    }
+
+    /** Put away with nothing asked: what it was shown goes back, and the chat before stands on the page. */
+    void endCall() {
+        if (!calls) return;
+        takeScreenBack();
+        calls = false;
+        sees = null;
+        if (calledFrom > 0L && conversation.openChatId() <= 0L) conversation.open(calledFrom);
+    }
+
+    private void takeScreenBack() {
+        long chat = sharingChat();
+        Set<TerminalSession> seen = seenIn.remove(chat);
+        if (seen != null) for (TerminalSession shell : seen) engine.takenBack(chat, AssistantShells.shared().unshare(chat, shell));
+        java.io.File picture = screenPicture;
+        screenPicture = null;
+        if (picture != null && attached.contains(picture)) {
+            List<java.io.File> left = new ArrayList<>(attached);
+            left.remove(picture);
+            attached = left;
+            AssistantSight.drop(picture);
+            renderExtras(conversation.snapshot());
+        }
+        if (sees != null) sees.forget();
+        renderShares();
+    }
+
+    @Override
+    public void onScreenOff() {
+        takeScreenBack();
+    }
+
+    @Override
+    public void onOpenPage() {
+        if (inDock != null) inDock.openPage();
+    }
+
+    void leaveField() {
+        if (screen.fieldFocused()) hideKeyboard();
     }
 
     @Override
@@ -610,7 +747,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         String own = ownFolder(snap), folder = snap.folder != null ? snap.folder : own;
         // An agent keeps its folder once it has begun.
         chatView.composer().setExtras(snap.sandbox, folder.isEmpty() ? "" : AssistantFolderCard.shown(folder, home),
-            snap.agent == null || snap.chatId <= 0L, attached);
+            snap.agent == null || snap.chatId <= 0L, listed());
+    }
+
+    /** The files a chip each stands for: the screen's picture has the screen's own. */
+    @NonNull
+    private List<java.io.File> listed() {
+        if (screenPicture == null || !attached.contains(screenPicture)) return attached;
+        List<java.io.File> files = new ArrayList<>(attached);
+        files.remove(screenPicture);
+        return files;
     }
 
     /** Where the chat works with no folder of the user's; "" until a new chat's number is known. */
@@ -687,9 +833,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onFileOff(int index) {
-        if (index >= attached.size()) return;
+        List<java.io.File> files = listed();
+        if (index >= files.size()) return;
         List<java.io.File> left = new ArrayList<>(attached);
-        left.remove(index);
+        left.remove(files.get(index));
         attached = left;
         renderExtras(conversation.snapshot());
     }
@@ -1093,8 +1240,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
         List<java.io.File> with = attached;
         attached = java.util.Collections.emptyList();
+        screenPicture = null;
         renderExtras(conversation.snapshot());
         conversation.send(text, with);
+        endsCalling();
         // The field is empty already, and a new chat takes a moment: the microphone would flash there.
         chatView.composer().setSending(conversation.snapshot().beginning);
     }
@@ -1513,6 +1662,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void openChat(long id) {
+        if (calls) {
+            takeScreenBack();
+            endsCalling();
+        }
         leaveChat();
         forceFollow = true;
         conversation.open(id);
@@ -1575,6 +1728,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
      * keyboard already down is dropped on the way. A card that is open has Back before the page has.
      */
     boolean handleBack() {
+        if (chatsPopup.back() || popup.back()) return true;
         screen.setKeyboardUp(host.keyboardUp());
         switch (screen.nextBack()) {
             case LOWER_KEYBOARD:

@@ -47,6 +47,8 @@ public final class TrmxBackPolicy {
         SHEET,
         /** Overview. */
         OVERVIEW,
+        /** The Assistant over the place in front: what is open in its chat, the keyboard, then its card. */
+        ASSISTANT,
         /** The drawer sheet. */
         DRAWER_SHEET,
         /** Navigation mode (#433). */

@@ -103,7 +103,6 @@ final class ConversationFakes {
         long generatingChat = -1L;
         long generatingMessage;
         AssistantJob job;
-        boolean moodless;
         boolean ready = true;
         /** What {@link #calls} held when stop was asked, to show what came before it. */
         List<String> beforeStop;
@@ -295,7 +294,7 @@ final class ConversationFakes {
             if (!isGenerating(chatId)) return null;
             boolean also = chatId == alsoChat;
             return new Conversation.Live(also ? alsoMessage : generatingMessage, "", "", AssistantEngine.AnswerPhase.NONE, 0L,
-                also ? alsoJob : job, null, moodless, agents.get(chatId));
+                also ? alsoJob : job, null, agents.get(chatId));
         }
 
         @Override public long generatingMessageId(long chatId) { return !isGenerating(chatId) ? 0L : chatId == alsoChat ? alsoMessage : generatingMessage; }

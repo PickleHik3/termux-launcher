@@ -70,6 +70,9 @@ final class AssistantComposer extends FrameLayout {
         /** The user wants another folder for the chat; {@code at} says the one it has. */
         default void onFolder(@NonNull View at) { }
 
+        /** The question is not about what is on the screen. */
+        default void onScreenOff() { }
+
         /** They take the chat out of the sandbox. */
         default void onSandboxOff() { }
 
@@ -112,7 +115,7 @@ final class AssistantComposer extends FrameLayout {
     private static final int LOW_DISC_DP = 40, DISC_DP = 44;
     /** Between the pills and what is under them, and between the round button and the capsule. */
     private static final int PILLS_GAP_DP = 10, GAP_DP = 8;
-    private static final int CARD_RADIUS_DP = 32;
+    private static final int CARD_RADIUS_DP = 32, DOCK_CARD_RADIUS_DP = 24;
     /** The most of the screen's height the field and what stands over it take: at rest, and with a keyboard under them. */
     private static final float MOST_REST = .62f, MOST_TYPING = .36f;
 
@@ -137,6 +140,9 @@ final class AssistantComposer extends FrameLayout {
     /** The user's own Dock buttons, while the field stands free. */
     private final LinearLayout own;
     private final LinearLayout chipRow;
+    /** The chip of what was on the screen as the Assistant was called; and the room before the model, in the Dock. */
+    private final LinearLayout seen;
+    private final View spring;
     private final LinearLayout line;
     private final LinearLayout listeningRow;
     private final EditText field;
@@ -257,11 +263,11 @@ final class AssistantComposer extends FrameLayout {
         model.setVisibility(GONE);
         own = new LinearLayout(context);
         chipRow = new LinearLayout(context);
-        chipRow.addView(pill, chipGap());
-        chipRow.addView(model, chipGap());
-        chipRow.addView(own);
-        chipRow.addView(extras);
-        chipRow.addView(chips);
+        pill.setLayoutParams(chipGap());
+        model.setLayoutParams(chipGap());
+        seen = new LinearLayout(context);
+        spring = new View(context);
+        spring.setLayoutParams(new LinearLayout.LayoutParams(0, 0, 1f));
         chipScroll = new HorizontalScrollView(context) {
             @Override protected void onMeasure(int widthSpec, int heightSpec) {
                 // Beside the capsule it leaves that at least as much as it takes.
@@ -269,6 +275,7 @@ final class AssistantComposer extends FrameLayout {
                     MeasureSpec.getSize(widthSpec) / 2, MeasureSpec.AT_MOST), heightSpec);
             }
         };
+        orderPills();
         chipScroll.setHorizontalScrollBarEnabled(false);
         chipScroll.setHorizontalFadingEdgeEnabled(true);
         chipScroll.setFadingEdgeLength(AssistantUi.dp(context, 28));
@@ -428,6 +435,24 @@ final class AssistantComposer extends FrameLayout {
         return free != null;
     }
 
+    /** It stands in the glass of a place's Dock, under the chat that is open there: its pieces are washes of the ink. */
+    private boolean inDock;
+
+    void setInDock(boolean inDock) {
+        if (this.inDock == inDock) return;
+        this.inDock = inDock;
+        orderPills();
+        sizeLine();
+        refreshLine();
+    }
+
+    /** In the Dock what the question goes with stands first, and the model at the row's end. */
+    private void orderPills() {
+        chipRow.removeAllViews();
+        for (View each : inDock ? new View[] {seen, extras, chips, pill, spring, model} : new View[] {pill, model, own, extras, chips}) chipRow.addView(each);
+        chipScroll.setFillViewport(inDock);
+    }
+
     /** The row the user types in, with the way to the chats: a card stands over it, or in its place. */
     @NonNull View foot() { return foot; }
 
@@ -435,6 +460,8 @@ final class AssistantComposer extends FrameLayout {
 
     /** A card is over the page: the pills over the line are out of its way, and with {@code all} so is the line, which it stands in the place of. */
     void setUnderCard(boolean under, boolean all) {
+        // In the Dock the card stands over the line, not on it.
+        if (inDock) under = all = false;
         fade(foot, under && all);
         if (chipScroll.getParent() == column) fade(chipScroll, under);
     }
@@ -539,11 +566,11 @@ final class AssistantComposer extends FrameLayout {
     }
 
     private int linePx() {
-        return AssistantUi.dp(this, isFree() && !chipsInLine() ? LINE_DP : LOW_DP);
+        return AssistantUi.dp(this, isFree() && !inDock && !chipsInLine() ? LINE_DP : LOW_DP);
     }
 
     private int discPx() {
-        return AssistantUi.dp(this, isFree() && !chipsInLine() ? DISC_DP : LOW_DISC_DP);
+        return AssistantUi.dp(this, isFree() && !inDock && !chipsInLine() ? DISC_DP : LOW_DISC_DP);
     }
 
     /** The line is lower on a plate and on a phone on its side: everything in it and beside it goes with that. */
@@ -575,7 +602,12 @@ final class AssistantComposer extends FrameLayout {
 
     /** Its corners are its line's; with more in it than that it is a card. */
     private int capsuleRadiusPx() {
-        return isCard() && isFree() ? AssistantUi.dp(this, CARD_RADIUS_DP) : linePx() / 2;
+        return isCard() && isFree() ? AssistantUi.dp(this, inDock ? DOCK_CARD_RADIUS_DP : CARD_RADIUS_DP) : linePx() / 2;
+    }
+
+    /** For what the Dock's pieces are filled with: asked as each is made, the button beside the line first. */
+    int pieceRadiusPx() {
+        return capsuleRadiusPx();
     }
 
     private boolean isCard() {
@@ -700,6 +732,28 @@ final class AssistantComposer extends FrameLayout {
         }
     }
 
+    private boolean seesScreen;
+
+    /** The next question is about what is on the screen: a chip says so, and its × leaves that out. */
+    void setScreen(boolean sees) {
+        if (seesScreen == sees) return;
+        seesScreen = sees;
+        fillScreen();
+    }
+
+    private void fillScreen() {
+        seen.removeAllViews();
+        if (!seesScreen) return;
+        LinearLayout chip = chip(chipIcon(R.drawable.ic_ms_terminal), 18f, () -> {
+            if (listener != null) listener.onScreenOff();
+        });
+        TextView words = (TextView) chip.getChildAt(1);
+        words.setTextColor(palette.onSurface);
+        words.setText(R.string.assistant_sees_screen);
+        chip.getChildAt(2).setContentDescription(getContext().getString(R.string.assistant_sees_screen_off));
+        seen.addView(chip, chipGap());
+    }
+
     private boolean sandbox;
     @NonNull private String folder = "";
     private boolean folderChanges;
@@ -740,6 +794,8 @@ final class AssistantComposer extends FrameLayout {
     @NonNull
     private android.graphics.drawable.Drawable pillGround(boolean taps) {
         float corner = CHIP_DP / 2f;
+        if (inDock && taps) return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.onSurface, 41)), null,
+            AssistantUi.fill(android.graphics.Color.WHITE, AssistantUi.dp(this, corner)));
         android.graphics.drawable.Drawable ground = isFree() && plate == null
             ? new AssistantGlass(palette, body, corner, getResources().getDisplayMetrics().density)
             : AssistantUi.fill(ColorUtils.setAlphaComponent(palette.onSurface, 26), AssistantUi.dp(this, corner));
@@ -979,6 +1035,11 @@ final class AssistantComposer extends FrameLayout {
     }
 
     /** What it is at was tapped: its checklist opens over the line, and the user can write into the answer either way. */
+    /** The field takes the keys, and the keyboard comes. */
+    void write() {
+        type();
+    }
+
     private void tapWork() {
         if (work != null && work.plan != null) openPlan(true);
         else type();
@@ -1082,7 +1143,7 @@ final class AssistantComposer extends FrameLayout {
         AssistantUi.setVisible(model, alone);
         AssistantUi.setVisible(chatsHold, alone && (reviewing || isFree() && (free == null || free.chats)) && !asks);
         // Over a Dock's rows they keep their room: its edge would move with every answer.
-        AssistantUi.setVisible(chipScroll, !isFree() || !says && !asks && !reviewing);
+        AssistantUi.setVisible(chipScroll, !isFree() || (inDock || !says) && !asks && !reviewing);
         dressWork();
         int over = Math.max(0, (linePx() - field.getLineHeight()) / 2);
         int in = AssistantUi.dp(this, share.getVisibility() == VISIBLE ? 4 : 18);
@@ -1195,6 +1256,7 @@ final class AssistantComposer extends FrameLayout {
         notice.setPalette(p);
         dressFolder();
         fillOwn();
+        fillScreen();
         fillExtras();
         fillChips();
         AssistantUi.tint(cancel, p.onSurface);

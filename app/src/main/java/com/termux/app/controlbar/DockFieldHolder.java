@@ -166,6 +166,8 @@ final class DockFieldHolder extends FrameLayout {
         if (getTranslationX() != view.getTranslationX()) setTranslationX(view.getTranslationX());
         // Taller than the card is yet, it comes out from under its plate's edge, or over its foot when it hangs from that edge.
         int over = Math.max(0, (int) Math.ceil(view.fieldEdgePx() - top - 0.5f));
+        if (getChildCount() > 0 && getChildAt(0) instanceof com.termux.app.page.PlaceLine.Rises)
+            ((com.termux.app.page.PlaceLine.Rises) getChildAt(0)).setOverEdgePx(over);
         int foot = Math.max(over, getHeight() - Math.max(0, (int) Math.ceil(top + getHeight() - view.fieldFootMostPx() - 0.5f)));
         if (over == 0 && foot == getHeight()) {
             if (getClipBounds() != null) setClipBounds(null);

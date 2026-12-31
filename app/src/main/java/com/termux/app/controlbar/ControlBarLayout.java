@@ -1477,7 +1477,7 @@ public final class ControlBarLayout {
 
     /** As above for the page whose Dock is {@code dock}'s: Home's, or the Assistant's. */
     public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp, @NonNull com.termux.app.controlbar.dock.DockLayoutKind dock) {
-        if (mBar.dockKind() != dock) {
+        if (mBar.dockKind() != dock || mBar.isOver(dock)) {
             boolean typing = typingFor(keyboardUp);
             return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(), drawnOf(reservedStackPx), marginPx(),
                 px(mBar.restDp(dock, formFor(keyboardUp, false).isRail(), typing)));

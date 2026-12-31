@@ -332,4 +332,12 @@
     <string name="assistant_missed_keep">No enviar</string>
     <string name="assistant_missed_kept">Tus notificaciones no se envían a %1$s, así que no puede resumirlas.</string>
     <string name="assistant_missed_change">Cambiar</string>
+    <string name="assistant_sees_screen">Esta pantalla</string>
+    <string name="assistant_sees_screen_off">No mostrarle esta pantalla</string>
+    <string name="assistant_open_page">Abrir en la página</string>
+    <plurals name="assistant_files_changed">
+        <item quantity="one">%1$d archivo cambiado</item>
+        <item quantity="many">%1$d de archivos cambiados</item>
+        <item quantity="other">%1$d archivos cambiados</item>
+    </plurals>
 </resources>

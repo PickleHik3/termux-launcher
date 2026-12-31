@@ -317,4 +317,11 @@
     <string name="assistant_missed_keep">Nicht senden</string>
     <string name="assistant_missed_kept">Deine Benachrichtigungen werden nicht an %1$s gesendet und können dort nicht zusammengefasst werden.</string>
     <string name="assistant_missed_change">Ändern</string>
+    <string name="assistant_sees_screen">Dieser Bildschirm</string>
+    <string name="assistant_sees_screen_off">Diesen Bildschirm nicht zeigen</string>
+    <string name="assistant_open_page">Auf der Seite öffnen</string>
+    <plurals name="assistant_files_changed">
+        <item quantity="one">%1$d Datei geändert</item>
+        <item quantity="other">%1$d Dateien geändert</item>
+    </plurals>
 </resources>

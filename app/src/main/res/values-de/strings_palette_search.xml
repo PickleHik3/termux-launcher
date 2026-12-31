@@ -32,6 +32,7 @@
     <string name="palette_words_wall_terminal">Kommandozeile|Konsole</string>
     <string name="palette_words_wall_display">Linux-Desktop|grafische Apps</string>
     <string name="palette_words_wall_assistant">Chatbot|KI fragen</string>
+    <string name="palette_words_assistant_call">KI fragen|zu diesem Bildschirm|hilf mir hier</string>
     <string name="palette_words_assistant_chats">Verlauf|frühere Chats</string>
     <string name="palette_words_assistant_new_chat">etwas Neues fragen|von vorn anfangen</string>
     <string name="palette_words_assistant_share_terminal">Datei, Bild oder Dokument hinzufügen, KI ein Terminal zeigen</string>

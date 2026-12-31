@@ -88,6 +88,7 @@ final class CommandPaletteSynonyms {
             R.string.palette_words_wall_display);
         put(synonyms, context, LauncherToolRegistry.TOOL_WALL_ASSISTANT,
             R.string.palette_words_wall_assistant);
+        put(synonyms, context, LauncherToolRegistry.TOOL_ASSISTANT_CALL, R.string.palette_words_assistant_call);
         put(synonyms, context, LauncherToolRegistry.TOOL_ASSISTANT_CHATS, R.string.palette_words_assistant_chats);
         put(synonyms, context, LauncherToolRegistry.TOOL_ASSISTANT_NEW_CHAT, R.string.palette_words_assistant_new_chat);
         put(synonyms, context, LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL, R.string.palette_words_assistant_share_terminal);

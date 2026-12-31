@@ -74,11 +74,13 @@ public final class PageDockLink implements PageDock {
         @Nullable private View view;
         @Nullable private Seat seat;
         @Nullable private Boolean told;
+        private boolean whole;
 
         @Override
-        public void setLine(@Nullable View next) {
-            if (view == next) return;
+        public void setLine(@Nullable View next, boolean all) {
+            if (view == next && whole == all) return;
             view = next;
+            whole = all;
             sync();
         }
 
@@ -96,13 +98,19 @@ public final class PageDockLink implements PageDock {
                 told = inDock;
                 seat.stands(inDock);
             }
-            if (holder == null) return;
+            if (holder == null || bar == null) return;
             View now = inDock ? view : null;
+            // Before the view is changed: the card goes from one height to the next once.
+            bar.lineTakesRows(now != null && whole);
             if (holder.getChildCount() == 0 ? now == null : holder.getChildAt(0) == now) return;
             holder.removeAllViews();
-            if (now != null) holder.addView(now, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            if (now != null) {
+                holder.addView(now, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                // Also when it is as tall as what stood there.
+                holder.post(bar::fieldSized);
+            }
             // Its height comes with its layout; with none it is gone now.
-            else if (bar != null) bar.fieldSized();
+            else bar.fieldSized();
         }
     }
 
@@ -115,10 +123,21 @@ public final class PageDockLink implements PageDock {
         sync();
     }
 
+    private boolean lent;
+
+    @Override
+    public void lendField(boolean lent) {
+        if (this.lent == lent) return;
+        this.lent = lent;
+        sync();
+        // Nothing of the page's Dock is there: the field has what that would.
+        if (seat != null) seat.alone(lent || alone);
+    }
+
     /** Also of a side Dock, which goes while the keyboard is up. */
     private void setAlone(boolean alone) {
         this.alone = alone;
-        if (seat != null) seat.alone(alone);
+        if (seat != null) seat.alone(lent || alone);
     }
 
     @Override
@@ -137,7 +156,7 @@ public final class PageDockLink implements PageDock {
         View field = this.field;
         Seat seat = this.seat;
         if (field == null || seat == null) return;
-        boolean inDock = holder != null && bar != null && bar.takesField();
+        boolean inDock = !lent && holder != null && bar != null && bar.takesField();
         if (docked != null && docked == inDock) return;
         docked = inDock;
         seat.move(() -> {
@@ -149,7 +168,7 @@ public final class PageDockLink implements PageDock {
                 seat.take(field);
             }
         });
-        seat.alone(alone);
+        seat.alone(lent || alone);
         seat.free(free);
         if (bar != null) bar.fieldSized();
     }

@@ -2073,6 +2073,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return rail ? rows.railDp(typing, mRailScale) : rows.layoutDp(typing);
     }
 
+    /** Whether a chat is open in {@code kind}'s Dock and stands over that place, which keeps the room it had. */
+    boolean isOver(@NonNull DockLayoutKind kind) {
+        return kind.onHome() && kind != DockLayoutKind.ASSISTANT && foldsRows(kind);
+    }
+
     /** The layout in front. */
     @NonNull
     DockLayoutKind dockKind() {
@@ -2166,6 +2171,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The field came, went or asks for another height. */
     void fieldSized() {
+        mLineTakesRows = mLineAsksRows;
         syncButtonRows();
         syncField();
     }
@@ -2189,13 +2195,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private boolean mFieldMoves;
 
+    /**
+     * The line has the rows' room too: a chat is open in the Dock ({@link com.termux.app.page.PlaceLine#setLine}). Asked
+     * for as the view changes, and so from when that is measured on: the card goes from one height to the next once.
+     */
+    private boolean mLineAsksRows, mLineTakesRows;
+
+    void lineTakesRows(boolean takes) {
+        mLineAsksRows = takes;
+    }
+
     private float fieldDp(@NonNull DockLayoutKind kind) {
         DockFieldHolder field = fieldOf(kind);
         return field == null ? 0f : field.roomDp();
     }
 
     private boolean foldsRows(@NonNull DockLayoutKind kind) {
-        return kind == DockLayoutKind.ASSISTANT && mField != null && takesField() && (mFieldFolds && !mTyping || standsFree());
+        if (kind != DockLayoutKind.ASSISTANT) return mLineTakesRows && takesField();
+        return mField != null && takesField() && (mFieldFolds && !mTyping || standsFree());
     }
 
     /** The page's field stands free of the bar, which draws nothing and still hears every swipe. */
@@ -2334,8 +2351,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     private DockButtonRows restRows(@NonNull DockLayoutKind kind) {
         DockLayout layout = drawnLayout(kind);
-        return DockButtonRows.of(layout == null ? null : layout.atRest(),
-            ControlBarPlacement.Place.of(kind.onHome())).withField(fieldDp(kind));
+        boolean open = kind != DockLayoutKind.ASSISTANT && foldsRows(kind);
+        // A chat open in the Dock takes its room from the Workspaces; over Home it stands, whose widgets keep their places.
+        return DockButtonRows.of(layout == null || open && !kind.onHome() ? null : layout.atRest(),
+            ControlBarPlacement.Place.of(kind.onHome())).withField(open && kind.onHome() ? 0f : fieldDp(kind));
     }
 
     /** Whether a Workspace's Dock in {@code form} has the keyboard's handle under it, Home in front or not. */

@@ -515,6 +515,12 @@ public final class AssistantEngine implements Conversation.Runner {
         if (shell != null) shell.beginChat(chatId);
     }
 
+    /** Whether a picture sent now is looked at; {@code coding}: a coding agent answers, which opens a picture's file with its own model. */
+    boolean seesPictures(boolean coding) {
+        AssistantAgent agent = kit.agent;
+        return coding || agent == null || agent.takesImages();
+    }
+
     /** The user no longer shares pane {@code pane} with the chat. */
     void takenBack(long chatId, int pane) {
         kit.approvals.forget(chatId, pane);
@@ -684,9 +690,7 @@ public final class AssistantEngine implements Conversation.Runner {
     private List<AgentImage> copies(long chatId, @NonNull List<File> files) {
         List<AgentImage> out = new java.util.ArrayList<>();
         if (files.isEmpty()) return out;
-        AssistantAgent agent = kit.agent;
-        // A coding agent opens a picture's file with its own model.
-        boolean sees = agent == null || agent.takesImages() || store.agentOf(chatId) != null;
+        boolean sees = seesPictures(store.agentOf(chatId) != null);
         for (File file : files) {
             try {
                 out.add(copy(chatId, file, sees));

@@ -96,11 +96,18 @@ final class AssistantAskView extends LinearLayout {
     private final ImageButton end;
     @NonNull private final Answers listener;
     @Nullable private Runnable onStop;
+    /** What is asked, in its scroll. */
+    private final LinearLayout said;
     /** It stands in a window of its own, which is never as wide as a screen on its side. */
     private boolean narrow;
     @Nullable private Question question;
     private long since;
     private AssistantUi.Palette palette;
+
+    /** Away from its chat a tap on what is asked leads there. */
+    void setOnAsked(@NonNull Runnable opens) {
+        for (View each : new View[] {asked, said}) each.setOnClickListener(v -> opens.run());
+    }
 
     AssistantAskView(@NonNull Context context, @NonNull Answers listener) {
         super(context);
@@ -144,6 +151,7 @@ final class AssistantAskView extends LinearLayout {
         cp.setMarginEnd(AssistantUi.dp(context, OVER_END_DP));
         all.addView(choices, cp);
         block = new Command(context, all);
+        said = all;
         words.addView(block, wide());
         asked.addView(words, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         takes = AssistantUi.text(context);
@@ -476,7 +484,7 @@ final class AssistantAskView extends LinearLayout {
         boolean setMost(int px) {
             if (mostPx == px) return false;
             mostPx = px;
-            forceLayout();
+            for (View at = this; at != AssistantAskView.this; at = (View) at.getParent()) at.forceLayout();
             AssistantAskView.this.forceLayout();
             return true;
         }

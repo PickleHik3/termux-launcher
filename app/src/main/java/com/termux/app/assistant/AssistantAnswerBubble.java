@@ -64,7 +64,18 @@ final class AssistantAnswerBubble extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        super.onMeasure(AssistantThreadAdapter.bubbleWidth(this, widthSpec), heightSpec);
+        super.onMeasure(plain ? widthSpec : AssistantThreadAdapter.bubbleWidth(this, widthSpec), heightSpec);
+    }
+
+    private boolean plain;
+
+    /** Its words stand with no bubble round them, as wide as the thread. */
+    void setPlain(boolean plain) {
+        if (this.plain == plain) return;
+        this.plain = plain;
+        int side = plain ? 0 : AssistantUi.dp(this, AssistantThreadAdapter.WORDS_SIDE_DP), over = plain ? 0 : AssistantUi.dp(this, AssistantThreadAdapter.WORDS_OVER_DP);
+        column.setPadding(side, over, side, over);
+        requestLayout();
     }
 
     // ------------------------------------------------------------------------------ held

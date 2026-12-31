@@ -210,7 +210,7 @@ final class AssistantInk {
             && a.onSecondaryContainer == b.onSecondaryContainer && a.outline == b.outline
             && a.outlineVariant == b.outlineVariant && a.error == b.error
             && a.errorContainer == b.errorContainer && a.onErrorContainer == b.onErrorContainer
-            && a.success == b.success;
+            && a.success == b.success && a.plain == b.plain;
     }
 
     /**
@@ -259,11 +259,14 @@ final class AssistantInk {
     /** {@code colour} from the screen's top to its foot, never less than {@code least} of 255 of it. */
     @NonNull
     static android.graphics.drawable.Drawable scrim(@ColorInt int colour, boolean dark, int least) {
-        int[] alphas = dark ? SCRIM_DARK_ALPHAS : SCRIM_LIGHT_ALPHAS, colours = new int[3];
-        for (int i = 0; i < 3; i++) colours[i] = ColorUtils.setAlphaComponent(colour, Math.max(least, alphas[i]));
+        int[] alphas = dark ? SCRIM_DARK_ALPHAS : SCRIM_LIGHT_ALPHAS;
+        int top = Math.max(least, alphas[0]), middle = Math.max(least, alphas[1]), foot = Math.max(least, alphas[2]);
+        // The middle stands three fifths down. Android 9 has no way to say where a colour stands, so there is one at each fifth.
+        int[] colours = {top, (2 * top + middle) / 3, (top + 2 * middle) / 3, middle, (middle + foot) / 2, foot};
+        for (int i = 0; i < colours.length; i++) colours[i] = ColorUtils.setAlphaComponent(colour, colours[i]);
         android.graphics.drawable.GradientDrawable ground = new android.graphics.drawable.GradientDrawable();
         ground.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
-        ground.setColors(colours, new float[] {0f, .6f, 1f});
+        ground.setColors(colours);
         return ground;
     }
 

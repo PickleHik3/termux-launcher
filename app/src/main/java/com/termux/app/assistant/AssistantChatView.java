@@ -39,6 +39,15 @@ final class AssistantChatView extends LinearLayout {
 
         /** What an answer changed is seen in the chat's place, or no longer. */
         void onReviews(boolean on);
+
+        /** The chat is wanted on its page, from the Dock. */
+        void onOpenPage();
+    }
+
+    /** What the chat asks of the Dock it is open in. */
+    interface InDock {
+        /** The tallest it may stand there now, px; {@code card}: with a card in it. */
+        int mostPx(boolean card);
     }
 
     /** The chat's room at its sides, dp. */
@@ -51,6 +60,8 @@ final class AssistantChatView extends LinearLayout {
     private final AssistantEmptyPage empty;
     private final ImageButton jump;
     private final AssistantQuestionLine line;
+    /** In the Dock, where the thread ends: the way to the page. */
+    private final ImageButton corner;
     private final AssistantComposer composer;
     /** Where the field stands while no Dock holds it. */
     private final Foot foot;
@@ -87,7 +98,7 @@ final class AssistantChatView extends LinearLayout {
             @Override protected boolean isPaddingOffsetRequired() { return true; }
             // Lifted with the foot, it fades where its room starts, not at its own top above that.
             @Override protected int getTopPaddingOffset() { return carriedPx() - getPaddingTop(); }
-            @Override protected int getBottomPaddingOffset() { return getPaddingBottom() + carriedPx() - footLiftPx; }
+            @Override protected int getBottomPaddingOffset() { return getPaddingBottom() + carriedPx() - footLiftPx - overEdgePx; }
             // As strong as what is hidden there is tall: a message that is hardly cut is hardly faded.
             @Override protected float getTopFadingEdgeStrength() {
                 int top = carriedPx();
@@ -133,7 +144,7 @@ final class AssistantChatView extends LinearLayout {
         thread.setAdapter(adapter);
         thread.setItemAnimator(null);
         thread.addItemDecoration(new AssistantThreadAdapter.Gap());
-        ride = new AssistantThreadRide(thread, () -> thread.getHeight() - footLiftPx + carriedPx());
+        ride = new AssistantThreadRide(thread, () -> thread.getHeight() - footLiftPx - overEdgePx + carriedPx());
         thread.addItemDecoration(ride);
         thread.setClipToPadding(false);
         thread.setPadding(AssistantUi.dp(context, SIDE_DP), AssistantUi.dp(context, 8), AssistantUi.dp(context, SIDE_DP),
@@ -155,6 +166,16 @@ final class AssistantChatView extends LinearLayout {
         jp.setMarginEnd(AssistantUi.dp(context, 12));
         threadFrame.addView(jump, jp);
         addView(threadFrame, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        corner = AssistantUi.iconButton(context, R.drawable.ic_ms_open_in_full, R.string.assistant_open_page, 0, 21f, AssistantThreadAdapter.CORNER_DP + 4);
+        corner.setTooltipText(context.getString(R.string.assistant_open_page));
+        corner.setVisibility(GONE);
+        corner.setOnClickListener(v -> {
+            if (listener != null) listener.onOpenPage();
+        });
+        FrameLayout.LayoutParams op = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
+        op.setMarginEnd(AssistantUi.dp(context, SIDE_DP - 11));
+        threadFrame.addView(corner, op);
 
         int inset = AssistantUi.dp(context, FOOT_DP);
         composer = new AssistantComposer(context, palette);
@@ -257,11 +278,119 @@ final class AssistantChatView extends LinearLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         // Asked before the list has its new height; a second measure in the same pass is too late.
         if (layout.getHeight() == thread.getHeight()) stoodAtEnd = atBottom();
+        if (inDock != null) {
+            measureInDock(widthMeasureSpec);
+            return;
+        }
         if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
             roomPx = MeasureSpec.getSize(heightMeasureSpec);
             foot.most = Math.max(0, roomPx - getPaddingTop() - getPaddingBottom());
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+    }
+
+    // ------------------------------------------------------------------------------ in the Dock
+
+    /** The Dock it is open in; null on its page. */
+    @Nullable private InDock inDock;
+    private final AssistantDockFit fit = new AssistantDockFit();
+    /** A card of the chat's, in the thread's place; null for none. And how tall that may be, px. */
+    @Nullable private View card;
+    private boolean cardCovers;
+    private int cardMost;
+    /** So much more at once while an answer is written: about three lines. */
+    private static final int GROWS_DP = 72;
+    /** Less room than this for the thread, and it has none: a question of the agent's may take the most of it. */
+    private static final int LEAST_DP = 56;
+
+    /** It is open in the Dock, as a text on that one's glass and as tall as what there is to read, or (null) on its page again. */
+    void setInDock(@Nullable InDock dock) {
+        if (inDock == dock) return;
+        if ((inDock == null) == (dock == null)) {
+            inDock = dock;
+            return;
+        }
+        inDock = dock;
+        composer.setInDock(dock != null);
+        fit.startOver();
+        setOverEdgePx(0);
+        setFootLiftPx(0);
+        int side = AssistantUi.dp(this, dock != null ? DOCK_SIDE_DP : SIDE_DP), inset = AssistantUi.dp(this, dock != null ? 2 : FOOT_DP);
+        thread.setPadding(side, AssistantUi.dp(this, dock != null ? 14 : 8), side, AssistantUi.dp(this, dock != null ? 6 : 16));
+        foot.setPadding(inset, 0, inset, inset);
+        AssistantUi.setVisible(corner, dock != null);
+        // On the page a chat stands at its end, or at the last question where what came after it fills the page.
+        opens = true;
+        followEnd(false);
+        requestLayout();
+    }
+
+    private static final int DOCK_SIDE_DP = 14;
+
+    boolean isInDock() { return inDock != null; }
+
+    /** {@code view} stands where the thread does, {@code covers}: in the field's place too; null: the thread again. */
+    void setCard(@Nullable View view, boolean covers, int mostPx) {
+        if (card == view) return;
+        if (card != null) {
+            card.setTranslationY(0f);
+            card.setClipBounds(null);
+            removeView(card);
+        }
+        card = view;
+        cardCovers = covers;
+        cardMost = mostPx;
+        if (view != null) addView(view, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        AssistantUi.setVisible(foot, view == null || !covers);
+        threadFrame.setVisibility(view == null ? VISIBLE : INVISIBLE);
+        requestLayout();
+    }
+
+    /** What there is to read, px: the thread less the room that is empty over and under it. */
+    private int readPx() {
+        if (!inChat || adapter.getItemCount() == 0) return 0;
+        if (changes != null) return Integer.MAX_VALUE;
+        View first = thread.getChildCount() == 0 ? null : thread.getChildAt(0);
+        if (first == null || thread.getHeight() == 0) return fit.stands();
+        int over = thread.getChildLayoutPosition(first) == 0 ? Math.max(0, layout.getDecoratedTop(first) - thread.getPaddingTop()) : 0;
+        return thread.getHeight() - layout.roomPx() - over;
+    }
+
+    private void measureInDock(int widthSpec) {
+        int wide = MeasureSpec.getSize(widthSpec), most = Math.max(1, inDock.mostPx(card != null));
+        int exact = MeasureSpec.makeMeasureSpec(wide, MeasureSpec.EXACTLY);
+        foot.most = most;
+        if (foot.getVisibility() != GONE) foot.measure(exact, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST));
+        int under = foot.getVisibility() == GONE ? 0 : foot.getMeasuredHeight(), room = Math.max(0, most - under);
+        // The thread is laid out for all the room there is; how much of that shows is no layout of its own.
+        threadFrame.measure(exact, MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY));
+        int shown;
+        if (card != null) {
+            card.measure(exact, MeasureSpec.makeMeasureSpec(Math.min(room, cardMost), MeasureSpec.AT_MOST));
+            shown = card.getMeasuredHeight();
+        } else {
+            shown = room < LEAST_DP * density ? 0 : fit.next(readPx(), room, Math.round(GROWS_DP * density), writes);
+        }
+        setMeasuredDimension(wide, shown + under);
+    }
+
+    private void layOutInDock(int wide, int tall) {
+        int under = foot.getVisibility() == GONE ? 0 : foot.getMeasuredHeight(), shown = tall - under, room = threadFrame.getMeasuredHeight();
+        threadFrame.layout(0, 0, wide, room);
+        foot.layout(0, room, wide, room + under);
+        if (card != null) card.layout(0, 0, wide, shown);
+        cutCard();
+        // It ends where the foot is lifted to.
+        footLiftPx = -1;
+        setFootLiftPx(room - shown);
+    }
+
+    /** After a layout of the thread: what there is to read may be taller now, or lower. */
+    private void fitDock() {
+        if (inDock == null || card != null || thread.hasPendingAdapterUpdates()) return;
+        int stood = fit.stands(), room = threadFrame.getHeight();
+        if (room < LEAST_DP * density) return;
+        if (fit.next(readPx(), room, Math.round(GROWS_DP * density), writes) != stood) requestLayout();
     }
 
     private final float density;
@@ -278,6 +407,7 @@ final class AssistantChatView extends LinearLayout {
         eachFrame.run();
         if (!laidOut) return;
         laidOut = false;
+        fitDock();
         updateJump();
         placeLine();
     }
@@ -294,9 +424,14 @@ final class AssistantChatView extends LinearLayout {
         pipeline.arm(FrameStep.ASSISTANT_THREAD, isAttachedToWindow());
     }
 
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    FramePipeline framesForTest() { return frames; }
+
     /** What is shown next is another chat. */
     void startOver() {
         ride.startOver();
+        fit.startOver();
         layout.letGo();
         opens = true;
         setReading(false);
@@ -335,6 +470,7 @@ final class AssistantChatView extends LinearLayout {
         footLiftPx = lift;
         if (!slackKnown) slackPx = atBottom() && !waitsAtQuestion() ? layout.roomPx() : Integer.MAX_VALUE;
         jump.setTranslationY(-lift);
+        corner.setTranslationY(-lift);
         // Where the page it lands on has it.
         empty.setTranslationY(-lift * AssistantEmptyPage.OVER);
         foot.setTranslationY(-lift);
@@ -350,7 +486,26 @@ final class AssistantChatView extends LinearLayout {
     private boolean slackKnown;
 
     private int carriedPx() {
-        return Math.max(0, footLiftPx - slackPx);
+        // In the Dock as much shows as there is to read: nothing of it is under the foot.
+        return inDock != null ? 0 : Math.max(0, footLiftPx - slackPx);
+    }
+
+    private int overEdgePx;
+
+    /** So much of the Dock's card is not there yet: what is read stands at its edge and comes up with that, from under the foot. */
+    void setOverEdgePx(int px) {
+        int over = inDock == null ? 0 : px;
+        if (over == overEdgePx) return;
+        overEdgePx = over;
+        threadFrame.setTranslationY(over);
+        cutCard();
+        cutThread();
+    }
+
+    private void cutCard() {
+        if (card == null) return;
+        card.setTranslationY(overEdgePx);
+        card.setClipBounds(overEdgePx == 0 ? null : new android.graphics.Rect(0, 0, card.getWidth(), Math.max(0, card.getHeight() - overEdgePx)));
     }
 
     /** The thread as far as the lifted foot; a layout under the lift moves its bottom. */
@@ -358,10 +513,10 @@ final class AssistantChatView extends LinearLayout {
         if (footLiftPx == 0) slackKnown = false;
         thread.setTranslationY(-carriedPx());
         placeLine();
-        if (footLiftPx == 0) {
+        if (footLiftPx + overEdgePx == 0) {
             threadFrame.setClipBounds(null);
         } else {
-            threadShown.set(0, 0, threadFrame.getWidth(), Math.max(0, threadFrame.getHeight() - footLiftPx));
+            threadShown.set(0, 0, threadFrame.getWidth(), Math.max(0, threadFrame.getHeight() - footLiftPx - overEdgePx));
             threadFrame.setClipBounds(threadShown);
         }
         // The thread fades at the edges it is cut at.
@@ -375,7 +530,8 @@ final class AssistantChatView extends LinearLayout {
         int before = thread.getHeight();
         View mark = thread.getChildCount() == 0 ? null : thread.getChildAt(thread.getChildCount() - 1);
         int position = mark == null ? -1 : thread.getChildLayoutPosition(mark), top = mark == null ? 0 : mark.getTop();
-        super.onLayout(changed, l, t, r, b);
+        if (inDock != null) layOutInDock(r - l, b - t);
+        else super.onLayout(changed, l, t, r, b);
         if (stoodAtEnd && thread.getHeight() < before && !atBottom() && !waitsAtQuestion()) thread.scrollBy(0, PAST_THE_END_PX);
         View now = thread.getHeight() <= before || position < 0 ? null : layout.findViewByPosition(position);
         if (now != null) {
@@ -398,6 +554,7 @@ final class AssistantChatView extends LinearLayout {
         empty.applyPalette(p);
         line.applyPalette(p);
         AssistantUi.tint(jump, p.onSurface);
+        AssistantUi.tint(corner, p.onSurface);
         // It stands over words.
         jump.setBackground(new AssistantGlass(p, AssistantGlass.Body.CARD, JUMP_DP / 2f, density));
         adapter.setPalette(p);
@@ -410,7 +567,8 @@ final class AssistantChatView extends LinearLayout {
             placeLine();
             requestLayout();
         }
-        AssistantUi.setVisible(empty, show);
+        // In the Dock there is the field alone, for a question about the place over it.
+        AssistantUi.setVisible(empty, show && inDock == null);
     }
 
     // ------------------------------------------------------------------------------ what was changed
@@ -516,7 +674,8 @@ final class AssistantChatView extends LinearLayout {
             return;
         }
         headsForEnd = false;
-        layout.stand(asks);
+        // In the Dock what was asked last and its answer are all there is to see, until the user scrolls up.
+        layout.stand(asks || inDock != null);
         opens = asks = false;
         setReading(false);
         showJump(false);
@@ -590,8 +749,10 @@ final class AssistantChatView extends LinearLayout {
                 if (!adapter.isQuestion(position) && !adapter.leadsIn(position)) continue;
                 View row = thread.getChildAt(i);
                 int bottom = row.getBottom() - carriedPx();
-                if (bottom >= high) {
-                    shown = Math.min(shown, Math.max(0, row.getTop() - carriedPx() - AssistantUi.dp(this, AssistantThreadAdapter.ASKED_GAP_DP)));
+                // One that stands where a thread begins is read there, however low it is.
+                if (bottom >= high || row.getTop() - carriedPx() >= thread.getPaddingTop()) {
+                    shown = Math.min(shown, Math.max(0, row.getTop() - carriedPx()
+                        - Math.max(thread.getPaddingTop(), AssistantUi.dp(this, AssistantThreadAdapter.ASKED_GAP_DP))));
                     break;
                 }
                 if (!adapter.isQuestion(position)) continue;
@@ -701,6 +862,8 @@ final class AssistantChatView extends LinearLayout {
             }
         }
         adapter.submit(rows);
+        // The last row has room under it there, and is another one now.
+        if (inDock != null) thread.invalidateItemDecorations();
         // Nothing is laid out again for this.
         if (!thread.hasPendingAdapterUpdates()) held = null;
         placeHeld();
@@ -737,6 +900,7 @@ final class AssistantChatView extends LinearLayout {
     /** It has its place all the time: come into sight in the middle of a layout it would not get one. */
     private void showJump(boolean shown) {
         jump.setVisibility(shown && changes == null ? VISIBLE : INVISIBLE);
+        if (inDock != null) corner.setVisibility(jump.getVisibility() == VISIBLE || changes != null ? INVISIBLE : VISIBLE);
     }
 
     /** About how much of the chat is below what is seen. */

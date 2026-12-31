@@ -530,19 +530,6 @@ public class ConversationTest {
         assertTrue(io.work.isEmpty());
     }
 
-    @Test public void thePageHearsThatTheModelSaysNoMoodWhileItWritesAnAnswer() {
-        long id = chatWith("one");
-        c.attach();
-        c.open(id);
-        settle();
-        runner.moodless = true;
-        assertFalse(c.snapshot().moodless);
-        runner.answering(id, 77);
-        assertTrue(c.snapshot().moodless);
-        runner.moodless = false;
-        assertFalse(c.snapshot().moodless);
-    }
-
     @Test public void aChangeInAnotherChatIsIgnored() {
         long id = chatWith("one", "two");
         c.attach();
@@ -634,13 +621,8 @@ public class ConversationTest {
         long b = chatWith("x", "y");
         c.delete(Collections.singleton(a), false);
         c.loadChats("", false);
-        c.loadRecent();
         settle();
-        assertEquals(1, observer.recent.size());
-        assertEquals(b, observer.recent.get(0).id);
-        for (AssistantChatGroups.Item item : observer.list.items) {
-            if (item.chat != null) assertTrue(item.chat.id != a);
-        }
+        assertEquals(Collections.singletonList(b), listed());
         assertTrue(observer.list.anyChats);
     }
 
@@ -660,13 +642,12 @@ public class ConversationTest {
 
     private List<Long> listed() {
         List<Long> ids = new ArrayList<>();
-        for (AssistantChatGroups.Item item : observer.list.items) if (item.chat != null) ids.add(item.chat.id);
+        for (AssistantChat each : observer.list.found) ids.add(each.id);
         return ids;
     }
 
     private int older() {
-        List<AssistantChatGroups.Item> items = observer.list.items;
-        return items.isEmpty() ? 0 : items.get(items.size() - 1).older;
+        return observer.list.older;
     }
 
     /** The newest first, as the list has them. */
@@ -1112,5 +1093,4 @@ public class ConversationTest {
         settle();
         assertFalse("the Assistant's waits for its model", runner.calls.contains("send " + parent + " and mine"));
     }
-
 }

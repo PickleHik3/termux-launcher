@@ -171,7 +171,8 @@ final class AssistantWorkView extends LinearLayout {
         AssistantThreadAdapter.wrap(title, folded);
         AssistantThreadAdapter.wrap(lines, folded);
         float[] radii = AssistantThreadAdapter.corners(this, folded, r.opensUnder);
-        AssistantThreadAdapter.ground(this, fill, radii);
+        AssistantThreadAdapter.ground(this, p.plain && folded ? Color.TRANSPARENT : fill, radii);
+        title.stand(p.plain && folded);
         // What a finger lights keeps to the corners: the title is the card's top, and all of it while nothing stands under it.
         boolean alone = lines.getChildCount() == 0 && !opens;
         float[] top = radii.clone();
@@ -198,7 +199,7 @@ final class AssistantWorkView extends LinearLayout {
             setOrientation(HORIZONTAL);
             setGravity(Gravity.CENTER_VERTICAL);
             setMinimumHeight(AssistantUi.dp(context, ONE_LINE_DP));
-            setPaddingRelative(AssistantUi.dp(context, AssistantThreadAdapter.FOLD_SIDE_DP), 0, AssistantUi.dp(context, AssistantThreadAdapter.FOLD_END_DP), 0);
+            stand(false);
             says = AssistantUi.text(context);
             says.setSingleLine(true);
             says.setEllipsize(TextUtils.TruncateAt.END);
@@ -213,6 +214,11 @@ final class AssistantWorkView extends LinearLayout {
             LayoutParams sp = new LayoutParams(AssistantUi.dp(context, AssistantThreadAdapter.FOLD_SIGN_DP), AssistantUi.dp(context, AssistantThreadAdapter.FOLD_SIGN_DP));
             sp.setMarginStart(AssistantUi.dp(context, AssistantThreadAdapter.FOLD_GAP_DP));
             addView(sign, sp);
+        }
+
+        /** {@code alone}: its words stand on no ground of their own, and begin where the text does. */
+        void stand(boolean alone) {
+            setPaddingRelative(alone ? 0 : AssistantUi.dp(getContext(), AssistantThreadAdapter.FOLD_SIDE_DP), 0, AssistantUi.dp(getContext(), AssistantThreadAdapter.FOLD_END_DP), 0);
         }
 
         void show(@NonNull AssistantWork did, boolean live, boolean open, boolean same, @NonNull AssistantUi.Palette p) {

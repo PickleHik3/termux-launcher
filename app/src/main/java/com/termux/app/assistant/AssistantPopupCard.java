@@ -82,6 +82,57 @@ public final class AssistantPopupCard {
         void onCard();
     }
 
+    /** Holds the cards in itself, as the chat open in the Dock does: they are no windows there, and have no ground of their own. */
+    interface Shelf {
+        /** {@code covers}: also in the place of the line the user types in; {@code most}: as tall as it may be, px. */
+        void hold(@NonNull View card, boolean covers, int most);
+
+        void letGo(@NonNull View card);
+    }
+
+    @Nullable private Shelf shelf;
+    /** What stands on {@link #shelf}; null for nothing. */
+    @Nullable private View held;
+
+    /** From now on its cards stand on {@code shelf}; null: over the page. The one that is open goes. */
+    void setShelf(@Nullable Shelf shelf) {
+        if (this.shelf == shelf) return;
+        dismiss();
+        this.shelf = shelf;
+    }
+
+    /** Back, for a card on a shelf: a step of its own, or it closes. False when there is none. */
+    boolean back() {
+        if (held == null) return false;
+        if (shown == null || shown.back == null || !shown.back.getAsBoolean()) dismiss();
+        return true;
+    }
+
+    private void shelve(@NonNull Card next, @NonNull Shelf on) {
+        View inside = next.content;
+        if (!next.scrolls) {
+            ScrollView scroll = new ScrollView(owner.getContext());
+            scroll.addView(next.content);
+            inside = scroll;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) inside.setAccessibilityPaneTitle(next.title);
+        held = inside;
+        on.hold(inside, next.covers, AssistantUi.dp(owner.getContext(), next.mostDp));
+        if (under != null) under.onCard();
+    }
+
+    private void unshelve() {
+        View was = held;
+        Card of = shown;
+        if (was == null || shelf == null) return;
+        held = null;
+        shelf.letGo(was);
+        // Its content may be shown again, on another.
+        if (was instanceof ScrollView && of != null && of.content.getParent() == was) ((ScrollView) was).removeAllViews();
+        if (under != null) under.onCard();
+        if (of != null && of.gone != null) of.gone.run();
+    }
+
     /** What stands on a card, where it opens, and how it stands there. */
     static final class Card {
         private final View content;
@@ -148,12 +199,13 @@ public final class AssistantPopupCard {
     }
 
     void dismiss() {
+        unshelve();
         if (popup != null) popup.dismiss();
         popup = null;
     }
 
     boolean isShowing() {
-        return popup != null;
+        return popup != null || held != null;
     }
 
     /** {@code gone} runs once it is closed, however. */
@@ -172,6 +224,10 @@ public final class AssistantPopupCard {
         shown = next;
         content = next.content;
         at = next.at;
+        if (shelf != null) {
+            shelve(next, shelf);
+            return;
+        }
         Context context = owner.getContext();
         boolean layered = isLayered();
         FrameLayout slab = slab(context, layered, next.palette);
@@ -233,6 +289,7 @@ public final class AssistantPopupCard {
 
     /** Its content has become taller or lower. */
     void refit() {
+        if (held != null) held.requestLayout();
         if (popup == null) return;
         Rect place = place();
         popup.update(place.left, place.top, place.width(), place.height());

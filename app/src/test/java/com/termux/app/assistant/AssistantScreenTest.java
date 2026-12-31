@@ -11,28 +11,18 @@ import org.junit.Test;
 /** What Back does on the Assistant's page, from facts alone. */
 public class AssistantScreenTest {
 
-    @Test
-    public void backLetsGoOfTheSelectedChatsThenLeavesHistoryThenTheList() {
+    @Test public void backLowersTheKeyboardThenLeavesTheChangesThenGoesHome() {
         AssistantScreen s = new AssistantScreen();
-        s.setChatsOpen(true);
-        s.setHistoryOpen(true);
-        s.setSelecting(true);
-        assertEquals(BackStep.STOP_SELECTING, s.nextBack());
-        s.setSelecting(false);
-        assertEquals(BackStep.CLOSE_HISTORY, s.nextBack());
-        s.setHistoryOpen(false);
-        assertEquals(BackStep.CLOSE_CHATS, s.nextBack());
-    }
-
-    @Test public void backClosesChatsFirstThenLowersTheKeyboardThenGoesHome() {
-        AssistantScreen s = new AssistantScreen();
-        s.setChatsOpen(true);
+        s.setThreadEmpty(false);
+        s.setReviewing(true);
         s.setFieldFocused(true);
         s.setKeyboardUp(true);
-        assertEquals(BackStep.CLOSE_CHATS, s.nextBack());
-        s.setChatsOpen(false);
         assertEquals(BackStep.LOWER_KEYBOARD, s.nextBack());
+        s.setKeyboardUp(false);
+        assertEquals("the focus alone is nothing to lower there", BackStep.TO_CHAT, s.nextBack());
         s.setFieldFocused(false);
+        assertEquals(BackStep.TO_CHAT, s.nextBack());
+        s.setReviewing(false);
         assertEquals(BackStep.GO_HOME, s.nextBack());
     }
 

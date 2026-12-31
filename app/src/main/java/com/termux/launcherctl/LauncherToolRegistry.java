@@ -251,7 +251,7 @@ public final class LauncherToolRegistry {
                 // A page change is its own read-out: the page slides in. Naming it on the pill
                 // ("Go to Widgets" over Home) was clutter, and wrong (developer, 2026-10-31).
                 TOOL_WALL_GO, TOOL_WALL_WIDGETS, TOOL_WALL_TERMINAL, TOOL_WALL_DISPLAY,
-                TOOL_WALL_ASSISTANT, TOOL_ASSISTANT_CHATS, TOOL_ASSISTANT_NEW_CHAT,
+                TOOL_WALL_ASSISTANT, TOOL_ASSISTANT_CALL, TOOL_ASSISTANT_CHATS, TOOL_ASSISTANT_NEW_CHAT,
                 TOOL_ASSISTANT_SHARE_TERMINAL, TOOL_ASSISTANT_MODEL,
                 TOOL_PANE_FOCUS_LEFT, TOOL_PANE_FOCUS_RIGHT, TOOL_PANE_FOCUS_UP, TOOL_PANE_FOCUS_DOWN,
                 TOOL_WINDOW_NEW, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS,
@@ -483,6 +483,8 @@ public final class LauncherToolRegistry {
     public static final String TOOL_WALL_TERMINAL = "wall.terminal";
     public static final String TOOL_WALL_DISPLAY = "wall.display";
     public static final String TOOL_WALL_ASSISTANT = "wall.assistant";
+    /** The Assistant comes over what is in front, which it sees. */
+    public static final String TOOL_ASSISTANT_CALL = "assistant.call";
     /** The Assistant's page comes forward for each: its chats, a new one, a terminal to share, the model. */
     public static final String TOOL_ASSISTANT_CHATS = "assistant.chats";
     public static final String TOOL_ASSISTANT_NEW_CHAT = "assistant.new_chat";
@@ -815,6 +817,10 @@ public final class LauncherToolRegistry {
             "Show the Assistant page, adding it first when there is none.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_wall_assistant, R.string.tool_desc_wall_assistant, null);
+        addUi(map, TOOL_ASSISTANT_CALL,
+            "Call the Assistant over what is in front: its text field takes the Dock, and it sees the panes on the screen.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WALL, R.string.tool_assistant_call, R.string.tool_desc_assistant_call, null);
         addUi(map, TOOL_ASSISTANT_CHATS,
             "Show the Assistant's chats.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,

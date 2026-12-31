@@ -55,6 +55,11 @@ final class AssistantFilesView extends HorizontalScrollView {
         if (!changes.equals(shown)) scrollTo(0, 0);
         shown = changes;
         row.removeAllViews();
+        setFillViewport(p.plain);
+        if (p.plain) {
+            row.addView(together(changes, p), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            return;
+        }
         for (AssistantJob.Change each : changes) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(AssistantUi.dp(this, WIDE_DP), AssistantUi.dp(this, HIGH_DP));
             if (row.getChildCount() > 0) lp.setMarginStart(AssistantUi.dp(this, GAP_DP));
@@ -74,18 +79,65 @@ final class AssistantFilesView extends HorizontalScrollView {
     /** "+2 −1", each in its colour; or that it was put back. */
     @NonNull
     static CharSequence count(@NonNull Context c, @NonNull AssistantJob.Change change, @NonNull AssistantUi.Palette p) {
-        if (change.isUndone()) return c.getString(R.string.assistant_card_undone);
+        return change.isUndone() ? c.getString(R.string.assistant_card_undone) : came(change.plus, change.minus, p);
+    }
+
+    @NonNull
+    private static CharSequence came(int plus, int minus, @NonNull AssistantUi.Palette p) {
         SpannableStringBuilder out = new SpannableStringBuilder();
-        if (change.plus > 0) {
-            out.append("+").append(String.valueOf(change.plus));
+        if (plus > 0) {
+            out.append("+").append(String.valueOf(plus));
             out.setSpan(new ForegroundColorSpan(p.success), 0, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        if (change.minus > 0) {
+        if (minus > 0) {
             int from = out.length() == 0 ? 0 : out.append(" ").length();
-            out.append("−").append(String.valueOf(change.minus));
+            out.append("−").append(String.valueOf(minus));
             out.setSpan(new ForegroundColorSpan(p.stepLoseInk), from, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return out;
+    }
+
+    /** In the Dock: all of them on one line, which opens the changes. */
+    @NonNull
+    private View together(@NonNull List<AssistantJob.Change> changes, @NonNull AssistantUi.Palette p) {
+        Context c = getContext();
+        int plus = 0, minus = 0;
+        boolean undone = true;
+        for (AssistantJob.Change each : changes) {
+            undone &= each.isUndone();
+            if (each.isUndone()) continue;
+            plus += each.plus;
+            minus += each.minus;
+        }
+        LinearLayout line = new LinearLayout(c);
+        line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        line.setMinimumHeight(AssistantUi.dp(c, 48));
+        int hair = Math.max(1, AssistantUi.dp(c, 1));
+        line.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {
+            AssistantUi.fill(p.hair(), 0), new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(p.fillStrong()), null, AssistantUi.fill(android.graphics.Color.WHITE, 0))}) {{
+            setLayerGravity(0, android.view.Gravity.TOP);
+            setLayerHeight(0, hair);
+        }});
+        TextView named = AssistantUi.text(c), count = AssistantUi.text(c);
+        AssistantUi.type(named, 15f, 20f, false, p.onSurface);
+        named.setSingleLine(true);
+        named.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        named.setText(changes.size() == 1 ? name(changes.get(0), changes)
+            : c.getResources().getQuantityString(R.plurals.assistant_files_changed, changes.size(), changes.size()));
+        line.addView(named, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        AssistantUi.type(count, 14f, 20f, false, p.onSurfaceVariant);
+        count.setText(undone ? c.getString(R.string.assistant_card_undone) : came(plus, minus, p));
+        line.addView(count);
+        ImageView more = new ImageView(c);
+        more.setImageResource(R.drawable.ic_assistant_arrow_end);
+        more.setColorFilter(p.onSurfaceVariant);
+        more.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(AssistantUi.dp(c, 20), AssistantUi.dp(c, 20));
+        mp.setMarginStart(AssistantUi.dp(c, 6));
+        line.addView(more, mp);
+        line.setContentDescription(named.getText() + ", " + count.getText());
+        line.setOnClickListener(v -> actions.show(changes.get(0).path));
+        return line;
     }
 
     @NonNull

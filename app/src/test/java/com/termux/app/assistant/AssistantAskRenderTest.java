@@ -196,15 +196,15 @@ public class AssistantAskRenderTest {
             activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
             controller.create().start().resume().visible();
             AssistantUi.Palette palette = AssistantUi.Palette.read(new View(activity));
-            AssistantChatsView chats = new AssistantChatsView(activity, palette);
-            chats.setBackgroundColor(palette.surface);
-            chats.setListener(new AssistantChatsView.Listener() {
+            AssistantChatsView chats = new AssistantChatsView(activity, palette, new AssistantChatsView.Listener() {
                 @Override public void onBack() { }
                 @Override public void onNewChat() { }
                 @Override public void onOpen(long chatId) { }
                 @Override public void onDelete(@NonNull List<Long> chatIds, @NonNull String title) { }
                 @Override public void onHistory() { }
                 @Override public void onQuery(@NonNull String query) { }
+                @Override public void onSearchFocused(boolean focused) { }
+                @Override public void onResized() { }
                 @Override @NonNull public AssistantInboxRow.Actions inbox() {
                     return new AssistantInboxRow.Actions() {
                         @Override public void open(@NonNull AssistantInbox.Row row) { }
@@ -214,6 +214,7 @@ public class AssistantAskRenderTest {
                     };
                 }
             });
+            chats.setBackgroundColor(palette.surface);
             activity.setContentView(chats);
             ConversationFakes.Runner runner = new ConversationFakes.Runner();
             runner.answering(9, 90);
@@ -222,11 +223,11 @@ public class AssistantAskRenderTest {
             inbox.panesChanged();
             List<AssistantInboxRow.Shown> waiting = new java.util.ArrayList<>();
             for (AssistantInbox.Row row : inbox.rows(Arrays.asList(new AssistantChatStore.End(8, AssistantMessage.STATE_COMPLETE, 4, 0)))) {
-                waiting.add(new AssistantInboxRow.Shown(row, row.chatId == 9 ? "Tidy my notes" : "Rename my photos", null, false));
+                waiting.add(new AssistantInboxRow.Shown(row, row.chatId == 9 ? "Tidy my notes" : "Rename my photos", null));
             }
-            List<AssistantChatGroups.Item> items = new java.util.ArrayList<>();
-            for (long id : new long[] {9, 8, 7}) items.add(new AssistantChatGroups.Item(null, new AssistantChat(id, "Chat " + id, id, id)));
-            chats.bind(new AssistantChatsView.Data(AssistantChatGroups.under(waiting, items), java.util.Collections.emptyMap(),
+            List<AssistantChat> items = new java.util.ArrayList<>();
+            for (long id : new long[] {9, 8, 7}) items.add(new AssistantChat(id, "Chat " + id, id, id));
+            chats.bind(new AssistantChatsView.Data(AssistantChatGroups.list(waiting, java.util.Collections.emptyMap(), java.util.Collections.emptyMap(), items, 0),
                 java.util.Collections.emptyMap(), true, "", false), -1L);
             settle();
             capture("inbox-" + theme);

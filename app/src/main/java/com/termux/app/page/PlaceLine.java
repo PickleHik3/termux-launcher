@@ -20,8 +20,14 @@ public interface PlaceLine {
         void stands(boolean inDock);
     }
 
-    /** {@code line} stands over the rows from now on; null takes the one there away. */
-    void setLine(@Nullable View line);
+    /** A line whose upper end stays at the card's edge while that is still on its way up to it. */
+    interface Rises {
+        /** So much of its upper end is over the edge yet, px. */
+        void setOverEdgePx(int px);
+    }
+
+    /** {@code line} stands over the rows from now on, or {@code whole}: in their place; null takes the one there away. */
+    void setLine(@Nullable View line, boolean whole);
 
     void setSeat(@NonNull Seat seat);
 }

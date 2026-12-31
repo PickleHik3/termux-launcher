@@ -10,9 +10,6 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.assistant.face.BotDirector;
-import com.termux.app.assistant.face.FaceClock;
-import com.termux.app.assistant.mood.MoodEngine;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.terminal.TerminalSession;
 
@@ -24,20 +21,11 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
-import java.util.Random;
-
 /** When the AI page's terminal is open, and when a tap on a step would open it. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = android.app.Application.class, qualifiers = "w392dp-h692dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class AssistantTerminalStageTest {
-    private static final FaceClock STILL = new FaceClock() {
-        @Override public long nowMs() { return 0L; }
-        @Override public void postFrame(Runnable r) { }
-        @Override public void postDelayed(Runnable r, long delayMs) { }
-        @Override public void cancel(Runnable r) { }
-    };
-
     private final TerminalSession shell = new TerminalSession("/bin/bash", "/", new String[0], new String[0], 100, null);
     private final AssistantJob runs = job(false), shown = job(true);
     private AssistantTerminalStage stage;
@@ -51,15 +39,14 @@ public class AssistantTerminalStageTest {
     public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         Context context = new android.view.ContextThemeWrapper(activity, com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
-        stage = new AssistantTerminalStage(new AssistantTerminalWindow(context),
-            new BotDirector(STILL, new Random(1), new MoodEngine(MoodEngine.PAGE_HALF_LIFE_SCALE)), new AssistantTerminalStage.Shells() {
+        stage = new AssistantTerminalStage(new AssistantTerminalWindow(context), new AssistantTerminalStage.Shells() {
                 @Override public TerminalSession shellOf(long chatId) { return shell; }
                 @Override public boolean takesPrograms(long chatId) { return true; }
                 @Override public boolean isPrinting(long chatId) { return false; }
                 @Override public void setOpened(@Nullable Runnable opened) { }
                 @Override public boolean show(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { return true; }
                 @Override public void hide(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { hidden++; }
-            }, (x, y, out) -> { }, () -> { });
+            }, () -> { });
         stage.onShown();
     }
 

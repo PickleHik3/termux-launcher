@@ -33,10 +33,27 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         /** The Chats button says that {@code waiting} wait for the user's answer. */
         void waiting(int waiting);
 
+        /** The page is what the user looks at. */
         boolean isPageInFront();
 
         /** Goes to the page; the view it is, or null while there is none. */
         @Nullable AssistantPageView openPage();
+
+        /** The page's view, off the wall, until {@link #takeBack}; {@code wanted} runs when the wall needs it sooner. Null for no page. */
+        @Nullable AssistantPageView lend(@NonNull Runnable wanted);
+
+        void takeBack();
+
+        /** The room over the keyboard, or the screen's edge, for all the Dock may be, px. */
+        int roomPx();
+
+        boolean keyboardUp();
+
+        /** What the user looks at, as they call. */
+        @NonNull AssistantSeen sees();
+
+        /** The chat opened in the Dock, or is away. */
+        void chatChanged(boolean open);
     }
 
     private static final float WIDTH_DP = 400f;
@@ -63,6 +80,8 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     @Nullable private AssistantStatus.Asked open;
     private final PlaceLine place;
     private final AssistantDockLine line;
+    /** The chat, while it is open in the Dock. */
+    private final AssistantDockChat chat;
     /** A Dock along the bottom holds the line. */
     private boolean stands;
 
@@ -85,17 +104,101 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         }, new AssistantDockLine.Host() {
             @Override public void onStop() { status.stop(); }
 
-            @Override public void onLine() { openChat(); }
+            @Override public void onLine() { look(status.chat()); }
         });
+        chat = new AssistantDockChat(context, place, new AssistantDockChat.Host() {
+            @Override @Nullable public AssistantPageView lend(@NonNull Runnable wanted) { return host.lend(wanted); }
+
+            @Override public void takeBack() { host.takeBack(); }
+
+            @Override public int roomPx() { return host.roomPx(); }
+
+            @Override public boolean typing() { return host.keyboardUp(); }
+
+            @Override public void goToPage() { host.openPage(); }
+
+            @Override public void changed(boolean open) {
+                sayLine();
+                host.chatChanged(open);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------------------- open in the Dock
+
+    /** Calls the Assistant over what is in front, which it then sees: its field is the Dock. Called again it goes. */
+    public void call() {
+        if (chat.isOpen()) {
+            // From a key, with a chat before them: they want to write in that.
+            if (chat.isCalled()) chat.close();
+            else if (chat.page() != null) chat.page().write();
+            return;
+        }
+        if (host.isPageInFront()) {
+            write(host.openPage());
+            return;
+        }
+        AssistantSeen seen = host.sees();
+        if (stands && chat.call(seen)) return;
+        // A Dock beside the place has no room for a field: the page has.
+        AssistantPageView page = host.openPage();
+        if (page == null) {
+            seen.forget();
+            return;
+        }
+        page.beginCall(seen);
+        seen.whenPictured(picture -> {
+            if (!page.callSees(seen, picture)) seen.forget();
+        });
+        write(page);
+    }
+
+    private static void write(@Nullable AssistantPageView page) {
+        if (page != null) page.write();
+    }
+
+    /** Opens {@code id} in the Dock, or where that has no room for it, on its page. */
+    private void look(long id) {
+        if (stands && !host.isPageInFront() && chat.lookIn(id)) return;
+        AssistantPageView page = host.openPage();
+        if (page != null && id > 0L) page.showChat(id);
+    }
+
+    public boolean isChatOpen() {
+        return chat.isOpen();
+    }
+
+    /** The page's view while it is open here: the keys go to its field. */
+    @Nullable
+    public AssistantPageView page() {
+        return chat.page();
+    }
+
+    /** The place in front changes: what was asked about it is put away with it. */
+    public void closeChat() {
+        chat.close();
+    }
+
+    public boolean onBack() {
+        return chat.onBack();
+    }
+
+    /** Every touch of the window that no popup took. */
+    public void watch(@NonNull android.view.MotionEvent ev) {
+        chat.watch(ev);
     }
 
     public void start() {
         place.setSeat(new PlaceLine.Seat() {
-            @Override public void wear(int ink, int accent) { line.wear(ink, accent); }
+            @Override public void wear(int ink, int accent) {
+                line.wear(ink, accent);
+                chat.wear(ink, accent);
+            }
 
             @Override public void stands(boolean inDock) {
                 stands = inDock;
                 if (inDock) close();
+                else chat.close();
                 sayLine();
             }
         });
@@ -106,7 +209,8 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
 
     public void stop() {
         close();
-        place.setLine(null);
+        chat.close();
+        place.setLine(null, false);
         status.dropListener(listener);
         AssistantInbox.shared().removeListener(inbox);
     }
@@ -119,9 +223,11 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
 
     /** Gives the line its words, or takes it away: at rest the Dock is as the user left it. */
     private void sayLine() {
+        // What the line says stands in the chat itself.
+        if (chat.isOpen()) return;
         AssistantStatus.Asked asks = status.asked();
         if (shown == DockAssistant.State.REST && asks == null || !stands) {
-            place.setLine(null);
+            place.setLine(null, false);
             return;
         }
         if (asks != null) {
@@ -131,7 +237,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
             boolean typed = !planned(doing) && doing.step != null && doing.step.isCommand();
             line.say(shown, words(doing), typed, count(context, doing));
         }
-        place.setLine(line);
+        place.setLine(line, false);
     }
 
     @NonNull
@@ -178,12 +284,6 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         return does.isEmpty() ? context.getString(R.string.dock_assistant_works) : does;
     }
 
-    private void openChat() {
-        long chat = status.chat();
-        AssistantPageView page = host.openPage();
-        if (page != null && chat > 0L) page.showChat(chat);
-    }
-
     @Override
     @NonNull
     public DockAssistantSign sign() {
@@ -195,7 +295,10 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         AssistantStatus.Asked asks = status.asked();
         // On the page the question stands over the text field already, and over the Dock's own rows in every other place.
         if (asks != null && !stands && !host.isPageInFront()) ask(asks, at::test, beside);
-        else openChat();
+        else if (chat.isOpen()) chat.close();
+        // With something to say to them it says that; at rest, or at work on its own, it is there for a question.
+        else if (asks != null || shown == DockAssistant.State.DONE || shown == DockAssistant.State.FAILED || host.isPageInFront()) look(status.chat());
+        else call();
     }
 
     @NonNull

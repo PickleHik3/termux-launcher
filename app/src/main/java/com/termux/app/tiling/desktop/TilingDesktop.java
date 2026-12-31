@@ -3091,6 +3091,42 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return workspace.uid();
     }
 
+    /** A pane the user can see now: its view, and its shell where it is a terminal. */
+    public static final class InSight {
+        @NonNull public final TilingPane pane;
+        @NonNull public final View frame;
+        @Nullable public final TerminalSession shell;
+
+        InSight(@NonNull TilingPane pane, @NonNull View frame, @Nullable TerminalSession shell) {
+            this.pane = pane;
+            this.frame = frame;
+            this.shell = shell;
+        }
+    }
+
+    /**
+     * The panes of the place in front that are in sight: not one minimised, folded or scrolled away, or behind
+     * another that fills the place, nor one of which only an edge shows.
+     */
+    @NonNull
+    public List<InSight> inSight() {
+        List<InSight> out = new ArrayList<>();
+        if (mDestroyed) return out;
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        TilingPane full = workspace == null ? null : mStack.fullScreenPane(currentLevel());
+        long maximised = workspace == null ? TilingStack.NO_PANE : maximisedOf(workspace);
+        android.graphics.Rect seen = new android.graphics.Rect();
+        for (TilingPane pane : panesAt(mStack.current())) {
+            if (pane.isMinimised() || mFoldedAway.contains(pane.id())) continue;
+            if (full != null && pane != full || maximised != TilingStack.NO_PANE && !pane.isFloat() && pane.id() != maximised) continue;
+            View frame = mView.frameOf(pane.id());
+            if (frame == null || !frame.isShown() || !frame.getGlobalVisibleRect(seen)) continue;
+            if (3L * seen.width() * seen.height() < (long) frame.getWidth() * frame.getHeight()) continue;
+            out.add(new InSight(pane, frame, shellOf(pane.id())));
+        }
+        return out;
+    }
+
     /** When the focused terminal was last typed in, on the {@code uptimeMillis} clock, or 0. */
     public long lastTypedMs() {
         TerminalSession shell = shellOf(mStack.focusedPaneId());

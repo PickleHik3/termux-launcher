@@ -45,13 +45,13 @@ public class AssistantModelCardTest {
         FrameLayout page = new FrameLayout(activity);
         activity.setContentView(page);
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        AssistantModelMenu menu = new AssistantModelMenu(new AssistantPopupCard(page), new Host());
+        AssistantModelMenu menu = new AssistantModelMenu(new AssistantPopupCard(page, null), new Host());
         List<String> all = new ArrayList<>();
         for (int i = 0; i < 500; i++) all.add("model-" + i);
 
         open(menu, activity, page, online(null));
         RecyclerView list = settled(menu);
-        // The heading, the one in use, that the rest is being fetched, and the phone's two.
+        // The one in use, the phone's two, a line, and that the rest is being fetched.
         assertEquals(5, list.getAdapter().getItemCount());
 
         menu.onOnline(online(all));
@@ -59,24 +59,24 @@ public class AssistantModelCardTest {
         assertTrue(list.getChildCount() + " rows made", list.getChildCount() < 30);
         settled(menu);
         assertEquals(503, list.getAdapter().getItemCount());
-        assertTrue("the one in use is shown", shows(list, IN_USE + 1));
+        assertTrue("the one in use is shown", shows(list, 0));
 
         // Asked again, the list stays where the user took it.
-        list.scrollToPosition(0);
+        list.scrollToPosition(100);
         settled(menu);
         menu.onOnline(online(all));
         settled(menu);
-        assertTrue(shows(list, 0));
+        assertTrue(shows(list, 100));
 
         // Opened with the list known from before.
         open(menu, activity, page, online(all));
-        assertTrue("the one in use is shown", shows(settled(menu), IN_USE + 1));
+        assertTrue("the one in use is shown", shows(settled(menu), 0));
 
         // It could not be fetched the last time: an empty one is as good as none.
         open(menu, activity, page, online(Collections.emptyList()));
         settled(menu);
         menu.onOnline(online(all));
-        assertTrue("the one in use is shown", shows(settled(menu), IN_USE + 1));
+        assertTrue("the one in use is shown", shows(settled(menu), 0));
     }
 
     private static void open(AssistantModelMenu menu, Activity activity, View page, AssistantModelMenu.Online online) {
@@ -89,22 +89,22 @@ public class AssistantModelCardTest {
     }
 
     @Test
-    public void theAgentsStandOverTheModelsAndOnlyOneOfAllIsChosen() {
+    public void theAgentsStandAmongTheModelsAndOnlyOneOfAllIsChosen() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_Material3_Light);
         FrameLayout page = new FrameLayout(activity);
         activity.setContentView(page);
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         Host host = new Host();
-        AssistantModelMenu menu = new AssistantModelMenu(new AssistantPopupCard(page), host);
+        AssistantModelMenu menu = new AssistantModelMenu(new AssistantPopupCard(page, null), host);
         open(menu, activity, page, online(java.util.Arrays.asList("model-" + IN_USE)));
-        assertEquals("[Models, model-60*, Gemma]", said(settled(menu)));
+        assertEquals("[model-60*, Gemma]", said(settled(menu)));
         List<CodingAgent> both = java.util.Arrays.asList(CodingAgent.CLAUDE, CodingAgent.CODEX);
         menu.onAgents(new AssistantModelMenu.Agents(both, null, Collections.emptySet()));
-        assertEquals("[Agents, Claude Code, Codex, Models, model-60*, Gemma]", said(settled(menu)));
+        assertEquals("[model-60*, Claude Code, Codex, Gemma]", said(settled(menu)));
         menu.onAgents(new AssistantModelMenu.Agents(both, CodingAgent.CODEX, Collections.singleton(CodingAgent.CLAUDE)));
         RecyclerView list = settled(menu);
-        assertEquals("[Agents, Claude Code, Codex*, Models, model-60, Gemma]", said(list));
+        assertEquals("[model-60, Claude Code, Codex*, Gemma]", said(list));
         assertEquals("and it says who is signed out", "Not signed in", second(list, 1));
         assertEquals("", second(list, 2));
         row(list, 1).performClick();
@@ -119,7 +119,7 @@ public class AssistantModelCardTest {
         FrameLayout page = new FrameLayout(activity);
         activity.setContentView(page);
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        AssistantModelMenu menu = new AssistantModelMenu(new AssistantPopupCard(page), new Host());
+        AssistantModelMenu menu = new AssistantModelMenu(new AssistantPopupCard(page, null), new Host());
         List<String> all = new ArrayList<>();
         for (int i = 0; i < 500; i++) all.add("model-" + i);
         open(menu, activity, page, online(null));
@@ -127,14 +127,15 @@ public class AssistantModelCardTest {
         settled(menu);
         menu.onOnline(online(all));
         RecyclerView list = settled(menu);
-        assertTrue("the agents", shows(list, 1));
-        assertTrue("and the one in use, first of the models as it was before", shows(list, 4) && row(list, 4).isSelected());
-        assertEquals("in one place", 6 + 500, list.getAdapter().getItemCount());
+        assertTrue("the agents", shows(list, 1) && shows(list, 2));
+        assertTrue("and the one in use, over them", shows(list, 0) && row(list, 0).isSelected());
+        // Each model once: the one in use is not among the rest. And the agents, the phone's two and the line.
+        assertEquals(500 + 2 + 2 + 1, list.getAdapter().getItemCount());
         // The way back from an agent to the model that was used.
         menu.onAgents(new AssistantModelMenu.Agents(java.util.Arrays.asList(CodingAgent.CLAUDE, CodingAgent.CODEX), CodingAgent.CODEX, Collections.emptySet()));
         list = settled(menu);
-        assertFalse(row(list, 4).isSelected());
-        assertEquals("Model 60", name(row(list, 4)));
+        assertFalse(row(list, 0).isSelected());
+        assertEquals("Model 60", name(row(list, 0)));
     }
 
     /** The rows' names, the chosen one with a star, and the phone's own as one. */
@@ -207,5 +208,8 @@ public class AssistantModelCardTest {
         @Override public void freeUpSpace() { }
         @Override public void openService() { }
         @Override public void openAiSettings() { }
+        String thinking = "medium";
+        @NonNull @Override public String thinking() { return thinking; }
+        @Override public void setThinking(@NonNull String value) { thinking = value; }
     }
 }

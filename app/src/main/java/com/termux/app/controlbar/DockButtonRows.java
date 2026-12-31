@@ -93,6 +93,8 @@ public final class DockButtonRows {
      */
     @NonNull
     DockButtonRows withField(float dp) {
+        // The one without a layout is everybody's.
+        if (this == NONE) return dp <= 0f ? this : new DockButtonRows(null, ControlBarPlacement.Place.HOME).withField(dp);
         mFieldDp = Math.max(0f, dp);
         return this;
     }

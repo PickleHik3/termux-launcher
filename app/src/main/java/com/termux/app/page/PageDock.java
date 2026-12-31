@@ -18,6 +18,9 @@ public interface PageDock {
      */
     void setField(@NonNull View field, @NonNull Seat seat);
 
+    /** The page is open in another place's Dock: it keeps its field with it until it is back. */
+    default void lendField(boolean lent) { }
+
     /** The page is gone for good: its field leaves the Dock. */
     void removeField(@NonNull View field);
 

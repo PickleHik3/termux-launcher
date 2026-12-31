@@ -80,6 +80,7 @@ final class AssistantDockLine extends FrameLayout {
         addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         ask = new AssistantAskView(context, answers);
         ask.setOnStop(host::onStop);
+        ask.setOnAsked(host::onLine);
         addView(ask, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 

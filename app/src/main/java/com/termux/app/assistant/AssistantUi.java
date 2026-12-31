@@ -54,6 +54,8 @@ final class AssistantUi {
         int stepOwn, stepOwnInk, stepLose, stepLoseInk;
         /** On {@link #stepLoseInk}, where that fills a button. */
         int onStepLose;
+        /** The chat is read as a text, with no bubbles: it is open in the Dock, whose glass is under all of it. */
+        boolean plain;
 
         @NonNull
         static Palette read(@NonNull View view) {

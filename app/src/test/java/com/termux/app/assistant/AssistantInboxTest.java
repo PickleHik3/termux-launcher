@@ -251,7 +251,7 @@ public class AssistantInboxTest {
             runner.job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false, AssistantJob.Kind.PROGRAM, risk, -1, false);
             inbox.onMessageChanged(5, 50);
             AssistantInboxRow row = new AssistantInboxRow(activity, null);
-            row.bind(new AssistantInboxRow.Shown(inbox.rows(ends).get(0), "Tidy", null, false), "", p);
+            row.bind(new AssistantInboxRow.Shown(inbox.rows(ends).get(0), "Tidy", null), p);
             ArrayList<android.view.View> found = new ArrayList<>();
             row.findViewsWithText(found, activity.getString(com.termux.R.string.assistant_job_run), android.view.View.FIND_VIEWS_WITH_TEXT);
             int fill = 0;
