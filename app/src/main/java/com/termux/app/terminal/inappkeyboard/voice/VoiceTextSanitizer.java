@@ -39,7 +39,7 @@ public final class VoiceTextSanitizer {
     private static final Pattern NOT_ALPHANUMERIC = Pattern.compile("[^\\p{L}\\p{Nd}]+");
 
     /** Stands in the text for a phrase that could not be heard ({@link VoiceMissedPhrase}). */
-    static final String GAP = "…";
+    public static final String GAP = "…";
 
     private VoiceTextSanitizer() {
     }

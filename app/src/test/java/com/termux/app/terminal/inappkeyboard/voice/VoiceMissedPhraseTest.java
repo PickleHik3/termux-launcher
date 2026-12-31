@@ -21,40 +21,69 @@ public class VoiceMissedPhraseTest {
     @Test
     public void aGapStandsBetweenTheWordsAroundIt() {
         assertEquals("one", missed.heard("one"));
-        assertEquals("…", missed.missed(CLOSED));
-        assertNotNull(missed.open());
+        assertEquals("…", missed.missed(CLOSED, ""));
+        assertFalse(missed.ends());
+        assertNotNull(missed.toTell());
         assertEquals("three", missed.heard("three"));
-        assertNull(missed.open());
-        assertEquals("a later one is a first again", "…", missed.missed(CLOSED));
+        assertNull(missed.toTell());
+        assertEquals("a later one is a first again", "…", missed.missed(CLOSED, ""));
+        assertFalse(missed.ends());
     }
 
     @Test
-    public void aGapBeforeTheFirstWordsComesWithThem() {
-        assertEquals("", missed.missed(CLOSED));
+    public void aGapBeforeTheFirstWordsIsShownUntilItComesWithThem() {
+        assertEquals("", missed.lead());
+        assertEquals("", missed.missed(CLOSED, ""));
+        assertEquals("… ", missed.lead());
         assertEquals("… two", missed.heard("two"));
+        assertEquals("", missed.lead());
         assertEquals("three", missed.heard("three"));
+    }
+
+    @Test
+    public void whatWasCertainOfAMissedPhraseStays() {
+        assertEquals("The cabbage …", missed.missed(CLOSED, "The cabbage"));
+        assertFalse(missed.ends());
+        assertEquals("", missed.lead());
+        assertEquals("All nouns", missed.heard("All nouns"));
+        assertEquals("even in …", missed.missed(CLOSED, "even in"));
+        assertEquals("the words of the one that ends it stay too", "the middle", missed.missed(CLOSED, "the middle"));
+        assertTrue(missed.ends());
     }
 
     @Test
     public void twoInARowEndIt() {
         missed.heard("one");
-        missed.missed(CLOSED);
-        assertNull(missed.missed(CLOSED));
-        assertNotNull(missed.open());
+        missed.missed(CLOSED, "");
+        assertEquals("", missed.missed(CLOSED, ""));
+        assertTrue(missed.ends());
+        assertNotNull(missed.toTell());
     }
 
     @Test
     public void aPhraseWithoutSpeechCountsAsHeard() {
         missed.heard("one");
-        missed.missed(CLOSED);
+        missed.missed(CLOSED, "");
         assertEquals("", missed.heard(""));
-        assertEquals("…", missed.missed(CLOSED));
+        assertNull("the text shows the gap", missed.toTell());
+        assertEquals("…", missed.missed(CLOSED, ""));
+        assertFalse(missed.ends());
+    }
+
+    @Test
+    public void aFailureNothingInTheTextShowsIsStillToldOf() {
+        missed.missed(CLOSED, "");
+        assertEquals("", missed.heard(""));
+        assertNotNull(missed.toTell());
+        assertEquals("… two", missed.heard("two"));
+        assertNull(missed.toTell());
     }
 
     @Test
     public void aRefusalThatWouldComeAgainEndsItAtOnce() throws Exception {
         for (int lasting : new int[] {400, 401, 403, 404}) assertTrue(status(lasting).lasting);
         for (int passing : new int[] {408, 409, 429, 500, 503}) assertFalse(status(passing).lasting);
-        assertNull(missed.missed(status(401)));
+        assertEquals("", missed.missed(status(401), ""));
+        assertTrue(missed.ends());
     }
 }

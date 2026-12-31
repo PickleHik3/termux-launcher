@@ -36,6 +36,8 @@ public class VoiceDraftTest {
         assertNull("too short to be sure", draft.voiceFor(1));
         assertEquals(8, draft.heard(1, "Open the door", "en-ru-uk:en", 2_100));
         assertEquals("en-ru-uk:en", draft.voiceFor(1));
+        assertEquals("Open the", draft.settledOf(1));
+        assertEquals("", draft.settledOf(2));
         assertNull(draft.voiceFor(2));
         assertEquals("the next phrase", 0, draft.heard(2, "Open the door", null, 900));
     }

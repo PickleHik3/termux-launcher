@@ -15,6 +15,7 @@ import com.termux.ai.TaiSpeechModels;
 import com.termux.app.terminal.inappkeyboard.voice.VoiceInputSession;
 import com.termux.app.terminal.inappkeyboard.voice.VoiceLanguage;
 import com.termux.app.terminal.inappkeyboard.voice.VoiceMicSensitivity;
+import com.termux.app.terminal.inappkeyboard.voice.VoiceTextSanitizer;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.Locale;
@@ -58,6 +59,8 @@ final class AssistantDictation {
     private final StringBuilder heard = new StringBuilder();
     private boolean cancelled;
     private boolean finished;
+    /** Live words have stopped the {@link #silence} wait. */
+    private boolean wordsSeen;
     @Nullable private String why;
     private final Runnable silence = () -> {
         if (session != null && heard.length() == 0) stop(false);
@@ -104,6 +107,7 @@ final class AssistantDictation {
         heard.setLength(0);
         cancelled = false;
         finished = false;
+        wordsSeen = false;
         why = null;
         VoiceInputSession created = new VoiceInputSession(context, config, new HostImpl());
         session = created;
@@ -177,7 +181,14 @@ final class AssistantDictation {
         /** The words of the phrase being spoken stand after what was heard before it. */
         @Override public void onDraft(@NonNull String text, int settled) {
             if (cancelled || callback == null) return;
-            if (!text.isEmpty()) main.removeCallbacks(silence);
+            if (!text.isEmpty() && !text.equals(VoiceTextSanitizer.GAP)) {
+                main.removeCallbacks(silence);
+                wordsSeen = true;
+            } else if (wordsSeen && heard.length() == 0) {
+                // They came to nothing: the wait for the first words starts again.
+                main.postDelayed(silence, SILENCE_MS);
+                wordsSeen = false;
+            }
             callback.onText(text.isEmpty() || heard.length() == 0 ? heard + text : heard + " " + text);
         }
 

@@ -743,7 +743,8 @@ final class VoiceTranscriptPanel extends LinearLayout {
                 builder.setSpan(new ForegroundColorSpan(unsure), sure, builder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             if (dimRaw) builder.setSpan(new StyleSpan(Typeface.ITALIC), start, builder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        } else if (ghost) {
+        }
+        if (ghost && (hearing.isEmpty() || hearing.equals(VoiceTextSanitizer.GAP))) {
             if (builder.length() > 0) builder.append(' ');
             int start = builder.length();
             builder.append('￼');

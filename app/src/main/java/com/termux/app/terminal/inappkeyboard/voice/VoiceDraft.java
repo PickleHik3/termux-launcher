@@ -14,6 +14,7 @@ final class VoiceDraft {
 
     private int phrase = -1;
     @NonNull private String text = "";
+    private int settled;
     @Nullable private String voice;
 
     /** The one voice to hear {@code phrase} with, or null to listen for every language. */
@@ -28,7 +29,14 @@ final class VoiceDraft {
         this.phrase = phrase;
         text = now;
         this.voice = ms >= SURE_MS ? voice : null;
-        return agreed(before, now);
+        settled = agreed(before, now);
+        return settled;
+    }
+
+    /** The words of {@code phrase} that are settled, for when the phrase itself cannot be heard. */
+    @NonNull
+    String settledOf(int phrase) {
+        return this.phrase == phrase ? text.substring(0, settled).trim() : "";
     }
 
     /** The length of the start {@code before} and {@code now} share, cut back to whole words where words have spaces. */

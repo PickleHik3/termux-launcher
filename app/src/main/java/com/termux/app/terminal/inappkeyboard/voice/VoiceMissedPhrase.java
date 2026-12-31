@@ -5,42 +5,65 @@ import androidx.annotation.Nullable;
 
 /**
  * What becomes of a dictation when a phrase could not be turned into text: one missed phrase leaves
- * {@link VoiceTextSanitizer#GAP} in the text and the dictation goes on; a second in a row, or a refusal
- * that would come again, ends it. Used from the session's single STT thread; {@link #open} is read when
- * that thread has nothing left to do.
+ * the words that were certain while it was spoken and {@link VoiceTextSanitizer#GAP}, and the dictation
+ * goes on; a second in a row, or a refusal that would come again, ends it. Used from the session's
+ * single STT thread; {@link #toTell} is read when that thread has nothing left to do.
  */
 final class VoiceMissedPhrase {
     /** The phrase before this one failed, and nothing has been heard since. */
-    @Nullable private volatile VoiceInputSession.Failure open;
+    private boolean open;
+    private boolean ends;
     /** The gap is still to be marked: there was no text for it to stand after. */
     private boolean owed;
     private boolean anyText;
+    /** A failure the text shows nothing of, or that nothing has followed. */
+    @Nullable private volatile VoiceInputSession.Failure untold;
 
-    /** What to put in the text for a phrase that failed, or null when the dictation has to end. */
-    @Nullable
-    String missed(@NonNull VoiceInputSession.Failure failure) {
-        boolean again = open != null || failure.lasting;
-        open = failure;
-        if (again) return null;
-        if (anyText) return VoiceTextSanitizer.GAP;
-        owed = true;
-        return "";
+    /** The text for a phrase that failed: {@code certain}, the words of it that were, and the gap. {@link #ends} is asked next. */
+    @NonNull
+    String missed(@NonNull VoiceInputSession.Failure failure, @NonNull String certain) {
+        ends = open || failure.lasting;
+        open = true;
+        untold = failure;
+        if (certain.isEmpty() && (ends || !anyText)) {
+            owed = !anyText;
+            return "";
+        }
+        String text = lead() + certain;
+        owed = false;
+        anyText = true;
+        return ends ? text : certain.isEmpty() ? VoiceTextSanitizer.GAP : text + " " + VoiceTextSanitizer.GAP;
+    }
+
+    /** Whether the phrase that was just missed is the end of the dictation. */
+    boolean ends() {
+        return ends;
     }
 
     /** {@code text} of a phrase that was heard (empty when it was no speech), with the gap it follows. */
     @NonNull
     String heard(@NonNull String text) {
-        open = null;
-        if (text.isEmpty()) return text;
-        anyText = true;
-        if (!owed) return text;
+        open = false;
+        if (text.isEmpty()) {
+            if (!owed) untold = null;
+            return text;
+        }
+        String whole = lead() + text;
+        untold = null;
         owed = false;
-        return VoiceTextSanitizer.GAP + " " + text;
+        anyText = true;
+        return whole;
     }
 
-    /** The failure of the last phrase, if that is how it ended. */
+    /** What the card shows before the words that come next: the gap that is not in the text yet, with its space. */
+    @NonNull
+    String lead() {
+        return owed ? VoiceTextSanitizer.GAP + " " : "";
+    }
+
+    /** The failure to tell of when the dictation is over: the last phrase's, or one that left no mark. */
     @Nullable
-    VoiceInputSession.Failure open() {
-        return open;
+    VoiceInputSession.Failure toTell() {
+        return untold;
     }
 }

@@ -202,7 +202,8 @@ public final class VoiceInputSession {
         /**
          * The phrase being spoken as it stands: {@code text}, of which the first {@code settled} characters
          * are unlikely to change. It stands until the next one, or the phrase's {@link #onTranscript}; empty
-         * takes it away. Only with a model quick enough for it.
+         * takes it away. Only with a model quick enough for it; with the others, the gap of a phrase that
+         * was missed before there was any text.
          */
         default void onDraft(@NonNull String text, int settled) {}
 
@@ -235,6 +236,8 @@ public final class VoiceInputSession {
     private final VoiceLanguageLock languageLock;
     private final VoiceDraft draft = new VoiceDraft();
     private final VoiceMissedPhrase missed = new VoiceMissedPhrase();
+    /** The card shows a gap that is not in the text yet. Main thread. */
+    private boolean gapShown;
     /** STT-thread state: the voice TinyASR heard the last phrase in, which the next is a little likelier to be in. */
     @Nullable private String lastVoice;
     /** Phrases and drafts the STT thread has yet to finish: a draft is only heard when there are none. */
@@ -621,15 +624,22 @@ public final class VoiceInputSession {
         return request;
     }
 
-    /** A phrase that failed: a gap in the text, or the end of the dictation. */
+    /** A phrase that failed: what was certain of it and a gap in the text, or the end of the dictation. */
     private void miss(int sequence, @NonNull Failure failure) {
-        String gap = missed.missed(failure);
-        if (gap == null) fail(failure);
-        else Logger.logWarn(LOG_TAG, "phrase missed: " + failure.code + ": " + failure.message);
-        deliver(sequence, gap == null ? "" : gap);
+        String text = missed.missed(failure, draft.settledOf(sequence));
+        if (missed.ends()) {
+            fail(failure, text);
+            text = "";
+        } else {
+            Logger.logWarn(LOG_TAG, "phrase missed: " + failure.code + ": " + failure.message);
+        }
+        deliver(sequence, text);
     }
 
-    /** Hears the first part of a phrase still being spoken and shows it. One that fails is no loss, but ends the live words until a phrase is heard again. */
+    /**
+     * Hears the first part of a phrase still being spoken and shows it. One that fails is no loss, but
+     * ends the live words until a phrase is heard again.
+     */
     private void draft(int sequence, @NonNull short[] pcm) {
         if (failed.get() || cancelled || stopRequested.get() || submitted.get() > sequence) return;
         long start = System.nanoTime();
@@ -656,8 +666,9 @@ public final class VoiceInputSession {
             int settled = draft.heard(sequence, text, result.optString(SttAsk.RESPONSE_VOICE, null), ms);
             Logger.logDebug(LOG_TAG, "draft: segmentMs=" + ms + " transcribeMs=" + took / 1_000_000L
                 + " textLength=" + text.length() + " settled=" + settled);
+            String lead = missed.lead();
             mainHandler.post(() -> {
-                if (!ended && !discardResults) host.onDraft(text, settled);
+                if (!ended && !discardResults) host.onDraft(lead + text, lead.length() + settled);
             });
         } catch (IOException | JSONException | RuntimeException e) {
             Logger.logWarn(LOG_TAG, "live words ended: " + e.getMessage());
@@ -787,12 +798,22 @@ public final class VoiceInputSession {
     }
 
     private void fail(@NonNull Failure raw) {
+        fail(raw, "");
+    }
+
+    /** Ends the dictation; {@code words} are the last that were heard, told before the reason. */
+    private void fail(@NonNull Failure raw, @NonNull String words) {
         if (!failed.compareAndSet(false, true)) return;
         Logger.logWarn(LOG_TAG, "voice input failed: " + raw.code + ": " + raw.message);
         Failure failure = raw.forUser(appContext.getString(R.string.voice_input_runtime_closed));
         mainHandler.post(() -> {
             if (endReason == null) endReason = EndReason.FAILED;
-            if (!discardResults) host.onFailure(failure.code, failure.message, anyTranscript);
+            if (discardResults) return;
+            if (!words.isEmpty()) {
+                anyTranscript = true;
+                host.onTranscript(words);
+            }
+            host.onFailure(failure.code, failure.message, anyTranscript);
         });
         stop(EndReason.FAILED);
     }
@@ -800,6 +821,8 @@ public final class VoiceInputSession {
     // ------------------------------------------------------------------ main thread
 
     private void deliver(int sequence, @NonNull String text) {
+        // The gap of a phrase that left no words shows at once, and joins the text with the next ones.
+        String gap = failed.get() ? "" : missed.lead().trim();
         mainHandler.post(() -> {
             delivered++;
             List<String> ready = sequencer.offer(sequence, text);
@@ -810,7 +833,8 @@ public final class VoiceInputSession {
                     anyTranscript = true;
                     host.onTranscript(item);
                 }
-                if (config.liveWords) host.onDraft("", 0);
+                if (config.liveWords || gapShown || !gap.isEmpty()) host.onDraft(gap, gap.length());
+                gapShown = !gap.isEmpty();
             }
             maybeEnd();
         });
@@ -823,8 +847,9 @@ public final class VoiceInputSession {
         ended = true;
         sttExecutor.shutdown();
         EndReason reason = endReason == null ? EndReason.FAILED : endReason;
-        // No phrase came after the one that was missed to show that it was only the one.
-        Failure last = missed.open();
+        if (gapShown && !discardResults) host.onDraft("", 0);
+        // No phrase came after the one that was missed to show that it was only the one, or none had words.
+        Failure last = missed.toTell();
         if (last != null && !discardResults && failed.compareAndSet(false, true)) {
             reason = EndReason.FAILED;
             Failure said = last.forUser(appContext.getString(R.string.voice_input_runtime_closed));
