@@ -180,7 +180,7 @@ public class AssistantTerminalLoopTest {
         engine.setAgent(agent);
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
-                AssistantJob job = engine.liveJob(messageId);
+                AssistantJob job = engine.liveJob(chatId);
                 boolean asks = job != null && !job.isEmpty() && job.last().state == AssistantJob.State.ASKING;
                 if (asks) {
                     asked.add(true);
@@ -533,7 +533,7 @@ public class AssistantTerminalLoopTest {
         agent.activated(chat).addAll(AssistantTerminalTools.NAMES);
         assertTrue(engine.send(chat, "clean up"));
         assertFalse(ConversationFakes.answers(engine));
-        assertEquals(java.util.Collections.singletonList("end all"), typed);
+        assertEquals("at once, and what is there of each after its rows", java.util.Arrays.asList("end all", "end"), typed);
         assertTrue(store.listChats(null).isEmpty());
         // What the stopped command came to is kept nowhere.
         assertTrue(store.agentSteps(chat).isEmpty());
@@ -591,7 +591,7 @@ public class AssistantTerminalLoopTest {
         ask("stop it", new String[]{AssistantTerminalTools.TYPE, "{\"text\":\"ctrl+c\"}"}, "Stopped.");
         assertTrue(asked.isEmpty());
         assertEquals(java.util.Collections.singletonList("\u0003"), typed);
-        assertNull(engine.liveJob(1));
+        assertTrue(engine.generatingChats().isEmpty());
     }
 
     /** The card is all the user has to go by, for a program as for the terminal. */

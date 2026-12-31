@@ -191,13 +191,14 @@ public final class AssistantStatus implements AssistantEngine.Listener {
         List<Long> chats = runner == null ? java.util.Collections.emptyList() : runner.generatingChats();
         for (long id : chats) {
             ends.remove(id);
-            long message = runner.generatingMessageId(id);
-            AssistantJob job = runner.liveJob(message);
+            Conversation.Live live = runner.live(id);
+            long message = live == null ? 0L : live.messageId;
+            AssistantJob job = live == null ? null : live.job;
             int steps = job == null ? 0 : job.steps.size();
             Integer until = refused.get(message);
             if (until != null && steps > until) refused.remove(message);
             if (job != null && job.asks() && !(answered == message && answeredStep == steps)) {
-                Asked next = new Asked(id, message, steps, job.last(), runner.answering(id));
+                Asked next = new Asked(id, message, steps, job.last(), live.by);
                 // One put off lets another chat's go first.
                 if (asked == null || shown != null && next.is(shown.messageId, shown.step)
                     || isPutOff(asked) && !isPutOff(next)) asked = next;

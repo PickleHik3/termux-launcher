@@ -27,10 +27,16 @@ public class AssistantSteeringTest extends AgentHarness {
         return out;
     }
 
+    private List<String> waiting() {
+        List<String> out = new ArrayList<>();
+        for (AssistantEngine.Sent each : engine.queued(chat)) out.add(each.text);
+        return out;
+    }
+
     private Runnable steering(String text) {
         return () -> {
             assertTrue(engine.steer(chat, text));
-            assertEquals(List.of(text), engine.queuedSteers(chat));
+            assertEquals(List.of(text), waiting());
         };
     }
 
@@ -44,7 +50,7 @@ public class AssistantSteeringTest extends AgentHarness {
         List<String> now = sent(1);
         assertEquals(List.of("user: say one", "assistant:  [bash]", "tool: one", "user: also say two"), trimmed(now));
         assertEveryCallHasOneResult(1);
-        assertTrue(engine.queuedSteers(chat).isEmpty());
+        assertTrue(waiting().isEmpty());
         assertEquals(List.of("user complete say one", "assistant complete One and two."), rows());
         assertEquals("also say two", engine.steered(answer().id).get(0).text);
         assertEquals(0, engine.steered(answer().id).get(0).at);
@@ -87,7 +93,21 @@ public class AssistantSteeringTest extends AgentHarness {
         assertEquals("assistant error ", rows().get(1));
         assertEquals("user complete still this", rows().get(2));
         assertEquals("assistant complete Here.", rows().get(3));
-        assertTrue(engine.queuedSteers(chat).isEmpty());
+        assertTrue(waiting().isEmpty());
+    }
+
+    /** Asked again without tools, an answer takes no questions: what went into the first try is asked after it. */
+    @Test
+    public void anAnswerMadeAgainWithoutToolsLosesNoQuestion() throws Exception {
+        replies.add(says("Let me see.").during(steering("and this")));
+        replies.add(refusesTools().during(steering("then that")));
+        for (String words : new String[] {"One.", "Two.", "Three."}) replies.add(says(words));
+
+        assertTrue(engine.send(chat, "go"));
+
+        assertEquals(List.of("user complete go", "assistant complete Let me see.\n\nOne.", "user complete and this", "assistant complete Two.",
+            "user complete then that", "assistant complete Three."), rows());
+        assertTrue(waiting().isEmpty());
     }
 
     @Test
@@ -155,7 +175,7 @@ public class AssistantSteeringTest extends AgentHarness {
     public void whatIsTakenBackNeverReachesTheModel() throws Exception {
         replies.add(calls("bash", "{\"command\":\"echo one\"}").during(() -> {
             steering("never mind").run();
-            assertEquals(List.of("never mind"), engine.clearSteers(chat));
+            assertEquals("never mind", engine.takeAllBack(chat).get(0).text);
         }));
         replies.add(says("One."));
 
@@ -175,7 +195,7 @@ public class AssistantSteeringTest extends AgentHarness {
             assertTrue(engine.steer(chat, "fig roll"));
             assertNull(engine.takeBack(chat, "third"));
             assertEquals("plum jam", engine.takeBack(chat, "plum jam").text);
-            assertEquals(List.of("fig roll"), engine.queuedSteers(chat));
+            assertEquals(List.of("fig roll"), waiting());
         }));
         replies.add(says("One."));
 
