@@ -236,24 +236,46 @@ public final class WallCanvas {
      */
     public static boolean roomInto(int pictureWidth, int pictureHeight, @NonNull int[] home,
                                    @Nullable MarginRule rule, @NonNull int[] out) {
+        float[] margins = new float[4];
+        if (rule != null) rule.marginsInto(STANDARD_REACH_LEFT, ROOM_RIGHT, margins);
+        return fitInto(pictureWidth, pictureHeight, home, STANDARD_REACH_LEFT + margin(margins, LEFT),
+            margin(margins, TOP), ROOM_RIGHT + margin(margins, RIGHT), ROOM_BELOW + margin(margins, BOTTOM),
+            ROOM_ABOVE, out);
+    }
+
+    /**
+     * {@code home} with the margins {@code rule} asks for around it and no other room, for a framing whose room is the
+     * user's own: as {@link #roomInto}, and as little of it changes as the margins need. Without them the layers could
+     * not follow a tilt.
+     */
+    public static boolean marginsInto(int pictureWidth, int pictureHeight, @NonNull int[] home,
+                                      @NonNull MarginRule rule, @NonNull int[] out) {
+        float width = Math.max(1, home[RIGHT] - home[LEFT]);
+        float[] margins = new float[4];
+        rule.marginsInto(Math.min(STANDARD_REACH_LEFT, home[LEFT] / width),
+            Math.min(STANDARD_REACH_RIGHT, (pictureWidth - home[RIGHT]) / width), margins);
+        return fitInto(pictureWidth, pictureHeight, home, margin(margins, LEFT), margin(margins, TOP),
+            margin(margins, RIGHT), margin(margins, BOTTOM), 0, out);
+    }
+
+    /**
+     * {@code home} moved, and shrunk only where the picture is too small, until each side has what it needs, in home
+     * views; {@code above} is what a home view that has to shrink wants over it besides. False where nothing changes.
+     */
+    private static boolean fitInto(int pictureWidth, int pictureHeight, @NonNull int[] home, double needLeft,
+                                   double needTop, double needRight, double needBelow, double above,
+                                   @NonNull int[] out) {
         System.arraycopy(home, 0, out, 0, 4);
         int width = home[RIGHT] - home[LEFT];
         int height = home[BOTTOM] - home[TOP];
         if (width <= 0 || height <= 0 || pictureWidth <= 0 || pictureHeight <= 0) return false;
-        // In home views: how much of the picture each side needs.
-        float[] margins = new float[4];
-        if (rule != null) rule.marginsInto(STANDARD_REACH_LEFT, ROOM_RIGHT, margins);
-        double needLeft = STANDARD_REACH_LEFT + margin(margins, LEFT);
-        double needTop = margin(margins, TOP);
-        double needRight = ROOM_RIGHT + margin(margins, RIGHT);
-        double needBelow = ROOM_BELOW + margin(margins, BOTTOM);
         if (home[LEFT] >= needLeft * width - 1 && home[TOP] >= needTop * height - 1
             && pictureWidth - home[RIGHT] >= needRight * width - 1
             && pictureHeight - home[BOTTOM] >= needBelow * height - 1) {
             return false;
         }
         double share = Math.min(1, Math.min(pictureWidth / ((needLeft + 1 + needRight) * width),
-            pictureHeight / ((ROOM_ABOVE + needTop + 1 + needBelow) * height)));
+            pictureHeight / ((above + needTop + 1 + needBelow) * height)));
         int fittedWidth = (int) Math.floor(width * share);
         int fittedHeight = (int) Math.floor(height * share);
         if (fittedWidth <= 0 || fittedHeight <= 0) return false;

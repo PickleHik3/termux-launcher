@@ -73,13 +73,14 @@ public final class HomeViewPolicy {
      * ({@link WallCanvas#roomInto}), for a photo that {@code moves} (Parallax on, the screen upright). The part its
      * first page showed stands in for a missing one. The same instance (null included) where nothing changes. What is
      * stored stays the user's: where it does not move it is shown as they framed it, and so is one they framed while
-     * it moved ({@link WallCanvasRecord#roomChosen}). A still has its own room.
+     * it moved ({@link WallCanvasRecord#roomChosen}), but for the margins its layers need. A still has its own room.
      */
     @Nullable
     public static WallCanvasRecord shown(@NonNull Kind kind, boolean moves, @Nullable WallCanvasRecord record,
                                          int width, int height, int screenShortPx, int screenLongPx) {
         if (kind == Kind.STILL || !moves || width <= 0 || height <= 0) return record;
-        if (record != null && record.roomChosen) return record;
+        boolean chosen = record != null && record.roomChosen;
+        if (chosen && kind == Kind.PLAIN_PHOTO) return record;
         int[] home = new int[4];
         if (record != null) {
             System.arraycopy(record.home, 0, home, 0, 4);
@@ -87,10 +88,11 @@ public final class HomeViewPolicy {
             WallCanvas.legacyHomeInto(width, height, screenShortPx, screenLongPx, new float[4], home);
         }
         int[] roomy = new int[4];
-        if (!WallCanvas.roomInto(width, height, home, marginRule(kind), roomy)) return record;
+        if (chosen ? !WallCanvas.marginsInto(width, height, home, LAYERED_MARGINS, roomy)
+            : !WallCanvas.roomInto(width, height, home, marginRule(kind), roomy)) return record;
         WallCanvasRecord next = record == null ? new WallCanvasRecord(width, height, roomy, 0, 0, null)
             : new WallCanvasRecord(record.pictureWidth, record.pictureHeight, roomy, record.photoWidth,
-                record.photoHeight, record.source);
+                record.photoHeight, record.source, chosen);
         return next.fits(width, height) ? next : record;
     }
 }

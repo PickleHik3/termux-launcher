@@ -46,7 +46,8 @@ of the dotted overlay is what Home's first page shows at rest (and the lock scre
 lines show how far the picture reaches beyond it on each side, the room the wallpaper travels into
 as you move. Pinch to zoom: the further out, the less room is left and the less each swipe moves the
 wallpaper, until Home shows the whole photo and it stands still. Zoomed in, more pages, windows and
-Workspaces show a part of their own. It works the same for photos, videos, shaders and Depth effects photos.
+Workspaces show a part of their own. It works the same for photos, videos and Depth effects photos; a
+shader over a photo keeps its own steps.
 
 ## Parallax
 <!-- asked: how do i stop the background from sliding | my wallpaper does not move when i swipe pages | stop background slide -->

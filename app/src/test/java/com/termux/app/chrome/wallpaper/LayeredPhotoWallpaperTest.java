@@ -149,13 +149,17 @@ public class LayeredPhotoWallpaperTest {
 
     /** The cut of {@code photo} for a 100 x 200 screen, framed as {@code home} ({@code null}: not framed). */
     private WallCanvasRecord cut(int photoWidth, int photoHeight, int[] home) throws IOException {
+        return cut(photoWidth, photoHeight, home, false);
+    }
+
+    private WallCanvasRecord cut(int photoWidth, int photoHeight, int[] home, boolean chosen) throws IOException {
         File photo = new File(filesDir, "photo.png");
         writePng(photo, photoWidth, photoHeight);
         File homeView = new File(filesDir, "homeview");
         WallCanvasRecord.fileFor(homeView).delete();
         if (home != null) {
             assertTrue(WallCanvasRecord.write(photo, new WallCanvasRecord(photoWidth, photoHeight, home, photoWidth,
-                photoHeight, new int[] {0, 0, photoWidth, photoHeight})));
+                photoHeight, new int[] {0, 0, photoWidth, photoHeight}, chosen)));
             com.termux.app.chrome.FramedPicture.carryFraming(photo, homeView);
         }
         File to = new File(filesDir, "framed.png");
@@ -197,12 +201,13 @@ public class LayeredPhotoWallpaperTest {
             // Wide, framed at its left, its right and at the bottom; and one that is tall.
             {2000, 1000}, {2000, 1000, 0, 0, 500, 1000}, {2000, 1000, 1500, 0, 2000, 1000}, {2000, 1000, 900, 600, 1100, 1000},
             {600, 2000, 0, 500, 600, 1700}};
-        for (int[] photo : photos) {
-            String why = java.util.Arrays.toString(photo);
+        for (boolean chosen : new boolean[] {false, true}) for (int[] photo : photos) {
+            if (chosen && photo.length == 2) continue;
+            String why = java.util.Arrays.toString(photo) + (chosen ? " as chosen" : "");
             int w = photo[0], h = photo[1];
             int[] home = photo.length == 2 ? null : java.util.Arrays.copyOfRange(photo, 2, 6);
-            WallCanvasRecord framed = home == null ? null : new WallCanvasRecord(w, h, home, w, h, null);
-            WallCanvasRecord cut = cut(w, h, home);
+            WallCanvasRecord framed = home == null ? null : new WallCanvasRecord(w, h, home, w, h, null, chosen);
+            WallCanvasRecord cut = cut(w, h, home, chosen);
             if (home != null) assertNear(why + " still", home, inPhoto(cut, cut.home));
             WallCanvasRecord moving = shown(true, cut, cut.pictureWidth, cut.pictureHeight);
             assertNear(why + " moving", shown(true, framed, w, h).home, inPhoto(cut, moving.home));
@@ -525,8 +530,12 @@ public class LayeredPhotoWallpaperTest {
         @Override public void layersChanged() {
         }
 
-        @Override public void glide(long now) {
+        @Override public void glide(long now, float behind) {
+            glided = behind;
         }
+
+        /** How much of the widget behind glass was last told to show on the way. */
+        float glided = Float.NaN;
 
         @Override public void wantComposition(long key,
                                               com.termux.app.chrome.WallpaperBlurCache.Composer composer) {
@@ -888,12 +897,16 @@ public class LayeredPhotoWallpaperTest {
             module.setBehindShare(share);
             module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
             assertEquals(share, view.behindAlpha(), 1e-3f);
+            assertEquals("glass goes with it", share, glass.glided, 1e-3f);
         }
         module.setBehindShare(0f);
         module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
         assertEquals(0f, view.behindAlpha(), 0f);
         glass.quiet();
         assertFalse(com.termux.app.wall.LayeredGlassFrame.hasBehind(glass.lastWanted()));
+        module.setBehindShare(0.3f);
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+        assertEquals("on the way back from the first step", 0.3f, glass.glided, 1e-3f);
         module.setBehindShare(1f);
         module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
         glass.quiet();

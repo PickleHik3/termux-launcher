@@ -1862,12 +1862,14 @@ public final class LayeredPhotoWallpaper {
         if (host == null) return;
         CompositionSink sink = host.glassFrame();
         long now = restKey();
+        // How much of the widget glass has to show: part of it only while the stack moves.
+        float behind = mBehindStamp == 0 ? 0f : mBehindShare;
         if (!mGlassMoving) {
-            if (now == mToldKey) return;
+            if (now == mToldKey && (behind == 0f || behind == 1f)) return;
             mGlassMoving = true;
             if (sink != null) sink.holdComposition();
         }
-        if (sink != null) sink.glide(now);
+        if (sink != null) sink.glide(now, behind);
         mLastMovedMs = host.uptimeMs();
         if (!mRestCheckPosted) {
             mRestCheckPosted = true;

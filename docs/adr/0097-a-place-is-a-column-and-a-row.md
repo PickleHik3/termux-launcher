@@ -34,12 +34,13 @@ Workspace all showed the same.
    have a part of their own. What is framed there is what Home shows, and the record says so (`WallCanvasRecord.roomChosen`).
    A framing without that mark (from before, or framed with Parallax off) is given the room of 6 when it moves, worked out
    from it each time (`HomeViewPolicy.shown`): what is stored stays the user's framing, and with Parallax off, or the phone
-   on its side, the photo stands as it was framed. A Depth effects photo follows the same rule and has its layers' margins
-   around that room, so it stands about 3% larger still; its cut holds what both views need, so the switch needs no new cut.
+   on its side, the photo stands as it was framed. A Depth effects photo follows the same rules and has its layers' margins
+   around it as well, also where the user chose the room, or its layers could not follow a tilt; so it stands up to 3%
+   larger; its cut holds what both views need, so the switch needs no new cut.
    Videos and shaders keep their own framing.
 8. **The widget behind a photo's subject is Home's and the Assistant's.** The photo goes down with the Workspaces, which
-   would leave the widget cut off under the status bar; it fades out on the way to a Workspace, and is out of the glass
-   there. This ends "it shows on every screen" (2026-12-19).
+   would leave the widget cut off under the status bar; it fades out on the way to a Workspace, in
+   the picture and in glass alike. This ends "it shows on every screen" (2026-12-19).
 
 ## Rejected
 

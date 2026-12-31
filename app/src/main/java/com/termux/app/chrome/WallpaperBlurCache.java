@@ -808,6 +808,8 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     /** True from the row's first move until it rests: {@link #mGlideNow} is where the layers stand. */
     private boolean mGliding;
     private long mGlideNow = LayeredGlassFrame.FLAT;
+    /** How much of the widget behind the subject shows there, 0 to 1. */
+    private float mGlideBehind;
     /** One glide per radius: the rest glass shows, the rest it heads for, its frame and how far. */
     private int mGlideCount;
     @NonNull private final int[] mGlideRadius = new int[MAX_CACHED_WALLPAPER_BLUR_RADII];
@@ -820,10 +822,11 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     private int mGlideGeneration;
 
     @Override
-    public void glide(long now) {
+    public void glide(long now, float behind) {
         if (!mGliding) mGlideGeneration++;
         mGliding = true;
         mGlideNow = now;
+        mGlideBehind = behind;
         // A still surface is not redrawn by layers moving under it: the stored glass asks again.
         FrameGlide.moved();
     }
@@ -873,11 +876,11 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
             ? composedKey(blurRadiusDp) : LayeredGlassFrame.FLAT;
         if (mGliding) {
             float at = slot < 0 || mGlideFrom[slot] != from ? Float.NaN
-                : LayeredGlassFrame.along(from, mGlideNow, mGlideTo[slot]);
+                : LayeredGlassFrame.along(from, mGlideNow, mGlideBehind, mGlideTo[slot]);
             if (Float.isNaN(at) || at < -GLIDE_SLACK || at > 1f + GLIDE_SLACK) {
                 slot = pickGlide(blurRadiusDp, from, slot);
                 if (slot < 0) return null;
-                at = LayeredGlassFrame.along(from, mGlideNow, mGlideTo[slot]);
+                at = LayeredGlassFrame.along(from, mGlideNow, mGlideBehind, mGlideTo[slot]);
             }
             mGlideAt[slot] = Math.max(0f, Math.min(1f, at));
         } else {
@@ -973,10 +976,10 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
      */
     private void considerGlide(long from, long key, @Nullable Bitmap frame) {
         if (frame == null || frame.isRecycled() || LayeredGlassFrame.samePlace(key, from)) return;
-        float at = LayeredGlassFrame.along(from, mGlideNow, key);
+        float at = LayeredGlassFrame.along(from, mGlideNow, mGlideBehind, key);
         if (Float.isNaN(at) || at <= GLIDE_SLACK || at > 1f + GLIDE_SLACK) return;
-        float off = LayeredGlassFrame.offLine(from, mGlideNow, key, at);
-        float reach = LayeredGlassFrame.offLine(from, key, key, 0f);
+        float off = LayeredGlassFrame.offLine(from, mGlideNow, mGlideBehind, key, at);
+        float reach = LayeredGlassFrame.offLine(from, key, LayeredGlassFrame.hasBehind(key) ? 1f : 0f, key, 0f);
         boolean nearer = off < mGlideBestOff - GLIDE_ON_LINE_PX * GLIDE_ON_LINE_PX;
         boolean asNear = off <= mGlideBestOff + GLIDE_ON_LINE_PX * GLIDE_ON_LINE_PX;
         if (!nearer && !(asNear && reach < mGlideBestReach)) return;
@@ -1294,10 +1297,31 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         }
         mWantKey = key;
         mComposer = composer;
+        standWhereTheWidgetWent();
         if (!changed && !wasHeld) return;
         if (key == LayeredGlassFrame.FLAT && mComposedKeys.isEmpty()) return;
         // The surfaces ask for their frames on a pass; this rest wants one, once.
         requestPass();
+    }
+
+    /**
+     * The row rests where no frame is kept yet, and on the way there glass faded the widget behind the subject in or
+     * out with another rest's frame: that frame is served until the rest's own is cut. The one the slide set out from
+     * would bring the widget back for that moment. The layers differ by a few pixels between the two.
+     */
+    private void standWhereTheWidgetWent() {
+        boolean widget = LayeredGlassFrame.hasBehind(mWantKey);
+        for (int slot = 0; slot < mGlideCount; slot++) {
+            int radius = mGlideRadius[slot];
+            long to = mGlideTo[slot];
+            if (mGlideAt[slot] < 0.5f || mStaleComposed.contains(radius) || LayeredGlassFrame.samePlace(to, mWantKey)
+                || LayeredGlassFrame.hasBehind(to) != widget || LayeredGlassFrame.hasBehind(mGlideFrom[slot]) == widget) {
+                continue;
+            }
+            if (to == LayeredGlassFrame.FLAT) mComposedKeys.remove(radius);
+            else mComposedKeys.put(radius, to);
+            mCrossfadedRadii.add(radius);
+        }
     }
 
     /** The composed frame the row's rest wants now; {@link LayeredGlassFrame#FLAT} for the photo. */

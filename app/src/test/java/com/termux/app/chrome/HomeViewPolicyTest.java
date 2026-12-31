@@ -51,7 +51,26 @@ public class HomeViewPolicyTest {
         WallCanvasRecord whole = framedToItsEdges();
         WallCanvasRecord chosen = new WallCanvasRecord(W, H, whole.home, 0, 0, null, true);
         assertSame(chosen, shown(Kind.PLAIN_PHOTO, true, chosen));
-        assertSame(chosen, shown(Kind.LAYERED_PHOTO, true, chosen));
+        assertSame("with Parallax off", chosen, shown(Kind.LAYERED_PHOTO, false, chosen));
+    }
+
+    @Test
+    public void aPhotoTheUserFramedKeepsRoomForItsLayersToFollowATilt() {
+        // Zoomed out until Home shows it whole; at the opening zoom, with nothing kept above; and zoomed in.
+        int[][] homes = {framedToItsEdges().home, {W / 10, 0, W / 10 + W * 7 / 10, H * 7 / 10},
+            {W / 4, H / 4, W * 3 / 4, H * 3 / 4}};
+        for (int[] home : homes) {
+            WallCanvasRecord chosen = new WallCanvasRecord(W, H, home, 0, 0, null, true);
+            WallCanvasRecord next = shown(Kind.LAYERED_PHOTO, true, chosen);
+            assertTrue(next.roomChosen);
+            WallCanvas.Layout layout = new WallCanvas.Layout();
+            WallCanvas.layout(W, H, next.home, 1080, 2412, HomeViewPolicy.marginRule(Kind.LAYERED_PHOTO), new float[4], layout);
+            for (int side = 0; side < 4; side++) assertTrue("margin " + side, layout.margin[side] > 0);
+            float shrunk = (float) (next.home[2] - next.home[0]) / (home[2] - home[0]);
+            assertTrue("hardly larger than framed: " + shrunk, shrunk > 0.9f);
+        }
+        WallCanvasRecord inside = new WallCanvasRecord(W, H, homes[2], 0, 0, null, true);
+        assertSame("one with the room is left alone", inside, shown(Kind.LAYERED_PHOTO, true, inside));
     }
 
     @Test
