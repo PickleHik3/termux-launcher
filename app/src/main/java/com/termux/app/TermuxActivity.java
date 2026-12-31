@@ -9603,9 +9603,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (isFinishing()) mSetupWizard.onActivityFinished();
             mSetupWizard.release();
         }
-        if (mDrawerToolStore != null && mDrawerToolListener != null) {
-            mDrawerToolStore.unregisterOnSharedPreferenceChangeListener(mDrawerToolListener);
-        }
+        if (mScreenRefresh != null) mScreenRefresh.close();
         if (mDockLayoutsListener != null) {
             com.termux.app.controlbar.dock.DockLayoutStore.shared(this).removeListener(mDockLayoutsListener);
             mDockLayoutsListener = null;
@@ -13232,20 +13230,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
             }
         });
-
-    /** Whether the Windows, Keyboard or Global card shows the preference {@code key} (beside the window look's). */
-    private static boolean editModeCardReads(@NonNull String key) {
-        return key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED)
-            || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.GLASS_REFRACTION.key)
-            || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE)
-            || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS)
-            || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_SCREEN_EVENTS.key)
-            || com.termux.app.editmode.EffectSettings.shows(key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.IDLE_ANIMATIONS.key)
-            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.IDLE_TEAR_RATE.key);
-    }
 
     /** The Text tab's colour scheme over this window's preferences; made when first asked. */
     @Nullable private com.termux.app.colours.TerminalColours mEditModeColours;
@@ -25402,8 +25386,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The control bar, with the tiling desktop; null until it is installed. */
     @Nullable private com.termux.app.controlbar.ControlBar mControlBar;
-    @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener mDrawerToolListener;
-    @Nullable private android.content.SharedPreferences mDrawerToolStore;
+    @Nullable private com.termux.app.settings.ScreenRefresh mScreenRefresh;
     /** Home's pinned apps as the bar last listed them, by the index the bar reports. */
     @NonNull private final List<com.termux.app.launcher.model.LauncherAppEntry> mControlBarPinned =
         new ArrayList<>();
@@ -25674,120 +25657,63 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             });
             mControlBar.setDotPackages(mAppShelf.notificationDotPackages());
         }
-        // A write to the Drawer item's setting changes Home's row at once.
-        mDrawerToolListener = (store, key) -> {
-            // Where the Workspaces stand against Home: the desktop is placed again at once.
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WORKSPACES_PLACE.equals(key)) {
-                mArrangementAutosaveHandler.post(() -> applyStackAxis(com.termux.app.tiling.StackAxis.read(
-                    mPreferences == null ? null : mPreferences.getTrmxWorkspacesPlace())));
-            }
-            // The shipped Dock layouts are derived from these: the store reads them again.
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DRAWER_TOOL.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_TOOLS_HOME.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_TOOLS_TERMINAL.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_TOOLS_LINUX.equals(key)) {
-                mArrangementAutosaveHandler.post(() -> {
-                    com.termux.app.controlbar.dock.DockLayoutStore dockStore =
-                        com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this);
-                    dockStore.refresh();
-                    if (mControlBar != null) mControlBar.setDockLayouts(dockStore.current());
-                });
-            }
-            if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                    .KEY_TRMX_DRAWER_TOOL.equals(key)) {
-                mArrangementAutosaveHandler.post(() -> {
-                    if (mControlBar != null) mControlBar.onFrontChanged();
-                });
-            }
-            // The tools a place holds, the margin and the rail's side: the bar is read, laid out and
-            // dressed again (the Dock card writes them, as Settings and launcherctl do).
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_TOOLS_HOME.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_TOOLS_TERMINAL.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_TOOLS_LINUX.equals(key)) {
-                mArrangementAutosaveHandler.post(() -> {
-                    if (mControlBar != null) mControlBar.setStoredTools(controlBarStoredTools());
-                });
-            }
-            // The windows' look (#423): gap, rim, dim, Linux opacity, and an app's own opacity.
-            if (com.termux.app.tiling.desktop.PaneLookSettings.readsKey(key)) {
-                mArrangementAutosaveHandler.post(this::applyPaneLook);
-                // Home floats wear the windows' Corners too.
-            }
-            // What the Windows card shows (the look and the terminals' text), written from outside.
-            if (key != null && (com.termux.app.tiling.desktop.PaneLookSettings.readsKey(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CONTRAST_LEVEL.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL_STYLE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT.equals(key)
-                || editModeCardReads(key))) {
-                if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED.equals(key))
-                    mEditModePanes.forgetScheme();
-                mArrangementAutosaveHandler.post(() -> {
-                    if (mEditMode != null) mEditMode.refreshFromOutside();
-                });
-            }
-            // The one Margin (#499) is the bar's air too.
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_GAP.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE.equals(key)) {
-                mArrangementAutosaveHandler.post(() -> {
-                    // And the rim of Home's widgets, which stand as far in as the bar does.
-                    pushHomeMarginToWidgetGrid(true);
-                    if (mControlBarLayout == null || mControlBar == null) return;
-                    applyBarDeck();
-                    mControlBarLayout.sync();
-                    mControlBar.restyle();
-                    // The pages end above the bar: they read its top again.
-                    if (mChrome != null) mChrome.onArrangementChanged();
-                });
-            }
-            // Any of the bar's settings written from outside shows on the open Dock card.
-            if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DRAWER_TOOL.equals(key)
-                || key.startsWith("terl_bar_tools_"))) {
-                mArrangementAutosaveHandler.post(() -> {
-                    if (mEditMode != null) mEditMode.refreshFromOutside();
-                });
-            }
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_HINTS.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_BODY_SWIPE.equals(key)) {
-                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
-            }
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK.equals(key)) {
-                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarFaces);
-            }
-            // A write to the Reading row's settings turns the slot on or off.
-            if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                    .KEY_TRMX_BAR_READING.equals(key)
-                || com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                    .KEY_TRMX_BAR_STATUS_PLACE.equals(key)) {
-                mArrangementAutosaveHandler.post(() -> {
-                    if (mControlBar != null) mControlBar.onReadingSettingChanged();
-                    applyBarStatusPlace();
-                });
-            }
-        };
-        mDrawerToolStore = getSharedPreferences(com.termux.shared.termux.TermuxConstants
-            .TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION, MODE_PRIVATE);
-        mDrawerToolStore.registerOnSharedPreferenceChangeListener(mDrawerToolListener);
+        mScreenRefresh = new com.termux.app.settings.ScreenRefresh(getSharedPreferences(com.termux.shared.termux.TermuxConstants
+            .TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION, MODE_PRIVATE), mArrangementAutosaveHandler::post, this::refresh);
         // Page layouts read before the bar was on screen are read again.
         forgetPageLayouts();
         if (mChrome != null) mChrome.onArrangementChanged();
         installFirstRunTips();
+    }
+
+    /** A setting {@code part} of the screen shows was written, from wherever: it reads its settings again. */
+    private void refresh(@NonNull com.termux.app.settings.ScreenRefresh.Part part) {
+        switch (part) {
+            case WORKSPACES_PLACE:
+                applyStackAxis(com.termux.app.tiling.StackAxis.read(mPreferences == null ? null : mPreferences.getTrmxWorkspacesPlace()));
+                break;
+            case DOCK_LAYOUTS:
+                com.termux.app.controlbar.dock.DockLayoutStore layouts = com.termux.app.controlbar.dock.DockLayoutStore.shared(this);
+                layouts.refresh();
+                if (mControlBar != null) mControlBar.setDockLayouts(layouts.current());
+                break;
+            case DOCK_FRONT:
+                if (mControlBar != null) mControlBar.onFrontChanged();
+                break;
+            case DOCK_TOOLS:
+                if (mControlBar != null) mControlBar.setStoredTools(controlBarStoredTools());
+                break;
+            case PANES:
+                applyPaneLook();
+                break;
+            case DOCK_PLACE:
+                // And the rim of Home's widgets, which stand as far in as the bar does.
+                pushHomeMarginToWidgetGrid(true);
+                if (mControlBarLayout == null || mControlBar == null) break;
+                applyBarDeck();
+                mControlBarLayout.sync();
+                // The Dock's letters open their matches away from the side it stands on.
+                syncAzBarHosts();
+                mControlBar.restyle();
+                // The pages end above the bar: they read its top again.
+                if (mChrome != null) mChrome.onArrangementChanged();
+                break;
+            case DOCK_ITEMS:
+                applyBarDeck();
+                break;
+            case DOCK_FACES:
+                applyBarFaces();
+                break;
+            case DOCK_STATUS:
+                if (mControlBar != null) mControlBar.onReadingSettingChanged();
+                applyBarStatusPlace();
+                break;
+            case EDIT_COLOURS:
+                mEditModePanes.forgetScheme();
+                break;
+            case EDIT_CARD:
+                if (mEditMode != null) mEditMode.refreshFromOutside();
+                break;
+        }
     }
 
     /** Home's pages as a swipe on the Dock turns them; made at the first one. */
