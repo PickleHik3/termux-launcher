@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A separate terminal (SeparateTerminalActivity): a pane's frame, which keeps the text off the
+     edges and carries a program's colours out to them, over the keys a phone's keyboard lacks. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/separate_terminal"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/separate_terminal_frame"
+        layout="@layout/view_terminal_pane"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <com.termux.app.terminal.SeparateTerminalKeys
+        android:id="@+id/separate_terminal_keys"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

@@ -168,7 +168,7 @@ public final class BuiltinWidgetHost implements WidgetGridView.BuiltinFactory,
         Drawable icon = null;
         try { icon = context.getPackageManager().getApplicationIcon(context.getPackageName()); }
         catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException ignored) { }
-        return new WidgetAppGroup(0L, LauncherWidgetRecord.BUILTIN_PROVIDER_PACKAGE,
+        return new WidgetAppGroup(0L, context.getPackageName(),
             context.getString(R.string.builtin_widget_group), icon, items);
     }
 

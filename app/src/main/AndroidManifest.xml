@@ -196,6 +196,37 @@
             android:exported="false"
             android:process=":linuxwindows" />
 
+        <!-- A terminal on its own: a card in Recents and a half of a split screen each. Exported for
+             launchers, whose icon menu and widgets open it; all they can say is which open terminal, by
+             a name only this app hands out. -->
+        <activity
+            android:name=".app.terminal.SeparateTerminalActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
+            android:documentLaunchMode="always"
+            android:exported="true"
+            android:label="@string/separate_terminal"
+            android:resizeableActivity="true"
+            android:taskAffinity="${TERMUX_PACKAGE_NAME}.terminal"
+            android:theme="@style/Theme.TermuxApp.SeparateTerminal"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <!-- The home screen widget of the open terminals, and its rows. -->
+        <receiver
+            android:name=".app.terminal.OpenTerminalsWidget"
+            android:exported="true"
+            android:label="@string/open_terminals">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/open_terminals_widget" />
+        </receiver>
+        <service
+            android:name=".app.terminal.OpenTerminalsWidget$Rows"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
         <!-- The help centre: the whole guide, read on a screen of its own. -->
         <activity
             android:name=".app.help.HelpActivity"

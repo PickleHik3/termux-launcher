@@ -70,7 +70,7 @@ public final class WidgetProviderCatalogLoader implements WidgetPickerAdapter.Pr
      * one — and their cards are drawn by the launcher rather than fetched from a provider.
      */
     public interface BuiltinSource {
-        /** The built-in widgets as one app group, sized against {@code metrics}. */
+        /** The built-in widgets as this app's own group, sized against {@code metrics}. */
         @NonNull WidgetAppGroup group(@NonNull WidgetGridMetrics metrics);
         /** The card artwork for one built-in, at most {@code extentPx} on its longer edge. */
         @Nullable WidgetPreviewArtwork preview(@NonNull WidgetProviderItem item, int extentPx);
@@ -80,6 +80,8 @@ public final class WidgetProviderCatalogLoader implements WidgetPickerAdapter.Pr
         long serial(@NonNull UserHandle profile);
         @NonNull List<AppWidgetProviderInfo> providers(@NonNull UserHandle profile);
         @NonNull String providerLabel(@NonNull AppWidgetProviderInfo info);
+        /** What the provider says it is for, empty for nothing. API 31 and up. */
+        @NonNull default String providerDescription(@NonNull AppWidgetProviderInfo info) { return ""; }
         @NonNull String appLabel(@NonNull AppWidgetProviderInfo info);
         @Nullable Drawable appIcon(@NonNull AppWidgetProviderInfo info);
         @Nullable Drawable providerIcon(@NonNull AppWidgetProviderInfo info);
@@ -174,10 +176,11 @@ public final class WidgetProviderCatalogLoader implements WidgetPickerAdapter.Pr
         final long packageToken = packageGeneration;
         final WidgetAppGroup own = builtins == null ? null : builtins.group(metrics);
         worker.execute(() -> {
-            List<WidgetAppGroup> groups = withBuiltins(own, build(metrics, sections ->
+            long serial = own == null ? 0L : boundary.serial(Process.myUserHandle());
+            List<WidgetAppGroup> groups = withBuiltins(own, serial, build(metrics, sections ->
                 main.post(() -> {
                     if (token == generation) {
-                        callback.onCatalogSections(token, withBuiltins(own, sections));
+                        callback.onCatalogSections(token, withBuiltins(own, serial, sections));
                     }
                 })));
             main.post(() -> {
@@ -196,13 +199,28 @@ public final class WidgetProviderCatalogLoader implements WidgetPickerAdapter.Pr
         packageGeneration++;
     }
 
-    @NonNull private static List<WidgetAppGroup> withBuiltins(@Nullable WidgetAppGroup own,
-                                                             @NonNull List<WidgetAppGroup> apps) {
+    @NonNull private List<WidgetAppGroup> withBuiltins(@Nullable WidgetAppGroup own, long serial,
+                                                      @NonNull List<WidgetAppGroup> apps) {
         if (own == null) return apps;
         ArrayList<WidgetAppGroup> out = new ArrayList<>(apps.size() + 1);
-        out.add(own);
-        out.addAll(apps);
+        // The widgets this app gives to every launcher stand with the ones only it can show.
+        WidgetAppGroup first = own;
+        for (WidgetAppGroup app : apps) {
+            if (app.packageName.equals(own.packageName) && app.profileSerial == serial) first = own.and(described(app));
+            else out.add(app);
+        }
+        out.add(0, first);
         return out;
+    }
+
+    /** What each is for, which the cards of the launcher's own widgets say. */
+    @NonNull private WidgetAppGroup described(@NonNull WidgetAppGroup app) {
+        List<WidgetProviderItem> items = new ArrayList<>();
+        for (WidgetProviderItem item : app.providers) {
+            String purpose = item.info == null ? "" : boundary.providerDescription(item.info);
+            items.add(item.withCard(purpose, item.sizes));
+        }
+        return new WidgetAppGroup(app.profileSerial, app.packageName, app.label, app.badgedIcon, items, app.providerCount);
     }
 
     /** Drops the cached catalog and its previews; the next load re-queries AppWidgetManager. */
@@ -483,6 +501,10 @@ public final class WidgetProviderCatalogLoader implements WidgetPickerAdapter.Pr
         }
         @Override public String providerLabel(AppWidgetProviderInfo info) {
             return String.valueOf(info.loadLabel(packages));
+        }
+        @Override public String providerDescription(AppWidgetProviderInfo info) {
+            CharSequence says = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? info.loadDescription(context) : null;
+            return says == null ? "" : says.toString();
         }
         @Override public String appLabel(AppWidgetProviderInfo info) {
             try {

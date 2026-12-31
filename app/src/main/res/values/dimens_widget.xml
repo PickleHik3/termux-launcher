@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OpenTerminalsWidget's corners; from Android 12 on, the launcher's own (values-v31). -->
+    <dimen name="widget_open_terminals_radius">20dp</dimen>
+</resources>

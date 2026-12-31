@@ -24,6 +24,18 @@
     </shortcut>
 
     <shortcut
+        android:shortcutId="separate_terminal"
+        android:enabled="true"
+        android:icon="@drawable/ic_separate_terminal"
+        android:shortcutShortLabel="@string/separate_terminal"
+        tools:targetApi="n_mr1">
+        <intent
+            android:action="android.intent.action.RUN"
+            android:targetPackage="com.termux"
+            android:targetClass="com.termux.app.terminal.SeparateTerminalActivity"/>
+    </shortcut>
+
+    <shortcut
         android:shortcutId="new_failsafe_session"
         android:enabled="true"
         android:icon="@drawable/ic_new_failsafe"

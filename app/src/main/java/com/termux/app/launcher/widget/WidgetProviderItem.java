@@ -76,7 +76,7 @@ public final class WidgetProviderItem {
             Math.min(minimumColumnSpan, columnSpan), Math.min(minimumRowSpan, rowSpan), fits);
     }
 
-    /** This built-in row with its purpose and its sizes for the card. */
+    /** This row with its purpose for the card, and a built-in one's sizes. */
     @NonNull public WidgetProviderItem withCard(@NonNull String description,
                                                 @NonNull String sizes) {
         return new WidgetProviderItem(profileSerial, info, builtinKind, label, columnSpan,

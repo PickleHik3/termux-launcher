@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon menu's "Separate terminal": the New session tile, leaving its corner. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <path
+        android:fillColor="@color/icon_accent_bg"
+        android:strokeColor="@color/icon_accent"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M24,6 L9,6 Q6,6,6,9 L6,39 Q6,42,9,42 L39,42 Q42,42,42,39 L42,24" />
+    <path
+        android:strokeColor="@color/icon_accent"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M25,23 L42,6 M32,6 L42,6 L42,16" />
+    <path
+        android:fillColor="@color/icon_accent"
+        android:pathData="M14,26 L19,26 L19,36 L14,36" />
+</vector>
