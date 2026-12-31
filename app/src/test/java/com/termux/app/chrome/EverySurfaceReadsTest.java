@@ -21,6 +21,7 @@ import com.termux.app.look.TrmxLookSource;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxLooks;
 import com.termux.app.look.Wearer;
+import com.termux.app.terminal.inappkeyboard.GlassKeys;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
 
 import org.junit.After;
@@ -212,7 +213,7 @@ public class EverySurfaceReadsTest {
 
     /** The letters, their corner signs and the function keys' names as they are drawn, each on its own key. */
     private static void keyboard(Case c, Texts out) {
-        Theme.Palette caps = InAppKeyboardPaletteFactory.createGlass(c.context, "system");
+        Theme.Palette caps = GlassKeys.palette(c.context, "system");
         c.ink.onFixedInkEitherTone(GlassBackdropCache.Band.KEYBOARD, new Rect(RECT), Color.BLACK, Color.WHITE,
             caps.keyBackground, InAppKeyboardPaletteFactory.secondaryOf(Color.BLACK),
             InAppKeyboardPaletteFactory.secondaryOf(Color.WHITE), caps.functionKeyBackground,

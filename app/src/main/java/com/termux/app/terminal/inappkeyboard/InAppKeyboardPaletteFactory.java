@@ -51,7 +51,9 @@ public final class InAppKeyboardPaletteFactory {
     public static Theme.Palette create(@NonNull Context context, String variant) {
         String normalizedVariant = variant == null ? "system" : variant;
         if ("dock".equals(normalizedVariant))
-            return createGlass(context, "system");
+            return createGlass(glassInputs(context, "system", GlassLook.SCHEME, new int[0],
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                    .DEFAULT_IN_APP_KEYBOARD_KEY_OPACITY, TONE_ANY, TEXT_CONTRAST));
         return create(resolve(context), NightMode.isNight(context), normalizedVariant,
             context.getResources().getDisplayMetrics().density);
     }
@@ -239,80 +241,7 @@ public final class InAppKeyboardPaletteFactory {
             ContextCompat.getColor(context, R.color.termux_surface_panel_high));
     }
 
-    /**
-     * Glass rendition of any theme, used when the dock-match mode enables the glass surface.
-     * The keyboard background stays fully transparent — the activity renders the same
-     * blurred-wallpaper + tinted-glass stack the dock uses behind the keys — while keys become
-     * translucent chips of the theme's own surface colors. A vertical light-from-above gradient
-     * and a hairline rim give the caps physical depth; every legend is contrast-checked against
-     * its chip composited over the glass base color.
-     */
-    @NonNull
-    public static Theme.Palette createGlass(@NonNull Context context, String variant) {
-        return createGlass(context, variant, GlassLook.SCHEME);
-    }
-
-    /**
-     * {@link #createGlass(Context, String)} on the surface the preset draws. Under a
-     * {@code scheme} look nothing changes. Under an Obsidian look the capsule is the look's tint,
-     * not the theme's panel colour, so the chips, their legends and the glass they are contrasted
-     * against are derived from that same surface colour and the keys read as part of the capsule.
-     */
-    @NonNull
-    public static Theme.Palette createGlass(@NonNull Context context, String variant,
-                                            @NonNull GlassLook look) {
-        return createGlass(context, variant, look, Color.TRANSPARENT);
-    }
-
-    /**
-     * {@link #createGlass(Context, String, GlassLook)} with every legend checked against its chip
-     * over {@code face}, the glass the keys really stand on as measured (the wallpaper, the dim,
-     * the Shade and the tint at its opacity; {@code ChromeInk#bandFace}), rather than over the
-     * theme's glass base. A theme legend that already reads there is kept; one that does not moves
-     * toward whichever of white or black reads. {@link Color#TRANSPARENT} for not measured yet:
-     * the glass base stands in, as before.
-     */
-    @NonNull
-    public static Theme.Palette createGlass(@NonNull Context context, String variant,
-                                            @NonNull GlassLook look, @ColorInt int face) {
-        return createGlass(context, variant, look,
-            Color.alpha(face) == 0 ? new int[0] : new int[] {face});
-    }
-
-    /**
-     * {@link #createGlass(Context, String, GlassLook, int)} on several faces at once: the glass
-     * under each row of the keyboard, top to bottom, as measured ({@code ChromeInk#bandFaces}).
-     * Every legend is checked on its chip over every one of them, so a label the top row's bright
-     * wallpaper passes is not drawn dark on the near-black wallpaper under the bottom row. Where no
-     * tone clears all of them, the side that reads best on the worst face wins and the band's veil
-     * (measured on the same rows) is what buys the rest. Empty for not measured yet: the glass
-     * base stands in, as before.
-     */
-    @NonNull
-    public static Theme.Palette createGlass(@NonNull Context context, String variant,
-                                            @NonNull GlassLook look, @NonNull int[] faces) {
-        return createGlass(context, variant, look, faces,
-            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                .DEFAULT_IN_APP_KEYBOARD_KEY_OPACITY);
-    }
-
-    /**
-     * {@link #createGlass(Context, String, GlassLook, int[])} at the user's key opacity
-     * ({@code keyOpacityPercent}, 0 to 100; negative for the theme's own). The keyboard draws
-     * every cap but a pressed one at that alpha in place of the palette's
-     * ({@code juloo.keyboard2.Theme.Computed.Key}), so the legends are chosen on the caps as
-     * drawn at it: letters, the space bar, Enter and the function keys alike, each over every
-     * row's face. At 0 the caps are clear and the legends are chosen on the glass face itself.
-     * The function chip's raise does not apply there, since the view would draw over it.
-     */
-    @NonNull
-    public static Theme.Palette createGlass(@NonNull Context context, String variant,
-                                            @NonNull GlassLook look, @NonNull int[] faces,
-                                            int keyOpacityPercent) {
-        return createGlass(context, variant, look, faces, keyOpacityPercent, TONE_ANY);
-    }
-
-    /** {@link #createGlass(Context, String, GlassLook, int[], int, int)}: the tone is the faces'. */
+    /** The legends' side is chosen on the faces. */
     public static final int TONE_ANY = 0;
     /** The launcher chose dark legends on the bare face ({@code ChromeInk#bandTone}). */
     public static final int TONE_DARK = 1;
@@ -320,29 +249,19 @@ public final class InAppKeyboardPaletteFactory {
     public static final int TONE_PALE = 2;
 
     /**
-     * {@link #createGlass(Context, String, GlassLook, int[], int)} with the letters and the
-     * function legends held to {@code tone}, the side the launcher chose on the bare face
-     * ({@code ChromeInk#onFixedInkEitherTone}, which bought the veil, if any, for that side): each
-     * the theme's legend where it is on that side and reads, else moved toward that side's
-     * endpoint as far as it and its secondary rendition need, else the endpoint. So the legends
-     * follow the one decision, hysteresis and all, instead of flipping on the faces near the
-     * line. {@link #TONE_ANY} chooses on the faces, as before.
-     */
-    @NonNull
-    public static Theme.Palette createGlass(@NonNull Context context, String variant,
-                                            @NonNull GlassLook look, @NonNull int[] faces,
-                                            int keyOpacityPercent, int tone) {
-        return createGlass(glassInputs(context, variant, look, faces, keyOpacityPercent, tone,
-            TEXT_CONTRAST));
-    }
-
-    /**
-     * Everything {@link #createGlass(Context, String, GlassLook, int[], int, int)} reads, the
-     * context's part resolved to values: the night bit of the configuration's uiMode, the display
+     * Everything {@link #createGlass(GlassInputs)} reads, the context's part resolved to values: the night bit of the configuration's uiMode, the display
      * density, the glass base (which carries the scheme-chrome and app-only wallpaper gates and the
      * system neutral) and every Material role the palette is built from. A theme, night-mode,
      * Material You, scheme or Look change moves one of them, so a memo keyed on it is never stale.
      *
+     * @param faces the glass under each row of the keyboard, top to bottom, as measured
+     *     ({@code ChromeInk#bandFaces}); every legend is checked on its chip over each of them, and
+     *     where no tone clears them all, the side that reads best on the worst one wins and the band's
+     *     veil buys the rest. Empty for not measured yet: the glass base stands in
+     * @param keyOpacityPercent the user's key opacity, 0 to 100, at which the keyboard draws every cap
+     *     but a pressed one; negative for the theme's own. At 0 the legends are chosen on the glass itself
+     * @param tone the side the launcher chose on the bare face ({@code ChromeInk#onFixedInkEitherTone}),
+     *     which the letters and the function legends keep, or {@link #TONE_ANY}
      * @param contrast what every legend is held to ({@link #textContrast})
      */
     @NonNull
@@ -354,7 +273,12 @@ public final class InAppKeyboardPaletteFactory {
             resolveGlassBase(context, look), resolve(context).values(), false, 0, contrast);
     }
 
-    /** The glass palette for {@code in}: pure, it reads nothing but the inputs. */
+    /**
+     * The glass rendition of any theme: the keyboard's background stays clear, since the activity draws
+     * the glass behind the keys, and the keys are see-through chips of the theme's own surface colours,
+     * or under an Obsidian look of the look's tint. A light from above and a hairline rim give the caps
+     * depth. Pure, it reads nothing but {@code in}.
+     */
     @NonNull
     public static Theme.Palette createGlass(@NonNull GlassInputs in) {
         String normalizedVariant = in.variant;
@@ -928,13 +852,6 @@ public final class InAppKeyboardPaletteFactory {
         /** What every legend is held to ({@link #textContrast}). */
         final double contrast;
         private final int mHash;
-
-        GlassInputs(String variant, @NonNull GlassLook look, @NonNull int[] faces,
-                    int keyOpacityPercent, int tone, boolean night, float density,
-                    @ColorInt int glassBase, @NonNull int[] roles) {
-            this(variant, look, faces, keyOpacityPercent, tone, night, density, glassBase, roles, false, 0,
-                TEXT_CONTRAST);
-        }
 
         GlassInputs(String variant, @NonNull GlassLook look, @NonNull int[] faces,
                     int keyOpacityPercent, int tone, boolean night, float density,

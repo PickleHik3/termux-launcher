@@ -99,7 +99,7 @@ public class InAppKeyboardPaletteFactoryTest {
     public void glassVariantsAreTransparentWithReadableComposedLabels() {
         int base = InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(context);
         for (String variant : new String[] {"system", "light", "dark"}) {
-            Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, variant);
+            Theme.Palette palette = GlassKeys.palette(context, variant);
 
             assertEquals(variant, Color.TRANSPARENT, palette.keyboardBackground);
             assertTrue(variant + " keys are translucent chips",
@@ -135,7 +135,7 @@ public class InAppKeyboardPaletteFactoryTest {
     @Test
     @Config(sdk = 28, application = Application.class, qualifiers = "night")
     public void glassSystemThemeUsesDarkChipsInNightMode() {
-        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, "system");
+        Theme.Palette palette = GlassKeys.palette(context, "system");
         int base = InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(context);
         int keyOnBase = ColorUtils.compositeColors(palette.keyBackground, base);
 
@@ -176,8 +176,8 @@ public class InAppKeyboardPaletteFactoryTest {
     @Test
     public void aSchemeLookLeavesTheGlassPaletteAsItWas() {
         for (String variant : new String[] {"system", "light", "dark"}) {
-            Theme.Palette before = InAppKeyboardPaletteFactory.createGlass(context, variant);
-            Theme.Palette after = InAppKeyboardPaletteFactory.createGlass(context, variant,
+            Theme.Palette before = GlassKeys.palette(context, variant);
+            Theme.Palette after = GlassKeys.palette(context, variant,
                 com.termux.app.chrome.GlassLook.SCHEME);
 
             assertEquals(variant, before.keyBackground, after.keyBackground);
@@ -192,7 +192,7 @@ public class InAppKeyboardPaletteFactoryTest {
         com.termux.app.chrome.GlassLook mist = new com.termux.app.chrome.GlassLook(true, true);
         int obsidian = mist.flatTint(0xFF000000 | com.termux.app.chrome.GlassLook.OBSIDIAN_DARK);
 
-        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, "system", mist);
+        Theme.Palette palette = GlassKeys.palette(context, "system", mist);
 
         // The chip is the capsule's own colour moved toward its ink, at the glass alpha: its hue
         // is the obsidian navy's (blue leads), never the theme's neutral.
