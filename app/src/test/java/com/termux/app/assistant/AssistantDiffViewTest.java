@@ -28,7 +28,7 @@ public class AssistantDiffViewTest {
     @Test
     public void eachLineHasItsNumber() {
         assertEquals(" 9    nine\n10  - ten\n10  + 10\n11  + 11\n12    twelve", told("@ 9 9\n  nine\n- ten\n+ 10\n+ 11\n  twelve"));
-        assertEquals("what comes after \"@\" has none", "1  + a\n   + b", told("@ 1 1\n+ a\n@\n+ b"));
+        assertEquals("what comes after \"@\" has none, and stands apart", "1  + a\n\n   + b", told("@ 1 1\n+ a\n@\n+ b"));
     }
 
     @Test

@@ -322,6 +322,7 @@ final class AssistantComposer extends FrameLayout {
         says.addView(at, wide());
         took = AssistantUi.text(context);
         took.setSingleLine(true);
+        took.setEllipsize(TextUtils.TruncateAt.END);
         took.setFontFeatureSettings("tnum");
         says.addView(took, wide());
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);

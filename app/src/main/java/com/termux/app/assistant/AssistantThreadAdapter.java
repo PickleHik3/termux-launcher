@@ -476,8 +476,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
-    /** The room the button at the thread's lower corner takes in the Dock. */
-    static final int CORNER_DP = 40;
+    /** The room the button at the thread's lower corner takes in the Dock: its height and what is under it. */
+    static final int CORNER_DP = 50;
 
     private static boolean leavesCorner(@NonNull AssistantRows.Row last) {
         return last.hasActions() || last.type == AssistantRows.Type.JOB && last.hides();

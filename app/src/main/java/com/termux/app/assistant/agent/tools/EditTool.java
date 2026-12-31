@@ -62,7 +62,7 @@ public final class EditTool implements AgentTool {
     @Nullable @Override public LineDiff linesChanged(@NonNull JSONObject args, @NonNull ToolContext context) {
         File file = changes(args, context);
         JSONArray edits = edits(args);
-        if (file == null || edits == null) return null;
+        if (file == null || !file.isFile() || edits == null) return null;
         try {
             Made made = new Made(Files.text(file, Files.MOST_EDIT_BYTES), edits);
             return made.problem == null ? made.lines() : null;

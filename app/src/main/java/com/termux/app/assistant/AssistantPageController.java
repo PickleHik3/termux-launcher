@@ -1034,7 +1034,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @NonNull
     static String lastLine(@NonNull String printed) {
         String said = printed.trim();
-        return said.substring(said.lastIndexOf('\n') + 1).trim();
+        // A meter goes back over its own line.
+        return said.substring(Math.max(said.lastIndexOf('\n'), said.lastIndexOf('\r')) + 1).trim();
     }
 
     /** What an answer is at until it has a word or a step: its model loads, or it waits or thinks. */

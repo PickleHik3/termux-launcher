@@ -459,6 +459,7 @@ public class AssistantComposerTest {
     public void theJobSaysWhatItsCommandPrinted() {
         assertEquals("31 of 40 pass", AssistantPageController.lastLine("ok 30\n31 of 40 pass\n\n"));
         assertEquals("", AssistantPageController.lastLine("\n"));
+        assertEquals("a meter", "42 %", AssistantPageController.lastLine("Downloading\n 0 %\r 41 %\r 42 %\r"));
         AssistantComposer c = free();
         c.setGenerating(true);
         c.setWork(new AssistantComposer.Work("4 of 5", "Run the tests", false, null, System.currentTimeMillis() - 14_000L, "31 of 40 pass"));
@@ -484,7 +485,7 @@ public class AssistantComposerTest {
         scroll.addView(row, new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
         int high = android.view.View.MeasureSpec.makeMeasureSpec(400, android.view.View.MeasureSpec.AT_MOST);
         scroll.measure(android.view.View.MeasureSpec.makeMeasureSpec(100_000, android.view.View.MeasureSpec.EXACTLY), high);
-        int whole = folder.getMeasuredWidth(), least = dp(row, 104);
+        int whole = folder.getMeasuredWidth(), least = dp(row, 84);
         assertTrue(whole > least + 10);
         scroll.measure(android.view.View.MeasureSpec.makeMeasureSpec(whole + 300 - 10, android.view.View.MeasureSpec.EXACTLY), high);
         assertEquals("just as much as is needed", whole - 10, folder.getMeasuredWidth());

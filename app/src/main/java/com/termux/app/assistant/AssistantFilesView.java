@@ -61,9 +61,12 @@ final class AssistantFilesView extends HorizontalScrollView {
             return;
         }
         for (AssistantJob.Change each : changes) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(AssistantUi.dp(this, WIDE_DP), AssistantUi.dp(this, HIGH_DP));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(AssistantUi.dp(this, WIDE_DP), ViewGroup.LayoutParams.WRAP_CONTENT);
             if (row.getChildCount() > 0) lp.setMarginStart(AssistantUi.dp(this, GAP_DP));
-            row.addView(tile(each, name(each, changes), p), lp);
+            View tile = tile(each, name(each, changes), p);
+            // Taller where its words are large.
+            tile.setMinimumHeight(AssistantUi.dp(this, HIGH_DP));
+            row.addView(tile, lp);
         }
     }
 

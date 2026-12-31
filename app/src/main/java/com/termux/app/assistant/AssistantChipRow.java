@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
 /** The row over the field, which scrolls. Where not all of it fits, the folder's path is cut first: the model at its end stays in sight. */
 final class AssistantChipRow extends LinearLayout {
     /** What is left of the folder: its icon and the end of the path, dp. */
-    private static final int LEAST_DP = 104;
+    private static final int LEAST_DP = 84;
 
     private final View folder;
     private int most = Integer.MAX_VALUE;

@@ -7,6 +7,7 @@ import android.text.Layout;
 import android.text.Spanned;
 import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
@@ -61,6 +62,11 @@ final class AssistantDiffView extends HorizontalScrollView {
             Matcher from = FROM.matcher(line);
             // Another agent's own "@@ -1 +1 @@" is a line like any other.
             if (from.matches()) {
+                // Lines are left out here, or another change begins.
+                if (!told.isEmpty()) {
+                    told.add("");
+                    numbers.add(0);
+                }
                 old = from.group(1) == null ? 0 : Integer.parseInt(from.group(1));
                 now = from.group(2) == null ? 0 : Integer.parseInt(from.group(2));
                 continue;
@@ -77,9 +83,16 @@ final class AssistantDiffView extends HorizontalScrollView {
         int digits = most == 0 ? 0 : String.valueOf(most).length();
         SpannableStringBuilder said = new SpannableStringBuilder();
         lines.marks = new char[told.size()];
+        List<Integer> gaps = new ArrayList<>();
         for (int i = 0; i < told.size(); i++) {
             if (i > 0) said.append('\n');
             int from = said.length();
+            if (told.get(i).isEmpty()) {
+                lines.marks[i] = ' ';
+                // Half a line high: its break is.
+                gaps.add(from);
+                continue;
+            }
             String number = numbers.get(i) == 0 ? "" : String.valueOf(numbers.get(i));
             for (int n = number.length(); n < digits; n++) said.append(' ');
             said.append(number);
@@ -87,10 +100,11 @@ final class AssistantDiffView extends HorizontalScrollView {
             int at = said.length();
             if (at > from) said.setSpan(new ForegroundColorSpan(p.onSurfaceVariant), from, at, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             said.append(told.get(i));
-            lines.marks[i] = told.get(i).isEmpty() ? ' ' : told.get(i).charAt(0);
+            lines.marks[i] = told.get(i).charAt(0);
             int ink = lines.ink(lines.marks[i]);
             if (ink != 0) said.setSpan(new ForegroundColorSpan(ink), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
+        for (int gap : gaps) said.setSpan(new RelativeSizeSpan(.4f), gap, gap + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (!said.toString().contentEquals(lines.getText())) scrollTo(0, 0);
         lines.setText(said);
     }
