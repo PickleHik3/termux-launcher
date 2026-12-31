@@ -1,0 +1,100 @@
+package com.termux.app.settings;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import com.termux.app.settings.ScreenRefresh.Part;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
+import com.termux.shared.termux.settings.registry.SettingDeclaration;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
+import com.termux.shared.termux.settings.registry.SettingRefresh;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.List;
+
+/** A stored setting reaches every part of the screen that shows it, once, whoever wrote it. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class ScreenRefreshTest {
+    private final SharedPreferences store = ApplicationProvider.getApplicationContext().getSharedPreferences("screen", Context.MODE_PRIVATE);
+    private final ArrayDeque<Runnable> later = new ArrayDeque<>();
+    private final List<Part> refreshed = new ArrayList<>();
+    private ScreenRefresh screen;
+
+    @Before
+    public void setUp() {
+        screen = new ScreenRefresh(store, later::add, refreshed::add);
+    }
+
+    private List<Part> ran() {
+        while (!later.isEmpty()) later.remove().run();
+        List<Part> all = new ArrayList<>(refreshed);
+        refreshed.clear();
+        return all;
+    }
+
+    @Test
+    public void whatIsWrittenTogetherRefreshesEachPartOnceAndTheCardLast() {
+        store.edit().putInt(TERMUX_APP.KEY_TRMX_BAR_APP_GAP, 7).putInt(TERMUX_APP.KEY_TRMX_WINDOWS_GAP, 3)
+            .putInt(TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE, 80).putString(TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE, "left").commit();
+        assertEquals("nothing in the middle of a write", Collections.emptyList(), refreshed);
+        assertEquals(1, later.size());
+        assertEquals(Arrays.asList(Part.PANES, Part.DOCK_PLACE, Part.DOCK_ITEMS, Part.EDIT_CARD), ran());
+        store.edit().putBoolean(TERMUX_APP.KEY_TRMX_DOCK_HINTS, true).commit();
+        assertEquals("and the next write anew", Collections.singletonList(Part.DOCK_ITEMS), ran());
+    }
+
+    @Test
+    public void aWriteDuringARefreshIsRefreshedAfterIt() {
+        screen.close();
+        screen = new ScreenRefresh(store, later::add, part -> {
+            refreshed.add(part);
+            if (part == Part.DOCK_FACES) store.edit().putBoolean(TERMUX_APP.KEY_TRMX_DOCK_NAMES, true).commit();
+        });
+        store.edit().putString(TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE, "x").commit();
+        assertEquals(Arrays.asList(Part.DOCK_FACES, Part.DOCK_ITEMS), ran());
+    }
+
+    @Test
+    public void whatNoPartShowsRefreshesNothing() {
+        store.edit().putInt("app_launcher_something_else", 1).commit();
+        screen.close();
+        store.edit().putInt(TERMUX_APP.KEY_TRMX_BAR_APP_GAP, 9).commit();
+        assertEquals(Collections.emptyList(), ran());
+    }
+
+    /**
+     * One way each: what a part of the screen shows is not refreshed by the applier too. A setting only edit mode's card
+     * shows here has the styling reload for the rest of the screen. So have the Margin and the windows' corners, which
+     * the keyboard, the sheets and Home's floats wear as well: no part here dresses those.
+     */
+    @Test
+    public void aSettingIsRefreshedOneWay() {
+        List<SettingDeclaration> reloaded = Arrays.asList(SettingDeclarations.WINDOWS_CORNERS, SettingDeclarations.WINDOWS_GAP,
+            SettingDeclarations.BAR_MARGIN);
+        List<String> twice = new ArrayList<>();
+        for (SettingDeclaration each : SettingDeclarations.ALL) {
+            if (each.store != SettingDeclaration.Store.APP_PREFERENCES || each.refresh == SettingRefresh.LISTENER) continue;
+            EnumSet<Part> parts = ScreenRefresh.of(each.key);
+            parts.removeAll(EnumSet.of(Part.EDIT_CARD, Part.EDIT_COLOURS));
+            if (!parts.isEmpty() && !reloaded.contains(each)) twice.add(each.id + " is reloaded as " + each.refresh + ", and " + parts + " listens for it");
+        }
+        assertTrue(String.join("\n", twice), twice.isEmpty());
+    }
+}

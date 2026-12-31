@@ -540,7 +540,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration TRMX_DRAWER_TOOL = SettingDeclaration.bool(
         "terl.drawer_tool", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_DRAWER_TOOL,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_DRAWER_TOOL, SettingRefresh.RESTYLE).described("Drawer item",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_DRAWER_TOOL, SettingRefresh.LISTENER).described("Drawer item",
         "Shows the drawer's button in Home's bottom row.")
         .saidAs("show the drawer button", "hide the drawer button").notOffered();
 
@@ -553,7 +553,7 @@ public final class SettingDeclarations {
         "bar.rail_side", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE, Arrays.asList("right", "left"),
         Arrays.asList(TERMUX_APP.TRMX_BAR_RAIL_SIDE_RIGHT, TERMUX_APP.TRMX_BAR_RAIL_SIDE_LEFT),
-        "right", false, SettingRefresh.RESTYLE).described("Dock side in landscape",
+        "right", false, SettingRefresh.LISTENER).described("Dock side in landscape",
         "Which side of the screen the Dock stands on when the phone is turned sideways.")
         .saidAs("move the dock to the left in landscape", "put the dock on the other side")
         .notOffered();
@@ -563,7 +563,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration BAR_RAIL_SIZE = SettingDeclaration.integer(
         "bar.rail_size", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE,
         TERMUX_APP.MIN_TRMX_BAR_RAIL_SIZE, TERMUX_APP.MAX_TRMX_BAR_RAIL_SIZE, TERMUX_APP.STEP_TRMX_BAR_RAIL_SIZE,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_RAIL_SIZE, SettingRefresh.RESTYLE).described("Dock size in landscape",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_RAIL_SIZE, SettingRefresh.LISTENER).described("Dock size in landscape",
         "How big the Dock and its icons are when the phone is turned sideways, in percent; smaller leaves more room for your windows.")
         .saidAs("make the dock smaller in landscape", "bigger dock icons when the phone is sideways",
             "the dock takes too much room in landscape")
@@ -695,7 +695,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration BAR_READING = SettingDeclaration.bool(
         "bar.reading", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_READING,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING, SettingRefresh.RESTYLE).described("Status shown",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING, SettingRefresh.LISTENER).described("Status shown",
         "Shows status where it last stood, or hides it. Status says where.")
         .saidAs("show the battery on the bar", "hide the reading on the bar").notOffered();
 
@@ -787,7 +787,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration BAR_APPS_PER_PAGE = SettingDeclaration.integer(
         "bar.apps_per_page", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE,
         TERMUX_APP.MIN_TRMX_BAR_APPS_PER_PAGE, TERMUX_APP.MAX_TRMX_BAR_APPS_PER_PAGE, 1,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APPS_PER_PAGE, SettingRefresh.RESTYLE).described("Apps per page",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APPS_PER_PAGE, SettingRefresh.LISTENER).described("Apps per page",
         "How many apps each page of the dock holds; 0 fits as many as the dock has room for.")
         .saidAs("fewer apps in the dock", "show five apps in the dock").notOffered();
 
@@ -796,7 +796,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration BAR_APP_ICON_SIZE = SettingDeclaration.integer(
         "bar.app_icon_size", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE,
         TERMUX_APP.MIN_TRMX_BAR_APP_ICON_SIZE, TERMUX_APP.MAX_TRMX_BAR_APP_ICON_SIZE, 10,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_ICON_SIZE, SettingRefresh.RESTYLE).described("Dock icon size",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_ICON_SIZE, SettingRefresh.LISTENER).described("Dock icon size",
         "How big the app icons in the dock are, in percent; 200 makes them as big as the dock has room for.")
         .saidAs("bigger icons in the dock", "make the dock icons smaller", "make the dock icons as big as they go").notOffered();
 
@@ -805,7 +805,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration BAR_APP_GAP = SettingDeclaration.integer(
         "bar.app_gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_APP_GAP,
         TERMUX_APP.MIN_TRMX_BAR_APP_GAP, TERMUX_APP.MAX_TRMX_BAR_APP_GAP, 1,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_GAP, SettingRefresh.RESTYLE).described("Dock icon spacing",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_GAP, SettingRefresh.LISTENER).described("Dock icon spacing",
         "The space between the app icons in the dock, in dp; -1 spreads them evenly across it.")
         .saidAs("more space between dock icons", "pack the dock icons closer").notOffered();
 
@@ -819,7 +819,7 @@ public final class SettingDeclarations {
         TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE,
         Arrays.asList(TERMUX_APP.TRMX_BAR_STATUS_DOCK, TERMUX_APP.TRMX_BAR_STATUS_TOP, TERMUX_APP.TRMX_BAR_STATUS_HIDDEN),
         Arrays.asList(TERMUX_APP.TRMX_BAR_STATUS_DOCK, TERMUX_APP.TRMX_BAR_STATUS_TOP, TERMUX_APP.TRMX_BAR_STATUS_HIDDEN),
-        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_STATUS_PLACE, false, SettingRefresh.RESTYLE).described("Status",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_STATUS_PLACE, false, SettingRefresh.LISTENER).described("Status",
         "Shows the indicators and weather in the dock, in a bar at the top, or not at all.")
         .saidAs("move the status to the top", "hide the status bar in the dock").notOffered();
 
@@ -854,7 +854,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration WINDOWS_RIM = SettingDeclaration.bool(
         "windows.rim", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_RIM,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_RIM, SettingRefresh.RESTYLE).described("Rim",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_RIM, SettingRefresh.LISTENER).described("Rim",
         "A line round the window that has the keys.").saidAs("I can't tell which window is focused")
         .notOffered();
 
@@ -869,7 +869,7 @@ public final class SettingDeclarations {
         TERMUX_APP.KEY_TRMX_WINDOWS_RIM_COLOUR,
         Arrays.asList("primary", "secondary", "tertiary"),
         Arrays.asList("primary", "secondary", "tertiary"),
-        "primary", false, SettingRefresh.RESTYLE).orFreeform(SettingDeclarations::rimColourStored)
+        "primary", false, SettingRefresh.LISTENER).orFreeform(SettingDeclarations::rimColourStored)
         .described("Border colour",
         "The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode.")
         .saidAs("change the window border colour", "the focused window outline colour").notOffered();
@@ -902,7 +902,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration WINDOWS_TILE_GAP = SettingDeclaration.integer(
         "windows.tile_gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_TILE_GAP,
         TERMUX_APP.MIN_TRMX_WINDOWS_TILE_GAP, TERMUX_APP.MAX_TRMX_WINDOWS_TILE_GAP, 1,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TILE_GAP, SettingRefresh.RESTYLE).described("Gap",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TILE_GAP, SettingRefresh.LISTENER).described("Gap",
         "The air between windows, in dp.")
         .saidAs("windows are too close together", "put more space between the windows").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -935,7 +935,7 @@ public final class SettingDeclarations {
         Arrays.asList("top", "bottom", "off"),
         Arrays.asList(TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_TOP, TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_BOTTOM,
             TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_OFF),
-        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR, false, SettingRefresh.RESTYLE)
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR, false, SettingRefresh.LISTENER)
         .described("Title bar", "Whether each window's title bar sits at its top or its bottom edge, or is off.")
         .saidAs("put the window title bar at the bottom", "move the window title bars", "hide the title bars")
         .notOffered()
@@ -946,7 +946,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration WINDOWS_FRAME_SINGLE_PANE = SettingDeclaration.bool(
         "windows.frame_single_pane", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE, TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_PANE,
-        SettingRefresh.RESTYLE).described("Frame a single terminal",
+        SettingRefresh.LISTENER).described("Frame a single terminal",
         "Show the border and title bar when a window holds one terminal.")
         .saidAs("put a border round a single window", "make one window fill the screen")
         .notOffered();
@@ -956,7 +956,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration WINDOWS_FRAME_SINGLE_DISPLAY = SettingDeclaration.bool(
         "windows.frame_single_display", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY, TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY,
-        SettingRefresh.RESTYLE).described("Frame a single Display",
+        SettingRefresh.LISTENER).described("Frame a single Display",
         "Show the border and title bar when a window holds one Linux app or the Display.")
         .saidAs("put a border round a single Linux app", "make the Display fill the screen")
         .notOffered();
@@ -967,7 +967,7 @@ public final class SettingDeclarations {
         "windows.unfocused_dim", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TRMX_WINDOWS_UNFOCUSED_DIM, TERMUX_APP.MIN_TRMX_WINDOWS_UNFOCUSED_DIM,
         TERMUX_APP.MAX_TRMX_WINDOWS_UNFOCUSED_DIM, 5,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_UNFOCUSED_DIM, SettingRefresh.RESTYLE)
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_UNFOCUSED_DIM, SettingRefresh.LISTENER)
         .described("Dim other panes", "How much the panes you are not typing in are darkened, in percent.")
         .saidAs("dim the windows I'm not typing in").notOffered();
 
@@ -976,7 +976,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration LINUX_OPACITY = SettingDeclaration.integer(
         "linux.opacity", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_LINUX_OPACITY,
         TERMUX_APP.MIN_TRMX_LINUX_OPACITY, TERMUX_APP.MAX_TRMX_LINUX_OPACITY, 5,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_LINUX_OPACITY, SettingRefresh.RESTYLE).described("Opacity",
+        TERMUX_APP.DEFAULT_VALUE_TRMX_LINUX_OPACITY, SettingRefresh.LISTENER).described("Opacity",
         "How see-through Linux windows are, in percent. An app's own page can set its own.")
         .saidAs("make Linux windows see-through").notOffered();
 
@@ -988,7 +988,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration WINDOWS_KEYBOARD = SettingDeclaration.bool(
         "windows.keyboard", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS, SettingRefresh.RESTYLE)
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS, SettingRefresh.LISTENER)
         .described("Fold panes into tabs", "Shows one pane at a time, full size, with the others as pills above the Dock.")
         .saidAs("the keyboard squashes my windows", "windows get too small when I type",
             "fold the other windows when typing", "one pane at a time").notOffered();
