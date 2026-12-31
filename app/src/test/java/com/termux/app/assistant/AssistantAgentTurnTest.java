@@ -348,4 +348,60 @@ public class AssistantAgentTurnTest {
         JSONArray sent = AssistantAgentTurn.transcript(List.of(history), steps).fit(100_000, 0, "m").messages;
         return sent.getJSONObject(sent.length() - 1).getString("content");
     }
+
+    private static final String WHICH = "{\"question\":\"Which?\",\"options\":[\"Vim\",\"Nano\"]}";
+
+    /** Asks {@link #WHICH}, does {@code then} once it stands, and gives what came of it and the step it left. */
+    private static String chosen(AssistantApprovals approvals, java.util.concurrent.atomic.AtomicBoolean stopped,
+                                 java.util.concurrent.atomic.AtomicBoolean said, Runnable then) throws Exception {
+        File dir = new File(System.getProperty("java.io.tmpdir"));
+        ToolContext context = new ToolContext(1, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
+        AssistantAgentTurn turn = new AssistantAgentTurn(approvals, 1, 2, stopped::get, job -> { }, () -> 0, () -> { }, () -> context).hears(said::get);
+        com.termux.app.assistant.agent.tools.AskTool tool = new com.termux.app.assistant.agent.tools.AskTool(in -> turn.choice());
+        turn.onCall("a", tool, new JSONObject(WHICH), Risk.READ);
+        assertFalse("not before it stands", approvals.choose(2, 1, "Vim"));
+        ToolResult[] result = new ToolResult[1];
+        Thread runs = new Thread(() -> result[0] = tool.run(new JSONObject(), context));
+        runs.start();
+        long end = System.nanoTime() + 5_000_000_000L;
+        while (turn.job().last().state != AssistantJob.State.ASKING && System.nanoTime() < end) Thread.sleep(5);
+        assertEquals(AssistantJob.State.ASKING, turn.job().last().state);
+        then.run();
+        runs.join(5000);
+        turn.onResult("a", result[0]);
+        AssistantJob.Step step = AssistantJob.fromJson(turn.job().toJson()).last();
+        assertEquals(AssistantJob.Kind.CHOICE, step.kind);
+        assertEquals("Which?", step.question());
+        assertEquals(List.of("Vim", "Nano"), step.choices());
+        return result[0].text + " | " + step.state + " " + step.output;
+    }
+
+    @Test
+    public void theUserChoosesOrSaysItOrStops() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean no = new java.util.concurrent.atomic.AtomicBoolean(), yes = new java.util.concurrent.atomic.AtomicBoolean();
+        AssistantApprovals approvals = new AssistantApprovals();
+        assertEquals("The user chose: Nano | DONE Nano", chosen(approvals, no, no, () -> {
+            assertFalse("a step that is not asked about", approvals.choose(2, 5, "Vim"));
+            assertTrue(approvals.choose(2, 1, "Nano"));
+            assertFalse("a second tap", approvals.choose(2, 1, "Vim"));
+        }));
+        assertFalse("answered", approvals.choose(2, 1, "Vim"));
+        assertEquals("The user answers in their own words: read their next message. | DONE ", chosen(approvals, no, yes, () -> yes.set(true)));
+        yes.set(false);
+        String none = chosen(approvals, yes, no, () -> yes.set(true));
+        assertTrue(none, none.endsWith(" | REFUSED "));
+    }
+
+    /** The path is where the file is, wherever the chat works later on. */
+    @Test
+    public void aStepThatWritesAFileKeepsItsPath() throws Exception {
+        File dir = new File(System.getProperty("java.io.tmpdir"));
+        ToolContext context = new ToolContext(1, 2, dir, dir, () -> false, piece -> { }, new HashSet<>());
+        AssistantAgentTurn turn = new AssistantAgentTurn(new AssistantApprovals(), 1, 2, () -> false, job -> { }, () -> 0, () -> { }, () -> context);
+        turn.onCall("a", new com.termux.app.assistant.agent.tools.WriteTool(), new JSONObject().put("path", "none/new.txt").put("content", "a\nb\n"), Risk.CHANGE);
+        turn.onResult("a", ToolResult.ok("Written."));
+        turn.onCall("b", new LsTool(), new JSONObject(), Risk.READ);
+        turn.onResult("b", ToolResult.ok("done"));
+        assertEquals(java.util.Map.of(new File(dir, "none/new.txt").getPath(), 2), AssistantJob.fromJson(turn.job().toJson()).files());
+    }
 }

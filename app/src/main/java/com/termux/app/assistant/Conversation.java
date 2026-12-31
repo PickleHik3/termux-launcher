@@ -118,6 +118,11 @@ final class Conversation {
             return null;
         }
 
+        /** Where {@code path} leads in a chat that works in {@code folder}, null for its own, or in the sandbox; null where nobody can say. */
+        @Nullable default File leads(long chatId, @Nullable String folder, boolean sandbox, @NonNull String path) {
+            return null;
+        }
+
         /** Gives the chat a folder of the user's to work in, null for its own again; false when it cannot. Off the main thread. */
         default boolean setFolder(long chatId, @Nullable String path) {
             return false;
@@ -842,6 +847,12 @@ final class Conversation {
                 dispatch(id, text, images);
             });
         });
+    }
+
+    /** Where {@code path}, as an answer of the open chat says it, leads. */
+    @Nullable
+    File leads(@NonNull String path) {
+        return runner.leads(chatId, folder, sandbox, path);
     }
 
     /** The open chat works in {@code path} from its next question on, one to come from its first; null for its own folder. */

@@ -112,6 +112,7 @@
     <string name="assistant_project_skills">skills</string>
     <string name="assistant_project_prompts">prompts</string>
     <string name="assistant_composer_hint_picture">Pergunte sobre esta imagem</string>
+    <string name="assistant_composer_hint_choice">Ou diga com suas palavras</string>
     <string name="assistant_composer_hint_pictures">Pergunte sobre estas imagens</string>
     <string name="assistant_terminal">Terminal do Assistente</string>
     <string name="assistant_job_ask">Executar isto no terminal?</string>
@@ -154,6 +155,19 @@
     <string name="assistant_work_lines">%1$d linhas adicionadas, %2$d removidas</string>
     <string name="assistant_work_changed_since">%1$s tinha mudado desde então. Aplicar traz isso de volta.</string>
     <string name="assistant_work_not_put_back">Não foi possível restaurar %1$s</string>
+    <plurals name="assistant_file_lines">
+        <item quantity="one">%1$d linha</item>
+        <item quantity="many">%1$d linhas</item>
+        <item quantity="other">%1$d linhas</item>
+    </plurals>
+    <plurals name="assistant_files_more">
+        <item quantity="one">Mais %1$d arquivo</item>
+        <item quantity="many">Mais %1$d arquivos</item>
+        <item quantity="other">Mais %1$d arquivos</item>
+    </plurals>
+    <string name="assistant_file_folder">Terminal na pasta dele</string>
+    <string name="assistant_file_no_app">Nenhum app abre %1$s</string>
+    <string name="assistant_file_gone">%1$s não está mais lá</string>
     <plurals name="assistant_work_files">
         <item quantity="one">Trabalhou em %1$d arquivo</item>
         <item quantity="many">Trabalhou em %1$d arquivos</item>

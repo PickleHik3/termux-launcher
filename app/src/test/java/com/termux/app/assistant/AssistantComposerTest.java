@@ -72,7 +72,9 @@ public class AssistantComposerTest {
         return find(composer, composer.getContext().getString(description));
     }
 
+    /** What shows and is described so. */
     private static View find(View v, String description) {
+        if (v.getVisibility() != View.VISIBLE) return null;
         if (description.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) return v;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
@@ -531,5 +533,61 @@ public class AssistantComposerTest {
         assertTrue(shows(c, R.string.assistant_cancel_dictation));
         c.setListening(false);
         assertTrue(shows(c, R.string.assistant_dictate));
+    }
+
+    /** ADR 0092 \u00a76: a row for each answer, and the field for any other. */
+    @Test
+    public void aChoiceIsItsQuestionAndARowForEachAnswer() {
+        AssistantComposer c = composer();
+        String[] did = {""};
+        c.setListener(new Heard() {
+            @Override public void onChoice(long messageId, int step, @NonNull String choice) { did[0] += messageId + " " + step + " " + choice; }
+            @Override public void onStop() { did[0] += "stop"; }
+            @Override public void onMic() { did[0] += "mic"; }
+        });
+        AssistantJob.Step which = AssistantJob.NONE.with("Which one?\nVim\tThe one you know\nNano", AssistantJob.State.RUNNING, null, 0, false,
+            AssistantJob.Kind.CHOICE, Risk.READ, -1, false).lastAsks(true, null).last();
+        c.setGenerating(true);
+        c.setQuestion(new AssistantAskView.Question(2, 1, which, "Gemma"));
+        layout(c, dp(c, 358));
+        assertNotNull(text(c, "Which one?"));
+        assertNull("nothing to refuse", shownText(c, R.string.assistant_job_refuse));
+        View vim = find(c, "Vim. The one you know"), nano = find(c, "Nano");
+        assertTrue(vim.getHeight() >= dp(c, 48) && nano.getHeight() >= dp(c, 48));
+        assertEquals(c.getContext().getString(R.string.assistant_composer_hint_choice), String.valueOf(c.field().getHint()));
+        // All of the stop takes a finger, over the round button of the field: what scrolls the answers reaches as far.
+        View stop = button(c, R.string.assistant_stop);
+        android.graphics.Rect seen = new android.graphics.Rect();
+        assertTrue(stop.getGlobalVisibleRect(seen));
+        assertEquals(stop.getWidth(), seen.width());
+        assertTrue("the answers end before it", nano.getWidth() < c.getWidth() - 2 * dp(c, 12));
+        nano.performClick();
+        assertEquals("not before it could be read", "", did[0]);
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2));
+        nano.performClick();
+        assertEquals("2 1 Nano", did[0]);
+        did[0] = "";
+        // The microphone is for an answer in their own words; the answer ends beside the question.
+        button(c, R.string.assistant_dictate).performClick();
+        button(c, R.string.assistant_stop).performClick();
+        assertEquals("micstop", did[0]);
+
+        c.setQuestion(new AssistantAskView.Question(2, 2, AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false,
+            AssistantJob.Kind.PROGRAM, Risk.DESTRUCTIVE, -1, false).last(), "Gemma"));
+        layout(c, dp(c, 358));
+        assertNull("a command has nothing of the choice", shownText(c, "Which one?"));
+        assertNotNull(shownText(c, R.string.assistant_job_refuse));
+        c.setQuestion(null);
+        assertEquals(c.getContext().getString(R.string.assistant_composer_hint), String.valueOf(c.field().getHint()));
+    }
+
+    private static View shownText(AssistantComposer c, int words) {
+        return shownText(c, c.getContext().getString(words));
+    }
+
+    private static View shownText(AssistantComposer c, String words) {
+        View found = text(c, words);
+        for (View v = found; v != null && v != c; v = (View) v.getParent()) if (v.getVisibility() != View.VISIBLE) return null;
+        return found;
     }
 }

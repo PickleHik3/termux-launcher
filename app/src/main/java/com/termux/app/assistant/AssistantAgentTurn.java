@@ -11,6 +11,7 @@ import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.Risk;
 import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.agent.ToolResult;
+import com.termux.app.assistant.agent.tools.AskTool;
 import com.termux.app.assistant.agent.tools.BashRisk;
 import com.termux.app.assistant.agent.tools.BashTool;
 import com.termux.app.assistant.agent.tools.EarlierFiles;
@@ -92,6 +93,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     private final Map<String, String[]> writesOver = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile boolean asksWithin;
     @NonNull private Supplier<ApprovalMode> mode = () -> ApprovalMode.ASK;
+    @NonNull private BooleanSupplier said = () -> false;
     /** Where a yes to one extension's tool is kept, far below the other places. */
     private static final Map<String, Integer> EXTENSION_PLACES = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.concurrent.atomic.AtomicInteger NEXT_EXTENSION_PLACE =
@@ -129,6 +131,26 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     @Nullable
     static AssistantAgentTurn live(long chatId) {
         return LIVE.get(chatId);
+    }
+
+    /** {@code said}: whether something the user sent waits to go into this answer. */
+    @NonNull
+    AssistantAgentTurn hears(@NonNull BooleanSupplier said) {
+        this.said = said;
+        return this;
+    }
+
+    /** Has the user choose what the running call asks, its newest step, and waits for them: as {@link AskTool.Asks} says. */
+    @Nullable
+    String choice() {
+        synchronized (oneAtATime) {
+            if (job.isEmpty() || job.last().kind != AssistantJob.Kind.CHOICE) return null;
+            approvals.open(messageId, job.steps.size());
+            become(job -> job.lastAsks(true, null));
+            String chosen = approvals.awaitChoice(messageId, stopped, said);
+            become(job -> job.lastBecame(chosen == null ? AssistantJob.State.REFUSED : AssistantJob.State.RUNNING, null, chosen == null ? "" : chosen));
+            return chosen;
+        }
     }
 
     /** Whether a launcherctl of the running call waits for the user's word. */
@@ -335,16 +357,19 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         types = place != null && !AssistantTerminalTools.READ.equals(tool.name());
         AssistantJob.Kind kind = "settings".equals(tool.consent()) && risk != Risk.READ ? AssistantJob.Kind.SETTING
             : place != null ? AssistantJob.Kind.COMMAND : tool instanceof BashTool || tool instanceof AgentChatHost.Other && risk != Risk.READ ? AssistantJob.Kind.PROGRAM
-            : tool instanceof OtherAgentTools.Tool ? AssistantJob.Kind.AGENT : tool instanceof PhoneTool ? AssistantJob.Kind.PHONE : tool instanceof WebTool ? AssistantJob.Kind.WEB : tool instanceof PlanTool ? AssistantJob.Kind.PLAN : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
+            : tool instanceof OtherAgentTools.Tool ? AssistantJob.Kind.AGENT : tool instanceof PhoneTool ? AssistantJob.Kind.PHONE : tool instanceof WebTool ? AssistantJob.Kind.WEB : tool instanceof PlanTool ? AssistantJob.Kind.PLAN
+            : tool instanceof AskTool ? AssistantJob.Kind.CHOICE : risk == Risk.READ ? AssistantJob.Kind.LOOK : AssistantJob.Kind.FILE;
         called = callId;
         runs.put(callId, risk);
         String said = tool.summary(args, context.get());
         int[] lines = tool.linesChanged(args, context.get());
+        java.io.File file = tool.changes(args, context.get());
         keepEarlier(callId, tool, args);
         become(job -> {
             stepOf.put(callId, job.steps.size());
             AssistantJob next = job.with(said, AssistantJob.State.RUNNING, place == null ? null : place.workspace,
                 place == null ? 0 : place.pane, place != null && place.usersOwn, kind, risk, saidChars, args.optBoolean(BashTool.SHOW));
+            if (file != null) next = next.lastIn(file.getPath());
             return lines == null ? next : next.lastCounts(lines[0], lines[1]);
         });
     }
@@ -354,8 +379,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         EarlierFiles files = earlier;
         if (files == null) return;
         forgetEarlier(callId);
-        java.io.File file = tool.writesOver(args, context.get());
-        String name = file == null ? null : files.keep(chatId, file);
+        java.io.File file = tool.changes(args, context.get());
+        String name = file == null || !file.isFile() ? null : files.keep(chatId, file);
         if (name != null) writesOver.put(callId, new String[] {file.getPath(), name});
     }
 
@@ -496,7 +521,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         if (in != null) job = job.worksIn(at, in.name, in.pane);
         if (result.chat > 0L) job = job.about(at, result.chat);
         return job.became(at, state, result.exitCode != null ? result.exitCode : failed ? Integer.valueOf(1) : null,
-            !shown ? "" : result.printed != null ? result.printed : result.text);
+            last.kind == AssistantJob.Kind.CHOICE ? last.output : !shown ? "" : result.printed != null ? result.printed : result.text);
     }
 
     /** Whether this answer ran or typed something in a terminal, which may still go on there. */

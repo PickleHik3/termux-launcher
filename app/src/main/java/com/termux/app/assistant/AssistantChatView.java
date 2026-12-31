@@ -980,7 +980,7 @@ final class AssistantChatView extends LinearLayout {
             shown = high;
             for (int i = 0; i < thread.getChildCount() && from + i < adapter.getItemCount(); i++) {
                 int position = from + i;
-                if (!adapter.isQuestion(position) && !adapter.isDay(position)) continue;
+                if (!adapter.isQuestion(position) && !adapter.leadsIn(position)) continue;
                 View row = thread.getChildAt(i);
                 int bottom = row.getBottom() - carriedPx();
                 if (bottom >= high) {
@@ -992,6 +992,7 @@ final class AssistantChatView extends LinearLayout {
                 shown = high - Math.max(0, bottom);
             }
         }
+        at = adapter.askedBy(at);
         if (at < 0) shown = 0;
         lineAt = at;
         line.show(at < 0 ? "" : adapter.questionAt(getContext(), at), shown);

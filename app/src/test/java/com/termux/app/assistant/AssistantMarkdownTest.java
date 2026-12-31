@@ -191,4 +191,25 @@ public class AssistantMarkdownTest {
     public void aPreviewSaysATablesWordsAndNoRule() {
         assertEquals("One a b 1 2", AssistantMarkdown.plain("One\n\n---\n\n| a | b |\n|---|---|\n| 1 | 2 |"));
     }
+
+    /** ADR 0092 \u00a77: a path that is there is a link to its file, by itself or behind other words. */
+    @Test
+    public void aPathThatIsThereIsALink() {
+        java.util.List<String> opened = new java.util.ArrayList<>(), looked = new java.util.ArrayList<>();
+        AssistantMarkdown.Paths paths = new AssistantMarkdown.Paths() {
+            @Override public java.io.File file(@androidx.annotation.NonNull String said) {
+                looked.add(said);
+                return said.startsWith("~/there") ? new java.io.File(said) : null;
+            }
+            @Override public void open(@androidx.annotation.NonNull java.io.File file) { opened.add(file.getPath()); }
+        };
+        AssistantMarkdown.Style style = new AssistantMarkdown.Style(0x11000000, 0xFF000000, 0xFF0000FF, null, paths);
+        Spannable s = AssistantMarkdown.inline("See `~/there.md`, `~/not.md`, [it `~/there/b`](~/there/a) and [that](~/not) or [web](https://a.b).", style);
+        assertEquals("See ~/there.md, ~/not.md, it ~/there/b and [that](~/not) or web.", s.toString());
+        android.text.style.ClickableSpan[] links = s.getSpans(0, s.length(), android.text.style.ClickableSpan.class);
+        assertEquals(3, links.length);
+        for (android.text.style.ClickableSpan each : links) if (each instanceof AssistantMarkdown.FileSpan) each.onClick(new android.view.View(androidx.test.core.app.ApplicationProvider.getApplicationContext()));
+        assertEquals(java.util.Arrays.asList("~/there.md", "~/there/a"), opened);
+        assertEquals("a page is no file", java.util.Arrays.asList("~/there.md", "~/not.md", "~/there/a", "~/not"), looked);
+    }
 }

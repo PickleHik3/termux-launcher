@@ -112,6 +112,7 @@
     <string name="assistant_project_skills">навыки</string>
     <string name="assistant_project_prompts">промпты</string>
     <string name="assistant_composer_hint_picture">Спросите об этом изображении</string>
+    <string name="assistant_composer_hint_choice">Или ответьте сами</string>
     <string name="assistant_composer_hint_pictures">Спросите об этих изображениях</string>
     <string name="assistant_terminal">Терминал Ассистента</string>
     <string name="assistant_job_ask">Выполнить это в терминале?</string>
@@ -155,6 +156,21 @@
     <string name="assistant_work_lines">Добавлено строк: %1$d, удалено: %2$d</string>
     <string name="assistant_work_changed_since">Файл %1$s с тех пор изменился. «Применить» вернёт эти изменения.</string>
     <string name="assistant_work_not_put_back">Не удалось вернуть %1$s</string>
+    <plurals name="assistant_file_lines">
+        <item quantity="one">%1$d строка</item>
+        <item quantity="few">%1$d строки</item>
+        <item quantity="many">%1$d строк</item>
+        <item quantity="other">%1$d строки</item>
+    </plurals>
+    <plurals name="assistant_files_more">
+        <item quantity="one">Ещё %1$d файл</item>
+        <item quantity="few">Ещё %1$d файла</item>
+        <item quantity="many">Ещё %1$d файлов</item>
+        <item quantity="other">Ещё %1$d файла</item>
+    </plurals>
+    <string name="assistant_file_folder">Терминал в его папке</string>
+    <string name="assistant_file_no_app">Здесь нечем открыть %1$s</string>
+    <string name="assistant_file_gone">Файла %1$s больше нет</string>
     <plurals name="assistant_work_files">
         <item quantity="one">Работа с %1$d файлом</item>
         <item quantity="few">Работа с %1$d файлами</item>

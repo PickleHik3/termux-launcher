@@ -2001,6 +2001,13 @@ public final class AssistantEngine implements Conversation.Runner {
         return store.folder(chatId);
     }
 
+    @Nullable
+    @Override
+    public File leads(long chatId, @Nullable String folder, boolean sandbox, @NonNull String path) {
+        AssistantAgent agent = this.agent;
+        return agent == null ? null : agent.leads(chatId, folder, sandbox, path);
+    }
+
     /** Whether the chat's commands run in the sandbox. Off the main thread. */
     @Override
     public boolean inSandbox(long chatId) {
@@ -2403,7 +2410,11 @@ public final class AssistantEngine implements Conversation.Runner {
         transcript.keepWith(message -> keepStep(g, message));
         ToolContext[] made = new ToolContext[1];
         AssistantAgentTurn turn = new AssistantAgentTurn(approvals, g.chatId, g.messageId, () -> g.stopped,
-            job -> onJob(g, job), () -> stepSaid(g), () -> forgetThought(g), () -> made[0]).answersFor(agent::mode).keepsIn(earlier);
+            job -> onJob(g, job), () -> stepSaid(g), () -> forgetThought(g), () -> made[0]).answersFor(agent::mode).keepsIn(earlier).hears(() -> {
+                synchronized (g.queued) {
+                    return !g.queued.isEmpty();
+                }
+            });
         g.agent = turn;
         ToolContext context = new ToolContext(g.chatId, g.messageId, agent.folder(g.chatId), agent.outputs(g.chatId), agent.home, () -> g.stopped,
             turn::onProgress, agent.activated(g.chatId))

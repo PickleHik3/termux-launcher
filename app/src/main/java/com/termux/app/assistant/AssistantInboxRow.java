@@ -260,6 +260,7 @@ final class AssistantInboxRow extends LinearLayout {
     @NonNull
     static CharSequence asks(@NonNull Context c, @NonNull AssistantJob.Step what) {
         if (what.builds()) return c.getString(R.string.assistant_inbox_builds, what.workspace);
+        if (what.kind == AssistantJob.Kind.CHOICE) return what.question();
         // Its own words say what it does.
         if (what.isAbroad() || what.kind == AssistantJob.Kind.AGENT) return c.getString(R.string.assistant_inbox_phone, what.command.trim().split("\n", 2)[0].trim());
         boolean changes = what.kind == AssistantJob.Kind.FILE || what.kind == AssistantJob.Kind.SETTING;

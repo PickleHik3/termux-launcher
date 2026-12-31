@@ -413,8 +413,8 @@ final class AssistantWorkView extends LinearLayout {
         private final Line line;
         private final TextView printed;
         @Nullable private AssistantDiffView diff;
-        /** The file goes back to what it was before this step, or to what the step made of it. */
-        @Nullable private TextView back;
+        /** Its file opens; it goes back to what it was before this step, or to what the step made of it. */
+        @Nullable private LinearLayout acts;
         /** What it stands on. */
         private int fill;
 
@@ -468,10 +468,21 @@ final class AssistantWorkView extends LinearLayout {
             if (diff != null) AssistantUi.setVisible(diff, changed);
             if (changed) diff.show(change, p);
             boolean goesBack = open && step.earlier != null && !row.jobLive;
-            if (goesBack && back == null) addView(back = button(context), atEnd(context));
-            if (back != null) AssistantUi.setVisible(back, goesBack);
-            if (goesBack) {
-                dress(back, step.earlier.isBack ? R.string.assistant_card_apply : R.string.assistant_skill_put_back, p);
+            java.io.File file = open && step.path != null && step.state == AssistantJob.State.DONE ? new java.io.File(step.path) : null;
+            boolean opens = file != null && AssistantFiles.opens(getContext(), file);
+            if ((goesBack || opens) && acts == null) {
+                acts = new LinearLayout(context);
+                for (int i = 0; i < 2; i++) acts.addView(button(context));
+                addView(acts, atEnd(context));
+            }
+            if (acts != null) AssistantUi.setVisible(acts, goesBack || opens);
+            if (goesBack || opens) {
+                TextView opener = (TextView) acts.getChildAt(0), back = (TextView) acts.getChildAt(1);
+                AssistantUi.setVisible(opener, opens);
+                dress(opener, R.string.action_hyperlink_open, p);
+                opener.setOnClickListener(v -> actions.openFile(file));
+                AssistantUi.setVisible(back, goesBack);
+                dress(back, goesBack && step.earlier.isBack ? R.string.assistant_card_apply : R.string.assistant_skill_put_back, p);
                 long message = row.messageId;
                 int at = row.jobFrom + index;
                 back.setOnClickListener(v -> actions.swapEarlier(message, at));

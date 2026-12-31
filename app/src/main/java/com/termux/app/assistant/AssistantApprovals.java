@@ -31,6 +31,8 @@ public final class AssistantApprovals {
     private static final class Asked {
         final int step;
         @Nullable Answer answer;
+        /** What they chose, where it is a choice that is asked. */
+        @Nullable String choice;
 
         Asked(int step) {
             this.step = step;
@@ -71,6 +73,38 @@ public final class AssistantApprovals {
             // A command of the same answer may have opened its own question since.
             asked.remove(messageId, mine);
         }
+    }
+
+    /**
+     * Waits for what the user chooses for message {@code messageId}, opened before: "" once they {@code said} something in
+     * a message of their own, null when cancelled.
+     */
+    @Nullable
+    synchronized String awaitChoice(long messageId, @NonNull BooleanSupplier cancelled, @NonNull BooleanSupplier said) {
+        Asked mine = asked.get(messageId);
+        if (mine == null) return null;
+        try {
+            while (mine.choice == null) {
+                if (cancelled.getAsBoolean()) return null;
+                if (said.getAsBoolean()) return "";
+                wait(LOOK_MS);
+            }
+            return mine.choice;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } finally {
+            asked.remove(messageId, mine);
+        }
+    }
+
+    /** What the user chose for step {@code step}; false when that one does not wait for it, as in {@link #answer}. */
+    synchronized boolean choose(long messageId, int step, @NonNull String choice) {
+        Asked waits = asked.get(messageId);
+        if (waits == null || waits.step != step || waits.choice != null) return false;
+        waits.choice = choice;
+        notifyAll();
+        return true;
     }
 
     /**

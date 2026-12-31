@@ -253,5 +253,10 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
         public void answer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
             AssistantApprovals.shared().answer(messageId, step, answer);
         }
+
+        @Override
+        public void choose(long messageId, int step, @NonNull String choice) {
+            AssistantApprovals.shared().choose(messageId, step, choice);
+        }
     };
 }

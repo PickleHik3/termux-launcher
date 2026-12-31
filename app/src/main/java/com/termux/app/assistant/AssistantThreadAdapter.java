@@ -109,6 +109,19 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void swapEarlier(long messageId, int step) {
         }
 
+        /** The file that {@code said} names in an answer that worked at {@code made}, null for none that is there. */
+        @Nullable default java.io.File fileNamed(@NonNull String said, @NonNull java.util.Collection<String> made) {
+            return null;
+        }
+
+        /** Shows a file in the user's app for it. */
+        default void openFile(@NonNull java.io.File file) {
+        }
+
+        /** Goes to a terminal in the folder {@code file} is in. */
+        default void openFolderOf(@NonNull java.io.File file) {
+        }
+
         /** The chat's terminal opens in a Workspace. */
         default void openTerminal() {
         }
@@ -165,6 +178,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     private final InPlace inPlace;
     private AssistantUi.Palette palette;
     private List<AssistantRows.Row> rows = new ArrayList<>();
+    /** The answers of which every file they made is shown. */
+    private final Set<Long> allFiles = new HashSet<>();
     /** Answers whose thinking is seen; not saved, so a chat opens with every one closed. */
     private final Set<Long> expandedThinking = new HashSet<>();
     /** The same for what they ran in the terminal. */
@@ -267,13 +282,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     }
 
     /**
-     * Where the thread stands at the last question: at the first of those asked one right after the other, and at the
-     * line of the day over it, if there is one; -1 with none.
+     * Where the thread stands at the last question: at the first of those asked one right after the other, and at what
+     * {@link #leadsIn} to it, if that is there; -1 with none.
      */
     int asked() {
         int at = questionBefore(rows.size());
         while (at > 0 && isQuestion(at - 1)) at--;
-        return at > 0 && rows.get(at - 1).type == AssistantRows.Type.DAY ? at - 1 : at;
+        return at > 0 && leadsIn(at - 1) ? at - 1 : at;
     }
 
     /** The last question over {@code position}, or -1. */
@@ -283,12 +298,19 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         return at;
     }
 
+    /** The question {@code position} is part of: that itself, or for what the user chose in an answer the one that answer is to. */
+    int askedBy(int position) {
+        while (position >= 0 && rows.get(position).picked) position = questionBefore(position);
+        return position;
+    }
+
     boolean isQuestion(int position) {
         return rows.get(position).type == AssistantRows.Type.USER;
     }
 
-    boolean isDay(int position) {
-        return rows.get(position).type == AssistantRows.Type.DAY;
+    /** Whether it is part of what the user says under it: the line of the day, or what they were to choose. */
+    boolean leadsIn(int position) {
+        return rows.get(position).type == AssistantRows.Type.DAY || rows.get(position).asks;
     }
 
     /** The question at {@code position} in one line. */
@@ -302,7 +324,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     @NonNull
     java.util.Map<String, String> questions(@NonNull Context context) {
         java.util.Map<String, String> all = new java.util.LinkedHashMap<>();
-        for (int at = questionBefore(rows.size()); at >= 0; at = questionBefore(at)) all.put(rows.get(at).key, questionAt(context, at));
+        for (int at = questionBefore(rows.size()); at >= 0; at = questionBefore(at)) {
+            if (!rows.get(at).picked) all.put(rows.get(at).key, questionAt(context, at));
+        }
         return all;
     }
 
@@ -334,7 +358,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         switch (type) {
             case USER: return new UserHolder(context, actions);
             case QUEUED: return new QueuedHolder(context, actions);
-            case ANSWER: return new AnswerHolder(context, actions, expandedThinking);
+            case ANSWER: return new AnswerHolder(context, actions, expandedThinking, allFiles);
             case WAITING: return new StatusHolder(context, actions);
             case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
@@ -422,7 +446,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         AssistantRows.Row row = list.get(position), above = list.get(position - 1);
         if (row.type == AssistantRows.Type.QUEUED && above.type == AssistantRows.Type.QUEUED) return 4;
         if (row.goesOn) return above.opensUnder ? 0 : CLOSE_GAP_DP;
-        return belongsToAbove(list, position) ? 8 : row.type == AssistantRows.Type.USER ? ASKED_GAP_DP : 12;
+        return belongsToAbove(list, position) ? 8 : row.type == AssistantRows.Type.USER || row.asks ? ASKED_GAP_DP : 12;
     }
 
     /** The room between rows. */
@@ -705,13 +729,19 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private AssistantRows.Row row;
         private AssistantUi.Palette palette;
 
-        AnswerHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded) {
+        AnswerHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded, @NonNull Set<Long> allFiles) {
             super(new LinearLayout(context));
             this.actions = actions;
             this.expanded = expanded;
             codeActions = new AssistantMarkdownViews.CodeActions() {
                 @Override public void copy(@NonNull String code) { actions.copy(code); }
                 @Override public void toTerminal(@NonNull String command) { actions.typeInTerminal(command); }
+                @Override public void open(@NonNull java.io.File file) { actions.openFile(file); }
+
+                /** One that is still to be written may be named before it is there. */
+                @Nullable @Override public java.io.File file(@NonNull String said) {
+                    return row == null || row.streaming ? null : actions.fileNamed(said, row.files.keySet());
+                }
             };
             LinearLayout root = (LinearLayout) itemView;
             root.setOrientation(LinearLayout.VERTICAL);
@@ -734,7 +764,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             bubble = new AssistantAnswerBubble(context, new AssistantAnswerBubble.Touched() {
                 @Override public void held(int block, float x, float y) { open(block, AssistantPopupCard.Anchor.of(bubble, x, y)); }
                 @Override public void ask(@NonNull String words) { actions.askAbout(words); }
-            });
+            }, new AssistantFilesView(context, allFiles, new AssistantFilesView.Actions() {
+                @Override public void open(@NonNull java.io.File file) { actions.openFile(file); }
+                @Override public void openFolderOf(@NonNull java.io.File file) { actions.openFolderOf(file); }
+            }));
             root.addView(bubble, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             bubble.copy.setOnClickListener(v -> {
                 if (row != null) actions.copy(row.copies);
@@ -803,6 +836,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             bindEnd(r, p);
             bindThinking(r, p);
             boolean thoughts = thinkingCard.getVisibility() == View.VISIBLE;
+            AssistantUi.setVisible(bubble.made, r.hasActions() && bubble.made.show(r.messageId, r.files, p));
             if (says) AssistantMarkdownViews.bind(bubble.column, blocks, p, false, r.hasActions(), codeActions);
             ground(bubble, p.bubble, corners(bubble, r.starts && !thoughts, r.ends, false));
             LinearLayout.LayoutParams under = (LinearLayout.LayoutParams) bubble.getLayoutParams();

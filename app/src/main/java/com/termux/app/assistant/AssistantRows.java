@@ -80,6 +80,12 @@ public final class AssistantRows {
         public boolean jobTaken, jobShows, jobOpens;
         /** What the agents that got work in its steps do now, by step; none for one that has ended. */
         @NonNull public java.util.Map<Integer, Conversation.Work> work = Collections.emptyMap();
+        /** What {@link AssistantJob#files} the answer has, once it is written; its last row shows those it made. */
+        @NonNull java.util.Map<String, Integer> files = Collections.emptyMap();
+        /** A USER row the user tapped as the answer to a choice: they said it, but asked nothing. */
+        boolean picked;
+        /** An ANSWER row that is what the user was to choose; what they said to it comes next, if they did. It stands apart, with that. */
+        boolean asks;
         /** The pictures a USER or QUEUED row was sent with, by their paths. */
         @NonNull public List<String> pictures = Collections.emptyList();
         /** The Workspace it worked in, by name, while that is open. */
@@ -140,7 +146,7 @@ public final class AssistantRows {
                 && durationMs == r.durationMs && ttftMs == r.ttftMs && tokens == r.tokens
                 && thinking.equals(r.thinking) && thinkingMs == r.thinkingMs && thinkingLive == r.thinkingLive
                 && cardSignature.equals(r.cardSignature) && pictures.equals(r.pictures)
-                && starts == r.starts && ends == r.ends && opensUnder == r.opensUnder;
+                && starts == r.starts && ends == r.ends && opensUnder == r.opensUnder && files.equals(r.files);
         }
 
         /** Its last step waits for the user's word, which the field asks for. */
@@ -257,6 +263,7 @@ public final class AssistantRows {
                 last ? durationMs : 0L, ttftMs, tokens, first ? thinking : "", thinkingMs, first && thinkingLive);
             row.copies = text;
             row.whole = this;
+            row.files = files;
             return row;
         }
 
@@ -439,6 +446,8 @@ public final class AssistantRows {
                     if (r.type == Type.ANSWER) rows.set(j, r.withThinking(thinking, thinkingMs, thinkingLive));
                 }
             }
+            java.util.Map<String, Integer> files = live ? Collections.emptyMap() : job.files();
+            for (int j = before; j < rows.size() && !files.isEmpty(); j++) if (rows.get(j).type == Type.ANSWER) rows.get(j).files = files;
             List<AssistantEngine.Steered> sent = context.steered.get(m.id);
             if (sent == null || AssistantMessage.STATE_WAITING.equals(state)) sent = Collections.emptyList();
             if (job.isAmongWords() || !sent.isEmpty() && job.isEmpty()) placeSteps(rows, before, m.id, text, job, sent, live, context);
@@ -507,27 +516,71 @@ public final class AssistantRows {
      * Puts the steps, and what the user sent into the answer, where the answer took them: the words before
      * them, the steps, its next words. {@code at} is where the answer's rows begin, with the one of all its
      * words if it has that. What the user sent parts the answer: each part has a card of its own, and what they
-     * said stands between.
+     * said stands between; so does what they were to choose.
      */
     private static void placeSteps(@NonNull List<Row> rows, int at, long messageId, @NonNull String text, @NonNull AssistantJob job,
                                    @NonNull List<AssistantEngine.Steered> sent, boolean live, @NonNull Context context) {
         Row whole = at < rows.size() && rows.get(at).type == Type.ANSWER ? rows.remove(at) : null;
         List<Row> placed = new ArrayList<>();
-        int step = 0, read = 0;
-        for (int part = 0; part <= sent.size(); part++) {
-            AssistantEngine.Steered next = part < sent.size() ? sent.get(part) : null;
+        int step = 0, read = 0, taken = 0;
+        for (int part = 0; ; part++) {
+            AssistantEngine.Steered next = taken < sent.size() ? sent.get(taken) : null;
             int steps = job.steps.size(), upTo = text.length();
             if (next != null) {
                 steps = Math.max(step, Math.min(stepsBefore(job, next), steps));
                 upTo = Math.max(read, Math.min(next.at, upTo));
             }
-            read = placePart(placed, whole, messageId, text, job, step, steps, read, upTo, part, next == null, live, context);
-            step = steps;
-            if (next != null) {
-                placed.add(said(Type.USER, 0, next.text, next.pictures, "v" + messageId + "." + part));
+            int choice = step;
+            while (choice < steps && !isChoice(job, choice, live)) choice++;
+            boolean chooses = choice < steps;
+            if (chooses) {
+                steps = choice;
+                upTo = Math.max(read, Math.min(job.steps.get(choice).at, upTo));
             }
+            read = placePart(placed, whole, messageId, text, job, step, steps, read, upTo, part, next == null && !chooses, live, context);
+            step = steps;
+            if (chooses) {
+                placeChoice(placed, whole, messageId, job.steps.get(step++), part);
+                continue;
+            }
+            if (next == null) {
+                endAtChoice(placed, whole);
+                break;
+            }
+            taken++;
+            placed.add(said(Type.USER, 0, next.text, next.pictures, "v" + messageId + "." + part));
         }
         rows.addAll(at, placed);
+    }
+
+    /** Whether step {@code index} had the user choose. While they are to, the question is the field's. */
+    private static boolean isChoice(@NonNull AssistantJob job, int index, boolean live) {
+        AssistantJob.Step step = job.steps.get(index);
+        return step.kind == AssistantJob.Kind.CHOICE && (!live || step.state != AssistantJob.State.ASKING);
+    }
+
+    /** An answer that ends with what nobody chose has its end there, and not alone under it. */
+    private static void endAtChoice(@NonNull List<Row> placed, @Nullable Row whole) {
+        int last = placed.size() - 1;
+        if (whole == null || last < 1 || !placed.get(last - 1).asks || placed.get(last).type != Type.ANSWER || !placed.get(last).text.isEmpty()) return;
+        placed.remove(last);
+        Row asked = placed.get(last - 1), ends = whole.part(asked.text, asked.key, false, true);
+        ends.asks = true;
+        placed.set(last - 1, ends);
+    }
+
+    /** What the user was asked, in the answer's words, and what they tapped as their own. */
+    private static void placeChoice(@NonNull List<Row> placed, @Nullable Row whole, long messageId, @NonNull AssistantJob.Step step, int part) {
+        String key = "a" + messageId + "c" + part;
+        Row asks = whole != null ? whole.part(step.question(), key, false, false)
+            : new Row(Type.ANSWER, messageId, step.question(), false, false, false, false, null, false, key);
+        asks.asks = true;
+        placed.add(asks);
+        // Told in a message of their own, that comes next.
+        if (step.output.isEmpty()) return;
+        Row chose = said(Type.USER, 0, step.output, Collections.emptyList(), "v" + messageId + "." + part);
+        chose.picked = true;
+        placed.add(chose);
     }
 
     /** The answer from step {@code from} to {@code end} and from its letter {@code read} to {@code upTo}; where its words were read to. */
@@ -643,7 +696,8 @@ public final class AssistantRows {
         void end(boolean followed) {
             if (card.hasSteps()) {
                 boolean newest = live;
-                for (int i = to; newest && i < job.steps.size(); i++) newest = !stands(job, i, true);
+                // The user is asked what comes next: what stands here is done.
+                for (int i = to; newest && i < job.steps.size(); i++) newest = !stands(job, i, true) && job.steps.get(i).kind != AssistantJob.Kind.CHOICE;
                 add(rows, Row.ofWork(messageId, job, from, to, card.build(job.part(from, to)), thought ? whole : null, newest, number++,
                     followed && !live ? AssistantWork.Shows.TITLE : AssistantWork.Shows.NEWEST, context));
             }
