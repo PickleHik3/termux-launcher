@@ -72,10 +72,10 @@ public class ChromeInkProbeTest {
         keyboardAsks();
         int[] probed = new int[ChromeInk.FACE_ROWS];
         int probedTone = ink.probeEitherToneUnderGlass(GlassBackdropCache.Band.KEYBOARD, 0.3f,
-            0xFF202020, probed, TERMINAL_DIM);
+            0xFF202020, probed, TERMINAL_DIM, 0, 0);
         int[] overHome = new int[ChromeInk.FACE_ROWS];
         ink.probeEitherToneUnderGlass(GlassBackdropCache.Band.KEYBOARD, 0.3f, 0xFF202020,
-            overHome, Color.TRANSPARENT);
+            overHome, Color.TRANSPARENT, 0, 0);
         org.junit.Assert.assertFalse(java.util.Arrays.equals(probed, overHome));
 
         surfaces.dim = TERMINAL_DIM;

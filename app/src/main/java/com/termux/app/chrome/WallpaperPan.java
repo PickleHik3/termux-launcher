@@ -50,6 +50,12 @@ public final class WallpaperPan {
          */
         void placed(float column, float row);
 
+        /**
+         * The picture stands still on the part of the place in front, {@code acrossPx} and {@code downPx} along:
+         * what stands on the screen can be judged on it. Also called where it stood there already.
+         */
+        void restsAt(float acrossPx, float downPx);
+
         /** The picture moved: whatever shows it draws again. {@code pagesReaimed}: the pages have been told. */
         void redraw(boolean pagesReaimed);
     }
@@ -91,6 +97,8 @@ public final class WallpaperPan {
         boolean down = mParallax.setOffsetYPx(WallMap.downPx(row, mHost.heightPx(), frame.panDownPx()));
         mHost.placed(column, row);
         if (sideways || down) mHost.redraw(pagesReaimed);
+        if (mGlide == null && whole(column) && whole(row))
+            mHost.restsAt(mParallax.offsetPx(), mParallax.offsetYPx());
     }
 
     private float acrossPx(@NonNull WallpaperFrame frame, float column) {

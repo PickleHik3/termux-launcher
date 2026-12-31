@@ -32,6 +32,8 @@ public class WallpaperPanTest {
         boolean still;
         int drawn;
         final List<Float> placed = new ArrayList<>();
+        /** Where the picture was said to stand still, across and down. */
+        final List<String> rests = new ArrayList<>();
         // A picture of three screens by two, Home's view in the middle of the top: 500 px to each side, 250 below.
         WallpaperFrame frame = WallpaperFrame.of(0, 0, W, H, true,
             new WallCanvasRecord(3 * W, 2 * H, new int[] {W, 0, 2 * W, H}, 0, 0, null), null, 0, 0);
@@ -45,6 +47,7 @@ public class WallpaperPanTest {
         @Override public boolean reducedMotion() { return still; }
         @Override public float springTime() { return 1f; }
         @Override public void placed(float column, float row) { placed.add(column); }
+        @Override public void restsAt(float acrossPx, float downPx) { rests.add(acrossPx + " " + downPx); }
         @Override public void redraw(boolean pagesReaimed) { drawn++; }
     }
 
@@ -77,6 +80,29 @@ public class WallpaperPanTest {
         mPan.follow(false);
         assertEquals(187.5f, mOffset.offsetPx(), 0.01f);
         assertFalse("half way it is not at rest", mPan.atRest());
+    }
+
+    /** What stands on the screen is judged on the part it rests on, so it hears of that and of nothing on the way. */
+    @Test public void whereThePictureRestsIsSaidAtTheEndOfASlideAndOfAGlide() {
+        go(1f, 1f);
+        mPan.follow(false);
+        assertEquals(java.util.Collections.singletonList("125.0 200.0"), mPlace.rests);
+        mPlace.rests.clear();
+        for (float at = 1.1f; at < 1.95f; at += 0.1f) {
+            go(at, 1f);
+            mPan.follow(false);
+        }
+        assertEquals("a slide", java.util.Collections.emptyList(), mPlace.rests);
+        go(2f, 1f);
+        mPan.follow(false);
+        assertEquals(java.util.Collections.singletonList("250.0 200.0"), mPlace.rests);
+        mPlace.rests.clear();
+        go(1f, 1f);
+        mPan.glide();
+        pass(60);
+        assertEquals("a glide", java.util.Collections.emptyList(), mPlace.rests);
+        pass(3000);
+        assertEquals(java.util.Collections.singletonList("125.0 200.0"), mPlace.rests);
     }
 
     @Test public void nothingIsDrawnAgainWhereNothingMoved() {

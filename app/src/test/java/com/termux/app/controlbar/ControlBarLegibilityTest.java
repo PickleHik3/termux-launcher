@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -126,19 +127,33 @@ public class ControlBarLegibilityTest {
         long home1 = LegibilityStore.pageKey(0, 1);
         long home2 = LegibilityStore.pageKey(0, 2);
         // A wallpaper pale on its left screen, dark further in.
-        ControlBarLegibility.RectMeasure wallpaper = (l, t, r, b) -> l >= 540 ? DARK : PALE;
-        float home1Pan = 0f;
-        float home2Pan = 540f;
+        ControlBarLegibility.PartMeasure wallpaper = (across, down) -> across >= 540 ? DARK : PALE;
         assertEquals(PALE, ControlBarLegibility.face(store, home1, 0, 2000, 1080, 2250, 7,
-            home1Pan, wallpaper));
-        assertTrue(ControlBarLegibility.prepare(store, home2, 0, 2000, 1080, 2250, 7, home2Pan,
+            0, 0, wallpaper));
+        assertTrue(ControlBarLegibility.prepare(store, home2, 0, 2000, 1080, 2250, 7, 540, 0,
             wallpaper));
         assertEquals("Home 2 keeps its own face", DARK, store.peek(home2, LegibilityBand.DOCK).face(0));
         assertEquals("kept at its place: not measured again", false,
-            ControlBarLegibility.prepare(store, home2, 0, 2000, 1080, 2250, 7, home2Pan, wallpaper));
+            ControlBarLegibility.prepare(store, home2, 0, 2000, 1080, 2250, 7, 540, 0, wallpaper));
         assertEquals("Home 2 in front reads what it kept", DARK,
-            ControlBarLegibility.face(store, home2, 0, 2000, 1080, 2250, 7, home2Pan,
-                (l, t, r, b) -> PALE));
+            ControlBarLegibility.face(store, home2, 0, 2000, 1080, 2250, 7, 540, 0,
+                (across, down) -> PALE));
+    }
+
+    /** A Workspace has a face of its own on every part of the picture, and no page's. */
+    @Test public void aWorkspaceKeepsAFacePerPartOfThePictureAndLeavesHomesAlone() {
+        long home = LegibilityStore.pageKey(0, 1);
+        // Pale on Home's row, dark one row down.
+        ControlBarLegibility.PartMeasure wallpaper = (across, down) -> down >= 240 ? DARK : PALE;
+        assertEquals(PALE, ControlBarLegibility.face(store, home, 0, 2000, 1080, 2250, 7, 0, 0, wallpaper));
+        for (int[] part : new int[][] {{0, 0}, {0, 240}, {135, 0}, {135, 240}}) {
+            long key = LegibilityStore.workspaceKey(part[0], part[1]);
+            assertEquals(part[1] == 0 ? PALE : DARK, ControlBarLegibility.face(store, key, 0, 2000, 1080, 2250, 7,
+                part[0], part[1], wallpaper));
+            assertFalse("kept", ControlBarLegibility.prepare(store, key, 0, 2000, 1080, 2250, 7, part[0], part[1],
+                wallpaper));
+        }
+        assertEquals("Home's is as it was", PALE, store.peek(home, LegibilityBand.DOCK).face(0));
     }
 
     @Test public void aNewTintHueAtTheSameAmountIsANewLook() {
