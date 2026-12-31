@@ -27010,8 +27010,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The tiling desktop committed {@code front} in front ({@link com.termux.app.tiling.desktop.TilingDesktop.CommitListener}). */
     private void onFrontCommitted(@NonNull com.termux.app.tiling.Place front) {
-        // Home arrives without the keyboard unless Home asks for it (the page in
-        // front left with it up: v1's Home keyboard memory), put down once Home is committed,
+        // Home arrives without the keyboard, put down once Home is committed,
         // so a drag toward Home that is let go back leaves the Workspace's keyboard (pong, 11-28).
         // It slides down as the one move and is only away for Home: the Workspace coming back
         // in front brings it back as you left it (the keyboard model, 2026-12-03).
@@ -27033,8 +27032,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // so unplugging on Home brings nothing back until the Workspace returns.
         boolean up = mInAppKeyboard.isVisible() || mInAppKeyboard.owner().away()
             == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away.HARDWARE;
-        if (com.termux.app.controlbar.TrmxKeyboardRest.downOnHomeCommitted(was, home, up,
-                up && !was && home && restWantsKeyboard(com.termux.app.page.PageKind.HOME))) {
+        if (com.termux.app.controlbar.TrmxKeyboardRest.downOnHomeCommitted(was, home, up)) {
             mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_ARRIVED,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
@@ -27328,8 +27326,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 return;
             }
-            // Home's rule only: with a Workspace in front Home is not there (mLastWallPage is
-            // HOME for every Workspace).
+            // Home's rule only: with a Workspace in front Home is not there.
             if (homeInFrontNow()) feedHomeTerminalKeyboard(event);
         }
 
