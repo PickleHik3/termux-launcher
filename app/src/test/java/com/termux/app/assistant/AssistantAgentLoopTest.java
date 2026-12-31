@@ -377,7 +377,7 @@ public class AssistantAgentLoopTest {
         assertFalse(before.equals(after));
         String told = bodies.get(2).getJSONArray("messages").getJSONObject(5).getString("content");
         assertTrue(told, told.contains("no.such: not changed"));
-        assertFalse(refreshed.isEmpty());
+        assertTrue("Home's names follow the stored size by themselves", refreshed.isEmpty());
         // The answer's card puts it back.
         SettingsCard card = cards.get(answer().id);
         assertEquals(SettingsCard.State.APPLIED, card.state());

@@ -10636,11 +10636,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             && mLastLauncherIconPreferencesSignature != iconPreferencesSignature;
         mLastLauncherIconPreferencesSignature = iconPreferencesSignature;
         applyAppShelfStyling();
-        mAppShelf.setNotificationBadgesEnabled(mPreferences.isAppLauncherNotificationDotsEnabled());
-        boolean rowHapticsEnabled = mPreferences.isAppLauncherRowHapticsEnabled();
-        mAppShelf.setRowHapticsEnabled(rowHapticsEnabled);
-        if (mAzScrubRowView != null)
-            mAzScrubRowView.setRowHapticsEnabled(rowHapticsEnabled);
+        applyAppIconSettings();
         mAppShelf.setAppDataProvider(mLauncherAppDataProvider);
         mAppShelf.setConfigRepository(mLauncherConfigRepository);
         if (mLauncherTransitionController != null) {
@@ -10659,6 +10655,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mAppShelf.reloadAllApps();
         }
         syncAzScrubLettersAndTint();
+    }
+
+    /** The dots on app icons, and the ticks of a finger moving over them, as the settings say now. */
+    private void applyAppIconSettings() {
+        if (mAppShelf == null || mPreferences == null) return;
+        mAppShelf.setNotificationBadgesEnabled(mPreferences.isAppLauncherNotificationDotsEnabled());
+        boolean ticks = mPreferences.isAppLauncherRowHapticsEnabled();
+        mAppShelf.setRowHapticsEnabled(ticks);
+        if (mAzScrubRowView != null) mAzScrubRowView.setRowHapticsEnabled(ticks);
     }
 
     private int computeLauncherIconPreferencesSignature() {
@@ -12663,7 +12668,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         com.termux.app.launcher.home.HomeSettings.putBoolean(TermuxActivity.this,
                             com.termux.app.launcher.home.HomeSettings.KEY_LABELS_SHOWN,
                             com.termux.app.editmode.EditSession.ON.equals(value));
-                        applyHomeSettings();
                         break;
                     default: break;
                 }
@@ -12828,7 +12832,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void setLabels(@NonNull String size) {
                 com.termux.app.launcher.home.HomeSettings.putString(TermuxActivity.this,
                     com.termux.app.launcher.home.HomeSettings.KEY_LABEL_SIZE, size);
-                applyHomeSettings();
             }
 
             @NonNull @Override public String numerals() {
@@ -12837,10 +12840,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void setNumerals(@NonNull String face) {
-                if (mPreferences == null) return;
-                mPreferences.setAppLauncherBuiltinWidgetStyle(face);
-                // The restyle Settings' row runs: the built-in widgets and clock redress.
-                if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
+                if (mPreferences != null) mPreferences.setAppLauncherBuiltinWidgetStyle(face);
             }
 
             // Where the strip stands is the Dock layout's to say (spec az-engine-2026-12-10).
@@ -25140,6 +25140,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             case DOCK_STATUS:
                 if (mControlBar != null) mControlBar.onReadingSettingChanged();
                 applyBarStatusPlace();
+                break;
+            case HOME_ICONS:
+                applyHomeSettings();
+                break;
+            case HOME_WIDGETS:
+                if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
+                break;
+            case APP_ICONS:
+                applyAppIconSettings();
                 break;
             case EDIT_COLOURS:
                 mEditModePanes.forgetScheme();
