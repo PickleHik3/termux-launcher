@@ -130,6 +130,9 @@ public abstract class WallpaperPickerPageTestBase {
         WallpaperPickerPage page = new WallpaperPickerPage(mThemed, mSlots, mListener, () -> {}, restore);
         mActivity.setContentView(page.root());
         settle();
+        // A run on GitHub once missed a card (12-31, not reproduced): the page gets more frames, and says what it lacks.
+        for (int i = 0; i < 10 && page.sharedCard() == null; i++) settle();
+        assertTrue("the page never stood at its size: " + layoutOf(page), page.sharedCard() != null);
         return page;
     }
 
@@ -181,6 +184,19 @@ public abstract class WallpaperPickerPageTestBase {
         return WallpaperSlots.Choice.photo(photoFile(name));
     }
 
+    /** How far {@code page} is laid out, for a failure's message. */
+    @NonNull
+    private static String layoutOf(@NonNull WallpaperPickerPage page) {
+        RecyclerView pager = page.root().findViewById(R.id.wallpaper_picker_pager);
+        StringBuilder said = new StringBuilder("root " + page.root().getWidth() + "x" + page.root().getHeight()
+            + ", pager " + pager.getWidth() + "x" + pager.getHeight() + " with " + pager.getChildCount() + " cells");
+        for (WallpaperSlots.Slot slot : WallpaperSlots.Slot.values()) {
+            WallpaperPreviewView card = page.card(slot);
+            said.append(", ").append(slot).append(card == null ? " not bound" : " " + card.getWidth() + "x" + card.getHeight());
+        }
+        return said + ", clock " + android.os.SystemClock.uptimeMillis();
+    }
+
     /** Runs the posted card sizing and the frames that lay it out. */
     private void settle() {
         for (int i = 0; i < 4; i++) shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50));
@@ -223,7 +239,7 @@ public abstract class WallpaperPickerPageTestBase {
         assertNull(page.root().findViewById(R.id.appearance_wallpaper_done));
         TextView home = page.cardLabel(WallpaperSlots.Slot.HOME);
         TextView lock = page.cardLabel(WallpaperSlots.Slot.LOCK);
-        assertTrue("both cards are bound", home != null && lock != null);
+        assertTrue("both cards are bound: " + layoutOf(page), home != null && lock != null);
         assertEquals(mThemed.getString(R.string.wallpaper_picker_slot_home), home.getText().toString());
         assertEquals(mThemed.getString(R.string.wallpaper_picker_slot_lock), lock.getText().toString());
         WallpaperPreviewView card = page.card(WallpaperSlots.Slot.HOME);
