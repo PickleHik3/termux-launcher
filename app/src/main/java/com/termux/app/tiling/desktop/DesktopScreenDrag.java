@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Beyond;
-import com.termux.app.tiling.ScreenDrag;
+import com.termux.app.touch.ScreenDrag;
 import com.termux.app.tiling.ScreenDragPolicy;
 import com.termux.app.tiling.Windows;
 import com.termux.app.wall.PagesDrag;

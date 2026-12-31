@@ -4515,13 +4515,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public float column() {
             return mTilingDesktop == null ? homeColumn() : com.termux.app.wall.WallMap.column(homeColumn(),
-                homePages(), mStackPosition, mStackStep, mStackAxis, mTilingDesktop);
+                homePages(), stackLevel(0), stackLevel(1), stackShare(), mStackAxis.sideways(), mTilingDesktop);
         }
 
         @Override public float row() {
             return com.termux.app.wall.WallMap.row(homeColumn(),
-                mTilingDesktop == null ? 0 : mTilingDesktop.assistantStandsBy(), mStackPosition, mStackStep,
-                mStackAxis, mStackFirstLevel);
+                mTilingDesktop == null ? 0 : mTilingDesktop.assistantStandsBy(), stackLevel(0), stackLevel(1),
+                stackShare(), mStackAxis.sideways(), mStackFirstLevel);
+        }
+
+        /** The level of the place the stack leaves (0), or of the one it is on the way to (1). */
+        private int stackLevel(int next) {
+            return mStackStep.levelAt((int) Math.max(0f, mStackPosition) + next, mStackAxis);
+        }
+
+        private float stackShare() {
+            float position = Math.max(0f, mStackPosition);
+            return position - (int) position;
         }
 
         /** Home's pages in its row, without the Assistant's; none where there is no Home. */
@@ -18584,8 +18594,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public void toPicture(@NonNull com.termux.app.glass.WindowSpot spot, @NonNull Rect out) {
                 getWallpaperCaptureFrameRect();
-                float column = com.termux.app.wall.WallMap.columnOf(spot.level, spot.column, homePagesInRow(), mStackAxis);
-                float row = com.termux.app.wall.WallMap.rowOf(spot.level, mStackAxis, mStackFirstLevel);
+                float column = com.termux.app.wall.WallMap.columnOf(spot.level, spot.column, homePagesInRow(),
+                    mStackAxis.sideways());
+                float row = com.termux.app.wall.WallMap.rowOf(spot.level, mStackAxis.sideways(),
+                    mStackFirstLevel);
                 out.set(spot.onScreen);
                 out.offset(Math.round(mWallpaperPan.restPx(column)), Math.round(com.termux.app.wall.WallMap.downPx(
                     row, getResources().getDisplayMetrics().heightPixels, mWallpaperFrame.panDownPx())));
@@ -20245,7 +20257,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @NonNull @Override public com.termux.app.wall.UseAs useAs() {
                 return TermuxActivity.this.useAs();
             }
-            @Nullable @Override public com.termux.app.tiling.ScreenDrag assistantDrag() {
+            @Nullable @Override public com.termux.app.touch.ScreenDrag assistantDrag() {
                 return mTilingDesktop != null && aiPagePlace().besideWorkspace() ? mTilingDesktop.screenDrag() : null;
             }
             // Beside, the swipe past Home's last page goes on to Workspace 1 along the strip.
@@ -23213,8 +23225,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() { return mDesktop.stackAxis(); }
         @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return aiPagePlace(); }
-        @Override public com.termux.app.tiling.ScreenDrag screenDrag(
-                @NonNull com.termux.app.tiling.ScreenDrag.Watcher watcher) {
+        @Override public com.termux.app.touch.ScreenDrag screenDrag(
+                @NonNull com.termux.app.touch.ScreenDrag.Watcher watcher) {
             mDesktop.setScreenDragWatcher(watcher);
             return mDesktop.screenDrag();
         }

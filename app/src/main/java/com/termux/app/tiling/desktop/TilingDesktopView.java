@@ -36,6 +36,7 @@ import com.termux.R;
 import com.termux.app.chrome.BareGround;
 import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.haptics.Haptics;
+import com.termux.app.page.PlaceSide;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.ScrollingColumns;
@@ -143,7 +144,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * lies past it: the screen goes there with the finger, begun already. Null where the row itself moves.
          */
         @Nullable
-        default com.termux.app.tiling.ScreenDrag swipePastTheRow(long paneId, int step) { return null; }
+        default com.termux.app.touch.ScreenDrag swipePastTheRow(long paneId, int step) { return null; }
 
         /**
          * A held row swipe moved {@code layout}'s panes across the viewport's edge, or settled:
@@ -178,7 +179,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void onGapSnap(@NonNull TilingInput.Zone zone);
 
         /** The screen a swipe on a title bar moves; null where a drag there picks the pane up at once. */
-        @Nullable com.termux.app.tiling.ScreenDrag titleBarDrag();
+        @Nullable com.termux.app.touch.ScreenDrag titleBarDrag();
 
         /** A tap on pane {@code paneId}'s tab in a tabbed tile's strip: that pane shows. */
         void onTabPressed(long paneId);
@@ -1471,13 +1472,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The next {@link #moveTo} goes on {@code toward} from the finger's {@code velocityPx} px/s; {@link #disarmPlaceSettle} after it. */
     void armPlaceSettle(@NonNull Beyond toward, float velocityPx) {
         // The finger goes back (up, left) as what lies after comes in; from above it is the other way round.
-        float along = toward.step.side == StackStep.Side.ABOVE ? velocityPx : -velocityPx;
+        float along = toward.step.side == PlaceSide.ABOVE ? velocityPx : -velocityPx;
         mSettlePlaceVelocity = along / stepExtentPx(mPlaceDragLevel, toward);
     }
 
     /** The finger let the stack go short of any place at {@code velocityPx} px/s: it goes back to the one in front. */
     void placeDragBack(float velocityPx, boolean slides) {
-        float along = mStep.side == StackStep.Side.ABOVE ? velocityPx : -velocityPx;
+        float along = mStep.side == PlaceSide.ABOVE ? velocityPx : -velocityPx;
         float at = mStep.positionOf(mPlaceDragLevel, mAxis);
         mSettlePlaceVelocity = along / Math.max(1f, extentPx(at, mPosition < at ? at - 1f : at + 1f));
         try {
@@ -4238,7 +4239,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
             @Nullable
             @Override
-            public com.termux.app.tiling.ScreenDrag screenDrag() {
+            public com.termux.app.touch.ScreenDrag screenDrag() {
                 // The Workspace cursor's press points at the bar, as a mouse's does.
                 return mPointerDispatching ? null : mListener.titleBarDrag();
             }
@@ -8312,7 +8313,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The page whose row the claimed swipe moves; null when the frame is in no page. */
         @Nullable private Page mSwipePage;
         /** The screen, where the claimed swipe goes past the row to another place; null for the row. */
-        @Nullable private com.termux.app.tiling.ScreenDrag mSwipePast;
+        @Nullable private com.termux.app.touch.ScreenDrag mSwipePast;
 
         @Nullable
         private Page swipePage() {

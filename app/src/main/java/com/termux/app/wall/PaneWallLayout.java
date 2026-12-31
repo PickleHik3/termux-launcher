@@ -143,7 +143,7 @@ public final class PaneWallLayout extends ViewGroup
         default boolean isBorderPagingEnabled(@NonNull PageKind page) { return true; }
 
         /** What a sideways drag on {@code page} moves instead of the wall; null for the wall itself. */
-        @Nullable default com.termux.app.tiling.ScreenDrag dragElsewhere(@NonNull PageKind page) { return null; }
+        @Nullable default com.termux.app.touch.ScreenDrag dragElsewhere(@NonNull PageKind page) { return null; }
         /**
          * Whether a sideways swipe that starts at the screen point ({@code rawX}, {@code rawY})
          * inside {@code page} pages the wall as a slide off a border does ({@link BorderDrag}): the
@@ -952,7 +952,7 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /** What the drag moves instead of the wall ({@link Listener#dragElsewhere}); null for the wall. */
-    @Nullable private com.termux.app.tiling.ScreenDrag mElsewhere;
+    @Nullable private com.termux.app.touch.ScreenDrag mElsewhere;
     private boolean mElsewhereBegan;
     private float mElsewhereTravel;
     /** Where the wall stood on the screen as that drag began. */
@@ -966,7 +966,7 @@ public final class PaneWallLayout extends ViewGroup
 
     /** Lets go of what the drag moved instead of the wall, landing nothing; whether there was one. */
     private boolean dropElsewhere() {
-        com.termux.app.tiling.ScreenDrag elsewhere = mElsewhere;
+        com.termux.app.touch.ScreenDrag elsewhere = mElsewhere;
         mElsewhere = null;
         if (elsewhere != null && mElsewhereBegan) elsewhere.cancel();
         return elsewhere != null;
@@ -1005,7 +1005,7 @@ public final class PaneWallLayout extends ViewGroup
         // The finger let go: a sunk page springs back up as the wall carries it.
         riseSink();
         if (mElsewhere != null) {
-            com.termux.app.tiling.ScreenDrag elsewhere = mElsewhere;
+            com.termux.app.touch.ScreenDrag elsewhere = mElsewhere;
             mElsewhere = null;
             if (mElsewhereBegan) elsewhere.end(mElsewhereTravel, velocityPxPerSec, elsewhereCommitPx());
             return;

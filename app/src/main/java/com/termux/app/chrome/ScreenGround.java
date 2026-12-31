@@ -15,8 +15,8 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.page.PageKind;
+import com.termux.app.page.PlaceSide;
 import com.termux.app.terminal.TerminalSurfacePolicy;
-import com.termux.app.tiling.StackStep;
 import com.termux.app.wall.PaneWallLayout;
 import com.termux.app.wall.PaneWallPolicy;
 import com.termux.app.window.FramePipeline;
@@ -109,7 +109,7 @@ public final class ScreenGround {
     private final int[] mCellGrounds = new int[MAX_CELLS];
 
     private float mStackPosition;
-    @NonNull private StackStep.Side mStackSide = StackStep.Side.BELOW;
+    @NonNull private PlaceSide mStackSide = PlaceSide.BELOW;
 
     /** What a bare window in front wears, run on to the screen's edges; null for none. */
     @Nullable private BareGround mBare;
@@ -261,7 +261,7 @@ public final class ScreenGround {
     }
 
     /** Per frame of a stack move: the Wallpaper tint follows the Workspace; nothing is allocated. */
-    public void onStackMoved(float position, @NonNull StackStep.Side side) {
+    public void onStackMoved(float position, @NonNull PlaceSide side) {
         mStackPosition = position;
         mStackSide = side;
         GroundStripView strip = shown();

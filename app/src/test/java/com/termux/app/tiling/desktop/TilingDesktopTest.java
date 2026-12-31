@@ -575,7 +575,7 @@ public class TilingDesktopTest {
         float rest = room[1] + desktop.view().getHeight();
         assertEquals(rest, desktop.loneBottomOnScreen(), 1f);
 
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
         assertTrue(screen.begin(false, 1));
         screen.follow(-600f, screen.commitPx());
         float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
@@ -718,7 +718,7 @@ public class TilingDesktopTest {
         idle();
         com.termux.view.TerminalView terminal = host.panes().getViewForSession(desktop.paneShell(behind));
         assertFalse(terminal.isPaneOnScreen());
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
         assertTrue(screen.begin(true, -1));
         screen.follow(40f, screen.commitPx());
         screen.cancel();
@@ -12801,7 +12801,7 @@ public class TilingDesktopTest {
 
     /** A finger on the Dock drags the screen {@code dx}, {@code dy} and lifts at rest. */
     private int drag(@NonNull TilingDesktop desktop, float dx, float dy) {
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
         assertNotNull(screen);
         boolean sideways = Math.abs(dx) > Math.abs(dy);
         float travel = sideways ? dx : dy;
@@ -12899,7 +12899,7 @@ public class TilingDesktopTest {
     @Test public void theAssistantComesInFromTheLeftOfAWorkspaceAndGoesBackThere() throws Exception {
         TilingDesktop desktop = besideTheAssistant(4, 3);
         TilingDesktopView view = (TilingDesktopView) desktop.view();
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
         assertTrue(screen.begin(true, -1));
         assertTrue("its page is ready before it shows", host.onAssistant);
         screen.follow(250f, screen.commitPx());
@@ -12935,7 +12935,7 @@ public class TilingDesktopTest {
         assertTrue(desktop.goToAssistant());
         idle();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
         assertTrue(screen.begin(false, 1));
         screen.follow(-500f, screen.commitPx());
         assertEquals(1500f, view.pageAt(4).getTranslationY(), 0.5f);
@@ -12954,8 +12954,8 @@ public class TilingDesktopTest {
     @Test public void aDragPastTheLastWindowHasNowhereToGo() throws Exception {
         TilingDesktop desktop = besideTheAssistant(3, 2);
         List<Float> shares = new ArrayList<>();
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
-        desktop.setScreenDragWatcher(new com.termux.app.tiling.ScreenDrag.Watcher() {
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
+        desktop.setScreenDragWatcher(new com.termux.app.touch.ScreenDrag.Watcher() {
             @Override public void onScreenDragged(boolean sideways, int step, float share) { shares.add(share); }
             @Override public void onScreenDragEnded(boolean sideways, int step) {}
         });
@@ -13079,7 +13079,7 @@ public class TilingDesktopTest {
         assertEquals("the second window", 1f, desktop.columnAt(1), 0f);
 
         told.clear();
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
         assertTrue(screen.begin(true, -1));
         float width = ((TilingDesktopView) desktop.view()).pageAt(1).getWidth();
         screen.follow(width / 4f, screen.commitPx());
@@ -13114,7 +13114,7 @@ public class TilingDesktopTest {
         standsOnItsSpot(desktop, second, 1, 1);
         android.graphics.Rect away = frame(desktop, first).spot().onScreen;
 
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
         assertTrue(screen.begin(true, -1));
         screen.follow(((TilingDesktopView) desktop.view()).pageAt(1).getWidth() / 4f, screen.commitPx());
         assertEquals("on its way", away, frame(desktop, first).spot().onScreen);
@@ -13344,7 +13344,7 @@ public class TilingDesktopTest {
         assertNotNull(terminal);
         terminal.noteScreenMissed();
 
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
         assertTrue(screen.begin(false, 1));
         screen.follow(-500f, screen.commitPx());
 
@@ -13392,7 +13392,7 @@ public class TilingDesktopTest {
 
     @Test public void aFingerOpensTheTerminalsALandingLeftForLater() throws Exception {
         TilingDesktop desktop = landedBesideAColdWorkspace();
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
         assertTrue(screen.begin(false, 1));
         assertEquals("no pane comes in empty", 3, host.panes.hostedFloats().size());
         screen.cancel();
@@ -13431,7 +13431,7 @@ public class TilingDesktopTest {
     /** The stack stands under the finger while it drags, whoever else touches a bar. */
     @Test public void theStackStandsUnderTheFingerWhileItDrags() {
         TilingDesktop desktop = start();
-        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
         assertTrue(screen.begin(false, 1));
         screen.follow(-500f, screen.commitPx());
         TilingDesktopView view = (TilingDesktopView) desktop.view();

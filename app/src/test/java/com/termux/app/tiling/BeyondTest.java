@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import com.termux.app.page.PlaceSide;
+
 /** Which place a swipe, a key or a drag goes to, from everywhere, with the Workspaces below Home and beside it. */
 public class BeyondTest {
 
@@ -18,7 +20,7 @@ public class BeyondTest {
         return Beyond.of(direction, level, by, true, axis, 0, LAST);
     }
 
-    private static void leads(String what, Beyond there, StackStep.Side side, int stepLevel, int level) {
+    private static void leads(String what, Beyond there, PlaceSide side, int stepLevel, int level) {
         assertNotNull(what, there);
         assertTrue(what, there.exists);
         assertEquals(what, new StackStep(side, stepLevel), there.step);
@@ -28,9 +30,9 @@ public class BeyondTest {
     @Test public void theAssistantStandsLeftOfEveryWorkspace() {
         for (int n = 1; n <= LAST; n++) {
             Beyond left = of(Windows.LEFT, n, 0, StackAxis.BELOW);
-            leads("Workspace " + n, left, StackStep.Side.RIGHT, n, 0);
+            leads("Workspace " + n, left, PlaceSide.RIGHT, n, 0);
             assertTrue(left.assistant);
-            leads("and back", of(Windows.RIGHT, 0, n, StackAxis.BELOW), StackStep.Side.RIGHT, n, n);
+            leads("and back", of(Windows.RIGHT, 0, n, StackAxis.BELOW), PlaceSide.RIGHT, n, n);
             assertNull("the AI page is off", Beyond.of(Windows.LEFT, n, 0, false, StackAxis.BELOW, 0, LAST));
         }
         // Beside Home, Workspace 1 has Home there.
@@ -44,8 +46,8 @@ public class BeyondTest {
     /** The developer, 2026-12-31: up and down on the Assistant go to the next Workspace, the one it came from in between. */
     @Test public void upAndDownFromTheAssistantGoToTheNeighbours() {
         for (StackAxis axis : StackAxis.values()) {
-            leads("on to 4", of(Windows.DOWN, 0, 3, axis), StackStep.Side.BELOW, 4, 4);
-            leads("back to 2", of(Windows.UP, 0, 3, axis), StackStep.Side.ABOVE, 2, 2);
+            leads("on to 4", of(Windows.DOWN, 0, 3, axis), PlaceSide.BELOW, 4, 4);
+            leads("back to 2", of(Windows.UP, 0, 3, axis), PlaceSide.ABOVE, 2, 2);
             assertFalse("nothing below the last", of(Windows.DOWN, 0, LAST, axis).exists);
             assertFalse("nothing left of it", of(Windows.LEFT, 0, 3, axis).exists);
         }
@@ -60,8 +62,8 @@ public class BeyondTest {
         assertNull(of(Windows.LEFT, 0, 0, StackAxis.BELOW));
         assertNull(of(Windows.RIGHT, 0, 0, StackAxis.BELOW));
         assertFalse(of(Windows.UP, 0, 0, StackAxis.BELOW).exists);
-        leads("down", of(Windows.DOWN, 0, 0, StackAxis.BELOW), StackStep.Side.BELOW, 1, 1);
-        leads("right", of(Windows.RIGHT, 0, 0, StackAxis.BESIDE), StackStep.Side.RIGHT, 1, 1);
+        leads("down", of(Windows.DOWN, 0, 0, StackAxis.BELOW), PlaceSide.BELOW, 1, 1);
+        leads("right", of(Windows.RIGHT, 0, 0, StackAxis.BESIDE), PlaceSide.RIGHT, 1, 1);
         assertNull(of(Windows.DOWN, 0, 0, StackAxis.BESIDE));
     }
 

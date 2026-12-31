@@ -35,7 +35,7 @@ public interface WallFacts {
      * What a sideways drag on the Assistant's page moves while it stands beside a Workspace: the screen, whose stack
      * goes there. Null beside Home, where the wall's own row moves.
      */
-    @Nullable default com.termux.app.tiling.ScreenDrag assistantDrag() { return null; }
+    @Nullable default com.termux.app.touch.ScreenDrag assistantDrag() { return null; }
 
     /**
      * Whether the AI page is on: the wall then lays it out left of Home 1 (ADR 0043).

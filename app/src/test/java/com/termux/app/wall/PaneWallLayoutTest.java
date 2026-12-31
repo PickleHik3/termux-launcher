@@ -2130,7 +2130,7 @@ public class PaneWallLayoutTest {
     }
 
     /** What the finger moves instead of the wall, written down. */
-    private static final class Elsewhere implements com.termux.app.tiling.ScreenDrag {
+    private static final class Elsewhere implements com.termux.app.touch.ScreenDrag {
         final List<String> heard = new ArrayList<>();
 
         @Override public boolean begin(boolean sideways, int step) { heard.add("begin " + step); return sideways; }
@@ -2150,7 +2150,7 @@ public class PaneWallLayoutTest {
         build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
         Elsewhere elsewhere = new Elsewhere();
         wall.setListener(new PaneWallLayout.Listener() {
-            @Override public com.termux.app.tiling.ScreenDrag dragElsewhere(PageKind page) {
+            @Override public com.termux.app.touch.ScreenDrag dragElsewhere(PageKind page) {
                 return page == PageKind.HOME ? elsewhere : null;
             }
         });
@@ -2191,7 +2191,7 @@ public class PaneWallLayoutTest {
         build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
         Elsewhere elsewhere = new Elsewhere();
         wall.setListener(new PaneWallLayout.Listener() {
-            @Override public com.termux.app.tiling.ScreenDrag dragElsewhere(PageKind page) { return elsewhere; }
+            @Override public com.termux.app.touch.ScreenDrag dragElsewhere(PageKind page) { return elsewhere; }
         });
         wall.setReducedMotion(false);
         wall.goTo(PageKind.TERMINAL, false);

@@ -56,8 +56,8 @@ public final class Switcher {
         }
 
         /** The screen a swipe on the Dock moves with the finger, {@code watcher} told how it goes; null for none. */
-        @Nullable default com.termux.app.tiling.ScreenDrag screenDrag(
-                @NonNull com.termux.app.tiling.ScreenDrag.Watcher watcher) {
+        @Nullable default com.termux.app.touch.ScreenDrag screenDrag(
+                @NonNull com.termux.app.touch.ScreenDrag.Watcher watcher) {
             return null;
         }
 

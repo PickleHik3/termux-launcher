@@ -873,7 +873,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     @Nullable
     @Override
-    public com.termux.app.tiling.ScreenDrag dragElsewhere(@NonNull PageKind page) {
+    public com.termux.app.touch.ScreenDrag dragElsewhere(@NonNull PageKind page) {
         return page == PageKind.ASSISTANT ? mFacts.assistantDrag() : null;
     }
 

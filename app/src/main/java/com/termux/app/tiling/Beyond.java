@@ -3,6 +3,8 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.PlaceSide;
+
 /**
  * What lies past an edge of the screen: the place a swipe, a key or a drag goes to from the one in front, and the
  * {@link StackStep} the screen goes there on. The one answer for all of them.
@@ -56,7 +58,7 @@ public final class Beyond {
             return new Beyond(StackStep.ofHome(axis), to, false, step > 0, to >= first && to <= last, true);
         }
         if (direction == Windows.LEFT && level > 0 && assistantShows) {
-            return new Beyond(new StackStep(StackStep.Side.RIGHT, level), 0, true, false, true, true);
+            return new Beyond(new StackStep(PlaceSide.RIGHT, level), 0, true, false, true, true);
         }
         return null;
     }
@@ -65,13 +67,13 @@ public final class Beyond {
     private static Beyond ofAssistant(int direction, int by, int first, int last) {
         switch (direction) {
             case Windows.RIGHT:
-                return new Beyond(new StackStep(StackStep.Side.RIGHT, by), by, false, true, by <= last, true);
+                return new Beyond(new StackStep(PlaceSide.RIGHT, by), by, false, true, by <= last, true);
             case Windows.LEFT:
-                return new Beyond(new StackStep(StackStep.Side.RIGHT, by), 0, false, false, false, false);
+                return new Beyond(new StackStep(PlaceSide.RIGHT, by), 0, false, false, false, false);
             case Windows.DOWN:
-                return new Beyond(new StackStep(StackStep.Side.BELOW, by + 1), by + 1, false, true, by + 1 <= last, true);
+                return new Beyond(new StackStep(PlaceSide.BELOW, by + 1), by + 1, false, true, by + 1 <= last, true);
             case Windows.UP:
-                return new Beyond(new StackStep(StackStep.Side.ABOVE, by - 1), by - 1, false, true, by - 1 >= first,
+                return new Beyond(new StackStep(PlaceSide.ABOVE, by - 1), by - 1, false, true, by - 1 >= first,
                     by - 1 > 0);
             default:
                 return null;
@@ -85,9 +87,9 @@ public final class Beyond {
     @Nullable
     public static StackStep wayTo(int to, int level, int assistantBy, @NonNull StackAxis axis) {
         if (level != 0 || assistantBy <= 0 || to <= 0) return StackStep.ofHome(axis);
-        if (to == assistantBy) return new StackStep(StackStep.Side.RIGHT, to);
-        if (to == assistantBy + 1) return new StackStep(StackStep.Side.BELOW, to);
-        if (to == assistantBy - 1) return new StackStep(StackStep.Side.ABOVE, to);
+        if (to == assistantBy) return new StackStep(PlaceSide.RIGHT, to);
+        if (to == assistantBy + 1) return new StackStep(PlaceSide.BELOW, to);
+        if (to == assistantBy - 1) return new StackStep(PlaceSide.ABOVE, to);
         return null;
     }
 }

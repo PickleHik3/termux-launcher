@@ -3,6 +3,7 @@ package com.termux.app.wall;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.page.PlaceSide;
 import com.termux.app.tiling.PlaceMap;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.StackStep;
@@ -25,12 +26,20 @@ public class WallMapTest {
     }
 
     private static float column(float home, int pages, float position, StackStep step, StackAxis axis, float... windows) {
-        return WallMap.column(home, pages, position, step, axis, level -> level <= windows.length ? windows[level - 1] : 0f);
+        int from = (int) position;
+        return WallMap.column(home, pages, step.levelAt(from, axis), step.levelAt(from + 1, axis), position - from,
+            axis.sideways(), level -> level <= windows.length ? windows[level - 1] : 0f);
     }
 
     private static float row(float position, int firstLevel, boolean beside) {
         StackAxis axis = beside ? StackAxis.BESIDE : StackAxis.BELOW;
-        return WallMap.row(0f, 0, position, StackStep.ofHome(axis), axis, firstLevel);
+        return row(0f, 0, position, StackStep.ofHome(axis), axis, firstLevel);
+    }
+
+    private static float row(float home, int assistantBy, float position, StackStep step, StackAxis axis, int firstLevel) {
+        int from = (int) position;
+        return WallMap.row(home, assistantBy, step.levelAt(from, axis), step.levelAt(from + 1, axis), position - from,
+            axis.sideways(), firstLevel);
     }
 
     @Test public void homePagesAndWindowsShareTheirColumns() {
@@ -109,17 +118,17 @@ public class WallMapTest {
         for (StackAxis axis : StackAxis.values()) {
             StackStep home = StackStep.ofHome(axis);
             int top = axis.sideways() ? 1 : 0;
-            assertEquals("beside Workspace 3", 3f - top, WallMap.row(-1f, 3, 0f, home, axis, 0), EPS);
-            assertEquals("beside Home", 0f, WallMap.row(-1f, 0, 0f, home, axis, 0), EPS);
-            assertEquals("Home itself stays at the top", 0f, WallMap.row(0f, 3, 0f, home, axis, 0), EPS);
+            assertEquals("beside Workspace 3", 3f - top, row(-1f, 3, 0f, home, axis, 0), EPS);
+            assertEquals("beside Home", 0f, row(-1f, 0, 0f, home, axis, 0), EPS);
+            assertEquals("Home itself stays at the top", 0f, row(0f, 3, 0f, home, axis, 0), EPS);
             // From a Workspace and on to its neighbours, sideways and up and down: no jump, from place to place.
             int pages = axis.sideways() ? 2 : 0;
-            for (StackStep step : new StackStep[] {new StackStep(StackStep.Side.RIGHT, 3),
-                    new StackStep(StackStep.Side.BELOW, 4), new StackStep(StackStep.Side.ABOVE, 2)}) {
+            for (StackStep step : new StackStep[] {new StackStep(PlaceSide.RIGHT, 3),
+                    new StackStep(PlaceSide.BELOW, 4), new StackStep(PlaceSide.ABOVE, 2)}) {
                 float x = -1f, y = 3f - top;
                 for (int i = 0; i <= 1000; i++) {
                     float nextX = column(-1f, 2, i / 1000f, step, axis, 0f, 1f, 2f, 3f);
-                    float nextY = WallMap.row(-1f, 3, i / 1000f, step, axis, 0);
+                    float nextY = row(-1f, 3, i / 1000f, step, axis, 0);
                     assertTrue(step + " jumps at " + i, Math.abs(nextX - x) < 0.01f && Math.abs(nextY - y) < 0.01f);
                     x = nextX;
                     y = nextY;

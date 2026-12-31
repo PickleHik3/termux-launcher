@@ -17,7 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
-import com.termux.app.tiling.StackStep;
+import com.termux.app.page.PlaceSide;
 
 import java.util.Collections;
 import java.util.Set;
@@ -155,7 +155,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** How far the stack stands from Home toward a Workspace, 0 to 1. */
     private float mStackShare;
     /** Where the Workspace comes from, seen from Home's row. */
-    @NonNull private StackStep.Side mStackSide = StackStep.Side.BELOW;
+    @NonNull private PlaceSide mStackSide = PlaceSide.BELOW;
     private final GroundBands mStackBands = new GroundBands();
     @NonNull private final int[] mStackGrounds = new int[2];
     @NonNull private final int[] mStackAt = new int[2];
@@ -679,7 +679,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * Where the stack stands ({@code 0} Home, {@code 1} Workspace 1, on down), and the side the Workspace
      * comes from. Per frame of a slide: redraws only while the tint moves.
      */
-    public void setStackPosition(float position, @NonNull StackStep.Side side) {
+    public void setStackPosition(float position, @NonNull PlaceSide side) {
         float share = WorkspaceGround.share(position);
         if (share == mStackShare && side == mStackSide) return;
         boolean was = tintInSight();
@@ -1078,7 +1078,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     private boolean stackSideways() {
-        return mStackSide == StackStep.Side.RIGHT;
+        return mStackSide == PlaceSide.RIGHT;
     }
 
     /** {@link #stackBands(View)} with {@code color} where the Workspace stands. */
@@ -1086,7 +1086,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float extent = stackSideways() ? stack.getWidth() : stackReach(stack);
         if (extent > 0f) {
             WorkspaceGround.bands(mStackBands, mStackGrounds, homeGround(), color,
-                mStackSide == StackStep.Side.ABOVE, mStackShare, extent, mFeatherPx);
+                mStackSide == PlaceSide.ABOVE, mStackShare, extent, mFeatherPx);
         }
         return extent;
     }
@@ -1519,7 +1519,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                                float coverBottom, int alpha, boolean holes) {
         getLocationOnScreen(mBareAt);
         int outside = Math.round(alpha * Math.max(0f, Math.min(1f, mStackShare)));
-        WorkspaceGround.bands(mBareBands, mBareGrounds, 0, 0xFF000000, mStackSide == StackStep.Side.ABOVE,
+        WorkspaceGround.bands(mBareBands, mBareGrounds, 0, 0xFF000000, mStackSide == PlaceSide.ABOVE,
             mStackShare, extent, mFeatherPx);
         boolean whole = outside == 0 || outside == 255;
         for (int i = 0; whole && i < mBareBands.count(); i++) {

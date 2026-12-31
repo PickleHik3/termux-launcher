@@ -3,6 +3,8 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.page.PlaceSide;
+
 /**
  * The step between Home's row and a Workspace: which Workspace it leads to, and on which side of the screen that one
  * stands. From Home it is Workspace 1, where {@link StackAxis} puts it. The Assistant stands left of every Workspace, so
@@ -13,17 +15,14 @@ import androidx.annotation.Nullable;
  */
 public final class StackStep {
 
-    /** Where the Workspace stands, seen from Home's row. */
-    public enum Side { BELOW, ABOVE, RIGHT }
+    private static final StackStep HOME_BELOW = new StackStep(PlaceSide.BELOW, 1);
+    private static final StackStep HOME_BESIDE = new StackStep(PlaceSide.RIGHT, 1);
 
-    private static final StackStep HOME_BELOW = new StackStep(Side.BELOW, 1);
-    private static final StackStep HOME_BESIDE = new StackStep(Side.RIGHT, 1);
-
-    @NonNull public final Side side;
+    @NonNull public final PlaceSide side;
     /** The Workspace the step leads to. */
     public final int level;
 
-    public StackStep(@NonNull Side side, int level) {
+    public StackStep(@NonNull PlaceSide side, int level) {
         this.side = side;
         this.level = level;
     }
@@ -41,7 +40,7 @@ public final class StackStep {
 
     /** Whether the screen goes sideways on it. */
     public boolean sideways() {
-        return side == Side.RIGHT;
+        return side == PlaceSide.RIGHT;
     }
 
     /** Where {@code level} stands on this step as a position of the stack. */
@@ -71,7 +70,7 @@ public final class StackStep {
     public float offsetYPx(int level, float position, float heightPx, @NonNull StackAxis axis) {
         if (isHomes(axis)) return axis.offsetYPx(level, position, heightPx);
         if (sideways()) return 0f;
-        return (side == Side.ABOVE ? -1f : 1f) * along(level, position) * heightPx;
+        return (side == PlaceSide.ABOVE ? -1f : 1f) * along(level, position) * heightPx;
     }
 
     private static float along(int level, float position) {
@@ -85,7 +84,7 @@ public final class StackStep {
 
     /** The shift of Home's row at {@code travel} along y, px. */
     public float homeShiftYPx(float travel, int heightPx) {
-        return sideways() ? 0f : (side == Side.ABOVE ? travel : -travel) * heightPx;
+        return sideways() ? 0f : (side == PlaceSide.ABOVE ? travel : -travel) * heightPx;
     }
 
     @Override

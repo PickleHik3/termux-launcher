@@ -2,9 +2,6 @@ package com.termux.app.wall;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.tiling.StackAxis;
-import com.termux.app.tiling.StackStep;
-
 /**
  * Which part of the wallpaper a place shows. Every place has a fixed spot, a column and a row, and the spot
  * alone decides: whatever else is open or closed, a place keeps its part of the picture, so the picture tells
@@ -40,26 +37,23 @@ public final class WallMap {
 
     /**
      * The column in front. {@code homeColumn} is Home's row where it stands now: a page from 0, -1 the
-     * Assistant's, between two while they slide. {@code position} is the stack's on {@code step}, between two
-     * places while it moves.
+     * Assistant's, between two while they slide. The stack is {@code share} of the way from the place at level
+     * {@code from} (0 Home's row, n Workspace n) to the one at {@code to}.
      */
-    public static float column(float homeColumn, int homePages, float position, @NonNull StackStep step,
-                               @NonNull StackAxis axis, @NonNull Windows windows) {
-        int from = (int) Math.floor(Math.max(0f, position));
-        float on = Math.max(0f, position) - from;
-        float at = columnOf(step.levelAt(from, axis), homeColumn, homePages, axis.sideways(), windows);
-        if (on == 0f) return at;
-        return at + (columnOf(step.levelAt(from + 1, axis), homeColumn, homePages, axis.sideways(), windows) - at) * on;
+    public static float column(float homeColumn, int homePages, int from, int to, float share, boolean beside,
+                               @NonNull Windows windows) {
+        float at = columnOf(from, homeColumn, homePages, beside, windows);
+        return share == 0f ? at : at + (columnOf(to, homeColumn, homePages, beside, windows) - at) * share;
     }
 
     /** The column of the place at {@code level} at rest: Home's page {@code column}, or a Workspace's window from 0. */
-    public static float columnOf(int level, int column, int homePages, @NonNull StackAxis axis) {
-        return column + (level > 0 && axis.sideways() ? homePages : 0);
+    public static float columnOf(int level, int column, int homePages, boolean beside) {
+        return column + (level > 0 && beside ? homePages : 0);
     }
 
     /** The row of the place at {@code level} at rest; {@code firstLevel} as in {@link #row}. */
-    public static float rowOf(int level, @NonNull StackAxis axis, int firstLevel) {
-        return rowOf(level, 0f, axis.sideways() ? 1 : firstLevel);
+    public static float rowOf(int level, boolean beside, int firstLevel) {
+        return rowOf(level, 0f, beside ? 1 : firstLevel);
     }
 
     private static float columnOf(int level, float homeColumn, int homePages, boolean beside,
@@ -71,15 +65,14 @@ public final class WallMap {
     /**
      * The row in front; {@code firstLevel} is the stack's top: 0 Home, or 1 where there is none. The Assistant has the
      * row of the Workspace it stands beside, {@code assistantBy} (0: Home's), and gives it up on the way to Home.
+     * The rest as in {@link #column}.
      */
-    public static float row(float homeColumn, int assistantBy, float position, @NonNull StackStep step,
-                            @NonNull StackAxis axis, int firstLevel) {
-        int top = axis.sideways() ? 1 : firstLevel;
+    public static float row(float homeColumn, int assistantBy, int from, int to, float share, boolean beside,
+                            int firstLevel) {
+        int top = beside ? 1 : firstLevel;
         float home = Math.max(0, assistantBy - top) * Math.max(0f, Math.min(1f, -homeColumn));
-        int from = (int) Math.floor(Math.max(0f, position));
-        float on = Math.max(0f, position) - from;
-        float at = rowOf(step.levelAt(from, axis), home, top);
-        return on == 0f ? at : at + (rowOf(step.levelAt(from + 1, axis), home, top) - at) * on;
+        float at = rowOf(from, home, top);
+        return share == 0f ? at : at + (rowOf(to, home, top) - at) * share;
     }
 
     private static float rowOf(int level, float home, int top) {

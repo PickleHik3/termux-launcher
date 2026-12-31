@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import com.termux.app.page.PlaceSide;
+
 /** The way between the Assistant and the Workspaces round it, and Home's own step, which it must not change. */
 public class StackStepTest {
 
@@ -16,7 +18,7 @@ public class StackStepTest {
         for (StackAxis axis : StackAxis.values()) {
             StackStep home = StackStep.ofHome(axis);
             assertTrue(home.isHomes(axis));
-            assertFalse(new StackStep(StackStep.Side.ABOVE, 1).isHomes(axis));
+            assertFalse(new StackStep(PlaceSide.ABOVE, 1).isHomes(axis));
             assertFalse(new StackStep(home.side, 2).isHomes(axis));
             for (int level = 0; level <= 4; level++) {
                 assertEquals(level, home.positionOf(level, axis), 0f);
@@ -30,13 +32,13 @@ public class StackStepTest {
         }
         // The Assistant beside Workspace 1 is not Home's step where the Workspaces stand below Home, and is where they
         // stand beside it: there Home itself is on that side.
-        assertFalse(new StackStep(StackStep.Side.RIGHT, 1).isHomes(StackAxis.BELOW));
-        assertTrue(new StackStep(StackStep.Side.RIGHT, 1).isHomes(StackAxis.BESIDE));
+        assertFalse(new StackStep(PlaceSide.RIGHT, 1).isHomes(StackAxis.BELOW));
+        assertTrue(new StackStep(PlaceSide.RIGHT, 1).isHomes(StackAxis.BESIDE));
     }
 
     /** The Assistant and the Workspace share an edge all the way, and nothing else shows. */
     @Test public void theWorkspaceComesInWhereTheAssistantLeaves() {
-        for (StackStep.Side side : StackStep.Side.values()) {
+        for (PlaceSide side : PlaceSide.values()) {
             StackStep step = new StackStep(side, 3);
             StackAxis axis = StackAxis.BELOW;
             assertEquals(1f, step.positionOf(3, axis), 0f);

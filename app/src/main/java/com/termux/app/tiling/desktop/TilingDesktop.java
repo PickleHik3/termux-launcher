@@ -24,7 +24,7 @@ import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.terminal.WorkspaceRestore;
 import com.termux.app.tiling.Beyond;
-import com.termux.app.tiling.ScreenDrag;
+import com.termux.app.touch.ScreenDrag;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.StackStep;
 import com.termux.app.tiling.Windows;
@@ -48,6 +48,7 @@ import com.termux.app.tiling.TilingDesktopStore;
 import com.termux.app.terminal.HostedOwner;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.glass.GlassResidency;
+import com.termux.app.page.PlaceSide;
 import com.termux.app.tiling.TilingLivePolicy;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingPane;
@@ -5233,7 +5234,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Nullable
     private StackStep wayFrom(int from) {
         int to = currentLevel();
-        if (to == 0 && from > 0 && frontAssistantBy() > 0) return new StackStep(StackStep.Side.RIGHT, frontAssistantBy());
+        if (to == 0 && from > 0 && frontAssistantBy() > 0) return new StackStep(PlaceSide.RIGHT, frontAssistantBy());
         return Beyond.wayTo(to, from, to > 0 && mHost.homeRow().rowOnAssistant() ? assistantStandsBy() : 0, mAxis);
     }
 
