@@ -9,7 +9,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.content.res.Configuration;
 import android.content.pm.LauncherApps;
 import android.os.Build;
 import android.os.Bundle;
@@ -29,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+
+import com.termux.shared.theme.NightMode;
 
 /** Lifecycle and transaction owner for launcher-hosted widgets. A-1 intentionally has no picker UI. */
 public final class LauncherWidgetHostController implements LauncherAppWidgetHost.Callback {
@@ -89,7 +90,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     private final Map<Integer, AppWidgetHostView> hostViews = new HashMap<>();
     private final Set<String> resumedPendingTokens = new HashSet<>();
     /** The day or night the cached host views were built against. */
-    private int hostViewNightMode;
+    private boolean hostViewsNight;
     private boolean listening;
     @Nullable private Listener listener;
 
@@ -112,16 +113,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             supported = false;
         }
         capability = supported ? Capability.AVAILABLE : Capability.UNSUPPORTED;
-        hostViewNightMode = nightMode();
-    }
-
-    private int nightMode() {
-        try {
-            return activity.getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK;
-        } catch (RuntimeException exception) {
-            return Configuration.UI_MODE_NIGHT_UNDEFINED;
-        }
+        hostViewsNight = NightMode.isNight(activity);
     }
 
     /**
@@ -137,9 +129,9 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
      * @return true when views were dropped and the pane needs to draw again.
      */
     private boolean discardHostViewsBuiltInAnotherMode() {
-        int night = nightMode();
-        if (night == hostViewNightMode) return false;
-        hostViewNightMode = night;
+        boolean night = NightMode.isNight(activity);
+        if (night == hostViewsNight) return false;
+        hostViewsNight = night;
         boolean held = !hostViews.isEmpty();
         hostViews.clear();
         return held;

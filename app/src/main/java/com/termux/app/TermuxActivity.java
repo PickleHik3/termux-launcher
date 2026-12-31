@@ -4373,9 +4373,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A policy event for the glass service when it moved: every Live kind follows at once.
         mGlass.setLiveOn(live);
         // Light to dark makes every legibility correction stale; the same report again does not.
-        mGlass.legibility().onSchemeChanged((getResources().getConfiguration().uiMode
-            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-            == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        mGlass.legibility().onSchemeChanged(NightMode.isNight(this));
         if (java.util.Objects.equals(look, mFancierGlassLook) && live == mLiveBlur) return;
         mFancierGlassLook = look;
         if (live != mLiveBlur) {
@@ -5385,7 +5383,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // In dark wallpaper mode the glass base deliberately reads the framework's Material You
         // neutral so the dock matches the system exactly; when the chrome belongs to the terminal
         // scheme that bypass would keep every glass surface on the wallpaper palette.
-        if (isNightThemeActive() && !LauncherSchemeTheme.isSchemeChromeActive(this)) {
+        if (NightMode.isNight(this) && !LauncherSchemeTheme.isSchemeChromeActive(this)) {
             return resolveMaterialDarkBackgroundColor();
         }
         return getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh, R.color.termux_surface_panel_high);
@@ -5484,7 +5482,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Level-independent: Terminal contrast moves the text, never the pane's glass.
             return com.termux.app.terminal.MaterialTerminalColorScheme.overlayBaseColor(this);
         }
-        if (isNightThemeActive() || LauncherSchemeTheme.isSchemeChromeActive(this)) {
+        if (NightMode.isNight(this) || LauncherSchemeTheme.isSchemeChromeActive(this)) {
             return getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfaceBase, R.color.termux_surface_base);
         }
         return com.termux.app.material.M3.color(this,
@@ -5508,11 +5506,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private int getTermuxThemeColor(int attr, int fallbackRes) {
         return ThemeUtils.getSystemAttrColor(this, attr, ContextCompat.getColor(this, fallbackRes));
-    }
-
-    private boolean isNightThemeActive() {
-        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-            == Configuration.UI_MODE_NIGHT_YES;
     }
 
     private static int withAlphaComponent(int color, int alpha) {
@@ -9513,12 +9506,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * wallpaper theme) as {@link com.termux.app.chrome.ThemeFlip} reads it.
      */
     private int themeSignature() {
-        int nightMask = Configuration.UI_MODE_NIGHT_MASK;
-        boolean windowNight = (getResources().getConfiguration().uiMode & nightMask)
-            == Configuration.UI_MODE_NIGHT_YES;
-        boolean systemNight = (getApplicationContext().getResources().getConfiguration().uiMode
-            & nightMask) == Configuration.UI_MODE_NIGHT_YES;
-        return com.termux.app.chrome.ThemeFlip.signature(windowNight, systemNight,
+        return com.termux.app.chrome.ThemeFlip.signature(NightMode.isNight(this), NightMode.isNight(getApplicationContext()),
             LauncherSchemeTheme.isSchemeChromeActive(this), shouldUseWallpaperPassthroughMode());
     }
 
@@ -10868,15 +10856,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : glassInk(glass, edgeSeed, OnGlass.TARGET_DECORATION, 0xE0);
         if (mLauncherAzGestureFxUnderlayView != null) {
             mLauncherAzGestureFxUnderlayView.setColors(orbColor, edgeColor);
-            mLauncherAzGestureFxUnderlayView.setDarkThemeActive(isNightThemeActive());
+            mLauncherAzGestureFxUnderlayView.setDarkThemeActive(NightMode.isNight(this));
         }
         if (mLauncherAzGestureFxOverlayView != null) {
             mLauncherAzGestureFxOverlayView.setColors(orbColor, edgeColor);
-            mLauncherAzGestureFxOverlayView.setDarkThemeActive(isNightThemeActive());
+            mLauncherAzGestureFxOverlayView.setDarkThemeActive(NightMode.isNight(this));
         }
         if (mLauncherAzGestureFxLabelOverlayView != null) {
             mLauncherAzGestureFxLabelOverlayView.setColors(orbColor, edgeColor);
-            mLauncherAzGestureFxLabelOverlayView.setDarkThemeActive(isNightThemeActive());
+            mLauncherAzGestureFxLabelOverlayView.setDarkThemeActive(NightMode.isNight(this));
             mLauncherAzGestureFxLabelOverlayView.setFocusedAppPreviewLabelEnabled(
                 mPreferences != null && mPreferences.isAppLauncherDisplayAppNamesEnabled()
             );
@@ -10908,7 +10896,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The two candidate inks for anything the launcher draws on its own glass: the theme's primary
      * and its inverse, labelled by which of them is the darker.
      *
-     * <p>Labelled off the colours rather than off {@code isNightThemeActive()} on purpose. Which
+     * <p>Labelled off the colours rather than off {@code NightMode.isNight(this)} on purpose. Which
      * ink is <em>used</em> is {@link ChromeInk#polarity()}'s to decide — the light theme over a
      * dark wallpaper takes the pale one, which is the whole point of the round — and it needs both
      * candidates named the same way in either mode.</p>
@@ -13214,11 +13202,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncForcedPaneInk() {
         if (mChrome == null) return;
-        boolean night = (getResources().getConfiguration().uiMode
-            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         mChrome.ink().setForcedPaneInk(com.termux.app.terminal.TerminalSurfacePolicy.trmxWindowInk(
-            night, null));
+            NightMode.isNight(this), null));
     }
 
     // ------------------------------------------------------------------ keybind hint popup
@@ -18856,10 +18841,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Whether the panes' text is held pale: the dark theme's, or a fixed scheme's where that reads. */
     private boolean paneInkHeldPale() {
         if (isFixedTerminalScheme()) return fixedSchemeGround().heldPale;
-        return com.termux.app.terminal.TerminalSurfacePolicy.holdsPaleInk(
-            (getResources().getConfiguration().uiMode
-                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        return com.termux.app.terminal.TerminalSurfacePolicy.holdsPaleInk(NightMode.isNight(this));
     }
 
     /** What a pane in a fixed scheme shows behind its text. Not the pane band's answer, whose tint is the theme's. */
