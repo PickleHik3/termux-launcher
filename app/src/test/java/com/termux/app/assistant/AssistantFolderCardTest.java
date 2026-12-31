@@ -76,14 +76,16 @@ public class AssistantFolderCardTest {
     public void aSearchFindsFoldersByNameAndMarksWhatWasTyped() {
         folder("projects/site/src");
         folder("projects/website");
+        folder("music/site-recordings");
         folder("old/Site");
         folder("projects/app/node_modules/site-of-a-package");
         folder(".cache/site");
         FolderFinder finder = new FolderFinder(home);
         finder.walk(() -> true);
         List<AssistantFolderCard.Row> found = card.found(finder.find("site", 9), "site", home.getPath() + "/projects/site");
-        assertEquals("those that begin so first, the nearest first", Arrays.asList("~/old/Site", "*~/projects/site", "~/projects/website"), names(found));
-        AssistantFolderCard.Row last = found.get(2);
+        assertEquals("those of that name first, then those that begin so",
+            Arrays.asList("~/old/Site", "*~/projects/site", "~/music/site-recordings", "~/projects/website"), names(found));
+        AssistantFolderCard.Row last = found.get(3);
         assertEquals("site", last.name.substring(last.from, last.to));
         assertEquals("a / looks in the paths", Arrays.asList("~/projects/site/src"), names(card.found(finder.find("site/s", 9), "site/s", null)));
         assertEquals(1, finder.find("site", 1).size());

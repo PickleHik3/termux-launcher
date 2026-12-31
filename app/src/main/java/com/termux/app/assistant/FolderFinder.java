@@ -58,18 +58,18 @@ final class FolderFinder {
     /** At most {@code most} of those seen: whose name begins with {@code words}, then whose name has them; with a / in it, whose path has them. */
     @NonNull
     List<File> find(@NonNull String words, int most) {
-        List<File> begin = new ArrayList<>(), have = new ArrayList<>();
+        List<File> same = new ArrayList<>(), begin = new ArrayList<>(), have = new ArrayList<>();
         boolean path = words.indexOf('/') >= 0;
         synchronized (seen) {
             for (File each : seen) {
                 int at = indexOf(path ? AssistantFolderCard.shown(each.getPath(), home) : each.getName(), words);
                 if (at < 0) continue;
-                (at == 0 ? begin : have).add(each);
-                if (begin.size() >= most) break;
+                (each.getName().equalsIgnoreCase(words) ? same : at == 0 ? begin : have).add(each);
             }
         }
-        begin.addAll(have);
-        return begin.size() <= most ? begin : new ArrayList<>(begin.subList(0, most));
+        same.addAll(begin);
+        same.addAll(have);
+        return same.size() <= most ? same : new ArrayList<>(same.subList(0, most));
     }
 
     /** Where {@code text} has {@code words}, in capitals or not; -1 for nowhere. */

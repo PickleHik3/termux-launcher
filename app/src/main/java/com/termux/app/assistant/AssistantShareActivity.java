@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -33,7 +32,7 @@ public final class AssistantShareActivity extends Activity {
     private static final String SHORTCUT = "assistant", CATEGORY = "com.termux.category.ASSISTANT_SHARE";
 
     /** What {@link #offer} was last asked for; null for not yet in this process. */
-    @Nullable private static Boolean offered;
+    @Nullable private static volatile Boolean offered;
 
     @Override
     protected void onCreate(@Nullable Bundle state) {
@@ -85,30 +84,33 @@ public final class AssistantShareActivity extends Activity {
         if (offered != null && offered == on) return;
         offered = on;
         Context app = context.getApplicationContext();
-        Thread thread = new Thread(() -> {
-            try {
-                app.getPackageManager().setComponentEnabledSetting(new ComponentName(app, AssistantShareActivity.class),
-                    on ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
-                if (on) ShortcutManagerCompat.addDynamicShortcuts(app, Collections.singletonList(shortcut(app)));
-                else ShortcutManagerCompat.removeLongLivedShortcuts(app, Collections.singletonList(SHORTCUT));
-            } catch (RuntimeException e) {
-                Logger.logStackTraceWithMessage(LOG_TAG, "Not offered", e);
-            }
-        }, "assistant-share");
+        Thread thread = new Thread(() -> tell(app), "assistant-share");
         thread.setDaemon(true);
         thread.start();
     }
 
+    /** One at a time, and each tells what was asked for last: two in a row may come in the other order. */
+    private static synchronized void tell(@NonNull Context app) {
+        boolean on = Boolean.TRUE.equals(offered);
+        try {
+            app.getPackageManager().setComponentEnabledSetting(new ComponentName(app, AssistantShareActivity.class),
+                on ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
+            if (on) ShortcutManagerCompat.addDynamicShortcuts(app, Collections.singletonList(shortcut(app)));
+            else ShortcutManagerCompat.removeLongLivedShortcuts(app, Collections.singletonList(SHORTCUT));
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Not offered", e);
+        }
+    }
+
     @NonNull
     private static ShortcutInfoCompat shortcut(@NonNull Context app) {
-        ShortcutInfoCompat.Builder made = new ShortcutInfoCompat.Builder(app, SHORTCUT)
+        // Kept off the menu of the app's icon, it would be kept off the share sheet too.
+        return new ShortcutInfoCompat.Builder(app, SHORTCUT)
             .setShortLabel(app.getString(R.string.control_bar_kind_assistant))
             .setIcon(IconCompat.createWithResource(app, R.mipmap.ic_assistant))
             .setIntent(AssistantEntry.open(app))
             .setCategories(Collections.singleton(CATEGORY))
-            .setLongLived(true);
-        // For the share sheet alone; an older Android has it in the app icon's menu too, or not at all.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) made.setExcludedFromSurfaces(ShortcutInfoCompat.SURFACE_LAUNCHER);
-        return made.build();
+            .setLongLived(true)
+            .build();
     }
 }

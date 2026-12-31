@@ -208,6 +208,18 @@ public class AssistantPageBackTest {
         assertEquals(1, lowered);
     }
 
+    /** What another app shares waits in the field, after what the user had written there, and the Chats list makes room for it. */
+    @Test public void whatIsSharedStandsInTheField() {
+        AssistantPageView view = page();
+        view.showChat(AssistantEntry.CHATS);
+        view.share(new AssistantEntry.Shared("https://example.org", java.util.Collections.emptyList()));
+        assertFalse(view.controllerForTest().chatsOpen());
+        EditText field = firstField(view);
+        assertEquals("https://example.org", field.getText().toString());
+        view.share(new AssistantEntry.Shared("two", java.util.Collections.emptyList()));
+        assertEquals("https://example.org\ntwo", field.getText().toString());
+    }
+
     @Test public void openingChatsWithNothingFocusedLeavesTheKeyboardAlone() {
         AssistantPageView view = page();
         view.showChat(AssistantEntry.CHATS);

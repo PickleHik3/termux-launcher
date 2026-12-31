@@ -738,8 +738,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (screen.chatsOpen()) closeChats();
         leaveChat();
         conversation.newChat();
-        AssistantComposer composer = chatView.composer();
-        if (!shared.text.isEmpty()) composer.setText(refusedBack(composer.text().trim(), shared.text));
+        String written = chatView.composer().text().trim();
+        if (!shared.text.isEmpty()) chatView.composer().setText(written.isEmpty() ? shared.text : written + "\n" + shared.text);
         take(shared.files);
     }
 
