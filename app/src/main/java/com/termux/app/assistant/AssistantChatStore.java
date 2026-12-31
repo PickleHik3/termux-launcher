@@ -171,6 +171,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("CREATE TABLE IF NOT EXISTS agent_runs (chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, "
                 + "kind TEXT NOT NULL, name TEXT NOT NULL, model TEXT, session TEXT, parent INTEGER NOT NULL DEFAULT 0, news INTEGER NOT NULL DEFAULT 0)");
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_runs_parent ON agent_runs(parent)");
+            // How hard it is to think (ADR 0098).
+            addColumn(opened, "agent_runs", "effort", "TEXT");
             // The number that is kept for the user's next new chat: one row at most.
             opened.execSQL("CREATE TABLE IF NOT EXISTS next_chat (id INTEGER PRIMARY KEY)");
             // What an agent was to do next does not begin by itself in another run of the launcher.
@@ -626,12 +628,11 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
      * One without a name is the user's own to talk with, and its chat is called by their first question. Returns it, or null.
      */
     @Nullable
-    synchronized StartedAgent startAgent(@NonNull CodingAgent kind, @NonNull String name, @Nullable String model, long parent, @Nullable String folder,
-                                         long nowMs) {
+    synchronized StartedAgent startAgent(@NonNull AgentPick pick, @NonNull String name, long parent, @Nullable String folder, long nowMs) {
         long[] made = {-1L};
         atOnce(database -> {
             ContentValues chat = new ContentValues();
-            chat.put("title", name.isEmpty() ? "" : titleFrom(StartedAgent.title(kind, name)));
+            chat.put("title", name.isEmpty() ? "" : titleFrom(StartedAgent.title(pick.kind, name)));
             chat.put("created_ms", nowMs);
             chat.put("updated_ms", nowMs);
             chat.put("folder", folder);
@@ -640,14 +641,15 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             long id = database.insertOrThrow("chats", null, chat);
             ContentValues run = new ContentValues();
             run.put("chat_id", id);
-            run.put("kind", kind.program);
+            run.put("kind", pick.kind.program);
             run.put("name", name);
-            run.put("model", model);
+            run.put("model", pick.model);
+            run.put("effort", pick.effort);
             run.put("parent", parent);
             database.insertOrThrow("agent_runs", null, run);
             made[0] = id;
         });
-        return made[0] < 0L ? null : new StartedAgent(made[0], kind, name, model, null, parent);
+        return made[0] < 0L ? null : new StartedAgent(made[0], pick.kind, name, pick.model, pick.effort, null, parent);
     }
 
     /** The agent whose chat it is; null for a chat of the Assistant's. */
@@ -700,14 +702,22 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         List<StartedAgent> out = new ArrayList<>();
         SQLiteDatabase database = getDb();
         if (database == null) return out;
-        try (Cursor c = database.rawQuery("SELECT chat_id, kind, name, model, session, parent FROM agent_runs WHERE " + which + " ORDER BY chat_id",
+        try (Cursor c = database.rawQuery("SELECT chat_id, kind, name, model, effort, session, parent FROM agent_runs WHERE " + which + " ORDER BY chat_id",
             new String[]{String.valueOf(id)})) {
             while (c.moveToNext()) {
                 CodingAgent kind = CodingAgent.of(c.getString(1));
-                if (kind != null) out.add(new StartedAgent(c.getLong(0), kind, c.getString(2), c.getString(3), c.getString(4), c.getLong(5)));
+                if (kind != null) out.add(new StartedAgent(c.getLong(0), kind, c.getString(2), c.getString(3), c.getString(4), c.getString(5), c.getLong(6)));
             }
         }
         return out;
+    }
+
+    /** What the chat's agent answers with, from its next turn on. The agent itself stays. */
+    synchronized void setAgentPick(long chatId, @NonNull AgentPick pick) {
+        ContentValues values = new ContentValues();
+        values.put("model", pick.model);
+        values.put("effort", pick.effort);
+        updateAgent(chatId, values);
     }
 
     /** The agent of the chat calls their conversation {@code session}. */

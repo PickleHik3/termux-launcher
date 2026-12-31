@@ -122,6 +122,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         /** A tap on mark {@code index}, or a slide reaching it. */
         void onMark(int index);
 
+        /** A tap on the Assistant's icon before a Workspace's window marks. */
+        default void onAssistantMark() {
+        }
+
         void onTool(@NonNull ControlBarTool tool);
 
         /**
@@ -730,6 +734,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private int mPipFirst;
     /** A Dock item's window marks that did not fit: the "+n" after the pips, and how many it stands for. */
     @NonNull private final RectF mMarksMore = new RectF();
+    /** The Assistant's icon before a Workspace's window marks; empty for none. */
+    @NonNull private final RectF mAssistantMark = new RectF();
     private int mMarksHidden;
     /** The "+n" as written for {@link #mMarksHidden}, kept so a draw builds no string. */
     @NonNull private String mMarksMoreLabel = "";
@@ -1927,6 +1933,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             else mStatusMarks.set(mStripStart, mStripBandFrom, end, mStripBandTo);
             any = grow(out, mStatusMarks, any);
         }
+        if (!mAssistantMark.isEmpty()) any = grow(out, mAssistantMark, any);
         return any;
     }
 
@@ -3776,7 +3783,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 return mBadge.isEmpty() ? Float.NaN : mBadge.right;
             case MARKS:
                 // Beside a Workspace's capsule the pips stand in it: the marks' span draws nothing.
-                if (capsule || mStrip.count() <= 0) return Float.NaN;
+                if (capsule) return Float.NaN;
+                if (mStrip.count() <= 0) return mAssistantMark.isEmpty() ? Float.NaN : mAssistantMark.right;
                 // A folded item ends at its "+n".
                 return mMarksMore.isEmpty() ? mStripStart + stripShownPx() : mMarksMore.right;
             default:
@@ -3860,6 +3868,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     if (shown > 0) cell = Math.max(cell, Math.min(dp(WindowPips.TAB_MOST_DP), (room - markGap * (shown - 1)) / shown));
                     mStrip = pagesStrip(shown, cell, cell, markGap);
                 } else {
+                    // The Assistant's icon stands first, in a cell of its own: it keeps its place however many
+                    // windows share the rest.
+                    float lead = rows.assistantFirst ? WindowPips.leadPx(room, pipCell(), cell, markGap) : 0f;
+                    if (lead > 0f) {
+                        mAssistantMark.set(from, top, from + pipCell(), bottom);
+                        room -= lead;
+                        mStripStart = from + lead;
+                        mStripRoom = room;
+                    }
                     // A Workspace's window marks: as many as the item holds, the rest a "+n" after them.
                     WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room, cell, markGap);
                     mPipFirst = fold.first;
@@ -3893,9 +3910,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
                     }
                     if (fold.hidden > 0) {
-                        float at = from + mStrip.packedLength() + markGap;
+                        float at = mStripStart + mStrip.packedLength() + markGap;
                         mMarksMore.set(at, top, Math.min(to, at + pipCell()), bottom);
-                        mStripRoom = Math.max(0f, at - markGap - from);
+                        mStripRoom = Math.max(0f, at - markGap - mStripStart);
                     }
                 }
                 break;
@@ -6269,6 +6286,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mCapsule.clear();
         mPipFirst = 0;
         mMarksMore.setEmpty();
+        mAssistantMark.setEmpty();
         mMarksHidden = 0;
         mMarksMoreState = WindowStateMark.NONE;
         mPillGapPx = 0f;
@@ -6735,6 +6753,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mStripStart = stripFrom;
                     mStripRoom = Math.max(0f, stripTo - stripFrom);
                     mStripRail = vertical;
+                    float first = rows.assistantFirst
+                        ? WindowPips.leadPx(mStripRoom, pipCell(), pipCell(), dp(MARK_GAP_DP)) : 0f;
+                    if (first > 0f) {
+                        // Down the rail the Assistant's icon stands over the windows'.
+                        float until = stripFrom + pipCell();
+                        if (vertical) mAssistantMark.set(mStripBandFrom, stripFrom, mStripBandTo, until);
+                        else mAssistantMark.set(stripFrom, mStripBandFrom, until, mStripBandTo);
+                        mStripStart += first;
+                        mStripRoom -= first;
+                    }
                     // Home's numbered segments show only with more than one Home page.
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     // A Workspace's window pips are round, as tall as the Home pages' track (#486).
@@ -7305,6 +7333,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mCarried, mPillChrome, mPillLitInk, mWindowThumb.slotAt(now));
             if (mWindowThumb.movingAt(now)) invalidateMarks(true);
             if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
+            if (!mAssistantMark.isEmpty()) mMarks.drawAssistant(canvas, mAssistantMark, mStripBandTo - mStripBandFrom);
         }
         boolean live = !mPicturing && !mLeaves;
         if (live) mPlayer.beginDraw();
@@ -7694,6 +7723,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             finger.land(DockFinger.On.MARKS, markOfStrip(mStrip.indexAt(alongStrip(x, y))));
             // A Workspace's mark holds for its pane's menu; Home's dots have no hold.
             holds = mRows != null && !mRows.home;
+        } else if (mAssistantMark.contains(x, y)) {
+            finger.land(DockFinger.On.ASSISTANT, -1);
+            holds = false;
         } else if (!mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
             // The Switcher lists them all.
             finger.land(DockFinger.On.MARKS_MORE, -1);
@@ -7973,6 +8005,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             case TOOL:
             case SEARCH:
                 mListener.onTool(this, mToolOrder.get(finger.index));
+                break;
+            case ASSISTANT:
+                mListener.onAssistantMark();
                 break;
             case MARKS_MORE:
             case BADGE:
@@ -9447,6 +9482,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     static final int WORKSPACE_BASE = 7000;
     /** The capsule's "..." cell for Workspaces that did not fit: the Switcher's tap. */
     static final int WORKSPACES_MORE_NODE = 6001;
+    /** The Assistant's icon before a Workspace's window marks. */
+    static final int ASSISTANT_NODE = 6002;
     /** How many ids each of those bases spans. */
     static final int NODE_SPAN = 1000;
     /** A status item (a reading, the clock, Now playing...), from this id on, in placed order. */
@@ -9561,6 +9598,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             int mark = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
             if (mark >= 0) return mark;
         }
+        if (mAssistantMark.contains(x, y)) return ASSISTANT_NODE;
         // The capsule's own node: what is left of it once its pips and numbers have answered.
         if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
         if (!mStaged) {
@@ -9759,6 +9797,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (id == RUN_MORE_NODE) {
             return mRunMore.isEmpty() ? null : context.getString(R.string.control_bar_more_apps);
         }
+        if (id == ASSISTANT_NODE) {
+            return mAssistantMark.isEmpty() ? null : context.getString(R.string.control_bar_assistant_page);
+        }
         if (id == WORKSPACES_MORE_NODE) {
             return mCapsule.hiddenNumbers <= 0 ? null : context.getResources().getQuantityString(
                 R.plurals.control_bar_workspaces_hidden, mCapsule.hiddenNumbers, mCapsule.hiddenNumbers);
@@ -9819,6 +9860,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mListener.onOverviewAsked();
             return true;
         }
+        if (id == ASSISTANT_NODE) {
+            mListener.onAssistantMark();
+            return true;
+        }
         if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
             mListener.onWorkspace(mCapsule.numberOf(id - WORKSPACE_BASE));
             return true;
@@ -9872,6 +9917,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         if (id == RUN_MORE_NODE) return mRunMore.isEmpty() ? null : mRunMore;
         if (id == WORKSPACES_MORE_NODE) return mCapsule.hiddenNumbers > 0 ? mCapsule.ellipsis : null;
+        if (id == ASSISTANT_NODE) return mAssistantMark.isEmpty() ? null : mAssistantMark;
         if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
             int index = id - WORKSPACE_BASE;
             return index < mCapsule.cells.size() ? mCapsule.cells.get(index) : null;
@@ -9949,6 +9995,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         protected void getVisibleVirtualViews(List<Integer> ids) {
             // Staged for the Dock editor: its overlay stands over the bar, which has no nodes.
             if (mStaged) return;
+            if (!mAssistantMark.isEmpty()) ids.add(ASSISTANT_NODE);
             for (int i = 0; i < mStrip.count(); i++) ids.add(mPipFirst + i);
             for (int i = 0; i < mCapsule.cells.size(); i++) ids.add(WORKSPACE_BASE + i);
             if (mCapsule.hiddenNumbers > 0) ids.add(WORKSPACES_MORE_NODE);
