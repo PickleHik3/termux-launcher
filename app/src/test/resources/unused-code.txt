@@ -1834,7 +1834,6 @@ com.termux.app.wall.WallCanvas.frameExtentsInto(Layout, boolean, int[])
 com.termux.app.wall.WallCanvas.legacySparePx(int, int, int, int)
 com.termux.app.wall.WallPageSlot.page()
 com.termux.app.wall.WallPages.Result.fromIndex
-com.termux.app.wall.WallPages.Stop.startsShell
 com.termux.app.wall.WallPages.addTemporaryDisplay(int)
 com.termux.app.wall.WallPages.homeCount()
 com.termux.app.wall.WallPages.isPending(int)
