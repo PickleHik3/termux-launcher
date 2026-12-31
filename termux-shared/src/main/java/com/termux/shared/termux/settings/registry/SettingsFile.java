@@ -230,7 +230,7 @@ public final class SettingsFile {
             SettingsRegistry.Refusal refusal;
             SettingsRegistry.Outcome outcome;
             try {
-                outcome = registry.set(each.id, each.value);
+                outcome = registry.setAlone(each.id, each.value);
                 refusal = outcome.refusal();
             } catch (RuntimeException e) {
                 outcome = null;
@@ -274,8 +274,8 @@ public final class SettingsFile {
             boolean wasAbsent = change.declaration.kind == SettingDeclaration.Kind.TEXT
                 && change.oldValue.isEmpty();
             SettingsRegistry.Outcome back = followed.get(i)
-                ? registry.set(change.id, SettingsRegistry.FOLLOW)
-                : registry.set(change.id, wasAbsent ? SettingsRegistry.DEFAULT
+                ? registry.setAlone(change.id, SettingsRegistry.FOLLOW)
+                : registry.setAlone(change.id, wasAbsent ? SettingsRegistry.DEFAULT
                     : change.oldValue);
             if (back.refusal() != null) {
                 errors.add(change.id + " could not be put back: " + back.refusal().reason);
