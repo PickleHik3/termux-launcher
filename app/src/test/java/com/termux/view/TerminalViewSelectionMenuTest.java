@@ -1,11 +1,16 @@
 package com.termux.view;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.ActionMode;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -70,6 +75,64 @@ public class TerminalViewSelectionMenuTest {
         ((ActionMode.Callback2) mMenu).onGetContentRect(null, view, beside);
         assertTrue("the finger at " + x + "," + y + " is on the word, the menu keeps clear of " + beside,
             beside.contains(x, y));
+    }
+
+    /**
+     * A pane whose program reads the mouse can have its sideways swipes sent to it, or back; the
+     * menu a hold opens offers it, and only where there is something to choose.
+     */
+    @Test public void theMenuOffersThePanesSwipesOnlyWhereThereIsAChoice() {
+        CharSequence[] label = {null};
+        TerminalView[] asked = {null};
+        TerminalView view = new TerminalView(RuntimeEnvironment.getApplication(), null);
+        FrameLayout pane = new FrameLayout(view.getContext()) {
+            @Override public ActionMode startActionModeForChild(View child, ActionMode.Callback callback, int type) {
+                mMenu = callback;
+                return null;
+            }
+        };
+        pane.addView(view);
+        view.setTerminalViewClient((TerminalViewClient) Proxy.newProxyInstance(
+            TerminalViewClient.class.getClassLoader(), new Class<?>[] {TerminalViewClient.class},
+            (proxy, method, args) -> {
+                if (method.getName().equals("swipesActionLabel")) return label[0];
+                if (method.getName().equals("onSwipesAction")) asked[0] = (TerminalView) args[0];
+                Class<?> type = method.getReturnType();
+                if (type == boolean.class) return false;
+                if (type == int.class) return 0;
+                if (type == float.class) return 1f;
+                return null;
+            }));
+        view.setTextSize(24);
+        view.setFocusableInTouchMode(true);
+        view.layout(0, 0, 400, 900);
+        view.attachSession(new RunningSession());
+
+        assertNull("nothing to choose, no item", itemNamed(menuOfAHold(view), "Send swipes to program"));
+
+        label[0] = "Send swipes to program";
+        MenuItem swipes = itemNamed(menuOfAHold(view), "Send swipes to program");
+        assertNotNull(swipes);
+        mMenu.onActionItemClicked(null, swipes);
+        assertSame("the held pane's own swipes", view, asked[0]);
+        assertFalse("the menu goes with the tap", view.isSelectingText());
+    }
+
+    /** The menu a selection opens, as Android fills it. */
+    private Menu menuOfAHold(TerminalView view) {
+        if (view.isSelectingText()) view.stopTextSelectionMode();
+        mMenu = null;
+        view.selectAllText();
+        assertNotNull(mMenu);
+        Menu menu = new android.widget.PopupMenu(view.getContext(), view).getMenu();
+        mMenu.onCreateActionMode(null, menu);
+        return menu;
+    }
+
+    private static MenuItem itemNamed(Menu menu, String title) {
+        for (int i = 0; i < menu.size(); i++)
+            if (title.contentEquals(menu.getItem(i).getTitle())) return menu.getItem(i);
+        return null;
     }
 
     private static TerminalViewClient silentClient() {

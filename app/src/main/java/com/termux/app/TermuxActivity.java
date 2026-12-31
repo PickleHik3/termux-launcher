@@ -28056,6 +28056,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return startReadAloudCard(text);
         }
 
+        @Nullable @Override public Boolean swipesToProgram(@NonNull TerminalSession shell) {
+            return mTilingDesktop == null || shell.mHandle == null ? null
+                : mTilingDesktop.swipesToProgram(mTilingDesktop.paneOfHandle(shell.mHandle));
+        }
+
+        @Override public void setSwipesToProgram(@NonNull TerminalSession shell, boolean toProgram) {
+            if (mTilingDesktop != null && shell.mHandle != null)
+                mTilingDesktop.setSwipesToProgram(mTilingDesktop.paneOfHandle(shell.mHandle), toProgram);
+        }
+
         @Override public void askForReadAloudVoice() {
             com.termux.ai.FirstUse.readAloud(TermuxActivity.this, TermuxActivity.this::askFirstUse);
         }

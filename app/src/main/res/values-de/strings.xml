@@ -1073,6 +1073,7 @@
     <string name="window_card_pin_all">An alle anheften</string>
     <string name="window_card_pin_all_description">An jeden Workspace anheften</string>
     <string name="window_card_swipes_to_program">Wischen ans Programm</string>
+    <string name="window_card_swipes_to_windows">Wischen wechselt das Fenster</string>
     <string name="window_card_swipes_to_program_description">Seitliches Wischen ans Programm senden</string>
     <string name="window_card_swipes_to_windows_description">Mit seitlichem Wischen das Fenster wechseln</string>
     <string name="window_card_send_to">Senden an</string>

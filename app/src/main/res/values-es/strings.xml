@@ -1091,6 +1091,7 @@
     <string name="window_card_pin_all">Fijar en todos</string>
     <string name="window_card_pin_all_description">Fijar en todos los Workspaces</string>
     <string name="window_card_swipes_to_program">Enviar gestos al programa</string>
+    <string name="window_card_swipes_to_windows">Deslizar para cambiar de ventana</string>
     <string name="window_card_swipes_to_program_description">Enviar los deslizamientos laterales al programa</string>
     <string name="window_card_swipes_to_windows_description">Usar los deslizamientos laterales para cambiar de ventana</string>
     <string name="window_card_send_to">Enviar a</string>

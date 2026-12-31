@@ -218,6 +218,15 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Read aloud was asked for with no voice on the phone: asks whether to download one. */
     default void askForReadAloudVoice() {}
 
+    /** Whether {@code shell}'s program gets its pane's sideways swipes; null while there is nothing to choose. */
+    @Nullable
+    default Boolean swipesToProgram(@NonNull TerminalSession shell) {
+        return null;
+    }
+
+    /** {@code shell}'s program gets its pane's sideways swipes, or they change window. */
+    default void setSwipesToProgram(@NonNull TerminalSession shell, boolean toProgram) {}
+
     /** Stops the reading the card shows, if any, and closes the card; no-op when it is down. */
     default void closeReadAloudCard() {}
 

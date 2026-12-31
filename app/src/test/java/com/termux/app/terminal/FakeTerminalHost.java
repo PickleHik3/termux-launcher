@@ -83,6 +83,8 @@ class FakeTerminalHost implements TerminalHost {
     int paneFontSize;
     int paneCompactReturn = FontCompactPolicy.NOT_COMPACT;
     boolean overlaysConsume;
+    /** Whether the shell's program gets its pane's sideways swipes; null while there is nothing to choose. */
+    @Nullable Boolean swipesToProgram;
     /** A Terminal widget on Home holds focus (the Home terminal a tap raises the keyboard for). */
     boolean homeTerminalWidgetFocused;
 
@@ -437,6 +439,14 @@ class FakeTerminalHost implements TerminalHost {
     }
 
     // --- Modal surfaces ---
+
+    @Nullable @Override public Boolean swipesToProgram(@NonNull TerminalSession shell) {
+        return swipesToProgram;
+    }
+
+    @Override public void setSwipesToProgram(@NonNull TerminalSession shell, boolean toProgram) {
+        swipesToProgram = toProgram;
+    }
 
     @Override public boolean overlaysConsumeKeyDown(int keyCode, @NonNull KeyEvent event) {
         return overlaysConsume;
