@@ -226,6 +226,10 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         return mChrome.ink().widgetWallpaper(rootRect);
     }
 
+    @Override public int widgetTextWallpaper(@NonNull Rect rootRect, int foreground) {
+        return mChrome.ink().widgetTextWallpaper(rootRect, foreground);
+    }
+
     @Override public int wallpaperSample(@NonNull Rect rootRect) {
         return mChrome.ink().wallpaperSample(rootRect);
     }

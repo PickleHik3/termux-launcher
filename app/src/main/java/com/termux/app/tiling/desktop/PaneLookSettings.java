@@ -166,10 +166,14 @@ public final class PaneLookSettings implements PaneLook.Source {
         return mGlassService == null ? 0 : mGlassService.inkGeneration();
     }
 
-    @Override public int shellGroundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground,
+    @Override public int shellGroundAlpha(@NonNull com.termux.app.glass.WindowSpot spot, int lookAlpha, int ground,
                                           int foreground) {
         return mGlassService == null ? lookAlpha
-            : mGlassService.paneGroundAlpha(frame, lookAlpha, ground, foreground);
+            : mGlassService.paneGroundAlpha(spot, lookAlpha, ground, foreground);
+    }
+
+    @Override public int behindShell(@NonNull com.termux.app.glass.WindowSpot spot, int foreground) {
+        return mGlassService == null ? android.graphics.Color.TRANSPARENT : mGlassService.behindPane(spot, foreground);
     }
 
     @Override public int groundColour(int surface) {

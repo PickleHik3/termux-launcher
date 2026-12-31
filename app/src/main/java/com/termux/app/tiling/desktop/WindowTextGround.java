@@ -8,11 +8,11 @@ import androidx.annotation.NonNull;
 import com.termux.view.ContrastFloor;
 
 /**
- * What a pane wearing a fixed colour scheme (wallpaper colours off) shows behind its text, and
- * whether that text is held pale. The scheme brings its own background, so neither follows the
- * light or dark theme. Pure.
+ * What the terminals' windows show behind their text, for the one palette of all terminals: their own background at
+ * the Windows Opacity over the wallpaper. Also whether that text is held pale in a fixed colour scheme (wallpaper
+ * colours off), which brings its own background and so does not follow the light or dark theme. Pure.
  */
-public final class FixedSchemeGround {
+public final class WindowTextGround {
 
     /** The opaque colour the text stands on. */
     @ColorInt public final int surface;
@@ -23,29 +23,29 @@ public final class FixedSchemeGround {
      */
     public final boolean heldPale;
 
-    private FixedSchemeGround(@ColorInt int surface, boolean heldPale) {
+    private WindowTextGround(@ColorInt int surface, boolean heldPale) {
         this.surface = surface;
         this.heldPale = heldPale;
     }
 
     /**
-     * @param background the scheme's background as the panes wear it, the Tint mixed in
-     * @param foreground the scheme's foreground
+     * @param background the background as the panes wear it, the Tint mixed in
+     * @param foreground the text's own colour
      * @param wallpaper the wallpaper behind the panes; {@link Color#TRANSPARENT} for none
      * @param lookAlpha the panes' ground alpha (0 to 255) from the Windows Opacity
      * @param floorShare how far the Look lets the floor thicken that ground, percent
      */
     @NonNull
-    public static FixedSchemeGround of(@ColorInt int background, @ColorInt int foreground,
+    public static WindowTextGround of(@ColorInt int background, @ColorInt int foreground,
                                        @ColorInt int wallpaper, int lookAlpha, int floorShare) {
         int opaque = background | 0xFF000000;
-        if (Color.alpha(wallpaper) == 0) return new FixedSchemeGround(opaque, whiteReads(opaque));
+        if (Color.alpha(wallpaper) == 0) return new WindowTextGround(opaque, whiteReads(opaque));
         if (whiteReads(opaque)) {
             int lifted = over(opaque, PaneInkFloor.groundAlpha(true, lookAlpha, wallpaper, opaque,
                 foreground, floorShare), wallpaper);
-            if (whiteReads(lifted)) return new FixedSchemeGround(lifted, true);
+            if (whiteReads(lifted)) return new WindowTextGround(lifted, true);
         }
-        return new FixedSchemeGround(over(opaque, lookAlpha, wallpaper), false);
+        return new WindowTextGround(over(opaque, lookAlpha, wallpaper), false);
     }
 
     private static boolean whiteReads(@ColorInt int ground) {

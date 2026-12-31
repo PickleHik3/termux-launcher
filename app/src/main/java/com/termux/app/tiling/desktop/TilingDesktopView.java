@@ -528,6 +528,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return TilingTabStrip.heightPx(mDensity, mDensity > 0f ? scaled / mDensity : 1f);
     }
 
+    @NonNull private final int[] mSpotAt = new int[2];
+    @NonNull private final int[] mSpotRoot = new int[2];
+
     /** The colour a pane's glass is tinted with: its titlebar wears it a step stronger. */
     private int paneTint(@NonNull View view) {
         return mLook.groundColour(com.google.android.material.color.MaterialColors.getColor(view,
@@ -5290,6 +5293,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return com.termux.app.wall.WallMap.windowAt(-mStrip.getTranslationX(), mWindowLefts);
         }
 
+        /** The strip's top on the page, px. */
+        private int stripTop() {
+            return ((LayoutParams) mViewport.getLayoutParams()).topMargin + ((LayoutParams) mStrip.getLayoutParams()).topMargin;
+        }
+
+        /**
+         * How far right on the page the strip's own left stands with the row at rest on window {@code window}, px.
+         * Where one pane has the room to itself, any other placed out of it comes to its left as it gets it.
+         */
+        private int restLeft(@NonNull Rect box, int window) {
+            LayoutParams viewport = (LayoutParams) mViewport.getLayoutParams();
+            int left = viewport.leftMargin + ((LayoutParams) mStrip.getLayoutParams()).leftMargin;
+            if (!mRowFolded) return left - (window < mWindowLefts.length ? Math.round(mWindowLefts[window]) : 0);
+            int rest = Float.isNaN(mStripRest) ? 0 : Math.round(mStripRest);
+            return left + (box.right + rest > 0 && box.left + rest < viewport.width ? rest : -box.left);
+        }
+
         /** Which panes show at {@code scroll}, as one number: it changes when a pane crosses the viewport's edge. */
         private int visibleSig(float scroll) {
             ScrollingLayoutPolicy.Layout layout = mLayout;
@@ -8377,8 +8397,48 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** {@link #groundAlpha()}, darkened where pale ink is held and would not read ({@link PaneInkFloor}). */
         @Override public int groundAlpha(int paletteBackground, int paletteForeground) {
-            return mLook.shellGroundAlpha(this, groundAlpha(), groundColour(paletteBackground),
-                paletteForeground);
+            com.termux.app.glass.WindowSpot spot = spot();
+            return spot == null ? groundAlpha() : mLook.shellGroundAlpha(spot, groundAlpha(),
+                groundColour(paletteBackground), paletteForeground);
+        }
+
+        @Override public int behindGround(int foreground) {
+            com.termux.app.glass.WindowSpot spot = spot();
+            return spot == null ? Color.TRANSPARENT : mLook.behindShell(spot, foreground);
+        }
+
+        /** The pane's place on the map: its level, and its window's number there. */
+        private int mSpotLevel;
+        private int mSpotColumn;
+
+        /** The pane shows in window {@code column}, from 0, of the place at {@code level}; told as its terminal comes in. */
+        void standsAt(int level, int column) {
+            mSpotLevel = level;
+            mSpotColumn = column;
+        }
+
+        /**
+         * Where the pane stands once its place is in front and the row rests on its window, whatever slides now;
+         * null before it has a box. From where it is placed or will land, not where it is laid out: its terminal
+         * comes in before the layout.
+         */
+        @Nullable
+        com.termux.app.glass.WindowSpot spot() {
+            View boxed = mInFloat && getParent() instanceof FloatFrame ? (View) getParent() : this;
+            if (!(boxed.getLayoutParams() instanceof LayoutParams) || !(boxed.getParent() instanceof View)) return null;
+            LayoutParams laid = (LayoutParams) boxed.getLayoutParams();
+            Rect box = new Rect(laid.leftMargin, laid.topMargin, laid.leftMargin + laid.width, laid.topMargin + laid.height);
+            Page page = boxed == this ? mPages.get(mSpotLevel) : null;
+            if (boxed == this && page == null) return null;
+            // On its way to another place it is laid out at the old one until it lands.
+            LandingSlide slide = page == null ? null : slideOn(page);
+            if (slide != null) slide.restOf(this, box);
+            if (box.isEmpty()) return null;
+            GlassAnchor.layoutOriginOnScreen(page == null ? (View) boxed.getParent() : TilingDesktopView.this, mSpotAt,
+                mSpotRoot);
+            box.offset(mSpotAt[0] + (page == null ? 0 : page.restLeft(box, mSpotColumn)),
+                mSpotAt[1] + (page == null ? 0 : page.stripTop()));
+            return new com.termux.app.glass.WindowSpot(box, mSpotLevel, mSpotColumn);
         }
 
         /** Whether {@link #bareGround} is this pane's own: a shell has none before it is dressed. */
