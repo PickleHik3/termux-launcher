@@ -28,7 +28,7 @@ public class WallpaperFrameTest {
     /** The old getWallpaperCaptureFrameRect and its field writes, as plain numbers. */
     private static final class Old {
         int left, top, right, bottom, spare, panLeft, panDown;
-        boolean anchored, sourceSet;
+        boolean sourceSet;
         final int[] extents = new int[4];
         final float[] source = new float[4];
 
@@ -42,7 +42,6 @@ public class WallpaperFrameTest {
                 WallCanvas.frameExtentsInto(layout, panning, stacked, extents);
                 WallCanvas.frameSourceInto(record.home, h, extents, source);
                 sourceSet = true;
-                anchored = true;
                 spare = panning ? layout.reach[WallCanvas.RIGHT] : 0;
                 panLeft = panning ? layout.reach[WallCanvas.LEFT] : 0;
                 panDown = panning && stacked ? layout.reach[WallCanvas.BOTTOM] : 0;
@@ -77,7 +76,6 @@ public class WallpaperFrameTest {
         assertEquals(why, old.spare, now.sparePx());
         assertEquals(why, old.panLeft, now.panLeftPx());
         assertEquals(why, old.panDown, now.panDownPx());
-        assertEquals(why, old.anchored, now.anchored());
         assertEquals(why, old.sourceSet, now.hasSource());
         assertArrayEquals(why, old.extents, now.extents());
         if (old.sourceSet) assertArrayEquals(why, old.source, now.source(), 0f);
@@ -118,9 +116,8 @@ public class WallpaperFrameTest {
     }
 
     @Test
-    public void aWallpaperWithNoRecordIsNotAnchoredAndPansOnlyRight() {
+    public void aWallpaperWithNoRecordPansOnlyRight() {
         WallpaperFrame frame = WallpaperFrame.of(0, 0, SW, SH, true, true, null, null, 2000, 2412);
-        assertFalse(frame.anchored());
         assertFalse(frame.hasSource());
         assertEquals(0, frame.panLeftPx());
         assertEquals(0, frame.panDownPx());

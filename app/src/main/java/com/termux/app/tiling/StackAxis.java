@@ -126,9 +126,8 @@ public enum StackAxis {
 
     /**
      * Whether the wallpaper drifts down as the stack moves, and keeps its reach below the home
-     * view: only under {@link #BELOW}. Beside, the stack pans the picture sideways along Home's
-     * line by the reach to the right Home's pages share ({@code WallCanvas#besidePanPx}), and it
-     * holds still down the Workspaces.
+     * view: only under {@link #BELOW}. Beside, the picture has no reach below, so it holds still down
+     * the Workspaces.
      */
     public boolean wallpaperDriftsDown() {
         return !sideways();

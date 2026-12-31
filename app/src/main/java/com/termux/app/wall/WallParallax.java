@@ -1,16 +1,11 @@
 package com.termux.app.wall;
 
 /**
- * Where the wallpaper sits under the wall: the parallax's geometry, pure and tested.
+ * The row's live position, and how wide a wallpaper with no home view on record is: pure and tested.
  *
- * <p>A managed wallpaper is picked one and a half screens wide, and the half screen of spare width
- * is spread over the whole row (ADR 0008): Home page 1 at the picture's left edge, the row's last
- * window — the display window among them when it is last — at its right edge, and every page
- * between at an even step. The pan is a continuous function of the row's live position, so a
- * Home page swipe, the seam into the Terminal and a border drag between windows all move the
- * picture on their own curve and timing, with no jump where one stretch of the row meets the
- * next. Nothing here knows about frames or views; the activity turns the
- * answer into an x-offset every glass surface samples the shared frame at.
+ * <p>The position is a continuous function of the wall, so a Home page swipe and the seam between two pages
+ * move the picture on their own curve and timing, with no jump where one stretch of the row meets the next.
+ * Which part of the picture a place shows is {@link WallMap}'s.
  */
 public final class WallParallax {
 
@@ -75,56 +70,11 @@ public final class WallParallax {
     }
 
     /**
-     * The wallpaper's x-offset for a row position: how far into the picture the screen's left
-     * edge is, in px. The whole spare width is spread over the row, linearly, so the first page
-     * rests at the picture's left edge and the last at its right whatever the count: a long row
-     * pans a little per page, a two-page row the whole spare in one step, and a one-page row not
-     * at all. Past either end the picture holds at its edge.
-     *
-     * @param rowPosition the live position, 0 for Home page 1, fractional mid-slide
-     * @param rowCount    the row's pages ({@link #rowCount})
-     * @param sparePx     the picture's width beyond one screen; 0 while nothing pans
-     */
-    public static float offsetPx(float rowPosition, int rowCount, int sparePx) {
-        if (sparePx <= 0 || rowCount <= 1) return 0f;
-        float last = rowCount - 1;
-        float position = Math.max(0f, Math.min(last, rowPosition));
-        return position / last * sparePx;
-    }
-
-    /**
-     * How far the row has slid, 0 at Home page 1 and 1 at the last page, the same stretch
-     * {@link #offsetPx} pans the wallpaper over; what a shader reads as {@code tlPageOffset}.
+     * How far the row has slid, 0 at its first page and 1 at its last: what a shader reads as {@code tlPageOffset}.
      * 0 for a row of one page; held to 0..1 past either end.
      */
     public static float pageFraction(float rowPosition, int rowCount) {
         if (rowCount <= 1) return 0f;
         return Math.max(0f, Math.min(1f, rowPosition / (rowCount - 1)));
     }
-
-    /**
-     * How far the wall would have slid to move the wallpaper {@code gapPx}, in px of the wall's
-     * own travel: the gap in pages ({@link #offsetPx} spreads {@code sparePx} over
-     * {@code rowCount - 1} steps) times a page's width. When the wall's row has
-     * changed length, the wallpaper settles the rest of the way on a page's spring
-     * ({@link SettleSpring#page}) over this distance, so it moves as it would had the wall slid
-     * there. 0 while nothing pans.
-     */
-    public static float settleTravelPx(float gapPx, int rowCount, int sparePx, int pageWidthPx) {
-        if (sparePx <= 0 || rowCount <= 1 || pageWidthPx <= 0) return 0f;
-        return gapPx / sparePx * (rowCount - 1) * pageWidthPx;
-    }
-
-    /**
-     * The wallpaper's x-offset while a hold settles: the live offset plus the share of the gap
-     * left at the release still to go ({@code remaining}, 1 at the release and 0 once landed),
-     * held inside the picture. The live offset is read every frame, so a swipe during the settle
-     * carries the wallpaper with it instead of fighting it.
-     */
-    public static float settlingOffsetPx(float livePx, float gapPx, float remaining, int sparePx) {
-        if (sparePx <= 0) return 0f;
-        float left = Math.max(0f, Math.min(1f, remaining));
-        return Math.max(0f, Math.min(sparePx, livePx + gapPx * left));
-    }
-
 }

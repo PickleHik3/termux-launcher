@@ -82,16 +82,13 @@ public class LayeredPhotoLayersTest {
 
     @Test
     public void aContinuousSweepHasNoJumpAndRegistersOnlyOnTheHomeView() {
-        // [AI][Home 1][Home 2][Terminal]: the anchored pan through Home swipes, the seam into the
-        // Terminal and a border drag alike. The subject is the one share of the pan throughout,
-        // so nothing jumps when a swipe commits, and only Home page 1 registers.
-        int rowCount = 4;
-        int anchor = 1;
+        // From the Assistant's page through Home's: the subject is the one share of the pan throughout,
+        // so nothing jumps when a swipe commits, and only column 0 registers.
         float step = 0.01f;
         LayeredPhotoLayers previous = null;
         float previousPan = 0f;
-        for (float position = 0f; position <= 3f; position += step) {
-            float pan = WallCanvas.anchoredPanPx(position, rowCount, anchor, W / 4, W / 2);
+        for (float column = -1f; column <= 5f; column += step) {
+            float pan = WallMap.acrossPx(column, W, W / 4, W / 2);
             LayeredPhotoLayers a = slide(pan);
             assertEquals(pan * LayeredPhotoLayers.SLIDE_DEPTH, a.subjectX, EPS);
             if (previous != null) {
@@ -101,9 +98,9 @@ public class LayeredPhotoLayersTest {
             previous = a;
             previousPan = pan;
         }
-        assertRest(slide(WallCanvas.anchoredPanPx(anchor, rowCount, anchor, W / 4, W / 2)));
-        assertTrue(slide(WallCanvas.anchoredPanPx(2f, rowCount, anchor, W / 4, W / 2)).subjectX > 0f);
-        assertTrue(slide(WallCanvas.anchoredPanPx(0f, rowCount, anchor, W / 4, W / 2)).subjectX < 0f);
+        assertRest(slide(WallMap.acrossPx(0f, W, W / 4, W / 2)));
+        assertTrue(slide(WallMap.acrossPx(1f, W, W / 4, W / 2)).subjectX > 0f);
+        assertTrue(slide(WallMap.acrossPx(-1f, W, W / 4, W / 2)).subjectX < 0f);
     }
 
     @Test

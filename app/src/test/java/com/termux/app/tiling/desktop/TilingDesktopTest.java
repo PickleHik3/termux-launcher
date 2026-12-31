@@ -12741,6 +12741,116 @@ public class TilingDesktopTest {
         assertEquals(Place.home(0), desktop.stack().current());
     }
 
+    /** What the wallpaper is told as the windows move: "slides", or "stands" for one that has another number at once. */
+    private static List<String> windowsTold(@NonNull TilingDesktop desktop) {
+        List<String> told = new ArrayList<>();
+        desktop.setWindowsWatcher(slides -> told.add(slides ? "slides" : "stands"));
+        return told;
+    }
+
+    /** The wallpaper goes with the windows: with the finger, and with the slide a new window or a focus starts. */
+    @Test public void theWindowInViewIsSaidAsItSlides() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(0f, desktop.columnAt(1), 0f);
+        List<String> told = windowsTold(desktop);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertEquals("the second window", 1f, desktop.columnAt(1), 0f);
+
+        told.clear();
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(true, -1));
+        float width = ((TilingDesktopView) desktop.view()).pageAt(1).getWidth();
+        screen.follow(width / 4f, screen.commitPx());
+        assertEquals("a quarter of the way to the first", 0.75f, desktop.columnAt(1), 0.03f);
+        assertEquals(Collections.singletonList("slides"), told);
+        screen.cancel();
+        idle();
+        assertEquals("back where it was", 1f, desktop.columnAt(1), 0f);
+        assertFalse(told.contains("stands"));
+    }
+
+    /** A window closed left of the one in view: that one has another number now, and the wallpaper is told. */
+    @Test public void aWindowClosedBeforeTheOneInViewIsSaid() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertEquals(1f, desktop.columnAt(1), 0f);
+        List<String> told = windowsTold(desktop);
+        desktop.onPaneButton(first, TilingTabStrip.Button.CLOSE, new android.graphics.Rect());
+        idle();
+        assertEquals(0f, desktop.columnAt(1), 0f);
+        assertFalse("somebody is told", told.isEmpty());
+    }
+
+    /** Chosen from two places away (Overview, a chat's card), a pane comes in front with a fade: its own window is said. */
+    @Test public void aPaneChosenFromFarAwayHasItsOwnPartOfTheWallpaper() throws Exception {
+        TilingStack saved = TilingStack.firstStart(1, null);
+        saved.openIn(Place.workspace(2), PaneSpec.shell(null), false);
+        for (int pane = 0; pane < 2; pane++) saved.openIn(Place.workspace(3), PaneSpec.shell(null), false);
+        saved.goTo(Place.workspace(1));
+        store.save(TilingDesktopStore.encode(saved, new HashMap<>()));
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        idle();
+        long first = desktop.stack().workspace(3).panes().get(0).id();
+        long last = desktop.stack().workspace(3).panes().get(1).id();
+        desktop.focusPane(last);
+        idle();
+        assertEquals(1f, desktop.columnAt(3), 0f);
+        desktop.goTo(Place.workspace(1));
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+
+        float[] read = {Float.NaN};
+        desktop.setWindowsWatcher(slides -> read[0] = desktop.columnAt(3));
+        desktop.setStackWatcher((position, from, to) -> read[0] = desktop.columnAt(3));
+        desktop.focusPane(first);
+        idle();
+        assertEquals(Place.workspace(3), desktop.stack().current());
+        assertEquals(0f, desktop.columnAt(3), 0f);
+        assertEquals("read last when it was so", 0f, read[0], 0f);
+    }
+
+    /** Folded, every pane is a window of its own, two of one split too, and a tap on a tab slides nothing. */
+    @Test public void foldedEveryTabIsAWindowOfItsOwn() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertEquals(3, desktop.frontFoldTabs().size());
+        assertEquals(2f, desktop.columnAt(1), 0f);
+        List<String> told = windowsTold(desktop);
+        desktop.focusPane(first);
+        idle();
+        assertEquals(0f, desktop.columnAt(1), 0f);
+        assertEquals(Collections.singletonList("stands"), told);
+
+        // Full screen or maximised out of the fold it is the same window still.
+        long last = desktop.stack().workspace(1).panes().get(2).id();
+        desktop.focusPane(last);
+        idle();
+        assertEquals(2f, desktop.columnAt(1), 0f);
+        told.clear();
+        desktop.run(TilingInput.Command.MAXIMISE);
+        idle();
+        assertEquals(2f, desktop.columnAt(1), 0f);
+        assertTrue(told.isEmpty());
+        desktop.focusPane(first);
+        idle();
+        assertEquals("the pane before it", 0f, desktop.columnAt(1), 0f);
+    }
+
     /** A terminal that printed out of sight comes in up to date under the finger, not at the landing. */
     @Test public void aDragBringsInATerminalWithTheOutputItMissed() {
         TilingDesktop desktop = start();
