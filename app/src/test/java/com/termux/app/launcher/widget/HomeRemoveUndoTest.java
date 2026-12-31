@@ -92,6 +92,49 @@ public class HomeRemoveUndoTest {
         fixture.assertChromeBack();
     }
 
+    @Test public void aShortcutDraggedOverHomeIsOfferedRemoveAndItsRemovalIsUndoneByTheNotice() {
+        Fixture fixture = new Fixture();
+        LauncherWidgetRepository repository = fixture.repository;
+        Bundle options = Fixture.label("New contact");
+        options.putString(LauncherWidgetRecord.SHORTCUT_ID, "add-contact");
+        LauncherWidgetRecord shortcut = repository.addShortcutAt("com.dialer", 0L, 2, cell(3, 3),
+            options);
+        assertNotNull(shortcut);
+        fixture.controller.onWidgetRepositoryChanged(
+            LauncherWidgetHostController.AddResult.IGNORED);
+        fixture.layOut();
+        View source = fixture.pane.grid().cellForId(shortcut.appWidgetId);
+        assertNotNull(source);
+        int[] at = new int[2];
+        source.getLocationOnScreen(at);
+        float x = at[0] + source.getWidth() / 2f, y = at[1] + source.getHeight() / 2f;
+
+        ReflectionHelpers.callInstanceMethod(fixture.controller, "onItemLongPressed",
+            ReflectionHelpers.ClassParameter.from(int.class, shortcut.appWidgetId),
+            ReflectionHelpers.ClassParameter.from(float.class, x),
+            ReflectionHelpers.ClassParameter.from(float.class, y));
+        ReflectionHelpers.callInstanceMethod(fixture.controller, "moveDrag",
+            ReflectionHelpers.ClassParameter.from(float.class, x - 200f),
+            ReflectionHelpers.ClassParameter.from(float.class, y - 200f));
+        assertEquals("the drag brings up Remove, and no Uninstall",
+            Collections.singletonList(HomeDropTargets.Target.REMOVE),
+            ReflectionHelpers.getField(fixture.controller, "dropKinds"));
+        ReflectionHelpers.setField(ReflectionHelpers.getField(fixture.controller, "edit"),
+            "dropTarget", 0);
+        ReflectionHelpers.callInstanceMethod(fixture.controller, "endMoveDrag",
+            ReflectionHelpers.ClassParameter.from(boolean.class, false));
+        idle();
+        assertNull("the drop took it off Home", repository.get(shortcut.appWidgetId));
+
+        fixture.tapTheNotice();
+
+        LauncherWidgetRecord back = repository.get(shortcut.appWidgetId);
+        assertNotNull("Undo put it back", back);
+        assertEquals("add-contact", back.shortcutId());
+        assertEquals(cell(3, 3), back.cell);
+        assertEquals(2, back.page);
+    }
+
     @Test public void anAppCarriedOutOfAFolderAndDroppedOnRemoveIsUndoneIntoTheFolder() {
         Fixture fixture = new Fixture();
         LauncherWidgetRepository repository = fixture.repository;

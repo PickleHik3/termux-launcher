@@ -4241,12 +4241,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * Whether the dragged icon is over a drop target: the targets come up once an icon or a folder
-     * has travelled, and while the finger is over one nothing on the page is on offer and the
+     * Whether the dragged icon is over a drop target: the targets come up once an icon, folder or
+     * shortcut has travelled, and while the finger is over one nothing on the page is on offer and the
      * page holds still. The pill under the finger lights, with a tick as it does.
      */
     private boolean overDropTarget(@NonNull LauncherWidgetRecord record, float rawX, float rawY) {
-        if (!record.isApp() && !record.isFolder()) return false;
+        if (!isIconRecord(record)) return false;
         if (!edit.targetsShown) {
             int slop = ViewConfiguration.get(pane.getContext()).getScaledTouchSlop();
             if (!HomeIconLift.pastLiftDistance(rawX - edit.dragStartRawX,
@@ -4339,6 +4339,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         carriedCell = cell;
         // An icon lifted while it is still growing in stands at rest, hidden, under the finger.
         cell.animate().cancel();
+        cell.setScaleX(1f);
+        cell.setScaleY(1f);
         cell.setAlpha(0f);
     }
 
@@ -4456,8 +4458,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return;
         }
         WidgetCellView cell = pane.grid().cellForId(edit.appWidgetId);
-        // An icon's picture is the overlay's while its targets are up, and its cell stays hidden.
-        if (cell == null || cell == carriedCell) return;
+        if (cell == null) return;
+        if (cell == carriedCell) {
+            // An icon's picture is the overlay's while its targets are up, and its cell stays hidden.
+            if (liftOverlay != null) liftOverlay.setPictureHidden(over);
+            return;
+        }
         float scale = over ? IN_BIN_SCALE : 1f, alpha = over ? 0f : 1f;
         cell.animate().cancel();
         if (moves) {

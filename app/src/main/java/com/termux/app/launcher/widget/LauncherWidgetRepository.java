@@ -1151,8 +1151,7 @@ public final class LauncherWidgetRepository {
      * One commit for a drop that moves several Home items at once (a multi-pick, or its Undo): the
      * records {@code remove} go, {@code put} are stored under their own keys, and Home has
      * {@code nextPageCount} pages (more when the drop spilled onto new pages). All or nothing.
-     * Only app icons, folders and built-ins are removed this way; a widget's host id is not
-     * released here.
+     * Everything but an app's widget is removed this way: its host id is not released here.
      */
     public synchronized boolean replaceRecords(@NonNull Collection<Integer> remove,
                                                @NonNull Collection<LauncherWidgetRecord> put,
@@ -1160,9 +1159,7 @@ public final class LauncherWidgetRepository {
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         for (Integer id : remove) {
             LauncherWidgetRecord gone = next.get(id);
-            if (gone != null && !gone.isApp() && !gone.isFolder() && !gone.isBuiltin()) {
-                return false;
-            }
+            if (gone != null && gone.hasPlatformId()) return false;
             next.remove(id);
         }
         for (LauncherWidgetRecord record : put) {
