@@ -551,7 +551,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.x11.X11LinuxAppRunner.Host mLinuxAppsHost;
     /** What this instance installed in {@code LauncherAppLauncher}; taken out again on destroy. */
     @Nullable private com.termux.app.launcher.LauncherAppLauncher.LinuxAppRunner mLinuxAppRunnerHook;
-    /** Same, for {@code Terminal=true} Linux apps (D5) — taken out again on destroy. */
+    /** Same, for {@code Terminal=true} Linux apps — taken out again on destroy. */
     @Nullable private com.termux.app.launcher.LauncherAppLauncher.TerminalAppRunner mTerminalAppRunnerHook;
     /** Same, for the launcher's own Terminal and Display entries — taken out again on destroy. */
     @Nullable private com.termux.app.launcher.LauncherAppLauncher.EntryRunner mEntryRunnerHook;

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Trmx's Settings (ADR 0040), opening on search, with a Changed
-     filter. -->
+<!-- Trmx's Settings (ADR 0040), opening on search. -->
 <resources>
     <!-- Groups: each place and everything about it. -->
     <string name="trmx_settings_group_home">Home</string>

@@ -29,9 +29,9 @@ import java.util.concurrent.Executors;
  *
  * <p>A whole desktop ({@link LinuxAppCatalog.LinuxApp#session}) is run the same way and differs in
  * four places, all of them because it takes the display rather than opening a window on it: it is
- * given the environment a session expects and, for the desktops known to start none, a session bus
- * (D6); the launcher's own window manager stands down for it and comes back when it ends (D1);
- * only one runs at a time, and a second asks first (D2); and it is never retried with
+ * given the environment a session expects and, for the desktops known to start none, a session bus;
+ * the launcher's own window manager stands down for it and comes back when it ends;
+ * only one runs at a time, and a second asks first; and it is never retried with
  * {@code --no-sandbox}, a flag no desktop has heard of.
  */
 public final class X11LinuxAppRunner {
@@ -54,7 +54,7 @@ public final class X11LinuxAppRunner {
     private static final long START_TIMEOUT_MS = 15_000L;
     /**
      * How long a plainly-started container app gets before an exit with no window is read as the
-     * Electron sandbox crash (D7) rather than a slow start. Reproduced on a phone, the crash is
+     * Electron sandbox crash rather than a slow start. Reproduced on a phone, the crash is
      * immediate — a fork failing inside the sandbox setup, not a toolkit taking its time — so this
      * only needs headroom for {@code proot-distro login} and a shell to fork the app at all, not
      * for the app itself to finish starting. A false "quick failure" here just costs one needless
@@ -1414,7 +1414,7 @@ public final class X11LinuxAppRunner {
 
     /**
      * {@link #runAndWatch(LinuxAppCatalog.LinuxApp, String, boolean, String, List)} carrying what
-     * starts the window manager again when a desktop ends (D1). It belongs to this one launch and
+     * starts the window manager again when a desktop ends. It belongs to this one launch and
      * to nothing else, so it rides along with the watch rather than sitting in a field that a
      * later launch would have to remember to clear.
      */
@@ -1955,7 +1955,7 @@ public final class X11LinuxAppRunner {
      * The shell line that runs a whole desktop. Everything an app's script does, and then what
      * only a desktop needs:
      * <ul>
-     *   <li>the window manager the launcher started stands down (D1), identified by the
+     *   <li>the window manager the launcher started stands down, identified by the
      *       configuration file the launcher gave it so that nothing else can be mistaken for it.
      *       {@code stopWindowManager} is null when there is none to stop, or none this launcher
      *       can tell from the user's own.</li>
@@ -2197,7 +2197,7 @@ public final class X11LinuxAppRunner {
 
     /**
      * The shell line that starts the window manager again on {@code display}, after a desktop has
-     * finished with it (D1). It needs the display named the same way everything else on it does;
+     * finished with it. It needs the display named the same way everything else on it does;
      * the server hands its own {@code -xstartup} that variable, and nothing hands it to this.
      *
      * <p>It writes down the pid the way the wrapper did — this shell {@code exec}s into the

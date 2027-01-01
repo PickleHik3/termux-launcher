@@ -182,7 +182,7 @@ public class TrmxGlassWearTest {
     }
 
     /**
-     * Review P3 (slice 2b): a keyboard that turns Floating is the same glass, worn another way. It
+     * A keyboard that turns Floating is the same glass, worn another way. It
      * keeps its place and its Live picture, so it never pops to the stored frame and back.
      */
     @Test

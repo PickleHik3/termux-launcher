@@ -64,14 +64,14 @@ final class TaiRuntimeIpc {
      */
     static final String OP_BENCH_RUN = "benchRun";
     /**
-     * Ends the active bench's current or next cool-down wait at once (slice 2's "Skip the wait").
+     * Ends the active bench's current or next cool-down wait at once ("Skip the wait").
      * Runs on the control lane like {@link #OP_CANCEL}, never refused while a bench holds the
      * serial lane ({@link TaiRuntimeService#isRefusedDuringBench}).
      */
     static final String OP_BENCH_SKIP_WAIT = "benchSkipWait";
     /**
      * Holds or releases the active bench's guard for "Leaving pauses at the end of the current
-     * step; Resume on return" (slice 4's screen/app hold). Body: {@code {"held":true|false}}. Runs
+     * step; Resume on return" (the screen/app hold). Body: {@code {"held":true|false}}. Runs
      * on the control lane like {@link #OP_CANCEL}, never refused while a bench holds the serial
      * lane ({@link TaiRuntimeService#isRefusedDuringBench}).
      */

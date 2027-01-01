@@ -1713,7 +1713,7 @@
         <string name="termux_ai_openai_auto_load_summary_off">Requests get model_not_loaded until you load a model yourself.</string>
         <string name="termux_ai_openai_auto_load_summary_on">Load the model a request asks for, after a clean check.</string>
 
-        <!-- Model centre (D2): one screen that gets, downloads and manages every model. -->
+        <!-- Model centre: one screen that gets, downloads and manages every model. -->
         <string name="tai_centre_link_hint">Paste a Hugging Face link…</string>
         <string name="tai_centre_link_file">File</string>
         <string name="tai_centre_link_add">Add</string>

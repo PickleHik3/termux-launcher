@@ -20,7 +20,7 @@ import java.io.File;
  * (upstream {@code lorie/src/main/cpp/lorie/InitOutput.c}, {@code ddxReadyThread}: a
  * {@code waitpid} loop ending {@code while (!WIFEXITED(status) && !WIFSIGNALED(status))}, then
  * {@code GiveUp(SIGINT)}). A desktop that wants the display to itself has to be able to stop the
- * manager (D1), so what the server is handed is always {@link X11CliInstaller#WM_SCRIPT_PATH}, a
+ * manager, so what the server is handed is always {@link X11CliInstaller#WM_SCRIPT_PATH}, a
  * wrapper that starts the manager beside itself and then outlives it. Stopping the manager then
  * leaves the server's child exactly where it was.
  *

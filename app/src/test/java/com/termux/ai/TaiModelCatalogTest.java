@@ -14,7 +14,7 @@ import static org.junit.Assert.assertTrue;
 
 public class TaiModelCatalogTest {
 
-    /** D1 of the model-centre design: only the two Gemma 4 chat models, the speech models, the
+    /** Only the two Gemma 4 chat models, the speech models, the
      *  voice model and EmbeddingGemma are built in. Everything else still runs when imported or added by link. */
     @Test
     public void builtInCatalog_isGemmaPlusSpeechOnly() {

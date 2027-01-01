@@ -1964,7 +1964,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
 
 
-    /** Leader+O (K7): the focused tile floats and pins to every Workspace, as the pane menu's Float and pin. */
+    /** Leader+O: the focused tile floats and pins to every Workspace, as the pane menu's Float and pin. */
     private void popOutFront() {
         long id = mStack.focusedPaneId();
         TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
@@ -3677,7 +3677,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 moveFocus(Windows.DOWN);
                 return true;
             case WORKSPACE_UP:
-                // Leader+PageUp / PageDown (K6): the place above or below, Home at the top.
+                // Leader+PageUp / PageDown: the place above or below, Home at the top.
                 stepPlaceAsked(-1);
                 return true;
             case WORKSPACE_DOWN:

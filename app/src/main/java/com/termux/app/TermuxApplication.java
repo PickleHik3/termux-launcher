@@ -299,7 +299,7 @@ public class TermuxApplication extends Application {
      * flip until the user reopens the launcher. This re-derives the export and reruns the template
      * pass from here instead, off the UI thread, so those tools do not have to wait.
      *
-     * <p>It does push the new palette into the live sessions (D2) — the shells are running whether
+     * <p>It does push the new palette into the live sessions — the shells are running whether
      * an activity is or not, and a terminal wearing the palette from before the flip is the symptom
      * the whole path exists for. What it still leaves alone is everything that needs a live
      * activity: repainting a view, the window background, the in-app keyboard. All of that happens
@@ -336,7 +336,7 @@ public class TermuxApplication extends Application {
      * rather than redoing finished work.
      *
      * <p>The sessions are told last, and from the export thread: the files the shells re-read have
-     * to be on disk before anything tells them to re-read (D2). The ping itself has to happen on the
+     * to be on disk before anything tells them to re-read. The ping itself has to happen on the
      * main looper — the session list is the one an activity's adapter observes — so the hand-off is
      * a post from there.
      */

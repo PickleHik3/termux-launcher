@@ -521,7 +521,7 @@ public final class GuiAppsSetup {
         List<String> packages = new ArrayList<>();
         // The display itself needs the keyboard data before it can start.
         packages.add(KEYBOARD_DATA_PACKAGE);
-        // A whole desktop needs a session bus and XFCE starts none of its own on X11 (D6).
+        // A whole desktop needs a session bus and XFCE starts none of its own on X11.
         packages.add(BUS_PACKAGE);
         if (edition == AppEdition.VAJ) return packages;
         packages.addAll(displayPackages(display));

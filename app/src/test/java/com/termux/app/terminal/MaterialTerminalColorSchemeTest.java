@@ -252,7 +252,7 @@ public class MaterialTerminalColorSchemeTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Both palettes per pass (D1). Dynamic colours are pure resource qualifiers, so forcing the
+    // Both palettes per pass. Dynamic colours are pure resource qualifiers, so forcing the
     // night bits on a configuration context resolves the other mode's roles with no activity in
     // sight — which is what lets a template carry both tables.
     // ---------------------------------------------------------------------------------------------

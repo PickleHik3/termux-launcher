@@ -31,8 +31,7 @@ public final class HelpController {
     }
 
     /**
-     * The explorer's way back into the reading side — the B–C seam of
-     * the help guide. {@code HelpOverlayView} declares the
+     * The explorer's way back into the reading side. {@code HelpOverlayView} declares the
      * same five calls.
      */
     public interface ExploreListener {

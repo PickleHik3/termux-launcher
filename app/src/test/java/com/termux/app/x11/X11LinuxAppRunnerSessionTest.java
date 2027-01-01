@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * What a whole desktop does that an app does not: only one has the display at a time and a second
- * asks before taking it (D2), the window manager comes back when one ends (D1), and a desktop is
+ * asks before taking it, the window manager comes back when one ends, and a desktop is
  * never retried with {@code --no-sandbox}.
  *
  * <p>Drives {@link X11LinuxAppRunner#runAndWatch} and {@link X11LinuxAppRunner#run} directly,

@@ -276,7 +276,7 @@ public final class X11CliInstaller {
      * <p>The second is every edition's, and it is the reason this is no longer written only on
      * nix: the server waits on its {@code -xstartup} child and shuts the display down as soon as
      * that child exits <em>or is signalled</em>. A desktop session has to be able to stop the
-     * window manager (D1), so the manager must not be that child. The wrapper starts it beside
+     * window manager, so the manager must not be that child. The wrapper starts it beside
      * itself and then stays asleep for as long as the display lives, so stopping the manager
      * leaves the server's child untouched.
      *
@@ -317,7 +317,7 @@ public final class X11CliInstaller {
      * <p>This costs nothing in the ordinary life of a display, because the loop it paces is not
      * reached then: {@code wait} blocks for as long as the window manager runs, with no timer at
      * all. The loop only runs once the manager has gone — which today means only after a desktop
-     * session stopped it (D1) — so the interval is really "how long a wrapper may outlive the
+     * session stopped it — so the interval is really "how long a wrapper may outlive the
      * display that was stopped while a desktop had the manager down". An hour was measured doing
      * exactly that on Waydroid (2026-09-22) and left the wrapper sitting there long after the
      * display was gone; a minute bounds it to something nobody will see, and one wakeup a minute
@@ -332,7 +332,7 @@ public final class X11CliInstaller {
      *
      * <p>Staying is the whole point. This shell is the server's {@code -xstartup} child and the
      * server ends the display the moment that child exits or is signalled, so it has to outlive
-     * the manager it started — otherwise stopping the manager for a desktop (D1) would stop the
+     * the manager it started — otherwise stopping the manager for a desktop would stop the
      * display with it.
      *
      * <p>It leaves when the server does. The server never kills this child — it is normally the
