@@ -395,15 +395,17 @@ class Pass:
         shown = self.phone.termux(
             "cd $HOME; echo wallpaper $(cat $HOME/.termux/background/background.* 2>/dev/null | cksum); echo widgets $(grep -oE "
             "'provider&quot;:&quot;[^&]*|cell&quot;:[^}]*' ../../shared_prefs/launcher_widget_repository.xml 2>/dev/null | cksum)", check=False)
-        now = dict(phone=self.phone.name, model=said[0].strip(), build=said[1].strip(), version=said[2].split("=")[-1].strip(),
+        now = dict(phone=self.phone.name, package=PKG, model=said[0].strip(), build=said[1].strip(), version=said[2].split("=")[-1].strip(),
                    home_pages=self.home_pages, settings=self.settings(),
                    **{k: v.strip() for k, v in re.findall(r"^(wallpaper|widgets) (.+)$", shown, re.M)})
         kept = self.out / "scene.json"
         if not kept.exists():
+            if any(self.out.glob("*/about.txt")):
+                raise Stop("this OUTDIR holds runs, and no note of the build they were played with: take a new one")
             kept.write_text(json.dumps(dict(now, when=time.strftime("%Y-%m-%d %H:%M"))))
             return
         then = json.loads(kept.read_text())
-        other = [k for k in ("phone", "build", "wallpaper", "widgets") if then.get(k) != now.get(k)]
+        other = [k for k in ("phone", "package", "build", "wallpaper", "widgets") if then.get(k) != now.get(k)]
         other += [k for k in then["settings"].keys() & now["settings"].keys() if then["settings"][k] != now["settings"][k]]
         if other:
             raise Stop(f"this OUTDIR was begun with another {', '.join(sorted(other)[:4])}: take a new one")

@@ -6,6 +6,7 @@ import io
 import json
 import os
 import pathlib
+import shutil
 import sys
 import tempfile
 import unittest
@@ -14,9 +15,9 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "motion"))
 import compare  # noqa: E402
 import flows  # noqa: E402
+import run  # noqa: E402
 
 PERIOD = 11.1
-KEY = "keyboard|keyboard-open|own|"
 
 
 def rounds(*shares, worst=33, first=22, main=10, render=12):
@@ -76,17 +77,17 @@ class PassTest(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def write(self, out, shares, faults=(), build="aaa", thermal=0, **scene):
+    def write(self, out, shares, faults=(), build="aaa", hot=(), kinds=("time", "film"), still=(), periods=(PERIOD, PERIOD), **scene):
         out.mkdir(parents=True)
         self.n += 1
         kept = dict(phone="pong", when=f"2027-01-02 10:{self.n:02d}", build=build, version="2.0.0", home_pages=2, wallpaper="1 2",
                     widgets="3 4", settings={"look": "frost", "sound.enabled": "true"})
         (out / "scene.json").write_text(json.dumps({**kept, **scene}))
-        about = f"steps {json.dumps(flows.prints('keyboard'))}\nThermal Status: {thermal}\n"
-        run = dict(batch="keyboard", look="own", state="", period=PERIOD, about=about, still=[])
+        about = lambda kind: f"steps {json.dumps(flows.prints('keyboard'))}\nThermal Status: {2 if kind in hot else 0}\n"
+        found = dict(time={"keyboard-open": rounds(*shares)}, film={"keyboard-open": list(faults)} if faults else {})
         (out / "results.json").write_text(json.dumps([
-            dict(run, kind="time", flows={"keyboard-open": rounds(*shares)}),
-            dict(run, kind="film", flows={"keyboard-open": list(faults)} if faults else {})]))
+            dict(batch="keyboard", look="own", state="", kind=kind, period=period, about=about(kind), still=list(still), flows=found[kind])
+            for kind, period in zip(("time", "film"), periods) if kind in kinds]))
         return out
 
     def run_it(self, out, *more):
@@ -139,12 +140,46 @@ class PassTest(unittest.TestCase):
         code, said = self.run_it(out)
         self.assertEqual(code, 3)
         self.assertIn("--kind film", said)
-        again = self.write(out / "again", (4, 6, 4, 8, 6), [fault(at=310)], build="bbb")
+        self.write(out / "again", (4, 6, 4, 8, 6), [fault(at=310)], build="bbb", kinds=["film"])
         self.assertEqual(self.run_it(out)[0], 1)
         # Played again for its numbers alone, a jump is still open.
-        only = [r for r in json.loads((again / "results.json").read_text()) if r["kind"] == "time"]
-        (again / "results.json").write_text(json.dumps(only))
+        shutil.rmtree(out / "again")
+        self.write(out / "again", (4, 6, 4, 8, 6), build="bbb", kinds=["time"])
         self.assertEqual(self.run_it(out)[0], 3)
+
+    def test_what_the_good_pass_lacks_is_never_called_the_same(self):
+        bad = dict(shares=(60, 64, 62, 60, 66), faults=[fault()], build="bbb")
+        for lacking, first in (("time", dict(hot=["time"])), ("time", dict(kinds=["film"])), ("film", dict(kinds=["time"]))):
+            with self.subTest(first), mock.patch.object(compare, "HISTORY", self.root / f"history{self.n}"):
+                self.passed((4, 6, 4, 8, 6), **first)
+                code, said = self.passed(**dict(bad, kinds=[lacking]))
+                self.assertEqual(code, 2, said)
+                self.assertIn("good from now on: " + ("1 timed" if lacking == "time" else "3 filmed"), said)
+                # And the other kind is still held against the first pass.
+                self.assertEqual(self.passed(**bad)[0], 3)
+
+    def test_each_kind_of_run_has_its_own_refresh_rate(self):
+        self.passed((4, 6, 4, 8, 6))
+        code, said = self.passed((4, 6, 4, 8, 6), periods=(8.33, PERIOD))
+        self.assertIn("every 11.1 ms then and every 8.33 ms now", said)
+        self.assertEqual(code, 0)
+
+    def test_a_second_play_that_does_not_count_is_said(self):
+        self.passed((4, 6, 4, 8, 6))
+        slow = dict(shares=(20, 24, 22, 26, 20), build="bbb")
+        for more, words in ((dict(hot=["time"]), "again/keyboard.own.time"), (dict(wallpaper="9 9"), "another wallpaper")):
+            out = self.write(self.root / f"slow{self.n}", **slow)
+            self.write(out / "again", **slow, **more)
+            code, said = self.run_it(out)
+            self.assertEqual(code, 3)
+            self.assertIn(words, said)
+            self.assertIn("elete", said)
+
+    def test_another_edition_is_another_app(self):
+        self.passed((4, 6, 4, 8, 6))
+        out = self.write(self.root / "other", (4, 6, 4, 8, 6), package="io.trmx.tl")
+        self.assertEqual(self.run_it(out)[0], 2)
+        self.assertIn("PKG=io.trmx.tl python3", self.run_it(self.write(self.root / "slow", (20, 24, 22, 26, 20), package="io.trmx.tl"))[1])
 
     def test_other_settings_give_no_verdict_and_a_good_one_of_their_own(self):
         self.passed((4, 6, 4, 8, 6))
@@ -164,7 +199,7 @@ class PassTest(unittest.TestCase):
 
     def test_a_hot_phone_s_runs_are_left_out(self):
         self.passed((4, 6, 4, 8, 6))
-        code, said = self.passed((40, 40, 40, 40, 40), build="bbb", thermal=2)
+        code, said = self.passed((40, 40, 40, 40, 40), build="bbb", hot=["time", "film"])
         self.assertEqual(code, 2)
         self.assertIn("the phone was hot", said)
 
@@ -172,13 +207,25 @@ class PassTest(unittest.TestCase):
         self.run_it(self.write(self.root / "one", (4, 6, 4, 8, 6)), "--show")
         self.assertEqual(self.passed((20, 24, 22, 26, 20), build="bbb")[0], 2)
 
-    def test_a_movement_that_did_not_happen_is_not_called_fast(self):
+    def test_a_movement_that_does_not_happen_any_more(self):
         self.passed((4, 6, 4, 8, 6))
-        out = self.write(self.root / "missed", (0, 0, 0, 0, 0), build="bbb")
-        results = json.loads((out / "results.json").read_text())
-        results[0]["still"] = ["keyboard-open"]
-        (out / "results.json").write_text(json.dumps(results))
-        self.assertIn("did not happen, or drew next to nothing (1)", self.run_it(out)[1])
+        none = dict(shares=(0, 0, 0, 0, 0), build="bbb", still=["keyboard-open"])
+        out = self.write(self.root / "missed", **none)
+        code, said = self.run_it(out)
+        self.assertEqual(code, 3)
+        self.assertIn("keyboard open: did not happen", said)
+        self.write(out / "again", **none)
+        self.assertEqual(self.run_it(out)[0], 1)
+        shutil.rmtree(out / "again")
+        self.write(out / "again", (4, 6, 4, 8, 6), build="bbb")
+        self.assertEqual(self.run_it(out)[0], 0)
+
+    def test_what_did_not_happen_is_never_the_good_one(self):
+        self.passed((4, 6, 4, 8, 6))
+        self.run_it(self.write(self.root / "missed", (0, 0, 0, 0, 0), build="bbb", still=["keyboard-open"]), "--good")
+        code, said = self.passed((6, 6, 4, 4, 8), build="ccc")
+        self.assertEqual(code, 0)
+        self.assertNotIn("first time", said)
 
     def test_the_print_of_a_movement_follows_its_steps(self):
         before = flows.prints("keyboard")
@@ -187,6 +234,54 @@ class PassTest(unittest.TestCase):
         with mock.patch.object(flows, "BATCHES", changed):
             now = flows.prints("keyboard")
         self.assertEqual([f for f in before if before[f] != now[f]], ["keyboard-turned-round"])
+
+
+class SceneTest(unittest.TestCase):
+    """What run.py notes of a pass, with a phone that only answers."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.out = pathlib.Path(self.dir.name)
+        self.build, self.now = "0123456789ab", {"look": "frost", "glass.live_blur": "true"}
+
+    def note(self):
+        it = run.Pass.__new__(run.Pass)
+        it.out, it.home_pages, it.settings = self.out, 2, lambda: self.now
+        it.phone = type("Phone", (), dict(name="pong", shell=lambda _, command: f"A065\n{self.build}\n    versionName=2.0.0\n",
+                                          termux=lambda _, script, **k: "wallpaper 1 2\nwidgets 3 4\n"))()
+        it.scene()
+
+    def test_it_is_written_once_and_the_pass_may_go_on(self):
+        self.note()
+        before = (self.out / "scene.json").read_text()
+        self.assertEqual({k: json.loads(before)[k] for k in ("phone", "build", "version", "wallpaper")},
+                         dict(phone="pong", build="0123456789ab", version="2.0.0", wallpaper="1 2"))
+        self.now["new.setting"] = "1"
+        self.note()
+        self.assertEqual((self.out / "scene.json").read_text(), before)
+
+    def test_a_pass_does_not_go_on_with_another_build_or_other_settings(self):
+        self.note()
+        before = (self.out / "scene.json").read_text()
+        for change in (lambda: setattr(self, "build", "ba9876543210"), lambda: self.now.update(look="prism")):
+            kept = self.build, dict(self.now)
+            change()
+            with self.assertRaises(run.Stop):
+                self.note()
+            self.build, self.now = kept
+        self.assertEqual((self.out / "scene.json").read_text(), before)
+
+    def test_runs_of_a_build_nobody_noted_are_not_given_this_one(self):
+        (self.out / "drawer.own.time").mkdir()
+        (self.out / "drawer.own.time" / "about.txt").write_text("batch drawer\n")
+        with self.assertRaises(run.Stop):
+            self.note()
+
+    def test_a_phone_that_does_not_name_its_build_stops_the_pass(self):
+        self.build = ""
+        with self.assertRaises(run.Stop):
+            self.note()
 
 
 if __name__ == "__main__":
