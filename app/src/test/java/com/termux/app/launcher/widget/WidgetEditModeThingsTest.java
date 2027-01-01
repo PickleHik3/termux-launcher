@@ -470,6 +470,26 @@ public class WidgetEditModeThingsTest {
         assertEquals("and keeps the layout", moved, fixture.repository.get(1).cell);
     }
 
+    /** The palette's preview over Home: the selected widget wears no handles meanwhile, and gets them back. */
+    @Test public void aCoveredWidgetWearsNoHandlesUntilItIsClearAgain() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
+        fixture.renderAndLayout();
+        fixture.open();
+        Selection selection = new Selection();
+        selection.select(ThingIds.widget(1));
+        fixture.provider().selectionChanged(selection);
+        assertTrue(fixture.pane.widgetEditOverlay().isShowing());
+
+        selection.cover(true);
+        fixture.provider().selectionChanged(selection);
+        assertFalse(fixture.pane.widgetEditOverlay().isShowing());
+
+        selection.cover(false);
+        fixture.provider().selectionChanged(selection);
+        assertTrue(fixture.pane.widgetEditOverlay().isShowing());
+    }
+
     @Test public void canceledSharedResizeDoesNotCommit() {
         Fixture fixture = new Fixture();
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1));

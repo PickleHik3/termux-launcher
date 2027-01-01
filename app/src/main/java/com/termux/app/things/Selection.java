@@ -17,6 +17,8 @@ public final class Selection {
     @NonNull private final ArrayList<String> mIds = new ArrayList<>();
     /** Bumped on every change, so a reader can tell whether it moved since it last looked. */
     private int mVersion;
+    /** Something stands over what is selected: it stays selected, and nothing is drawn on it. */
+    private boolean mCovered;
 
     /** Selects {@code id} alone; false when it already stood alone. */
     public boolean select(@NonNull String id) {
@@ -81,5 +83,17 @@ public final class Selection {
 
     public int version() {
         return mVersion;
+    }
+
+    /** Says whether something covers the things; false when that is no news. */
+    public boolean cover(boolean covered) {
+        if (mCovered == covered) return false;
+        mCovered = covered;
+        return true;
+    }
+
+    /** Whether rings, handles and tags stay away for now, though the selection stands. */
+    public boolean covered() {
+        return mCovered;
     }
 }
