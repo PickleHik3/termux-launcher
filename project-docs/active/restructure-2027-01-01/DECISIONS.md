@@ -62,3 +62,8 @@ review takes most of the developer's time per change. The step makes one command
 on two builds and shows only what differs; the restructure's edits are then checked by "no picture
 differs". Merging after a clean review without asking stays as it is: the developer does not want to be
 asked before a merge.
+
+**2027-01-02 · A backup on GitHub, `restructure-backup`.** Asked for by the developer: after each merge
+`restructure` is pushed to that branch of `origin`, as a copy and nothing else. No CI run and no nightly
+may come of it, so nobody starts a workflow on it and no workflow is given its name. `restructure` itself
+is still not pushed, and merges keep `--no-push`.
