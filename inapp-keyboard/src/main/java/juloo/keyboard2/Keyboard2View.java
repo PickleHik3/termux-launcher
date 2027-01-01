@@ -2137,6 +2137,7 @@ public class Keyboard2View extends View
    * in place, so the look is the same; the difference is that the node alone is re-recorded while
    * a press animates, not the whole keyboard.
    */
+  @android.annotation.TargetApi(29)
   private void drawPressFxOverlay(Canvas canvas, long now)
   {
     if (_pressFxEntries.isEmpty())
@@ -2156,6 +2157,7 @@ public class Keyboard2View extends View
       }
   }
 
+  @android.annotation.TargetApi(29)
   private void recordPressFxNode(long now)
   {
     if (_pressFxNode == null)

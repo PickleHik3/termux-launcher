@@ -6098,6 +6098,7 @@ public final class TerminalView extends View {
      * node at alpha 0: the renderer skips the holder whole each frame (nothing is replayed or
      * painted), and its recording keeps the rows in the tree. Shown again, the view draws them.
      */
+    @RequiresApi(Build.VERSION_CODES.Q)
     private final class RowKeeper extends android.graphics.drawable.Drawable {
         private final android.graphics.RenderNode mHolder = new android.graphics.RenderNode("TerminalRowKeeper");
 
@@ -6171,6 +6172,8 @@ public final class TerminalView extends View {
         try {
             Canvas into = scratch.beginRecording(getWidth(), getHeight());
             try {
+                // The rows alone: draw() would record the background and the scroll bar with them.
+                //noinspection WrongCall
                 onDraw(into);
             } finally {
                 scratch.endRecording();
@@ -6187,6 +6190,8 @@ public final class TerminalView extends View {
     }
 
     private void dropRowKeeper() {
+        // There is none to drop below Android 10 (updateRowKeeper).
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
         RowKeeper keeper = mRowKeeper;
         View root = mRowKeeperRoot;
         mRowKeeper = null;

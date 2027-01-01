@@ -46,7 +46,7 @@
 #              is to make the switch to the release key first (ADR 0088), or to say --test-key-ok for this one.
 #              The first drop after the switch has checks of its own between --prepare, which has GitHub build and
 #              sign its APKs, and --publish. Then --key-ok CODE.
-#   lint       `gradle-slot :app:lintDebug` on the cut, at once, unless CI's run on the base is green
+#   lint       `gradle-slot lintDebug` on the cut, at once, unless CI's run on the base is green
 #              already. CI finds the same errors 20 minutes later.
 #   tests      CI's unit tests on the base commit. --prepare starts a run when there is none.
 #   editions   an edition's difference from pre should be the previous drop's: identity only. Any other
@@ -505,17 +505,19 @@ trap leave EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
-LINT_LOG="$WT_DIR/cut-lint.log" LINT_REPORT="$PRE_WT/app/build/reports/lint-results-debug.txt"
+LINT_LOG="$WT_DIR/cut-lint.log"
+# One a module; loader and stub lie a folder deeper.
+lint_reports() { ls "$PRE_WT"/*/build/reports/lint-results-debug.txt "$PRE_WT"/*/*/build/reports/lint-results-debug.txt 2>/dev/null || true; }
 # CI linted the base; it covers the cut too when only the version differs.
 if ! marked lint && [ "$SUITE_RED_OK" -eq 0 ] \
     && { [ "$SUITE" != green ] || [ "$(git diff --name-only "$BASE_COMMIT" "$PRE_HEAD")" != "$GRADLE" ]; }; then
     [ -e "$PRE_WT/local.properties" ] || [ ! -f "$ROOT/local.properties" ] || cp "$ROOT/local.properties" "$PRE_WT/"
     # Lint reads no native library, and in a new worktree the two take longer to build than it runs. Gradle
     # knows the second task only with ghostty=true, and refuses to leave out one it does not know.
-    lint=(-Pghostty=true :app:lintDebug)
+    lint=(-Pghostty=true lintDebug --continue)
     [ ! -d "$PRE_WT/wayland-host" ] || lint+=(-x :app:buildWaylandHost)
     [ ! -d "$PRE_WT/terminal-emulator/ghostty" ] || lint+=(-x :terminal-emulator:buildGhostty)
-    rm -f "$LINT_REPORT"
+    lint_reports | xargs -rd '\n' rm -f
     (cd "$PRE_WT" && exec "${GRADLE_CMD[@]}" -q "${lint[@]}") > "$LINT_LOG" 2>&1 &
     LINT_PID=$!
 fi
@@ -574,7 +576,7 @@ echo "notes = $PRE_WT/$NOTES (same content on every edition)"
 if [ -n "$LINT_PID" ]; then
     if wait "$LINT_PID"; then LINT_PID=""; mark lint; echo "lint: clean"; else
         LINT_PID=""
-        errors="$(grep -hE ': Error: ' "$LINT_REPORT" 2>/dev/null | sed "s#$PRE_WT/##" | sort -u | head -10 || true)"
+        errors="$(lint_reports | xargs -rd '\n' grep -hE ': Error: ' | sed "s#$PRE_WT/##" | sort -u | head -10 || true)"
         if [ -n "$errors" ]; then say "lint found errors ($LINT_LOG). --discard $VERSION, correct them on $BASE, cut again:
 $errors"
         else
