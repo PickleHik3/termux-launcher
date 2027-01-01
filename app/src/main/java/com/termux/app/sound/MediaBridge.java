@@ -36,7 +36,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Decisions 11 and 12: the Linux player the helper reports, mirrored into an Android media
+ * The Linux player the helper reports, mirrored into an Android media
  * session — the system's media notification, the lock screen, Bluetooth buttons and the
  * launcher's own media widgets, which read sessions like any other — and the audio focus that
  * playback through the launcher's server holds.

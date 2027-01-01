@@ -171,7 +171,7 @@ public final class TaiSpeech {
     }
 
     /**
-     * Decision 8's second yield: while a group read aloud belongs to is in use and free memory is under
+     * While a group read aloud belongs to is in use and free memory is under
      * the hold floor, the voice model closes after each reply ({@link TaiFeaturePlan#readAloudResidency})
      * instead of staying for its idle limit. The chat window, which yields first, is the budget's own ladder.
      */

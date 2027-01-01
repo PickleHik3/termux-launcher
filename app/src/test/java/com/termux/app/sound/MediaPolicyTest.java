@@ -22,7 +22,7 @@ public class MediaPolicyTest {
 
     private static final List<String> NONE = Collections.emptyList();
 
-    // ---- Decision 11: the pick ----------------------------------------------------------------------
+    // ---- the pick ----------------------------------------------------------------------
 
     @Test public void thePlayerThatMostRecentlyStartedPlayingIsShown() {
         PlayerPick pick = new PlayerPick();
@@ -86,7 +86,7 @@ public class MediaPolicyTest {
         assertEquals(Collections.singletonList("org.mpris.MediaPlayer2.kew"), pick.playing());
     }
 
-    // ---- Decision 12: focus -------------------------------------------------------------------------
+    // ---- focus -------------------------------------------------------------------------
 
     private static final List<String> KEW = Collections.singletonList("kew");
 

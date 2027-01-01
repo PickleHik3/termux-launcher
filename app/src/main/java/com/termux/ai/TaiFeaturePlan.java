@@ -497,7 +497,7 @@ public final class TaiFeaturePlan {
         return out;
     }
 
-    /** Decision 11: the generic chat bench speaks for the chat features only. */
+    /** The generic chat bench speaks for the chat features only. */
     static boolean chatBenchCounts(@NonNull TaiFunction feature) {
         return feature == TaiFunction.ASSISTANT || feature == TaiFunction.DAWN_CHAT;
     }

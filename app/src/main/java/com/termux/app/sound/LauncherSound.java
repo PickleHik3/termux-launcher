@@ -462,7 +462,7 @@ public final class LauncherSound {
     }
 
     /**
-     * Decisions 7 and 8. With a setup of the user's own — their files in {@code ~/.config/pulse},
+     * With a setup of the user's own — their files in {@code ~/.config/pulse},
      * or a server started with options of their choosing — the launcher takes its own drop-ins
      * back out and stops there. Otherwise a stock server is stopped, and anything left of the
      * launcher's own from an earlier life of this process is killed, since nothing waits on it.

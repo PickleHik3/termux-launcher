@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Decisions 7 and 8: whether the user has a sound setup of their own, which the launcher then
+ * Whether the user has a sound setup of their own, which the launcher then
  * leaves alone entirely, or only a server some client autospawned, which the launcher replaces.
  * Pure: the caller lists the directory and reads the process table, this decides.
  */
