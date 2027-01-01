@@ -337,7 +337,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     /** What the answer does, as its chat's row on the Chats card says it: "4 of 5, Run the tests". */
     @NonNull
     static String does(@NonNull Context context, @NonNull AssistantAnswers.Running answer) {
-        AssistantStatus.Doing doing = AssistantStatus.does(answer.chatId, answer.live);
+        AssistantStatus.Doing doing = AssistantStatus.does(answer);
         String count = count(context, doing), does = does(context, doing);
         return count.isEmpty() ? does : count + ", " + does;
     }

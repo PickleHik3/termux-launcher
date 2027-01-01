@@ -64,6 +64,22 @@ public final class WallpaperBackdropPolicy {
     }
 
     /**
+     * Whether the picture on screen is one Android refuses the launcher.
+     *
+     * <p>The launcher's own copy is read from its file, never from Android. Setting a wallpaper, Android
+     * has the new picture a moment before the launcher has stored its number: a glass cut in between asks
+     * Android for it and is refused. That refusal is about nothing once the number is stored; kept, it left
+     * Android drawing the picture at its own crop, with every glass cut for another.</p>
+     *
+     * @param readRefused    Android refused the last read of its wallpaper
+     * @param ownCopyOnScreen the picture on screen is the launcher's own, its copy on disk
+     *                        ({@link WallpaperSourceFacts#managedOnScreen})
+     */
+    public static boolean refused(boolean readRefused, boolean ownCopyOnScreen) {
+        return readRefused && !ownCopyOnScreen;
+    }
+
+    /**
      * Whether the window still asks Android to composite the phone's wallpaper behind it.
      *
      * <p>Only an app-only picture turns it off: every other self-drawn frame is the phone's own

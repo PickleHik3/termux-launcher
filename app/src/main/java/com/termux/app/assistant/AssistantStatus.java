@@ -170,8 +170,8 @@ public final class AssistantStatus implements AssistantAnswers.Listener {
     public void onAnswers(@Nullable AssistantAnswers.Ended ended) {
         if (ended != null) {
             ends.remove(ended.chatId);
-            // One the user stopped or said no in says nothing at its end, but for how it broke off.
-            if (ended.failed() || !ended.stopped() && !ended.refused) ends.add(ended.chatId);
+            // One the user stopped says nothing at its end.
+            if (!ended.stopped()) ends.add(ended.chatId);
             main.removeCallbacks(seen);
             if (onPage && !ends.isEmpty()) main.postDelayed(seen, SEEN_MS);
         }
@@ -189,8 +189,7 @@ public final class AssistantStatus implements AssistantAnswers.Listener {
             messages.add(each.live.messageId);
             AssistantAnswers.Asked next = each.asked;
             if (next == null) {
-                // After a no it rests until it does more.
-                if (works == null && !each.refused) works = each;
+                if (works == null) works = each;
             } else if (asked == null || shown != null && next.is(shown.messageId, shown.step) || isPutOff(asked) && !isPutOff(next)) {
                 // One put off lets another chat's go first.
                 asked = next;
@@ -206,10 +205,10 @@ public final class AssistantStatus implements AssistantAnswers.Listener {
         Doing does;
         if (asked != null && !waits) {
             next = new DockAssistant(DockAssistant.State.ASKS, false);
-            does = does(asked.chatId, java.util.Objects.requireNonNull(answers.in(asked.chatId)).live);
+            does = does(java.util.Objects.requireNonNull(answers.in(asked.chatId)));
         } else if (works != null) {
             next = new DockAssistant(DockAssistant.State.WORKS, waits);
-            does = does(works.chatId, works.live);
+            does = does(works);
         } else if (end != null) {
             next = new DockAssistant(end.failed() ? DockAssistant.State.FAILED : DockAssistant.State.DONE, waits);
             does = new Doing(end.chatId, null, null, false, end.failed() ? "" : end.words, "", 0L);
@@ -232,11 +231,13 @@ public final class AssistantStatus implements AssistantAnswers.Listener {
 
     /** What a chat that is being answered does. */
     @NonNull
-    static Doing does(long of, @NonNull Conversation.Live live) {
+    static Doing does(@NonNull AssistantAnswers.Running answer) {
+        Conversation.Live live = answer.live;
         AssistantJob.Step plan = live.job == null ? null : live.job.plan();
         String list = plan == null || plan.command.trim().isEmpty() ? null : plan.command.trim();
         AssistantJob.Step last = live.job == null ? null : live.job.last();
-        return new Doing(of, list, last != null && last.kind == AssistantJob.Kind.PLAN ? null : last,
+        // What the user said no to is not done: it works, on what comes next.
+        return new Doing(answer.chatId, list, answer.refused || last != null && last.kind == AssistantJob.Kind.PLAN ? null : last,
             last == null && (live.text == null || live.text.trim().isEmpty()), "", live.text == null ? "" : FirstWords.last(live.text), live.startedMs);
     }
 

@@ -94,7 +94,8 @@ public class AssistantStandingTest {
             return runs && asks && said == null;
         }
 
-        boolean rests() {
+        /** It has done nothing since the user's no. */
+        boolean refused() {
             return no > 0 && steps <= no;
         }
 
@@ -277,7 +278,7 @@ public class AssistantStandingTest {
 
         @Nullable
         Chat dockWorks() {
-            for (Chat it : byBeginning()) if (it.runs && !it.waits() && !it.rests()) return it;
+            for (Chat it : byBeginning()) if (it.runs && !it.waits()) return it;
             return null;
         }
 
@@ -298,15 +299,14 @@ public class AssistantStandingTest {
         }
 
         void ended(@NonNull Chat it, @NonNull String state) {
-            ended(it, state, it.message, it.rests());
+            ended(it, state, it.message);
         }
 
-        /** {@code rests}: after a no it did no more. */
-        void ended(@NonNull Chat it, @NonNull String state, long message, boolean rests) {
+        void ended(@NonNull Chat it, @NonNull String state, long message) {
             boolean failed = AssistantMessage.STATE_ERROR.equals(state), done = AssistantMessage.STATE_COMPLETE.equals(state);
             dockEnds.remove(it.id);
             dockEnd.remove(it.id);
-            if (failed || done && !rests) {
+            if (failed || done) {
                 dockEnds.add(it.id);
                 dockEnd.put(it.id, failed ? State.FAILED : State.DONE);
             }
@@ -345,6 +345,9 @@ public class AssistantStandingTest {
             long of = shows(asks, works) == null ? 0L : shows(asks, works).id;
             assertEquals(how + " where a tap leads", asks != null ? asks.id : of, dock.chat());
             assertEquals(how + " what it does", of, dock.doing().chatId);
+            Chat does = of == 0L ? null : chat(of);
+            assertEquals(how + " its step", does == null || !does.runs || does.steps == 0 || does.refused() ? "" : "step " + does.steps,
+                dock.doing().step == null ? "" : dock.doing().step.command);
             assertEquals(how + " how it ended", state == State.DONE ? "How " + chat(of).message + " ended." : "", dock.doing().ended);
 
             TreeSet<String> rows = new TreeSet<>(), shade = new TreeSet<>();
@@ -381,6 +384,7 @@ public class AssistantStandingTest {
             Chat open = page.openChatId() > 0L ? chat(page.openChatId()) : null;
             assertEquals(how + " the page writes", open != null && open.runs, shown.generatingHere);
             assertEquals(how + " the page's answer", open != null && open.runs ? open.message : 0L, shown.generatingId);
+            assertEquals(how + " the page has heard the no", open != null && open.runs && open.refused(), shown.refused);
             assertEquals(how + " the page asks", open != null && open.runs && open.waits() ? open.message + " " + open.steps : "",
                 shown.asked == null ? "" : shown.asked.messageId + " " + shown.asked.step);
         }
@@ -483,11 +487,11 @@ public class AssistantStandingTest {
                         // What was sent to it meanwhile begins before its end is told.
                         if (!it.runs || it.asks) break;
                         long before = it.message;
-                        boolean rested = it.rests(), broke = random.nextBoolean();
+                        boolean broke = random.nextBoolean();
                         it.begins(next++, ++begun);
                         stands();
                         ended(it, before, broke ? AssistantMessage.STATE_ERROR : AssistantMessage.STATE_COMPLETE);
-                        said.ended(it, broke ? AssistantMessage.STATE_ERROR : AssistantMessage.STATE_COMPLETE, before, rested);
+                        said.ended(it, broke ? AssistantMessage.STATE_ERROR : AssistantMessage.STATE_COMPLETE, before);
                         tell(it);
                         step = "goes on with the next";
                         break;

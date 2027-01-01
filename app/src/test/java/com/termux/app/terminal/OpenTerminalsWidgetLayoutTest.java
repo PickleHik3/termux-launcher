@@ -1,13 +1,18 @@
 package com.termux.app.terminal;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
+import android.content.res.Resources;
+import android.content.res.TypedArray;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.RemoteViews;
 
+import androidx.core.graphics.ColorUtils;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.R;
@@ -25,12 +30,24 @@ public class OpenTerminalsWidgetLayoutTest {
     @Test
     public void everyLayoutOpensOnEveryAndroid() {
         open();
+        assertTouchesShowOn(true);
     }
 
     @Test
     @Config(qualifiers = "night")
     public void everyLayoutOpensInTheDark() {
         open();
+        assertTouchesShowOn(false);
+    }
+
+    /** Its own theme, with nothing under it: a light or a dark one, by the phone. A touch is drawn with it. */
+    private static void assertTouchesShowOn(boolean light) {
+        Resources.Theme theme = ApplicationProvider.getApplicationContext().getResources().newTheme();
+        theme.applyStyle(R.style.Theme_TermuxApp_Widget, true);
+        TypedArray ink = theme.obtainStyledAttributes(new int[] {android.R.attr.colorForeground});
+        assertTrue("the theme has colours", ink.hasValue(0));
+        assertEquals("dark ink on light", light, ColorUtils.calculateLuminance(ink.getColor(0, 0)) < 0.5);
+        ink.recycle();
     }
 
     private static void open() {

@@ -121,7 +121,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
         AssistantAnswers.Running answer = view == null ? null : AssistantAnswers.shared().in(chat);
         if (answer == null) return;
         AssistantJob job = answer.live.job;
-        view.fill(done(AssistantStatus.does(chat, answer.live).plan, job == null ? 0 : job.steps.size()));
+        view.fill(done(AssistantStatus.does(answer).plan, job == null ? 0 : job.steps.size()));
     }
 
     /**

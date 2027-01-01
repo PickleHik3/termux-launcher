@@ -177,14 +177,35 @@ public class WorkspaceGroundTest {
 
             screen.strip.setStackPosition(0.5f, PlaceSide.RIGHT);
             drawn = draw(screen.strip);
-            // The page's left edge stands half a view in, with half of what lies before the view ahead of it.
-            int edge = left + 40 - left / 2;
+            // The page goes across the whole screen, a Dock at the side included, with what lies before its view ahead of it.
+            int edge = 50;
             assertEquals("the page before it", 0, alphaAt(drawn, edge - 13, 100));
             for (int x = edge + 13; x < 100; x++) assertEquals("x " + x, 0xCC, alphaAt(drawn, x, 100));
             screen.strip.setStackPosition(1f, PlaceSide.RIGHT);
             assertEquals(0xCC, alphaAt(draw(screen.strip), beside, 100));
             screen.strip.setStackPosition(0f, PlaceSide.RIGHT);
             assertEquals(0, alphaAt(draw(screen.strip), beside, 100));
+        }
+    }
+
+    /** Android's buttons at the side end the layer the Workspaces stand in before the window does: the ground crosses it all. */
+    @Test
+    public void besideAndroidsButtonsTheTintStaysOnThePagesEdge() {
+        Attached screen = new Attached();
+        // The layer is 80 px wide of the strip's 100, a Dock at the side leaves the view 60 of them.
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(screen.strip.getContext());
+        screen.add(layer, 0, 0, 80, 200);
+        View stack = new View(screen.strip.getContext());
+        layer.addView(stack, new android.widget.FrameLayout.LayoutParams(60, 200));
+        Attached.settle();
+        screen.strip.setStack(stack);
+        screen.strip.setStackBare(true);
+        for (float at : new float[] {0.4f, 0.5f, 0.75f, 1f}) {
+            screen.strip.setStackPosition(at, PlaceSide.RIGHT);
+            Bitmap drawn = draw(screen.strip);
+            int edge = Math.round(100f * (1f - at));
+            if (edge > 2) assertEquals("the page before it, at " + at, 0, alphaAt(drawn, edge - 2, 100));
+            assertTrue("the Workspace's from its edge on, at " + at, alphaAt(drawn, edge + 2, 100) != 0);
         }
     }
 

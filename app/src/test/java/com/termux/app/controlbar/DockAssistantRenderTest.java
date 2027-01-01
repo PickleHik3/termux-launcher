@@ -1,5 +1,7 @@
 package com.termux.app.controlbar;
 
+import static org.junit.Assert.assertEquals;
+
 import android.app.Application;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -115,6 +117,15 @@ public class DockAssistantRenderTest {
         try (FileOutputStream to = new FileOutputStream(out)) {
             sheet.compress(Bitmap.CompressFormat.PNG, 100, to);
         }
+    }
+
+    @Test
+    public void aScreenReaderSaysOnceThatItWorks() {
+        RuntimeEnvironment.setQualifiers("en-");
+        Context context = RuntimeEnvironment.getApplication();
+        DockAssistant works = new DockAssistant(State.WORKS, false);
+        assertEquals("Assistant Working", works.at("Working", false, "", "").spoken(context));
+        assertEquals("Assistant Working. npm test", works.at("npm test", true, "", "").spoken(context));
     }
 
     @Test

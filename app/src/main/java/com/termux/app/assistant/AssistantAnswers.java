@@ -74,14 +74,11 @@ final class AssistantAnswers implements AssistantEngine.Listener {
         @NonNull final String state;
         /** How what it said after its last step begins; "" for nothing. */
         @NonNull final String words;
-        /** As {@link Running#refused}. */
-        final boolean refused;
 
-        private Ended(long chatId, @NonNull String state, @NonNull String words, boolean refused) {
+        private Ended(long chatId, @NonNull String state, @NonNull String words) {
             this.chatId = chatId;
             this.state = state;
             this.words = words;
-            this.refused = refused;
         }
 
         boolean failed() {
@@ -184,8 +181,7 @@ final class AssistantAnswers implements AssistantEngine.Listener {
 
     @Override
     public void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
-        Running was = in(chatId);
-        Ended end = new Ended(chatId, state, FirstWords.of(said), was != null && was.live.messageId == messageId && was.refused);
+        Ended end = new Ended(chatId, state, FirstWords.of(said));
         ended.put(chatId, end);
         read(end);
     }
