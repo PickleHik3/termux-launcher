@@ -18,11 +18,12 @@ import androidx.annotation.NonNull;
  * or stored alike, and its ink reads it, whole, windows included: over a window it darkens evenly,
  * as its Live blur of the page reads, rather than showing the window as a sharp lighter shape.
  *
- * <p>It moves as the stack does. Inside the Workspaces' view the tint stands where the Workspace
- * stands, its soft seam on the Workspace's leading edge ({@link GroundBands}, as two wall pages'
- * grounds meet), and Home's own tint stands where Home does, so each keeps its own brightness
- * while it is in sight. Where no Workspace ever stands (behind the Dock and the bars) Home's turns
- * into the Workspace's with the same share. Pure:
+ * <p>It moves as the stack does. The tint stands where the Workspace stands, its soft seam on the
+ * Workspace's leading edge ({@link GroundBands}, as two wall pages' grounds meet), and Home's own tint
+ * stands where Home does, so each keeps its own brightness while it is in sight; so it does beside and
+ * over the Workspaces' view, where no Workspace ever stands. Under it, behind the Dock and the keyboard, on a
+ * step up or down Home's turns into the Workspace's on the first part of the way, and in the chrome's own glass
+ * along the whole of it. Pure:
  * {@link GroundStripView} draws what it says.
  */
 public final class WorkspaceGround {
@@ -127,19 +128,18 @@ public final class WorkspaceGround {
     }
 
     /**
-     * Fills {@code into} with the tint along the stack's axis across the Workspaces' view, {@code
-     * extentPx} long from its start: Home's own {@code home} on Home's side, {@code color} on the
-     * Workspace's, the seam {@code featherPx} wide on the Workspace's leading edge, which stands at
-     * {@code (1 - share) * extentPx}, or with the Workspace coming from the start ({@code fromStart}: from above)
-     * at {@code share * extentPx}. At rest it is one band. Allocates nothing.
+     * Fills {@code into} with the tint along the stack's axis, {@code extentPx} long from its start: Home's
+     * own {@code home} on Home's side, {@code color} on the Workspace's, which comes from the end, or from the
+     * start ({@code fromStart}: from above), the seam {@code featherPx} wide on its leading edge at {@code edgePx}.
+     * At rest it is one band. Allocates nothing.
      *
      * @param grounds a two-slot scratch array the bands are cut from
      */
     public static void bands(@NonNull GroundBands into, @NonNull int[] grounds, int home, int color,
-                             boolean fromStart, float share, float extentPx, float featherPx) {
+                             boolean fromStart, float edgePx, float extentPx, float featherPx) {
         grounds[0] = fromStart ? color : home;
         grounds[1] = fromStart ? home : color;
-        into.set(grounds, 2, 0, extentPx, (fromStart ? share - 1f : -share) * extentPx, featherPx);
+        into.set(grounds, 2, 0, extentPx, edgePx - extentPx, featherPx);
     }
 
     /** {@code top} laid over {@code under}, both ARGB: what the ink stands on where both are drawn. */

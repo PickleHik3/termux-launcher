@@ -78,8 +78,11 @@ public class WorkspaceGroundTest {
         assertEquals("the Workspace's half", 0xCC, alphaAt(drawn, 50, 140));
         int seam = alphaAt(drawn, 50, 80);
         assertTrue("a soft seam on the edge (" + seam + ")", seam > 0 && seam < 0xCC);
-        int dock = alphaAt(drawn, 50, 190);
-        assertTrue("where no Workspace stands it fades in (" + dock + ")", Math.abs(dock - 0x66) <= 2);
+        // HP office, 01-01: behind the Dock it was half there half way, a lighter band under a window without a frame.
+        assertEquals("behind the Dock, which it came out from", 0xCC, alphaAt(drawn, 50, 190));
+        strip.setStackPosition(0.125f, PlaceSide.BELOW);
+        int dock = alphaAt(draw(), 50, 190);
+        assertTrue("there it fades in on the first quarter of the way (" + dock + ")", Math.abs(dock - 0x66) <= 2);
     }
 
     @Test
@@ -92,7 +95,7 @@ public class WorkspaceGroundTest {
         assertEquals("Home's half", 0, alphaAt(drawn, 50, 70));
         assertEquals(0xCC, alphaAt(drawn, 50, 150));
         assertEquals("under the view's bottom", 0xCC, alphaAt(drawn, 50, 185));
-        assertTrue("behind the Dock it fades in", Math.abs(alphaAt(drawn, 50, 196) - 0x66) <= 2);
+        assertEquals("and behind the Dock", 0xCC, alphaAt(drawn, 50, 196));
         assertEquals("the ink reads what is drawn", 0xCC, strip.groundUnder(new Rect(40, 180, 60, 188)) >>> 24);
         // The seam rides the Workspace's top edge, which reaches the Dock too.
         int seam = alphaAt(drawn, 50, 95);
@@ -105,6 +108,100 @@ public class WorkspaceGroundTest {
         Bitmap drawn = draw();
         assertEquals("Home's half", 0, alphaAt(drawn, 10, 80));
         assertEquals("the Workspace's half", 0xCC, alphaAt(drawn, 90, 80));
+        // Its view ends at 160: the same seam goes on under it, and the ink reads it there too.
+        assertEquals("Home's half under the view", 0, alphaAt(drawn, 10, 185));
+        assertEquals("the Workspace's half under the view", 0xCC, alphaAt(drawn, 90, 185));
+        assertEquals(0, strip.groundUnder(new Rect(5, 180, 15, 188)) >>> 24);
+        assertEquals(0xCC, strip.groundUnder(new Rect(85, 180, 95, 188)) >>> 24);
+    }
+
+    /**
+     * HP office, 01-01: what shows over the Workspaces' view, behind Android's icons, was the Workspace's
+     * already while a line of bare wallpaper still lay between it and the window on its way up.
+     */
+    @Test
+    public void overTheWorkspacesTheTintFollowsTheirEdge() {
+        Attached screen = new Attached();
+        GroundStripView strip = screen.strip;
+        strip.setStack(screen.add(0, 40, 100, 120));
+        for (float at : new float[] {0.5f, 0.9f, 0.97f}) {
+            strip.setStackPosition(at, PlaceSide.BELOW);
+            Bitmap drawn = draw(strip);
+            int last = 0;
+            for (int y = 0; y < 158; y++) {
+                int alpha = alphaAt(drawn, 50, y);
+                assertTrue("at " + at + " none below some, y " + y, alpha >= last - 1);
+                last = alpha;
+            }
+            assertEquals("the whole Workspace from its edge down, at " + at, 0xCC,
+                alphaAt(drawn, 50, Math.min(157, 40 + Math.round((1f - at) * 120f) + 8)));
+            for (int y : new int[] {20, 60, 150}) {
+                assertEquals("the ink reads what is drawn, at " + at + ", y " + y, alphaAt(drawn, 50, y),
+                    strip.groundUnder(new Rect(40, y, 60, y + 1)) >>> 24, 12);
+            }
+        }
+        strip.setStackPosition(1f, PlaceSide.BELOW);
+        assertEquals(0xCC, alphaAt(draw(strip), 50, 2));
+        strip.setStackPosition(0f, PlaceSide.BELOW);
+        assertEquals(0, alphaAt(draw(strip), 50, 2));
+    }
+
+    /** From above it reaches as far as the page does, under the icons only from the first px of the way on. */
+    @Test
+    public void fromAboveTheTintGoesAsFarDownAsThePage() {
+        Attached screen = new Attached();
+        screen.strip.setStack(screen.add(0, 40, 100, 120));
+        screen.strip.setStackPosition(0.5f, PlaceSide.ABOVE);
+        Bitmap drawn = draw(screen.strip);
+        assertEquals("under the icons", 0xCC, alphaAt(drawn, 50, 2));
+        // The page's bottom edge: 40 + 0.5 * 120 = 100 px.
+        assertEquals("up to the page's edge", 0xCC, alphaAt(drawn, 50, 87));
+        assertEquals("the page under it", 0, alphaAt(drawn, 50, 113));
+        screen.strip.setStackPosition(0.01f, PlaceSide.ABOVE);
+        assertEquals("not all at once", 0, alphaAt(draw(screen.strip), 50, 20));
+    }
+
+    /** With the Dock at the side the Workspaces' view ends at it: what shows round the Dock goes with the rest. */
+    @Test
+    public void besideTheWorkspacesTheTintGoesWithTheirEdge() {
+        for (int left : new int[] {0, 20}) {
+            Attached screen = new Attached();
+            screen.strip.setStack(screen.add(left, 0, 80, 200));
+            int beside = left == 0 ? 90 : 10;
+            screen.strip.setStackPosition(0.5f, PlaceSide.BELOW);
+            Bitmap drawn = draw(screen.strip);
+            assertEquals("Home's half", 0, alphaAt(drawn, beside, 40));
+            assertEquals("the Workspace's half", 0xCC, alphaAt(drawn, beside, 160));
+            assertEquals(0xCC, screen.strip.groundUnder(new Rect(beside - 2, 158, beside + 2, 162)) >>> 24);
+            assertEquals(0, screen.strip.groundUnder(new Rect(beside - 2, 38, beside + 2, 42)) >>> 24);
+
+            screen.strip.setStackPosition(0.5f, PlaceSide.RIGHT);
+            drawn = draw(screen.strip);
+            // The page's left edge stands half a view in, with half of what lies before the view ahead of it.
+            int edge = left + 40 - left / 2;
+            assertEquals("the page before it", 0, alphaAt(drawn, edge - 13, 100));
+            for (int x = edge + 13; x < 100; x++) assertEquals("x " + x, 0xCC, alphaAt(drawn, x, 100));
+            screen.strip.setStackPosition(1f, PlaceSide.RIGHT);
+            assertEquals(0xCC, alphaAt(draw(screen.strip), beside, 100));
+            screen.strip.setStackPosition(0f, PlaceSide.RIGHT);
+            assertEquals(0, alphaAt(draw(screen.strip), beside, 100));
+        }
+    }
+
+    /**
+     * Local 2, 01-01: a window with no frame ends in a sharp edge, and what lies over and under it ended in a soft
+     * one, whose steps showed as lines.
+     */
+    @Test
+    public void aBareWindowsGroundEndsAsSharpAsTheWindow() {
+        strip.setStackBare(true);
+        strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 0, 0);
+        strip.setStackPosition(0.335f, PlaceSide.RIGHT);
+        Bitmap drawn = draw();
+        for (int x = 0; x < 100; x++) {
+            assertEquals("x " + x, x < 67 ? 0 : 0xFF, alphaAt(drawn, x, 80));
+            if (x > 67) assertEquals("x " + x, drawn.getPixel(99, 80), drawn.getPixel(x, 80));
+        }
     }
 
     /** From the Assistant beside Workspace 3 a finger down brings Workspace 2 in from above. */
@@ -139,9 +236,9 @@ public class WorkspaceGroundTest {
         assertEquals(TINT, strip.groundUnder(new Rect(0, 140, 10, 150)));
         assertEquals(0, strip.groundAsDrawn(new Rect(45, 65, 55, 75)));
 
-        strip.setStackPosition(0.5f, PlaceSide.BELOW);
+        strip.setStackPosition(0.125f, PlaceSide.BELOW);
         int dock = alphaAt(draw(), 50, 190);
-        assertTrue("half way, Home's has half gone (" + dock + ")", dock > 0x66 && dock < 0xCC);
+        assertTrue("an eighth of the way, Home's has half gone (" + dock + ")", dock > 0x66 && dock < 0xCC);
     }
 
     @Test
@@ -881,11 +978,10 @@ public class WorkspaceGroundTest {
         screen.strip.setStackPosition(0.5f, PlaceSide.BELOW);
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         screen.strip.draw(new Canvas(drawn));
-        // Workspace 1's top edge: 40 + 0.5 * 120 = 100 px.
+        // Workspace 1's top edge: 40 + 0.5 * 120 = 100 px, its ground half of what lies over the view above it.
         assertEquals("Home's part inside the view", 0, alphaAt(drawn, 50, 60));
         assertEquals("the Workspace's part", 0xCC, alphaAt(drawn, 50, 150));
-        int bar = alphaAt(drawn, 50, 20);
-        assertTrue("above the view it fades in (" + bar + ")", Math.abs(bar - 0x66) <= 2);
+        assertEquals("above the view too", 0, alphaAt(drawn, 50, 20));
     }
 
     /**
@@ -1041,15 +1137,14 @@ public class WorkspaceGroundTest {
             strip.setStackPosition(at, PlaceSide.BELOW);
             Bitmap drawn = draw();
             int edge = Math.round(160f * (1f - at));
-            assertEquals(at + ": Home shows none of it", 0, alphaAt(drawn, 50, edge - 20));
-            assertEquals(at + ": the Workspace all of it", 0xFF, alphaAt(drawn, 50, Math.min(155, edge + 20)));
-            for (int y = 1; y < 160; y++) {
-                int step = alphaAt(drawn, 50, y) - alphaAt(drawn, 50, y - 1);
-                assertTrue(at + ": rises evenly at " + y + " (" + step + ")", step >= 0 && step <= 34);
+            for (int y = 0; y < 160; y++) {
+                assertEquals(at + ": Home none of it, the Workspace all of it, y " + y, y < edge ? 0 : 0xFF,
+                    alphaAt(drawn, 50, y));
             }
-            assertEquals(at + ": below the view, by how far the stack is", Math.round(255 * at),
-                alphaAt(drawn, 50, 180), 2);
+            assertEquals(at + ": below the view", 0xFF, alphaAt(drawn, 50, 180));
         }
+        strip.setStackPosition(0.1f, PlaceSide.BELOW);
+        assertEquals("below the view it comes with the first quarter", 102, alphaAt(draw(), 50, 180), 2);
     }
 
     @Test
@@ -1252,6 +1347,10 @@ public class WorkspaceGroundTest {
     }
 
     private Bitmap draw() {
+        return draw(strip);
+    }
+
+    private static Bitmap draw(GroundStripView strip) {
         Bitmap bitmap = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         strip.draw(new Canvas(bitmap));
         return bitmap;
