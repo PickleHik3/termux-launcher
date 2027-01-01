@@ -157,6 +157,17 @@ public final class DockAssistant {
         return new DockAssistant(state, waits, step, typed, runs, count, asked, said, sinceMs, folder, model, ask);
     }
 
+    /** What its sign is. */
+    @NonNull
+    State sign() {
+        return ask != null ? State.ASKS : state;
+    }
+
+    /** Its sign has a dot for a question put off; a question that stands says it itself. */
+    boolean marksWaiting() {
+        return waits && sign() != State.ASKS;
+    }
+
     @NonNull
     private State saidState() {
         return waits && state == State.REST ? State.ASKS : state;
@@ -183,6 +194,12 @@ public final class DockAssistant {
             case FAILED: return step.isEmpty() ? context.getString(R.string.dock_assistant_broke_off) : step;
             default: return step.isEmpty() ? context.getString(state.words) : step;
         }
+    }
+
+    /** What a screen reader says for its sign on a way to its page, {@code name}: that, and the state while it has one. */
+    @NonNull
+    String spokenOn(@NonNull Context context, @NonNull String name) {
+        return saidState() == State.REST ? name : context.getString(R.string.control_bar_reading, name, context.getString(saidState().spoken));
     }
 
     /** What a screen reader says for it: its name, and its state while it has one, with what it does or answered. */

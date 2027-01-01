@@ -13,9 +13,15 @@ One screenful of the **app deck**'s apps, turned by a sideways swipe on them and
 _Avoid_: dock page, Home page (a different thing)
 
 **Assistant's cursor** (ADR 0099):
-The Assistant's sign everywhere: a terminal's cursor that turns while it works, a "!" when it needs the user, a check, a
-cross. Code: `CursorSign`, `CursorView`.
+The Assistant's sign on its own page: a terminal's cursor that turns while it works, a "!" when it needs the user, a check,
+a cross. Everywhere else it is the **Assistant's bubble**. Code: `CursorSign`, `CursorView`.
 _Avoid_: face, bot, spinner
+
+**Assistant's bubble** (ADR 0099):
+The Assistant's sign away from its page: a speech bubble with the **Assistant's cursor** cut out of it and three stars at its
+corner. At work the cursor turns and the stars fade, one thing at a time. Code: `BubbleSign`; in Open windows and Home's pages
+pill `AssistantMark`.
+_Avoid_: pill, AI icon
 
 **Assistant's line** (ADR 0099):
 The one line on top of a Dock's rows, in any place but the Assistant's page, while a chat works, asks or has ended

@@ -80,7 +80,7 @@ final class AssistantPhoneView extends LinearLayout {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPaddingRelative(AssistantUi.dp(context, 10), 0, AssistantUi.dp(context, 10), 0);
         head.setMinimumHeight(AssistantUi.dp(context, 44));
-        sign = new CursorView(context, 20f);
+        sign = CursorView.inBubble(context, 20f);
         head.addView(sign, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         says = AssistantUi.text(context);
         AssistantUi.type(says, 15f, 20f, true, p.onSurface);
@@ -108,7 +108,7 @@ final class AssistantPhoneView extends LinearLayout {
         stop.setForeground(ring);
         line.addView(stop);
         addView(line, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        ask = new AssistantAskView(context, actions);
+        ask = new AssistantAskView(context, actions, false);
         ask.setNarrow();
         ask.setPalette(p);
         addView(ask, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

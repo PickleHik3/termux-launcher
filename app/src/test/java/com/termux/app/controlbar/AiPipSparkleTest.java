@@ -52,7 +52,7 @@ public class AiPipSparkleTest {
             new ArrayList<>(), new ArrayList<>());
         PillThumb thumb = new PillThumb();
         thumb.snap(1);
-        MarkDrawer drawer = new MarkDrawer(kit, icons, tools, thumb);
+        MarkDrawer drawer = new MarkDrawer(kit, icons, tools, thumb, null);
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.home(2, 0, true, false), false);
         float cell = drawer.segmentCellPx(rows.homePageMarks());
         float gap = DENSITY * ControlBarView.MARK_GAP_DP;
@@ -69,7 +69,7 @@ public class AiPipSparkleTest {
         BarDrawKit kit = new BarDrawKit(DENSITY);
         ToolDrawer tools = new ToolDrawer(kit, new EnumMap<>(ControlBarTool.class), new ArrayList<>(),
             new ArrayList<>(), new ArrayList<>());
-        PagePill pill = new PagePill(kit, tools);
+        PagePill pill = new PagePill(kit);
         float height = PageSegments.heightPx(36f * DENSITY, DENSITY);
         for (float cellDp = 8f; cellDp <= 40f; cellDp += 1f) {
             float cell = cellDp * DENSITY;
