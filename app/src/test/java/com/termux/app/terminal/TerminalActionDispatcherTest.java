@@ -861,6 +861,32 @@ public class TerminalActionDispatcherTest {
         assertEquals("no_session", result.getString("error"));
     }
 
+    /** On Home or a Linux window the terminal used last still exists, and none of its actions may reach it. */
+    @Test
+    public void aTerminalOutOfSightTakesNoneOfATerminalsActions() throws Exception {
+        FakeTerminalHost host = attach();
+        host.sessionClient = new TermuxTerminalSessionActivityClient(FakeTerminalHost.testContext(), host);
+        host.viewClient = new TermuxTerminalViewClient(FakeTerminalHost.testContext(), host, host.sessionClient);
+        host.currentSession = session();
+        host.focusedView = new com.termux.view.TerminalView(FakeTerminalHost.testContext(), null);
+        host.noneHasKeys = true;
+        for (String tool : new String[] {
+                "terminal.font_size_increase", "terminal.font_size_decrease", "terminal.font_size_toggle_compact",
+                "terminal.select_url", "terminal.hints", "terminal.search_scrollback", "terminal.share_transcript",
+                "terminal.select_all", "terminal.select_at_cursor", "terminal.jump_previous_prompt",
+                "pane.rename_prompt"}) {
+            JSONObject result = dispatcher.execute(tool, new JSONObject());
+            assertFalse(tool, result.optBoolean("ok"));
+            assertEquals(tool, "no_session", result.optString("error"));
+        }
+        android.content.Context context = FakeTerminalHost.testContext();
+        ((android.content.ClipboardManager) context.getSystemService(android.content.Context.CLIPBOARD_SERVICE))
+            .setPrimaryClip(android.content.ClipData.newPlainText("", "maps"));
+        assertTrue(dispatcher.execute("clipboard.paste", new JSONObject()).getBoolean("ok"));
+        assertEquals("a paste is typed into Search", "maps", host.offered.toString());
+        assertFalse("and none is offered", dispatcher.actionContext().hasCurrentSession());
+    }
+
     @Test
     public void fontToggleSwitchesTheFocusedPaneToCompactAndBack() throws Exception {
         FakeTerminalHost host = attach();

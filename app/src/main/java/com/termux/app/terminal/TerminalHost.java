@@ -37,11 +37,29 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     // --- Views and session ---
 
-    /** The terminal view the client's callbacks act on, i.e. the focused pane; null before one exists. */
+    /**
+     * The view of the terminal used last; null before one exists. It may be out of sight: on Home, behind a Linux
+     * window, on the Assistant's page. What a person types, pastes or asks for goes to {@link #typingView()}.
+     */
     @Nullable TerminalView focusedView();
 
-    /** The shell behind {@link #focusedView()}, or null when no pane holds one. */
+    /** The shell behind {@link #focusedView()}, used last and maybe out of sight, or null when no pane holds one. */
     @Nullable TerminalSession currentSession();
+
+    /**
+     * The terminal a key, a paste or a terminal's own action goes to now: the focused one of the Workspace in front,
+     * on Home the Float or widget that has the keys. Null where no terminal has them. The default is for a host that
+     * does not model places.
+     */
+    @Nullable default TerminalSession typingShell() {
+        return currentSession();
+    }
+
+    /** The view of {@link #typingShell()}. */
+    @Nullable default TerminalView typingView() {
+        TerminalSession shell = typingShell();
+        return shell == null ? null : viewForSession(shell);
+    }
 
     /** The one modifier state every extra-keys page shares; the terminal reads CTRL, ALT, SHIFT and FN from it. */
     @NonNull ExtraKeyModifiers extraKeyModifiers();
@@ -387,9 +405,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
         /** Where {@code session} sits in the list, or -1 when it is not a row of its own. */
         int indexOf(@Nullable TerminalSession session);
-
-        /** The primary shell of the visible tab, which is what the drawer keys off. */
-        @Nullable TerminalSession currentTabPrimary();
 
         /** The name of {@code shell}'s session, or null when it is unnamed. */
         @Nullable String nameOf(@Nullable TerminalSession shell);

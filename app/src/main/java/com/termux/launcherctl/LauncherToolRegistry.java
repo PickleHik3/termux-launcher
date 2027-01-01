@@ -844,14 +844,14 @@ public final class LauncherToolRegistry {
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_KEYBOARD, R.string.tool_mouse_toggle, R.string.tool_desc_mouse_toggle, null);
 
-        // Terminal view actions. These act on the focused shell or its view, so
-        // they all require a current session.
+        // Terminal view actions. These act on the focused shell or its view, so all but the
+        // keyboard's toggle, which Home has too, require a current session.
         addUi(map, TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD,
             "Show or hide the keyboard.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, R.string.tool_terminal_toggle_soft_keyboard, R.string.tool_desc_terminal_toggle_soft_keyboard,
-            null, REQUIRES_SESSION);
+            null, ON_EVERY_PLACE);
         // Layout hot-swap. Unbound by default on purpose: cycling is only useful once the user
         // has put a second layout in the ring, and a default chord would spend one of the few
         // free Ctrl+Alt letters on an action most installs never reach for.
@@ -1002,7 +1002,8 @@ public final class LauncherToolRegistry {
             // Ctrl+Shift+V is what every desktop terminal pastes with, so a hardware keyboard
             // gets it too.
             Collections.singletonList(Binding.of("ctrl+shift+v")),
-            REQUIRES_SESSION);
+            // On Home it goes into Search, where typing goes.
+            ON_EVERY_PLACE);
 
         // Classic plumbing, offered nowhere: the classic palette's jump and rename rows and
         // scripts still run them. They go with the classic panes (action-set-2026-12-08.md).
@@ -1406,6 +1407,8 @@ public final class LauncherToolRegistry {
         context.isInAppKeyboardEnabled()
             ? Availability.available()
             : Availability.unavailable(R.string.palette_unavailable_no_in_app_keyboard);
+
+    private static final AvailabilityPredicate ON_EVERY_PLACE = context -> Availability.available();
 
     private static final AvailabilityPredicate REQUIRES_SESSION = context ->
         context.hasCurrentSession()

@@ -34,6 +34,7 @@ import org.robolectric.util.ReflectionHelpers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -301,6 +302,24 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertTrue(mKeyboard.owner().up());
         assertEquals("held up by you: yours", KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
         assertEquals(KeyboardOwner.Memory.UP, stored());
+    }
+
+    /** The terminal used last stays known on every place; what is typed or pasted goes to it only where it is in front. */
+    @Test
+    public void aTerminalUsedLastIsNotTypedIntoWhereNoneIsInFront() {
+        com.termux.terminal.TerminalSession usedLast = new com.termux.terminal.TerminalSession(
+            "/bin/sh", "/", new String[0], new String[0], null, null);
+        ReflectionHelpers.setField(mActivity.getTerminalView(), "mTermSession", usedLast);
+
+        assertSame(usedLast, mActivity.terminalHost().currentSession());
+        assertNull("the actions' and the keys'", mActivity.terminalHost().typingShell());
+        assertNull("their view", mActivity.terminalHost().typingView());
+        com.termux.app.terminal.inappkeyboard.InAppKeyboardHost keys = ReflectionHelpers.getField(mKeyboard, "mHost");
+        assertNull("the launcher keyboard's", keys.getCurrentSession());
+        assertFalse("no menu with Reset and Kill for it", mActivity.showTerminalActionSheet());
+        assertFalse("nor a name for it", mActivity.beginTerminalRename(
+            com.termux.app.terminal.rename.TerminalRenameTarget.PANE));
+        assertFalse("nor a search in it", mActivity.beginScrollbackFind());
     }
 
     /** #5: Workspace, hardware park, Home, unplug: down until the Workspace returns. */
