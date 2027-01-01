@@ -12,7 +12,7 @@ folder and in the tree. The developer starts each agent and is the only one who 
 | [`DECISIONS.md`](DECISIONS.md) | Every decision and every change to the plan, dated, newest last. Nothing is removed from it. |
 | `notes/<step>.md` | A step that is open: what is done, what is next, what was not as expected. Deleted by the commit that ticks the box (0.0's `skill-step-1.md` stays until the developer has taken it). |
 | `./status.sh` | Prints what the tree says: the counts, the boxes, the branches under way. |
-| `boundaries.py` | Counts references that break the module layering. |
+| `boundaries.py`, `boundaries.txt` | Counts the references that break the module layering; the list holds them, and `scripts/contract-tests.sh` fails on a new one. |
 
 `STATUS.md` says what was claimed; `status.sh` says what is true. When they differ, the tree is right
 and the difference is a finding.
@@ -39,6 +39,7 @@ elsewhere. If the clone is made again, set it again.
 - `v2-redesign` is merged into `restructure` at least every second day, and always before a step that
   moves files starts, by the agent about to start that step. Git follows the moved files; a conflict
   is resolved towards `v2-redesign`'s behaviour in the file's new place, and reviewed like any branch.
+  What it brings out of bounds goes into the list with `boundaries.py --write --raise`, in that merge only.
 - Nothing flows the other way until the developer says so. `restructure` reaches `v2-redesign` in one
   reviewed merge, after `v2.0.0` is tagged and after an audit and the full suite on its head.
 - CI does not run the full suite on `restructure` by itself. Run `scripts/full-suite.sh` in
