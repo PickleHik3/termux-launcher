@@ -1433,24 +1433,51 @@ public final class LauncherWidgetRepository {
     }
 
     /**
-     * Empties the wall in one commit: no records, no reservation, a single page, and nothing left
-     * on the shelf for the orientations that are not on screen. The grid and the orientation on
-     * screen are how the wall is drawn rather than what is on it, so both stay as they are.
+     * Takes every widget of Android's off Home in one commit, for when Android no longer knows any of them. What is
+     * the launcher's own (app icons, folders, its widgets) and the pages stay as they are. A page they leave empty is
+     * kept as one added by hand is, until something has been on it.
      *
-     * <p>Shelved layouts go with the records because they are placements of those same widget
-     * IDs; keeping them would leave the other orientation holding positions for widgets that no
-     * longer exist, ready to resurface at the next rotation.
+     * <p>They go from the page that is kept aside and the other orientation's layout too: Android may give their
+     * numbers out again, and a new widget would take up the place of the one that is gone.
      *
-     * @return true when the empty wall was written.
+     * @return true when it was written.
      */
-    public synchronized boolean resetToEmptyWall() {
-        LinkedHashMap<Integer, LauncherWidgetRecord> aside = orphans;
-        orphans = new LinkedHashMap<>();
-        if (commitValidated(new LinkedHashMap<Integer, LauncherWidgetRecord>(), null, grid, 1,
-            Collections.<Integer>emptySet(), orientation,
-            new LinkedHashMap<String, OrientationLayout>(), null, revision + 1)) {
-            return true;
+    public synchronized boolean removeAppWidgets() {
+        WidgetGridDefinition cut = grid;
+        // Cut to what this screen holds, the grid is cut anew without them: what they pushed aside goes back.
+        boolean whole = capSnapshot != null && capSnapshot.isUntouched(this) && setGridDefinition(capSnapshot.before.grid);
+        boolean gone = withoutAppWidgets();
+        if (whole) setGridDefinition(cut, true);
+        return gone;
+    }
+
+    private boolean withoutAppWidgets() {
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>();
+        LinkedHashSet<Integer> held = new LinkedHashSet<>(), nextFresh = new LinkedHashSet<>(freshPages);
+        for (LauncherWidgetRecord record : records.values()) {
+            if (record.hasPlatformId()) {
+                nextFresh.add(record.page);
+            } else {
+                next.put(record.appWidgetId, record);
+                held.add(record.page);
+            }
         }
+        nextFresh.removeAll(held);
+        LinkedHashMap<Integer, LauncherWidgetRecord> aside = orphans, asideNext = new LinkedHashMap<>();
+        for (LauncherWidgetRecord record : aside.values()) {
+            if (!record.hasPlatformId()) asideNext.put(record.appWidgetId, record);
+        }
+        LinkedHashMap<String, OrientationLayout> shelf = new LinkedHashMap<>();
+        for (Map.Entry<String, OrientationLayout> entry : layouts.entrySet()) {
+            OrientationLayout layout = entry.getValue();
+            LinkedHashMap<Integer, Placement> cells = new LinkedHashMap<>(layout.cells);
+            // Also one that was taken off Home while that layout was away. The launcher's own are below 0.
+            cells.keySet().removeIf(id -> id > 0);
+            shelf.put(entry.getKey(), new OrientationLayout(layout.grid, layout.pageIds, layout.freshPages, cells));
+        }
+        orphans = asideNext;
+        // What was kept to grow back to is a Home that has them.
+        if (commitValidated(next, pending, grid, pageCount(), nextFresh, orientation, shelf, null, null, revision + 1)) return true;
         orphans = aside;
         return false;
     }

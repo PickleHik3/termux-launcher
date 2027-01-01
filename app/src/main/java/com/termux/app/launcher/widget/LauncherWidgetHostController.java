@@ -53,8 +53,8 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         NO_SPACE,
         REMOVED,
         REMOVE_FAILED,
-        /** The host had forgotten every widget on the wall, so the wall was emptied. */
-        WALL_RESET,
+        /** Android had forgotten every widget of its own on Home, so they were taken off it. */
+        WIDGETS_LOST,
         IGNORED
     }
 
@@ -884,7 +884,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             return;
         }
         if (WidgetProviderReconcilePolicy.isWallLost(appWidgetRecords(), owned,
-            repository.pending() != null) && clearLostWall()) {
+            repository.pending() != null) && removeLostWidgets()) {
             return;
         }
         // IDs a save already took off Home: given back again, one the host no longer holds is done.
@@ -1016,19 +1016,17 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     }
 
     /**
-     * The whole wall's IDs are unknown to the host: it was restored onto another device, or the
-     * host's own data went. Nothing here can be reconnected — the IDs are gone, and the cells they
-     * were arranged into mean nothing without them — so the wall goes in one piece, both
-     * orientations with it, instead of becoming a page of placeholders the user has to clear by
-     * hand. Said once, here, rather than once per widget.
+     * Android knows none of Home's widgets: Home was restored onto another device, or the host's own data went. None
+     * of them can be reconnected, so they go together, instead of leaving placeholders the user has to clear one by
+     * one. Everything else on Home stays where it is. Said once, here, rather than once per widget.
      *
-     * @return true when the wall was emptied; false leaves this reconciliation to carry on as
+     * @return true when they went; false leaves this reconciliation to carry on as
      *     before, so a failed write is retried rather than half-applied.
      */
-    private boolean clearLostWall() {
-        if (!repository.resetToEmptyWall()) return false;
+    private boolean removeLostWidgets() {
+        if (!repository.removeAppWidgets()) return false;
         hostViews.clear();
-        notifyChanged(AddResult.WALL_RESET);
+        notifyChanged(AddResult.WIDGETS_LOST);
         return true;
     }
 

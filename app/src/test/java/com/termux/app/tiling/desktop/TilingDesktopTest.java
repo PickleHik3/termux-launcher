@@ -2357,6 +2357,42 @@ public class TilingDesktopTest {
     }
 
     /**
+     * HP office, 01-01: what stands round a bare window was told only once its Workspace was the one in front, and
+     * taken back as that was left: the wallpaper lay bare round it all the way in or out.
+     */
+    @Test public void theGroundWearsTheWindowOfAWorkspaceInSightBesideHome() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        List<String> told = new ArrayList<>();
+        desktop.setBareGroundSink((ground, isBare) ->
+            told.add(ground == null ? "none" : (isBare ? "bare" : "framed") + " at " + view(desktop).position()));
+        idle();
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        assertEquals(0f, view(desktop).position(), 0f);
+        assertEquals("Home is all there is", "none", told.get(told.size() - 1));
+        told.clear();
+
+        TilingDesktopView view = view(desktop);
+        view.placeDragBegin(0);
+        for (float px : new float[] {-100f, -400f, -900f}) {
+            view.placeDragTo(px, beyond(desktop, Windows.UP), beyond(desktop, Windows.DOWN));
+            assertTrue("" + view.position(), view.position() > 0f && view.position() < 1f);
+        }
+        assertEquals("told once, as its first part shows", 1, told.size());
+        assertTrue(told.get(0), told.get(0).startsWith("bare"));
+        view.placeDragTo(0f, beyond(desktop, Windows.UP), beyond(desktop, Windows.DOWN));
+        assertEquals("gone again", "none", told.get(told.size() - 1));
+    }
+
+    private static com.termux.app.tiling.Beyond beyond(TilingDesktop desktop, int direction) {
+        return org.robolectric.util.ReflectionHelpers.callInstanceMethod(desktop, "beyond",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, direction));
+    }
+
+    /**
      * Under a screen effect the glass round a bare window bends as one with the window's picture. It
      * comes in as the last other pane closes, so it is told the box the window lands in, not the
      * smaller one it still has: bent over that, the screen went dark round it on the way.

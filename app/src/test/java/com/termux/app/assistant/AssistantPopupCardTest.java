@@ -1,8 +1,11 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -92,6 +95,38 @@ public class AssistantPopupCardTest {
         assertNull(lies);
         show(later, 200f);
         assertEquals("with no chats up, its own", 200f, lies.width(), .5f);
+    }
+
+    /** Two cards of the chat in the Dock have one place there: "Later" took the chats' with it, which were still open. */
+    @Test
+    public void onTheDockTheCardBelowIsBackOnceTheOneOverItGoes() {
+        stand();
+        View[] shown = {null};
+        boolean[] covered = {false};
+        AssistantPopupCard.Shelf shelf = new AssistantPopupCard.Pile((card, covers, most) -> {
+            shown[0] = card;
+            covered[0] = covers;
+        });
+        AssistantPopupCard chats = new AssistantPopupCard(page, under);
+        AssistantPopupCard later = new AssistantPopupCard(page, chats.over(under));
+        chats.setShelf(shelf);
+        later.setShelf(shelf);
+        View list = new View(page.getContext());
+        chats.show(new AssistantPopupCard.Card(list, AssistantPopupCard.Anchor.of(button), 300f, "Chats", AssistantUi.Palette.read(page))
+            .types((x, y) -> false).covers(560f));
+        assertSame(list, shown[0]);
+        show(later, 200f);
+        assertNotSame(list, shown[0]);
+        assertFalse(covered[0]);
+        later.dismiss();
+        assertSame("the chats again", list, shown[0]);
+        assertTrue("in the field's place, as before", covered[0]);
+        show(later, 200f);
+        View over = shown[0];
+        chats.dismiss();
+        assertSame("the one below goes first", over, shown[0]);
+        later.dismiss();
+        assertNull(shown[0]);
     }
 
     @Test

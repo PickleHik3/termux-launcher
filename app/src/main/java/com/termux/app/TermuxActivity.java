@@ -4911,6 +4911,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
 
+        @Override public long arrivalFadeMs() {
+            return com.termux.app.tiling.desktop.StackMotion.fadeMs(TermuxActivity.this);
+        }
+
         /** The Workspace card's rows for frames dim or light up as the window turns bare or framed. */
         @Override public void onBareTurned() { mEditMode.bareWindowChanged(); }
 
