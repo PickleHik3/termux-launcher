@@ -2260,6 +2260,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         installPageAdds();
         attachHomeFloatLayer();
         landWall();
+        mWallpaperPan.land();
         readyKeyboardHost();
         initializeInAppKeyboard(savedInstanceState);
         // Only a fresh launch may enter adjust mode: after process death the system re-delivers
