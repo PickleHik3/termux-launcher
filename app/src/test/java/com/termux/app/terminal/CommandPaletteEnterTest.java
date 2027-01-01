@@ -51,7 +51,8 @@ public class CommandPaletteEnterTest {
                 switch (method.getName()) {
                     case "isHostAlive":
                     case "isVisible": return true;
-                    case "currentSession": return session;
+                    case "currentSession":
+                    case "typingShell": return session;
                     case "isSplitPanesEnabled": return true;
                     case "resetCurrentSession": resets++; return true;
                     case "hashCode": return System.identityHashCode(proxy);

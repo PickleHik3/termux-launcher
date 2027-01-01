@@ -861,6 +861,27 @@ public class TerminalActionDispatcherTest {
         assertEquals("no_session", result.getString("error"));
     }
 
+    /** On Home or a Linux window the terminal used last still exists, and none of its actions may reach it. */
+    @Test
+    public void aTerminalOutOfSightTakesNoneOfATerminalsActions() throws Exception {
+        FakeTerminalHost host = attach();
+        host.viewClient = new TermuxTerminalViewClient(FakeTerminalHost.testContext(), host, null);
+        host.currentSession = session();
+        host.focusedView = new com.termux.view.TerminalView(FakeTerminalHost.testContext(), null);
+        host.noneHasKeys = true;
+        host.sessionClient = new TermuxTerminalSessionActivityClient(FakeTerminalHost.testContext(), host);
+        for (String tool : new String[] {
+                "terminal.font_size_increase", "terminal.font_size_decrease", "terminal.font_size_toggle_compact",
+                "terminal.select_url", "terminal.hints", "terminal.search_scrollback", "terminal.share_transcript",
+                "terminal.select_all", "terminal.select_at_cursor", "terminal.jump_previous_prompt",
+                "clipboard.paste", "pane.rename_prompt"}) {
+            JSONObject result = dispatcher.execute(tool, new JSONObject());
+            assertFalse(tool, result.optBoolean("ok"));
+            assertEquals(tool, "no_session", result.optString("error"));
+        }
+        assertFalse("and none is offered", dispatcher.actionContext().hasCurrentSession());
+    }
+
     @Test
     public void fontToggleSwitchesTheFocusedPaneToCompactAndBack() throws Exception {
         FakeTerminalHost host = attach();

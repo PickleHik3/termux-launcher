@@ -149,6 +149,15 @@ public class TerminalKeyEventHandlerTest {
     }
 
     @Test
+    public void aStringWithNoTerminalInFrontIsTypedLetterByLetter() {
+        mTerminal.sessionIdentity = null;
+        mHandler.key_up(KeyValue.makeStringKey("A\ud83d\ude00z"), Pointers.Modifiers.EMPTY);
+
+        assertEquals(Arrays.asList((int) 'A', 0x1F600, (int) 'z'), mTerminal.codePoints);
+        assertTrue("nothing is written past what stands in front", mTerminal.writes.isEmpty());
+    }
+
+    @Test
     public void stringWithCtrlIteratesUnicodeCodePointsIncludingAstralCharacters() {
         mHandler.key_up(KeyValue.makeStringKey("A\ud83d\ude00z"),
             mods(KeyValue.Modifier.CTRL, KeyValue.Modifier.ALT));

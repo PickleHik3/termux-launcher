@@ -385,7 +385,8 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
     }
 
     private void dispatchString(String text, TerminalModifiers modifiers) {
-        if (!modifiers.isCtrl() && !modifiers.isAlt()) {
+        // With no terminal in front it is typed like letters, which open Search on Home.
+        if (!modifiers.isCtrl() && !modifiers.isAlt() && mTerminalSink.currentSessionIdentity() != null) {
             mTerminalSink.write(text);
             return;
         }
