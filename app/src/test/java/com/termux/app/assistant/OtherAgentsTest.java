@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -419,6 +420,49 @@ public class OtherAgentsTest {
         assertEquals("nothing is kept for these", kept, new File(root, String.valueOf(own)).list().length);
     }
 
+    /** Each Put back changes places with what stands there then, whatever came between. */
+    @Test
+    public void inAnyOrderAPutBackGivesWhatStoodBeforeItsStep() throws Exception {
+        File project = new File(home, "app"), file = new File(project, "a.txt");
+        engine.setEarlier(new EarlierFiles(new File(home, "earlier")));
+        assertTrue(project.mkdirs());
+        long seed = System.nanoTime();
+        java.util.Random random = new java.util.Random(seed);
+        long own = engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), project.getPath());
+        String stands = "begin";
+        Files.write(file.toPath(), stands.getBytes());
+        List<Long> answers = new ArrayList<>();
+        List<String> keeps = new ArrayList<>();
+        StringBuilder did = new StringBuilder("seed " + seed);
+        for (int i = 0; i < 40; i++) {
+            int what = random.nextInt(8);
+            if (what < 3) {
+                mode = random.nextBoolean() ? ApprovalMode.FULL : ApprovalMode.ASK;
+                word = AssistantApprovals.Answer.RUN;
+                did.append("\nwrites w").append(i);
+                assertNotNull(did.toString(), writes(own, "write " + file + " w" + i).earlier);
+                answers.add(last(own).id);
+                keeps.add(stands);
+                stands = "w" + i;
+            } else if (what == 3) {
+                mode = ApprovalMode.ASK;
+                word = AssistantApprovals.Answer.REFUSE;
+                did.append("\nrefused");
+                assertNull(did.toString(), writes(own, "write " + file + " no" + i).earlier);
+            } else if (what == 4) {
+                did.append("\nthe user writes u").append(i);
+                stands = "u" + i;
+                Files.write(file.toPath(), stands.getBytes());
+            } else if (!answers.isEmpty()) {
+                int at = random.nextInt(answers.size());
+                did.append("\nputs back ").append(at);
+                assertNotEquals(did.toString(), EarlierFiles.Outcome.FAILED, swap(own, answers.get(at)));
+                stands = keeps.set(at, stands);
+            }
+            assertEquals(did.toString(), stands, text(file));
+        }
+    }
+
     private AssistantJob.Step writes(long own, String task) throws InterruptedException {
         long before = last(own) == null ? 0L : last(own).id;
         assertTrue(engine.send(own, task));
@@ -427,8 +471,12 @@ public class OtherAgentsTest {
     }
 
     private EarlierFiles.Outcome swap(long own) throws InterruptedException {
+        return swap(own, last(own).id);
+    }
+
+    private EarlierFiles.Outcome swap(long own, long answer) throws InterruptedException {
         BlockingQueue<EarlierFiles.Outcome> told = new LinkedBlockingQueue<>();
-        engine.swapEarlier(own, last(own).id, 0, (outcome, of) -> told.add(outcome));
+        engine.swapEarlier(own, answer, 0, (outcome, of) -> told.add(outcome));
         return told.poll(20, java.util.concurrent.TimeUnit.SECONDS);
     }
 
