@@ -66,8 +66,8 @@ public class HomePageSourceTest {
     private static Map<String, String> known() {
         Map<String, String> known = new TreeMap<>();
         known.put("WidgetPaneView.drawnPage", "the page last drawn, which a swipe goes on from");
-        known.put("TilingStack.homePage", "the desktop's place on Home, brought up to the page in front whenever Home shows");
-        known.put("TermuxActivity.mHomeKeyboardPageId", "the page whose keyboard is on screen");
+        known.put("TilingStack.homePage", "the page whose Floats the desktop shows, told of every change, behind a Workspace too");
+        known.put("RestingPage.mHomePage", "the page whose keyboard is on screen");
         known.put("TermuxActivity.mHomeTerminalPageId", "the page an answer was worked out for");
         // Pages of other things.
         known.put("DockEditorOverlay.mPageInFront", "a page of the Dock editor");
