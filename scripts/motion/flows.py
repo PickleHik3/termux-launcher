@@ -262,21 +262,20 @@ key BACK
 wait 700
 """, covers="CommandPaletteView TerminalCommandPaletteController GlassMotion"),
 
-    "overview": dict(place="workspace:own", needs="", steps="""
+    # By its command: not every Dock has a button for it, and where the Workspaces stand as a reel, a tap on them leads to
+    # the next one.
+    "overview": dict(place="workspace:own", stays=True, needs="", steps="""
 = overview-open
-tap {ws.overview}
+action run overview.toggle
 wait 1300
 = overview-close
-key BACK
+action run overview.toggle
 wait 1200
 = overview-turned-round
-tap {ws.overview}
-wait 140
-key BACK
+action run overview.toggle
+wait 60
+action run overview.toggle
 wait 1300
-= overview-away
-key BACK
-wait 700
 """, covers="StackOverviewView LayersUnderOverview GlassMotionPlayer"),
 
     "menus": dict(place="home:1", needs="", steps="""

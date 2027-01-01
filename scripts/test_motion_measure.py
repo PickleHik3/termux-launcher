@@ -190,14 +190,48 @@ class PlayerTest(unittest.TestCase):
 
     def test_every_batch_makes_a_script_with_a_mark_for_each_flow_and_round(self):
         for name in flows.BATCHES:
-            lines = [line for _, part in self.player(name) for line in part]
+            lines = [line for channel, part in self.player(name) if channel != "look" for line in part]
             marks = [line.split()[1] for line in lines if line.startswith(("mark ", "m "))]
             wanted = [f"{flow}#{turn}" for turn in (1, 2) for flow, _ in flows.flows_of(name)]
-            self.assertEqual(marks, wanted + ["end#0"], name)
+            self.assertEqual([m for m in marks if m != "end#0"], wanted, name)
+            self.assertEqual(marks[-1], "end#0", name)
             self.assertFalse([line for line in lines if re.search(r"(?<!\$)\{[\w.]+\}", line)], name)
 
-    def test_what_follows_a_finger_s_step_stays_with_one_player(self):
-        self.assertEqual([c for c, _ in self.player("home-workspace")], ["touch"])
+    def test_a_finger_comes_down_in_the_first_round_only_after_a_look(self):
+        for name, batch in flows.BATCHES.items():
+            if batch.get("asks") == "leave":
+                continue
+            looked, seen = None, 0
+            for channel, lines in self.player(name):
+                if channel == "look":
+                    looked, seen = lines[0], seen + 1
+                    continue
+                for line in lines:
+                    flow, _, turn = line.split()[1].partition("#") if line.startswith(("mark ", "m ")) else ("", "", "")
+                    if turn == "1" and run.named(dict(flows.flows_of(name))[flow]) and flow != flows.flows_of(name)[0][0]:
+                        self.assertEqual(looked, flow, name)
+            self.assertLessEqual(seen, len(flows.flows_of(name)))
+
+    def test_a_movement_that_ended_elsewhere_stops_the_batch(self):
+        it = run.Pass.__new__(run.Pass)
+        it.spare, it.dp = 3, 2.625
+        sent = []
+        it.phone = type("Phone", (), dict(
+            termux=lambda _, script, **k: '{"places": {"front": "Home page 1"}}',
+            play=lambda _, lines: sent.append(lines) or ""))()
+        it.script = lambda *a: [("touch", ["tap 1 1"]), ("look", ["next", "swipe {ws.dock} {ws.dock.down} 120"]), ("touch", ["tap 2 2"])]
+        with self.assertRaises(run.Skip):
+            it.play("keyboard", 1, {"named": {"ws.dock": (1, 1)}})
+        self.assertEqual(sent, [["tap 1 1"]])
+
+    def test_a_tap_goes_only_to_a_button_that_is_still_there(self):
+        it = run.Pass.__new__(run.Pass)
+        it.spare, it.dp = 3, 2.625
+        it.phone = type("Phone", (), dict(termux=lambda _, script, **k: '{"places": {"front": "Workspace 3"}}'))()
+        at = {"named": {"ws.keyboard": (900, 2000)}}
+        for now, good in (({"ws.keyboard": (905, 2003)}, True), ({"ws.keyboard": (300, 2000)}, False), ({}, False)):
+            it.seen = lambda prefix, now=now: now
+            self.assertEqual(it.wrong(["tap {ws.keyboard}"], at, "workspace:3") == "", good)
 
 
 class EndTest(unittest.TestCase):
