@@ -10,7 +10,6 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.app.TermuxService;
-import com.termux.app.chrome.ChromeInk;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
@@ -162,10 +161,6 @@ final class SeparateTerminalScreen extends TermuxTerminalSessionClientBase
     /** Transparent: the text stands on the palette's own background, with no wallpaper behind it. */
     @Override public int textGround() {
         return Color.TRANSPARENT;
-    }
-
-    @Nullable @Override public ChromeInk.Polarity bandPolarity() {
-        return null;
     }
 
     @Override public boolean isLauncher() {
