@@ -86,11 +86,6 @@ final class AssistantModelMenu {
         /** The online service's page in Settings. */
         void openService();
 
-        /** Installs {@code agent}, which then answers; or calls that off. */
-        void install(@NonNull CodingAgent agent);
-
-        void stopInstall(@NonNull CodingAgent agent);
-
         /** The first page of Settings' AI. */
         void openAiSettings();
     }
@@ -218,6 +213,7 @@ final class AssistantModelMenu {
 
     @NonNull private final AssistantPopupCard card;
     @NonNull private final Host host;
+    @NonNull private final Installs installs;
     /** What the card holds while it is open, and the list in it. */
     @Nullable private LinearLayout content;
     @Nullable private RecyclerView list;
@@ -245,9 +241,17 @@ final class AssistantModelMenu {
     @Nullable private ModelMark ring;
     private TextView taken, cost;
 
-    AssistantModelMenu(@NonNull AssistantPopupCard card, @NonNull Host host) {
+    /** Installs an agent, which then answers; or calls that off. */
+    interface Installs {
+        void install(@NonNull CodingAgent agent);
+
+        void stopInstall(@NonNull CodingAgent agent);
+    }
+
+    AssistantModelMenu(@NonNull AssistantPopupCard card, @NonNull Host host, @NonNull Installs installs) {
         this.card = card;
         this.host = host;
+        this.installs = installs;
     }
 
     boolean isShowing() {
@@ -654,8 +658,8 @@ final class AssistantModelMenu {
         row.icon = comes ? R.drawable.ic_assistant_close : R.drawable.ic_ms_download;
         row.does = comes ? R.string.assistant_cancel : R.string.assistant_download;
         row.tap = () -> {
-            if (comes) host.stopInstall(agent);
-            else host.install(agent);
+            if (comes) installs.stopInstall(agent);
+            else installs.install(agent);
         };
         return row;
     }

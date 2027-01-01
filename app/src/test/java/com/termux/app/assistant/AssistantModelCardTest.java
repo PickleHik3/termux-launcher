@@ -51,7 +51,7 @@ public class AssistantModelCardTest {
         page = new FrameLayout(activity);
         activity.setContentView(page);
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        return new AssistantModelMenu(new AssistantPopupCard(page, null), host);
+        return new AssistantModelMenu(new AssistantPopupCard(page, null), host, host);
     }
 
     private static List<String> hundreds() {
@@ -323,7 +323,7 @@ public class AssistantModelCardTest {
         return list;
     }
 
-    private static final class Host implements AssistantModelMenu.Host {
+    private static final class Host implements AssistantModelMenu.Host, AssistantModelMenu.Installs {
         @NonNull @Override public Map<String, AssistantModelPresenter.Failure> failures() { return new HashMap<>(); }
         @Override public void choose(@NonNull String modelId) { }
         @Override public void chooseOnline(@NonNull String id) { }

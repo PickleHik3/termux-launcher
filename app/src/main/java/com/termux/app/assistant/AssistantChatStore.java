@@ -216,6 +216,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
     private final Map<Long, Boolean> folders = new java.util.concurrent.ConcurrentHashMap<>();
     private File home = new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH);
 
+    @androidx.annotation.VisibleForTesting
     void setHome(@NonNull File home) {
         this.home = home;
     }

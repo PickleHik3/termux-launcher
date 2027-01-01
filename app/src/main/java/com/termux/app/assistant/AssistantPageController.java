@@ -69,7 +69,7 @@ import java.util.concurrent.Executors;
  */
 final class AssistantPageController implements Conversation.Observer, AssistantModelStatus.Observer,
     AssistantChatView.Listener, AssistantComposer.Listener, AssistantThreadAdapter.Actions,
-    AssistantModelMenu.Host {
+    AssistantModelMenu.Host, AssistantModelMenu.Installs {
 
     static final String PREFS = com.termux.ai.AgentAnswers.PREFS;
     /** The microphone's permission was asked for before. */
@@ -203,7 +203,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatsPopup = new AssistantPopupCard(page, under);
         popup = new AssistantPopupCard(page, chatsPopup.over(under));
         sharePicker = new AssistantSharePicker(popup);
-        modelMenu = new AssistantModelMenu(popup, this);
+        modelMenu = new AssistantModelMenu(popup, this, this);
         notifications = new AssistantMissedSource(app);
         missedOffer = new AssistantMissedOffer(notifications, io, this::offerSummary);
         appIcons = new AssistantAppIcons(AssistantUi.dp(context, AssistantThreadAdapter.APP_ICON_DP), io);

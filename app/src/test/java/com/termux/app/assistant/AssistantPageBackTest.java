@@ -32,6 +32,11 @@ public class AssistantPageBackTest {
     private boolean keyboardUp;
 
     private AssistantPageView page() {
+        return page(AssistantFirstStart.Step.DONE);
+    }
+
+    private AssistantPageView page(AssistantFirstStart.Step step) {
+        AssistantFirstStart.of(androidx.test.core.app.ApplicationProvider.getApplicationContext()).to(step);
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
         PageHost host = new PageHost() {
@@ -73,6 +78,14 @@ public class AssistantPageBackTest {
         assertEquals("the keyboard was asked to go down", 1, lowered);
         assertFalse("nothing left: the chain goes Home", view.onBack());
         assertEquals(1, lowered);
+    }
+
+    /** The card that asks who answers has the field's place: there is nobody to write to. */
+    @Test public void aNewUserIsAskedWhoAnswersAndHasNoFieldToTypeIn() {
+        AssistantPageView view = page(AssistantFirstStart.Step.WHO);
+        assertFalse(view.typesUnfocused('h', false));
+        assertFalse(view.isTyping());
+        assertFalse("Back is not spent on it", view.onBack());
     }
 
     /** The keyboard can be up with nothing focused, as it comes along from the place before: what is typed goes into the message field. */
