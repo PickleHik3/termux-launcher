@@ -1,7 +1,6 @@
 package com.termux.app.launcher.home;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -9,15 +8,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -33,32 +28,14 @@ import java.util.stream.Stream;
  */
 public class HomePageSourceTest {
 
-    private static final Pattern FIELD = Pattern.compile(
-        "(?:@\\w+ |private |protected |public |static |volatile )*(?:int|Integer) (\\w+)(?:[ ,=].*)?");
     private static final Pattern NAMED_LIKE_ONE = Pattern.compile("m?[pP]age(?:Id)?"
         + "|\\w*(?:[hH]omePage(?!s)|[hH]ome\\w*PageId|[cC]urrentPage|[dD]rawnPage|[fF]rontPage|[pP]ageInFront|[hH]omeIndex)\\w*");
-    private static final Pattern NOT_CODE = Pattern.compile(
-        "/\\*(?s:.*?)\\*/|//[^\\n]*|\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\])*'");
-    private static final Pattern CLASS_HEAD = Pattern.compile(
-        "\\b(?:class|interface|enum)\\s+\\w+|\\bnew\\s+[\\w.<>, ?]+\\([^;]*\\)\\s*$");
-
     /** The names of a source's fields that can change and are named like a page, nested classes included. */
     static List<String> pageFields(String source) {
-        String code = NOT_CODE.matcher(source).replaceAll(" ");
         List<String> found = new ArrayList<>();
-        Deque<Boolean> inClass = new ArrayDeque<>();
-        int start = 0;
-        for (int at = 0; at < code.length(); at++) {
-            char c = code.charAt(at);
-            if (c != '{' && c != '}' && c != ';') continue;
-            String statement = code.substring(start, at).trim().replaceAll("\\s+", " ");
-            start = at + 1;
-            if (c == '{') inClass.push(CLASS_HEAD.matcher(statement).find());
-            else if (c == '}') inClass.poll();
-            else if (Boolean.TRUE.equals(inClass.peek())) {
-                Matcher field = FIELD.matcher(statement);
-                if (field.matches() && NAMED_LIKE_ONE.matcher(field.group(1)).matches()) found.add(field.group(1));
-            }
+        for (SourceFields.Field field : SourceFields.of(source)) {
+            boolean number = field.type.equals("int") || field.type.equals("Integer");
+            if (number && !field.isFinal && NAMED_LIKE_ONE.matcher(field.name).matches()) found.add(field.name);
         }
         return found;
     }
@@ -81,9 +58,7 @@ public class HomePageSourceTest {
 
     @Test
     public void nothingNewHoldsAHomePage() throws IOException {
-        Path root = Paths.get("..", "app", "src/main/java");
-        if (!Files.isDirectory(root)) root = Paths.get("app", "src/main/java");
-        assertTrue("no sources", Files.isDirectory(root));
+        Path root = SourceFields.folder("src/main/java");
         Map<String, String> known = known();
         Map<String, String> found = new TreeMap<>();
         try (Stream<Path> files = Files.walk(root)) {
