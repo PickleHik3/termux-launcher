@@ -150,6 +150,9 @@ public class WindowSourceRulesTest {
         "app/assistant/AssistantPageController.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/chrome/LivePicture.java:2",
+        // the measuring probe: reads every window's views, menus and cards too, after all that moves them
+        // has run, and a pipeline belongs to one window; off unless a measuring run asks for it
+        "app/chrome/MotionProbe.java:1",
         // local first-layout wait: moves onto the first-layout helper
         "app/chrome/scene/SceneInvalTrace.java:2",
         // own frame tick or fling step: moves into the pipeline table or the helper

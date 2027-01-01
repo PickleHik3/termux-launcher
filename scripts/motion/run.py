@@ -1,0 +1,685 @@
+#!/usr/bin/env python3
+"""Plays the motion pass on a phone and brings back its traces and films. measure.py reads them, report.py shows them.
+
+    run.py DEVICE OUTDIR [--quick] [--only REGEX] [--kind time,film] [--look NAMES] [--allow leave,screen,turn,letters]
+    run.py DEVICE OUTDIR --restore       put the launcher's settings back as OUTDIR/settings.tsv has them
+    run.py DEVICE OUTDIR --check         only see whether the pass can run here, and print where things are on the screen
+
+Each batch of flows.py is played twice: "time" with a trace alone, several rounds; "film" with the launcher's motion probe
+writing where every view stands, and the screen recorded. They are apart because the probe and the recorder cost frames. A run that is in OUTDIR already is not played again, so a pass that was stopped
+goes on where it was.
+
+It drives the phone: ask its owner first. It takes the lease for one run at a time. Before each batch it closes what is open,
+goes to the batch's place and looks at the screen: where that is not as expected it touches nothing. It stops when the
+lease is refused, when the launcher is not in front, and when a terminal of the owner's is gone or one more is there. It
+puts every launcher setting it changed back, also when it is stopped. The recordings stay on the phone while it plays, for
+a copy under way takes the link and the processor, and come over every ten runs and at the end.
+
+Needs `ad` of the android-control skill (AD), and a way into the launcher's own shell: an ssh alias (MOTION_SSH; pong's and
+the HTC's are known) or, on a build that can be debugged, run-as.
+"""
+import argparse
+import gzip
+import json
+import os
+import pathlib
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import flows
+
+HERE = pathlib.Path(__file__).resolve().parent
+AD = os.environ.get("AD", os.path.expanduser("~/.claude/skills/android-control/ad"))
+PKG = os.environ.get("PKG", "com.termux")
+SSH = {"pong": "termux", "htc": "htc-launcher"}
+TRACES = "/data/misc/perfetto-traces"
+TEMP = "/data/local/tmp"
+FRONT = f"{PKG}/com.termux.app.TermuxActivity"
+TOUCHES = ("tap", "hold", "swipe", "down", "move", "up", "key", "wait")
+COMMANDS = ("action", "config", "keyboard")
+PRELUDE = (f"P=/data/data/{PKG}/files; export HOME=$P/home PREFIX=$P/usr TMPDIR=$P/usr/tmp PATH=$P/usr/bin:/system/bin "
+           "LD_PRELOAD=$P/usr/lib/libtermux-exec-ld-preload.so TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable; cd $HOME")
+MARK = "m() { echo \"B|$$|ad mark $1\" > /sys/kernel/tracing/trace_marker; echo \"E|$$\" > /sys/kernel/tracing/trace_marker; }"
+
+
+class Stop(Exception):
+    """The pass cannot go on: the owner is on the phone, or the launcher is not in front."""
+
+
+class Skip(Exception):
+    """This phone has not got what the batch plays with."""
+
+
+class Phone:
+    def __init__(self, name):
+        self.name = name
+        self.ssh = os.environ.get("MOTION_SSH", SSH.get(name, ""))
+        self.env = dict(os.environ, AD_RUNAS_PRELUDE=PRELUDE)
+        self.held = None
+
+    def ad(self, *args, text=None, check=True, timeout=120):
+        p = subprocess.run([AD, "-s", self.name, *args], input=text, text=True, capture_output=True, env=self.env,
+                           timeout=timeout, **({} if text is not None else {"stdin": subprocess.DEVNULL}))
+        if check and p.returncode:
+            raise Stop(f"ad {' '.join(args)[:80]}: {(p.stderr or p.stdout).strip()[-300:]}")
+        return p.stdout
+
+    def take(self, purpose="the motion pass"):
+        """The lease, for a run. One that this session held before the pass is left as it is."""
+        if self.held is None:
+            self.held = "(you)" in next((x for x in self.ad("lease", "status", check=False).splitlines()
+                                         if x.startswith(self.name + " is leased")), "")
+        if not self.held:
+            self.ad("lease", "acquire", "--for", "6", purpose)
+
+    def give(self):
+        if not self.held:
+            self.ad("lease", "release", check=False)
+
+    def shell(self, command, **kw):
+        return self.ad("shell", command, **kw)
+
+    def termux(self, script, check=True, timeout=120):
+        if not self.ssh:
+            return self.ad("runas", PKG, script, check=check, timeout=timeout)
+        # Through sh: the owner's own shell may be another (fish on pong).
+        p = subprocess.run(["ssh", self.ssh, "sh -s"], input=script, text=True, capture_output=True, timeout=timeout)
+        if check and p.returncode:
+            raise Stop(f"ssh {self.ssh}, exit {p.returncode}: {(p.stderr or p.stdout).strip()[-300:]}")
+        return p.stdout
+
+    def play(self, steps):
+        return self.ad("play", "-", text="\n".join(steps) + "\n", timeout=300)
+
+    def in_front(self):
+        return FRONT in self.shell("dumpsys window | grep mCurrentFocus", check=False)
+
+    def nodes(self):
+        """[(name, id, flags, (left, top, right, bottom))] of what is on the screen."""
+        found = []
+        for line in self.ad("ui").splitlines():
+            box = re.search(r"\((-?\d+),(-?\d+)\)-\((-?\d+),(-?\d+)\)", line)
+            if not box:
+                continue
+            desc = re.search(r'desc="([^"]*)"', line)
+            ident = re.search(r"\bid=(\S+)", line)
+            flags = re.search(r"\[([a-z,-]+)\]", line)
+            found.append((desc[1] if desc else "", ident[1] if ident else "", flags[1] if flags else "",
+                          tuple(map(int, box.groups()))))
+        return found
+
+
+# --- where things are -------------------------------------------------------------------------------------------------
+
+def centre(box):
+    return (box[0] + box[2]) // 2, (box[1] + box[3]) // 2
+
+
+def find(nodes, pattern, flag="", ident=""):
+    for desc, name, flags, box in nodes:
+        if ident and name != ident or flag and flag not in flags:
+            continue
+        if re.search(pattern, desc):
+            return box
+    return None
+
+
+def free_spot(nodes, box):
+    """A point half way up the box to start a swipe from: between its buttons, and where there is no room, on an app."""
+    y = (box[1] + box[3]) // 2
+    middle = (box[0] + box[2]) / 2
+    taken = [(d, b) for d, _, f, b in nodes if "clickable" in f and b[1] <= y <= b[3] and b != box]
+    spots = []
+    for x in range(box[0] + 20, box[2] - 20, 4):
+        on = next((d for d, b in taken if b[0] - 6 <= x <= b[2] + 6), None)
+        # A swipe that starts on one of these is the button's own.
+        if on is None or not re.match(r"Navigation|Trackpad|Assistant|Keyboard|Workspace|Home page|Search|New|Float|Overview", on):
+            spots.append((on is not None, abs(x - middle), x))
+    return (min(spots)[2], y) if spots else None
+
+
+def home_points(nodes, width, height, dp):
+    at = {}
+    dock = find(nodes, r"^Dock$", ident="control_bar")
+    spot = dock and free_spot(nodes, dock)
+    if spot:
+        x, y = spot
+        at["home.dock"], at["home.dock.up"], at["home.dock.up2"] = (x, y), (x, y - 190 * dp), (x, y - 260 * dp)
+    for name, pattern in (("home.page1", r"^Home page 1 of"), ("home.page2", r"^Home page 2 of"), ("home.search", r"^Search$")):
+        box = find(nodes, pattern, "clickable")
+        if box:
+            at[name] = centre(box)
+    letters = find(nodes, r"^Alphabet$")
+    if letters:
+        # In the Dock they lie, beside Home they stand.
+        x, y = centre(letters)
+        lying = letters[2] - letters[0] > letters[3] - letters[1]
+        inside = 24 * dp
+        at["home.letters.mid"] = (x, y)
+        at["home.letters.left"] = (letters[0] + inside, y) if lying else (x, letters[1] + inside)
+        at["home.letters.right"] = (letters[2] - inside, y) if lying else (x, letters[3] - inside)
+    row = find(nodes, r"^App page \d+ of [2-9]")
+    if row:
+        y, wide = centre(row)[1], row[2] - row[0]
+        at["home.apps.left"], at["home.apps.right"] = (row[0] + .15 * wide, y), (row[0] + .85 * wide, y)
+    # An app to press: one that opens quickly and holds nothing private, on a page or else on the Dock.
+    icons = [(d, b) for d, _, f, b in nodes if "long-clickable" in f and b[2] - b[0] < width * .6]
+    for wanted in ("Settings", "Clock", "Calculator", "Files", "Browser", "YT Music"):
+        box = next((b for d, b in icons if d.startswith(wanted)), None)
+        if box:
+            x, y = centre(box)
+            at["home.icon"] = (x, y)
+            break
+    # An empty place: the point of the page that is furthest from anything that answers a touch.
+    boxes = [b for _, _, f, b in nodes if "clickable" in f] + ([dock] if dock else [])
+    bottom = int((dock[1] if dock else height * .8) - 40 * dp)
+    spots = [(min([max(l - x, x - r, t - y, y - b) for l, t, r, b in boxes] or [0]), x, y)
+             for x in range(width // 6, width, width // 6) for y in range(int(90 * dp), bottom, int(30 * dp))]
+    room, x, y = max(spots, default=(0, 0, 0))
+    if room > 24 * dp:
+        at["home.empty"] = (x, y)
+    return at
+
+
+def workspace_points(nodes, prefix, height, dp):
+    at = {}
+    dock = find(nodes, r"^Dock$", ident="control_bar")
+    spot = dock and free_spot(nodes, dock)
+    if spot:
+        x, y = spot
+        at[prefix + "dock"], at[prefix + "dock.down"] = (x, y), (x, min(height - 2, y + 80 * dp))
+    for name, pattern in (("keyboard", r"^Keyboard$"), ("overview", r"^Overview$|^Workspace \d+ of \d+")):
+        box = find(nodes, pattern, "clickable")
+        if box:
+            at[prefix + name] = centre(box)
+    for n in (1, 2):
+        box = find(nodes, rf"^motion-{'ab'[n - 1]}\b.*window", "clickable")
+        if box:
+            at[f"{prefix}tab{n}"] = centre(box)
+    title = find(nodes, r"^Move window$")
+    if title:
+        y = centre(title)[1]
+        wide = title[2] - title[0]
+        at[prefix + "title.left"], at[prefix + "title.right"] = (title[0] + .15 * wide, y), (title[0] + .75 * wide, y)
+        at[prefix + "title.mid"] = (title[0] + .4 * wide, y)
+    pill = find(nodes, r"^Float$"), find(nodes, r"^Maximize$")
+    if all(pill):
+        at[prefix + "pill"] = centre((pill[1][0], pill[1][1], pill[0][2], pill[0][3]))
+    host = find(nodes, r"", ident="inapp_keyboard_container")
+    if host:
+        x, top = centre(host)[0], host[1]
+        tall = host[3] - host[1]
+        if tall < 120 * dp:
+            at[prefix + "handle"] = (x, top + 14 * dp)
+            at[prefix + "handle.up"], at[prefix + "handle.half"] = (x, top - 240 * dp), (x, top - 90 * dp)
+        else:
+            at[prefix + "handle"], at[prefix + "handle.down"] = (x, top + 6 * dp), (x, height - 30 * dp)
+            row = top + .15 * tall
+            at[prefix + "key1"], at[prefix + "key2"], at[prefix + "key3"] = (
+                (host[0] + f * (host[2] - host[0]), row) for f in (.25, .45, .65))
+            at[prefix + "delete"] = (host[2] - .06 * (host[2] - host[0]), top + .6 * tall)
+    return at
+
+
+def fill(step, at):
+    """The step with its {points} as numbers."""
+    def put(m):
+        if m[1] in at:
+            return str(round(at[m[1]]))
+        if m[1] not in at["named"]:
+            raise Skip(f"no {m[1]} on this phone's screen")
+        return "{} {}".format(*(round(v) for v in at["named"][m[1]]))
+    return re.sub(r"\{([^}]+)\}", put, step)
+
+
+def flow_is_private(name):
+    """What the owner copied does not belong in a film."""
+    return name.startswith("clipboard")
+
+
+# --- one run ----------------------------------------------------------------------------------------------------------
+
+class Pass:
+    def __init__(self, phone, out):
+        self.phone, self.out = phone, out
+        self.changed = {}
+        self.points = {}
+        self.terminals, self.spare = None, 1
+        size = phone.shell("wm size; wm density")
+        self.width, self.height = map(int, re.findall(r"(\d+)x(\d+)", size)[-1])
+        self.dp = int(re.findall(r"density: (\d+)", size)[-1]) / 160
+
+    def home_key(self):
+        home = self.phone.shell("cmd package resolve-activity --brief -a android.intent.action.MAIN "
+                                "-c android.intent.category.HOME | tail -1").strip()
+        if not home.startswith(PKG + "/"):
+            raise Stop(f"the Home key goes to {home} on this phone, and the flows press it")
+
+    def check(self):
+        """Whether the pass can run here: each thing it stands on, tried once, with no flow played."""
+        good = True
+        phone = self.phone
+        print(phone.shell(f"dumpsys package {PKG} | grep -m1 versionName; getprop ro.build.version.release; "
+                          "dumpsys battery | grep -E ' level|powered: true'; settings get system display_refresh_rate_mode"))
+        if not phone.in_front():
+            raise Stop("the launcher is not in front")
+        self.home_key()
+        said = phone.termux("launcherctl motion-log probe on; launcherctl motion-log probe off")
+        if said.count('"ok":true') != 2:
+            good = False
+            print("NO PROBE in this build: films say less")
+        # A mark of each of the three ways in, in one short trace.
+        phone.shell(f"perfetto --txt -c - -o {TRACES}/motion-check.pftrace --background > {TEMP}/motion-check.pid; sleep 1",
+                    text=(HERE / "trace.pbtxt").read_text())
+        phone.termux(MARK + "\nm termux#1")
+        phone.shell(MARK + "\nm shell#1")
+        phone.play(["mark touch#1", "wait 50"])
+        phone.shell(f"kill -INT $(cat {TEMP}/motion-check.pid); sleep 1.5")
+        here = self.out / "check.pftrace"
+        phone.ad("adb", "pull", f"{TRACES}/motion-check.pftrace", str(here))
+        phone.shell(f"rm -f {TRACES}/motion-check.pftrace {TEMP}/motion-check.pid", check=False)
+        trace = here.read_bytes()
+        for way in ("termux", "shell", "touch"):
+            there = f"ad mark {way}#1".encode() in trace
+            good &= there
+            print(f"marks from {way}: {'yes' if there else 'NO, its batches cannot be measured'}")
+        named = {}
+        for prefix in ("home.", "ws.", "wskb."):
+            named.update(self.read(prefix))
+        for k, v in named.items():
+            print(f"  {k:20s}", *map(round, v))
+        for name, batch in flows.BATCHES.items():
+            lacking = [p for p in re.findall(r"\{((?:home|ws|wskb)\.[^}]+)\}", batch["steps"])
+                       if p not in named and not p.startswith("ws.tab")]
+            if lacking:
+                print(f"will be left out: {name}, for want of {', '.join(sorted(set(lacking)))}")
+        return good
+
+    def stay_awake(self):
+        """Keeps the screen on while the phone is on its charger; finish() puts back how it was."""
+        kept = self.out / "stay-on.txt"
+        if not kept.exists():
+            kept.write_text(self.phone.shell("settings get global stay_on_while_plugged_in").strip())
+        self.phone.shell("settings put global stay_on_while_plugged_in 15; input keyevent WAKEUP")
+
+    # settings
+
+    def settings(self):
+        """The launcher's settings before the pass, kept in OUTDIR the first time."""
+        kept = self.out / "settings.tsv"
+        if not kept.exists():
+            rows = re.findall(r"^([a-z][\w.-]+) = (.*)$", self.phone.termux("launcherctl config list"), re.M)
+            if len(rows) < 50:
+                raise Stop("launcherctl config list answered too little to put the settings back from")
+            kept.write_text("".join(f"{k}\t{v}\n" for k, v in rows))
+        return dict(line.split("\t", 1) for line in kept.read_text().splitlines())
+
+    def listed(self):
+        return dict(re.findall(r"^([a-z][\w.-]+) = (.*)$", self.phone.termux("launcherctl config list"), re.M))
+
+    def set(self, wanted, sure=False):
+        """Leaves these settings changed and the others as they were. `sure` looks at the whole list: a flow may have
+        changed one."""
+        own = self.settings()
+        unknown = [k for k in wanted if k not in own]
+        if unknown:
+            raise Skip(f"this build has no setting {unknown[0]}")
+        if wanted == self.changed and not sure:
+            return
+        for _ in range(3):
+            now = self.listed()
+            # What a look takes along with it (its own glass values) stays while it is on, and goes back after.
+            todo = {k: v for k, v in {**own, **wanted}.items() if now.get(k) != v
+                    and not (wanted and k not in wanted and k not in self.changed and k.startswith("look."))}
+            if not todo:
+                break
+            first = sorted(todo, key=lambda k: (k != "look", k))
+            self.phone.termux("; ".join(f"launcherctl config set {k} {shlex.quote(todo[k])} >/dev/null 2>&1" for k in first)
+                              + "; sleep 2")
+        self.changed = dict(wanted)
+        self.points = {}
+
+    # the terminals of the pass's own
+
+    def prepare(self, batch, state, probe):
+        """Goes to the batch's place, with a terminal of the pass's own in front on a Workspace, and sets the probe."""
+        text = {"long text": "seq -f 'line %g of the motion pass, long enough to cross the whole screen' 1 2500; exec sh",
+                "reader": "stty -echo; cat > /dev/null",
+                "busy": "while :; do seq 1 120; sleep 0.05; done"}.get(state, "exec sh")
+        place = batch["place"]
+        lines = [self.close_own() + "; sleep 0.3; launcherctl motion-log places",
+                 f"launcherctl motion-log probe {'on' if probe else 'off'} >/dev/null", "launcherctl keyboard hide >/dev/null"]
+        if place.startswith("workspace") or "{ws" in batch["steps"]:
+            where = "new" if place == "workspace:own" else "1"
+            lines.append(f"O=$(launcherctl window open --workspace {where} --title motion-a --tag motion --focus"
+                         f" -- sh -c {shlex.quote(text)}) || {{ echo \"$O\"; exit 5; }}")
+            lines.append("A=${O#*'\"id\":\"'}; A=${A%%'\"'*}; echo $A > $TMPDIR/motion-own")
+            lines.append("echo \"$O\"")
+            if state == "two panes":
+                lines.append("launcherctl pane open --from $A --title motion-b --tag motion --no-focus --print-id -- sh"
+                             " >> $TMPDIR/motion-own")
+            elif state == "second workspace":
+                lines.append("launcherctl window open --workspace new --title motion-b --tag motion --no-focus --print-id"
+                             " -- sh >> $TMPDIR/motion-own")
+            lines.append("sleep 0.4")
+        said = self.phone.termux("\n".join(lines))
+        self.same_terminals(said)
+        opened = re.findall(r'"workspace":(\d+)', said.split('"places"')[-1].split("\n", 1)[-1])
+        if place == "workspace:own":
+            self.spare = int(opened[0])
+        self.phone.termux(f"launcherctl motion-log go {self.place(batch)} >/dev/null || exit 4; sleep 0.8")
+
+    def place(self, batch):
+        """Where a batch plays. One that stays in a Workspace has an empty one to itself, so that no command of it can reach
+        a terminal of the owner's; one that crosses to Home plays in the Workspace next to Home."""
+        return batch["place"].replace("own", str(self.spare))
+
+    def same_terminals(self, said):
+        """Stops the pass when the owner's terminals are not the ones it began with: a touch went where it should not."""
+        line = next((x for x in said.splitlines() if '"places"' in x), "")
+        if not line:
+            raise Stop("the launcher did not say which terminals it has")
+        here = {w["number"]: len(w["panes"]) for w in json.loads(line)["places"]["workspaces"] if w["panes"]}
+        if self.terminals is None:
+            self.terminals = here
+        if here != self.terminals:
+            raise Stop(f"the terminals in each Workspace are {here}, and they were {self.terminals}")
+
+    @staticmethod
+    def close_own():
+        return ("[ -f $TMPDIR/motion-own ] && for i in $(sort -rn $TMPDIR/motion-own); do "
+                "launcherctl pane close $i >/dev/null 2>&1; done; rm -f $TMPDIR/motion-own")
+
+    def where(self, batch, state):
+        """The points a batch names, by the screen as it is now. It leaves the phone at the batch's start."""
+        steps = batch["steps"]
+        at = {"named": {}}
+        at.update({k: v * self.width for k, v in {"right": .85, "left": .15, "centre": .5}.items()})
+        at.update(mid=.45 * self.height, low=.62 * self.height, high=.25 * self.height)
+        start = "home." if batch["place"].startswith("home") else "ws."
+        moved = False
+        for prefix in ("home.", "ws.", "wskb."):
+            if prefix == start or "{" + prefix not in steps or batch.get("keyboard") and prefix == "wskb.":
+                continue
+            key = prefix if prefix == "home." else prefix + state
+            if key not in self.points:
+                self.points[key], moved = self.read(prefix, self.place(batch)), True
+            at["named"].update(self.points[key])
+        if moved:
+            self.phone.termux(f"launcherctl motion-log go {self.place(batch)} >/dev/null; sleep 0.8")
+        at["named"].update(self.seen(start))
+        if batch.get("keyboard"):
+            self.phone.termux("launcherctl keyboard show >/dev/null; sleep 1.1")
+            at["named"].update(self.seen("wskb."))
+            if "wskb.handle.down" not in at["named"]:
+                raise Skip("the launcher's keyboard did not come up")
+        return at
+
+    def seen(self, prefix):
+        """The points of the place the phone is at, from its screen as it is now, with nothing open over it."""
+        if not self.phone.in_front():
+            raise Stop("the launcher is not in front")
+        nodes = self.phone.nodes()
+        over = next((i for _, i, _, _ in nodes if i in ("command_palette_host", "action_sheet_scrim")), None)
+        if over or not find(nodes, r"^Dock$", ident="control_bar"):
+            raise Skip(f"something lay over the screen ({over or 'no Dock to be seen'})")
+        if prefix == "home.":
+            return home_points(nodes, self.width, self.height, self.dp)
+        return workspace_points(nodes, prefix, self.height, self.dp)
+
+    def read(self, prefix, place="workspace:1"):
+        """The points of another place than the batch's start: goes there, looks, and leaves the keyboard down."""
+        if prefix == "home." or not place.startswith("workspace"):
+            place = "home:1" if prefix == "home." else "workspace:1"
+        keys = "show" if prefix == "wskb." else "hide"
+        self.phone.termux(f"launcherctl motion-log go {place} >/dev/null; launcherctl keyboard {keys} >/dev/null; sleep 1")
+        found = self.seen(prefix)
+        if keys == "show":
+            self.phone.termux("launcherctl keyboard hide >/dev/null; sleep 0.8")
+        return found
+
+    # playing
+
+    def play(self, name, times, at, kind="time"):
+        """The batch's flows, so many times over, each named in the trace as NAME#ROUND before its first step."""
+        for channel, lines in self.script(name, times, at, kind):
+            if channel == "touch":
+                said = self.phone.play(lines)
+                if "not in front" in said:
+                    raise Stop("the launcher left the front while a batch was played")
+            elif channel == "termux":
+                self.phone.termux(MARK + "\n" + "\n".join(lines))
+            else:
+                self.phone.shell(MARK + "\n" + "\n".join(lines))
+
+    def script(self, batch, times, at, kind="time"):
+        """[(channel, lines)]: runs of steps that one connection can play without a break."""
+        parts = []
+        for turn in range(1, times + 1):
+            for name, steps in flows.flows_of(batch):
+                head = f"{name}#{turn}"
+                if kind == "film" and flow_is_private(name):
+                    continue
+                for step in steps:
+                    channel, line = self.line(step, at)
+                    # Starting the touch player takes seconds, so a key among commands goes through the shell.
+                    if step.startswith("key ") and any(s.split()[0] in COMMANDS for s in flows.BATCHES[batch]["steps"].split("\n") if s.strip()):
+                        channel, line = "shell", "input keyevent " + step.split()[1]
+                    # `ad play` stops at once where another app is in front, which is what this batch is about.
+                    if flows.BATCHES[batch].get("asks") == "leave" and channel == "touch":
+                        channel, line = "shell", "input " + line.replace("key ", "keyevent ")
+                    if channel == "any":
+                        channel = parts[-1][0]
+                    if not parts or parts[-1][0] != channel:
+                        parts.append((channel, []))
+                    lines = parts[-1][1]
+                    if channel == "touch":
+                        lines += [f"mark {head}"] if head else []
+                        lines.append(line)
+                    else:
+                        lines += [f"m {head}"] if head else []
+                        wait = re.fullmatch(r"wait (\d+)", line)
+                        lines.append(f"sleep {int(wait[1]) / 1000}" if wait else line)
+                    head = ""
+        # The end of the last flow.
+        channel, lines = parts[-1]
+        lines.append("mark end#0" if channel == "touch" else "m end#0")
+        return parts
+
+    def line(self, step, at):
+        word = step.split()[0]
+        if word == "wait":
+            return "any", step
+        if word == "key" and step.split()[1] in ("POWER", "WAKEUP"):
+            return "shell", "input keyevent " + step.split()[1]
+        if word in TOUCHES:
+            return "touch", fill(step, at)
+        if word in COMMANDS:
+            return "termux", f"launcherctl {step} >/dev/null"
+        if step == "SPLIT":
+            return "termux", ("launcherctl pane open --from $(head -1 $TMPDIR/motion-own) --title motion-b --tag motion"
+                              " --focus --print-id -- sh >> $TMPDIR/motion-own")
+        if step == "CLOSE":
+            return "termux", ("launcherctl pane close $(tail -1 $TMPDIR/motion-own) >/dev/null;"
+                              " sed -i '$d' $TMPDIR/motion-own")
+        x = self.width // 2
+        return "shell", {"start": f"am start -n {step.split()[-1]} >/dev/null",
+                         "turn": f"settings put system user_rotation {step.split()[-1]}",
+                         "unlock": f"input swipe {x} {int(self.height * .8)} {x} {int(self.height * .25)} 160",
+                         "gesture-home": f"input swipe {x} {self.height - 4} {x} {int(self.height * .55)} 140"}[word]
+
+    def run(self, name, look, state, kind):
+        batch = flows.BATCHES[name]
+        state = state or batch.get("state", "")
+        target = self.out / f"{name}.{look}{'.' + state.replace(' ', '-') if state else ''}.{kind}"
+        if (target / "done").exists() or (target / "on-phone.tsv").exists():
+            return "there already"
+        phone = self.phone
+        phone.take()
+        try:
+            # HOME closes what the batch before may have left open.
+            before = phone.shell("F=$(dumpsys window | grep mCurrentFocus); echo \"$F\"; "
+                                 f"case \"$F\" in *{FRONT}*) input keyevent HOME; sleep 0.7;; esac; "
+                                 "settings get system accelerometer_rotation; settings get system user_rotation")
+            if FRONT not in before:
+                raise Stop("the launcher is not in front")
+            turning = before.split()[-2:]
+            self.set(flows.LOOKS[look])
+            self.prepare(batch, state, kind == "film")
+            at = self.where(batch, state)
+            # Every step must have its point before anything is recorded.
+            times = flows.rounds(name, kind)
+            self.script(name, times, at, kind)
+            target.mkdir(parents=True, exist_ok=True)
+            stamp = f"motion-{os.getpid()}-{int(time.time())}"
+            trace, film = f"{TRACES}/{stamp}.pftrace", f"{TEMP}/{stamp}.mp4"
+            turned = batch.get("asks") == "turn"
+            # The trace is on first, so that it has every mark; the recorder follows within the second.
+            phone.shell((f"settings put system accelerometer_rotation 0; " if turned else "")
+                        + f"perfetto --txt -c - -o {trace} --background > {TEMP}/{stamp}.pid; "
+                        + (f"(screenrecord --bit-rate 40000000 --time-limit 175 {film} >/dev/null 2>&1 & echo $! >> {TEMP}/{stamp}.pid); "
+                           if kind == "film" else "") + "sleep 1", text=(HERE / "trace.pbtxt").read_text())
+            try:
+                self.play(name, times, at, kind)
+            finally:
+                after = phone.shell((f"settings put system user_rotation {turning[1]}; "
+                                     f"settings put system accelerometer_rotation {turning[0]}; " if turned else "")
+                                    + f"for p in $(cat {TEMP}/{stamp}.pid); do kill -INT $p; done; "
+                                    f"for p in $(cat {TEMP}/{stamp}.pid); do for i in 1 2 3 4 5 6 7 8 9 10; do "
+                                    "kill -0 $p 2>/dev/null || break; sleep 0.3; done; kill -TERM $p 2>/dev/null; done; "
+                                    f"rm -f {TEMP}/{stamp}.pid; "
+                                    "dumpsys window | grep mCurrentFocus; dumpsys battery | grep -E 'level|temperature'; "
+                                    "dumpsys thermalservice | grep -m1 'Thermal Status'; "
+                                    f"dumpsys package {PKG} | grep -m1 versionName", check=False)
+            (target / "about.txt").write_text(f"batch {name}\nlook {look}\nstate {state}\nkind {kind}\n{after}")
+            if FRONT not in after:
+                raise Stop("the launcher was not in front at the end of the batch")
+            (target / "on-phone.tsv").write_text(f"{trace}\ttrace.pftrace\n" + (f"{film}\tfilm.mp4\n" if kind == "film" else ""))
+            if name == "theme":
+                self.set(flows.LOOKS[look], sure=True)
+            return "played"
+        finally:
+            phone.give()
+
+    def bring(self):
+        """The recordings that are still on the phone, packed for the way, and taken off it once they are here whole."""
+        todo = [(p.parent, *line.split("\t")) for p in sorted(self.out.glob("*/on-phone.tsv"))
+                if not (p.parent / "done").exists() for line in p.read_text().splitlines()]
+        if not todo:
+            return
+        self.phone.take("the motion pass, fetching its recordings")
+        try:
+            with ThreadPoolExecutor(3) as pool:
+                for (target, _, name), job in [(j, pool.submit(self.fetch, *j)) for j in todo]:
+                    try:
+                        job.result()
+                    except Exception as why:  # it stays on the phone, and the next run of the pass tries again
+                        print(f"not brought over: {target.name}/{name}: {str(why)[-200:]}", file=sys.stderr)
+        finally:
+            self.phone.give()
+        for target in {j[0] for j in todo}:
+            if all((target / line.split("\t")[1]).exists() for line in (target / "on-phone.tsv").read_text().splitlines()):
+                (target / "done").write_text("")
+
+    def fetch(self, target, there, name):
+        here = target / name
+        if name.endswith(".pftrace"):
+            packed = f"{TEMP}/{pathlib.Path(there).name}.gz"
+            self.phone.shell(f"gzip -1 -c {there} > {packed}", timeout=180)
+            self.phone.ad("adb", "pull", packed, f"{here}.gz", timeout=600)
+            with gzip.open(f"{here}.gz") as a, open(f"{here}.part", "wb") as b:
+                shutil.copyfileobj(a, b)
+            os.replace(f"{here}.part", here)
+            os.remove(f"{here}.gz")
+            there += f" {packed}"
+        else:
+            self.phone.ad("adb", "pull", there, f"{here}.part", timeout=600)
+            os.replace(f"{here}.part", here)
+        self.phone.shell(f"rm -f {there}", check=False)
+
+    def finish(self):
+        """The phone as it was: its settings, no probe, no terminal of ours."""
+        self.phone.take("the motion pass, putting the settings back")
+        try:
+            kept = self.out / "stay-on.txt"
+            if kept.exists():
+                self.phone.shell(f"settings put global stay_on_while_plugged_in {kept.read_text() or 0}", check=False)
+                kept.unlink()
+            self.set({}, sure=True)
+            self.phone.termux(self.close_own() + "; launcherctl motion-log probe off >/dev/null; "
+                              "launcherctl motion-log go home:1 >/dev/null", check=False)
+            now = self.listed()
+            return {k: (v, now.get(k)) for k, v in self.settings().items() if now.get(k) != v}
+        finally:
+            self.phone.give()
+
+
+def main():
+    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument("device")
+    ask.add_argument("out", type=pathlib.Path)
+    ask.add_argument("--quick", action="store_true")
+    ask.add_argument("--only", default="")
+    ask.add_argument("--kind", default="time,film")
+    ask.add_argument("--look", default="")
+    ask.add_argument("--allow", default="")
+    ask.add_argument("--restore", action="store_true")
+    ask.add_argument("--check", action="store_true")
+    o = ask.parse_args()
+    o.out.mkdir(parents=True, exist_ok=True)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    allow = [a for a in o.allow.split(",") if a]
+    looks = [x for x in o.look.split(",") if x]
+    runs = [r for r in flows.plan(o.quick, allow, looks) if re.search(o.only, r[0]) and r[3] in o.kind.split(",")]
+    phone = Phone(o.device)
+    phone.take()
+    it = Pass(phone, o.out)
+    if o.restore:
+        runs = []
+    if o.check:
+        try:
+            sys.exit(0 if it.check() else 1)
+        except Stop as why:
+            sys.exit(f"the pass cannot run here: {why}")
+        finally:
+            phone.give()
+    stopped = ""
+    began = time.time()
+    try:
+        it.phone.take()
+        if not it.phone.in_front():
+            raise Stop("the launcher is not in front")
+        it.home_key()
+        it.settings()
+        it.same_terminals(it.phone.termux("launcherctl motion-log places"))
+        it.stay_awake()
+        for n, (name, look, state, kind) in enumerate(runs, 1):
+            try:
+                said = it.run(name, look, state, kind)
+            except Skip as why:
+                said = f"left out: {why}"
+                with open(o.out / "left-out.tsv", "a") as f:
+                    f.write(f"{name}\t{look}\t{state}\t{kind}\t{why}\n")
+            print(f"{n}/{len(runs)} {name} {look} {state or '-'} {kind}: {said}", flush=True)
+            if n % 10 == 0:
+                it.bring()
+    except (Stop, subprocess.TimeoutExpired) as why:
+        stopped = str(why)
+    finally:
+        left = it.finish()
+        it.bring()
+        for k, (was, now) in left.items():
+            print(f"setting {k} is {now}, it was {was}", file=sys.stderr)
+        print(f"{(time.time() - began) / 60:.1f} minutes; the settings are {'NOT all back' if left else 'back'}")
+    if stopped:
+        sys.exit(f"stopped: {stopped}")
+
+
+if __name__ == "__main__":
+    main()

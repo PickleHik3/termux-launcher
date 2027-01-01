@@ -2,7 +2,6 @@ package com.termux.app.chrome;
 
 import android.os.Build;
 import android.os.Trace;
-import android.view.Choreographer;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -12,6 +11,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.UiThread;
+
+import com.termux.app.window.FrameBeat;
 
 import java.lang.ref.WeakReference;
 import java.util.Map;
@@ -68,8 +69,13 @@ public final class MotionProbe {
     private Seen mWallpaper = new Seen("M:wallpaper@0^-@0");
     private boolean mTracing;
     private int mRead;
-    private long mFrameNanos;
-    private long mClock;
+    /** The time this frame was meant for, and the one last written. */
+    private long mFrameMs;
+    private long mClockMs;
+    private final FrameBeat mFrames = new FrameBeat(frameMs -> {
+        mFrameMs = frameMs;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) findWindows();
+    });
 
     MotionProbe(@NonNull Sink sink) {
         mSink = sink;
@@ -103,10 +109,7 @@ public final class MotionProbe {
             // After the last pre-draw listener, so it reads what this frame draws.
             if (observer.isAlive()) observer.addOnDrawListener(new WeakListener(this, root));
         }
-        Choreographer.getInstance().postFrameCallback(nanos -> {
-            mFrameNanos = nanos;
-            findWindows();
-        });
+        mFrames.book(0L, 0L);
     }
 
     /** Lets the window go: its observer outlives no window, and the probe holds none. */
@@ -134,7 +137,7 @@ public final class MotionProbe {
         if (!tracing) return;
         Trace.beginSection("MotionProbe");
         try {
-            if (mClock != mFrameNanos) mSink.count("M:clock", (mClock = mFrameNanos) / 1000);
+            if (mClockMs != mFrameMs) mSink.count("M:clock", (mClockMs = mFrameMs) * 1000L);
             read(root);
         } finally {
             Trace.endSection();
@@ -144,7 +147,7 @@ public final class MotionProbe {
     private void forget() {
         for (Map<View, Seen> views : mWindows.values()) views.clear();
         mWallpaper = new Seen("M:wallpaper@0^-@0");
-        mClock = 0;
+        mClockMs = 0L;
     }
 
     /** Writes what moved in {@code root}'s window since it was last read. */
