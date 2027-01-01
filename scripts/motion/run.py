@@ -166,7 +166,7 @@ def free_heights(nodes, across, height, dp):
             if not any(b[0] - 8 <= x <= b[2] + 8 and b[1] - 8 <= y <= b[3] + 8 for x in across for b in boxes)]
 
 
-def home_points(nodes, width, height, dp, second=()):
+def home_points(nodes, width, height, dp, others=()):
     at = {}
     dock = find(nodes, r"^Dock$", ident="control_bar")
     spot = dock and free_spot(nodes, dock)
@@ -199,7 +199,7 @@ def home_points(nodes, width, height, dp, second=()):
             x, y = centre(box)
             at["home.icon"] = (x, y)
             break
-    rows = free_heights([*nodes, *second], [.15 * width, .85 * width], height, dp)
+    rows = free_heights([*nodes, *others], [.15 * width, .85 * width], height, dp)
     if rows:
         y = min(rows, key=lambda v: abs(v - .45 * height))
         at["home.free.left"], at["home.free.right"], at["home.free.mid"] = (.15 * width, y), (.85 * width, y), (.5 * width, y)
@@ -420,7 +420,7 @@ class Pass:
         place = batch["place"]
         lines = [self.close_own() + "; sleep 0.3; launcherctl motion-log places",
                  f"launcherctl motion-log probe {'on' if probe else 'off'} >/dev/null; launcherctl keyboard hide >/dev/null 2>&1; :"]
-        if place.startswith("workspace") or "{ws" in batch["steps"]:
+        if place.startswith("workspace") or "{ws" in batch["steps"] or batch.get("window"):
             where = "new" if place == "workspace:own" else "1"
             lines.append(f"O=$(launcherctl window open --workspace {where} --title motion-a --tag motion --focus"
                          f" -- sh -c {shlex.quote(text)}) || {{ echo \"$O\"; exit 5; }}")
@@ -499,15 +499,19 @@ class Pass:
         if over or not find(nodes, r"^Dock$", ident="control_bar"):
             raise Skip(f"something lay over the screen ({over or 'no Dock to be seen'})")
         if prefix == "home.":
-            if "home2" not in self.points:
-                # Both pages must have room where a finger sweeps across them.
-                self.points["home2"] = []
-                if find(nodes, r"^Home page 2 of"):
-                    here = next((d.split()[2] for d, _, f, _ in nodes if d.startswith("Home page ") and "selected" in f), "1")
-                    self.phone.termux("launcherctl motion-log go home:2 >/dev/null; sleep 0.8")
-                    self.points["home2"] = [n for n in self.phone.nodes() if n[0] != "Dock"]
+            if "other pages" not in self.points:
+                # Every page must have room where a finger sweeps across them: a sweep that does not take leaves the next one on
+                # another page than it was meant for.
+                here = next((d.split()[2] for d, _, f, _ in nodes if d.startswith("Home page ") and "selected" in f), "1")
+                others = []
+                for n in range(1, self.home_pages + 1):
+                    if str(n) != here:
+                        self.phone.termux(f"launcherctl motion-log go home:{n} >/dev/null; sleep 0.8")
+                        others += [x for x in self.phone.nodes() if x[0] != "Dock"]
+                if others:
                     self.phone.termux(f"launcherctl motion-log go home:{here} >/dev/null; sleep 0.8")
-            return home_points(nodes, self.width, self.height, self.dp, self.points["home2"])
+                self.points["other pages"] = others
+            return home_points(nodes, self.width, self.height, self.dp, self.points["other pages"])
         return workspace_points(nodes, prefix, self.height, self.dp, self.strip)
 
     def read(self, prefix, place="workspace:1"):
@@ -616,9 +620,13 @@ class Pass:
                          # A phone with buttons at its foot has no such gesture.
                          "gesture-home": "input keyevent HOME" if self.strip is None else f"input swipe {x} {self.height - 4} {x} {int(self.height * .55)} 140"}[word]
 
+    def played(self, name, look):
+        """The batch that is played for this one in a look: the way to a Workspace depends on where the Workspaces lie."""
+        place = flows.LOOKS[look].get("workspaces.place", self.settings().get("workspaces.place"))
+        return "home-workspace-beside" if name == "home-workspace" and place == "beside" else name
+
     def run(self, name, look, state, kind):
-        if name == "home-workspace" and flows.LOOKS[look].get("workspaces.place", self.settings().get("workspaces.place")) == "beside":
-            name = "home-workspace-beside"
+        name = self.played(name, look)
         batch = flows.BATCHES[name]
         state = state or batch.get("state", "")
         target = self.out / f"{name}.{look}{'.' + state.replace(' ', '-') if state else ''}.{kind}"
@@ -740,8 +748,9 @@ class Pass:
     def rehearse(self, name, state, look="own"):
         """Plays a batch once, flow by flow, with nothing recorded: looks at the screen before each, counts the owner's
         terminals after it, and keeps a picture. For a phone this pass was never on."""
+        name = self.played(name, look)
         batch, phone = flows.BATCHES[name], self.phone
-        whole = batch.get("asks")
+        whole = batch.get("asks") not in (None, "beside") and batch["asks"]
         shots = f"{TEMP}/motion-shots"
         phone.take()
         phone.shell(f"input keyevent HOME; mkdir -p {shots}; sleep 0.7")

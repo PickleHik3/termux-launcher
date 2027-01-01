@@ -91,7 +91,7 @@ wait 1400
 
     # In place of home-workspace where the Workspaces lie beside Home (run.py sees to it). A swipe back leads to the
     # window before, and Home's first page may not be the one beside them, so it goes back by the Home key and a command.
-    "home-workspace-beside": dict(place="home:last", asks="beside", needs="played for home-workspace where Workspaces lie beside Home",
+    "home-workspace-beside": dict(place="home:last", asks="beside", window=True, needs="played for home-workspace where Workspaces lie beside Home",
                                   steps="""
 = to-workspace-sideways
 swipe {home.dock} {home.dock.left} 120

@@ -215,6 +215,26 @@ class PlayerTest(unittest.TestCase):
                         self.assertEqual(looked, flow, name)
             self.assertLessEqual(seen, len(flows.flows_of(name)))
 
+    def test_a_sweep_is_planned_with_every_home_page_in_view(self):
+        it = run.Pass.__new__(run.Pass)
+        it.width, it.height, it.dp, it.spare, it.home_pages, it.points, it.strip = 1080, 2340, 2.625, 3, 3, {}, None
+        went = []
+        first = [(d, i, "clickable,selected" if d.startswith("Home page 1") else f, b) for d, i, f, b in self.SCREEN if not d.startswith("Clock")]
+        pages = {"1": [], "2": [], "3": [("Notifications", "", "", (30, 800, 1050, 1300))]}
+        it.phone = type("Phone", (), dict(
+            in_front=lambda _: True, nodes=lambda _: first + pages[went[-1] if went else "1"],
+            termux=lambda _, script, **k: went.extend(re.findall(r"go home:(\d)", script)) or ""))()
+        x, y = it.seen("home.")["home.free.left"]
+        self.assertFalse(800 <= y <= 1300, y)
+        self.assertEqual(went, ["2", "3", "1"])
+
+    def test_the_way_to_a_workspace_follows_where_the_workspaces_lie(self):
+        it = run.Pass.__new__(run.Pass)
+        for own, look, wanted in (("below", "own", "home-workspace"), ("beside", "own", "home-workspace-beside"),
+                                  ("below", "workspaces-beside", "home-workspace-beside")):
+            it.settings = lambda own=own: {"workspaces.place": own}
+            self.assertEqual(it.played("home-workspace", look), wanted)
+
     def test_only_home_pages_that_were_looked_at_are_swept(self):
         it = run.Pass.__new__(run.Pass)
         for front, good in (("Home page 1", True), ("Home page 2", True), ("Home page 3", False), ("Home page 12", False), ("Workspace 1", False)):
