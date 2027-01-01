@@ -43,7 +43,7 @@ public class StackAxisTest {
         }
     }
 
-    /** Beside: Workspace 1 ends Home's line, the other Workspaces hang below it (spec panes-and-workspaces-2026-12-12). */
+    /** Beside: Workspace 1 ends Home's line, the other Workspaces hang below it. */
     @Test
     public void besideWorkspaceOneIsRightOfHomeAndTheRestBelowIt() {
         // From Home: Workspace 1 one width right, Workspace 2 below that.

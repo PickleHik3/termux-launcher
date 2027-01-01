@@ -55,7 +55,7 @@ Each fact has one home:
 | [`docs/adr/`](docs/adr/README.md) | Why something was decided, about a page each |
 | [`docs/glossary/`](GLOSSARY-MAP.md) | What a word means, in one to three sentences |
 | [`project-docs/active/`](project-docs/README.md) | Specs for open work. Delete one when its work is merged |
-| `docs/research/` | Dated measurements. Not updated later |
+| `docs/research/` | Dated measurements. Not updated later, so one may name a spec that is deleted since: `git log --all -- <path>` finds it |
 
 - **New ADR:** take the next free number and start with `status` and `date`, as the others do. To change a
   decision, write a new ADR with `amends:` and the old one's number (remarks in brackets); the index then says so beside the old one.

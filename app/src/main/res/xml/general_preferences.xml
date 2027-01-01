@@ -65,7 +65,7 @@
             app:summary="@string/settings_behavior_keyboard_vibration_summary" />
     </PreferenceCategory>
 
-    <!-- The launcher's sound server and media controls (project-docs/active/launcher-sound-2026-10-25.md).
+    <!-- The launcher's sound server and media controls (docs/architecture/linux-apps.md).
          The last row says when the user's own setup is in use or the server kept stopping, and
          is hidden otherwise. -->
     <PreferenceCategory app:key="general_sound" app:title="@string/settings_x11_group_sound">

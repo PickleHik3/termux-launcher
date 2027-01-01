@@ -274,7 +274,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * Where carried pane {@code paneId} lands if let go now as {@code drop} on the place at
-         * {@code level} (spec landing-frame): the frame the drop will give it. {@code fromHeader},
+         * {@code level}: the frame the drop will give it. {@code fromHeader},
          * {@code wholeGroup} and {@code slot} as {@link #onHeaderDrop} takes them. Asked once per
          * change of landing place.
          */
@@ -453,7 +453,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private int mDropLevel;
     @NonNull private final Paint mNavPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mNavRect = new RectF();
-    /** The landing frame (spec landing-frame): drawn while a pane is carried, and the pill flying home. */
+    /** The landing frame: drawn while a pane is carried, and the pill flying home. */
     @NonNull private final LandingOverlay mLanding = new LandingOverlay(getContext(), new LandingOverlay.Host() {
         @Override public boolean stripOrigin(int level, @NonNull float[] out) {
             return TilingDesktopView.this.stripOrigin(level, out);
@@ -521,7 +521,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         applyVisibility();
     }
 
-    // ---- the titlebar (spec terl-title-bar-2026-12-02) --------------------------------------------
+    // ---- the titlebar --------------------------------------------
 
     /** Whether every pane's titlebar lies along its bottom edge: the one place the look's choice is read. */
     boolean titleBarAtBottom() {
@@ -7163,7 +7163,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * The titlebar takes its rows from the pane (spec terl-title-bar decision 1): the content
+         * The titlebar takes its rows from the pane: the content
          * stands under it, or over it when the bar is at the bottom. Set only when it changed.
          */
         void syncTerminalInset() {
@@ -8339,7 +8339,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return !mInFloat && watchSwipe(ev);
         }
 
-        // ---- the row swipe (spec terl-tiling-rework decision 5) ----
+        // ---- the row swipe ----
 
         private static final int SWIPE_IDLE = 0;
         /** A finger on a terminal that gives sideways drags away, not yet decided. */

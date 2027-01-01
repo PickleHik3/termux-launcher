@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** The folded windows' tabs in the bar's row (#487, spec terl-tiling-rework, decision 7). */
+/** The folded windows' tabs in the bar's row (#487). */
 public class FoldTabsTest {
 
     private static final float EPS = 1e-3f;

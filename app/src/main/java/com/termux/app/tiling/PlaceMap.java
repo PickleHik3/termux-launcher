@@ -8,8 +8,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Where every place stands, by one rule whatever the placement (the developer, 2026-12-12, spec
- * windows-and-workspaces): a Workspace's windows go across, Workspaces go down, one under
+ * Where every place stands, by one rule whatever the placement (the developer,
+ * 2026-12-12): a Workspace's windows go across, Workspaces go down, one under
  * another. Home's pages make the top line, the AI page before the first when it is on. Workspaces
  * placed Below Home start the next line, one a line; placed Beside Home, Workspace 1 ends Home's
  * line and the rest stand below it, one a line.

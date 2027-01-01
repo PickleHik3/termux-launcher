@@ -3523,7 +3523,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * A memory signal ({@code TRIM_MEMORY_*}, live pane residency section 4.8): views beyond the
+     * A memory signal ({@code TRIM_MEMORY_*}, live pane residency): views beyond the
      * adjacent ring go, the warm count halves, and from RUNNING_LOW (and when the UI hides) every
      * place but the one in front lets its views go. Shells keep running.
      */
@@ -3542,7 +3542,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * A gesture is predicted to land on {@code level} (a Workspace list row or an Overview row
      * under the finger, a fling's settle target): that place is warm ahead of it (live pane
-     * residency section 4.4). Cleared by {@link #clearExpectedLanding} or when a move settles.
+     * residency). Cleared by {@link #clearExpectedLanding} or when a move settles.
      */
     public void expectLanding(int level) {
         if (mDestroyed || !mLandingLevels.add(level)) return;
@@ -3802,7 +3802,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // Beside the Assistant, the Workspace it stands by and that one's neighbours are a swipe away.
         if (!mNavigating) return Math.max(currentLevel(), frontAssistantBy());
         // A band of 0.75 of a level, not rounding's half: a finger hovering between two places
-        // changes nothing (live pane residency section 4.5).
+        // changes nothing (live pane residency).
         mNavCentre = GlassResidency.navigationCentre(mNavCentre, mView.position(), mHasHome ? 0 : 1,
             Math.max(mHasHome ? 0 : 1, mStack.reachableCount()));
         return mNavCentre;
@@ -3925,7 +3925,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return downTime != NO_TOUCH && downTime == mFocusMovingTouch;
     }
 
-    // ---- the row swipe (spec terl-tiling-rework decision 5) ----------------------------------------
+    // ---- the row swipe ----------------------------------------
 
     /**
      * Whether tile {@code paneId} of the Workspace in front is a terminal that gives a sideways
@@ -4835,7 +4835,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         // Folded, left and right move between the capsules, in the Workspace's order; past the
         // first or last the windows' shape takes over. Up and down stay the Workspaces': no hidden
-        // pane above or below is focused (spec dock-folders-workspace-view-2026-12-16).
+        // pane above or below is focused.
         List<KeyboardFold.Tab> tabs = frontFoldTabs();
         if (foldedStepsPlace(direction)) {
             goBeyond(direction);
@@ -5764,7 +5764,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void sizeShownTerminalsSoon(@NonNull Set<Long> live) {
         mLivePanes.clear();
         mLivePanes.addAll(live);
-        // A drop's slide keeps the old sizes until it ends (spec landing-frame): the terminals size once, after it.
+        // A drop's slide keeps the old sizes until it ends: the terminals size once, after it.
         mView.postWhenSettled(mSizeShownTerminals);
     }
 

@@ -40,8 +40,7 @@ import java.util.regex.Pattern;
  * <p>A description that gave some of its apps to a newer default keeps naming them on a phone that
  * has not taken that default: AI assistants under Work &amp; School, personalisation under Utilities.
  * The figure above predates Devices &amp; Home, Personalisation and the words added with them; the
- * old and new words were compared again on 2026-12-27 (decision 22 of
- * {@code project-docs/active/drawer-categories-natural-2026-12-21.md}).
+ * old and new words were compared again on 2026-12-27.
  */
 public final class LauncherCategorySortPrompt {
 

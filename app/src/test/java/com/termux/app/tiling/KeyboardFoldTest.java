@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Fold panes into tabs (#487, spec dock-folders-workspace-view-2026-12-16): with the keyboard up
+ * Fold panes into tabs (#487): with the keyboard up
  * or down, the focused pane takes the room and every pane, the focused one too, is a tab, shown as
  * capsules above the Dock. Off, the keyboard shortens every pane; keyboard down unfolded, the
  * layout shows as laid out: nothing is kept.
@@ -282,7 +282,7 @@ public class KeyboardFoldTest {
     public void theSwitchReadsAsAMode() {
         assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of(true));
         assertSame(KeyboardFold.Mode.SHORTEN, KeyboardFold.Mode.of(false));
-        // Off for everyone (spec dock-folders-workspace-view-2026-12-16).
+        // Off for everyone.
         assertSame(KeyboardFold.Mode.SHORTEN, KeyboardFold.Mode.of(
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                 .DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS));

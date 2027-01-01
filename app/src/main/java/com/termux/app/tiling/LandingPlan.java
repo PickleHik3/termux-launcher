@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Where a carried pane lands if it is let go now: the landing frame (spec
- * {@code project-docs/active/landing-frame-2026-12-07.md}). The drop is run by {@link PaneDrop},
+ * Where a carried pane lands if it is let go now: the landing frame
+ * ({@code docs/architecture/wall-and-workspaces.md}). The drop is run by {@link PaneDrop},
  * the code the real drop runs, on a copy of the stack and its windows, and the copy is laid out by
  * {@link Windows#arrange} as the desktop lays out its pages, so the frame shown and the frame the drop
  * gives are one number. Worked out once per change of landing place, never per move.

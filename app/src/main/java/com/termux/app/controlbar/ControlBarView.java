@@ -738,7 +738,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Nullable private StatusItemCells.Cell mItemTouched;
     /** A Workspace's bottom row's two capsules; empty where it has none. */
     @NonNull private final RectF mWorkspaceLeft = new RectF();
-    /** The Workspaces capsule (decision 6): the front's plate, its pips' plate, the other numbers. */
+    /** The Workspaces capsule: the front's plate, its pips' plate, the other numbers. */
     @NonNull private final WorkspaceCapsuleDrawer mCapsule;
     /** A row's folded tabs float above the bar as glass pills ({@link FoldTabRow}); a rail's float beside it. */
     @NonNull private final FoldTabRowView mFoldRow;
@@ -3553,7 +3553,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float tool = dp(TOOL_DP);
         boolean cardBefore = false;
         boolean cardAfter = false;
-        // A Workspace's window pips stand in its capsule when the layout shows one (decision 6).
+        // A Workspace's window pips stand in its capsule when the layout shows one.
         // The Place block on its own is the Workspaces reel, which carries no pips: the marks draw theirs.
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
             && !gridHoldsOwnPlace(grid);
@@ -6804,7 +6804,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mToolOrder.add(ControlBarTool.SEARCH);
                     break;
                 case MARKS:
-                    // A Workspace's pips already stand in its capsule (decision 6); the room this
+                    // A Workspace's pips already stand in its capsule; the room this
                     // zone would fill is still the marks' row, where a sideways swipe steps.
                     if (mCapsule.shown()) {
                         if (i >= fill) mStripRoom = Math.max(mStripRoom, limit - mStripStart);

@@ -22,7 +22,7 @@ import org.junit.Test;
 import java.util.Random;
 
 /**
- * The keyboard model (project-docs/active/keyboard-model-2026-12-03.md), line by line: whoever
+ * The keyboard model (docs/architecture/wall-and-workspaces.md), line by line: whoever
  * raised the keyboard lowers it. Each test drives an owner the way the keyboard does (an event,
  * then the show or hide it answers, which the keyboard reports back).
  */

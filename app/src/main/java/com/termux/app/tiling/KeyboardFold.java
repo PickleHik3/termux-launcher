@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Fold panes into tabs (#487, Settings › Workspace and edit mode's Shape card; spec
- * dock-folders-workspace-view-2026-12-16). On ({@link Mode#FOLD}), with the keyboard up or down,
+ * Fold panes into tabs (#487, Settings › Workspace and edit mode's Shape card;
+ * docs/architecture/wall-and-workspaces.md). On ({@link Mode#FOLD}), with the keyboard up or down,
  * a Workspace of two or more panes gives the focused pane the whole room; every pane, the focused
  * one too, is a tab in the Workspace's order, which the control bar shows as capsules above the
  * Dock, and every other pane waits hidden in that same place, so no program is resized as its
@@ -170,7 +170,7 @@ public final class KeyboardFold {
     private KeyboardFold() {}
 
     /**
-     * The capsules' room a folded Workspace keeps (spec dock-folders-workspace-view-2026-12-16): the
+     * The capsules' room a folded Workspace keeps (docs/architecture/wall-and-workspaces.md): the
      * Dock's row of capsules under the focused pane, or their column beside a rail, in px. Only a
      * Workspace that folds keeps it, and its focused pane ends short of it ({@link #arrange}); a
      * lone pane keeps the whole room. It is the bar's form that sets it, never the place in front,
