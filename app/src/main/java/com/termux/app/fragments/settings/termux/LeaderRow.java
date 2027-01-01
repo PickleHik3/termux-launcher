@@ -14,7 +14,6 @@ import com.termux.R;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.leader.LeaderChordSettingAdapter;
-import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
 import com.termux.app.leader.Leader;
 import com.termux.app.leader.LeaderChord;
@@ -48,8 +47,7 @@ public final class LeaderRow {
 
     @NonNull
     private static SettingsRegistry registry(@NonNull Context context) {
-        return LauncherSettings.registry(context, c -> LauncherSettingsAdapters.forDevice(c,
-            () -> TerminalActionDispatcher.getInstance().redressChrome()));
+        return LauncherSettings.registry(context, LauncherSettingsAdapters::forDevice);
     }
 
     @NonNull

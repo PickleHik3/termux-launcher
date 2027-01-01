@@ -18,10 +18,8 @@ import java.util.Locale;
  * Background. The Look edit mode sets, and what the Dock, the keyboard and the windows wear, are
  * settings of their own ({@code launcherctl config}, {@link TrmxLookSettingsAdapter}): a request
  * that names one is refused with the id to use. Pure over a
- * {@link LookGrid}, so the grammar is tested without a device. A write goes through the grid's
- * store, which is a plain preference write and redresses nothing by itself: a {@code set}, or a
- * {@code reset} that cleared something, runs the caller's {@code onChanged} once, and the route
- * re-dresses the live chrome from there.
+ * {@link LookGrid}, so the grammar is tested without a device. A write is a plain preference write;
+ * the Look's store and {@link ScreenRefresh} hear it and bring it to the screen.
  *
  * <p>The Terminal's Background is its wallpaper dim: a preference of its own, which never follows
  * Global. Its opacity and blur went from here on 2027-01-01: the windows' glass wears the Look's.</p>
@@ -104,20 +102,10 @@ public final class LookCommand {
         void set(@NonNull Setting setting, int value);
     }
 
-    @NonNull
-    static JSONObject handle(@NonNull LookGrid grid, @NonNull TerminalBackground background,
-                             @NonNull JSONObject request) throws JSONException {
-        return handle(grid, background, request, () -> { });
-    }
-
-    /**
-     * Answers one request. {@code onChanged} runs once after a {@code set}, or after a
-     * {@code reset} that changed at least one value; never for a {@code get} or an error.
-     */
+    /** Answers one request. */
     @NonNull
     public static JSONObject handle(@NonNull LookGrid grid, @NonNull TerminalBackground background,
-                             @NonNull JSONObject request, @NonNull Runnable onChanged)
-            throws JSONException {
+                             @NonNull JSONObject request) throws JSONException {
         String op = request.optString("op", "");
         String propertyName = request.optString("property", "").trim().toLowerCase(Locale.ROOT);
         String elementName = request.optString("element", "").trim().toLowerCase(Locale.ROOT);
@@ -147,7 +135,7 @@ public final class LookCommand {
             default:
                 return error(ELEMENTS);
         }
-        if (terminal) return background(background, op, propertyName, request, onChanged);
+        if (terminal) return background(background, op, propertyName, request);
         LookGrid.Property property = null;
         if (!propertyName.isEmpty()) {
             if (propertyName.equals("dim")) return error(DIM_IS_TERMINALS);
@@ -166,10 +154,9 @@ public final class LookCommand {
                 return get(grid, cell(property, element));
             case "set":
                 if (property == null) return error("'property' is required");
-                return set(grid, cell(property, element), request.optString("value", ""),
-                    onChanged);
+                return set(grid, cell(property, element), request.optString("value", ""));
             case "reset":
-                return reset(grid, property, element, onChanged);
+                return reset(grid, property, element);
             default:
                 return error("'op' must be get, set or reset");
         }
@@ -206,8 +193,8 @@ public final class LookCommand {
     /** {@code --element background}: the Terminal's own number; it never follows Global. */
     @NonNull
     private static JSONObject background(@NonNull TerminalBackground background, @NonNull String op,
-                                         @NonNull String propertyName, @NonNull JSONObject request,
-                                         @NonNull Runnable onChanged) throws JSONException {
+                                         @NonNull String propertyName, @NonNull JSONObject request)
+            throws JSONException {
         Setting setting = null;
         if (!propertyName.isEmpty()) {
             setting = Setting.forKey(propertyName);
@@ -224,7 +211,6 @@ public final class LookCommand {
                     request.optString("value", "").trim().toLowerCase(Locale.ROOT));
                 if (value == null) return error(setting.key + " takes a whole number");
                 background.set(setting, value);
-                onChanged.run();
                 return new JSONObject().put("ok", true).put("property", setting.key)
                     .put("value", String.valueOf(background.get(setting))).put("at", TERMINAL);
             }
@@ -236,7 +222,6 @@ public final class LookCommand {
                     background.set(each, each.shipped);
                     changed++;
                 }
-                if (changed > 0) onChanged.run();
                 return new JSONObject().put("ok", true).put("reset", changed).put("at", TERMINAL);
             }
             default:
@@ -266,12 +251,10 @@ public final class LookCommand {
     }
 
     @NonNull
-    private static JSONObject set(LookGrid grid, LookGrid.Key cell, String text,
-                                  @NonNull Runnable onChanged) throws JSONException {
+    private static JSONObject set(LookGrid grid, LookGrid.Key cell, String text) throws JSONException {
         Integer value = parse(cell.property, text.trim().toLowerCase(Locale.ROOT));
         if (value == null) return error(hint(cell.property));
         grid.write(cell, value);
-        onChanged.run();
         return new JSONObject().put("ok", true).put("property", name(cell.property))
             .put("value", render(cell.property, grid.value(cell)))
             .put("at", describeCell(cell.element));
@@ -280,8 +263,7 @@ public final class LookCommand {
     /** Resets one cell of one property, or of every property the cell holds. */
     @NonNull
     private static JSONObject reset(LookGrid grid, @Nullable LookGrid.Property property,
-                                    @Nullable LookGrid.Element element,
-                                    @NonNull Runnable onChanged) throws JSONException {
+                                    @Nullable LookGrid.Element element) throws JSONException {
         int cleared = 0;
         for (LookGrid.Property each : LookGrid.Property.values()) {
             if (property != null && each != property) continue;
@@ -293,7 +275,6 @@ public final class LookCommand {
                 cleared++;
             }
         }
-        if (cleared > 0) onChanged.run();
         return new JSONObject().put("ok", true).put("reset", cleared)
             .put("at", describeCell(element));
     }

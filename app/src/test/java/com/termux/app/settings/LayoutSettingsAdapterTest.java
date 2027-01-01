@@ -36,7 +36,10 @@ public class LayoutSettingsAdapterTest {
             written.putAll(documents);
         }
     }, false);
-    private int redressed;
+    /** How often the store told its listeners, the launcher's screen among them. */
+    private int told;
+
+    { store.addListener(now -> told++); }
 
     /** A stand-in main thread: one named thread every call is moved onto. */
     private final ExecutorService mainThread = Executors.newSingleThreadExecutor(r -> {
@@ -59,7 +62,7 @@ public class LayoutSettingsAdapterTest {
     private final SettingsRegistry registry = new SettingsRegistry(which -> {
         throw new AssertionError("a layout id reads no registry store");
     }, Collections.emptyList(), Collections.singletonList(
-        new LayoutSettingsAdapter(store, main, () -> redressed++)));
+        new LayoutSettingsAdapter(store, main)));
 
     private boolean searchField(String kind) throws Exception {
         return new JSONObject(LayoutCommand.get(store, kind)).optBoolean("search_field", false);
@@ -75,7 +78,7 @@ public class LayoutSettingsAdapterTest {
         assertTrue(written.containsKey("home"));
         assertNull("the Terminal's document is not rewritten", written.get("terminal"));
         assertEquals("true", registry.get("layout.home.search_field"));
-        assertEquals(1, redressed);
+        assertEquals(1, told);
     }
 
     @Test
@@ -96,7 +99,7 @@ public class LayoutSettingsAdapterTest {
         assertNotNull(refusal);
         assertTrue(refusal.reason, refusal.reason.contains("search_field"));
         assertTrue(written.isEmpty());
-        assertEquals(0, redressed);
+        assertEquals(0, told);
     }
 
     @Test
@@ -136,7 +139,7 @@ public class LayoutSettingsAdapterTest {
             .contains("search_field"));
         assertNull(registry.check("layout.display.search_field", "true"));
         assertTrue(written.isEmpty());
-        assertEquals(0, redressed);
+        assertEquals(0, told);
     }
 
     @Test
@@ -156,28 +159,6 @@ public class LayoutSettingsAdapterTest {
             assertEquals("fake-main", thread);
             assertFalse(thread.equals(caller));
         }
-    }
-
-    @Test
-    public void everyLayoutIdMarkedListenerRedressesWhenItIsSaved() {
-        store.load();
-        registry.set("layout.home.search_field", "true");
-        redressed = 0;
-        com.termux.shared.termux.settings.registry.SettingAdapter adapter =
-            new LayoutSettingsAdapter(store, main, () -> redressed++);
-        int checked = 0;
-        for (com.termux.shared.termux.settings.registry.SettingDeclaration each
-                : adapter.declarations()) {
-            if (each.refresh != com.termux.shared.termux.settings.registry.SettingRefresh.LISTENER
-                    || !adapter.overrides(each)) continue;
-            String value = adapter.get(each);
-            int before = redressed;
-            SettingsRegistry.Outcome outcome = adapter.set(each, value);
-            if (outcome.refusal() != null) continue; // a field the verb will not rewrite as it stands
-            assertEquals(each.id, before + 1, redressed);
-            checked++;
-        }
-        assertTrue("some layout field saved and redressed", checked > 0);
     }
 
     @Test
@@ -217,7 +198,7 @@ public class LayoutSettingsAdapterTest {
                 @Override public <T> T call(@NonNull Callable<T> work) throws Exception {
                     throw new java.util.concurrent.TimeoutException("java.util.concurrent noise");
                 }
-            }, () -> { })));
+            })));
         assertEquals(LayoutSettingsAdapter.NOT_ANSWERED,
             silent.set("layout.home.search_field", "true").refusal().reason);
         assertEquals(LayoutSettingsAdapter.NOT_ANSWERED,
@@ -255,7 +236,7 @@ public class LayoutSettingsAdapterTest {
         SettingsRegistry counted = new SettingsRegistry(which -> {
             throw new AssertionError("a layout id reads no registry store");
         }, Collections.emptyList(), Collections.singletonList(
-            new LayoutSettingsAdapter(store, counting, () -> redressed++)));
+            new LayoutSettingsAdapter(store, counting)));
         com.termux.shared.termux.settings.registry.SettingsApplier applier =
             new com.termux.shared.termux.settings.registry.SettingsApplier(
                 new com.termux.shared.termux.settings.registry.SettingsApplier.Host() {
@@ -270,7 +251,8 @@ public class LayoutSettingsAdapterTest {
                     + "layout.terminal.search_field = true"), counting);
         assertTrue(answer.toString(), answer.getBoolean("ok"));
         assertEquals(1, hops[0]);
-        assertEquals(3, redressed);
+        // A Display page wears the Terminal's layout, so the third line changes nothing.
+        assertEquals(2, told);
     }
 
     @Test

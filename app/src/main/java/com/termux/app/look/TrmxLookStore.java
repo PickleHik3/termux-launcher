@@ -63,6 +63,9 @@ public interface TrmxLookStore {
         int edgeWidth();
 
         void setEdgeWidth(int percent);
+
+        /** Whether one of the three is stored under {@code key}, so that a write there changes the Look. */
+        boolean keeps(@NonNull String key);
     }
 
     /**

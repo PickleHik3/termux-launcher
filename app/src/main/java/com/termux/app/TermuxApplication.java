@@ -263,8 +263,7 @@ public class TermuxApplication extends Application {
             if (isTermuxFilesDirectoryAccessible) com.termux.app.assistant.LauncherSkill.start(context);
         }
         // terl.conf: one watch, and a check for a file changed while the app was not running.
-        com.termux.app.settings.TrmxConfWatcher.start(context,
-            () -> com.termux.app.terminal.TerminalActionDispatcher.getInstance().redressChrome());
+        com.termux.app.settings.TrmxConfWatcher.start(context);
         // Init TermuxShellEnvironment constants and caches after everything has been setup including termux-am-socket server
         TermuxShellEnvironment.init(this);
         if (isTermuxFilesDirectoryAccessible) {

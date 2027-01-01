@@ -1312,8 +1312,6 @@ com.termux.app.place.layout.LayoutKind.title
 com.termux.app.place.layout.Layouts.shipped()
 com.termux.app.settings.DockLayoutSettingsAdapter.claims(String)
 com.termux.app.settings.LiveBlurSettingAdapter.Memory
-com.termux.app.settings.LookCommand.handle(LookGrid, TerminalBackground, JSONObject)
-com.termux.app.settings.LookSettingsAdapter.new(LookGrid, TerminalBackground, Runnable)
 com.termux.app.settings.RunnableChoices.new(boolean, boolean)
 com.termux.app.settings.TermuxPropertiesFile.withoutProperty(List, String)
 com.termux.app.settings.WhatsNewNotes.Notes.version

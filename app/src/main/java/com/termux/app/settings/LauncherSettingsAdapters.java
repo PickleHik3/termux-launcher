@@ -16,8 +16,7 @@ import java.util.List;
 /**
  * The Settings registry's adapters over the stores the {@code look} and {@code layout} verbs use:
  * the look grid and the layout documents, on the device. Every door that builds the registry
- * (launcherctl, the Settings rows) passes {@link #forDevice}, so all of them see the same ids. The
- * chrome re-dress is the door's own, handed in as {@code redress}.
+ * (launcherctl, the Settings rows) passes {@link #forDevice}, so all of them see the same ids.
  */
 public final class LauncherSettingsAdapters {
 
@@ -25,8 +24,7 @@ public final class LauncherSettingsAdapters {
 
     /** The device's adapters; nothing is read until an id is asked for. */
     @NonNull
-    public static List<SettingAdapter> forDevice(@NonNull Context context,
-                                                 @NonNull Runnable redress) {
+    public static List<SettingAdapter> forDevice(@NonNull Context context) {
         Context app = context.getApplicationContext() != null ? context.getApplicationContext()
             : context;
         List<SettingAdapter> adapters = new ArrayList<>();
@@ -37,9 +35,9 @@ public final class LauncherSettingsAdapters {
                 preferences.getSharedPreferences());
             adapters.add(new TrmxLookSettingsAdapter(new com.termux.app.look.StoredTrmxLookStore(
                 backing, java.util.Collections.singletonList(com.termux.app.look.TrmxLooks.shipped()),
-                com.termux.app.look.StoredTrmxLookStore.physicalOver(preferences)), redress));
+                com.termux.app.look.StoredTrmxLookStore.physicalOver(preferences))));
             adapters.add(new LookSettingsAdapter(preferences.lookGrid(),
-                terminalBackground(preferences), redress, TrmxLookSettingsAdapter::claims));
+                terminalBackground(preferences), TrmxLookSettingsAdapter::claims));
             adapters.add(new EffectsPresetAdapter(EffectsPresetAdapter.over(
                 EffectsPreset.of(app, preferences))));
             adapters.add(new LiveBlurSettingAdapter(LiveBlurSettingAdapter.over(app, preferences)));
@@ -56,7 +54,7 @@ public final class LauncherSettingsAdapters {
             adapters.add(new InputMethodAdapter(InputMethodAdapter.over(preferences)));
         }
         adapters.add(new LayoutSettingsAdapter(LayoutStore.shared(app),
-            LayoutSettingsAdapter.DEVICE, redress));
+            LayoutSettingsAdapter.DEVICE));
         adapters.add(new UseAsAdapter(UseAsAdapter.over(app)));
         adapters.add(new StartInAdapter(StartInAdapter.over(app)));
         adapters.add(new DockLayoutSettingsAdapter(com.termux.app.controlbar.dock.DockLayoutStore.shared(app)));
