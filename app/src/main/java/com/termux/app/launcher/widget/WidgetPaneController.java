@@ -639,6 +639,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         sweepUninstalled();
         render();
         builtins.services().onHostStart();
+        tellLoss();
     }
     /** Draw the pane again from the repository — the layout under it changed without a grid change. */
     public void redraw() { render(); }
@@ -652,6 +653,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** Home's grid as it is laid out now: the cells a box of pixels takes. */
     @NonNull public WidgetGridMetrics gridMetrics() { return pane.grid().metrics(); }
     public void onStop() {
+        pane.dropUnseenNotice();
         hold = null;
         hideDropTargets();
         dismissFolderPopup();
@@ -674,6 +676,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     public void onWallPageLeaving() {
         dismissFolderPopup();
+        pane.dropUnseenNotice();
         pane.grid().setPageAtRest(false);
     }
 
@@ -692,6 +695,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // the page the wall bound it to while the wall is elsewhere: the wall turns it, a border
         // drag back off the first window included (PaneWallController.onWallDragBegin).
         pane.grid().setPageAtRest(shown);
+        if (shown) tellLoss();
+    }
+
+    /**
+     * Android knew none of its widgets any more, so they went together: one sentence for all of them, on Home. They go
+     * as the launcher starts, before there is a picture and maybe with a Workspace in front, so it is owed until it has
+     * stood in front of the user for its time.
+     */
+    private void tellLoss() {
+        if (!widgets.repository().lossUntold() || !host.isWidgetSurfaceShowing()) return;
+        pane.showNotice(pane.getContext().getString(R.string.widget_wall_reset),
+            () -> widgets.repository().lossTold());
     }
 
     /** How many Home pages there are. */
@@ -2594,11 +2609,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (result == LauncherWidgetHostController.AddResult.REMOVE_FAILED) {
             pane.showNotice(pane.getContext().getString(R.string.widget_remove_failed));
         }
-        // Android knew none of its widgets any more, so they went together: one sentence for all of them. It is
-        // not said twice, as there is nothing left to lose.
-        if (result == LauncherWidgetHostController.AddResult.WIDGETS_LOST) {
-            pane.showNotice(pane.getContext().getString(R.string.widget_wall_reset));
-        }
+        if (result == LauncherWidgetHostController.AddResult.WIDGETS_LOST) tellLoss();
     }
 
     @Override public void onAnswered(@NonNull LauncherWidgetHostController.AddResult result) {

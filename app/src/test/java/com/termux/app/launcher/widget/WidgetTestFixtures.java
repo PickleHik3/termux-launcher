@@ -43,12 +43,14 @@ final class WidgetTestFixtures {
     }
 
     static final class Memory implements LauncherWidgetRepository.Storage {
-        String value; boolean fail;
+        String value; boolean fail, untold;
         /** Writes let through before one is refused (that one only); -1 refuses none this way. */
         int failAfter = -1;
         /** Refuses any write whose payload it accepts; null refuses none this way. */
         java.util.function.Predicate<String> refuse;
         @Override public String read() { return value; }
+        @Override public boolean lossUntold() { return untold; }
+        @Override public void setLossUntold(boolean untold) { this.untold = untold; }
         @Override public boolean write(String value) {
             if (fail) return false;
             if (failAfter == 0) { failAfter = -1; return false; }
