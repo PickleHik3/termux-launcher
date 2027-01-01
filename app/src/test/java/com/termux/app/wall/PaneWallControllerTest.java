@@ -647,6 +647,24 @@ public class PaneWallControllerTest {
         assertEquals("HOME home=true terminal=false off=1", seen.get(1));
     }
 
+    /** The Dock's pages follow the wall by this alone (#564): before a commit, before a rest, and as the pages are read. */
+    @Test public void theWallSaysThatItsFrontMayHaveChangedBeforeItCommitsAndLands() {
+        java.util.List<String> told = new java.util.ArrayList<>();
+        controller.setLanding(new WallLanding() {
+            @Override public void frontChanged() { told.add("front"); }
+            @Override public void committed(PageKind page) { told.add("committed"); }
+            @Override public void landed(PageKind page) { told.add("landed"); }
+        });
+
+        controller.onWallCellChanged(wall.currentPageId(), PageKind.HOME);
+        controller.onWallCellSettled(wall.currentPageId(), PageKind.HOME);
+        assertEquals(java.util.Arrays.asList("front", "committed", "front", "landed"), told);
+
+        told.clear();
+        controller.refreshPages();
+        assertEquals("the Assistant's page may have come or gone", java.util.Collections.singletonList("front"), told);
+    }
+
     // ---- The display's frame lent to a tiling window (#419) ------------------------------------
 
     /** A Display window on the tiling desktop, holding the frame the way the activity lends it. */
