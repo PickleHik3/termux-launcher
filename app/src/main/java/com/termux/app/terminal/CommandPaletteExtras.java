@@ -130,7 +130,7 @@ final class CommandPaletteExtras {
 
         /** Pages about driving the app from programs: a person is after the others first. */
         private boolean forPrograms() {
-            return target.startsWith("LauncherCtl") || target.startsWith("Developer_Docs");
+            return target.startsWith("LauncherCtl");
         }
 
         private int score(@NonNull List<String> query) {

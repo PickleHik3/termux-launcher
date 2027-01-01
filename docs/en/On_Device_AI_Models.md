@@ -134,7 +134,7 @@ refused, show **Add token**. A link import that needs signing in shows **Sign in
 
 From a shell: `tai downloads`, `tai download-pause`, `tai download-resume`, `tai download-now` and
 `tai download-cancel` with a model id, and `tai import <path> [model-id]` for a file or folder
-already on the phone.
+already on the phone. `tai import` uses the file where it is, so keep it there.
 
 ## Supported model names
 <!-- asked: how do I type the right model name | I entered the wrong model name | model name list -->
