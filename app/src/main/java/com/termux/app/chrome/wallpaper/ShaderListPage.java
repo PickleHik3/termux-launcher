@@ -353,6 +353,7 @@ public final class ShaderListPage {
             final List<ShaderExamples.Example> bundled = ShaderExamples.load(app);
             String playing = null;
             for (ShaderStore.Entry e : ShaderStore.list(app)) {
+                if (VisitShaders.isOff(e.id)) continue;
                 String source = ShaderStore.readText(ShaderStore.sourceFile(app, e.id));
                 // Cleared away since it was listed (ShippedShaders.sweep, on the host's worker).
                 if (source == null && !ShaderStore.sourceFile(app, e.id).isFile()) continue;

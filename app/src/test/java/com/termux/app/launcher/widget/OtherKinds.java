@@ -80,7 +80,7 @@ final class OtherKinds {
     /** One change of any of them, or none where it cannot be made now; what it was. */
     @NonNull
     String change(@NonNull Random random) throws Exception {
-        switch (random.nextInt(8)) {
+        switch (random.nextInt(11)) {
             case 0: return dockKey(random);
             case 1: {
                 String key = "Char:" + (char) ('a' + random.nextInt(3));
@@ -101,6 +101,17 @@ final class OtherKinds {
             case 4: return press(WallpaperCardRig.Page.PHOTO, "Recent photo " + (1 + random.nextInt(2)));
             case 5: return press(WallpaperCardRig.Page.VIDEO, new String[] {"15 fps", "30 fps", "60 fps"}[random.nextInt(3)]);
             case 6: return press(WallpaperCardRig.Page.SHADER, random.nextBoolean() ? "Rain" : "Waves");
+            case 7:
+            case 8: {
+                String name = random.nextBoolean() ? "Rain" : "Waves";
+                if (!mWallpaper.openEditor(name, " " + random.nextInt(1000))) return "no " + name + " to apply";
+                return name + ": " + pressHere("Apply");
+            }
+            case 9: {
+                String name = random.nextBoolean() ? "Rain" : "Waves";
+                if (!mWallpaper.openEditor(name, "")) return "no " + name + " to delete";
+                return name + ": " + pressHere("Delete");
+            }
             default: return press(WallpaperCardRig.Page.SHADER, "Back to photo");
         }
     }
@@ -116,6 +127,11 @@ final class OtherKinds {
     @NonNull
     private String press(@NonNull WallpaperCardRig.Page page, @NonNull String control) throws Exception {
         mWallpaper.show(page);
+        return pressHere(control);
+    }
+
+    @NonNull
+    private String pressHere(@NonNull String control) throws Exception {
         View view = mWallpaper.controls().get(control);
         if (view == null) return "no " + control + " to press";
         view.performClick();

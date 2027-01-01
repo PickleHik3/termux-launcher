@@ -135,8 +135,13 @@ public final class ShaderEditorPage {
         /** An image the draft no longer uses and never saved: delete the file. */
         void onDropFile(@NonNull String id, @NonNull String name);
 
-        /** Delete, confirmed. */
+        /** Delete, confirmed where it {@link #deletesForGood}. */
         void onDelete(@NonNull String id);
+
+        /** Whether Delete asks first: no Undo brings the shader back. */
+        default boolean deletesForGood() {
+            return true;
+        }
 
         /** Share, with the draft as it is now, as a file another phone can add. */
         default void onShare(@NonNull Draft draft) {}
@@ -997,6 +1002,10 @@ public final class ShaderEditorPage {
     }
 
     private void confirmDelete() {
+        if (!mActions.deletesForGood()) {
+            mActions.onDelete(mId);
+            return;
+        }
         new MaterialAlertDialogBuilder(mContext)
             .setTitle(R.string.shader_delete_confirm)
             .setPositiveButton(R.string.shader_delete_yes, (d, w) -> mActions.onDelete(mId))

@@ -1494,7 +1494,7 @@ public class DepthEffectsTest {
                 return true;
             }
 
-            @Override public void commit() {
+            @Override public void commit(@androidx.annotation.NonNull Runnable over) {
             }
         });
         close(true);
@@ -1640,7 +1640,7 @@ public class DepthEffectsTest {
                 return true;
             }
 
-            @Override public void commit() {
+            @Override public void commit(@androidx.annotation.NonNull Runnable over) {
             }
         });
         close(true);

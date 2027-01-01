@@ -43,7 +43,7 @@ import java.util.List;
  */
 public final class ShaderStore {
 
-    static final String WALLPAPER_DIR = "wallpaper";
+    public static final String WALLPAPER_DIR = "wallpaper";
     static final String SHADERS_DIR = "shaders";
     public static final String SOURCE_FILE = "source.glsl";
     public static final String META_FILE = "meta.json";

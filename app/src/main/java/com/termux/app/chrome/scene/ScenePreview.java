@@ -85,6 +85,12 @@ public final class ScenePreview {
         LISTENERS.remove(listener);
     }
 
+    /** The files of what plays were written by someone else: who draws it reads them again. */
+    @MainThread
+    public static void reread() {
+        notifyListeners();
+    }
+
     private static void notifyListeners() {
         for (Runnable r : new ArrayList<>(LISTENERS)) r.run();
     }
