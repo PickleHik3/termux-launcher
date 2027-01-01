@@ -3767,7 +3767,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > com.termux.app.controlbar.dock.DockLayout.UNITS) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = along.span(item);
-                com.termux.app.controlbar.dock.DockGrid.Span across = mButtonRows.across(row, page, item, x, right, gap);
+                com.termux.app.controlbar.dock.DockGrid.Span across = mButtonRows.across(row, item, x, right, gap);
                 float middle = (across.from + across.to) / 2f;
                 float thick = Math.min(tool, across.length());
                 switch (item.block()) {

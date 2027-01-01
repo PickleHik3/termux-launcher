@@ -168,4 +168,42 @@ public class SideDockLanesTest {
         for (RectF app : view.mPinnedCells) assertEquals("Search is beside the clock, not the apps", tall.centerX(), app.centerX(), 0.5f);
         assertEquals("the clock has one lane of two", tall.width() / 2f, view.mStatusItems.get(0).rect.width(), 0.5f);
     }
+
+    /** A group's plate stands in its own lanes, so what it holds stands on it, whatever is beside one or none of them. */
+    @Test public void whatAGroupHoldsStandsOnItsPlate() {
+        for (String under : new String[] {"", ".*60% keyboard*20%", ".*80% keyboard*20%", ".*60% keyboard*40%"}) {
+            for (String group : new String[] {"search*20% weather*20%", "battery*20% clock*20%"}) {
+                ControlBarView view = side(true, 380, 1f, "chip*30% assistant:status*30%x2 (" + group + ")", under);
+                String what = group + " over " + under;
+                assertApart(what, view);
+                assertEquals(what, 1, view.mButtonPills.size());
+                RectF plate = new RectF(view.mButtonPills.get(0));
+                assertTrue(what + ": one lane of two", plate.width() < view.getWidth() * 0.6f);
+                plate.inset(-0.5f, -0.5f);
+                int on = 0;
+                for (int i = 0; i < view.mStatusItems.count(); i++) {
+                    RectF item = view.mStatusItems.get(i).rect;
+                    if (item.centerY() < plate.top || item.centerY() > plate.bottom) continue;
+                    assertTrue(what + ": " + view.mStatusItems.get(i).block + " " + item + " on " + plate, item.left >= plate.left && item.right <= plate.right);
+                    on++;
+                }
+                assertEquals(what, group.startsWith("search") ? 1 : 2, on);
+            }
+        }
+    }
+
+    /** A group as wide as the column leaves an item with nothing beside it in the middle of it, as the column does. */
+    @Test public void inAGroupAcrossTheColumnAnItemStandsInTheMiddle() {
+        ControlBarView view = side(true, 380, 1f, "assistant:status*30%x2 (clock*35% battery*35%)x2", ".*65% search*35%");
+        RectF plate = view.mButtonPills.get(0);
+        for (int i = 0; i < view.mStatusItems.count(); i++) {
+            RectF item = view.mStatusItems.get(i).rect;
+            switch (view.mStatusItems.get(i).block) {
+                case CLOCK: assertEquals(plate.centerX(), item.centerX(), 1f); break;
+                case BATTERY: assertTrue("Search is beside it", item.right <= plate.centerX() + 1f); break;
+                default: break;
+            }
+        }
+        assertApart("a group across the column", view);
+    }
 }
