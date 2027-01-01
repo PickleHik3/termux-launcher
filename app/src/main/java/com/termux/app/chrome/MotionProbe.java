@@ -155,6 +155,7 @@ public final class MotionProbe {
     }
 
     /** Writes what moved in {@code root}'s window since it was last read. */
+    @RequiresApi(Build.VERSION_CODES.Q)
     void read(@NonNull View root) {
         Map<View, Seen> views = mWindows.get(root);
         if (views == null) mWindows.put(root, views = new WeakHashMap<>());
@@ -173,6 +174,7 @@ public final class MotionProbe {
         if (parallax != null) write(mWallpaper, -parallax.offsetPx(), -parallax.offsetYPx(), 0f, 0f, 1f);
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private void walk(@NonNull Map<View, Seen> views, @NonNull View view, @NonNull String parent, float x, float y,
                       float scaleX, float scaleY, float alpha, int min, boolean isRoot) {
         if (view.getVisibility() != View.VISIBLE) return;
