@@ -3188,7 +3188,26 @@ public final class EditModeController {
         // Nothing it knows: the card of the place in front (Home on Home, Workspace on a Workspace).
         if (mSelection.isEmpty()) selectThing(placeThing(), false, false);
         refresh();
+        if (opening) layOutNow();
         place();
+    }
+
+    /**
+     * Gives a new overlay its size from the layer it stands in, ahead of the window's next layout: that layout is drawn
+     * before {@link #place} could answer it, with the sheet at the top of the screen for one frame.
+     */
+    private void layOutNow() {
+        FrameLayout overlay = mOverlay;
+        if (overlay == null || !(overlay.getParent() instanceof View)) return;
+        View layer = (View) overlay.getParent();
+        int left = layer.getPaddingLeft();
+        int top = layer.getPaddingTop();
+        int width = layer.getWidth() - left - layer.getPaddingRight();
+        int height = layer.getHeight() - top - layer.getPaddingBottom();
+        if (width <= 0 || height <= 0) return;
+        overlay.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        overlay.layout(left, top, left + width, top + height);
     }
 
     /** Selects {@code thingId} alone and raises its card, moving to the place it is edited on. */

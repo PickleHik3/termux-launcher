@@ -166,6 +166,24 @@ public class EditModeControllerTest {
         assertFalse("the crop left the overlay", crop.getParent() != null);
     }
 
+    /** The window draws its first layout before the screen could be stood again: the sheet is in its place by then. */
+    @Test public void theFirstLayoutHasTheSheetInItsPlace() {
+        controller.leave();
+        ShadowLooper.idleMainLooper();
+        assertFalse(controller.isOpen());
+        controller.open(null);
+        ViewGroup overlay = (ViewGroup) layer.getChildAt(layer.getChildCount() - 1);
+        int cards = 0;
+        for (int i = 0; i < overlay.getChildCount(); i++) {
+            View view = overlay.getChildAt(i);
+            if (!(view instanceof android.widget.ScrollView) || view.getVisibility() != View.VISIBLE) continue;
+            cards++;
+            int top = ((FrameLayout.LayoutParams) view.getLayoutParams()).topMargin;
+            assertTrue("the card stands in the lower part of the screen, not at " + top, top > layer.getHeight() / 3);
+        }
+        assertEquals("one card is up", 1, cards);
+    }
+
     /** A card opened from another card's door: Back goes up to that card, a mode it opened folds first. */
     @Test public void backGoesUpOneCardFromANestedCard() {
         final boolean[] mode = {true};
