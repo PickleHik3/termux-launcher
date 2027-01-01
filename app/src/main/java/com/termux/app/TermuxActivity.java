@@ -24411,6 +24411,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mHomePagesDrag;
         });
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
+        com.termux.app.chrome.MotionProbe.watch(mWallpaperParallax);
         mShellWatch = newShellWatch();
         if (mIsVisible) mShellWatch.start();
         // The wallpaper goes with the stack and with the windows of the Workspace in front (WallMap).
