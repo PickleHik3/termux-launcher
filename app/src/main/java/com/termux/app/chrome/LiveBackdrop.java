@@ -465,7 +465,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     /**
      * The full-resolution layer HWUI gives a Live surface's effect node, in px: the node carries
      * an image filter, so it is drawn offscreen at its own bounds, the surface and its blur margin
-     * on each side (live window residency section 1.5). {@link #BUDGET_BYTES} never counted it;
+     * on each side (live window residency). {@link #BUDGET_BYTES} never counted it;
      * the residency's area budget does ({@link #residentBudgetBytes}).
      */
     public static long effectAreaPx(int width, int height, int marginPx) {

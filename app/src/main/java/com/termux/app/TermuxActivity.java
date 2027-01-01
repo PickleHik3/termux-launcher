@@ -9042,7 +9042,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mLinuxWindows != null && level >= TRIM_MEMORY_RUNNING_CRITICAL) mLinuxWindows.onTrimMemory();
         // The Dock's App buttons give their icons back to the icon store's budget once hidden.
         if (mControlBar != null) mControlBar.onTrimMemory(level);
-        // Live window residency (section 4.8): views beyond the adjacent ring, and from
+        // Live window residency: views beyond the adjacent ring, and from
         // RUNNING_LOW every place but the one in front, let go; the shells keep running.
         if (mTilingDesktop != null) {
             mTilingDesktop.onTrimMemory(level);

@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A Trmx pane's titlebar ({@code docs/architecture/wall-and-workspaces.md}): one thin glass bar flush
+ * A Trmx pane's titlebar: one thin glass bar flush
  * with the pane's top edge (or its bottom), geometry from {@link TitleBar}. On its left a sole
  * pane's name, or a tab group's tabs ({@link TabStripLayout}); on its right the pane pill.
  *

@@ -1,7 +1,7 @@
 # Pong, starting on Home 2 (the page next to the Terminal), keyboard up on the Terminal
 # (1080x2412). Swipe to the Terminal and back across the wallpaper, five times: the slide that
 # carries the keyboard and extra-keys glass in and out. Live blur's cost gate
-# (ADR 0021).
+# (the limits are in gfxbench.sh).
 repeat 5
 swipe 850 700 150 700 300
 sleep 1

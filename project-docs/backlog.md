@@ -137,6 +137,11 @@ The specs of finished work are gone from `active/`. This is what they still list
 | Overview in the command palette's frame, standing on the Dock: hold, slide to a Workspace and let go | `workspace-navigation-2026-12-09` | Planned, not built. Overview has changed since, so ask first. |
 | Pointer lock and relative pointer for Linux apps, for games and 3D programs | `terl-switcher-auto-trackpad-2026-11-29`, section D | Out of scope then. `wayland-host/` has neither protocol. |
 | Wayland windows on a 32-bit phone | `linux-windows-wayland-2026-11-24`, "Open" | Built for it, never run on one. |
-| One module for the two places that decide a model's load, no `TaiAcceleratorFallback` side channel, and no second benchmark route (`/v1/ai/runtime/benchmark`) | `tai-feature-load-plan-2026-10-08`, "Not in step 1" | The side channel and the route are still there. |
+| Remove the `TaiAcceleratorFallback` side channel | `tai-feature-load-plan-2026-10-08`, "Not in step 1" | Still there. The spec also wanted the native benchmark route gone; that one is documented now, as `tai benchmark --native`. |
 | A dotted strip of glyph bottoms under the top bar of a bare window with small corners | `bare-single-window-2026-12-16`, "Build notes" | Seen on an emulator on 2026-12-16, not looked at since. Aligning the grid to the bar would end it. |
 | Popups: TalkBack is not kept inside a modal one, and generic menus lost Material's motion | `terl-glass-sliders-2026-12-02`, "Owed" | From a review on 2026-12-02, not looked at since. |
+| Every popup wears glass | `terl-glass-sliders-2026-12-02`, decision 9 | `WorkspaceMenu` and `WidgetGridSizePopup` are still plain. |
+| An app's own "Opens as" and "Opens on" for Linux apps | `tiling-desktop-2026-11-27`, "Per-app rules" | Not built. `X11AppSettings` has touch, scale, graphics and paste. |
+| A stream of events from `launcherctl`: windows, focus, Workspaces | `tiling-desktop-2026-11-27`, "launcherctl" | Not built. |
+| A wallpaper clip that plays as the phone unlocks, and packs of such pairs from a repository `tlwalls` | `fancier-glass/SPEC`, sections 5 and 7 | Not built. ADR 0005 calls them later slices. |
+| The old names in code: the shipped extra-keys row says `tool:session.browser` and `tool:session.new`, and Home is `wall.widgets` and the page id `widgets` | `action-set-2026-12-08`, "Not in this pass" | They work through aliases. Home's stored name would need one too. |
