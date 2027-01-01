@@ -718,7 +718,8 @@ start_suite() {
 PHONE_LOG="$WT_DIR/cut-phone.log" PHONE_SHOTS="$WT_DIR/cut-phone"
 phone_check() {
     local lease ok=1 apk="$PRE_WT/app/build/outputs/apk/staging/termux-app_apt-android-7-staging_arm64-v8a.apk"
-    "$AD" -s "$PHONE" lease acquire --wait --for 60 "v$VERSION: install the drop and go through it" & lease=$!
+    # --must waits half an hour, --wait alone a few minutes; an ad without --must takes the last word as the purpose.
+    "$AD" -s "$PHONE" lease acquire --wait --must --for 60 "v$VERSION: install the drop and go through it" & lease=$!
     (cd "$PRE_WT" && TERMUX_APP_VERSION_NAME="$VERSION+dev.$(git rev-parse --short=9 HEAD)" \
         "${GRADLE_CMD[@]}" -q -Pghostty=true :app:assembleStaging) || { stop_job "$lease"; echo "the staging build failed"; return 1; }
     # Once the phone has had a build with the release key it takes only that key (ADR 0088). A copy, so that
