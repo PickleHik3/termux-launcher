@@ -89,6 +89,9 @@ public class AssistantPageView extends PaneContentFrame
         setClipChildren(false);
         glass = new PaneGlassBackdropView(context);
         glass.wearAs(com.termux.app.look.Wearer.TILED_WINDOW);
+        glass.setOnHidesGroundChanged(() -> {
+            if (!framed && inDock == null) layVeil();
+        });
         glass.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         glass.setVisibility(GONE);
         addView(glass, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -490,7 +493,10 @@ public class AssistantPageView extends PaneContentFrame
      * window.
      */
     private void layVeil() {
-        AssistantUi.setVisible(veil, android.graphics.Color.alpha(veilColor) == 255 || slabWorn && glass.hidesGround());
+        boolean shown = android.graphics.Color.alpha(veilColor) == 255 || slabWorn && glass.hidesGround();
+        // Not gone: a live picture is ready inside a pre-draw, and the veil leaves in that same frame, without a layout.
+        int visibility = shown ? VISIBLE : INVISIBLE;
+        if (veil.getVisibility() != visibility) veil.setVisibility(visibility);
     }
 
     /**

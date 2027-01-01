@@ -166,7 +166,7 @@ public class AssistantPaneLiveGlassTest {
         view.applyStyle(style);
         assertEquals("as see-through as a window", window[0].colour, laid[0]);
         // No Blur here: the screen's own ground is seen through the glass, so the page lays none over it.
-        assertEquals(View.GONE, view.getChildAt(1).getVisibility());
+        assertEquals(View.INVISIBLE, view.getChildAt(1).getVisibility());
         view.groundMayHaveMoved();
         assertEquals("asked again, the same", window[0].colour, laid[0]);
 
@@ -217,7 +217,7 @@ public class AssistantPaneLiveGlassTest {
         });
         com.termux.app.look.TrmxGlass.Worn windows = SheetLook.trmxLook(null).wear(com.termux.app.look.Wearer.TILED_WINDOW);
         return com.termux.app.tiling.desktop.WindowGround.at(new com.termux.app.glass.WindowSpot(new Rect(), com.termux.app.glass.WindowSpot.ASSISTANT, 0),
-            glass, new com.termux.app.tiling.desktop.PaneGroundTint(() -> null, (hue, amount, on) -> on), windows, 4.5d,
+            glass, new com.termux.app.tiling.desktop.PaneGroundTint(() -> null, (hue, amount, on) -> on), windows, 4.5d, true,
             0xFF101418, 0xFFE3E2E6, 0xFF101418, 0xFFE3E2E6);
     }
 

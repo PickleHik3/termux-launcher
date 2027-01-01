@@ -36,25 +36,26 @@ public final class WindowGround {
     /**
      * The ground at {@code spot} in the terminals' {@code background} and {@code foreground}; in the theme's own
      * {@code surface} and {@code onSurface} where the terminals wear a light scheme in the dark theme: a page has no
-     * light side there.
+     * light side there. Its words are pale where a terminal's are {@code heldPale}, else on the side that reads.
      */
     @NonNull
     public static WindowGround at(@NonNull WindowSpot spot, @NonNull GlassService glass, @NonNull PaneGroundTint tint,
-                                  @NonNull TrmxGlass.Worn windows, double target, @ColorInt int background,
-                                  @ColorInt int foreground, @ColorInt int surface, @ColorInt int onSurface) {
-        boolean pale = paler(foreground, background);
-        if (!pale && paler(onSurface, surface)) {
+                                  @NonNull TrmxGlass.Worn windows, double target, boolean heldPale,
+                                  @ColorInt int background, @ColorInt int foreground, @ColorInt int surface, @ColorInt int onSurface) {
+        boolean night = paler(onSurface, surface);
+        if (night && !paler(foreground, background)) {
             background = surface;
             foreground = onSurface;
-            pale = true;
         }
         int ground = tint.shell(background) | 0xFF000000;
         int alpha = glass.paneGroundAlpha(spot, PaneLook.glassAlpha(windows.opacityPercent), ground, foreground);
         int colour = (alpha << 24) | (ground & 0xFFFFFF);
         int behind = alpha >= 255 ? ground : glass.behindPane(spot, foreground);
         // Where no wallpaper shows, a window's own background is all there is.
-        if (Color.alpha(behind) == 0) return new WindowGround(ground, ground, pale, target);
-        return new WindowGround(colour, ContrastFloor.composite(colour, behind), pale, target);
+        if (Color.alpha(behind) == 0) colour = ground;
+        int face = Color.alpha(behind) == 0 ? ground : ContrastFloor.composite(colour, behind);
+        boolean pale = night || heldPale || paler(ContrastFloor.atLeast(foreground, face, target), face);
+        return new WindowGround(colour, face, pale, target);
     }
 
     private static boolean paler(@ColorInt int text, @ColorInt int ground) {

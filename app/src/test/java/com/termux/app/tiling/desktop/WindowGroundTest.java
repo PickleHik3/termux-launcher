@@ -34,12 +34,21 @@ public class WindowGroundTest {
 
     /** What a window over {@code wallpaper} answers, the floor lifting all the way in the dark theme. */
     private static GlassService over(int wallpaper, boolean heldPale) {
+        return over(wallpaper, heldPale, -1);
+    }
+
+    /** The same through windows that are nearly clear. */
+    private static GlassService clearOver(int wallpaper) {
+        return over(wallpaper, false, 20);
+    }
+
+    private static GlassService over(int wallpaper, boolean heldPale, int fixedAlpha) {
         GlassService glass = new GlassService(new FramePipeline());
         glass.setInkEngine(new GlassService.InkEngine() {
             @Override public int ink(@NonNull Rect rect, float opacity, int tintRgb, boolean overGround, int themeInk) { return themeInk; }
             @Override public int face(@NonNull Rect rect, float opacity, int tintRgb) { return 0; }
             @Override public int paneGroundAlpha(@NonNull WindowSpot spot, int lookAlpha, int ground, int foreground) {
-                return PaneInkFloor.groundAlpha(heldPale, lookAlpha, wallpaper, ground, foreground);
+                return fixedAlpha >= 0 ? fixedAlpha : PaneInkFloor.groundAlpha(heldPale, lookAlpha, wallpaper, ground, foreground);
             }
             @Override public int behindPane(@NonNull WindowSpot spot, int foreground) { return wallpaper; }
             @Override public int generation() { return 0; }
@@ -48,8 +57,16 @@ public class WindowGroundTest {
     }
 
     private WindowGround at(GlassService glass, int background, int foreground, int surface, int onSurface) {
-        return WindowGround.at(SPOT, glass, new PaneGroundTint(() -> null, (hue, amount, on) -> on), windows, 4.5d, background, foreground,
+        return WindowGround.at(SPOT, glass, new PaneGroundTint(() -> null, (hue, amount, on) -> on), windows, 4.5d, false, background, foreground,
             surface, onSurface);
+    }
+
+    /** Nearly clear windows in the light theme over a dark wallpaper: a terminal's text turns pale there, and the page's side with it. */
+    @Test
+    public void onAClearWindowTheWallpaperPicksTheSide() {
+        assertTrue(at(clearOver(0xFF1A1C22), 0xFFFDF6E3, 0xFF073642, 0xFFF8F9FF, 0xFF191C20).pale);
+        assertFalse(at(clearOver(0xFFE8E4DA), 0xFFFDF6E3, 0xFF073642, 0xFFF8F9FF, 0xFF191C20).pale);
+        assertFalse("a dark scheme's, where its pale text would not read", at(clearOver(0xFFF3EEE6), DARK, PALE, 0xFFF8F9FF, 0xFF191C20).pale);
     }
 
     @Test

@@ -1502,7 +1502,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return com.termux.app.tiling.desktop.WindowGround.at(
                 new com.termux.app.glass.WindowSpot(onScreen, com.termux.app.glass.WindowSpot.ASSISTANT, 0), mGlass,
                 paneGroundTint(), trmxLooks().wear(com.termux.app.look.Wearer.TILED_WINDOW),
-                com.termux.app.terminal.TerminalPalette.contrastFloor(mPreferences),
+                com.termux.app.terminal.TerminalPalette.contrastFloor(mPreferences), paneInkHeldPale(),
                 palette[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND],
                 palette[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND], surface, onSurface);
         }
