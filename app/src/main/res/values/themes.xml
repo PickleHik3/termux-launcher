@@ -30,7 +30,7 @@
     </style>
 
     <!-- What a home screen widget takes from a theme: how a touch shows. Its colours are resources. -->
-    <style name="Theme.TermuxApp.Widget" parent="android:Theme.DeviceDefault.DayNight" />
+    <style name="Theme.TermuxApp.Widget" parent="android:Theme.DeviceDefault.Light" />
 
     <!-- The confirm card for an app asking to pin a shortcut or widget: a small card over a dimmed
          window, with Home still visible behind it. -->

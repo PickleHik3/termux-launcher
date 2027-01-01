@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
 public class AssistantStatusTest {
     private final ConversationFakes.Runner runner = new ConversationFakes.Runner();
     private final AssistantApprovals approvals = new AssistantApprovals();
-    private final AssistantAnswers answers = new AssistantAnswers(() -> runner, approvals);
+    private final AssistantAnswers answers = new AssistantAnswers(() -> runner, approvals, System::currentTimeMillis);
     private final AssistantStatus status = new AssistantStatus(answers);
     private final List<DockAssistant> told = new ArrayList<>();
     private final AssistantStatus.Listener listener = told::add;
@@ -139,16 +139,19 @@ public class AssistantStatusTest {
     }
 
     @Test
-    public void aNoRestsForTheRestOfThatAnswerUnlessItDoesMore() {
+    public void afterANoItWorksOnAndNamesNotWhatWasRefused() {
         asks();
         assertTrue(answers.answer(30L, 1, AssistantApprovals.Answer.REFUSE));
-        assertEquals(State.REST, now().state);
+        assertEquals("before the engine says so", State.WORKS, now().state);
+        assertNull(status.doing().step);
         runner.job = job(AssistantJob.State.REFUSED);
         answers.onMessageChanged(3L, 30L);
-        assertEquals("it only says that it did not", State.REST, now().state);
+        assertEquals(State.WORKS, now().state);
+        assertNull(status.doing().step);
         runner.job = job(AssistantJob.State.REFUSED, AssistantJob.State.RUNNING);
         answers.onMessageChanged(3L, 30L);
         assertEquals(State.WORKS, now().state);
+        assertNotNull(status.doing().step);
         runner.ends();
         answers.onEnded(3L, 30L, AssistantMessage.STATE_COMPLETE, "");
         assertEquals(State.DONE, now().state);
@@ -159,8 +162,9 @@ public class AssistantStatusTest {
         answers.onChatsChanged();
         assertTrue(answers.answer(31L, 1, AssistantApprovals.Answer.REFUSE));
         runner.ends();
-        answers.onEnded(3L, 31L, AssistantMessage.STATE_COMPLETE, "");
-        assertEquals("a no is no work done", State.REST, now().state);
+        answers.onEnded(3L, 31L, AssistantMessage.STATE_COMPLETE, "I left it.");
+        assertEquals("what it says to the no", State.DONE, now().state);
+        assertEquals("I left it.", status.doing().ended);
     }
 
     @Test
@@ -203,7 +207,7 @@ public class AssistantStatusTest {
         status.setCardOpen(true, false);
         assertTrue(answers.answer(50L, 1, AssistantApprovals.Answer.REFUSE));
         status.setCardOpen(false, false);
-        assertEquals(State.REST, now().state);
+        assertEquals(State.WORKS, now().state);
         assertTrue(now().waits);
     }
 

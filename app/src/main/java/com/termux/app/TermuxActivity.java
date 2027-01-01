@@ -4740,7 +4740,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private WallpaperBackdropPolicy.Mode wallpaperBackdropMode() {
         return WallpaperBackdropPolicy.mode(shouldUseWallpaperPassthroughMode(),
-            wallpaperPicture(), !mWallpaperReadPermissionDenied, appOnlyWallpaperOnScreen());
+            wallpaperPicture(), !wallpaperRefused(), appOnlyWallpaperOnScreen());
+    }
+
+    /** Whether Android refuses the launcher the picture that is on screen now. */
+    private boolean wallpaperRefused() {
+        return WallpaperBackdropPolicy.refused(mWallpaperReadPermissionDenied, shouldUseManagedWallpaperBlurSource());
     }
 
     /**
@@ -7822,7 +7827,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         }
         if (mWallpaperReadPermissionPromptShowing
-            || !ChromePolicy.shouldPromptForWallpaperRead(mWallpaperReadPermissionDenied,
+            || !ChromePolicy.shouldPromptForWallpaperRead(wallpaperRefused(),
                 shouldUseWallpaperPassthroughMode(),
                 !com.termux.app.look.TrmxLooks.isOpaque(trmxLooks().look()), false,
                 mPreferences.isWallpaperReadPermissionPrompted())) {
@@ -26950,7 +26955,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // step; away, it is INVISIBLE too (no focus into a Home off the screen), set on change.
             View column = findViewById(R.id.terminal_content_column);
             if (column == null) return;
-            float x = step.homeShiftXPx(travel, column.getRight());
+            // Sideways as far as the window is wide, where the Assistant's sheet reaches: the Workspaces' pages
+            // go as far (TilingDesktopView#acrossPx).
+            float x = step.homeShiftXPx(travel, Math.max(column.getRight(), column.getRootView().getWidth()));
             float y = step.homeShiftYPx(travel, column.getBottom());
             if (column.getTranslationX() != x) column.setTranslationX(x);
             if (column.getTranslationY() != y) column.setTranslationY(y);

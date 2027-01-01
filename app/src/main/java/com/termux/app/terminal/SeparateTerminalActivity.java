@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -254,7 +255,11 @@ public final class SeparateTerminalActivity extends AppCompatActivity implements
         mBound = false;
     }
 
-    /** Back leaves the terminal as it is, in Recents. Only its card, swiped away, or its shell closes it. */
+    /**
+     * Back leaves the terminal as it is, in Recents. Only its card, swiped away, or its shell closes it:
+     * super would finish it.
+     */
+    @SuppressLint("MissingSuperCall")
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {

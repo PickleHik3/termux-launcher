@@ -337,6 +337,14 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         return context.getString(work == Conversation.Work.ASKS ? R.string.assistant_chat_asks : R.string.assistant_chat_works);
     }
 
+    /** What a chat whose question was put off says. */
+    @NonNull
+    private String waitsUntil(long untilMs) {
+        String time = android.text.format.DateFormat.getTimeFormat(context).format(new Date(untilMs));
+        boolean today = AssistantChatGroups.daysAgo(untilMs, System.currentTimeMillis(), TimeZone.getDefault()) == 0;
+        return context.getString(today ? R.string.assistant_inbox_until : R.string.assistant_inbox_until_tomorrow, time);
+    }
+
     @NonNull
     private String whenLabel(long updatedMs, long now) {
         TimeZone zone = TimeZone.getDefault();
@@ -1033,7 +1041,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (snap.asked != null) return new AssistantComposer.Work("", "", false, plan, 0L, "");
         String count = at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]);
         String named = plan == null ? "" : AssistantPlanView.name(plan), status = named.isEmpty() ? answerStatus(snap) : named;
-        AssistantJob.Step last = snap.job == null ? null : snap.job.last();
+        // As the Dock says it: what the user said no to is not done.
+        AssistantJob.Step last = snap.job == null || snap.refused ? null : snap.job.last();
         String prints = last == null || last.state != AssistantJob.State.RUNNING ? "" : lastLine(last.output);
         return status.isEmpty() ? new AssistantComposer.Work(count, AssistantDock.does(context, last), last != null && last.isCommand(), plan, snap.startedMs, prints)
             : new AssistantComposer.Work(count, status, false, plan, snap.startedMs, prints);
@@ -1150,8 +1159,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
         Map<Long, String> does = new java.util.LinkedHashMap<>();
         for (AssistantAnswers.Running each : AssistantAnswers.shared().running()) {
-            if (whole) does.put(each.chatId, AssistantDock.does(context, each));
-            else says.put(each.chatId, says(each.asked != null ? Conversation.Work.ASKS : Conversation.Work.WORKS));
+            if (each.asked != null) says.put(each.chatId, each.asked.laterMs > 0L ? waitsUntil(each.asked.laterMs) : says(Conversation.Work.ASKS));
+            else if (whole) does.put(each.chatId, AssistantDock.does(context, each));
+            else says.put(each.chatId, says(Conversation.Work.WORKS));
         }
         chatsCard.bind(new AssistantChatsView.Data(AssistantChatGroups.list(waiting(list), does, list.chats, list.found, list.older), says,
             list.anyChats, list.query, list.history), conversation.openChatId());

@@ -14,6 +14,8 @@
     <string name="assistant_inbox_hour">En una hora</string>
     <string name="assistant_inbox_tonight">Esta noche</string>
     <string name="assistant_inbox_tomorrow">Mañana</string>
+    <string name="assistant_inbox_until">Espera hasta las %1$s</string>
+    <string name="assistant_inbox_until_tomorrow">Espera hasta mañana, %1$s</string>
     <string name="assistant_inbox_delete">Eliminar chat</string>
     <string name="assistant_notice_asks">Tiene una pregunta para ti</string>
     <string name="assistant_notice_channel_asks">Preguntas</string>

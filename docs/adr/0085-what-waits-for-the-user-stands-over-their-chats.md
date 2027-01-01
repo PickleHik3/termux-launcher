@@ -37,6 +37,10 @@ Assistant said nothing at all.
    have two channels, so one can be turned off without the other, and a locked screen shows no command.
 8. **A notification has no Run button.** A command is allowed where it can be read whole.
 9. **Panes add no notification here**: the terminal has its own.
+10. **Later counts in the Dock too** (2027-01-01). A question is put off once, for both places: until the time picked in the
+   list, or for an hour when its card beside a side Dock is closed with no answer. A time picked before stays. Until then the
+   Dock only marks it, the number leaves it out, and its chat stands in its day with the time it waits until, and does not
+   read as working. In its chat it can be answered all the while.
 
 ## Rejected
 

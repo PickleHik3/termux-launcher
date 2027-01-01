@@ -1501,8 +1501,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** How long the way {@code from} one position {@code to} another is on the step the stack is on, px. */
     private int extentPx(float from, float to) {
         int reach = Math.round(reachPx(from, to));
-        if (mStep.isHomes(mAxis)) return mAxis.extentPx(from, to, getWidth(), reach);
-        return mStep.sideways() ? getWidth() : reach;
+        if (mStep.isHomes(mAxis)) return mAxis.extentPx(from, to, acrossPx(), reach);
+        return mStep.sideways() ? acrossPx() : reach;
+    }
+
+    /**
+     * How far a step sideways goes, px: as far as the window is wide, as Home's column beside it does, and not only
+     * across this view, which a Dock or Android's buttons at the side make narrower. The Assistant's sheet reaches
+     * from one end of the window to the other, and the two keep one distance all the way.
+     */
+    private int acrossPx() {
+        return Math.max(getWidth(), getRootView().getWidth());
+    }
+
+    /**
+     * Where the place at {@code level} stands along x now: on a whole pixel, as the ground ends on one. Between two, a
+     * window half covers a column of the ground beside it, which shows as a line (Omen 2, 01-01).
+     */
+    private float acrossAt(int level) {
+        return Math.round(mStep.offsetXPx(level, mPosition, acrossPx(), mAxis));
     }
 
     /** How far {@code there} stands from the place at {@code level}, px, once the stack is on its step. */
@@ -1751,7 +1768,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float x = 0f;
         float y = 0f;
         if (mHasHome && mPosition < 1f) {
-            x = mStep.offsetXPx(mStep.level, mPosition, getWidth(), mAxis);
+            x = acrossAt(mStep.level);
             y = mStep.offsetYPx(mStep.level, mPosition, reachPx(), mAxis);
         }
         if (mPinnedHost.getTranslationX() != x) mPinnedHost.setTranslationX(x);
@@ -1786,7 +1803,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private void placePage(@NonNull Page page) {
         int level = page.mLevel;
         if (level == GONE_LEVEL) return;
-        float x = mStep.offsetXPx(level, mPosition, getWidth(), mAxis);
+        float x = acrossAt(level);
         float y = mStep.offsetYPx(level, mPosition, reachPx(), mAxis);
         if (page.getTranslationX() != x) page.setTranslationX(x);
         if (page.getTranslationY() != y) page.setTranslationY(y);
@@ -2887,7 +2904,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      */
     private boolean panBy(float dx, float dy) {
         boolean moved = false;
-        int width = getWidth();
+        int width = acrossPx();
         float height = reachPx(mPosition, mPosition + dy);
         // Beside, the step between Home and Workspace 1 runs sideways and shares the axis with
         // Workspace 1's strip: the strip takes the drag while it can scroll, and what it cannot take
@@ -2961,7 +2978,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         List<NavigationSettle.Candidate> candidates = new ArrayList<>();
         int height = getHeight();
         if (mHasHome && mFirstLevel == 0) {
-            float left = mAxis.offsetXPx(0, mPosition, getWidth());
+            float left = mAxis.offsetXPx(0, mPosition, acrossPx());
             float top = mAxis.offsetYPx(0, mPosition, reachPx());
             candidates.add(new NavigationSettle.Candidate(0, NavigationSettle.NO_PANE, left, top,
                 left + getWidth(), top + height));
@@ -2996,7 +3013,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return;
         }
         // The stack follows the finger: a finger moving down moves the view toward the places above.
-        mSettlePlaceVelocity = mAxis.placeVelocity(vx, vy, mPosition, getWidth(), reachPx());
+        mSettlePlaceVelocity = mAxis.placeVelocity(vx, vy, mPosition, acrossPx(), reachPx());
         mSettleStripVelocity = vx;
         mSettleStripPage = panned;
         try {
@@ -3556,7 +3573,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 boolean forward = edge == NavigationEdgePan.Edge.RIGHT;
                 if (mAxis.stepOf(forward ? Windows.RIGHT : Windows.LEFT, level) != 0 && stripEndsAt(level, page, forward)) {
                     // Beside, Workspace 1's start goes on to Home along its line.
-                    slideBy((level + (forward ? 1 : -1) - mPosition) * getWidth(), 0f);
+                    slideBy((level + (forward ? 1 : -1) - mPosition) * acrossPx(), 0f);
                     break;
                 }
                 if (page == null) return;

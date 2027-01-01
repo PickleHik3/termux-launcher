@@ -57,7 +57,7 @@ public class ConversationEngineTest {
             }
         };
         engine = new AssistantEngine(store, transport, () -> 4096, stream, Runnable::run, Runnable::run, () -> 1000L);
-        AssistantAnswers answers = new AssistantAnswers(() -> engine, AssistantApprovals.shared());
+        AssistantAnswers answers = new AssistantAnswers(() -> engine, AssistantApprovals.shared(), System::currentTimeMillis);
         engine.addListener(answers);
         c = new Conversation(store, engine, answers, memory, () -> 4096, Runnable::run, Runnable::run, () -> 1000L);
     }

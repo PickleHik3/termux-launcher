@@ -9,16 +9,13 @@ import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.controlbar.DockAssistant;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.Set;
 
 /**
  * What the Assistant is doing, all its chats taken together, for who shows it away from its page: the Dock's
  * widget. A question comes first, then work, then an end nobody has seen. How each answer stands {@link AssistantAnswers}
- * says; kept here is what was put off and which ends were not seen yet. It needs no page and is quiet between two changes. Main thread.
+ * says; kept here is which ends were not seen yet. It needs no page and is quiet between two changes. Main thread.
  */
 public final class AssistantStatus implements AssistantAnswers.Listener {
 
@@ -80,8 +77,6 @@ public final class AssistantStatus implements AssistantAnswers.Listener {
     @NonNull private Doing doing = NOTHING;
 
     @Nullable private AssistantAnswers.Asked asked;
-    /** The questions put off, by message, with their step. */
-    private final Map<Long, Integer> putOff = new HashMap<>();
     /** The chats whose last answer ended and the user has not seen how, the latest last. */
     private final Set<Long> ends = new LinkedHashSet<>();
     private boolean onPage, cardOpen;
@@ -147,22 +142,20 @@ public final class AssistantStatus implements AssistantAnswers.Listener {
         return asked;
     }
 
-    /** The chat to go to: the one that asks, also where that was put off, else the one the state is of. 0 for none. */
+    /** The chat to go to: the one the state is of, and at rest the one whose question was put off. 0 for none. */
     long chat() {
-        return asked != null ? asked.chatId : doing.chatId;
+        return now.state == DockAssistant.State.REST && asked != null ? asked.chatId : doing.chatId;
     }
 
-    /** Ends the answer that is shown: of the chat that asks, with {@code asks}, else the one the state is of. */
-    void stop(boolean asks) {
-        long chat = asks ? chat() : doing.chatId;
-        if (chat > 0L) answers.stop(chat);
+    /** Ends the answer that is shown: of the chat the state is of. */
+    void stop() {
+        if (doing.chatId > 0L) answers.stop(doing.chatId);
     }
 
     /** The question's card opened over the widget, or closed; {@code later}: with no answer. */
     void setCardOpen(boolean open, boolean later) {
         cardOpen = open;
-        if (later && asked != null) putOff.put(asked.messageId, asked.step);
-        else if (open && asked != null) putOff.remove(asked.messageId);
+        if (later && asked != null) answers.putOff(asked);
         read();
     }
 
@@ -170,8 +163,8 @@ public final class AssistantStatus implements AssistantAnswers.Listener {
     public void onAnswers(@Nullable AssistantAnswers.Ended ended) {
         if (ended != null) {
             ends.remove(ended.chatId);
-            // One the user stopped or said no in says nothing at its end, but for how it broke off.
-            if (ended.failed() || !ended.stopped() && !ended.refused) ends.add(ended.chatId);
+            // One the user stopped says nothing at its end.
+            if (!ended.stopped()) ends.add(ended.chatId);
             main.removeCallbacks(seen);
             if (onPage && !ends.isEmpty()) main.postDelayed(seen, SEEN_MS);
         }
@@ -181,35 +174,35 @@ public final class AssistantStatus implements AssistantAnswers.Listener {
     private void read() {
         // The question on the open card stays the one that is asked, whoever else asks meanwhile.
         AssistantAnswers.Asked shown = cardOpen ? asked : null;
+        boolean stays = false;
         asked = null;
         AssistantAnswers.Running works = null;
-        Set<Long> messages = new HashSet<>();
         for (AssistantAnswers.Running each : answers.running()) {
             ends.remove(each.chatId);
-            messages.add(each.live.messageId);
             AssistantAnswers.Asked next = each.asked;
             if (next == null) {
-                // After a no it rests until it does more.
-                if (works == null && !each.refused) works = each;
-            } else if (asked == null || shown != null && next.is(shown.messageId, shown.step) || isPutOff(asked) && !isPutOff(next)) {
+                if (works == null) works = each;
+            } else if (shown != null && next.is(shown.messageId, shown.step)) {
+                asked = next;
+                stays = true;
+            } else if (asked == null || !stays && asked.laterMs > 0L && next.laterMs == 0L) {
                 // One put off lets another chat's go first.
                 asked = next;
             }
         }
-        putOff.keySet().retainAll(messages);
         // Its question is gone, stopped or answered elsewhere: the card closes, whoever else asks.
         if (shown != null && (asked == null || !asked.is(shown.messageId, shown.step))) cardOpen = false;
         AssistantAnswers.Ended end = null;
         for (long chat : ends) end = answers.ended(chat);
-        boolean waits = asked != null && isPutOff(asked);
+        boolean waits = asked != null && asked.laterMs > 0L && !cardOpen;
         DockAssistant next;
         Doing does;
         if (asked != null && !waits) {
             next = new DockAssistant(DockAssistant.State.ASKS, false);
-            does = does(asked.chatId, java.util.Objects.requireNonNull(answers.in(asked.chatId)).live);
+            does = does(java.util.Objects.requireNonNull(answers.in(asked.chatId)));
         } else if (works != null) {
             next = new DockAssistant(DockAssistant.State.WORKS, waits);
-            does = does(works.chatId, works.live);
+            does = does(works);
         } else if (end != null) {
             next = new DockAssistant(end.failed() ? DockAssistant.State.FAILED : DockAssistant.State.DONE, waits);
             does = new Doing(end.chatId, null, null, false, end.failed() ? "" : end.words, "", 0L);
@@ -232,16 +225,13 @@ public final class AssistantStatus implements AssistantAnswers.Listener {
 
     /** What a chat that is being answered does. */
     @NonNull
-    static Doing does(long of, @NonNull Conversation.Live live) {
+    static Doing does(@NonNull AssistantAnswers.Running answer) {
+        Conversation.Live live = answer.live;
         AssistantJob.Step plan = live.job == null ? null : live.job.plan();
         String list = plan == null || plan.command.trim().isEmpty() ? null : plan.command.trim();
         AssistantJob.Step last = live.job == null ? null : live.job.last();
-        return new Doing(of, list, last != null && last.kind == AssistantJob.Kind.PLAN ? null : last,
+        // What the user said no to is not done: it works, on what comes next.
+        return new Doing(answer.chatId, list, answer.refused || last != null && last.kind == AssistantJob.Kind.PLAN ? null : last,
             last == null && (live.text == null || live.text.trim().isEmpty()), "", live.text == null ? "" : FirstWords.last(live.text), live.startedMs);
-    }
-
-    private boolean isPutOff(@NonNull AssistantAnswers.Asked question) {
-        Integer step = putOff.get(question.messageId);
-        return step != null && step == question.step;
     }
 }

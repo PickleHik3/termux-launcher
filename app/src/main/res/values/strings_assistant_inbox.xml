@@ -20,6 +20,9 @@
     <string name="assistant_inbox_hour">In an hour</string>
     <string name="assistant_inbox_tonight">This evening</string>
     <string name="assistant_inbox_tomorrow">Tomorrow</string>
+    <!-- Under a chat whose question was put off; %1$s: a time of day -->
+    <string name="assistant_inbox_until">Waits until %1$s</string>
+    <string name="assistant_inbox_until_tomorrow">Waits until tomorrow, %1$s</string>
     <string name="assistant_inbox_delete">Delete chat</string>
     <!-- On a locked screen, in place of the question -->
     <string name="assistant_notice_asks">Has a question for you</string>

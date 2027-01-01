@@ -687,6 +687,57 @@ public class ChromeInkTest {
         assertEquals(ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
     }
 
+    /**
+     * A striped wallpaper comes after a pale or a dark one, and the letters ask before it can be read: the colour
+     * assumed for them, and the one they stood on before, count for nothing beside the Dock's own reading.
+     */
+    @Test
+    public void aColourOnlyAssumedIsNoHomeVote() {
+        for (int before : new int[] {0xFFEEF0EA, 0xFF101218}) {
+            setUp();
+            wallpaper.az = before;
+            voteStatus(true, before);
+            askLetters();
+            surfaces.wallpaperHint = 0xFF0E1118;
+            ink.invalidate();
+            wallpaper.az = GlassBackdropCache.UNREADABLE;
+            askLetters();
+            voteStatus(true, 0xFF8E9191);
+            assertEquals("after " + Integer.toHexString(before), ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
+        }
+    }
+
+    /** Over a live wallpaper, which nobody can read, the assumed colour is all there is: the cards take its side, and are told. */
+    @Test
+    public void overAWallpaperNobodyCanReadTheAssumedColourDecides() {
+        ink.setOnWidgetPolarityChanged(() -> widgetNotices++);
+        ink.setFrontHome(() -> true);
+        surfaces.wallpaperHint = 0xFF0E1118;
+        wallpaper.az = GlassBackdropCache.UNREADABLE;
+        assertEquals(ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
+        askLetters();
+        askLetters();
+        assertEquals(ChromeInk.Polarity.PALE_INK, ink.widgetPolarity());
+        assertEquals(1, widgetNotices);
+    }
+
+    /** While the only band of Home's has no reading, the cards keep the side they have: nothing would dress them again. */
+    @Test
+    public void homesAnswerOutlivesItsLastVote() {
+        voteStatus(false, 0xFF202020);
+        ink.setFrontHome(() -> true);
+        wallpaper.az = 0xFFEEF0EA;
+        askLetters();
+        assertEquals(ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
+        ink.withdrawVote(GlassBackdropCache.Band.AZ_STRIP);
+        assertEquals(ChromeInk.Polarity.PALE_INK, ink.polarity());
+        assertEquals(ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
+    }
+
+    private void askLetters() {
+        ink.onGlass(GlassBackdropCache.Band.AZ_STRIP, AZ_RECT, LIGHT_INK, NIGHT_INK, OnGlass.TARGET_LARGE_TEXT);
+    }
+
     /** With no Home vote yet the chrome-wide answer stands. */
     @Test
     public void withoutAHomeVoteTheWidgetsFollowTheChrome() {
