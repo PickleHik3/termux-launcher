@@ -172,7 +172,7 @@ public final class AssistantCards {
 
     /**
      * {@code held} and then {@code written}, each setting once: one changed twice keeps its first
-     * "before", and is listed when it was asked for either time.
+     * "before", and counts as asked for when it was either time.
      */
     @NonNull
     static List<SettingsCard.Item> joined(@NonNull List<SettingsCard.Item> held, @NonNull List<SettingsCard.Item> written) {
@@ -193,7 +193,7 @@ public final class AssistantCards {
         return items;
     }
 
-    /** {@code items} with {@code id} listed as asked for where it only moved along; {@code items} itself when it did not. */
+    /** {@code items} with {@code id} as one that was asked for where it only moved along; {@code items} itself when it did not. */
     @NonNull
     static List<SettingsCard.Item> askedForToo(@NonNull List<SettingsCard.Item> items, @NonNull String id) {
         for (int i = 0; i < items.size(); i++) {

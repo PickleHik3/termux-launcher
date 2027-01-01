@@ -266,7 +266,7 @@ public class EveryDoorChangesTheSameTest {
         assertTrue(told, told.contains("With it: Live blur (glass.live_blur): true \u2192 false"));
         assertEquals("true", registry.shown(REFRACTION));
         SettingsCard card = cards.get(7);
-        assertEquals("the card lists what was asked for", "Glass refraction: Off \u2192 On", card.summary());
+        assertEquals("what was asked for stands first", "Glass refraction: Off \u2192 On", card.summary());
         assertTrue("the next request says all of it", card.note().contains("Reduce idle activity: On \u2192 Off"));
         assertEquals(card.toJson(), SettingsCard.fromJson(card.toJson()).toJson());
 

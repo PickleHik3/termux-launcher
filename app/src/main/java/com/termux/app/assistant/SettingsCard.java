@@ -51,7 +51,7 @@ public final class SettingsCard {
         @Nullable public volatile String before;
         /**
          * It moved along with a setting that was asked for (Reduce idle activity goes off for Glass
-         * refraction): Undo puts it back and the model is told, the card does not list it.
+         * refraction): a line of its own under that one, and Undo puts it back.
          */
         public final boolean along;
 
@@ -228,7 +228,10 @@ public final class SettingsCard {
         return kind + "/" + state + "/" + items.size() + "/" + links.size();
     }
 
-    /** The words stored for the answer: the changes the card lists, one per line. */
+    /**
+     * The words stored for a guided answer: the changes it offered, one per line. What moved along
+     * came after they were stored, and is only on the card.
+     */
     @NonNull
     public String summary() {
         if (kind == Kind.NO_MATCH) return NO_MATCH_TEXT;

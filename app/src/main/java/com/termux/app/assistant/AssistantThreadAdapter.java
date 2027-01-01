@@ -1178,8 +1178,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
             boolean first = true;
             for (SettingsCard.Item item : c.items) {
-                if (item.along) continue;
-                addChange(context, p, item, first);
+                if (item.along) addAlong(context, p, item, first);
+                else addChange(context, p, item, first);
                 first = false;
             }
             boolean proposed = changes && state == SettingsCard.State.PROPOSED;
@@ -1252,27 +1252,56 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             change.setGravity(Gravity.CENTER_VERTICAL);
             TextView from = AssistantUi.text(context);
             AssistantUi.type(from, 22f, 28f, true, p.onSurfaceVariant);
-            from.setPaintFlags(from.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
-            from.setText(TrmxSettings.valueOf(context, item.id, item.oldValue, item.oldLabel));
-            ImageView arrow = new ImageView(context);
-            arrow.setImageResource(R.drawable.ic_assistant_arrow_end);
-            arrow.setColorFilter(p.onSurfaceVariant);
             TextView to = AssistantUi.text(context);
             AssistantUi.typeWeight(to, 22f, 28f, 600, p.onSurface);
-            to.setText(TrmxSettings.valueOf(context, item.id, item.newValue, item.newLabel));
-            int gap = AssistantUi.dp(context, 10);
-            change.addView(from, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(AssistantUi.dp(context, 18),
-                AssistantUi.dp(context, 18));
-            ap.setMarginStart(gap);
-            ap.setMarginEnd(gap);
-            change.addView(arrow, ap);
-            change.addView(to, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            addValues(change, p, item, from, to, 10, 18);
+            to.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
             cp.topMargin = AssistantUi.dp(context, 12);
             lines.addView(change, cp);
+        }
+
+        /** One that moved with the change above it, on one line: its name, and at the end its old value, an arrow and the new one. */
+        private void addAlong(@NonNull Context context, @NonNull AssistantUi.Palette p,
+                              @NonNull SettingsCard.Item item, boolean first) {
+            LinearLayout line = new LinearLayout(context);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = AssistantUi.text(context);
+            AssistantUi.type(name, 14f, 20f, false, p.onSurfaceVariant);
+            name.setText(TrmxSettings.nameOf(context, item.id, item.title));
+            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            np.setMarginEnd(AssistantUi.dp(context, 12));
+            line.addView(name, np);
+            TextView from = AssistantUi.text(context);
+            AssistantUi.type(from, 14f, 20f, false, p.onSurfaceVariant);
+            TextView to = AssistantUi.text(context);
+            AssistantUi.type(to, 14f, 20f, true, p.onSurface);
+            addValues(line, p, item, from, to, 6, 14);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (!first) lp.topMargin = AssistantUi.dp(context, 8);
+            lines.addView(line, lp);
+        }
+
+        /** The old value struck through, an arrow, the new value. */
+        private static void addValues(@NonNull LinearLayout line, @NonNull AssistantUi.Palette p, @NonNull SettingsCard.Item item,
+                                      @NonNull TextView from, @NonNull TextView to, int gapDp, int arrowDp) {
+            Context context = line.getContext();
+            from.setPaintFlags(from.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+            from.setText(TrmxSettings.valueOf(context, item.id, item.oldValue, item.oldLabel));
+            to.setText(TrmxSettings.valueOf(context, item.id, item.newValue, item.newLabel));
+            ImageView arrow = new ImageView(context);
+            arrow.setImageResource(R.drawable.ic_assistant_arrow_end);
+            arrow.setColorFilter(p.onSurfaceVariant);
+            int gap = AssistantUi.dp(context, gapDp);
+            line.addView(from, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(AssistantUi.dp(context, arrowDp), AssistantUi.dp(context, arrowDp));
+            ap.setMarginStart(gap);
+            ap.setMarginEnd(gap);
+            line.addView(arrow, ap);
+            line.addView(to, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
     }
 
