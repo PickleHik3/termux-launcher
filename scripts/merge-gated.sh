@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Merges a worker's branch into the branch checked out here and pushes it, once the merge builds
-# and the contract tests pass.
+# Merges a worker's branch into the branch checked out here and pushes it.
 #
 #   scripts/merge-gated.sh BRANCH [-m MESSAGE] [--check TEXT]... [--no-push] [PATTERN...]
 #
@@ -11,14 +10,19 @@
 #             until someone pushes by hand on the developer's word.
 #   PATTERN   extra :app test filters for what the branch touched, e.g. 'com.termux.app.tiling.*'
 #
-# The merge is made and checked in a worktree of its own, wt-merge-check beside the main checkout,
-# which this script empties of edits on every run: don't work there. The branch here moves only to a
-# merge that passed, so a failed one leaves nothing behind and others can build here meanwhile.
-# One merge at a time: a run waits for the one before it, up to a few minutes each, so start it in
-# the background. A push also carries earlier merges that were never pushed; each passed its checks.
+# A branch whose head passed scripts/contract-tests.sh is merged and pushed at once, in seconds. The
+# merged result is checked after that: the last line names the command (scripts/merge-check.sh). Start it
+# in the background, give your report without waiting for it, and repair what it says this merge broke.
+# A branch without such a run is built and tested merged first, which takes minutes, and is pushed only
+# when nothing new fails. So is one that changes native code or the build and passed without --build.
+# Decided by the developer on 1 January 2027: of 194 merges checked before the push in three days, 12
+# failed. Of the 16 failures on file then, one was code that did not compile.
 #
-# Exit 0: merged, checked, pushed (or kept local: --no-push, or an earlier merge is held).
-# Exit 1: a check or the push failed, or the branch here and origin's have diverged. Not merged.
+# The merge is made without a checkout, and the branch here moves only once it is pushed. A merge waits
+# for the one before it, for seconds. A push also carries earlier merges that were never pushed.
+#
+# Exit 0: merged and pushed (or kept local: --no-push, or an earlier merge is held).
+# Exit 1: a check before the push or the push failed, or the branch here and origin's have diverged. Not merged.
 #         To see a failed check, merge the branch named in the output into BRANCH in its own
 #         worktree; the log's path is printed.
 # Exit 2: conflicts, not merged. Merge the branch named in the output into BRANCH in its own
@@ -33,7 +37,7 @@
 # Exit 5: BRANCH's head has no review stamp with the verdict merge (pre-merge-review skill).
 #
 # After a push it prints what CI's unit tests last said about the branch
-# (scripts/unit-tests-status.sh): the gate runs only the contract tests and your patterns. The whole
+# (scripts/unit-tests-status.sh): the checks here are only the contract tests and your patterns. The whole
 # suite runs in CI on the merged result: a push to the main working branch starts it when the last run
 # began over four hours ago (scripts/unit-tests-start.sh), and it runs nightly. So the line can be about
 # an older commit than this merge. A red line is yours to read before the next merge.
@@ -91,64 +95,54 @@ sys.exit(not (r.get("kind") in ("skip", "asset", "small") or (r.get("kind"), r.g
     }
 fi
 
-# The queue: one lock for the repo, since there is one worktree to check in. python3 takes it, on
-# this shell's fd 9, because macOS has no flock command. Children get no lock (9>&-): a Gradle
-# daemon or git's background gc would keep it long after this script.
 COMMON=$(cd "$(git rev-parse --git-common-dir)" && pwd)
 STATE=$COMMON/merge-gated
-CHECK=$(dirname "$(dirname "$COMMON")")/wt-merge-check
-note_get() { sed -n "s/^$1=//p" "$STATE.owner" 2> /dev/null | head -1; }
-take_lock() { python3 -Ic 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)' 2> /dev/null; }
+OUT=$(mktemp)
+trap 'rm -f "$OUT"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
-exec 9>> "$STATE.lock"
-if ! take_lock; then
-    echo "$branch waits for the merge of $(note_get branch) (pid $(note_get pid), since $(note_get since))" >&2
-    until take_lock; do sleep 1; done
-fi
-trap 'rm -f "$STATE.owner"' EXIT
-printf 'branch=%s\npid=%s\nsince=%s\n' "$branch" "$$" "$(date +%H:%M)" > "$STATE.owner"
 
-if [ "$(git rev-parse --verify --quiet "$branch^{commit}")" != "$sha" ]; then
+still_reviewed() { # the branch is where its review stamp was read
+    [ "$(git rev-parse --verify --quiet "$branch^{commit}")" = "$sha" ] && return
     echo "$branch moved while this waited (it was ${sha:0:10}): NOT merged. Review the new head, then run this again." >&2
     exit 4
-fi
+}
 
 # Merge onto the newer of the branch here and origin's, so the push at the end is not refused.
-from=$here
-timeout 20 git fetch -q origin "$here" 2> /dev/null 9>&-
-if git rev-parse --verify --quiet "origin/$here" > /dev/null && ! git merge-base --is-ancestor "origin/$here" "refs/heads/$here"; then
-    from=origin/$here
-    if ! git merge-base --is-ancestor "refs/heads/$here" "$from"; then
-        echo "$here and $from have diverged: $branch was NOT merged. See: git log --oneline --left-right $here...$from" >&2
-        exit 1
+find_base() {
+    from=$here
+    timeout 20 git fetch -q origin "$here" 2> /dev/null 9>&-
+    if git rev-parse --verify --quiet "origin/$here" > /dev/null && ! git merge-base --is-ancestor "origin/$here" "refs/heads/$here"; then
+        from=origin/$here
+        if ! git merge-base --is-ancestor "refs/heads/$here" "$from"; then
+            echo "$here and $from have diverged: $branch was NOT merged. See: git log --oneline --left-right $here...$from" >&2
+            exit 1
+        fi
     fi
-fi
-base=$(git rev-parse "$from^{commit}")
+    base=$(git rev-parse "$from^{commit}")
+    git merge-base --is-ancestor "$sha" "$base" || return 0
+    echo "$branch is already in $from; nothing to merge"
+    advance "$base" || { echo "but $here could not move up to $from:"; tail -5 "$OUT"; }
+    exit 0
+}
 
 advance() { # <commit>: moves the branch here forward to it, with the files when it is checked out
     local try
     for try in 1 2 3 4 5; do  # another git command here may hold index.lock for a moment
         if [ "$(git symbolic-ref --quiet --short HEAD)" = "$here" ]; then
-            GIT_REFLOG_ACTION="merge $branch" git merge -q --ff-only "$1" > "$STATE.out" 2>&1 9>&- && return
+            GIT_REFLOG_ACTION="merge $branch" git merge -q --ff-only "$1" > "$OUT" 2>&1 9>&- && return
         else
-            git fetch -q . "$1:refs/heads/$here" > "$STATE.out" 2>&1 9>&- && return
+            git fetch -q . "$1:refs/heads/$here" > "$OUT" 2>&1 9>&- && return
         fi
-        grep -q 'index\.lock' "$STATE.out" || break
+        grep -q 'index\.lock' "$OUT" || break
         sleep "$try"
     done
     return 1
 }
 
-if git merge-base --is-ancestor "$sha" "$base"; then
-    echo "$branch is already in $from; nothing to merge"
-    advance "$base" || { echo "but $here could not move up to $from:"; tail -5 "$STATE.out"; }
-    exit 0
-fi
-
 # The newest drop tag, when origin lacks it, is a cut in progress; its annotation names the commit
 # it was cut from (scripts/cut-prerelease.sh). A branch that holds that commit is the cut's base.
-# Asked before the checks and again after them: a cut can start in between.
+# Asked before a check and again before the push: a cut can start in between.
 stop_for_a_cut() {
     local cut cut_base
     cut=$(git tag --list 'v[0-9]*-pre.[0-9]*' | sort -V | tail -1)
@@ -165,50 +159,62 @@ stop_for_a_cut() {
         fi
     fi
 }
-stop_for_a_cut
 
-# The worktree the merge is checked in. Its build output stays between runs; edits do not.
-if [ ! -e "$CHECK" ]; then
-    git worktree prune
-    git worktree add -q --detach "$CHECK" "$base" 9>&- || exit 1
-fi
-if [ "$(cd "$(git -C "$CHECK" rev-parse --git-common-dir)" 2> /dev/null && pwd)" != "$COMMON" ]; then
-    echo "$CHECK is not a worktree of this repo; move it away" >&2
-    exit 1
-fi
-rm -f "$(git -C "$CHECK" rev-parse --absolute-git-dir)/index.lock"  # from a killed run: the lock is ours
-if ! { git -C "$CHECK" reset -q --hard && git -C "$CHECK" checkout -q --detach "$base" && git -C "$CHECK" clean -fdq; } 9>&-; then
-    echo "could not get $CHECK ready: $branch was NOT merged" >&2
-    exit 1
-fi
-
-# rerere off: it would stage an old resolution, and a conflict would not show as one.
-if ! git -C "$CHECK" -c rerere.enabled=false merge --no-ff "$sha" -m "$message" > "$STATE.out" 2>&1 9>&-; then
-    conflicts=$(git -C "$CHECK" diff --name-only --diff-filter=U)
-    if [ -z "$conflicts" ]; then
+# The merge commit, made from the two commits alone: no checkout, and no old resolution (rerere) in it.
+make_merge() {
+    local tree code
+    tree=$(git merge-tree --write-tree --name-only --no-messages "$base" "$sha" 2> "$OUT")
+    code=$?
+    if [ "$code" = 1 ]; then
+        echo "NOT merged: conflicts merging $branch into $from:"
+        sed '1d; s/^/  /' <<< "$tree"
+        echo "merge $from into $branch in its own worktree, resolve, commit, review that commit, then run this again"
+        exit 2
+    fi
+    if [ "$code" != 0 ] || ! after=$(git commit-tree "$tree" -p "$base" -p "$sha" -F - <<< "$message" 2>> "$OUT"); then
         echo "NOT merged: git would not merge $branch into $from:"
-        tail -5 "$STATE.out"
+        tail -5 "$OUT"
         exit 1
     fi
-    echo "NOT merged: conflicts merging $branch into $from:"
-    sed 's/^/  /' <<< "$conflicts"
-    echo "merge $from into $branch in its own worktree, resolve, commit, review that commit, then run this again"
-    exit 2
-fi
-after=$(git -C "$CHECK" rev-parse HEAD)
+}
 
-# SHARE_BUILD: the first build of each new worktree starts from what this one leaves in the build cache (app/build.gradle).
-if ! SHARE_BUILD=1 "$CHECK/scripts/contract-tests.sh" --build "${patterns[@]}" 9>&-; then
-    log=$CHECK/build/merge-failed-${branch//\//-}.log
-    cp "$CHECK/build/contract-tests.log" "$log" 2> /dev/null && echo "log kept: $log"
-    echo "NOT merged: the checks failed. To see it, merge $from into $branch in its own worktree"
-    exit 1
+# The head passed scripts/contract-tests.sh, which writes that down for the files it ran on. Without --build
+# that run compiled no native code and read no lock file, so it is not enough for a branch that changes those.
+built='\.(gradle|properties|toml|lock|c|cpp|h|rs|zig|mk|patch|so|pro|aidl)$|(^|/)build-[^/]*\.sh$|(^|/)CMakeLists'
+passed() {
+    local run fork
+    run=$(cat "$COMMON/contract-passed/$(git rev-parse "$sha^{tree}")" 2> /dev/null)
+    [ "$run" != build ] || return 0
+    why="no run of scripts/contract-tests.sh passed on its head"
+    [ -n "$run" ] && fork=$(git merge-base "$base" "$sha") || return 1
+    git diff --name-only "$fork" "$sha" | grep -qE "$built" || return 0
+    why="it changes native code or the build, and its tests passed without --build"
+    return 1
+}
+
+find_base
+checked=
+if ! passed; then
+    stop_for_a_cut
+    make_merge
+    checked=$after
+    echo "$branch is checked before the push: $why" >&2
+    scripts/merge-check.sh --before "$branch" "$checked" "${patterns[@]}"
+    case $? in
+        0) ;;
+        1) echo "NOT merged: the checks failed. To see it, merge $from into $branch in its own worktree"; exit 1 ;;
+        *) echo "NOT merged: the checks could not run"; exit 1 ;;
+    esac
 fi
-if ! git merge-base --is-ancestor "refs/heads/$here" "$after"; then
-    echo "NOT merged: $here got a commit from elsewhere during the checks. Run this again." >&2
-    exit 1
-fi
+
+# One merge at a time from here on. python3 takes the lock, on this shell's fd 9, because macOS has no
+# flock command. Children get no lock (9>&-): git's background gc would keep it long after this script.
+exec 9>> "$STATE.push.lock"
+until python3 -Ic 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)' 2> /dev/null; do sleep 0.5; done
+still_reviewed
+find_base
 stop_for_a_cut
+if [ -z "$checked" ] || [ "$(git rev-parse "$checked^1")" != "$base" ]; then make_merge; fi
 
 # Issue numbers the merged commits close the way GitHub reads closing keywords. Commits already on
 # another long-lived branch or upstream are left out: they closed their issues where they landed,
@@ -245,7 +251,7 @@ close_issues() {
 }
 
 remind() { # a merge that left nothing for the next pass over a device
-    [ "$here" != "$(git config --get claude.mainBranch)" ] || "$CHECK/scripts/device-checks.sh" --missing "$after"
+    [ "$here" != "$(git config --get claude.mainBranch)" ] || scripts/device-checks.sh --missing "$after"
 }
 
 # Merges the developer asked to hold that a push from here would send. One leaves the list only once
@@ -262,12 +268,16 @@ while read -r commit into name; do
 done < <(cat "$STATE.held" 2> /dev/null)
 printf '%s' "$keep" > "$STATE.held"
 
+if ! git merge-base --is-ancestor "refs/heads/$here" "$after"; then
+    echo "NOT merged: $here got a commit from elsewhere just now. Run this again." >&2
+    exit 1
+fi
 trap : INT TERM HUP  # from here to the end the steps belong together; each is short or has a limit
 if [ "$push" = 1 ] && [ -z "$held" ]; then
     earlier=$(git log --first-parent --format='  %h %s' "origin/$here..$base" 2> /dev/null)
     timeout -k 5 180 git push origin "$after:refs/heads/$here" 2>&1 9>&- | tail -1
     if [ "${PIPESTATUS[0]}" != 0 ]; then
-        echo "NOT merged: the checks passed and the push FAILED. Run this again; it starts from origin's newest."
+        echo "NOT merged: the push FAILED. Run this again; it starts from origin's newest."
         exit 1
     fi
     echo "merged $branch into $here at ${after:0:10} and pushed"
@@ -276,19 +286,20 @@ if [ "$push" = 1 ] && [ -z "$held" ]; then
     if ! advance "$after"; then
         echo "origin has it, but $here in this checkout is behind and could not follow. The next merge tries again;"
         echo "cut no drop from it before that. What stood in the way:"
-        tail -5 "$STATE.out"
+        tail -5 "$OUT"
     fi
+    exec 9>&-  # the next merge can go; what follows only asks GitHub
     read -r tests url about <<< "$(scripts/unit-tests-status.sh --branch "$here")"
     case "$tests" in
         red) echo "CI's unit tests or lint are RED on $here $about: $url (read it before the next merge)" ;;
         green) echo "CI's unit tests were green on $here $about" ;;
     esac
-    [ "$here" != "$(git config --get claude.mainBranch)" ] || scripts/unit-tests-start.sh "$here" 9>&-
+    [ "$here" != "$(git config --get claude.mainBranch)" ] || scripts/unit-tests-start.sh "$here"
     close_issues
 else
     if ! advance "$after"; then
-        echo "NOT merged: the checks passed, but the checkout here could not move to the merge:"
-        tail -5 "$STATE.out"
+        echo "NOT merged: the checkout here could not move to the merge:"
+        tail -5 "$OUT"
         exit 1
     fi
     [ "$push" = 1 ] || echo "$after $here $branch" >> "$STATE.held"
@@ -296,4 +307,10 @@ else
     remind
     [ "$push" = 0 ] || echo "the developer asked to hold$held, and a push would send it too. On their word: git push origin $here"
     [ -z "$fixed" ] || echo "issues left open (a later git push does not close them): $fixed"
+fi
+if [ "$after" != "$checked" ]; then
+    echo "Now check the merged result: start this in the background, and report without waiting for it"
+    printf '  %s' "$ROOT/scripts/merge-check.sh ${after:0:10}"
+    [ ${#patterns[@]} -eq 0 ] || printf ' %q' "${patterns[@]}"
+    echo
 fi
