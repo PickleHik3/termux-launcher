@@ -420,6 +420,18 @@ public class TermuxInAppKeyboardTest {
         assertEquals(KeyboardOwner.Memory.UP_AWAY_HOME, store.held);
         assertEquals(KeyboardOwner.Do.SHOW, away.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT,
             TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT));
+
+        // Raised on Home by a tap as the window is rebuilt: still up, and the Workspace's still waits beneath it.
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED,
+            TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT);
+        mController.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        Bundle tapped = new Bundle();
+        mController.onSaveInstanceState(tapped);
+        TermuxInAppKeyboard again = recreated(store, tapped);
+        assertTrue(again.isVisible());
+        again.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
+        assertEquals(KeyboardOwner.Do.SHOW, again.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT,
+            TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT));
     }
 
     @Test
