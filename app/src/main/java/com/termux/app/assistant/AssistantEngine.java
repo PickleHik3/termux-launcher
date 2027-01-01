@@ -123,11 +123,6 @@ public final class AssistantEngine implements Conversation.Runner {
         if (sInstance != null) sInstance.addListener(watcher);
     }
 
-    static synchronized void unwatch(@NonNull Listener watcher) {
-        WATCHERS.remove(watcher);
-        if (sInstance != null) sInstance.removeListener(watcher);
-    }
-
     /** The engine if something has needed it; null before. */
     @Nullable
     static synchronized AssistantEngine started() {

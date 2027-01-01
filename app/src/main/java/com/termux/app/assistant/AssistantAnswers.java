@@ -68,7 +68,7 @@ final class AssistantAnswers implements AssistantEngine.Listener {
 
     /** How a chat's last answer ended. */
     static final class Ended {
-        final long chatId, messageId;
+        final long chatId;
         /** As {@link AssistantMessage} has it. */
         @NonNull final String state;
         /** How what it said after its last step begins; "" for nothing. */
@@ -76,9 +76,8 @@ final class AssistantAnswers implements AssistantEngine.Listener {
         /** As {@link Running#refused}. */
         final boolean refused;
 
-        private Ended(long chatId, long messageId, @NonNull String state, @NonNull String words, boolean refused) {
+        private Ended(long chatId, @NonNull String state, @NonNull String words, boolean refused) {
             this.chatId = chatId;
-            this.messageId = messageId;
             this.state = state;
             this.words = words;
             this.refused = refused;
@@ -177,7 +176,7 @@ final class AssistantAnswers implements AssistantEngine.Listener {
     @Override
     public void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
         Running was = in(chatId);
-        Ended end = new Ended(chatId, messageId, state, FirstWords.of(said), was != null && was.live.messageId == messageId && was.refused);
+        Ended end = new Ended(chatId, state, FirstWords.of(said), was != null && was.live.messageId == messageId && was.refused);
         ended.put(chatId, end);
         read(end);
     }
