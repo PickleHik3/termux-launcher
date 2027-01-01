@@ -26859,6 +26859,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!home && mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();
         // The wall never left Home under the Workspace, so its settle does not bring the cards.
         if (home && !fromHome) showNoticesOnHomeArrival();
+        // Nor does it tell of a page Home was turned to out of sight: the keyboard is that page's from here on.
+        if (home && !fromHome) mResting.turnTo(mHomeSeam.pageInFront());
         if (mInAppKeyboard == null) return;
         // Up, or already parked for a hardware keyboard: Home's arrival makes either away for Home,
         // so unplugging on Home brings nothing back until the Workspace returns.

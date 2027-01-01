@@ -630,6 +630,17 @@ public class TermuxActivityKeyboardOwnershipTest {
         }
     }
 
+    /** Home was turned from page 7 to page 8 behind a Workspace, with no slide: it comes in front with page 8's keyboard. */
+    @Test
+    public void homeInFrontAgainHasTheKeyboardOfThePageItShows() {
+        com.termux.app.page.RestingPage resting = ReflectionHelpers.getField(mActivity, "mResting");
+        resting.rest(com.termux.app.page.PageKind.HOME, 7);
+        ReflectionHelpers.setField(mActivity, "mHomeSeam", new com.termux.app.launcher.home.HomeWallSeam(
+            () -> null, () -> com.termux.app.wall.WallPagesStore.open(mActivity).current(), () -> java.util.Collections.singletonList(8)));
+        frontCommitted(com.termux.app.tiling.Place.home(0), false);
+        assertEquals(8, resting.homePage());
+    }
+
     private void turnsFromTheAssistantToHome(boolean behindAWorkspace) {
         turns(com.termux.app.page.PageKind.ASSISTANT, com.termux.app.page.PageKind.HOME, true, behindAWorkspace);
     }
