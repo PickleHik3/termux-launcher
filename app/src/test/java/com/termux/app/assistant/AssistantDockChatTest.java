@@ -290,6 +290,54 @@ public class AssistantDockChatTest {
         assertEquals(1, wentToPage);
     }
 
+    /** A time picked in "Later" took the chats out of the Dock while they counted as open, and the Chats button did nothing. */
+    @Test
+    public void aCardOverTheChatsLeavesThemThereWhenItGoesAndGoesWithThem() throws InterruptedException {
+        chat.lookIn(0L);
+        lay();
+        AssistantPageController controller = page.controllerForTest();
+        AssistantPopupCard over = org.robolectric.util.ReflectionHelpers.getField(controller, "popup");
+        controller.openChats();
+        for (int i = 0; i < 100 && !shows(page, AssistantChatsView.class); i++) {
+            Thread.sleep(20L);
+            ShadowLooper.idleMainLooper(40, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+        assertTrue(shows(page, AssistantChatsView.class));
+        later(over);
+        over.dismiss();
+        assertTrue("a time was picked", shows(page, AssistantChatsView.class));
+        later(over);
+        assertTrue(chat.onBack());
+        assertFalse("Back closes the one on top", over.isShowing());
+        assertTrue(shows(page, AssistantChatsView.class));
+        later(over);
+        controller.onChats(page);
+        assertFalse("the Chats button goes to the chats", over.isShowing());
+        assertTrue(shows(page, AssistantChatsView.class));
+        later(over);
+        controller.onFieldFocused(true);
+        assertFalse("the list went, and what was over it", over.isShowing());
+        assertFalse(shows(page, AssistantChatsView.class));
+        assertFalse(shows(page, Later.class));
+    }
+
+    private static final class Later extends View {
+        Later(Activity activity) { super(activity); }
+    }
+
+    private void later(AssistantPopupCard over) {
+        over.show(new Later(activity), AssistantPopupCard.Anchor.of(page), 260f, "Later", AssistantUi.Palette.read(page), null);
+        assertTrue(shows(page, Later.class));
+        assertFalse("one place for both", shows(page, AssistantChatsView.class));
+    }
+
+    private static boolean shows(View in, Class<?> kind) {
+        if (kind.isInstance(in)) return true;
+        if (in instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) in).getChildCount(); i++)
+            if (shows(((ViewGroup) in).getChildAt(i), kind)) return true;
+        return false;
+    }
+
     @Test
     public void overTheKeyboardSomeOfThePlaceStaysInSight() {
         typing = false;

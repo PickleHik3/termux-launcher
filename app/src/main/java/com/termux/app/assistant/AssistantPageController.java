@@ -623,10 +623,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatsCard.close();
         inDock = dock;
         this.calls = calls;
-        AssistantPopupCard.Shelf shelf = dock == null ? null : new AssistantPopupCard.Shelf() {
-            @Override public void hold(@NonNull View card, boolean covers, int most) { chatView.setCard(card, covers, most); }
-            @Override public void letGo(@NonNull View card) { chatView.setCard(null, false, 0); }
-        };
+        AssistantPopupCard.Shelf shelf = dock == null ? null : new AssistantPopupCard.Pile(chatView::setCard);
         popup.setShelf(shelf);
         chatsPopup.setShelf(shelf);
         if (shown) AssistantStatus.shared().setOnPage(!calls);
@@ -1557,7 +1554,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** What the Chats card asks of the page. */
     private final class EveryChat implements AssistantChatsCard.Host {
         @Override public void load(@NonNull String query, boolean history) { conversation.loadChats(query, history); }
-        @Override public void onChatsCard(boolean open) { tellInbox(); }
+        @Override public void onChatsCard(boolean open) {
+            // What stands over the chats is about one of them.
+            if (!open) popup.dismiss();
+            tellInbox();
+        }
         @Override public void open(long chatId) { openChat(chatId); }
         @Override public void openNew() { onNewChat(); }
         @Override public void delete(@NonNull List<Long> chatIds, @NonNull String title) { onDelete(chatIds, title); }
@@ -1729,8 +1730,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void openChats(@NonNull AssistantPopupCard.Anchor at) {
-        if (chatsCard.isOpen()) return;
+        // Also one over the chats, which are there again then.
         popup.dismiss();
+        if (chatsCard.isOpen()) return;
         // The field lets go of the keyboard, and the card's own search raises it again if it is tapped.
         if (chatView.composer().field().hasFocus()) {
             hideKeyboard();
@@ -1757,7 +1759,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
      * keyboard already down is dropped on the way. A card that is open has Back before the page has.
      */
     boolean handleBack() {
-        if (chatsPopup.back() || popup.back()) return true;
+        if (popup.back() || chatsPopup.back()) return true;
         screen.setKeyboardUp(host.keyboardUp());
         switch (screen.nextBack()) {
             case LOWER_KEYBOARD:
@@ -2158,6 +2160,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private void openModelMenu(@NonNull AssistantPopupCard.Anchor at) {
         Conversation.Snapshot chat = conversation.snapshot();
         if (chat.agent != null && !chat.agent.usersOwn()) {
+            chatsCard.close();
             agentCard(chat, chat.agent, at);
             return;
         }
