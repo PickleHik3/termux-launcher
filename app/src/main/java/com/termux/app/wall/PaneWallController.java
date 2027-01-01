@@ -282,6 +282,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         syncLinux();
         syncAssistantPage();
         recordFront();
+        mLanding.frontChanged();
     }
 
     /**
@@ -916,6 +917,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     @Override
     public void onWallCellChanged(int pageId, @NonNull PageKind page) {
         if (mPages != null) mPages.recordCommit(pageId, page);
+        mLanding.frontChanged();
         mLanding.committed(page);
         if (mPages != null) mPages.committed(pageId, page);
     }
@@ -930,6 +932,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         bindCell(pageId);
         // Recorded before the host's settle, which applies the typing claim and reads the front.
         if (mPages != null) mPages.landed(pageId, page);
+        mLanding.frontChanged();
         mLanding.landed(page);
         syncLinux();
     }
