@@ -89,10 +89,9 @@ public class LinuxAppCatalogTest {
     }
 
     /**
-     * Was {@code hiddenTerminalAndNonApplicationEntriesAreSkipped}: a {@code Terminal=true} entry
-     * used to be dropped along with {@code NoDisplay}/{@code Hidden}. D5 reverses that — it is
-     * shown and carries {@link LinuxAppCatalog.LinuxApp#terminal} instead — so this now asserts
-     * htop survives while the two "not in a menu" markers still drop their entries.
+     * A {@code Terminal=true} entry is shown and carries {@link LinuxAppCatalog.LinuxApp#terminal}:
+     * htop survives, while the two "not in a menu" markers ({@code NoDisplay}, {@code Hidden}) drop
+     * their entries.
      */
     @Test public void hiddenAndNonApplicationEntriesAreSkippedButATerminalOneIsShownAndFlagged()
             throws IOException {
@@ -254,7 +253,7 @@ public class LinuxAppCatalogTest {
         assertEquals(new File(big, "firefox.png"), LinuxAppIcons.find("firefox", prefix));
         assertEquals(new File(pixmaps, "feh.png"), LinuxAppIcons.find("feh", prefix));
         assertEquals(new File(pixmaps, "feh.png"), LinuxAppIcons.find("feh.png", prefix));
-        // SVG is found too now (LinuxAppIcons D6) — a PNG at the same size still wins, but this
+        // SVG is found too — a PNG at the same size still wins, but this
         // app has none at 128x128, so its SVG there is picked up rather than skipped.
         assertEquals(new File(big, "vector.svg"), LinuxAppIcons.find("vector", prefix));
         assertNull(LinuxAppIcons.find("", prefix));
@@ -563,7 +562,7 @@ public class LinuxAppCatalogTest {
     }
 
     /**
-     * D7. cinnamon's {@code TryExec} names a binary that is installed and its {@code Exec} names
+     * cinnamon's {@code TryExec} names a binary that is installed and its {@code Exec} names
      * one that is not, so the {@code TryExec} test alone would let a desktop into the drawer that
      * cannot start. mate, whose two agree, is there to show the rule screens nothing else.
      */
@@ -585,7 +584,7 @@ public class LinuxAppCatalogTest {
 
     /**
      * openbox states its command absolutely, as the Termux prefix path it was built with. That
-     * path does not exist on the machine the tests run on, so D7 hides it — which is the same
+     * path does not exist on the machine the tests run on, so it is hidden — which is the same
      * reading a phone without openbox installed would give, and the opposite of one with it.
      */
     @Test public void aSessionWithAnAbsoluteExecIsResolvedAsAnAbsolutePath() throws IOException {
@@ -613,7 +612,7 @@ public class LinuxAppCatalogTest {
     }
 
     /**
-     * The other half of D7: an application root screens on {@code TryExec} and on nothing else.
+     * Unlike a session root, an application root screens on {@code TryExec} and on nothing else.
      * An entry with no {@code TryExec} whose command is not installed is shown today and has to go
      * on being shown — nothing that is in the drawer now may disappear.
      */

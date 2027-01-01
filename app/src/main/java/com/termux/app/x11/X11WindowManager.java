@@ -123,7 +123,7 @@ public final class X11WindowManager {
      * itself up — which is <em>before</em> the server has forked the wrapper that starts the
      * manager and writes its pid down. On pong (2026-09-22) the stop read nothing, our openbox
      * lived, xfwm4 found the screen taken and refused, and XFCE came up under the launcher's
-     * maximise-everything rule: exactly what D1 exists to prevent. The pid file's own timestamp
+     * maximise-everything rule: exactly what standing it down has to prevent. The pid file's own timestamp
      * showed it written after the stop had already given up.
      *
      * <p>So the wait is for a manager that is <em>running</em>, not merely for a file — a file can

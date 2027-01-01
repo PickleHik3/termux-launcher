@@ -1707,8 +1707,8 @@
         <string name="termux_ai_endpoint_files_footnote">Endpoint file: %1$s\nToken file: %2$s\n\nOpenAI-compatible clients use the base URL and send the bearer token as their API key.</string>
         <string name="termux_ai_parameters_defaults_title">Parameters</string>
         <string name="termux_ai_parameters_defaults_summary">Edit global runtime defaults used unless a model override is set</string>
-        <!-- D6: the switch was "OpenAI auto-load"; it now covers every API a request can name a model
-             through. The preference key stays tai_openai_auto_load so saved values survive. -->
+        <!-- The switch covers every API a request can name a model through. Its preference key keeps
+             an older name, tai_openai_auto_load, so saved values survive. -->
         <string name="termux_ai_openai_auto_load_title">Load models automatically</string>
         <string name="termux_ai_openai_auto_load_summary_off">Requests get model_not_loaded until you load a model yourself.</string>
         <string name="termux_ai_openai_auto_load_summary_on">Load the model a request asks for, after a clean check.</string>

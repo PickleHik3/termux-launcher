@@ -49,7 +49,7 @@ final class TextBlockGeometry {
     }
 
     /**
-     * Whether a cell is drawn selected. D5 makes a block one selection unit, and the selection
+     * Whether a cell is drawn selected. A block is one selection unit, and the selection
      * itself only ever reaches the block's anchor row — a rectangle cannot be said in a stream —
      * so every cell of a block takes its answer from the anchor. That is what fills the rows
      * underneath an anchor whose block is taller than one row.
@@ -176,7 +176,7 @@ final class TextBlockGeometry {
     /**
      * The cursor rectangle to paint on one row of a block, as {@code left, top, right, bottom}.
      *
-     * <p>D2: the cursor grows to cover the whole block. A block cursor fills it, so every row it
+     * <p>The cursor grows to cover the whole block. A block cursor fills it, so every row it
      * covers paints its full width; a bar stands at the block's left edge down the whole height, at
      * the thickness it has over a plain cell; an underline runs along the bottom of the block, so
      * only its last row paints anything.

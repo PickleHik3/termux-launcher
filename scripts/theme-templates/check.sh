@@ -196,7 +196,7 @@ PYCHECK
     cp "$home/.config/starship.toml" "$WORK/starship-userpalette/after1.toml"
     run_hook "$home" "$theme_dir" "$output" "$dir/apply.sh" || fail "second apply.sh (userpalette) failed"
     cmp -s "$WORK/starship-userpalette/after1.toml" "$home/.config/starship.toml" || fail "apply.sh (userpalette) not idempotent"
-    # A mode flip rewrites that one line and leaves no second one behind (D3).
+    # A mode flip rewrites that one line and leaves no second one behind.
     run_hook_mode "$home" "$theme_dir" "$output" "$dir/apply.sh" light || fail "apply.sh (userpalette, light) failed"
     grep -qxF 'palette = "launcher-material-light"' "$home/.config/starship.toml" \
         || fail "apply.sh did not flip the palette= line to the light palette"
@@ -547,7 +547,7 @@ test_ohmyposh() {
     [ "$input_count" = "$rendered_count" ] || { fail "Go-template {{ . count changed: input=$input_count rendered=$rendered_count"; return; }
 
     # palettes.list.dark / .light, the constant the template renders down to,
-    # and every p: reference resolving in both (D3).
+    # and every p: reference resolving in both.
     local rendered_light="$WORK/ohmyposh.rendered.light"
     render_template_light "$dir" "launcher-material.omp.json" >"$rendered_light" 2>"$WORK/ohmyposh.lighterr" \
         || { fail "render error (light mode active): $(cat "$WORK/ohmyposh.lighterr")"; return; }
@@ -572,7 +572,7 @@ refs = set(re.findall(r'"p:([A-Za-z0-9_]+)"', json.dumps(doc)))
 assert refs, "no segment uses a p: palette reference"
 missing = sorted(refs - set(dark))
 assert not missing, f"segments reference palette entries that do not exist: {missing}"
-# D3: accents are ANSI names, not hex, so they follow the terminal itself.
+# Accents are ANSI names, not hex, so they follow the terminal itself.
 assert not re.search(r'"#[0-9A-Fa-f]{6}"', json.dumps(doc["blocks"])), "a segment still carries a raw hex colour"
 assert not re.search(r"#[0-9A-Fa-f]{6}", json.dumps(doc.get("transient_prompt", {}))), "the transient prompt still carries a raw hex colour"
 # Every colour a segment names must be something oh-my-posh 29/30 accepts:

@@ -7,7 +7,7 @@ import com.termux.app.fragments.settings.SettingsMotionPolicy.Move;
 
 import org.junit.Test;
 
-/** F2: one motion per kind of move, and an instant cut whenever motion is off. */
+/** One motion per kind of move, and an instant cut whenever motion is off. */
 public class SettingsMotionPolicyTest {
 
     private static final String PAGES = "com.termux.app.fragments.settings.termux.";

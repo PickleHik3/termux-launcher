@@ -124,7 +124,7 @@ public final class ThemeTemplates {
      * As above, with something to do once the palette files and the template pass have landed.
      *
      * <p>{@code afterPass} runs on this class's one background thread, after everything the pass
-     * writes is on disk — which is the order D2 asks for: a session told the colours moved must not
+     * writes is on disk — and the order matters: a session told the colours moved must not
      * beat the files it is going to re-read to the punch.
      */
     public static void exportPaletteAndRunPassAsync(@NonNull Context context,

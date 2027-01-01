@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** F1's index: every screen of the tree and its rows, ranked with the searched-from section first. */
+/** The search index: every screen of the tree and its rows, ranked with the searched-from section first. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.Q, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)

@@ -249,7 +249,7 @@ public class X11LinuxAppRunnerTest {
     }
 
     @Test public void theNoSandboxOverloadAppendsTheFlagToTheAppsOwnCommand() {
-        // D7's retry: the app's exec line, not the whole script, gets the extra flag.
+        // The retry: the app's exec line, not the whole script, gets the extra flag.
         String script = X11LinuxAppRunner.script(app("firefox --new-window"), ":1",
             Collections.emptyList(), true);
         assertTrue(script.endsWith("exec firefox --new-window --no-sandbox\n"));

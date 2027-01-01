@@ -655,8 +655,8 @@ final class RowRenderCache {
     }
 
     /**
-     * Fold the rows a text sizing block spans into one answer, in place: D4 B makes an anchor row
-     * and the rows under it a single cached layer, so they are recorded together or not at all.
+     * Fold the rows a text sizing block spans into one answer, in place: an anchor row
+     * and the rows under it are a single cached layer, so they are recorded together or not at all.
      *
      * <p>The block's ink is recorded into the node of the row that draws it — its anchor's, or the
      * first visible row when the anchor has scrolled off the top — and reaches down over the rows

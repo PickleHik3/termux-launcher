@@ -405,7 +405,7 @@ public final class LinuxAppCatalog {
         String command = stripFieldCodes(exec);
         if (!sessions) command = repairTemplateExec(container, desktopFile, file, command, tryExec);
         if (sessions) {
-            // D7, session roots only: the command itself has to be there, not only the TryExec
+            // Session roots only: the command itself has to be there, not only the TryExec
             // that may or may not be beside it.
             String binary = execBinary(command);
             if (binary.isEmpty() || !executableExists(container, binary, file)) return null;
