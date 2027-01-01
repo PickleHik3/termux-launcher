@@ -22,8 +22,8 @@ public final class StatusIcons {
         void dark(boolean dark);
     }
 
-    /** White icons stay as long as they stand out this much, as a glyph has to. */
-    private static final double WHITE_READS = 3d;
+    /** Android's dark icons: black at 60 %, which the ground shows through. Its white ones are plain white. */
+    @ColorInt private static final int DARK_ICON = 0x99000000;
 
     @NonNull private final Window mWindow;
     private final int[] mCovers = new int[Cover.values().length];
@@ -88,7 +88,12 @@ public final class StatusIcons {
         mWindow.dark(dark);
     }
 
+    /** Whether the dark icons stand out more than the white ones there. */
     static boolean darkOn(@ColorInt int ground) {
-        return ColorUtils.calculateContrast(Color.WHITE, ColorUtils.setAlphaComponent(ground, 255)) < WHITE_READS;
+        return contrast(DARK_ICON, ground) > contrast(Color.WHITE, ground);
+    }
+
+    private static double contrast(@ColorInt int icon, @ColorInt int ground) {
+        return ColorUtils.calculateContrast(icon, ColorUtils.setAlphaComponent(ground, 255));
     }
 }
