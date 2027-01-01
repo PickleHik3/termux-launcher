@@ -106,8 +106,7 @@ public class LandingPlanTest {
         real.layOut();
         assertFalse(landing.home);
         Place place = real.stack.placeOf(carried);
-        assertEquals(place.workspaceNumber(), landing.level);
-        List<LandingPlan.Frame> laid = LandingPlan.frames(real.stack, landing.level, real.book, real.metrics, room);
+        List<LandingPlan.Frame> laid = LandingPlan.frames(real.stack, place.workspaceNumber(), real.book, real.metrics, room);
         long tile = PaneDrop.shownTabOf(real.stack, carried);
         assertNotNull(landing.frame);
         assertFrame(find(laid, tile), landing.frame);
@@ -220,7 +219,7 @@ public class LandingPlanTest {
         NavigationDrop.Drop drop = NavigationDrop.at(new ArrayList<NavigationDrop.Tile>(), real.ids[0], 10f, 10f, CATCH,
             new float[] {0f, 0f, PHONE.width, PHONE.height});
         LandingPlan.Landing landing = assertParity(real, twin, real.ids[0], false, false, empty, drop, -1);
-        assertEquals(empty, landing.level);
+        assertEquals(empty, landing.page);
     }
 
     @Test
@@ -256,7 +255,8 @@ public class LandingPlanTest {
 
         LandingPlan.Landing landing = assertParity(real, twin, carried, false, false, 2, drop, -1);
         assertEquals("drawn on the destination's page as it stands now", 2, landing.page);
-        assertEquals("the emptied Workspace went: the destination is Workspace 1 after", 1, landing.level);
+        assertEquals("the emptied Workspace went: the destination is Workspace 1 after", Place.workspace(1),
+            real.stack.placeOf(carried));
         // Given against the destination before the drop: the target shrinks, the pane beside it keeps its frame.
         List<LandingPlan.Frame> was = LandingPlan.frames(twin.stack, 2, twin.book, PHONE,
             ShownLayout.Room.down(PHONE));

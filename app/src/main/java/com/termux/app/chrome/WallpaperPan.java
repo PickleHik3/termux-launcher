@@ -68,11 +68,13 @@ public final class WallpaperPan {
     private int mHomePages = -1;
     /** Booked when Home's pages changed just now: until that frame the picture stands ({@link #follow}). */
     private final FrameBeat mRenumbered = new FrameBeat(frameMs -> glide());
-    /** The column the picture stands on. */
+    /** The column and the row the picture stands on. */
     private float mColumn;
-    /** The glide that is under way, how many columns it had to go, and the share still to go. */
+    private float mRow;
+    /** The glide that is under way, how many columns and rows it had to go, and the share still to go. */
     @Nullable private ValueAnimator mGlide;
     private float mGap;
+    private float mRowGap;
     private float mLeft;
 
     public WallpaperPan(@NonNull WallpaperParallax parallax, @NonNull Host host) {
@@ -107,8 +109,9 @@ public final class WallpaperPan {
     private void put(boolean pagesReaimed) {
         // The place is read on every frame, so a swipe during a glide takes the picture along.
         float column = mHost.column() + (mGlide == null ? 0f : mGap * mLeft);
-        float row = mHost.row();
+        float row = mHost.row() + (mGlide == null ? 0f : mRowGap * mLeft);
         mColumn = column;
+        mRow = row;
         WallpaperFrame frame = mHost.frame();
         boolean sideways = mParallax.setOffsetPx(acrossPx(frame, column));
         boolean down = mParallax.setOffsetYPx(WallMap.downPx(row, mHost.heightPx(), frame.panDownPx()));
@@ -135,9 +138,10 @@ public final class WallpaperPan {
         if (mHeld || mRenumbered.isBooked()) return;
         stop();
         float gap = mColumn - mHost.column();
-        // A column is a screen for whoever swipes: the spring is the one a slide would have landed on.
-        float travelPx = gap * mHost.widthPx();
-        if (mHost.reducedMotion() || Math.abs(travelPx) <= SettleSpring.PAGE_REST_PX) {
+        float rowGap = mRow - mHost.row();
+        // A column or a row is a screen for whoever swipes: the spring is the one a slide would have landed on.
+        float travelPx = (float) Math.hypot(gap * mHost.widthPx(), rowGap * mHost.heightPx());
+        if (mHost.reducedMotion() || travelPx <= SettleSpring.PAGE_REST_PX) {
             put(false);
             return;
         }
@@ -159,6 +163,7 @@ public final class WallpaperPan {
             }
         });
         mGap = gap;
+        mRowGap = rowGap;
         mLeft = 1f;
         mGlide = glide;
         glide.start();
