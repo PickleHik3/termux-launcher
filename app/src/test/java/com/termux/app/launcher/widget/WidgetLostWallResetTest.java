@@ -25,9 +25,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * A wall whose widget IDs the host no longer knows — restored onto another device, or the host's
- * own data wiped — is taken away in one piece and said once, instead of turning into a page of
- * placeholders. The per-widget case, one provider going while its neighbours stay, is untouched.
+ * Widgets none of which Android knows any more — Home was restored onto another device, or the host's
+ * own data wiped — go together and that is said once, instead of leaving a page of placeholders. What is
+ * the launcher's own stays, and so do the pages. One provider going while its neighbours stay is another matter.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
@@ -60,22 +60,10 @@ public class WidgetLostWallResetTest {
             record(6, LauncherWidgetRecord.State.DELETING)), owned(), false));
     }
 
-    @Test public void lostWallEmptiesRecordsShelfAndPagesAndSaysItOnce() {
+    @Test public void onlyAndroidsWidgetsGoAndThatIsSaidOnce() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         LauncherWidgetRepository repository = WidgetTestFixtures.repository();
-        repository.putRecord(new LauncherWidgetRecord(5, WidgetTestFixtures.PROVIDER, 0,
-            LauncherWidgetRecord.State.ACTIVE, new WidgetCellRect(0, 0, 1, 1), new Bundle(), null));
-        repository.putRecord(new LauncherWidgetRecord(6, WidgetTestFixtures.PROVIDER, 0,
-            LauncherWidgetRecord.State.ACTIVE, new WidgetCellRect(1, 0, 2, 1), new Bundle(), null));
-        repository.addPage();
-        // Leave a layout on the shelf: the orientation that is not on screen holds placements for
-        // these same IDs, and they have to go with them.
-        repository.applyOrientation("portrait", WidgetGridDefinition.DEFAULT_ROWS,
-            WidgetGridDefinition.DEFAULT_COLUMNS);
-        repository.applyOrientation("landscape", WidgetGridDefinition.DEFAULT_COLUMNS,
-            WidgetGridDefinition.DEFAULT_ROWS);
-        assertEquals(Collections.singleton("portrait"), repository.storedOrientations());
-
+        home(repository);
         WidgetTestFixtures.Platform platform = new WidgetTestFixtures.Platform(activity);
         // The host knows none of these IDs: exactly what a restore onto another device leaves.
         LauncherWidgetHostController controller =
@@ -84,20 +72,16 @@ public class WidgetLostWallResetTest {
         controller.setListener(heard::add);
         controller.onProvidersChanged();
 
-        assertTrue(repository.records().isEmpty());
-        assertEquals(1, repository.pageCount());
-        assertTrue(repository.storedOrientations().isEmpty());
-        assertNull(repository.pending());
-        assertEquals("landscape", repository.orientation());
+        assertStays(repository);
         assertTrue(platform.deleted.isEmpty());
         assertEquals(1, Collections.frequency(heard,
-            LauncherWidgetHostController.AddResult.WALL_RESET));
+            LauncherWidgetHostController.AddResult.WIDGETS_LOST));
 
         // Nothing is left to lose, so a second pass is silent.
         heard.clear();
         controller.onProvidersChanged();
-        assertFalse(heard.contains(LauncherWidgetHostController.AddResult.WALL_RESET));
-        assertTrue(repository.records().isEmpty());
+        assertFalse(heard.contains(LauncherWidgetHostController.AddResult.WIDGETS_LOST));
+        assertStays(repository);
     }
 
     @Test public void oneProviderGoingWhileOthersLiveStillTombstonesThatWidgetAlone() {
@@ -146,30 +130,93 @@ public class WidgetLostWallResetTest {
         assertEquals(LauncherWidgetRecord.State.PROVIDER_MISSING, repository.get(6).state);
     }
 
-    @Test public void repositoryResetKeepsTheGridAndTheOrientationOnScreen() {
+    /** Home tidies empty pages away whenever something on it changes, and when it starts. */
+    @Test public void aPageTheyLeaveEmptyStaysUntilSomethingHasBeenOnIt() {
         WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
         LauncherWidgetRepository repository = new LauncherWidgetRepository(storage);
-        repository.applyOrientation("portrait", 3, 3);
-        repository.putRecord(new LauncherWidgetRecord(5, WidgetTestFixtures.PROVIDER, 0,
-            LauncherWidgetRecord.State.ACTIVE, new WidgetCellRect(0, 0, 1, 1), new Bundle(), null));
-        repository.addFreshPage();
-        WidgetGridDefinition grid = repository.gridDefinition();
-        long before = repository.revision();
+        home(repository);
+        assertTrue(repository.removeAppWidgets());
+        assertTrue(repository.trimEmptyPages());
+        assertStays(repository);
 
-        assertTrue(repository.resetToEmptyWall());
+        LauncherWidgetRepository started = new LauncherWidgetRepository(storage);
+        assertTrue(started.trimEmptyPages());
+        assertStays(started);
 
-        assertTrue(repository.records().isEmpty());
-        assertEquals(1, repository.pageCount());
+        started.putRecord(widget(7, new WidgetCellRect(0, 0, 1, 1), 1));
+        started.removeRecord(7);
+        assertTrue(started.trimEmptyPages());
+        assertEquals("then it goes as every other", 2, started.pageCount());
+    }
+
+    /** Android counts from the beginning again: a new widget is no heir to the one that had its number. */
+    @Test public void aNewWidgetWithALostOnesNumberStaysWhereItWasPut() {
+        LauncherWidgetRepository repository = WidgetTestFixtures.repository();
+        repository.applyOrientation("portrait", 5, 4);
+        home(repository);
+        repository.applyOrientation("landscape", 5, 4);
+        assertTrue(repository.removeAppWidgets());
+        WidgetCellRect put = new WidgetCellRect(2, 3, 3, 4);
+        assertTrue(repository.putRecord(widget(5, put, 2)));
+
+        assertTrue(repository.applyOrientation("portrait", 5, 4));
+
+        assertEquals(put, repository.get(5).cell);
+        assertEquals(2, repository.get(5).page);
+        assertEquals("the launcher's own are where portrait has them", new WidgetCellRect(0, 2, 2, 4), repository.get(-1).cell);
+    }
+
+    /** One of them stands on a page that is out of sight while its removal can be undone. */
+    @Test public void onesOnAPageThatIsPutAsideGoToo() {
+        WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
+        WidgetDropSettleTest.WallOwner wall = new WidgetDropSettleTest.WallOwner();
+        LauncherWidgetRepository repository = new LauncherWidgetRepository(storage, wall);
+        home(repository);
+        List<Integer> pages = wall.ids;
+        int second = pages.remove(1);
+        repository.onHomePagesChanged();
+        assertTrue(repository.removeAppWidgets());
+        pages.add(1, second);
+        repository.onHomePagesChanged();
+        assertNull(repository.get(6));
+        assertEquals(3, repository.pageCount());
+    }
+
+    @Test public void aHomeThatCannotBeSavedKeepsThem() {
+        WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
+        LauncherWidgetRepository repository = new LauncherWidgetRepository(storage);
+        home(repository);
+        storage.fail = true;
+        assertFalse(repository.removeAppWidgets());
+        assertEquals(4, repository.records().size());
         assertTrue(repository.freshPages().isEmpty());
-        assertEquals("portrait", repository.orientation());
-        assertEquals(grid, repository.gridDefinition());
-        assertTrue(repository.revision() > before);
+    }
 
-        // It survives a reload: the empty wall was written, not only held in memory.
-        LauncherWidgetRepository reloaded = new LauncherWidgetRepository(storage);
-        assertTrue(reloaded.records().isEmpty());
-        assertEquals(1, reloaded.pageCount());
-        assertEquals("portrait", reloaded.orientation());
+    /** Three pages: a widget of Android's beside a clock of the launcher's, one alone, and an app icon. */
+    private static void home(LauncherWidgetRepository repository) {
+        while (repository.pageCount() < 3) repository.addPage();
+        assertTrue(repository.putRecord(widget(5, new WidgetCellRect(0, 0, 2, 2), 0)));
+        assertTrue(repository.putRecord(LauncherWidgetRecord.builtin(-1, "clock", new WidgetCellRect(0, 2, 2, 4), 0, null)));
+        assertTrue(repository.putRecord(widget(6, new WidgetCellRect(1, 1, 3, 3), 1)));
+        assertTrue(repository.putRecord(LauncherWidgetRecord.app(-2, APP, new WidgetCellRect(3, 4, 4, 5), 2, null)));
+    }
+
+    private static void assertStays(LauncherWidgetRepository repository) {
+        assertEquals(2, repository.records().size());
+        assertEquals(new WidgetCellRect(0, 2, 2, 4), repository.get(-1).cell);
+        assertEquals(0, repository.get(-1).page);
+        assertEquals(new WidgetCellRect(3, 4, 4, 5), repository.get(-2).cell);
+        assertEquals(2, repository.get(-2).page);
+        assertEquals(3, repository.pageCount());
+        assertNull(repository.pending());
+    }
+
+    private static final com.termux.app.launcher.model.AppRef APP =
+        new com.termux.app.launcher.model.AppRef("an.app", "an.app.Main", -1, 0, false, "An app");
+
+    private static LauncherWidgetRecord widget(int id, WidgetCellRect cell, int page) {
+        return new LauncherWidgetRecord(id, WidgetTestFixtures.PROVIDER, 0, LauncherWidgetRecord.State.ACTIVE, cell, new Bundle(), null)
+            .withPage(page);
     }
 
     private static Set<Integer> owned(Integer... ids) {
