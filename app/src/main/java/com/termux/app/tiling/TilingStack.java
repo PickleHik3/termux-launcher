@@ -291,9 +291,17 @@ public final class TilingStack {
         return current < 0 ? Place.home(homePage) : Place.workspace(current + 1);
     }
 
-    /** The Home page in front, or the one last in front while a Workspace is; 0 without Home. */
+    /** The page Home shows, also while a Workspace is in front; 0 without Home. */
     public int homePage() {
         return homePage;
+    }
+
+    /** Home shows {@code page} now, the last page for one past it; the place in front stays. False when it did already. */
+    public boolean showHomePage(int page) {
+        page = Math.max(0, Math.min(page, homeFloats.size() - 1));
+        if (homeFloats.isEmpty() || page == homePage) return false;
+        homePage = page;
+        return true;
     }
 
     /**
