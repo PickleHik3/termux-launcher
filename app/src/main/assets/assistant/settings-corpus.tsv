@@ -115,8 +115,6 @@ look.vibrancy	Global vibrancy. How much the glass lifts the colours behind it.
 look.margin	Global margin. The gap between the Dock, the top bar, the windows and the screen edge, in dp.
 look.status.opacity	Status bar opacity. The old status bar's opacity. Nothing on screen wears it.
 look.status.blur	Status bar blur. The old status bar's blur. Nothing on screen wears it.
-look.background.opacity	Terminal background opacity. How solid the terminal panes' background is, in percent.
-look.background.blur	Terminal background blur. How blurred the wallpaper behind the terminal panes is, in dp.
 look.background.dim	Terminal background wallpaper dim. How much the wallpaper behind the terminal is darkened, in percent.
 terminal.font_size	Terminal font size. How large the terminal's text is, in pixels.
 terminal.compact_font_size	Compact font size. How large text is in Compact windows; until you set one it follows the terminal's.
