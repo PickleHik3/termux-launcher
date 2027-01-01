@@ -8,7 +8,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.
  * The shared glass (layout editor v2, DECISIONS items 13 and 14; the Appearance card's All
  * surfaces strip): Blur, Opacity, Grain and Tint written as Global's values, Frost writing blur
  * and grain together. The terminal's Background (its panes' Opacity and Blur, its Wallpaper dim)
- * is never Global's and no write here reaches it (ADR 0031 §2). Own stays (appearance-one-look spec §1): the status bar's, the dock's and
+ * is never Global's and no write here reaches it (ADR 0031 §2). Own stays: the status bar's, the dock's and
  * the keyboard's own values are left as they are, and only their reset arrows put them back on
  * Global.
  *

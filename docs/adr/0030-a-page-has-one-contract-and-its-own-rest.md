@@ -20,4 +20,4 @@ First whatever stands over the page, then the page, then the wall's own answer. 
 - **The keyboard is one pure scene** (`place/KeyboardScene`) with one writer (`KeyboardRenderer`). Halfway through a slide it stands halfway, turned back it goes back, and at the end it is at the arriving page's rest.
 - **The system keyboard's own animation is an input**, from Android 11 on. Before that a named wait holds for the insets.
 - **No gate before the keyboard shows**: it shows on the frame it is asked for, and never waits for the shell.
-- **On Home the keyboard covers and moves nothing**; elsewhere the content ends above it (`place/HomeKeyboardCover`, `place/KeyboardOverlayPolicy`).
+- **On Home the keyboard covers and moves nothing**; elsewhere the content ends above a docked one, and a floating one covers on every page (`place/HomeKeyboardCover`, `place/KeyboardOverlayPolicy`).

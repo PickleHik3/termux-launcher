@@ -79,7 +79,7 @@ public class LayoutUpgradeMatrixTest {
      * choice; the seven pinned apps cap only what draws (developer, 2026-11-02). */
     @Test public void v2PhoneIconSize() throws Exception { check("v16-phone-icon-size"); }
 
-    /** Home's own icon size wins over the dock's at the fold (spec §8a). */
+    /** Home's own icon size wins over the dock's at the fold. */
     @Test public void v2HomeIconWins() throws Exception { check("v16-home-icon-wins"); }
 
     /** Five pinned apps: the phone's L is stored as folded. */

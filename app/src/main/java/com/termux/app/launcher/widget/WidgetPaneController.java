@@ -117,7 +117,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         default void onHomeLongPressed(float rawX, float rawY) { }
         /**
          * The palette gesture on the page's free area let go: up opens the palette with the
-         * keyboard, down puts them away (spec §5.1).
+         * keyboard, down puts them away.
          */
         default void onHomePaletteSwipe(boolean up) { }
         /** A press on the free area with swipe up set to the drawer: ready its content. */

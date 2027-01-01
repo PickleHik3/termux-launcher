@@ -301,7 +301,7 @@ public class SurfaceInheritanceTest {
 
         for (SurfaceSlot slot : SurfaceSlot.values())
             assertEquals(slot.toString(), 0, preferences.surfaceOverrideCount(slot));
-        // The side gap is the one Margin, as the Dock shows it (spec one-bar-geometry-2026-12-13).
+        // The side gap is the one Margin, as the Dock shows it.
         assertEquals(TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, preferences.getInAppKeyboardHorizontalInset());
     }
 

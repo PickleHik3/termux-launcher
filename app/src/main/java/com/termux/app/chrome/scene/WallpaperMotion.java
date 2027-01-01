@@ -98,7 +98,7 @@ public final class WallpaperMotion {
     }
 
     /**
-     * The one-time move off the AGSL Live scenes (spec decision 1): a stored Live scene means the
+     * The one-time move off the AGSL Live scenes: a stored Live scene means the
      * launcher drew a scene the build no longer has. The five {@code live_wallpaper_*} keys are
      * cleared and the remembered photo goes back through the Live restore files.
      */

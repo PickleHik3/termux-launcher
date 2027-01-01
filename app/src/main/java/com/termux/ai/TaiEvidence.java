@@ -25,7 +25,7 @@ import java.util.Set;
  *
  * <p>Step 2 of the feature load plan, the feature check ({@link TaiFeatureCheck}), plugs its results
  * in at {@link #featureChecks}; until a feature has been checked, launcher features run on their
- * defaults (spec decision 11).
+ * defaults.
  */
 public interface TaiEvidence {
 

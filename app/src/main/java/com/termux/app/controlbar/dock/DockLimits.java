@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * What a Dock layout may be (spec "Rows, the grid and pages"): at
+ * What a Dock layout may be: at
  * most {@link #MAX_ROWS_KEYBOARD_DOWN} counted rows with the keyboard down and
  * {@link #MAX_ROWS_TYPING} while typing (rows are lines: a band of two lines counts as two, a row
  * marked always counts in both, and the A-Z strip is not counted), every item inside the cells and

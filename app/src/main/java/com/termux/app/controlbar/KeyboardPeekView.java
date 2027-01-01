@@ -15,7 +15,7 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 
 /**
- * The keyboard's peek card (spec "The tiling wall", The keyboard): with the keyboard down on a
+ * The keyboard's peek card: with the keyboard down on a
  * Workspace, its top border peeks from the screen's bottom edge: a {@link KeyboardHandle#BAND_DP}
  * band above Android's navigation, and the keyboard's glass running on below it, under the gesture
  * pill or the button bar, to the edge (its foot). The keyboard's mark ({@link KeyboardMark}) stands

@@ -7,8 +7,9 @@ date: 2026-12-31
 
 ## Decision
 
-1. **The Dock starts with Chats, Attach and the model.** Chats opens one card with every chat and New chat. The empty page
-   lists no chats. Search and sharing a terminal are actions for the user's own Dock and keys.
+1. **The Dock starts with Chats, Attach and the model.** Chats opens one card with New chat and the newest chats; the older ones are on its History page. The empty page
+   lists no chats. Search and New chat are also actions for the user's own Dock and
+   keys. Attach's action is called `assistant.share_terminal`, because that name stands in people's Docks.
 2. **The folder a chat works in stands over its field, as a path, in every chat and for every model.** A chat without a
    folder of the user's has one of its own, and that is said the same way, `~/.assistant/chats/42`: never a word in a
    path's place, and never nothing. For that a new chat's number is kept before its first question (`next_chat`); no other

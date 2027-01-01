@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * The knobs a shader wallpaper is tuned with (ADR 0066, spec §4): Speed (its clock's pace),
+ * The knobs a shader wallpaper is tuned with (ADR 0066): Speed (its clock's pace),
  * Intensity ({@code tlIntensity}), Colours (the Look's three, or three picked) and the values of
  * its own knobs ({@link ShaderParams}). Immutable; every value is held to its range, so a value read
  * from a file is safe to draw with. Kept in the shader's {@code meta.json}, written only where it

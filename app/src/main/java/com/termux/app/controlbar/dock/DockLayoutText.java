@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * The line form of the Dock layouts (spec "terl.conf"): one string per id, used for the file
+ * The line form of the Dock layouts: one string per id, used for the file
  * ({@code ~/.config/terl/terl.conf}) and for the settings store alike. {@link #format} gives the
  * ordered lines, {@link #parse} reads them back, and {@code parse(format(x))} equals {@code x} for
  * every layout that passes {@link DockLimits#check(DockLayouts)}.
@@ -37,8 +37,7 @@ import java.util.TreeSet;
  * when it is h lines tall, its lower lines written as they are), {@code divider} a divider before
  * what follows, and tokens are separated by spaces. Tokens with no width share the room the widths
  * leave, evenly, so {@code esc tab ctrl+c} fills its line; the writer leaves the widths out only
- * when a line's tokens are one width and fill it. A row is a band of lines (spec "Rows × columns and
- * tall items"): its line is the first, {@code .line.2} on the second, and so on for each page; room
+ * when a line's tokens are one width and fill it. A row is a band of lines: its line is the first, {@code .line.2} on the second, and so on for each page; room
  * under a taller item from a line above is written {@code .}. A row with no {@code .line.} lines is
  * one line tall.
  *

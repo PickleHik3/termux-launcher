@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * What the control bar holds for the place in front (#424, spec "The control bar"): the place
+ * What the control bar holds for the place in front (#424): the place
  * badge (Home, or the Workspace's number and its main window's icon), a mark per window with the
  * focused one lit (on Home a dot per Home page, the one in front lit), and the tools for what is
  * in front, which the Dock layout's blocks place on its grid. Pure; the view only draws the answer and builds it again only when the answer changes.
@@ -29,7 +29,7 @@ public final class ControlBarRows {
     private static final List<ControlBarTool> HOME_TOOLS_WITH_DRAWER = Collections.unmodifiableList(
         Arrays.asList(ControlBarTool.DRAWER, ControlBarTool.PINNED_APPS));
     /**
-     * A Workspace's tools (spec "The tiling wall", The Workspace bar): New window, and Mouse mode
+     * A Workspace's tools: New window, and Mouse mode
      * while a Linux window has focus. The keyboard has its own pill, the pane its pill and menu.
      */
     private static final List<ControlBarTool> TERMINAL_TOOLS =

@@ -1618,7 +1618,7 @@ public final class TermuxPreferenceConstants {
 
         /**
          * Set once Home's Dock layout has read the stored {@code home.az_edge} into the A-Z strip's
-         * row (spec az-engine-2026-12-10); the setting is not read for the layout after that.
+         * row; the setting is not read for the layout after that.
          */
         public static final String KEY_TRMX_DOCK_AZ_MIGRATED = "terl_dock_az_migrated";
 
@@ -1773,7 +1773,7 @@ public final class TermuxPreferenceConstants {
          */
         public static final String KEY_TRMX_WINDOWS_GAP = "terl_windows_gap";
         /**
-         * Global's Corners in dp (spec one-bar-geometry-2026-12-13): the one corner every bar, the
+         * Global's Corners in dp: the one corner every bar, the
          * keyboard and the windows wear. Kept under the Look's key, so an install keeps what its
          * Dock shows. {@code app}'s {@code StoredTrmxLookStore} owns writing it.
          */

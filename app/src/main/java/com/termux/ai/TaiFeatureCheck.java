@@ -69,7 +69,7 @@ public final class TaiFeatureCheck {
     }
 
     /**
-     * The runs for a feature (spec decision 3): the plan's setup, then the other accelerator, then
+     * The runs for a feature: the plan's setup, then the other accelerator, then
      * speculative decoding toggled; at most three. A CPU-only feature gets one run. The GPU run is left
      * out when the phone has no usable GPU ({@code gpuUsable}), and the speculative one when the file
      * does not declare support.

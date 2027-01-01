@@ -288,7 +288,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     private static final int NOT_ONE_STORE = Integer.MIN_VALUE;
 
     /**
-     * Corners and Margin as the one stores hold them (spec one-bar-geometry-2026-12-13): the Look's
+     * Corners and Margin as the one stores hold them: the Look's
      * Corners and the one Margin. Every surface, page and editor reads these; {@link #NOT_ONE_STORE}
      * for any other property.
      */
@@ -3657,7 +3657,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     /**
-     * One-time (spec one-bar-geometry-2026-12-13): deletes the old Corners and Margin, every
+     * One-time: deletes the old Corners and Margin, every
      * surface's own corner and side gap, and the look grid's Corners and Margin cells. Nothing reads
      * them: the Look's Corners ({@link TERMUX_APP#KEY_LOOK_CORNERS}) and the one Margin
      * ({@link TERMUX_APP#KEY_TRMX_WINDOWS_GAP}) are what every bar already wore, so nothing on

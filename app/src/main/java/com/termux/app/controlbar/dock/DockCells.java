@@ -6,8 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.List;
 
 /**
- * Which item stands on a unit of a page: the one answer to occupancy in a band of lines (spec
- * "Rows × columns and tall items"). A cell is a unit on a line; an item covers every cell of its
+ * Which item stands on a unit of a page: the one answer to occupancy in a band of lines. A cell is a unit on a line; an item covers every cell of its
  * width on every one of its lines, so a tall item takes the cells under it and a one-line item
  * leaves the lines above and below it free. The editor's checks, its empty-cell marks, the edits
  * and the Settings switches all ask here rather than reading columns alone. Pure.

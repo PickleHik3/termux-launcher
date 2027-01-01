@@ -2340,7 +2340,6 @@
 
     <!-- Terminal action titles, shown in the command palette -->
     <string name="tool_pane_split">Split pane</string>
-    <!-- Classic mode's window chip menu. -->
     <string name="tool_pane_new">New pane</string>
     <string name="tool_pane_focus_left">Focus pane left</string>
     <string name="tool_pane_focus_right">Focus pane right</string>

@@ -25,8 +25,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * One visit to edit mode: every change applies at once, and this keeps the history of the visit
- * (spec "Edit mode and Settings", History). One slider drag is one Undo step, from where the finger
+ * One visit to edit mode: every change applies at once, and this keeps the history of the visit. One slider drag is one Undo step, from where the finger
  * landed to where it lifted; Follow Global, a Tint colour, an icon pack, Revert and a Look pick are
  * one step each, so Undo right after Revert brings the session back and Undo after a Look pick
  * restores the old Look and every own value it cleared. The history ends with the session.

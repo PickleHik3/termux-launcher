@@ -932,7 +932,7 @@ public class TilingDesktopTest {
     }
 
     /**
-     * A bare window's first split moves as one motion (spec bare-single-window "Motion"): the
+     * A bare window's first split moves as one motion: the
      * window keeps its bare look while its frame slides to its half, and wears its frame once it
      * lands; the way back lands bare.
      */
@@ -5991,7 +5991,7 @@ public class TilingDesktopTest {
     }
 
     @Test public void aPushMovesTheFramesWithoutALayoutAndLaysOutOnlyTheAnchoredPaneOnRelease() {
-        // Spec "The tiling wall", Resizing: the top pane grows, the bottom one slides at its own size.
+        // Resizing: the top pane grows, the bottom one slides at its own size.
         TilingDesktop desktop = pushingRows();
         TilingDesktopView.PaneFrame top = frame(desktop, 1);
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);

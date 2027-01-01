@@ -108,7 +108,7 @@ public class ControlBarRowsTest {
 
     @Test
     public void aTerminalInFrontHasNewPaneOnly() {
-        // Spec "The tiling wall": the keyboard, split and the pane's menu moved to the pills.
+        // The keyboard, split and the pane's menu moved to the pills.
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
             panes(win(1, PaneKind.SHELL)), 1));
         assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL), rows.tools);

@@ -9,8 +9,7 @@ import com.termux.R;
 import com.termux.app.controlbar.ReadingKind;
 
 /**
- * The wide things of a Dock layout that have their own behaviour and are placed like a button
- * (spec "Buttons and blocks"). Search and the four-arrow Navigation are not blocks: they are Action
+ * The wide things of a Dock layout that have their own behaviour and are placed like a button. Search and the four-arrow Navigation are not blocks: they are Action
  * buttons ({@code search}, {@code navigation}). {@link #id()} is the name in a row line.
  *
  * <p>Each kind is stated once, here: its saved name, its least width, its names, its glyph, how
@@ -194,7 +193,7 @@ public enum DockBlock {
     }
 
     /**
-     * Whether the block is a sized item (spec dock-items-by-size-2026-12-09): it takes one to
+     * Whether the block is a sized item: it takes one to
      * {@link DockLimits#SIZED_ITEM_LINES} lines and shows the richest form its cells hold.
      */
     public boolean isSized() {

@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The status items a bar draws each in its own cell (spec "Status", 2026-12-08): a reading, the
+ * The status items a bar draws each in its own cell: a reading, the
  * notifications mark, the text size and the clock. The bar's placing fills it, its drawing and
  * its touch read it; the cells are reused, so placing again allocates nothing once it has grown.
  */

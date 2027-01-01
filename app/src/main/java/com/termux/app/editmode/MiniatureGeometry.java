@@ -277,7 +277,7 @@ public final class MiniatureGeometry {
     public static final int BOARD_MARGIN_DP = 11;
 
     /**
-     * The pose of Edit Dock (dock-editor-redesign-2026-12-22): the Dock stands at the bottom of the
+     * The pose of Edit Dock: the Dock stands at the bottom of the
      * screen, where it stands in use, and the sheet fills the room between the bar and it. The panel
      * is {@link #BOARD_MARGIN_DP} in from the sides ({@link #CORNER_DP} corners) and the Dock
      * {@link #BOARD_MARGIN_DP} inside its edges. The live shell is translated so the Dock's own rect

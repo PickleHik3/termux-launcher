@@ -729,7 +729,7 @@ final class PlaceLayoutUpgrade {
     }
 
     /**
-     * Version 14: Home and the Terminal each keep their own layout (editor-redesign §1, §9). A
+     * Version 14: Home and the Terminal each keep their own layout. A
      * Home that wore the shared layout gets a copy of the Terminal's normal one, the layout it
      * was wearing, so nothing on screen moves: where every bar stands, which are put away (the
      * hidden stack) and their order, the Dock design and its toggles ({@link #copySharedIntoHome}).

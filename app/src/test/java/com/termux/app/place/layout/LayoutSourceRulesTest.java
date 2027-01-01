@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Keeps stragglers out (spec §7, §8): after ADR 0020 no code outside the layout keys, the upgrade
+ * Keeps stragglers out: after ADR 0020 no code outside the layout keys, the upgrade
  * and the document router names a flat layout key. Everything else asks PlaceLayoutStore.
  */
 public class LayoutSourceRulesTest {

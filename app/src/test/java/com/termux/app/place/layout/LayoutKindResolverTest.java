@@ -13,7 +13,7 @@ import org.junit.Test;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Which layout a page wears (ADR 0020 §1, spec §9 point 3). */
+/** Which layout a page wears (ADR 0020 §1). */
 public class LayoutKindResolverTest {
 
     @Test

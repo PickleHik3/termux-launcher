@@ -5,8 +5,7 @@ import android.graphics.RectF;
 import androidx.annotation.NonNull;
 
 /**
- * Where a Now playing item's parts stand in its cells (spec dock-items-by-size-2026-12-09, "Now
- * playing"): the cover, the title, the artist, the progress line and the buttons, by the form its
+ * Where a Now playing item's parts stand in its cells: the cover, the title, the artist, the progress line and the buttons, by the form its
  * size holds ({@link DockItemForm}). Pure: the drawer draws these rectangles and a tap reads them,
  * so a button is exactly where it is drawn. Lengths are px; {@code density} is px per dp.
  */

@@ -52,7 +52,7 @@ public class PaneAmbientTest {
     }
 
     @Test public void flickerHasNoFastSwings() {
-        // Never more than 3 dips a second (10-22 spec decision 5): count local minima over 60 s.
+        // Never more than 3 dips a second: count local minima over 60 s.
         float f = PaneAmbient.FLICKER_MAX;
         int minima = 0;
         float prev2 = PaneAmbient.flickerShade(f, 0f);

@@ -8,8 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.core.view.WindowInsetsCompat;
 
 /**
- * The keyboard's grab handle and its peek card (spec "The tiling wall", The keyboard; ADR 0048
- * §6), pure. On a Workspace the launcher keyboard wears a short glass bar at the top centre of its
+ * The keyboard's grab handle and its peek card (ADR 0048 §6), pure. On a Workspace the launcher keyboard wears a short glass bar at the top centre of its
  * own glass, in a thin band above its keys; with the keyboard down the same band peeks from the
  * screen's bottom as a card, above Android's home gesture, with a small keyboard drawn on it in
  * the bar's place ({@link KeyboardMark}). A tap on the handle hides the keyboard,

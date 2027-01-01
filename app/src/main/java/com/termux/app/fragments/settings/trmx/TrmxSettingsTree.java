@@ -25,8 +25,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Trmx's Settings as plain data (spec "Edit mode and Settings", ADR 0040; decided again
- * 2026-11-28, round 3): Home, Workspace, AI, Keyboard &amp; input and System, each one page holding
+ * Trmx's Settings as plain data (ADR 0040): Home, Workspace, AI, Keyboard &amp; input and System, each one page holding
  * everything about its place. A group's page holds setting rows, each a registry id whose
  * declaration gives its title, summary, kind and choices; links to pages with more about one thing
  * (the On-device AI pages among them); and card rows, which open edit mode on the card where a look

@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * Home in landscape the Launcher3 way (ADR 0020 §3, spec §8b), on the developer's phone:
+ * Home in landscape the Launcher3 way (ADR 0020 §3), on the developer's phone:
  * 1080 × 2412 px at 420 dpi (density 2.625), turned. One grid for both orientations: the caps
  * come from the screen in its portrait form, so the grid keeps its columns and rows and every
  * item its cell; the cells get shorter, the icons keep the step, the labels hide by Launcher3's

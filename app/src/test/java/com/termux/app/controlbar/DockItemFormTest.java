@@ -11,7 +11,7 @@ import com.termux.app.controlbar.dock.DockLayout;
 import org.junit.Test;
 
 /**
- * The sizes of spec dock-item-sizes-and-forms-2026-12-12: an item wears the richest form whose
+ * The sizes of a Dock item: an item wears the richest form whose
  * least width in dp it has, whatever share of the line that is.
  */
 public class DockItemFormTest {

@@ -14,7 +14,7 @@ People who know a tiling window manager expect one pane to gain what the other l
 3. **Off, a border pushes where there is somewhere to go**: the window's outer one, and one between side-by-side panes that together are as wide as the window. The pane behind the finger grows, and the others slide aside at their own size, fade at the edge and come in when focused. Every other border
    trades, because a pushed pane could only go over the next one.
 4. **Turning it on fits what was pushed**, in proportion.
-5. **A trade stops at a least size**: six rows, half the width or ten columns. Where the room is too small for that, a border keeps a third of it to move in.
+5. **A trade stops at a least size**: six rows, and ten columns, which is half of what a split needs. Where the room is too small for that, a border keeps a third of it to move in.
 6. **The size keys follow the same rule.**
 
 Which borders push goes by how the window lies. With the phone turned, a push is fitted and stands again when it is turned back.

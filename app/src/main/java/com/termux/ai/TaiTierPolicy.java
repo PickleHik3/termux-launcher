@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * What each tier offers and preselects, as one pure table (tai-device-tiers spec §3, §4.4, §5.3).
+ * What each tier offers and preselects, as one pure table.
  * It decides what is <i>suggested</i>; it never forces a load (the live gate still decides each
  * one) and never blocks a model the user added.
  *
@@ -24,7 +24,7 @@ import java.util.Locale;
  * and categories run E4B on the CPU; an unconfirmed or CPU-first GPU preselects the CPU.
  *
  * <p>Image generation is deliberately absent: it has no function, no catalogue row, no welcome row
- * and no suggestion (spec §3.6). It stays reachable through the API, {@code tai image} and import.
+ * and no suggestion. It stays reachable through the API, {@code tai image} and import.
  *
  * <p>Nothing here reads the phone, apart from {@link Env#forDevice}: every rule takes an {@link Env}.
  */
@@ -220,7 +220,7 @@ public final class TaiTierPolicy {
     }
 
     /**
-     * Spec §4.4: a model file of at least 25 % of the RAM class may make Android close cached
+     * A model file of at least 25 % of the RAM class may make Android close cached
      * background apps, and the user is told. E4B (3.66 GB) warns on 12 GB (30 %) and not on 16 GB
      * (23 %); E2B (2.59 GB) warns on 8 GB (32 %) and not on 12 GB.
      */
@@ -232,7 +232,7 @@ public final class TaiTierPolicy {
     // --------------------------------------------------------------------------------- Automatic
 
     /**
-     * What Automatic means for {@code function} (spec §3). The accelerator is chosen from the GPU
+     * What Automatic means for {@code function}. The accelerator is chosen from the GPU
      * path. {@link Choice#NOTHING} when the tier has no default.
      */
     @NonNull
@@ -244,7 +244,7 @@ public final class TaiTierPolicy {
             case ASSISTANT:
             case DAWN_CHAT:
                 if (t1) return Choice.NOTHING;
-                // No GPU path: E2B on the CPU even on Tier 3 (spec §2.2); E4B stays selectable.
+                // No GPU path: E2B on the CPU even on Tier 3; E4B stays selectable.
                 if (tier == TaiDeviceTier.TIER_3 && !env.noGpu()) return Choice.model(E4B, accel);
                 return Choice.model(E2B, accel);
             case VOICE_TYPING:
@@ -269,7 +269,7 @@ public final class TaiTierPolicy {
     }
 
     /**
-     * What {@code function} falls back to, in order, after Automatic (spec §3, §4.3's "If it can't
+     * What {@code function} falls back to, in order, after Automatic ("If it can't
      * load" line). A chain ends with the function's without-model choice where it has one. No chain
      * falls back from GPU to CPU for Gemma 4: the CPU saves no memory and costs 3 to 4 times the time.
      */
@@ -335,7 +335,7 @@ public final class TaiTierPolicy {
     // --------------------------------------------------------------------------------- Offer
 
     /**
-     * How the Model Centre and the welcome card treat {@code modelId} on this phone (spec §3). An id
+     * How the Model Centre and the welcome card treat {@code modelId} on this phone. An id
      * the policy does not name (an imported model, an image model) is {@code HIDDEN}: it
      * stays installable by import and shows once installed, but is never suggested.
      */
@@ -382,7 +382,7 @@ public final class TaiTierPolicy {
 
     // ----------------------------------------------------------------------------- Welcome card
 
-    /** One row of the welcome card "What runs on this phone" (spec §5.2, §5.3). */
+    /** One row of the welcome card "What runs on this phone". */
     public static final class WelcomeRow {
         /** A stable key: {@code voice_typing}, {@code read_aloud}, {@code e4b_assistant}, {@code assistant}, {@code dawn_notes}. */
         @NonNull public final String id;
@@ -402,7 +402,7 @@ public final class TaiTierPolicy {
     }
 
     /**
-     * The card's rows for this phone, in display order, with the fixed preselection of spec §5.3.
+     * The card's rows for this phone, in display order, with their fixed preselection.
      * Depends only on the device: nothing on how full the phone is today (storage can disable
      * Download, never change a tick). Tier 1 has no assistant
      * rows (the card adds its own Model Centre line); Tier 3's E4B assistant row is unticked on a

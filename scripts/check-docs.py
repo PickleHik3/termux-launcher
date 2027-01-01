@@ -8,7 +8,7 @@
 What is checked:
 - an inline link in a Markdown file, [text](path), leads to a file that is there, and its #anchor to a heading in it;
 - a docs/ or project-docs/ .md path named in the code or in a living doc is there. Records (RECORDS)
-  may name a deleted document: they keep the words of their day, and git history has the file;
+  may name a deleted document, which git history has;
 - every ADR has a number of its own, a status and a date and nothing else before its title: it says what
   holds now, so none amends another. Every ADR named by its number is there;
 - a term is defined in one glossary file;
@@ -121,7 +121,7 @@ def adrs(problems):
         text = path.read_text()
         head = re.match(r"---\n(.*?)\n---\n", text, re.S)
         meta = dict(re.findall(r"^([\w-]+):[ \t]*(.*)$", head[1], re.M)) if head else {}
-        if not re.match(rf"(?:{'|'.join(STATUSES)})\b", meta.get("status", "")):
+        if meta.get("status", "") not in STATUSES:
             problems.append(f"{name}: its front matter needs a status: {', '.join(STATUSES)}")
         if not re.fullmatch(r"\d{4}-\d\d-\d\d", meta.get("date", "")):
             problems.append(f"{name}: its front matter needs a date: YYYY-MM-DD")

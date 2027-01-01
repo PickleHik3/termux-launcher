@@ -6448,7 +6448,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTopInsetPx;
     }
 
-    /** Whether a bare window's title line is joined under the top spot's left and right ends (spec bare-single-window 2026-12-16). */
+    /** Whether a bare window's title line is joined under the top spot's left and right ends. */
     private boolean mLineBelowLeft;
     private boolean mLineBelowRight;
     /** How much of that line shows, px, as far as the corner: past it the two meet square. */

@@ -15,6 +15,7 @@ Nothing new goes in before v2.0 is out.
 | A Work tab in the drawer, with a switch to pause the work apps | `LauncherAppDataProvider` reads work profiles already. Few users run one here. |
 | Kitty pictures sent by file name or shared memory (`t=f/t/s`) | They take a file's name from an escape sequence, so a security decision comes first. Each is answered with an error today. |
 | File transfer over the terminal (kitty's protocol) | Sensitive for the same reason. Android's share and file picker may serve better. |
+| A terminal keeps its place in the scrollback when its view takes another shell | `TerminalView.attachSession` goes to the bottom. Upstream keeps the row on the emulator (termux-app `74ab5126c`); ours has a `TopRowProvider`, so the change does not drop in. |
 | Kitty's unscroll (`CSI + T`) | No program has asked for it. |
 | Octants and the rest of the legacy computing symbols (`U+1CD00`–`U+1CDE5`, `U+1FB3C`–`U+1FB6F`, `U+1FB90`–`U+1FBFF`) drawn by the launcher | The font draws them today. Octants are what newer plotting programs print, and need a 2×4 grid in the cell. |
 | Iosevka in the font list | It is published only as an archive of several hundred megabytes. |
@@ -30,7 +31,7 @@ Nothing new goes in before v2.0 is out.
 | Gemma 4's `-gpu` files | On an Adreno 730 they gave corrupted text, because they run at FP16. Try `EngineConfig.activationDataType = FLOAT32` once a LiteRT-LM release after 0.17.1 has it. Until then the list has only the standard files. |
 | Remove the `TaiAcceleratorFallback` side channel | Still used by `LiteRtTaiRuntime` and `TaiManager`. |
 | tlstore's `termux-api-shim-*` items and `tl-priv` | If they work only with a matching launcher they belong in the APK. Not checked. `tl-priv` pairs with `LaneAllowlist`. |
-| Remove `tlstore display` | It is the older name of `termux-x11-gpu-setup`. Remove it from the store and from `docs/en/Tlstore.md` once a stable has Settings › Display › Linux apps › Graphics. |
+| Remove `tlstore display` | It is the older name of `termux-x11-gpu-setup`. Remove it from the store and from `docs/en/Tlstore.md` once a stable has **Settings → Workspace → Linux apps → Graphics acceleration**. |
 
 ## Tests
 

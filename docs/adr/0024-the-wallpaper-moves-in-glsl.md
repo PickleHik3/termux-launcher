@@ -14,5 +14,5 @@ AGSL stands still at GLSL ES 1.0: no derivatives, no loops of a length known onl
 2. **Shaders are drawn with OpenGL ES 3** on a surface behind the window. Glass stays in AGSL inside the window.
 3. **The contract is Shadertoy's**, with ShaderEditor's names as aliases and a few of the launcher's own. It is the best documented one there is, and it
    compiles unchanged.
-4. **It is still the home screen.** A shader is applied only after it has compiled and drawn out of sight. Heavy frames lower its quality, a lost
-   context puts the photo back, and so does a start after one that never ran for 3 s.
+4. **It is still the home screen.** A shader is applied only after it has compiled and drawn out of sight. Heavy frames lower its quality, a context lost twice within 10 s
+   puts the photo back, and so does a start after one that never ran for 3 s.

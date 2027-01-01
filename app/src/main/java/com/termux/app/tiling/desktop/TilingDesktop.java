@@ -308,7 +308,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final TilingDesktopStore mStore;
     @NonNull private final Executor mWriter;
     @NonNull private final TilingDesktopView mView;
-    /** The pane pictures (Trmx spec B): taken as focus leaves a pane, read by the Switcher and Overview. */
+    /** The pane pictures: taken as focus leaves a pane, read by the Switcher and Overview. */
     @NonNull private final PanePictures mPictures;
     /** The window focus was last on, and its place's ordinal, for the picture taken as it leaves. */
     private long mPictureLast = TilingStack.NO_PANE;
@@ -851,7 +851,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return TilingStack.NO_PANE;
     }
 
-    // ---- Workspace Trackpad mode (Trmx spec C, ADR 0046) -----------------------------------------
+    // ---- Workspace Trackpad mode (ADR 0046) -----------------------------------------
 
     /** Off when the launcher starts: nothing of it is saved. */
     @NonNull private final TrackpadMode mTrackpadMode = new TrackpadMode();
@@ -1648,7 +1648,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
 
     /**
-     * The pane menu's Split (spec "The tiling wall"): the focused tile splits side by side
+     * The pane menu's Split: the focused tile splits side by side
      * ({@code beside}) or stacked with a new terminal. False when nothing tiled is focused or the
      * halves would fall under the minimum pane.
      */
@@ -5362,7 +5362,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
     }
 
-    // ---- pane pictures (Trmx spec B) ----------------------------------------------------------
+    // ---- pane pictures ----------------------------------------------------------
 
     /** A place's ordinal for the pictures' distance from the front: Home 0, a Workspace its number. */
     private static int pictureOrdinal(@NonNull Place place) {
@@ -7066,7 +7066,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     private boolean mTopRowShowsHistory;
 
-    // ---- a bare window's ground to the screen's edges (spec bare-single-window 2026-12-16) ----
+    // ---- a bare window's ground to the screen's edges ----
 
     /**
      * Takes what the window in front wears ({@code ground}, null for none) and whether it stands
@@ -7207,7 +7207,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         sink.curve(bend, rect);
     }
 
-    // ---- a bare window's title line (spec bare-single-window 2026-12-16) ----
+    // ---- a bare window's title line ----
 
     /** Takes the bare windows the chrome's title line shows, the one in front first; none hides it. */
     public interface TitleLineSink {
@@ -7218,7 +7218,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * Takes how much of the screen the bare windows cover where the row stands now, 0 to 1, on
      * every move of the row: the title line shows as much, clipped, and its parts follow their
-     * windows (spec 2026-12-16, a swipe between a bare and a split window).
+     * windows.
      */
     public interface TitleLineShare {
         /** {@code atOnce}: a window's own bar goes to the line or leaves it, which then doesn't fade. */

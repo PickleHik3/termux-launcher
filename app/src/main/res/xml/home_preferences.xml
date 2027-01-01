@@ -12,7 +12,7 @@
         app:title="@string/settings_layout_editor_title"
         app:summary="@string/settings_appearance_door_summary" />
 
-    <!-- Every gesture in one place (spec §4): first the five on a Home page's free area, whose
+    <!-- Every gesture in one place: first the five on a Home page's free area, whose
          choices are filled in code (HomeGesturesRows; the actions that need the accessibility
          service or Shizuku are listed only while one is there, and Swipe up keeps the old palette
          gesture's key and values), then the ones elsewhere: double-tap A–Z to lock (its page holds

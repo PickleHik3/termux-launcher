@@ -297,7 +297,7 @@ public class ControlBarViewTest {
      * Developer decision, pong round 4: a sideways swipe on the marks' row goes one pane along
      * from the focused one (window 1 here), through the bar's real touch path, and a slide up from
      * it raises nothing (the Switcher lives on the four-arrow button). The windows' tabs take the
-     * item's spare width (spec dock-item-sizes-and-forms-2026-12-12), so the swipe is one that
+     * item's spare width, so the swipe is one that
      * stays inside a tab: it reaches no other window's, and still steps one along.
      */
     @Test public void aSidewaysSwipeOnTheMarksRowGoesOnePaneAlong() {

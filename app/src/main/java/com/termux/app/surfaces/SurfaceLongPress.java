@@ -43,7 +43,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The long-press popup on the keyboard and on Home's side letters (editor-redesign §3): watches
+ * The long-press popup on the keyboard and on Home's side letters: watches
  * every touch the window gets, and a hold that stays still for the long-press timeout on one of
  * them, where no child keeps a long-press of its own
  * ({@link SurfaceLongPressRoute}), opens a small card in the App menu's style beside it, with

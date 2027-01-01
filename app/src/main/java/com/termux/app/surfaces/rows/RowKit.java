@@ -12,7 +12,7 @@ import androidx.annotation.Nullable;
 import com.google.android.material.color.MaterialColors;
 
 /**
- * What every row kind of the editor's cards shares (editor-redesign §1 and §8): the Settings row's
+ * What every row kind of the editor's cards shares: the Settings row's
  * measures (a 16dp gutter, a 24dp outline glyph in a 56dp lead column, a 56dp least height), its
  * 16 sp title, and the glyph whose name shows on long-press. Cards keep no summaries.
  */

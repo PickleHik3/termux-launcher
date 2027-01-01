@@ -23,7 +23,7 @@ import java.util.Set;
 
 /**
  * What Settings › AI's rows and the Local model page's segments say, decided from the
- * policy, the resolver and each function's {@link TaiFeaturePlan} (tai-device-tiers spec §4.2): the
+ * policy, the resolver and each function's {@link TaiFeaturePlan}: the
  * device header, where a function runs, how and why, "Used by" and the delete warning, the fit line and the
  * grouping of the catalogue. No Android types, so the wording rules are unit tested; the words
  * themselves come through {@link Labels}, which the fragment backs with string resources.
@@ -285,7 +285,7 @@ final class TaiFunctionRows {
     enum Fit { FITS, ROOM, BIGGER, NONE }
 
     /**
-     * Spec §3 and §4.2: ticked or suggested models "fit this phone"; one whose file is a quarter of the
+     * Ticked or suggested models "fit this phone"; one whose file is a quarter of the
      * RAM or more fits "when the phone has room"; a listed one is "made for bigger phones"; one the
      * policy does not name (imported, SegFormer) has no line.
      */
@@ -313,7 +313,7 @@ final class TaiFunctionRows {
         }
     }
 
-    /** True for a model the policy suggests on this phone. Never for a chat model on Tier 1 (spec §3). */
+    /** True for a model the policy suggests on this phone. Never for a chat model on Tier 1. */
     static boolean suggested(@NonNull TaiTierPolicy.Env env, @NonNull String modelId, boolean chatModel) {
         if (chatModel && env.tier == com.termux.ai.TaiDeviceTier.TIER_1) return false;
         TaiTierPolicy.Offer offer = TaiTierPolicy.offer(env, stripVision(modelId));

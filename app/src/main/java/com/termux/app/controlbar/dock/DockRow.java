@@ -13,7 +13,7 @@ import java.util.Objects;
  * the page turns, and its height in lines. Immutable. Page 1 is always there; a row built with no
  * page gets one empty page.
  *
- * <p>A row is a band of {@link #lines()} lines (spec "Rows × columns and tall items"): the user sees
+ * <p>A row is a band of {@link #lines()} lines: the user sees
  * each line as a row of the grid, and an item may be several lines tall. Show, every page and the
  * pages belong to the band, so a tall item never straddles lines that show or turn differently.
  *

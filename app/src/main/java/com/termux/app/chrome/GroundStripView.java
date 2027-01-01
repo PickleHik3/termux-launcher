@@ -54,8 +54,7 @@ import java.util.WeakHashMap;
  * <p>While a bare window stands in front, the tint is that window's own ground, and under it the
  * strip draws the window's own glass ({@link #setBareGlass}), so the screen around the window
  * (behind Android's bars, under and around the Dock and the keyboard) wears what the window wears,
- * and every glass over it sees through it as it sees through the tint (spec bare-window-glass
- * 2026-12-17). A split window's glass and ground lie under the Floating chrome cards only
+ * and every glass over it sees through it as it sees through the tint. A split window's glass and ground lie under the Floating chrome cards only
  * ({@link #setChromeSeesWindow}), so the chrome reads the same bare or split while the margins
  * keep the tint (the developer, 2026-12-18).
  */

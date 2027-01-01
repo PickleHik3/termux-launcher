@@ -65,7 +65,7 @@ public class LookGridTest {
             grid.value(Property.MARGIN, null));
     }
 
-    /** Corners and Margin are one number each, kept outside the grid (spec one-bar-geometry-2026-12-13). */
+    /** Corners and Margin are one number each, kept outside the grid. */
     @Test
     public void cornersAndMarginAreTheOneNumbers() {
         LookGrid.MemoryStore store = new LookGrid.MemoryStore();

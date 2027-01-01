@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The one document written back in today's two formats (the mirror's serialisers, spec 8.4): Home's
+ * The one document written back in today's two formats (`project-docs/active/one-item-store.md`): Home's
  * records as {@code LauncherWidgetRepository} writes them, and the pin store as
  * {@code LauncherConfigRepository} writes it, each at the version the previous build reads. Pure.
  *

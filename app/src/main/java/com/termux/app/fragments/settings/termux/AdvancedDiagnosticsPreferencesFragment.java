@@ -36,7 +36,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Diagnostics: the one logging page (spec §4). The app's own Debugging page and Termux:API's folded
+ * Diagnostics: the one logging page. The app's own Debugging page and Termux:API's folded
  * in here, keys unchanged: {@code log_level} is the launcher's, and {@code termux_api_log_level}
  * stands for Termux:API's own {@code log_level}, shown only while Termux:API is installed.
  */

@@ -1,7 +1,7 @@
 package com.termux.app.chrome.scene;
 
 /**
- * The pure rules that keep a user's shader from taking the home screen down (spec decision 8).
+ * The pure rules that keep a user's shader from taking the home screen down.
  *
  * <ul>
  *   <li>{@link HeavyFrames}: a draw whose wall time is over twice the period for

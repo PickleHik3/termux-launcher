@@ -159,8 +159,8 @@ public final class AzScrubGesture {
      * ungated view metrics the anchor arithmetic and the row-height thresholds use, which is why
      * they are passed separately rather than read off {@link #azRow}.
      *
-     * <p>{@link #trackSign} is which side of the letters the matches are on: {@link AzScrubGesture#FAN_SIGN}.
-     * The row may stand anywhere in the edge's stack, on either side of the letters, and every
+     * <p>{@link #trackSign} is which side of the letters the matches are on: {@link
+     * AzScrubGesture#FAN_SIGN} away from the bar's edge, its negative towards it. The row may stand anywhere in the edge's stack, on either side of the letters, and every
      * threshold below still points at it.
      */
     public static final class Geometry {

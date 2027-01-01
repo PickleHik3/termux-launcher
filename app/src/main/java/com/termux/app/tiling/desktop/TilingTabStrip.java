@@ -480,7 +480,7 @@ final class TilingTabStrip {
     }
 
     /**
-     * Whether the bar is a bare window's title line (spec bare-single-window 2026-12-16): the chrome
+     * Whether the bar is a bare window's title line: the chrome
      * draws it over the bar's glass ({@link #drawLine}), so it lays no tint of its own and wears the
      * line's ink, not the row facing it.
      */

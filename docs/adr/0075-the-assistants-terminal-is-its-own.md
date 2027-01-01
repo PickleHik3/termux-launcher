@@ -9,7 +9,7 @@ A capable model ([0078](0078-a-capable-model-gets-plain-tools.md)) does whole jo
 
 ## Decision
 
-1. **One shell for each chat**, started by the first thing that needs a terminal (`AssistantShells`). It is never a pane. "Open in Workspace" hands it over, and from then on it is the user's to close. A new chat's shell ends the others that sit idle at their prompt.
+1. **A chat has shells of its own** (`AssistantShells`): a first one, started by the first thing that needs a terminal, and more by a name the model chooses ([0086](0086-an-agent-calls-its-terminals-by-name.md)). None is a pane. "Open in Workspace" hands one over, and from then on it is the user's to close. A new chat's shell ends the others that sit idle at their prompt.
 2. **When a command is asked about** is [0078](0078-a-capable-model-gets-plain-tools.md) §8. "Always allow" holds for that chat until the launcher's process ends, and is never written down.
 3. **The model waits for the program, not for a clock.** A call returns when the command ended, stands at a question, was silent for a while, or after a minute as "still running". The shell's prompt marks say when it ended and how, so this shell always has them.
 4. **It can be watched** in the card of the command it runs, and scrolls with the chat (`AssistantTerminalStage`). It opens when the model asks for that or the user taps a step. One the model opened closes a moment after the answer, one the user opened stays. Closed by hand, it stays closed

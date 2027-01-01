@@ -13,7 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Rows as bands of lines and items more than one line tall (spec "Rows × columns and tall items"). */
+/** Rows as bands of lines and items more than one line tall. */
 public class DockSpansTest {
 
     /** One cell of the shipped ten-cell grid, in units. */

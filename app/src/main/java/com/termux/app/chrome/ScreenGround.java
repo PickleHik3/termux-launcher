@@ -442,7 +442,7 @@ public final class ScreenGround {
     }
 
     /**
-     * The strip wears what the bare window in front wears (spec bare-window-glass 2026-12-17): its
+     * The strip wears what the bare window in front wears: its
      * ground in the Wallpaper tint's place and its glass under it, so the screen around the window
      * and every glass over it read as the window does. Without one, the Wallpaper tint.
      */
@@ -601,7 +601,7 @@ public final class ScreenGround {
     /**
      * The Blur a glass at {@code own} is taken at where it stands on the ground: the window's in
      * front where that is blurrier and reaches it (as {@code chromeCard} or not), as the glass sees
-     * through it (spec bare-window-glass).
+     * through it.
      */
     public int blurUnder(int own, boolean chromeCard) {
         GroundStripView strip = shown();

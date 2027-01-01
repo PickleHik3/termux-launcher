@@ -741,7 +741,7 @@ public final class OnGlass {
 
     /**
      * How much more opaque a widget's glass body is than the Look's Global, as a fraction of full
-     * opacity: the thicker material a body of text stands on (research note §4.4.1). Fixed, so
+     * opacity: the thicker material a body of text stands on. Fixed, so
      * the body follows Global's Opacity with no knob of its own.
      */
     public static final float WIDGET_BODY_LIFT = 0.15f;

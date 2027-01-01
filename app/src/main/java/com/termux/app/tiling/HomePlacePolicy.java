@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Which place is home under Trmx (spec dock-layouts "Start in and the Home button", ADR 0051 §6):
+ * Which place is home under Trmx (ADR 0051 §6):
  * where a cold start lands and where the Home button goes, from Start in and whether there is a
  * Home page at all (Use as).
  *

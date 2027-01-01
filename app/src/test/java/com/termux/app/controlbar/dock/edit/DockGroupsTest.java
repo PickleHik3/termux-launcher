@@ -25,7 +25,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Groups and dividers (spec "Groups and dividers"): a group is any rectangle of cells, across rows
+ * Groups and dividers: a group is any rectangle of cells, across rows
  * that show together; it holds what stands on it and moves as one; a divider stands on the line
  * between two cells and takes none.
  */

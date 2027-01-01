@@ -831,7 +831,7 @@ public final class LauncherWidgetRepository {
     static final String KEPT_ORIENTATION = "portrait";
 
     /**
-     * The shelf as loaded, less every landscape copy (ADR 0020 §3, spec §8b): only the portrait
+     * The shelf as loaded, less every landscape copy (ADR 0020 §3): only the portrait
      * arrangement is kept, and only while a non-portrait one is on screen, so the turn to the
      * one grid restores it. A save with a landscape shelf writes none back.
      */

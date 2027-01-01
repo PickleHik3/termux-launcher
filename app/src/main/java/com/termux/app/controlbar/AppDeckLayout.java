@@ -436,8 +436,7 @@ public final class AppDeckLayout {
 
         /**
          * Gives the deck and the pill the corner every piece in the bar wears: {@code cardCornerPx}
-         * less the inside air {@code airPx}, whatever further in the deck stands (spec
-         * one-bar-geometry-2026-12-13). Called after {@code place}, which leaves the
+         * less the inside air {@code airPx}, whatever further in the deck stands. Called after {@code place}, which leaves the
          * {@link #RADIUS_DP} default.
          */
         public void followCorner(float cardCornerPx, float airPx, float density) {

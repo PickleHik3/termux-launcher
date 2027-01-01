@@ -8,7 +8,7 @@ import com.termux.shared.termux.settings.preferences.LookGrid;
 import java.util.Map;
 
 /**
- * The upgrade nudge's bookkeeping (appearance-cards overhaul §6): whether the card offering to
+ * The upgrade nudge's bookkeeping: whether the card offering to
  * reset the glass is due, decided once, on the first start of a build that knows about it. No
  * views and no {@code Context}: held by JVM tests.
  *

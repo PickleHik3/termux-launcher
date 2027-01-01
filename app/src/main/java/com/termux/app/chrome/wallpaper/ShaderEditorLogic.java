@@ -152,7 +152,7 @@ public final class ShaderEditorLogic {
         return name != null && !name.equals(savedName) ? name : null;
     }
 
-    /** Which knob rows the shader's page shows (spec §4): only those that change what is drawn. */
+    /** Which knob rows the shader's page shows (ADR 0066): only those that change what is drawn. */
     public static final class KnobRows {
         /** The clock moves (a frame rate, not Still) and the text reads it. */
         public final boolean speed;

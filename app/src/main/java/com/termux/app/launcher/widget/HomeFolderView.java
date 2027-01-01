@@ -39,7 +39,7 @@ final class HomeFolderView extends ViewGroup implements
     private final float density;
     @NonNull private HomeAppIconMetrics metrics = HomeAppIconMetrics.of(0, 0, 0, 1f);
     @NonNull private HomeIconStyle style = HomeIconStyle.DEFAULT;
-    /** The label's ink from the wallpaper under it (editor-redesign §8). */
+    /** The label's ink from the wallpaper under it. */
     private final HomeLabelInk labelInk = new HomeLabelInk();
 
     HomeFolderView(@NonNull Context context) {

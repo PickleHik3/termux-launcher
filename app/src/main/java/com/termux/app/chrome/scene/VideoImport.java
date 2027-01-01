@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class VideoImport {
 
     static final String VIDEO_DIR = "video";
-    /** Larger files are refused (spec decision 9). */
+    /** Larger files are refused. */
     static final long MAX_BYTES = 150L * 1000L * 1000L;
     private static final String TAG = "VideoImport";
     private static final String STAGED = "import.tmp";

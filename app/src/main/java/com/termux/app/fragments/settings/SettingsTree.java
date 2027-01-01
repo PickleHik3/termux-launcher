@@ -149,7 +149,7 @@ public final class SettingsTree {
         page(terminal, PAGES + "TerminalClipboardPreferencesFragment",
             R.string.settings_terminal_sub_clipboard_title, R.xml.terminal_clipboard_preferences);
 
-        // Linux apps sits beside Terminal again (spec §4; the word Display stays retired).
+        // Linux apps sits beside Terminal.
         String linuxApps = PAGES + "X11DisplayPreferencesFragment";
         section(Section.LINUX_APPS, linuxApps, R.string.settings_terminal_sub_linux_apps_title,
             R.xml.x11_display_preferences);

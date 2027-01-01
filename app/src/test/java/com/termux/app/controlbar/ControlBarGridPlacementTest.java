@@ -139,7 +139,7 @@ public class ControlBarGridPlacementTest {
     }
 
     /**
-     * The strip stands where its row stands (spec az-engine-2026-12-10): between two rows it takes
+     * The strip stands where its row stands: between two rows it takes
      * a band there, the rows under it move down by it, and the letters' view is laid over it.
      */
     @Test

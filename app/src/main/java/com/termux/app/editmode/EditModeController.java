@@ -575,7 +575,7 @@ public final class EditModeController {
     @Nullable private LinearLayout mKeyboardOwnLookRows;
     @Nullable private LinearLayout mKeyboardBarLookRows;
     @NonNull private final List<Chip> mContrastChips = new ArrayList<>();
-    /** Global's Form chips: Docked or Floating, both bars' shape (spec one-bar-geometry-2026-12-13). */
+    /** Global's Form chips: Docked or Floating, both bars' shape. */
     @NonNull private final List<Chip> mFormChips = new ArrayList<>();
     /** The Workspace card's two strips: the cursor's trails (Terminal tab) and the screen effects (Look tab), each as it looks. */
     @NonNull private final List<SampleChoice> mTrailTiles = new ArrayList<>();
@@ -1638,7 +1638,7 @@ public final class EditModeController {
         meterParams.rightMargin = dp(GAP_DP);
         overlay.addView(mMeter, meterParams);
         setVisible(mMeter, false);
-        // The bar stands at the top (spec "The screen"): Back, Add, the path, Undo, Revert, Done.
+        // The bar stands at the top: Back, Add, the path, Undo, Revert, Done.
         mStrip = buildStrip(context);
         mLayoutSwitch = buildLayoutSwitch(context);
         overlay.addView(mStrip, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1980,7 +1980,7 @@ public final class EditModeController {
         setVisible(refraction, refractionTunable());
 
         // Shape (#499): Corner radius and the one Margin, which belong to every Look; no pick moves
-        // them. This is the one place they are edited (spec one-bar-geometry-2026-12-13); the Dock's
+        // them. This is the one place they are edited; the Dock's
         // Form stands on the Dock's card.
         LinearLayout shapeTab = tabGroup(context);
         mRows.add(addSliderRow(context, shapeTab, EditSession.Setting.CORNERS, null, null, 0,
@@ -2950,7 +2950,7 @@ public final class EditModeController {
     }
 
     /**
-     * The one bar (spec "One bar"): Add, the selection's path, Undo, Revert and Done. Undo and
+     * The one bar: Add, the selection's path, Undo, Revert and Done. Undo and
      * Revert work the one journal, so a widget moved, a look changed and (once their slices join)
      * a Dock key or a picture come back in the order they were made.
      */
@@ -3312,7 +3312,7 @@ public final class EditModeController {
     /** Whether Arrange stands: the Dock at full size under the bar as the board, the shelf or a Dock thing's card. */
     private boolean mArranging;
     /**
-     * Edit Dock (dock-editor-redesign-2026-12-22): the bar holds the Home | Terminal | Display switch,
+     * Edit Dock: the bar holds the Home | Terminal | Display switch,
      * the Dock stands at the bottom, and the sheet between them holds what the Dock can take, or the
      * card of what is selected on it.
      */
@@ -4731,8 +4731,7 @@ public final class EditModeController {
 
     /**
      * The selection ring for the scene as it stands: the selected surface's outline, mapped from
-     * the desktop's coordinates into the miniature (spec "Touch on the miniature"; the dashed
-     * outlines and labels of the others went, the strip names them). Measured here, in the layout
+     * the desktop's coordinates into the miniature (the strip names the others). Measured here, in the layout
      * pass and on a card opening or closing, and drawn only when it changed; nothing per frame.
      */
     private void syncOutlines(@NonNull FrameLayout overlay, @Nullable View keyboard) {
@@ -5988,8 +5987,7 @@ public final class EditModeController {
     }
 
     /**
-     * Dims the rows for frames while a bare window stands in front (spec bare-window-glass
-     * 2026-12-17): still movable, for framed windows, the line under them saying so. A change while
+     * Dims the rows for frames while a bare window stands in front: still movable, for framed windows, the line under them saying so. A change while
      * the card shows fades them over the window's own change; the first refresh sets them.
      */
     private void refreshFramedOnly() {

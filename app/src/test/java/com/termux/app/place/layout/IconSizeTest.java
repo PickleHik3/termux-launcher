@@ -6,7 +6,7 @@ import static org.junit.Assert.assertSame;
 
 import org.junit.Test;
 
-/** The one icon size (ADR 0020 §2, spec §8a): four steps, the fold, the sizes field. */
+/** The one icon size (ADR 0020 §2): four steps, the fold, the sizes field. */
 public class IconSizeTest {
 
     @Test

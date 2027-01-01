@@ -873,7 +873,7 @@ public final class SurfacePresets {
     /**
      * {@link #applyHalf(TermuxAppSharedPreferences, Preset, PageKind, boolean)}; with
      * {@code keepOwn} (a Look picked on Global) the status bar's, the dock's and the keyboard's
-     * own Opacity and Blur stay (own stays, appearance-one-look spec §1).
+     * own Opacity and Blur stay (own stays).
      */
     private static void applyHalf(@NonNull TermuxAppSharedPreferences prefs,
                                   @NonNull Preset preset, @Nullable PageKind half,

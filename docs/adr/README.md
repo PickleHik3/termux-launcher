@@ -58,7 +58,7 @@ What was decided before is in git history. How to add a record is in [CONTRIBUTI
 | [0067](0067-glass-goes-live-only-where-something-is-beneath-it.md) | Glass goes live only where something other than a still wallpaper is beneath it |
 | [0068](0068-a-character-is-fitted-to-its-cells-never-stretched.md) | A character is fitted to its cells, never stretched |
 | [0069](0069-a-resize-trades-space-and-pushing-is-a-switch.md) | A border trades space, and pushing is a switch |
-| [0070](0070-a-screen-effect-is-one-layer-over-the-screen.md) | Each pane is a screen of its own |
+| [0070](0070-each-pane-is-a-screen-of-its-own.md) | Each pane is a screen of its own |
 | [0071](0071-an-effects-preset-names-the-switches.md) | An effects preset names where the switches stand, and never locks one |
 | [0072](0072-a-graphics-driver-is-used-once-this-phone-has-tested-it.md) | A graphics driver is used only once this phone has tested it |
 | [0073](0073-the-dock-is-how-you-move.md) | The Dock is how you move |
@@ -76,7 +76,7 @@ What was decided before is in git history. How to add a record is in [CONTRIBUTI
 | [0085](0085-what-waits-for-the-user-stands-over-their-chats.md) | What waits for the user stands over their chats |
 | [0086](0086-an-agent-calls-its-terminals-by-name.md) | An agent calls its terminals by name, and what it has launcherctl do is asked about when it arrives |
 | [0087](0087-the-assistant-uses-other-apps-under-a-stop-button.md) | The Assistant uses other apps under a Stop button |
-| [0088](0088-releases-get-a-key-of-their-own.md) | Releases get a key of their own, and every one of them carries the old key's word for it (accepted, waiting for the key) |
+| [0088](0088-releases-get-a-key-of-their-own.md) | Releases get a key of their own, and every one of them carries the old key's word for it |
 | [0089](0089-the-launcher-writes-its-own-skill.md) | The launcher writes the skill that tells coding agents about it |
 | [0090](0090-the-assistant-is-a-chat-and-colour-says-what-a-step-did.md) | The Assistant is a chat, and colour says what a step did |
 | [0091](0091-the-assistant-gives-work-to-coding-agents.md) | The Assistant gives work to the coding agents that are installed |

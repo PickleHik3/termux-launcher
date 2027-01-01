@@ -6,8 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.Random;
 
 /**
- * The ambient parts of a CRT pane, played only under the Idle animations switch (spec decision 4
- * and 10): a gentle flicker and, at the Idle glitch rate ({@link Rate}), a short tear
+ * The ambient parts of a CRT pane, played only under the Idle animations switch: a gentle flicker and, at the Idle glitch rate ({@link Rate}), a short tear
  * ({@link PaneScreenEvent.Kind#AMBIENT_TEAR}). Pure arithmetic; {@link RetroEffectBinder} runs the
  * low-rate loop and {@link PaneRetroEffect} draws it from {@link RetroUniforms#flicker} and
  * {@link RetroUniforms#time}.
@@ -16,7 +15,7 @@ public final class PaneAmbient {
 
     /** The loop's tick: about 20 frames a second while it runs. */
     public static final long TICK_MS = 50L;
-    /** The flicker's depth while the loop runs: a few percent (10-22 spec decision 5). */
+    /** The flicker's depth while the loop runs: a few percent. */
     public static final float FLICKER_MAX = 0.03f;
     /**
      * Where the flicker's clock wraps, in seconds. Both of the shader's sines (1.3 Hz and 0.37 Hz)

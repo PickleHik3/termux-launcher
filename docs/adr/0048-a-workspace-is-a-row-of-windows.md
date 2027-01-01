@@ -23,10 +23,10 @@ Dragging one gives one side what the other loses, or pushes: [0069](0069-a-resiz
 
 It does not go by the sizes at the moment. Of two candidates, the one in focus last is taken.
 
-## 5. Every framed pane has a thin title bar
+## 5. A framed pane has a thin title bar
 
-It holds the name or the tabs and a pill: drag it to pick the pane up, tap it for minimise, maximise, float and close. One pane alone stands bare, without frame or bar, unless the user wants it framed.
+It holds the name or the tabs and a pill: drag it to pick the pane up, tap it for minimise, maximise, float and close. The setting Title bar puts it at the top or the bottom, or takes it away. One pane alone stands bare, without frame or bar, unless the user wants it framed.
 
 ## 6. The keyboard takes the room from below
 
-Every pane keeps its place and width and gets shorter. With Fold panes into tabs, one pane at a time has the whole room, and the others wait at their own size. Whoever raised the keyboard lowers it, and nothing keeps it down.
+Every pane keeps its place and width and gets shorter. With Fold panes into tabs, keyboard up or down, every pane has the whole room and one shows at a time. The others wait behind it at that size, so changing resizes nothing, and only the one shown gets shorter for the keyboard. Whoever raised the keyboard lowers it, and nothing keeps it down.

@@ -26,7 +26,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The scene gallery (spec §5b): its index, read from the one host built into the app, and the
+ * The scene gallery (ADR 0066): its index, read from the one host built into the app, and the
  * fetches behind the shader page's Gallery row. Every address the index gives is resolved against
  * the index and must stay on that host over https; an entry that does not, that the launcher
  * already ships, that needs a newer launcher, or that is larger than the import reads is left out.

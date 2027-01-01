@@ -466,7 +466,7 @@ public final class LookGrid {
     }
 
     /**
-     * Where Corners and Margin keep their one number (spec one-bar-geometry-2026-12-13): the Look's
+     * Where Corners and Margin keep their one number: the Look's
      * Corners and the one Margin edit mode writes, outside the grid; null for every other property.
      */
     @Nullable

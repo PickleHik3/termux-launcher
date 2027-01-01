@@ -52,7 +52,7 @@ public enum IconSize {
     }
 
     /**
-     * The step an upgrade folds to (spec §8a): the Home icon size wins where the user chose one
+     * The step an upgrade folds to: the Home icon size wins where the user chose one
      * (Home's icons are what the grid is laid out by), else the dock's icon as its height drew it.
      *
      * @param homeIconDp the Home icon size the user stored, or null where none was stored

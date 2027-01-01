@@ -27,7 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Every surface a band (appearance-layout-editor SPEC §2): the terminal pane and the keyboard are
+ * Every surface a band: the terminal pane and the keyboard are
  * veiled until their own ink reads, the one legibility control moves every target, and a root the
  * editor has scaled is sampled where its wallpaper really is.
  */

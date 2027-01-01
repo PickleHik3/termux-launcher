@@ -16,7 +16,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A Workspace is a row of windows (spec "The tiling wall", ADR 0048, ADR 0050): new windows split the
+ * A Workspace is a row of windows (ADR 0048, ADR 0050): new windows split the
  * focused one along its longer side up to the window's cap, then a new window; Auto tile off; closing, wide views, push
  * resize with its anchor and home, navigation by the layout's shape, and the saved form.
  */

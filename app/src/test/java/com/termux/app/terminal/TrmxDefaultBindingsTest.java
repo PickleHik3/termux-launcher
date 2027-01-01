@@ -20,7 +20,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-/** Trmx's default bindings (#439, ADR 0042): the table under each leader, and v1's with the switch off. */
+/** Trmx's default bindings (#439, ADR 0042): the table under each leader. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class TrmxDefaultBindingsTest {

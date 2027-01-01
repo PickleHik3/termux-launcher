@@ -14,7 +14,7 @@ package com.termux.app.chrome.scene;
  * ({@link #external} true) that {@code MediaPlayer} or an {@code AnimatedImageDrawable} drawn on its
  * {@code Surface} feeds; {@link #update} calls {@code updateTexImage} when a frame is waiting. An
  * external texture can be sampled only by a program that declares {@code samplerExternalOES}
- * (wave B's passthrough program, spec decision 2); the renderer binds it to that target.</p>
+ * (the passthrough program); the renderer binds it to that target.</p>
  */
 public interface SceneChannel {
 

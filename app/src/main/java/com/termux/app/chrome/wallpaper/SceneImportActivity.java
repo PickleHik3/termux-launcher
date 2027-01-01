@@ -43,7 +43,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The import preview for a scene package (spec §5b): a card over Home with the scene's poster, name,
+ * The import preview for a scene package (ADR 0066): a card over Home with the scene's poster, name,
  * tagline, credit and licence, and Add or Cancel. Opened with the package's uri as data, from a
  * {@code .tlscene} file the app received, the shader editor's Import, or the gallery; with
  * {@link #EXTRA_SHA256} the bytes must match it. Every check runs before anything is saved, and

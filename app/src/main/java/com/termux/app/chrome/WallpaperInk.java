@@ -7,7 +7,7 @@ import androidx.annotation.ColorInt;
 import com.termux.app.theme.SchemeTone;
 
 /**
- * Text over the wallpaper follows the wallpaper (editor-redesign §8): what the launcher writes
+ * Text over the wallpaper follows the wallpaper: what the launcher writes
  * straight on the wallpaper, or on glass so thin the wallpaper is what shows, takes light or dark
  * ink from the wallpaper under it, never from the theme. The theme still decides sheets, cards and
  * glassed surfaces: on a glass face the theme's ink already reads, and it is kept.

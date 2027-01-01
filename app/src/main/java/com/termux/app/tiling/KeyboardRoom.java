@@ -7,8 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Where panes stand while the keyboard is up (spec "The tiling wall", The keyboard; ADR 0048
- * §6): they keep their places and only resize. The focused pane takes the room above the
+ * Where panes stand while the keyboard is up (ADR 0048 §6): they keep their places and only resize. The focused pane takes the room above the
  * keyboard; a pane above it becomes a strip along the top, one below a strip along the bottom
  * just above the keyboard, and one beside it a sliver on its own side, level with it. Only the
  * focused pane changes its real size: the others are moved and clipped, covered rather than

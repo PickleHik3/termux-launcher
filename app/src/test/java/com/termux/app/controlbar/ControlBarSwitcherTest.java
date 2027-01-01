@@ -37,7 +37,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Switcher by touch (Trmx spec B): the four-arrow button's flick and hold, the Workspace chip's
+ * The Switcher by touch: the four-arrow button's flick and hold, the Workspace chip's
  * tap, and what a slide up opens, on the real bar in the window. Driven through the bar's view with
  * motion events, as a finger is.
  */

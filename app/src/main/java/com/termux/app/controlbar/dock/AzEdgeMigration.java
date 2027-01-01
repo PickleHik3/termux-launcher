@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Where the A-Z strip stands, as the Dock layout says it, and the one-time step that read
- * {@code home.az_edge} into it (spec az-engine-2026-12-10). Pure: a layout and a stored edge in,
+ * {@code home.az_edge} into it. Pure: a layout and a stored edge in,
  * the layout out.
  *
  * <p>The A-Z item stands in a Dock row ({@code bottom}: any row, among other items or alone), or its

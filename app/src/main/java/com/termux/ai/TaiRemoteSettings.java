@@ -18,7 +18,7 @@ import java.util.Objects;
  * The remote provider's settings: base URL, model, image capability, routing and the one-time
  * consent flag in the {@code termux_ai} prefs under {@code tai_remote_*} keys, and the API key in
  * {@link TaiSecretStore}. Owned here rather than in {@link TaiSettings}; which features use the
- * remote model is decided by the per-function picker (device-tiers spec §4), not by this class.
+ * remote model is decided by the per-function picker, not by this class.
  */
 public final class TaiRemoteSettings {
     public static final String KEY_BASE_URL = "tai_remote_base_url";

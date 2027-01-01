@@ -6,7 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.List;
 
 /**
- * Where a pan in navigation mode comes to rest (#433; spec "Moving around": letting go settles on
+ * Where a pan in navigation mode comes to rest (#433: letting go settles on
  * the nearest pane). The view lists every pane it can show, and every place with no pane
  * (Home, an empty Workspace) as a whole, each where it stands on screen at the lift; the nearest
  * to the view's centre wins, across places: the one holding the centre, else the one with the

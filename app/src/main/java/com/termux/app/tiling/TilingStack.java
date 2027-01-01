@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The tiling desktop's stack (spec "Panes and places", "Moving around"; ADR 0037): Home's pages,
+ * The tiling desktop's stack (ADR 0037): Home's pages,
  * then Workspaces 1…n, each pane owned by one of them, and where focus is.
  *
  * <p>The rules it keeps: exactly one empty Workspace waits at the end, so an empty Workspace

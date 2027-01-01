@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import android.app.Application;
 
-/** Reset everything's scope (overhaul §6): glass and colours only. */
+/** Reset everything's scope: glass and colours only. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class GlassResetTest {

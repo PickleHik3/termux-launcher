@@ -231,7 +231,7 @@ public class TermuxApplication extends Application {
         TermuxShellManager shellManager = TermuxShellManager.init(context);
         // Set NightMode.APP_NIGHT_MODE
         TermuxThemeUtils.setAppNightMode(properties.getNightMode());
-        // The upgrade nudge (appearance overhaul §6) is decided once, after the migrations.
+        // The upgrade nudge is decided once, after the migrations.
         com.termux.app.setup.GlassResetNudgeCard.decideAtStart(context, surfacePreferences,
             properties.getNightMode(), wallMigrationStoredBefore);
         // Check and create termux files directory. If failed to access it like in case of secondary

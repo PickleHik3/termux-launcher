@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * A tab group's tab bar on its pane's top border (spec "The tiling wall", Tab groups): it takes
+ * A tab group's tab bar on its pane's top border: it takes
  * no rows, every tab is named while they fit, past that the shown tab keeps its name and the others
  * shrink to icons, and past even that it scrolls with the shown tab whole.
  */

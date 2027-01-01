@@ -30,7 +30,7 @@ One resolver answers for each wearer ([0063](0063-glass-is-resolved-per-wearer-a
 - **Raised glass** (Floats, a floating keyboard, sheets, menus) always has at least a light blur, unless it has its own or is opaque.
 - **A fill on glass** is at least 85% solid and is no glass itself.
 
-**Thicker glass behind text** raises the least Opacity of glass with words on it, in the Looks that take it: Clear and Prism do not. It changes no blur.
+**Thicker glass behind text** raises the least Opacity of glass with words on it, in the Looks that take it: Clear and Prism do not. It changes no blur but the app drawer's, which it raises too. Edit mode's own glass always wears both floors, in every Look.
 
 ## 4. The ground belongs to the place
 

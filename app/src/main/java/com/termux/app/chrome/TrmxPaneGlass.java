@@ -55,7 +55,7 @@ public final class TrmxPaneGlass {
 
     /**
      * A pane whose glass may wear no edge: a bare window's runs to the screen's sides and the
-     * Dock, where the glass's bent edge would draw a line along them (spec bare-single-window).
+     * Dock, where the glass's bent edge would draw a line along them.
      */
     public interface Edgeless {
         boolean glassWearsNoEdge();

@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * How the A&#8211;Z strip shows (editor-redesign §4, "A–Z on Home, Niagara style"), the Dock
+ * How the A&#8211;Z strip shows, the Dock
  * card's Bars › A–Z › Show row:
  *
  * <ul>

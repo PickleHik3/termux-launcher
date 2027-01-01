@@ -351,7 +351,7 @@ public class AppearanceResetTest {
     }
 
     /**
-     * The one-look build (appearance-one-look spec §5): nothing of the old model is converted.
+     * The one-look build: nothing of the old model is converted.
      * Per-kind and per-page look keys, the sheets' and widgets' looks, a surface's own values
      * beyond Opacity and Blur, and the per-page wallpaper dim all go with the reset.
      */

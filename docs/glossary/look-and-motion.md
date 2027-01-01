@@ -49,9 +49,9 @@ _Avoid_: swap, detach
 The scale of the Linux Display's own picture. The launcher's text follows Android's Font size.
 _Avoid_: zoom (the terminal's pinch)
 
-**Edge** (the slider):
-How much the glass splits colours along its edge.
-_Avoid_: Prism for this control (Prism is one of the **Looks**), edge light (the gathered light itself, which is fixed)
+**Edge brightness**, **Edge width** (the sliders):
+How bright the light along the glass's edge is, and how wide the band that bends what is behind it. Near its top, Edge brightness also splits the colours at the edge.
+_Avoid_: Shine, Prism for these controls (Prism is one of the **Looks**)
 
 **Effects preset** (ADR 0071):
 Low memory, Balanced or Full: a name for where the effects' own switches stand. Code: `EffectsPreset`.

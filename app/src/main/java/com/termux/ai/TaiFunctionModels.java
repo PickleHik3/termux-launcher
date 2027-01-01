@@ -16,8 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Every function's model pick, and the one rule that turns a pick into a model (tai-device-tiers
- * spec §4.5). A stored value is {@code ""} (Automatic), a model id, {@code remote/<id>} (the BYO-key
+ * Every function's model pick, and the one rule that turns a pick into a model. A stored value is {@code ""} (Automatic), a model id, {@code remote/<id>} (the BYO-key
  * provider's model) or {@code off}.
  *
  * <p>{@link #resolve} goes: the pick, if it is installed and the platform allows it; else Automatic

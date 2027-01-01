@@ -214,7 +214,7 @@ public final class TerminalView extends View {
         new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT);
     private static final android.graphics.PorterDuffXfermode VEIL_UNDER =
         new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OVER);
-    /** How long the band takes to come or go (spec bare-single-window: Live glass starting or stopping). */
+    /** How long the band takes to come or go (Live glass starting or stopping). */
     static final long HISTORY_BAND_FADE_MS = 220L;
     /**
      * The pane wall's slide moves the keyboard over or off this view's bottom edge while the grid

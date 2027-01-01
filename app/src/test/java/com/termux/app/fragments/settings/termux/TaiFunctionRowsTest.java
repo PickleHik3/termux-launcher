@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Model Centre's wording rules (tai-device-tiers spec §4.2): the device line, the text of a
+ * The Model Centre's wording rules: the device line, the text of a
  * function row for each kind of resolution, "Used by" and the delete fallback, the fit lines and the
  * Get models grouping. Pure: a fake store, a fake installed set and a fake Labels that prints the
  * message names, so the tests read the decision and not the English.
@@ -125,7 +125,7 @@ public class TaiFunctionRowsTest {
             // Retired vision tools: never shown anywhere in the Centre.
             item("depth-anything-3-small", 55L << 20, lite, TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION),
             item("u2net", 170L << 20, lite, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION),
-            // An image-generation entry: never shown anywhere in the Centre (spec §3.6).
+            // An image-generation entry: never shown anywhere in the Centre.
             item("sd-turbo", 2L * GIB, TaiModelSpec.BACKEND_MNN_DIFFUSION, TaiModelSpec.CAPABILITY_IMAGE_GENERATION));
     }
 

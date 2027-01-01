@@ -1,5 +1,5 @@
 ---
-status: accepted, waiting for the key
+status: accepted
 date: 2026-12-30
 ---
 

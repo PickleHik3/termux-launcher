@@ -9,7 +9,7 @@ import java.util.HashSet;
 
 import org.junit.Test;
 
-/** Which pane opens out of an edge as a window turns bare or split (spec bare-window-glass). */
+/** Which pane opens out of an edge as a window turns bare or split. */
 public class SplitOpenedTest {
 
     @Test

@@ -98,7 +98,7 @@ public class KeyboardPreferencesFragmentTest {
     }
 
     /**
-     * The keyboard's type is the Layout editor's alone now (spec §6): three chips beside the
+     * The keyboard's type is the Layout editor's alone now: three chips beside the
      * keyboard on the layout canvas. The Settings row that wrote the same key is gone.
      */
     @Test

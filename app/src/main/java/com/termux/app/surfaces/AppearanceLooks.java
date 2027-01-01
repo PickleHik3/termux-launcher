@@ -8,7 +8,7 @@ import com.termux.app.dock.DockLayoutPolicy;
 import java.util.List;
 
 /**
- * Edit mode's arithmetic (appearance-layout-editor SPEC §3.3–3.4), as pure functions.
+ * Edit mode's arithmetic, as pure functions.
  *
  * <p>The Look slider has six stops: the five Looks in {@link SurfacePresets#presets()} order —
  * Clear, Frosted, Tinted, Solid, Liquid — and Custom last; a surface's own value leaves a half at Custom by

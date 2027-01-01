@@ -16,8 +16,8 @@ decides nothing about timing. The commit is the frame table's last step and goes
 
 - **Wallpaper**: the stored frame ([0004](0004-every-glass-surface-samples-the-shared-frame.md)).
 - **Live**: what the window draws beneath the surface, in its real order, and nothing above it. Each view's own recorded drawing is used again and blurred on the GPU (`LiveBackdrop`). It needs Android 13,
-  the switch Live blur and a wallpaper the launcher draws (`LiveBlurPolicy`).
-- **Snapshot**: one such picture, for a menu that stands in a window of its own, and for the sheets while Live is out.
+  the switches Glass refraction and Live blur, and a wallpaper the launcher draws. Battery saver, the Low memory preset and Reduce idle activity turn it off (`LiveBlurPolicy`).
+- **Snapshot**: one such picture, for a menu that stands in a window of its own, and below Android 12 for every sheet. From Android 12 on, a sheet without Live shows the stored frame (`PanelBackdropPolicy`).
 
 Before Android 12 a picture is drawn in software as a sheet opens, and freed when it closes.
 
@@ -28,7 +28,7 @@ layer is frozen and moved, and taken again at most every 250 ms, once what it sh
 
 ## 4. Kinds change only on a policy event
 
-That is: the Live switch, battery saver, short memory, or a slot coming free. Motion and landings never change one. At most 8 surfaces record at once: the Dock first, then Floats, then widgets. A sheet at rest
+That is: one of the switches and savers above, short memory, or a slot coming free. Motion and landings never change one. At most 8 surfaces record at once: the Dock first, then Floats, then widgets. A sheet at rest
 frees the slots of what it covers wholly.
 
 ## 5. A surface is drawn once, by its own view

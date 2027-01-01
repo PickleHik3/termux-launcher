@@ -16,7 +16,7 @@ import com.termux.app.chrome.WidgetInkSource;
 
 /**
  * Text a Home page writes straight on the wallpaper — an icon's or a folder's label, the empty
- * page's hint — takes light or dark ink from the wallpaper under it (editor-redesign §8), through
+ * page's hint — takes light or dark ink from the wallpaper under it, through
  * the page's Look ({@link WidgetInkSource}, the same sampler the widgets use). One per piece of
  * text: it remembers the wallpaper it last read and reads again only when the text moved, the
  * chrome dropped its samples (a new wallpaper, dim or mode) or the last read found nothing yet.

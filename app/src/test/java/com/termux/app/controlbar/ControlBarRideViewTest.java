@@ -832,7 +832,7 @@ public class ControlBarRideViewTest {
         layout.sync();
         settle();
         drawStack(0f);
-        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
+        // A Workspace's bar is one row with the keyboard down too.
         assertEquals(ControlBarForm.ONE_ROW, bar.form());
         assertEquals("down, at the screen's bottom: the room is not counted", H - REST - MARGIN,
             barDrawnBottom(), 0.5f);

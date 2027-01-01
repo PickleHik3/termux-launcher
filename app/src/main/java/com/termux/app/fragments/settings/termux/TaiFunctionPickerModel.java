@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What a function can run on (tai-device-tiers spec §4.3): Automatic, the models on the phone,
+ * What a function can run on: Automatic, the models on the phone,
  * Remote and the without-a-model choice, with the current choice marked, the GPU or CPU choice for
  * the chat functions, the fallback chain, and how the function runs now: its {@link TaiFeaturePlan}
  * in one line, with why. Pure: a feature's page draws it as its "Runs on" list

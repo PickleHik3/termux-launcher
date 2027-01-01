@@ -951,7 +951,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** The long-press popup on the dock, the status bar and the keyboard (editor-redesign §3). */
+    /** The long-press popup on the dock, the status bar and the keyboard. */
     private final com.termux.app.surfaces.SurfaceLongPress mSurfaceLongPress =
         new com.termux.app.surfaces.SurfaceLongPress(new SurfaceLongPressHost());
 
@@ -3268,7 +3268,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The upgrade nudge (appearance overhaul §6), once it is due: only on a Home page, after the
+     * The upgrade nudge, once it is due: only on a Home page, after the
      * setup wizard and its cards, never over a terminal; else it waits for the next resume.
      */
     private void showGlassResetNudgeIfDue() {
@@ -5074,7 +5074,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The self-drawn backdrop covers that background, so it carries the same dim over its own
         // frame — set here, with the root's, so the two can never read differently.
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.setDimColor(color);
-        // Soft wallpaper's blur half rides on the same view (SPEC §3.4); its dim is in color.
+        // Soft wallpaper's blur half rides on the same view; its dim is in color.
         com.termux.app.surfaces.SoftWallpaper.apply(mWallpaperBackdropView, mPreferences);
     }
 
@@ -5158,7 +5158,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @androidx.annotation.ColorInt private int mSystemWallpaperHint = Color.TRANSPARENT;
 
     /**
-     * What the chrome's ink assumes the wallpaper is until it has read one (editor-redesign §8):
+     * What the chrome's ink assumes the wallpaper is until it has read one:
      * the system's description while the launcher shows the system wallpaper, which is the case
      * where the launcher may not be able to read it; transparent otherwise, so the launcher's own
      * picture is never described by someone else's colours.
@@ -6135,7 +6135,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The Blur the keyboard's frame is taken at: its own, or the bare window's in front where that
-     * is blurrier, as the keyboard sees through it (spec bare-window-glass). A frame that bends
+     * is blurrier, as the keyboard sees through it. A frame that bends
      * then bends the window's frost under its edge and rim, as the Dock's does, rather than
      * having the window's glass laid over it.
      */
@@ -7366,7 +7366,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Asks the keyboard band (appearance-layout-editor SPEC §2) what the host's glass has to become
+     * Asks the keyboard band what the host's glass has to become
      * for a letter key's and a function key's label to read on their caps, and names the band for
      * the surface to draw that veil. Measured at the host's laid-out rect, which ignores the
      * stack's travel and the editor's scale alike; null, and no veil, before the host is laid out
@@ -10304,7 +10304,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return changed;
     }
 
-    /** The Dock card's A–Z Show (editor-redesign §4). */
+    /** The Dock card's A–Z Show. */
     @NonNull
     private com.termux.app.launcher.az.AzShowMode azShowMode() {
         return com.termux.app.launcher.az.AzShowMode.of(
@@ -12897,7 +12897,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPreferences != null) mPreferences.setAppLauncherBuiltinWidgetStyle(face);
             }
 
-            // Where the strip stands is the Dock layout's to say (spec az-engine-2026-12-10).
+            // Where the strip stands is the Dock layout's to say.
             @NonNull @Override public String azEdge() {
                 return azPlace();
             }
@@ -15405,7 +15405,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Whether a finger on glass may light it ({@link com.termux.app.chrome.GlassTouchLight}): a
      * Fancier Glass motion, so only while the look is on, and stopped by lazy mode and battery
-     * saver as every other one is (SPEC §3). Reduced motion and the system's animator setting are
+     * saver as every other one is. Reduced motion and the system's animator setting are
      * the light's own to ask.
      */
     private boolean isGlassTouchLightAllowed() {
@@ -16396,7 +16396,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         // Last, so every surface above has had the stroke: on Home with the keyboard up, a typed
-        // character no binding took opens the palette with it (spec §5.2), and on the Assistant it goes into the
+        // character no binding took opens the palette with it, and on the Assistant it goes into the
         // message field. Code points only — a key event reaches here as one after the bindings have passed it by.
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
             @Override public boolean onBack() { return false; }
@@ -19718,7 +19718,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The keyboard swipe on a Home page (spec §5.1). Up is the palette gesture: the palette opens
+     * The keyboard swipe on a Home page. Up is the palette gesture: the palette opens
      * with its keyboard, and its close takes the keyboard it raised down again
      * ({@code TerminalCommandPaletteController.open}). Down closes an open palette, and with it its
      * keyboard.
@@ -23333,7 +23333,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mode == com.termux.app.chrome.CameraHoleGeometry.Mode.CUSTOM, cutoutPx, room);
     }
 
-    /** The Switcher's seams (Trmx spec B): the tiling desktop's stack and focus, for a flick. */
+    /** The Switcher's seams: the tiling desktop's stack and focus, for a flick. */
     private final class SwitcherHost implements com.termux.app.controlbar.Switcher.Host {
         @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
 
@@ -25672,7 +25672,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * A bare Workspace window's scrolled-away lines show under the top row through its Live glass
      * while that really runs, and in a Docked row's round corners; Floating on stored glass keeps
-     * plain ground there (spec bare-single-window 2026-12-16).
+     * plain ground there.
      */
     private void syncTopRowShowsHistory() {
         if (mTilingDesktop != null) mTilingDesktop.setTopRowShowsHistory(isDockedForm() || mLiveBlur);

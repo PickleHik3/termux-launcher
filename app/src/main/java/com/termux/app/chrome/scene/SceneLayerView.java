@@ -60,7 +60,7 @@ import java.util.function.BooleanSupplier;
  * battery saver, heat, a shader held while typing or for weight). The shader's clock runs only
  * while frames are drawn, so it continues where it paused ({@link ShaderInputs#advance}).</p>
  *
- * <p>Safety (spec decision 8): a lost context is recreated once, a second loss within
+ * <p>Safety: a lost context is recreated once, a second loss within
  * {@link ShaderSafety#LOSS_WINDOW_MS} reverts to photo through {@link Listener#onRevert}; heavy
  * frames step the quality down and at Quarter hold the still ({@link #heldReason}); after
  * {@link ShaderSafety#PENDING_CLEAR_MS} of drawing the pending marker is cleared.</p>
@@ -95,7 +95,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         @NonNull public final ShaderSafety.Quality quality;
         /** Debug route: reload the source when its time stamp moves, and never revert on errors. */
         public final boolean debugFile;
-        /** A video or GIF to play through the passthrough program (spec decision 9); null for a shader. */
+        /** A video or GIF to play through the passthrough program; null for a shader. */
         @Nullable public final File video;
         /**
          * A framed video's home view as fractions of its frame (ADR 0047), which the layer shows
@@ -263,7 +263,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         "debug.tl.scene_video_surface", "fit", com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
     /** The scene thread has a frame callback pending or is mid-frame: it will see new work by itself. */
     private volatile boolean mAwake;
-    /** Speed, Intensity, Colours and own knob values (spec §4); a change draws one frame. */
+    /** Speed, Intensity, Colours and own knob values (ADR 0066); a change draws one frame. */
     @NonNull private volatile ShaderKnobs mKnobs = ShaderKnobs.DEFAULT;
     private volatile int mKnobsGen;
     /** The built shader's own knobs, in order; scene thread. */

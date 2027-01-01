@@ -2103,7 +2103,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return rects[at + 2] > rects[at] && rects[at + 3] > rects[at + 1];
     }
 
-    // ---- Workspace Trackpad mode (Trmx spec C, ADR 0046) -----------------------------------------
+    // ---- Workspace Trackpad mode (ADR 0046) -----------------------------------------
 
     /** The mode's cursor and hands, made when the mode first goes on. */
     @Nullable private WorkspaceTrackpad mTrackpad;
@@ -5407,7 +5407,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * How much of its title-lined panes shows in the page's viewport where the strip stands
          * now, 0 to 1, each pane counted against its own width (or the viewport's, if wider): one
          * whole at rest, two halves mid-swipe between two of them. A bare window's title line shows
-         * as much (spec 2026-12-16, a swipe between a bare and a split window), and as near as a
+         * as much, and as near as a
          * splitting window's bar stands to it. None on a page with a full-screen pane, once that has landed.
          */
         float lineShare() {
@@ -5653,7 +5653,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * Float it is the content under the name strip: its top corners square, its press the Float's.
      */
     /**
-     * Where a bare window's title line stands over its pane (spec bare-single-window 2026-12-16),
+     * Where a bare window's title line stands over its pane,
      * in the pane's own coordinates: its top, how far in from each side its card stands, and its
      * round corners' radius. The pane's bar stands right there, so a press on the line is the bar's.
      */
@@ -6052,7 +6052,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return reachPx() > 0 && mGround == GROUND_SHELL && !(barLaid() && !mTabBar.atBottom() && !inTopLine());
         }
 
-        /** A bare terminal's grid starts below the top row (spec 2026-12-16: the row never resizes the shell). */
+        /** A bare terminal's grid starts below the top row (the row never resizes the shell). */
         @Override public int textTopInsetPx() {
             return terminalReachesUp() ? reachPx() : 0;
         }
@@ -8688,8 +8688,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * What this pane wears, which the screen around it wears too while it stands bare in front
-         * (spec bare-window-glass 2026-12-17): a terminal's untinted glass under its worn ground, any
+         * What this pane wears, which the screen around it wears too while it stands bare in front: a terminal's untinted glass under its worn ground, any
          * other kind's glass tinted at the Windows Opacity, as {@link #wearGround} dresses them.
          */
         @NonNull

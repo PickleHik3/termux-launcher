@@ -36,7 +36,7 @@ final class AiModelRows {
 
     private static final long MIB = 1024L * 1024L;
     private static final long GIB = 1024L * MIB;
-    /** Download stays disabled unless the selection leaves this much free (spec §5.2). */
+    /** Download stays disabled unless the selection leaves this much free. */
     static final long STORAGE_MARGIN_BYTES = GIB;
 
     /** One row as drawn. */
@@ -61,7 +61,7 @@ final class AiModelRows {
         final boolean installed;
         /** Ticked when the card opens: the policy's preselection, never for an installed row. */
         final boolean ticked;
-        /** The row's largest file would take a quarter of the RAM class or more (spec §4.4). */
+        /** The row's largest file would take a quarter of the RAM class or more. */
         final boolean warnsBackground;
 
         Row(@NonNull String id, int titleRes, int glyphRes, int lineRes, @NonNull String modelNames,
