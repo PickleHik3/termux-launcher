@@ -47,6 +47,18 @@ public class WidgetProviderReconcilePolicyTest {
                 100 + WidgetProviderReconcilePolicy.PENDING_MAX_AGE_MS));
     }
 
+    @Test public void aSetupLastsAsLongAsItsAnswerIsOwed() {
+        WidgetAddTransaction pending = new WidgetAddTransaction("t", 3,
+            new ComponentName("pkg", "Provider"), 0,
+            WidgetAddTransaction.Stage.WAITING_FOR_CONFIGURATION, new Bundle(), 100);
+        for (boolean matches : new boolean[] {false, true}) {
+            assertEquals(WidgetProviderReconcilePolicy.Decision.RETAIN_PENDING,
+                WidgetProviderReconcilePolicy.forPending(pending, matches, true, 200));
+            assertEquals(WidgetProviderReconcilePolicy.Decision.EXPIRE_PENDING_AND_DELETE_ID,
+                WidgetProviderReconcilePolicy.forPending(pending, matches, false, 200));
+        }
+    }
+
     @Test public void committingRecoversImmediatelyAndNeverWaitsForExpiry() {
         WidgetAddTransaction committing = new WidgetAddTransaction("t", 3,
             new ComponentName("pkg", "Provider"), 0,

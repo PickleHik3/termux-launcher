@@ -90,6 +90,10 @@ public final class WidgetProviderReconcilePolicy {
             return Decision.EXPIRE_PENDING_AND_DELETE_ID;
         }
         if (answerOwed) return Decision.RETAIN_PENDING;
+        // Its setup went with the window that opened it: kept, it would refuse every other add for a day.
+        if (pending.stage == WidgetAddTransaction.Stage.WAITING_FOR_CONFIGURATION) {
+            return Decision.EXPIRE_PENDING_AND_DELETE_ID;
+        }
         if (!boundAndMatching && (pending.stage == WidgetAddTransaction.Stage.ALLOCATED
             || pending.stage == WidgetAddTransaction.Stage.WAITING_FOR_BIND_CONSENT)) {
             return Decision.EXPIRE_PENDING_AND_DELETE_ID;

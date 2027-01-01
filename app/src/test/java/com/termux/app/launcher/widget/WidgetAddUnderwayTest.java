@@ -318,12 +318,33 @@ public class WidgetAddUnderwayTest {
     @Test
     public void aQuestionNobodyAnswersIsLetGoAtTheNextStart() {
         pin(false);
+        startAnew();
+        assertNull("nothing waits", repository.pending());
+        assertNull("and nothing is said", notice());
+        assertTrue(home.canTakeAppDrop());
+    }
+
+    /** The phone restarts while the widget's own setup is open. */
+    @Test
+    public void aSetupNobodyFinishesIsLetGoAtTheNextStart() {
+        pin(true);
+        answer(ASKED, true, true);
+        assertEquals("its setup opens", 1, platform.configureLaunches);
+        int id = repository.pending().appWidgetId;
+        startAnew();
+        assertNull("nothing waits", repository.pending());
+        assertEquals("nor opens again", 1, platform.configureLaunches);
+        assertTrue("Android has its number back", platform.deleted.contains(id));
+        assertNull("and nothing is said", notice());
+        pin(false);
+        answer(ASKED, true, false);
+        assertEquals("the next one comes", 1, repository.records().size());
+    }
+
+    private void startAnew() {
         home.destroy();
         window.pause().stop().destroy();
         window = Robolectric.buildActivity(ComponentActivity.class).create();
         build();
-        assertNull("nothing waits", repository.pending());
-        assertNull("and nothing is said", notice());
-        assertTrue(home.canTakeAppDrop());
     }
 }
