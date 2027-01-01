@@ -303,46 +303,42 @@ public class TouchInputHandler {
                 && (event.getToolType(event.getActionIndex()) == MotionEvent.TOOL_TYPE_FINGER);
     }
 
-    /** The latest event of a touch that has not ended, or null. */
-    private MotionEvent mOpenTouch;
+    public boolean handleTouchEvent(View view0, View view, MotionEvent event) {
+        boolean takenAway = event.getActionMasked() == MotionEvent.ACTION_CANCEL
+                && (event.getSource() == InputDevice.SOURCE_UNKNOWN || event.isFromSource(InputDevice.SOURCE_CLASS_POINTER));
+        // Only a finger's own cancel has more to say: where its touches end.
+        boolean handled = takenAway && event.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER || dispatch(view0, view, event);
+        if (takenAway) letGo();
+        return handled;
+    }
 
     /**
-     * A view that leaves its window mid-touch gets a cancel Android makes up: one finger at 0, 0, of no known device. Here it
-     * becomes the cancel of the device that began the touch, where that was last, so what it pressed comes up.
+     * The touch was taken away, or the display leaves its window, and no lift comes: what is held in the display comes up, whatever
+     * pressed it. The cancel cannot tell: one that Android or the launcher makes up names no device, and one made from a running
+     * event still has its buttons down.
      */
-    private MotionEvent cancelOfOpenTouch(MotionEvent madeUp) {
-        int count = mOpenTouch.getPointerCount();
-        MotionEvent.PointerProperties[] who = new MotionEvent.PointerProperties[count];
-        MotionEvent.PointerCoords[] where = new MotionEvent.PointerCoords[count];
-        for (int i = 0; i < count; i++) {
-            mOpenTouch.getPointerProperties(i, who[i] = new MotionEvent.PointerProperties());
-            mOpenTouch.getPointerCoords(i, where[i] = new MotionEvent.PointerCoords());
-        }
-        return MotionEvent.obtain(mOpenTouch.getDownTime(), madeUp.getEventTime(), MotionEvent.ACTION_CANCEL, count, who, where,
-                mOpenTouch.getMetaState(), 0, mOpenTouch.getXPrecision(), mOpenTouch.getYPrecision(), mOpenTouch.getDeviceId(),
-                mOpenTouch.getEdgeFlags(), mOpenTouch.getSource(), 0);
+    public void letGo() {
+        long now = android.os.SystemClock.uptimeMillis();
+        MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0, 0, 0);
+        mInputStrategy.onMotionEvent(cancel);
+        mScroller.onTouchEvent(cancel);
+        mTapDetector.onTouchEvent(cancel);
+        mSwipePinchDetector.onTouchEvent(cancel);
+        cancel.recycle();
+        currentBS = 0;
+        for (int[] button: buttons)
+            if (isMouseButtonChanged(button[0]))
+                mInjector.sendMouseEvent(null, button[1], false, true);
+        savedBS = 0;
+        mHMListener.letGo();
+        mDexListener.letGo();
+        mStylusListener.letGo();
+        mInjector.endStaleTouches(null);
+        if (mTouchpadHandler != null)
+            mTouchpadHandler.letGo();
     }
 
-    private void keepOpenTouch(MotionEvent event) {
-        int action = event.getActionMasked();
-        boolean ends = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
-        if (!ends && action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_POINTER_DOWN && action != MotionEvent.ACTION_MOVE) return;
-        if (mOpenTouch != null) mOpenTouch.recycle();
-        mOpenTouch = ends ? null : MotionEvent.obtainNoHistory(event);
-    }
-
-    public boolean handleTouchEvent(View view0, View view, MotionEvent event) {
-        // The touchpad's own handler gets what this one hands on.
-        if (mTouchpadHandler != null) {
-            if (mOpenTouch != null && event.getActionMasked() == MotionEvent.ACTION_CANCEL
-                    && event.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN) {
-                MotionEvent cancel = cancelOfOpenTouch(event);
-                boolean handled = handleTouchEvent(view0, view, cancel);
-                cancel.recycle();
-                return handled;
-            }
-            keepOpenTouch(event);
-        }
+    private boolean dispatch(View view0, View view, MotionEvent event) {
         if (ignoreGamepadEvents && (event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)))
             return true;
 
@@ -1087,6 +1083,14 @@ public class TouchInputHandler {
                 {MotionEvent.BUTTON_SECONDARY, InputStub.BUTTON_RIGHT}
         };
 
+        void letGo() {
+            currentBS = 0;
+            for (int[] button: buttons)
+                if (isMouseButtonChanged(button[0]))
+                    mInjector.sendMouseEvent(null, button[1], false, true);
+            savedBS = 0;
+        }
+
         /** @noinspection ReassignedVariable, SuspiciousNameCombination*/
         @SuppressLint("ClickableViewAccessibility")
         boolean onTouch(View v, MotionEvent e) {
@@ -1142,6 +1146,14 @@ public class TouchInputHandler {
     private class StylusListener {
         private float x = 0, y = 0, pressure = 0, tilt = 0, orientation = 0;
         private int buttons = 0;
+        private boolean eraser = false;
+
+        /** The pen leaves the surface where it was last. */
+        void letGo() {
+            if (buttons == 0 && pressure == 0) return;
+            pressure = 0;
+            mInjector.sendStylusEvent(x, y, 0, 0, 0, convertOrientation(orientation), buttons = 0, eraser, mInjector.stylusIsMouse);
+        }
 
         private int convertOrientation(float value) {
             int newValue = (int) (((value * 180 / Math.PI) + 360) % 360);
@@ -1217,7 +1229,7 @@ public class TouchInputHandler {
                     tiltY,
                     convertOrientation(orientation),
                     buttons = newButtons,
-                    e.getToolType(e.getActionIndex()) == MotionEvent.TOOL_TYPE_ERASER,
+                    eraser = e.getToolType(e.getActionIndex()) == MotionEvent.TOOL_TYPE_ERASER,
                     mInjector.stylusIsMouse);
 
             return true;
@@ -1271,6 +1283,19 @@ public class TouchInputHandler {
             }
             savedBS = currentBS;
             return isHandled;
+        }
+
+        void letGo() {
+            handler.removeCallbacks(mouseDownRunnable);
+            currentBS = 0;
+            for (int[] button: buttons)
+                if (isMouseButtonChanged(button[0])) {
+                    mInjector.sendMouseEvent(mRenderData.getCursorPosition(), button[1], false, false);
+                    if (button[1] == InputStub.BUTTON_LEFT) mFingerHoldsLeft = false;
+                }
+            savedBS = 0;
+            if (mFingerHoldsLeft) sendLeft(false);
+            onTap = mIsScrolling = mIsDragging = false;
         }
 
         private boolean hasFlags(MotionEvent e, int flags) {
@@ -1342,9 +1367,7 @@ public class TouchInputHandler {
                     return true;
                 case MotionEvent.ACTION_HOVER_EXIT: // when the user removes their hand from the trackpad, all states should be reset
                 case MotionEvent.ACTION_CANCEL:
-                    // No lift comes any more: what the touch pressed comes up here, or the display keeps it pressed.
                     handler.removeCallbacks(mouseDownRunnable);
-                    if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) checkButtons(e);
                     if (mFingerHoldsLeft) sendLeft(false);
                     onTap = false;
                     mIsScrolling = false;
