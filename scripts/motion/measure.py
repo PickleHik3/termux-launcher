@@ -180,10 +180,10 @@ class Trace:
             "select s.id id, s.parent_id parent_id, s.ts ts, s.dur dur, s.name name, t.is_main_thread main from slice s "
             "join thread_track k on s.track_id = k.id join thread t using (utid) join process p using (upid) "
             f"where {app} and (t.is_main_thread or t.name = 'RenderThread') and s.dur > 0 order by s.ts")]
-        # The main thread at work, also where no section names what it does.
+        # The main thread at work or waiting for a processor, also where no section names what it does.
         self.ran = [(r.ts / MS, (r.ts + r.dur) / MS) for r in self.q(
             "select s.ts ts, s.dur dur from thread_state s join thread t using (utid) join process p using (upid) "
-            f"where {app} and t.is_main_thread and s.state = 'Running' and s.dur > 0 order by s.ts")]
+            f"where {app} and t.is_main_thread and s.state in ('Running', 'R', 'R+') and s.dur > 0 order by s.ts")]
         kids = collections.Counter()
         for s in self.slices:
             if s[1] is not None:

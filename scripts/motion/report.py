@@ -60,7 +60,7 @@ def summary(rounds, period):
         when.update(r["when"])
     frames = sum(r["frames"] for r in rounds)
     lost = sum(r["missed"] for r in rounds)
-    return dict(rounds=len(rounds), frames=mid("frames"), first=mid("first"), missed=mid("missed"), worst=worst["worst"],
+    return dict(rounds=len(rounds), frames=mid("frames"), first=mid("first"), missed=mid("missed"), idle=mid("idle"), worst=worst["worst"],
                 share=100 * lost / max(1, lost + frames), main=mid("main"), render=mid("render"), rest=mid("rest"),
                 when=dict(when), why=worst["why"], period=period)
 
@@ -90,13 +90,14 @@ def page(title, results, left):
                    + (f"<img loading=lazy src='{e(f['strip'])}' alt='The frame before, the frame, and the one after'>" if f.get("strip") else "")
                    + "</article>")
     out.append("<h2>Every movement, timed</h2><p>Medians of the rounds. “Missed” is how many screen refreshes passed without "
-               "the new frame that was due.</p><div class=wide><table><tr><th>Movement<th>Look<th>First frame<th>Missed"
-               "<th>Share<th>Longest wait<th>Main thread<th>Render thread<th>Still drawing at rest<th>Busy with, in the worst frame</tr>")
+               "the new frame that was due. “Idle” is how many passed in the middle with nothing asked for: a finger that stands still, or an "
+               "animation that asks for its frames too seldom.</p><div class=wide><table><tr><th>Movement<th>Look<th>First frame<th>Missed"
+               "<th>Share<th>Idle<th>Longest wait<th>Main thread<th>Render thread<th>Still drawing at rest<th>Busy with, in the worst frame</tr>")
     for (batch, flow, look), t in sorted(times.items(), key=lambda kv: (-kv[1]["share"], kv[0])):
         bad = " class=bad" if t["share"] > 10 or t["worst"] > 6 * t["period"] else ""
         why = "; ".join(f"{k} {v} ms" for k, v in t["why"][:3])
         out.append(f"<tr{bad}><td>{e(flow.replace('-', ' '))}<td>{e(look)}<td>{t['first']:.0f} ms<td>{t['missed']:.0f}"
-                   f"<td>{t['share']:.0f} %<td>{t['worst']:.0f} ms<td>{t['main']:.1f} ms<td>{t['render']:.1f} ms"
+                   f"<td>{t['share']:.0f} %<td>{t['idle']:.0f}<td>{t['worst']:.0f} ms<td>{t['main']:.1f} ms<td>{t['render']:.1f} ms"
                    f"<td>{t['rest']:.0f}<td><small>{e(why)}</small></tr>")
     out.append("</table></div>")
     if hidden:
@@ -138,7 +139,7 @@ def main():
     print("-- fewer than four frames drawn, no animation or it did not happen:", ", ".join(still) or "none")
     print("-- missed refreshes")
     for (_, flow, look), t in sorted(times.items(), key=lambda kv: -kv[1]["share"])[:25]:
-        print(f"{flow:30s} {look:16s} first {t['first']:5.0f} ms  missed {t['missed']:4.0f} ({t['share']:3.0f} %)  longest {t['worst']:4.0f} ms"
+        print(f"{flow:30s} {look:16s} first {t['first']:5.0f} ms  missed {t['missed']:4.0f} ({t['share']:3.0f} %)  idle {t['idle']:3.0f}  longest {t['worst']:4.0f} ms"
               f"  main {t['main']:5.1f}  render {t['render']:5.1f}  at rest {t['rest']:3.0f}")
     print(root / "report.html")
 

@@ -2,6 +2,8 @@
 Run: python3 -m unittest scripts/test_motion_measure.py (no trace or device needed; the film's rules need numpy)."""
 import math
 import os
+import tempfile
+import pathlib
 import re
 import sys
 import unittest
@@ -196,6 +198,58 @@ class PlayerTest(unittest.TestCase):
 
     def test_what_follows_a_finger_s_step_stays_with_one_player(self):
         self.assertEqual([c for c, _ in self.player("home-workspace")], ["touch"])
+
+
+class EndTest(unittest.TestCase):
+    """What the pass changed goes back, also when somebody else has the phone by then."""
+
+    class Phone:
+        def __init__(self, lease):
+            self.lease, self.did, self.putting_back = lease, [], False
+            self.launcher = {f"some.setting{i}": "1" for i in range(60)} | {"look": "frost"}
+            self.own = {"stay_on_while_plugged_in": "15", "accelerometer_rotation": "0", "user_rotation": "1"}
+
+        def take(self, *_):
+            if not self.lease:
+                raise run.Stop("leased by somebody else")
+
+        def shell(self, command, **_):
+            self.did.append("phone")
+            if not self.lease:
+                return ""
+            for name, v in re.findall(r"settings put \w+ (\w+) (\S+?)(?:;|$)", command):
+                self.own[name] = v
+            return "\n".join(self.own[name] for name in re.findall(r"settings get \w+ (\w+)", command))
+
+        def termux(self, script, **_):
+            self.did.append("script stopped" if "motion-shell" in script else "launcher")
+            for k, v in re.findall(r"config set (\S+) (\S+)", script):
+                self.launcher[k] = v
+            return "\n".join(f"{k} = {v}" for k, v in self.launcher.items())
+
+    def end(self, lease):
+        phone = self.Phone(lease)
+        with tempfile.TemporaryDirectory() as out:
+            it = run.Pass(phone, pathlib.Path(out))
+            (it.out / "settings.tsv").write_text("".join(f"{k}\t{v}\n" for k, v in phone.launcher.items()))
+            (it.out / "phone.tsv").write_text("global\tstay_on_while_plugged_in\t7\nsystem\taccelerometer_rotation\t1\nsystem\tuser_rotation\t0\n")
+            phone.launcher["look"] = "prism"
+            left = it.finish()
+            return phone, left, {p.name for p in it.out.iterdir()}
+
+    def test_an_ordinary_end_puts_all_of_it_back(self):
+        phone, left, files = self.end(lease=True)
+        self.assertEqual(left, [])
+        self.assertEqual(phone.launcher["look"], "frost")
+        self.assertEqual(phone.own, {"stay_on_while_plugged_in": "7", "accelerometer_rotation": "1", "user_rotation": "0"})
+        self.assertEqual(files, {"settings-before.tsv"})
+        self.assertEqual(phone.did[0], "script stopped")
+
+    def test_what_could_not_go_back_is_named_and_kept_for_later(self):
+        phone, left, files = self.end(lease=False)
+        self.assertEqual(phone.launcher["look"], "frost")
+        self.assertEqual(len(left), 2, left)
+        self.assertIn("phone.tsv", files)
 
 
 if __name__ == "__main__":
