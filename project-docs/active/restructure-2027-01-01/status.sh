@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What the tree says about the restructure. Reads only; run it in the base branch's worktree (../wt-restructure).
+# What the tree says about the restructure. Reads only; run it in ~/tl-restructure/base.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(git -C "$HERE" rev-parse --show-toplevel)

@@ -49,6 +49,6 @@ Otherwise carry on and report afterwards: a clean review is merged without waiti
 
 ## The restructure
 
-The code is being split into modules on the branch `restructure` (worktree `../wt-restructure`), not on
-`v2-redesign`. When started to work on it, read first:
+The code is being split into modules on the branch `restructure`, in a clone of its own
+(`~/tl-restructure/base`), not on `v2-redesign`. When started to work on it, read first:
 [`project-docs/active/restructure-2027-01-01/PROTOCOL.md`](project-docs/active/restructure-2027-01-01/PROTOCOL.md).

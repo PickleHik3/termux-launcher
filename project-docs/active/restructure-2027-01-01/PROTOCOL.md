@@ -20,7 +20,17 @@ and the difference is a finding.
 ## The base branch
 
 All of this work branches from `restructure` and merges into it, never into `v2-redesign` directly.
-`restructure` is checked out in `../wt-restructure`; nobody edits there, it only receives merges.
+This work has a clone and a folder of its own, apart from the developer's other checkouts:
+
+```
+~/tl-restructure/
+  base/             the clone, on `restructure`. Nobody edits here; it only receives merges.
+  wt-rs-<step>/     one worktree per step under way, removed after its merge
+  wt-merge-check/   made and emptied by scripts/merge-gated.sh; never work there
+```
+
+Every path in this file is inside `~/tl-restructure/`. Nothing is made elsewhere in the home folder,
+and no other checkout of this repository is touched.
 
 - `v2-redesign` is merged into `restructure` at least every second day, and always before a step that
   moves files starts, by the agent about to start that step. Git follows the moved files; a conflict
@@ -28,11 +38,11 @@ All of this work branches from `restructure` and merges into it, never into `v2-
 - Nothing flows the other way until the developer says so. `restructure` reaches `v2-redesign` in one
   reviewed merge, after `v2.0.0` is tagged and after an audit and the full suite on its head.
 - CI does not run the full suite on `restructure` by itself. Run `scripts/full-suite.sh` in
-  `../wt-restructure`, in the background, when a phase ends and whenever an audit asks.
+  `~/tl-restructure/base`, in the background, when a phase ends and whenever an audit asks.
 
 ## Every session starts the same way
 
-1. `git fetch`, then `project-docs/active/restructure-2027-01-01/status.sh` in `../wt-restructure`.
+1. `git fetch`, then `project-docs/active/restructure-2027-01-01/status.sh` in `~/tl-restructure/base`.
 2. Read `plan.md`'s rules and the last ten entries of `DECISIONS.md`.
 3. Do what you were started for: work a step, review a branch, or audit.
 
@@ -41,7 +51,7 @@ All of this work branches from `restructure` and merges into it, never into `v2-
 1. **Pick.** The developer names the step, or take the first unticked box whose "needs" are all ticked
    and that has no branch.
 2. **Claim.** Make the branch `rs/<step>-<two-or-three-words>` from `restructure` in its own worktree
-   (`git worktree add -b rs/<step>-<words> ../wt-rs-<step> restructure`), and commit
+   (in `base`: `git worktree add -b rs/<step>-<words> ../wt-rs-<step> restructure`), and commit
    `notes/<step>.md` as its first commit. The branch is the claim: a step with a branch is taken. A
    branch with no commit for three days may be taken over by continuing it, not by starting again.
 3. **Size.** A step larger than one branch is divided first: add the sub-boxes to `STATUS.md` in a
@@ -56,7 +66,7 @@ All of this work branches from `restructure` and merges into it, never into `v2-
 7. **Finish.** The last commit ticks the box in `STATUS.md` with the evidence line, lowers the counts
    files, and deletes the note. Every commit of the step carries the trailer `Restructure: <step>`.
 8. **Hand over.** Review, merge and push follow the rules your harness already has for this repository
-   (`scripts/merge-gated.sh`, run in `../wt-restructure` so that it merges into `restructure`, with the
+   (`scripts/merge-gated.sh`, run in `~/tl-restructure/base` so that it merges into `restructure`, with the
    review stamp it asks for; or "commit and stop" where the harness says so). This protocol adds one thing: the reviewer is not the agent that did the work.
 
 The evidence line says what was run and what it showed, so that another agent can run it again:
@@ -67,6 +77,20 @@ The evidence line says what was run and what it showed, so that another agent ca
 ```
 
 What was not checked is said on the same line ("not on a device").
+
+## How much checking a step gets
+
+Most of this work changes no behaviour, so most of it needs no device. Do what the step's kind asks
+and no more; a picture or an emulator pass that the table does not ask for is not done "to be safe".
+
+| Kind of step | Checked by |
+|---|---|
+| Docs, scripts, checks (phase 0, 7.5) | The script's own test, `scripts/contract-tests.sh` |
+| Moves: files to another package or module, nothing else (most of 2, 4, 6) | The move check (0.3), `assembleDebug`, `scripts/contract-tests.sh`, the touched tests. No device. |
+| Edits that cut a reference: an interface in place of a class, a registry, a host out of the activity (2.4, 2.5, 3, 5, parts of 4 and 6) | The same, and one run of `scripts/app-driver.sh` on an emulator: the app starts, Home, a terminal, and the screen the step touched open. No pictures to compare. |
+| A phase's end, and 1.8 and 7.6 | The full suite on `restructure`, and the comparison on the test phone that the plan names, by someone who did none of the work |
+
+A step that seems to need more than its row is a question for the developer, not a longer check.
 
 ## Stop and ask the developer
 

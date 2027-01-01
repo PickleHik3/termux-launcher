@@ -43,3 +43,11 @@ more: this overrules "phases 1 to 7 wait for the `v2.0.0` tag" above. What waits
 one merge of `restructure` into `v2-redesign`. The price is drift: `v2-redesign` is merged into
 `restructure` at least every second day. Step 1.1 changes with it: `trmx-edition` is merged into
 `restructure` instead of the other way round, so the release branches are left alone.
+
+**2027-01-01 · A clone and a folder of its own, `~/tl-restructure/`.** Asked for by the developer:
+nothing of this work lies loose in the home folder or touches the other checkouts. `base/` is the
+clone on `restructure`; step worktrees and the merge script's own worktree stand beside it.
+
+**2027-01-01 · A step is checked by its kind** (`PROTOCOL.md`, "How much checking a step gets"). The
+developer's changes were taking about four hours each for pictures and emulator passes. A move that
+changes no behaviour needs neither; the device comes in at a phase's end.
