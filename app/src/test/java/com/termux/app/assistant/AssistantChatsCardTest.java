@@ -50,7 +50,7 @@ public class AssistantChatsCardTest {
             @Override public void delete(@NonNull List<Long> chatIds, @NonNull String title) { }
             @NonNull @Override public AssistantInboxRow.Actions inbox() { return new AssistantInboxRow.Actions() {
                 @Override public void open(@NonNull AssistantInbox.Row row) { }
-                @Override public void answer(@NonNull AssistantStatus.Asked asked, boolean run) { }
+                @Override public void answer(@NonNull AssistantAnswers.Asked asked, boolean run) { }
                 @Override public void remove(@NonNull AssistantInbox.Row row) { }
                 @Override public void putOff(@NonNull AssistantInbox.Row row, @NonNull AssistantInboxRow at) { }
             }; }

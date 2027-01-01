@@ -1183,8 +1183,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             else chatsCard.load();
         }
 
-        @Override public void answer(@NonNull AssistantStatus.Asked asked, boolean run) {
-            AssistantStatus.shared().answer(asked.messageId, asked.step, run ? AssistantApprovals.Answer.RUN : AssistantApprovals.Answer.REFUSE);
+        @Override public void answer(@NonNull AssistantAnswers.Asked asked, boolean run) {
+            AssistantAnswers.shared().answer(asked.messageId, asked.step, run ? AssistantApprovals.Answer.RUN : AssistantApprovals.Answer.REFUSE);
         }
 
         @Override public void remove(@NonNull AssistantInbox.Row row) {
@@ -1402,12 +1402,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void onAnswer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
         // Also from the middle of a long command: what it leads to stands at the end.
-        forceFollow |= AssistantStatus.shared().answer(messageId, step, answer);
+        forceFollow |= AssistantAnswers.shared().answer(messageId, step, answer);
     }
 
     @Override
     public void onChoice(long messageId, int step, @NonNull String choice) {
-        forceFollow |= AssistantStatus.shared().choose(messageId, step, choice);
+        forceFollow |= AssistantAnswers.shared().choose(messageId, step, choice);
     }
 
     @Override

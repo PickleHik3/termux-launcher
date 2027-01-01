@@ -39,7 +39,7 @@ final class AssistantInboxRow extends LinearLayout {
     interface Actions {
         void open(@NonNull AssistantInbox.Row row);
 
-        void answer(@NonNull AssistantStatus.Asked asked, boolean run);
+        void answer(@NonNull AssistantAnswers.Asked asked, boolean run);
 
         void remove(@NonNull AssistantInbox.Row row);
 
@@ -126,7 +126,7 @@ final class AssistantInboxRow extends LinearLayout {
     }
 
     private void answer(@NonNull Actions actions, boolean yes) {
-        AssistantStatus.Asked asked = shown == null ? null : shown.row.asked;
+        AssistantAnswers.Asked asked = shown == null ? null : shown.row.asked;
         if (asked != null && SystemClock.uptimeMillis() - since >= READ_MS) actions.answer(asked, yes);
     }
 
