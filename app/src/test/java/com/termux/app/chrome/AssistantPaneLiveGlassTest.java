@@ -1,6 +1,9 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -174,6 +177,33 @@ public class AssistantPaneLiveGlassTest {
         window[0] = ground(255, 0xFF101418);
         view.groundMayHaveMoved();
         assertEquals("a window that hides the wallpaper hides it here too", View.VISIBLE, view.getChildAt(1).getVisibility());
+    }
+
+    /** A window without Blur stands on the sharp wallpaper in the glass's colours, and the page with it; a widget asks for none. */
+    @Test
+    public void withoutBlurAWindowsGlassIsClearAndAWidgetsIsBare() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        View wallpaper = new View(activity);
+        wallpaper.layout(0, 0, 100, 200);
+        ChromeRenderer chrome = new ChromeRenderer(new FakeChromeSurfaces(activity), null);
+        LookGlassStyle.Host host = new LookGlassStyle.Host() {
+            @Override public TermuxAppSharedPreferences preferences() { return null; }
+            @Override public View wallpaperFrame() { return wallpaper; }
+            @Override public boolean wallpaperBlurs() { return true; }
+            @Override public int glassBaseColor() { return 0xFF1C1B1F; }
+            @Override public GlassRefraction.Look refraction() { return null; }
+            @Override public WallpaperParallax parallax() { return null; }
+            @NonNull @Override public int[] assistantInPicture() { return new int[2]; }
+            @Override public LookGlassSpec spec() { return LookGlassSpec.of(true, 0, 40, 0, 20, 24); }
+        };
+        LookGlassStyle window = new LookGlassStyle(activity, chrome, host, com.termux.app.look.Wearer.TILED_WINDOW);
+        assertNull("nothing is held before it is worn", window.paneGlassBlurFrame());
+        window.setPaneWorn(true);
+        assertSame(chrome.blurCache().obtain(0, wallpaper), window.paneGlassBlurFrame());
+        assertNotNull(window.paneGlassBlurFrame());
+        LookGlassStyle widget = new LookGlassStyle(activity, chrome, host);
+        widget.setPaneWorn(true);
+        assertNull(widget.paneGlassBlurFrame());
     }
 
     private static com.termux.app.tiling.desktop.WindowGround ground(int alpha, int face) {

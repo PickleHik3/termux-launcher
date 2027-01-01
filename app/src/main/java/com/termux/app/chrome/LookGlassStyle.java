@@ -316,7 +316,9 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         if (mPage != null) return mPage.paneGlassBlurFrame();
         LookGlassSpec spec = spec();
         View wallpaperFrame = mHost.wallpaperFrame();
-        if (!worn() || !spec.wantsBlurFrame() || wallpaperFrame == null || !mHost.wallpaperBlurs()) {
+        // A window without Blur wears clear glass, the sharp wallpaper in the glass's colours; a widget's shows it as it is.
+        boolean wanted = mWearer == com.termux.app.look.Wearer.TILED_WINDOW ? spec.slabShown() : spec.wantsBlurFrame();
+        if (!worn() || !wanted || wallpaperFrame == null || !mHost.wallpaperBlurs()) {
             mFrame = null;
             return null;
         }
