@@ -1,5 +1,7 @@
 package com.termux.app.controlbar;
 
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertEquals;
 import android.app.Application;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -114,6 +116,35 @@ public class DockAssistantRenderTest {
         out.getParentFile().mkdirs();
         try (FileOutputStream to = new FileOutputStream(out)) {
             sheet.compress(Bitmap.CompressFormat.PNG, 100, to);
+        }
+    }
+
+    /** With a question put off the widget keeps its field: its words lead there, the marked cursor to the question. */
+    @Test
+    public void aQuestionPutOffMarksTheCursorAndKeepsTheField() {
+        RuntimeEnvironment.setQualifiers("en-w411dp-h891dp-xxhdpi");
+        Context context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        BarDrawKit kit = new BarDrawKit(D);
+        ToolDrawer tools = new ToolDrawer(kit, new EnumMap<>(ControlBarTool.class), Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+        DockAssistantDrawer drawer = new DockAssistantDrawer(kit, context, tools, new DockAssistantDrawer.Art(icon(context, R.drawable.ic_assistant_mic),
+            icon(context, R.drawable.ic_assistant_stop), icon(context, R.drawable.ic_assistant_up), icon(context, R.drawable.ic_assistant_chats),
+            icon(context, R.drawable.ic_symbol_folder)), new DockModelDrawer(kit, tools, icon(context, R.drawable.ic_assistant_chevron)),
+            () -> android.graphics.Typeface.SERIF, CursorSign::new);
+        DockAssistant off = new DockAssistant(State.REST, true).next("~", "Qwen3 4B");
+        drawer.set(off, 0L, true);
+        assertEquals(context.getString(R.string.assistant_composer_hint), off.line(context));
+        for (float[] size : SIZES) {
+            RectF cell = new RectF(0f, 0f, size[0] * D, (size[1] * 44f - 3f) * D);
+            int lines = (int) size[1];
+            drawer.draw(new Canvas(Bitmap.createBitmap(Math.round(cell.width()), Math.round(cell.height()), Bitmap.Config.ARGB_8888)), cell,
+                DockItemForm.of(DockBlock.ASSISTANT, size[0], lines), false, false, 5_000L);
+            String where = size[0] + " by " + lines;
+            boolean field = size[0] > 100f;
+            java.util.Set<DockAssistant.Tap> all = new java.util.HashSet<>();
+            for (float x = 1f; x < cell.right; x += 6f) for (float y = 1f; y < cell.bottom; y += 6f) all.add(drawer.tapAt(cell, size[0], lines, x, y));
+            assertTrue(where + " leads to the question", all.contains(DockAssistant.Tap.ELSEWHERE));
+            assertEquals(where + " has its field", field, all.contains(DockAssistant.Tap.FIELD));
+            assertEquals(where + " can be talked to", field, all.contains(DockAssistant.Tap.TALK));
         }
     }
 
