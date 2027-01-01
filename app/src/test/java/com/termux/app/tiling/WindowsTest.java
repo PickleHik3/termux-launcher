@@ -98,7 +98,7 @@ public class WindowsTest {
         assertEquals("window 1 went: 2 and 3 are the first two", 0, Windows.sync(tiles(2, 3, 4, 5), closed, 3, TABLET, false).first);
         Windows.State lead = Windows.sync(tiles(1, 3, 4, 5), upright, 3, PHONE, false);
         Windows.State without = Windows.sync(tiles(1, 3, 4, 5), lead, 3, TABLET, false);
-        assertTrue("the one beside it went: it is still in view", without.shows(3, TABLET));
+        assertEquals("the one beside it went: the row stays at the next one", 1, without.first);
         Windows.State opened = Windows.sync(tiles(1, 2, 3, 4, 5, 6), upright, 6, PHONE, false);
         Windows.State back = Windows.sync(tiles(1, 2, 3, 4, 5, 6), opened, 6, TABLET, false);
         assertTrue("a new one is in view", back.shows(6, TABLET));
@@ -112,6 +112,8 @@ public class WindowsTest {
         Windows.State side = row(upright, 4, Windows.NONE, TABLET);
         assertEquals("the last two", 2, side.first);
         assertEquals(3, row(side, 4, Windows.NONE, PHONE).first);
+        Windows.State beside = row(row(side, 4, 3, TABLET), 4, Windows.NONE, TABLET);
+        assertEquals("gone to the other one in between, then to the Float again", 2, row(beside, 4, Windows.NONE, PHONE).first);
     }
 
     // ---- a split a script asks for (ADR 0083) ------------------------------------------------------

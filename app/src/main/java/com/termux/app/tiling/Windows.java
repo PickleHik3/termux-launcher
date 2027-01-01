@@ -386,13 +386,19 @@ public final class Windows {
          */
         public long front(@NonNull Metrics metrics) {
             if (focused != NONE) return focused;
-            int shown = metrics.shown();
             // The trail names the window alone: which of its panes was used last is the window's to say.
+            int window = usedLast(metrics.shown());
+            if (window < 0) window = first;
+            return window < windows.size() ? paneOf(windows.get(window)) : NONE;
+        }
+
+        /** The window used last among the {@code shown} in view from {@link #first} on; -1 when none of them was. */
+        private int usedLast(int shown) {
             for (long id : trail) {
                 int window = windowOf(id);
-                if (window >= first && window < first + shown) return paneOf(windows.get(window));
+                if (window >= first && window < first + shown) return window;
             }
-            return first < windows.size() ? paneOf(windows.get(first)) : NONE;
+            return -1;
         }
 
         /** The window holding {@code id}, or -1. */
@@ -882,7 +888,10 @@ public final class Windows {
         int n = state.windows.size();
         int first = state.first;
         Map<Integer, Long> leads = state.leads;
+        int window = state.focused == NONE ? -1 : state.windowOf(state.focused);
         if (state.shown != 0 && state.shown != shown) {
+            // Under a Float the window used last stays in view.
+            if (window < 0) window = state.usedLast(state.shown);
             int lead = leads.containsKey(shown) ? state.windowOf(leads.get(shown)) : -1;
             leads = new HashMap<>(leads);
             leads.put(state.shown, first < n ? paneOf(state.windows.get(first)) : NONE);
@@ -891,7 +900,6 @@ public final class Windows {
             if (lead >= 0) first = Math.max(Math.min(first, other), Math.min(lead, Math.max(first, other)));
         }
         first = Math.max(0, Math.min(first, Math.max(0, n - shown)));
-        int window = state.focused == NONE ? -1 : state.windowOf(state.focused);
         if (window >= 0) {
             if (window < first) first = window;
             if (window >= first + shown) first = window - shown + 1;
