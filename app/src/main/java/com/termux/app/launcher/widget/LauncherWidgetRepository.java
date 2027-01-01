@@ -37,6 +37,11 @@ public final class LauncherWidgetRepository {
     public interface Storage {
         @Nullable String read();
         boolean write(@NonNull String value);
+        /**
+         * Puts aside a saved Home that could not be read. Home stands empty then and its first save, which comes without
+         * anybody touching it, writes over the text. Only the newest is kept; nothing reads it yet.
+         */
+        default void keepRefused(@NonNull String value) { }
     }
 
     private static final int SCHEMA_VERSION = 4;
@@ -72,6 +77,8 @@ public final class LauncherWidgetRepository {
     private static final int LEGACY_PAGED_VERSION = 3;
     private static final String PREFS = "launcher_widget_repository";
     private static final String KEY_STATE = "state";
+    /** The last saved Home that could not be read ({@link Storage#keepRefused}). In no export: none takes this store. */
+    private static final String KEY_REFUSED = "refused_state";
 
     /**
      * Who owns the Home pages: the ordered Home page ids, and the changes to them. The repository
@@ -211,6 +218,9 @@ public final class LauncherWidgetRepository {
             @Override public String read() { return preferences.getString(KEY_STATE, null); }
             @Override public boolean write(@NonNull String value) {
                 return preferences.edit().putString(KEY_STATE, value).commit();
+            }
+            @Override public void keepRefused(@NonNull String value) {
+                preferences.edit().putString(KEY_REFUSED, value).commit();
             }
         }, homeOwner);
     }
@@ -1757,6 +1767,7 @@ public final class LauncherWidgetRepository {
                 android.util.Log.e("LauncherWidgets", "stored wall refused: " + loaded.size()
                     + " records on " + loadedPages + " page(s), grid " + loadedGrid);
                 legacyWriteBack = false;
+                storage.keepRefused(encoded);
                 return;
             }
             records = loaded;
@@ -1777,7 +1788,8 @@ public final class LauncherWidgetRepository {
             revision = Math.max(0, root.optLong("revision", 0));
         } catch (JSONException | IllegalArgumentException exception) {
             android.util.Log.e("LauncherWidgets", "stored wall unreadable", exception);
-            // Preserve an empty in-memory recovery target; never overwrite an unknown/corrupt value.
+            // Home stands empty from here on, and its first save writes over this.
+            storage.keepRefused(encoded);
         }
     }
 
