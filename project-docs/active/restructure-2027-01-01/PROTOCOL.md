@@ -74,7 +74,8 @@ elsewhere. If the clone is made again, set it again.
 8. **Hand over.** Review and merge follow the rules your harness already has for this repository
    (`scripts/merge-gated.sh --no-push`, run in `~/tl-restructure/base` so that it merges into
    `restructure`, with the review stamp it asks for; or "commit and stop" where the harness says so).
-   `--no-push` stays until `DECISIONS.md` says that `restructure` may be pushed. This protocol adds
+   `--no-push` stays until `DECISIONS.md` says that `restructure` may be pushed. After the merge, back it
+   up: `git push origin restructure:restructure-backup`, a branch no workflow runs on. This protocol adds
    one thing: the reviewer is not the agent that did the work. A reviewing agent that the worker
    starts for the purpose, as the `pre-merge-review` skill does, counts as another agent.
 
@@ -96,7 +97,7 @@ and no more; a picture or an emulator pass that the table does not ask for is no
 |---|---|
 | Docs, scripts, checks (phase 0, 7.5) | The script's own test, `scripts/contract-tests.sh` |
 | Moves: files to another package or module, nothing else (most of 2, 4, 6) | The move check (0.3), `assembleDebug`, `scripts/contract-tests.sh`, the touched tests. No device. |
-| Edits that cut a reference: an interface in place of a class, a registry, a host out of the activity (2.4, 2.5, 3, 5, parts of 4 and 6) | The same, and the picture comparison of step 0.0 against the base build: no picture differs. Until 0.0 is merged: one run of `scripts/app-driver.sh` on an emulator, in which the app starts and Home, a terminal and the screen the step touched open. |
+| Edits that cut a reference: an interface in place of a class, a registry, a host out of the activity (2.4, 2.5, 3, 5, parts of 4 and 6) | The same, and `SLOT=<emulator> scripts/app-driver.sh compare` against the base build: no picture differs. It takes the pictures itself (Home, a terminal, the drawer, the first page of Settings and every page of edit mode, in light, dark, large text and turned), a quarter of an hour for each build; look only at the pairs it names. |
 | A phase's end, and 1.8 and 7.6 | The full suite on `restructure`, and the comparison on the test phone that the plan names, by someone who did none of the work |
 
 A step that seems to need more than its row is a question for the developer, not a longer check.
