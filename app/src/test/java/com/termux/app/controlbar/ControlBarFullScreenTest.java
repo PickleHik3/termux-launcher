@@ -1179,11 +1179,18 @@ public class ControlBarFullScreenTest {
     @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     @Test public void onAWideScreenTheFirstVisitMovesNoPane() {
         front = Place.home(0);
+        // The Assistant's page lent its field, which stands in a row of the Dock and never in a rail.
+        DockFieldHolder field = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
+        field.addView(new View(activity));
+        bar.setField(field, () -> { }, alone -> { });
+        field.layout(0, 0, 400, 96);
         SideTrip trip = new SideTrip(1280, 800);
         assertTrue("a rail on Home", bar.form().isRail());
         int width = trip.workspaces.getWidth();
         int height = trip.workspaces.getHeight();
         int beside = trip.beside[1];
+        int assistant = trip.assistantBeside;
+        assertTrue("the Assistant's rail has its buttons", assistant > 40);
         com.termux.app.tiling.KeyboardFold.Reserve reserve = trip.reserve;
         front = Place.workspace(1);
         trip.pass();
@@ -1192,6 +1199,7 @@ public class ControlBarFullScreenTest {
         assertEquals(height, trip.workspaces.getHeight());
         assertEquals("a folded one keeps the room a row's tabs take", reserve, trip.reserve);
         assertEquals("Home's pages stay beside its rail", beside, trip.beside[1]);
+        assertEquals("and the Assistant's beside its own", assistant, trip.assistantBeside);
         assertTrue(beside > 0 && trip.layout.besideHomePages());
     }
 
@@ -1200,6 +1208,7 @@ public class ControlBarFullScreenTest {
         final RelativeLayout host = new RelativeLayout(activity);
         final View workspaces = new View(activity);
         final int[] beside = {-1, -1};
+        int assistantBeside = -1;
         int width, height;
         final ControlBarLayout layout;
         com.termux.app.tiling.KeyboardFold.Reserve reserve;
@@ -1218,6 +1227,7 @@ public class ControlBarFullScreenTest {
                 @Override public void pagesBesideBar(int leftPx, int rightPx, int assistantLeftPx, int assistantRightPx) {
                     beside[0] = leftPx;
                     beside[1] = rightPx;
+                    assistantBeside = assistantRightPx;
                 }
                 @Override public void foldReserveChanged(
                         @NonNull com.termux.app.tiling.KeyboardFold.Reserve told) {

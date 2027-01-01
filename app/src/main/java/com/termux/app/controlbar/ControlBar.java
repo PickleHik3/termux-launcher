@@ -2062,7 +2062,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * lays the Workspaces out against it before any has been in front.
      */
     float workspaceLayoutDp(boolean typing) {
-        return restRows(DockLayoutKind.TERMINAL, typing).layoutDp(typing);
+        return restRows(DockLayoutKind.TERMINAL, false, typing).layoutDp(typing);
     }
 
     /** {@link #workspaceLayoutDp} with nothing of the Assistant's in it: the rows as the user left them. */
@@ -2073,12 +2073,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** {@link #workspaceLayoutDp}, beside the Workspaces in landscape: the side Dock's width at its size. */
     float workspaceRailDp(boolean typing) {
-        return restRows(DockLayoutKind.TERMINAL, typing).railDp(typing, mRailScale);
+        return restRows(DockLayoutKind.TERMINAL, true, typing).railDp(typing, mRailScale);
     }
 
     /** How thick the Dock of {@code kind} stands while {@code typing}, dp, whichever is in front: a row, or beside the pages. */
     float restDp(@NonNull DockLayoutKind kind, boolean rail, boolean typing) {
-        DockButtonRows rows = restRows(kind, typing);
+        DockButtonRows rows = restRows(kind, rail, typing);
         return rail ? rows.railDp(typing, mRailScale) : rows.layoutDp(typing);
     }
 
@@ -2453,11 +2453,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             || mView.buttonInWindow(DockAct.action(action), out);
     }
 
-    /** {@code kind}'s layout as {@link #syncButtonRows} would give it to the view, measured without it. */
+    /**
+     * {@code kind}'s layout as {@link #syncButtonRows} would give it to the view, measured without it. A side Dock
+     * ({@code rail}) has its rows whatever the one in front does: nothing stands in it in their place.
+     */
     @NonNull
-    private DockButtonRows restRows(@NonNull DockLayoutKind kind, boolean typing) {
+    private DockButtonRows restRows(@NonNull DockLayoutKind kind, boolean rail, boolean typing) {
         DockLayout layout = drawnLayout(kind);
-        boolean open = foldsRows(kind, typing);
+        boolean open = !rail && foldsRows(kind, typing);
         // A chat open in the Dock takes its room from the Workspaces. Over Home it stands: the widgets, which made room for
         // the line, stay where they are as that opens.
         boolean over = isOver(kind);
