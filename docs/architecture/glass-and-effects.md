@@ -13,8 +13,8 @@ How glass and the CRT, TFT and Starfield effects work now, for someone changing 
 - **A surface keeps one picture for its life.** It may not change as a slide starts or lands: that was every glass pop.
   Its kind changes only on a policy event: the Live blur switch, battery saver, short memory, a Live slot coming free, or a sheet at rest over it.
 - **Never draw a SurfaceView by reference into a recording.** It moves the real surface. `BackdropRecording` holds the rule.
-- **Blur 0 is a choice, not "no glass".** Live glass still shows its picture at Blur 0; only the stored frame needs a Blur
-  (`SheetGlass.asksLive`).
+- **Blur 0 is a choice, not "no glass".** Live glass and the stored frame both show their picture then, sharp and bent. Only an opaque glass takes none
+  (`SheetGlass.samplesBackdrop`, `asksLive`). Never ask for `blur > 0`.
 - **Ink is measured on what stands behind**, which is `ScreenGround`'s to say, and the same class paints it. Measure anywhere else and the words
   are judged on a ground nobody sees.
 - **A look complaint is answered with a physical number or a Look**, not with a new gain or overlay: some 35 such fixes once had
@@ -25,7 +25,7 @@ How glass and the CRT, TFT and Starfield effects work now, for someone changing 
 | Kind | What the glass shows | When |
 |---|---|---|
 | Wallpaper (the stored frame) | The wallpaper, blurred once for each radius and kept (`WallpaperBlurCache`) | Live blur off, or nothing but a still wallpaper beneath |
-| Live | What the window draws beneath it, recorded (`LiveBackdrop`) | At most 8 surfaces at once |
+| Live | What the window draws beneath it, recorded (`LiveBackdrop`) | At most 8 surfaces that record at once. A pane over a still wallpaper counts as Live too, but draws the stored frame and takes none of the 8 |
 | Snapshot | One picture of it | Menus, which stand in a window of their own |
 
 Every glass aims the same stored frame at where it stands on the screen, so a slide blurs nothing again. The Dock and the keyboard go back
@@ -33,7 +33,7 @@ to the stored frame while only a still wallpaper lies beneath them (`GlassRouteP
 A playing wallpaper keeps them live.
 
 **In the Docked style the Dock and a docked keyboard are one sheet.** The bar's own glass runs on behind the keyboard, which then paints none and wears the Dock's Opacity and Blur
-(`DockedSheet`). In the Floating style each has its own.
+(`DockedSheet`). That needs Android 13 and the Dock at the bottom; with a side Dock, in the Floating style or on an older Android the keyboard has its own.
 
 Below Android 13 glass does not bend, and Live blur, which needs the bend, is out. The stored frame works on every version.
 

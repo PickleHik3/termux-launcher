@@ -159,7 +159,7 @@ The one wallpaper picture, blurred once for each radius, that every glass surfac
 _Avoid_: blurred wallpaper, backdrop crop (the retired per-surface cut-outs)
 
 **Slab**:
-The rounded sheet of glass a pane or a page is drawn on. Code: `GlassSlab`.
+The rounded sheet of glass a pane or a page is drawn on.
 _Avoid_: tile, card, panel (the Panel is the dictation text)
 
 **Thicker glass behind text**:

@@ -6,8 +6,9 @@ How what stands on Home, in the Dock and in the drawer works now, for someone ch
 
 ## Before you change it
 
-- **Every change to what stands on Home or among the pinned apps goes through `ItemWriter`**, as a command that names the item. It gives back the inverse, so Undo is built in and no caller decides
-  whether there is one. What may go where is `ItemRules`, for every container.
+- **A move, a drop or a merge goes through `ItemWriter`**, as a command that names the item. `commit` also offers Undo, `commitQuiet` does not. What may go where is `ItemRules`, for every container.
+- **Not every change goes that way yet.** The pinned apps' editor, `AppShelf.persistPins`, the first launch (`FlowPins`), adding and removing widgets, renaming a folder and edit mode's `restoreLayout`
+  write the stores themselves. A hook in `ItemWriter` misses them.
 - **There are still two stores behind it.** Home's records are in `LauncherWidgetRepository`, the pins in `LauncherConfigRepository`, each read as items through a backend
   (`HomeItemBackend`, `LegacyItemBackend`). The one store is planned and not built: `project-docs/active/one-item-model-2026-12-02.md`, from step 7.
 - **The Dock stores a rank, not a page.** Pages are worked out for the shape in front, so turning the phone reorders nothing.

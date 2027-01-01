@@ -5,7 +5,7 @@ How places, windows and panes work now, for someone changing their code. What th
 [the glossary](../glossary/desktop.md). Change this page in the commit that changes what it says.
 
 Sideways is always **windows** (on Home, pages), up and down is always **Workspaces**, and inside a window are its
-**panes**. Older specs and decisions say bay for a window, and window or tile for a pane.
+**panes**. One exception: with the Workspaces set beside Home, Workspace 1 stands right of Home's last page (`StackAxis`). Older specs and decisions say bay for a window, and window or tile for a pane.
 
 ## Before you change it
 
@@ -19,7 +19,7 @@ Sideways is always **windows** (on Home, pages), up and down is always **Workspa
   (`LandingPlan`, `PaneDrop`, `ShownLayout`), so what is promised is what is given. Two formulas for one size once
   resized every terminal twice on a slide.
 - **A slide resizes no terminal.** A page is sized for its own rest (`place/PageRoom`), written at rest only. With Motion log on,
-  `chrome/MotionInvariants` counts every break.
+  `chrome/MotionInvariants` checks this for the slide between Home and the Assistant's page only. Nothing checks a Workspace's slide: look for `pty-resize` in the log yourself.
 - **`TilingDesktop` and `TilingDesktopView` are 7,600 and 9,500 lines.** Rules go in the pure classes of `tiling/`, which have tests.
 
 ## Parts
@@ -30,7 +30,7 @@ Sideways is always **windows** (on Home, pages), up and down is always **Workspa
 | `tiling/Windows`, `tiling/WindowPlacement` | A Workspace's row of windows: splits, pushes and trades, and where a new pane goes |
 | `tiling/ShownLayout` | What a page shows of it: maximised, folded into tabs, shortened by the keyboard, bare |
 | `tiling/desktop/TilingDesktop` | Joins the model, the view and the activity |
-| `tiling/desktop/TilingDesktopView` | Draws the places and reads the finger. All motion is one number, the position |
+| `tiling/desktop/TilingDesktopView` | Draws the places and reads the finger. The places move by one number, the position; a Workspace's windows by their row's own scroll |
 | `tiling/desktop/PaneResidency`, `glass/GlassResidency` | Which places and panes hold views and live glass |
 | `tiling/desktop/StackMotion` | The one timing and curve for every move |
 | `wall/PaneWallController`, `wall/PaneWallLayout` | Home's pages and the Assistant's page beside them |
@@ -68,7 +68,8 @@ Raised by a field, the palette or a search, it goes when that ends. Put away by 
 terminal brings it back, but a tap that only moves focus to another pane does not. `KeyboardOwner` has the table. Don't hide the
 keyboard from anywhere else: tell the owner what ended.
 
-With it up, panes keep their places and the others are covered, not resized (`KeyboardRoom`); only the focused one is.
+With it up and Fold panes into tabs off, every pane keeps its place and width, and all get shorter, to end at the keyboard. Folded, only the pane in front is
+shortened, and the others keep their size behind it. `KeyboardFold` decides both.
 
 ## What must stay fast
 
@@ -85,7 +86,8 @@ With it up, panes keep their places and the others are covered, not resized (`Ke
 ## Tests and tools
 
 The pure rules are tested in `app/src/test/java/com/termux/app/tiling/`. `launcherctl motion-log dump` prints the last 2,000 motion
-events, and `project-docs/verification/motion-invariants.sh <serial>` fails on a broken invariant.
+events, and `project-docs/verification/motion-invariants.sh <serial>` fails on a broken rule in the slide between Home and the
+Assistant's page.
 
 ## Decisions
 
