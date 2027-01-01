@@ -1,6 +1,5 @@
 package com.termux.app.controlbar;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
@@ -63,11 +62,6 @@ final class DockCues {
         mStage = stage;
     }
 
-    /** Whether the launcher moves anything now: animations are on, here and on the phone. */
-    static boolean mayMove(@NonNull Context context) {
-        return ValueAnimator.areAnimatorsEnabled() && !AnimationSpeed.isOff(context) && !ReducedMotion.isEnabled(context);
-    }
-
     /** Gives {@code mode}'s button its icons, and returns the glyph to draw for it. */
     @NonNull
     Drawable wear(@NonNull DockModes.Mode mode, @NonNull Drawable on, @NonNull Drawable off) {
@@ -107,7 +101,7 @@ final class DockCues {
         if (again || before.place != modes.place) cancel();
         DockModes.Mode changed = modes.changedFrom(before);
         DockCue cue = changed == null || again ? null : DockCue.of(changed, modes.on(changed));
-        if (cue == null || !mGlyphs.containsKey(cue.mode) || !mayMove(mContext) || !mStage.onScreen()) return true;
+        if (cue == null || !mGlyphs.containsKey(cue.mode) || !ReducedMotion.mayMove(mContext) || !mStage.onScreen()) return true;
         RectF cell = mStage.cell(cue.mode);
         if (cell == null || !mStage.take(cue)) return true;
         cancel();

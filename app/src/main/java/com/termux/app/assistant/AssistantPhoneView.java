@@ -25,6 +25,7 @@ import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
+import com.termux.app.ReducedMotion;
 import com.termux.app.assistant.cursor.CursorView;
 import com.termux.app.assistant.phone.PhoneControl;
 import com.termux.app.controlbar.DockAssistant;
@@ -147,7 +148,7 @@ final class AssistantPhoneView extends LinearLayout {
 
     /** How much of its work is done, 0 to 1: the line round Stop goes there. It never goes back. */
     void fill(float share) {
-        ring.go(Math.max(ring.to, Math.min(1f, share)), !CursorView.isMotionOff(getContext()) && isLaidOut());
+        ring.go(Math.max(ring.to, Math.min(1f, share)), ReducedMotion.mayMove(getContext()) && isLaidOut());
     }
 
     @androidx.annotation.VisibleForTesting

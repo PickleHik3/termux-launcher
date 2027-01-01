@@ -91,10 +91,10 @@ public class DockAssistantRenderTest {
         label.setTextSize(11f * D);
         int n = 0;
         for (Map.Entry<String, DockAssistant> state : states.entrySet()) {
-            DockAssistantDrawer drawer = new DockAssistantDrawer(kit, context, tools, new DockAssistantDrawer.Art(icon(context, R.drawable.ic_assistant_mic),
+            DockAssistantDrawer drawer = new DockAssistantDrawer(kit, new android.view.View(context), tools, new DockAssistantDrawer.Art(icon(context, R.drawable.ic_assistant_mic),
                 icon(context, R.drawable.ic_assistant_stop), icon(context, R.drawable.ic_assistant_up), icon(context, R.drawable.ic_assistant_chats),
                 icon(context, R.drawable.ic_symbol_folder)), model, () -> android.graphics.Typeface.SERIF, CursorSign::new);
-            drawer.set(state.getValue(), 0L, true);
+            drawer.set(state.getValue(), 0L);
             float x0 = gap + (n % 2) * (390f + gap), y = (n / 2) * each + 14f, x = x0;
             canvas.drawText(state.getKey(), x0 * D, y * D, label);
             y += 6f;

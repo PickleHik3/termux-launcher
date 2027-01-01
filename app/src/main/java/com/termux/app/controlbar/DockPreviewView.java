@@ -18,6 +18,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.AnimationSpeed;
+import com.termux.app.ReducedMotion;
 import com.termux.app.material.M3;
 
 /**
@@ -77,7 +78,7 @@ final class DockPreviewView extends View {
 
     /** Whether the pictures move here at all. */
     boolean moves() {
-        return DockCues.mayMove(getContext());
+        return ReducedMotion.mayMove(getContext());
     }
 
     /** Plays the pictures from the start; where nothing may move they keep standing on their last pose. */

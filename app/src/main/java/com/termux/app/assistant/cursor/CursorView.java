@@ -1,40 +1,40 @@
 package com.termux.app.assistant.cursor;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.animation.AnimationUtils;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
-import com.termux.app.AnimationSpeed;
-import com.termux.app.ReducedMotion;
 import com.termux.app.controlbar.DockAssistant;
-import com.termux.app.controlbar.DockAssistantSign;
+import com.termux.app.controlbar.SignTurn;
 
 /** The Assistant's cursor as a view of its own: only it is drawn again while it turns. */
 public final class CursorView extends View {
 
     private final CursorSign sign = new CursorSign();
+    private final SignTurn turn;
     private final int size;
-    private final Runnable next = this::invalidate;
+    @Nullable private DockAssistant.State state;
+    private int colour;
 
     public CursorView(@NonNull Context context, float sizeDp) {
         super(context);
         size = Math.round(sizeDp * context.getResources().getDisplayMetrics().density);
+        turn = new SignTurn(context, this::invalidate);
         // What stands beside it says the state in words.
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
     public void show(@NonNull DockAssistant.State state, int colour) {
-        sign.show(state, colour, SystemClock.uptimeMillis(), isMotionOff(getContext()));
+        this.state = state;
+        this.colour = colour;
+        turn.read();
+        sign.show(state, colour, SystemClock.uptimeMillis(), turn.isStill());
         invalidate();
-    }
-
-    /** Whether the user, or Android, wants nothing to move by itself. */
-    public static boolean isMotionOff(@NonNull Context context) {
-        return ReducedMotion.isEnabled(context) || !ValueAnimator.areAnimatorsEnabled() || AnimationSpeed.isOff(context);
     }
 
     @Override
@@ -44,18 +44,18 @@ public final class CursorView extends View {
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
-        long now = SystemClock.uptimeMillis();
+        if (state == null) return;
+        long now = AnimationUtils.currentAnimationTimeMillis();
+        // What may move can have changed since it was told.
+        sign.show(state, colour, now, turn.isStill());
         sign.draw(canvas, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()), now);
-        removeCallbacks(next);
-        long wait = sign.waitAt(now);
-        if (wait == DockAssistantSign.STILL) return;
-        if (wait <= 0L) postInvalidateOnAnimation();
-        else postDelayed(next, wait);
+        turn.drawn(sign, now);
     }
 
     @Override
-    protected void onDetachedFromWindow() {
-        removeCallbacks(next);
-        super.onDetachedFromWindow();
+    public void onVisibilityAggregated(boolean visible) {
+        super.onVisibilityAggregated(visible);
+        turn.setSeen(visible);
+        if (visible) invalidate();
     }
 }
