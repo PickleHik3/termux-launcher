@@ -49,7 +49,7 @@ abstract class AgentWire {
     @NonNull final Start start;
     /** Set before anything is asked of it. */
     Out out;
-    /** Why it will not open the conversation, null while nothing says so. It may run on, and answers nothing any more. */
+    /** Why it will not open the conversation, by the first thing it refused; null while nothing says so. It may run on, and answers nothing any more. */
     @Nullable AgentEnd unopened;
     /** Something was said since the last step, and a new piece of text begins: a paragraph of its own. */
     private boolean spoke, fresh;

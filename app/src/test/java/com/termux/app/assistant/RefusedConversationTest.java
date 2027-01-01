@@ -48,6 +48,8 @@ public class RefusedConversationTest {
     private final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor();
     private final List<Refuses> started = new CopyOnWriteArrayList<>();
     private AgentLinks links;
+    /** Whether the programs to come take the greeting. */
+    private boolean greets = true;
 
     @Before
     public void setUp() {
@@ -59,7 +61,7 @@ public class RefusedConversationTest {
             @NonNull @Override public AgentLink.Starter starter(long chatId) {
                 return (argv, folder, more) -> {
                     if (argv.contains("--version")) return new ProcessBuilder("echo", "2.7.0").start();
-                    started.add(new Refuses());
+                    started.add(new Refuses(greets));
                     return started.get(started.size() - 1);
                 };
             }
@@ -99,6 +101,17 @@ public class RefusedConversationTest {
         }
     }
 
+    /** One that refuses the greeting refuses what follows too, for want of it: the first says why. */
+    @Test(timeout = 60_000)
+    public void theFirstRefusalSaysWhy() throws Exception {
+        greets = false;
+        for (CodingAgent agent : RUN_ON) {
+            started.clear();
+            isToldWhy(agent, turn(agent, stop -> last().refuseAndWait(), () -> { }), "too old");
+            links.close(1L);
+        }
+    }
+
     /** Stopped before it was asked, a message leaves the program as it is; the refusal comes then. */
     @Test(timeout = 60_000)
     public void soIsOneAfterAMessageThatWasStopped() throws Exception {
@@ -114,8 +127,12 @@ public class RefusedConversationTest {
     }
 
     private static void isToldWhy(CodingAgent agent, AgentEnd end) {
+        isToldWhy(agent, end, WHY);
+    }
+
+    private static void isToldWhy(CodingAgent agent, AgentEnd end, String why) {
         assertEquals(agent + "", AgentEnd.How.FAILED, end.how);
-        assertEquals(agent + "", WHY, end.why);
+        assertEquals(agent + "", why, end.why);
     }
 
     private Refuses last() {
@@ -151,15 +168,21 @@ public class RefusedConversationTest {
         }, stops);
     }
 
-    /** Says yes to the first thing it is told and no to the second, once it is let, and runs on. */
+    /** Says no to the conversation, once it is let, and runs on. */
     private static final class Refuses extends Process {
         private static final int CONVERSATION = 2;
 
+        /** Whether it says yes to the greeting. */
+        private final boolean greets;
         private final CountDownLatch asked = new CountDownLatch(1), read = new CountDownLatch(1);
         private final ByteArrayOutputStream line = new ByteArrayOutputStream();
         private byte[] says = new byte[0];
         private boolean refused;
         volatile boolean ended;
+
+        Refuses(boolean greets) {
+            this.greets = greets;
+        }
 
         private final OutputStream hears = new OutputStream() {
             @Override public void write(int b) throws IOException {
@@ -171,7 +194,7 @@ public class RefusedConversationTest {
                 try {
                     int id = new JSONObject(new String(line.toByteArray(), StandardCharsets.UTF_8)).optInt("id");
                     if (id == CONVERSATION) asked.countDown();
-                    else if (id > 0) say("{\"id\":" + id + ",\"result\":{}}");
+                    else if (id > 0) say("{\"id\":" + id + (greets ? ",\"result\":{}}" : ",\"error\":{\"code\":-32600,\"message\":\"too old\"}}"));
                 } catch (JSONException e) {
                     throw new IOException(e);
                 }
