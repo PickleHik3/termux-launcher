@@ -226,7 +226,7 @@ public final class WidgetPaneView extends FrameLayout
     private final Runnable hideNotice;
     /** What waits for the notice on show to have been seen for its time, or null. */
     @Nullable private Runnable noticeSeen;
-    private final android.view.ViewTreeObserver.OnPreDrawListener noticeDrawn;
+    private boolean noticeTimeRuns;
     private final int touchSlop;
     private final int doubleTapSlop;
     private Listener listener;
@@ -332,15 +332,10 @@ public final class WidgetPaneView extends FrameLayout
         notice = new TextView(context); notice.setId(R.id.widget_pane_notice); notice.setGravity(Gravity.CENTER);
         hideNotice = () -> {
             notice.setVisibility(GONE);
+            noticeTimeRuns = false;
             Runnable seen = noticeSeen;
             noticeSeen = null;
             if (seen != null) seen.run();
-        };
-        noticeDrawn = () -> {
-            if (!notice.isShown() || seenThrough(notice)) return true;
-            stopWaitingForNotice();
-            notice.postDelayed(hideNotice, NOTICE_MS);
-            return true;
         };
         notice.setVisibility(GONE); notice.setPadding(dp(16), dp(10), dp(16), dp(10));
         notice.setMaxLines(2); notice.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -452,6 +447,7 @@ public final class WidgetPaneView extends FrameLayout
     /** A few boolean reads a frame; only a change touches the hint. */
     private final ViewTreeObserver.OnPreDrawListener hintCoverCheck = () -> {
         syncEmptyHint();
+        startNoticeTime();
         return true;
     };
 
@@ -1092,15 +1088,14 @@ public final class WidgetPaneView extends FrameLayout
     public void showNotice(@NonNull String message, @NonNull Runnable seen) {
         standNotice(message);
         noticeSeen = seen;
-        notice.getViewTreeObserver().addOnPreDrawListener(noticeDrawn);
         notice.invalidate();
     }
 
     /** The page goes out of sight: a notice that has to be seen and was not for its whole time comes down. */
     public void dropUnseenNotice() {
         if (noticeSeen == null) return;
-        stopWaitingForNotice();
         noticeSeen = null;
+        noticeTimeRuns = false;
         notice.removeCallbacks(hideNotice);
         notice.setVisibility(GONE);
     }
@@ -1113,13 +1108,16 @@ public final class WidgetPaneView extends FrameLayout
         return false;
     }
 
-    private void stopWaitingForNotice() {
-        notice.getViewTreeObserver().removeOnPreDrawListener(noticeDrawn);
+    /** Asked before every picture of this window: a notice that has to be seen counts its time from the first it is in. */
+    private void startNoticeTime() {
+        if (noticeSeen == null || noticeTimeRuns || !notice.isShown() || seenThrough(notice)) return;
+        noticeTimeRuns = true;
+        notice.postDelayed(hideNotice, NOTICE_MS);
     }
 
     private void standNotice(@NonNull String message) {
-        stopWaitingForNotice();
         noticeSeen = null;
+        noticeTimeRuns = false;
         notice.removeCallbacks(hideNotice);
         clearNoticeOfBars();
         notice.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(getContext(), false, dp(24)));
