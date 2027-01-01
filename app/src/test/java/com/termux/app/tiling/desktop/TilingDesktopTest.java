@@ -13782,6 +13782,51 @@ public class TilingDesktopTest {
         return beside ? at : "H";
     }
 
+    /** Workspace 1 of a desktop in a wide room, four windows with the third in focus: the second and third are in view. */
+    private TilingDesktop wideOnTheThirdWindow() {
+        TilingDesktop desktop = start();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(2000, 1000));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        for (int i = 1; i < 4; i++) desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        for (int i = 1; i < 4; i++) { desktop.run(TilingInput.Command.LEFT); idle(); }
+        for (int i = 1; i < 3; i++) { desktop.run(TilingInput.Command.RIGHT); idle(); }
+        assertEquals(1f, desktop.columnAt(1), 0f);
+        return desktop;
+    }
+
+    @Test public void aWideDeviceTurnedAndTurnedBackShowsTheSameWindows() {
+        TilingDesktop desktop = wideOnTheThirdWindow();
+        long focused = desktop.stack().focusedPaneId();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(700, 2000));
+        idle();
+        assertEquals("upright, the one in focus alone", 2f, desktop.columnAt(1), 0f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(2000, 1000));
+        idle();
+        assertEquals("the second and the third again", 1f, desktop.columnAt(1), 0f);
+        assertEquals(focused, desktop.stack().focusedPaneId());
+    }
+
+    @Test public void aWideDeviceShowsTheSameWindowsAfterARestart() {
+        TilingDesktop desktop = wideOnTheThirdWindow();
+        desktop.onDestroy();
+        started.remove(desktop);
+        root.removeAllViews();
+        TilingDesktop.forgetProcessCopy();
+        host.ready = false;
+        TilingDesktop again = new TilingDesktop(activity, host, store, true, Runnable::run);
+        started.add(again);
+        root.addView(again.view(), new FrameLayout.LayoutParams(2000, 1000));
+        host.ready = true;
+        again.onServiceConnected();
+        again.onShellsReady();
+        idle();
+        if (again.stack().current().isHome()) again.run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(1f, again.columnAt(1), 0f);
+    }
+
     /** What the wallpaper is told as the windows move: "slides", or "stands" for one that has another number at once. */
     private static List<String> windowsTold(@NonNull TilingDesktop desktop) {
         List<String> told = new ArrayList<>();

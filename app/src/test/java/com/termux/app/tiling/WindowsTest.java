@@ -7,6 +7,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import androidx.annotation.Nullable;
+
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -52,6 +54,64 @@ public class WindowsTest {
         assertEquals("top of " + p.id, t, p.top, EPS);
         assertEquals("right of " + p.id, r, p.right, EPS);
         assertEquals("bottom of " + p.id, b, p.bottom, EPS);
+    }
+
+    // ---- the device turned, and turned back ----------------------------------------------------------
+
+    /** A tablet: two windows side by side; upright {@link #PHONE} shows one. */
+    private static final Windows.Metrics TABLET = new Windows.Metrics(1000f, 700f, GAP, 1f, 0f, 0f);
+
+    /** Windows 1 to {@code count}, a pane each, in {@code room} with {@code focused} in focus ({@link Windows#NONE}: a Float). */
+    private static Windows.State row(@Nullable Windows.State before, int count, long focused, Windows.Metrics room) {
+        long[] ids = new long[count];
+        for (int i = 0; i < count; i++) ids[i] = i + 1;
+        return Windows.sync(tiles(ids), before, focused, room, false);
+    }
+
+    @Test public void aTabletTurnedAndTurnedBackShowsTheSameWindows() {
+        Windows.State state = row(row(null, 5, 2, TABLET), 5, 3, TABLET);
+        assertEquals("windows 2 and 3, the right one in focus", 1, state.first);
+
+        Windows.State upright = row(state, 5, 3, PHONE);
+        assertEquals("upright the one in focus", 2, upright.first);
+        assertEquals("laid out once more", 2, row(upright, 5, 3, PHONE).first);
+        assertEquals(1, row(row(upright, 5, 3, PHONE), 5, 3, TABLET).first);
+    }
+
+    @Test public void anotherWindowGoneToWhileTurnedIsInView() {
+        Windows.State upright = row(row(row(null, 6, 2, TABLET), 6, 3, TABLET), 6, 3, PHONE);
+
+        Windows.State beside = row(row(upright, 6, 2, PHONE), 6, 2, TABLET);
+        assertEquals("the other one of the two: both stand as they were", 1, beside.first);
+        Windows.State right = row(row(upright, 6, 5, PHONE), 6, 5, TABLET);
+        assertEquals("further on, the row goes as far as it must", 3, right.first);
+        Windows.State left = row(row(upright, 6, 1, PHONE), 6, 1, TABLET);
+        assertEquals(0, left.first);
+        Windows.State andBack = row(row(row(upright, 6, 5, PHONE), 6, 3, PHONE), 6, 3, TABLET);
+        assertEquals("gone elsewhere and back", 1, andBack.first);
+    }
+
+    @Test public void aWindowOpenedOrClosedWhileTurnedLeavesTheOthersWhereTheyWere() {
+        Windows.State upright = row(row(row(null, 5, 2, TABLET), 5, 3, TABLET), 5, 3, PHONE);
+
+        Windows.State closed = Windows.sync(tiles(2, 3, 4, 5), upright, 3, PHONE, false);
+        assertEquals("window 1 went: 2 and 3 are the first two", 0, Windows.sync(tiles(2, 3, 4, 5), closed, 3, TABLET, false).first);
+        Windows.State lead = Windows.sync(tiles(1, 3, 4, 5), upright, 3, PHONE, false);
+        Windows.State without = Windows.sync(tiles(1, 3, 4, 5), lead, 3, TABLET, false);
+        assertTrue("the one beside it went: it is still in view", without.shows(3, TABLET));
+        Windows.State opened = Windows.sync(tiles(1, 2, 3, 4, 5, 6), upright, 6, PHONE, false);
+        Windows.State back = Windows.sync(tiles(1, 2, 3, 4, 5, 6), opened, 6, TABLET, false);
+        assertTrue("a new one is in view", back.shows(6, TABLET));
+        assertTrue("beside the one it opened from", back.shows(3, TABLET));
+    }
+
+    @Test public void aPhoneTurnedOnItsSideAndBackUnderAFloatShowsTheSameWindow() {
+        Windows.State upright = row(row(null, 4, 4, PHONE), 4, Windows.NONE, PHONE);
+        assertEquals(3, upright.first);
+
+        Windows.State side = row(upright, 4, Windows.NONE, TABLET);
+        assertEquals("the last two", 2, side.first);
+        assertEquals(3, row(side, 4, Windows.NONE, PHONE).first);
     }
 
     // ---- a split a script asks for (ADR 0083) ------------------------------------------------------
@@ -422,7 +482,7 @@ public class WindowsTest {
         Windows.Metrics wide = new Windows.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
         assertEquals("two windows show", 2, wide.shown());
         Windows.State state = Windows.focus(Windows.focus(threeWindows(), 1), 2);
-        state = new Windows.State(state.windows, Windows.NONE, 0, state.trail);
+        state = state.derive(state.windows, Windows.NONE, 0);
         assertEquals("both in view: the one used last", 2, state.front(wide));
         assertEquals("one in view: that one", 1, state.front(PHONE));
     }
