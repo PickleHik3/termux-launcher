@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
 
 /**
  * {@link TrmxLookStore} over a {@link LookStore} key-value adapter: {@link PrefsLookStore} in the
@@ -55,12 +56,10 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     /** While {@link #asOne} writes, and whether the listeners have something to hear after it. */
     private boolean writing, heard;
-    private final LookStore.Listener storeListener = key -> {
-        if (isLook(key)) {
-            if (writing) heard = true;
-            else notifyChanged();
-        }
-    };
+    /** Whether somebody else wrote one of {@link #physical}'s numbers and the listeners have not heard it yet. */
+    private boolean waiting;
+    private final Executor later;
+    private final LookStore.Listener storeListener = this::onKeyChanged;
 
     public StoredTrmxLookStore(@NonNull LookStore store) {
         this(store, Collections.singletonList(TrmxLooks.shipped()));
@@ -77,7 +76,14 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
      */
     public StoredTrmxLookStore(@NonNull LookStore store, @NonNull List<TrmxLookSource> sources,
                                @Nullable Physical physical) {
+        this(store, sources, physical, Runnable::run);
+    }
+
+    /** {@code later} runs a notice once whoever writes at the moment is through; for the screen's own store. */
+    public StoredTrmxLookStore(@NonNull LookStore store, @NonNull List<TrmxLookSource> sources,
+                               @Nullable Physical physical, @NonNull Executor later) {
         this.store = store;
+        this.later = later;
         this.sources = new ArrayList<>(sources);
         this.physical = physical != null ? physical : new Physical() {
             @Override public int bendDp() {
@@ -239,7 +245,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     @Override
     public void setShine(int shine) {
-        physical.setShine(Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine)));
+        asOne(() -> physical.setShine(Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine))));
     }
 
     @Override
@@ -249,7 +255,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     @Override
     public void setEdgeWidth(int percent) {
-        physical.setEdgeWidth(GlassMaterial.clampEdgeWidth(percent));
+        asOne(() -> physical.setEdgeWidth(GlassMaterial.clampEdgeWidth(percent)));
     }
 
     @Override
@@ -434,8 +440,20 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
         notifyChanged();
     }
 
-    private boolean isLook(@Nullable String key) {
-        return key == null || key.startsWith(PREFIX) || physical.keeps(key);
+    private void onKeyChanged(@Nullable String key) {
+        boolean own = key == null || key.startsWith(PREFIX);
+        if (!own && !physical.keeps(key)) return;
+        if (writing) {
+            heard = true;
+        } else if (own) {
+            notifyChanged();
+        } else if (!waiting) {
+            // A Look picked elsewhere writes these three first and its own name last: told once, with that.
+            waiting = true;
+            later.execute(() -> {
+                if (waiting) notifyChanged();
+            });
+        }
     }
 
     /** One change that writes several keys: the listeners hear it once, when all of them are in place. */
@@ -452,6 +470,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     }
 
     private void notifyChanged() {
+        waiting = false;
         for (Listener listener : listeners) listener.onLookChanged();
     }
 }

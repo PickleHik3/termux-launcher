@@ -12979,7 +12979,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences.getSharedPreferences());
             mTrmxLooks = new com.termux.app.look.StoredTrmxLookStore(mTrmxLookBacking,
                 java.util.Collections.singletonList(com.termux.app.look.TrmxLooks.shipped()),
-                com.termux.app.look.StoredTrmxLookStore.physicalOver(mPreferences));
+                com.termux.app.look.StoredTrmxLookStore.physicalOver(mPreferences), mArrangementAutosaveHandler::post);
             mTrmxTintWorn = mTrmxLooks.tint();
             mTrmxCornersWorn = mTrmxLooks.cornerRadiusDp();
             mTrmxLooks.addListener(() -> {

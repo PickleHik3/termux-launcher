@@ -121,7 +121,7 @@ public class ScreenRefreshTest {
         List<String> none = new ArrayList<>();
         for (String key : new String[] {TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE, TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR,
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_X, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_Y,
-            TERMUX_APP.KEY_STATUS_BAR_CUTOUT_SCALE}) if (ScreenRefresh.of(key).isEmpty()) none.add(key);
+            TERMUX_APP.KEY_STATUS_BAR_CUTOUT_SCALE, TERMUX_APP.KEY_HOME_WALLPAPER_DIM}) if (ScreenRefresh.of(key).isEmpty()) none.add(key);
         assertEquals(Collections.emptyList(), none);
     }
 }

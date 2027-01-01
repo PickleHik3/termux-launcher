@@ -376,6 +376,28 @@ public class StoredTrmxLookStoreTest {
         assertEquals(3, told.get());
     }
 
+    /** The Assistant and launcherctl pick through a store of their own: the screen's tells once, when the whole Look is in place. */
+    @Test
+    public void aLookPickedElsewhereIsToldOnce() {
+        MemoryLookStore backing = new MemoryLookStore();
+        List<Runnable> later = new ArrayList<>();
+        TrmxLookStore screen = new StoredTrmxLookStore(backing, Collections.singletonList(TrmxLooks.shipped()),
+            new OutsidePhysical(backing), later::add);
+        TrmxLookStore elsewhere = new StoredTrmxLookStore(backing, Collections.singletonList(TrmxLooks.shipped()),
+            new OutsidePhysical(backing));
+        List<String> told = new ArrayList<>();
+        screen.addListener(() -> told.add(screen.look() + " " + screen.depth() + " " + screen.shine() + " " + screen.edgeWidth()));
+        elsewhere.pick(TrmxLooks.PRISM, true);
+        later.forEach(Runnable::run);
+        assertEquals(Collections.singletonList("prism 99 80 40"), told);
+        later.clear();
+        told.clear();
+        elsewhere.setShine(20);
+        elsewhere.setEdgeWidth(30);
+        later.forEach(Runnable::run);
+        assertEquals(Collections.singletonList("prism 99 20 30"), told);
+    }
+
     /** Under Auto the worn Look's own tint mix (Tinted's blend); a colour mixes the same blend. */
     @Test
     public void tintedMixesItsBlendUnderAuto() {
