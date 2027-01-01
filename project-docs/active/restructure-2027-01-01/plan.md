@@ -25,9 +25,9 @@ work, so no phase waits for it. `restructure` reaches `v2-redesign` in one merge
 
 ## How the numbers were made
 
-`boundaries.py` beside this file scans main sources under `app/src/main/java` for imports and inline
-fully qualified names, maps each file to a target module, and counts references that break the
-layering. It reads text: a name in a comment counts, a wildcard import does not, tests are not
+`boundaries.py` beside this file scans the sources of every module (when the plan was written only
+`app/src/main/java`) for imports and inline fully qualified names, maps each file to a target module,
+and counts references that break the layering. It reads text: a name in a comment counts, a wildcard import does not, tests are not
 scanned. Nothing was built or run. Treat the counts as sizes of work, not as exact lists.
 
 With the module map below, 1,733 of 4,677 cross-module references are out of bounds.

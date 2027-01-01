@@ -1,5 +1,18 @@
-import json,collections,os,re
-base='app/src/main/java/com/termux'
+#!/usr/bin/env python3
+"""Counts the references that break the module layering of plan.md, and holds them.
+
+    boundaries.py                  the modules, and what each has out of bounds
+    boundaries.py --check          fails on a reference that boundaries.txt does not list, and on a line there
+                                   that is no longer in the tree; scripts/contract-tests.sh runs it
+    boundaries.py --write [--raise]  writes boundaries.txt again; the total may only rise with --raise,
+                                   which is for what a merge of v2-redesign brings
+
+It reads text, in every source folder but the tests': a name in a comment counts, a wildcard import does not,
+nor does a name used inside its own package. In app/ the package says which module a file is for; outside it the
+folder does (core/platform is core:platform), and a folder of no layer is a vendor's.
+"""
+import collections,os,re,subprocess,sys
+HERE=os.path.dirname(os.path.abspath(__file__))
 R=[ # longest prefix wins
  ('app/settings','core:settings'),('app/page','core:model'),('app/things','core:model'),('app/window','core:model'),('app/event','core:model'),('app/models','core:model'),('app/journal','core:model'),
  ('app/haptics','core:platform'),('app/touch','core:platform'),('app/network','core:platform'),('app/memory','core:platform'),('app/processlimit','core:platform'),('app/diagnostics','core:platform'),
@@ -14,60 +27,78 @@ R=[ # longest prefix wins
  ('app/launcher','feature:home'),('app/azrail','feature:home'),('app/surfaces','feature:home'),
  ('app/launcher/drawer','feature:drawer'),('app/launcher/az','feature:drawer'),
  ('app/launcher/widget','feature:widgets'),
- ('app/editmode','feature:editmode'),('app/controlbar/dock/editor','feature:editmode'),('app/controlbar/dock/edit','feature:editmode'),
+ ('app/editmode','surface:editmode'),('app/controlbar/dock/editor','surface:editmode'),('app/controlbar/dock/edit','surface:editmode'),
  ('app/terminal','feature:terminal'),('app/terminal/inappkeyboard','feature:keyboard'),('app/terminal/extrakeys','feature:keyboard'),('app/terminal/inappkeyboard/voice','feature:voice'),
  ('app/assistant','feature:assistant'),
  ('app/x11','feature:linux'),('app/wayland','feature:linux'),('app/sound','feature:linux'),
- ('app/fragments','feature:settings-ui'),('app/activities','feature:settings-ui'),('filepicker','feature:settings-ui'),
- ('app/setup','feature:setup'),('app/upgrade','feature:setup'),('app/tips','feature:help'),('app/help','feature:help'),
- ('launcherctl','feature:launcherctl'),('app/api','feature:launcherctl'),
+ ('app/fragments','surface:settings-ui'),('app/activities','surface:settings-ui'),('filepicker','surface:settings-ui'),
+ ('app/setup','surface:setup'),('app/upgrade','surface:setup'),('app/tips','surface:help'),('app/help','surface:help'),
+ ('launcherctl','surface:launcherctl'),('app/api','surface:launcherctl'),
  ('app','shell'),
+ ('com/alibaba/mnnllm','vendor:mnn'),('com/github/mmin18','vendor:blur'), # not under com/termux
 ]
 R.sort(key=lambda x:-len(x[0]))
 HUB={'ReducedMotion':'core:platform','AnimationSpeed':'core:platform','Spring':'core:platform','AppEdition':'core:platform'}
 AIW=re.compile(r'^(Layered|TaiLayered)')
-def mod(rel):
-    n=os.path.basename(rel)[:-5]; d=os.path.dirname(rel)
-    if d=='app' and n in HUB: return HUB[n]
+LAYERS={'vendor':-1,'core':0,'service':1,'ui':1,'feature':2,'surface':3,'shell':4}
+rank=lambda m:LAYERS[m.split(':')[0]]
+SOURCE=re.compile(r'(.+?)/src/(?!test|androidTest)[^/]+/java/(.+)\.(?:java|kt)$')
+def mod(path):
+    """The module a source file is for, or None for a package of app/ that the map does not know."""
+    root,name=SOURCE.match(path).groups()
+    if root!='app':
+        m=root.replace('/',':')
+        return m if m.split(':')[0] in LAYERS else 'vendor:'+m
+    d,n=os.path.split(name.removeprefix('com/termux/'))
+    if d=='app': return HUB.get(n,'shell')   # a package under it that has no line in R is not the shell's
     if d=='ai' and AIW.match(n): return 'feature:wallpaper'
-    for p,m in R:
-        if d==p or d.startswith(p+'/'): return m
-    raise Exception(rel)
-files={}
-for d,_,fs in os.walk(base):
-    for f in fs:
-        if f.endswith('.java'):
-            p=os.path.join(d,f); files[os.path.relpath(p,base)]=open(p,errors='ignore').read()
-cls={'com.termux.'+r[:-5].replace('/','.'):r for r in files}
+    return next((m for p,m in R if p!='app' and (d==p or d.startswith(p+'/'))),None)
 pat=re.compile(r'com\.termux\.(?:app|ai|launcherctl|privileged|filepicker)(?:\.[a-z0-9_]+)*\.[A-Z]\w+')
-rank=lambda m:{'core':0,'service':1,'ui':1,'feature':2,'shell':3}[m.split(':')[0]]
-E=collections.defaultdict(list); loc=collections.Counter(); nf=collections.Counter()
-for rel,src in files.items():
-    a=mod(rel); loc[a]+=src.count('\n'); nf[a]+=1
-    for fq in set(pat.findall(src)):
-        if fq in cls:
-            b=mod(cls[fq])
-            if a!=b: E[(a,b)].append((rel,os.path.basename(cls[fq])[:-5]))
-def bad(a,b):
-    ra,rb=rank(a),rank(b)
-    if a=='shell': return False
-    if ra<rb: return True
-    if ra==rb: return True   # siblings in a layer do not see each other (core modules excepted below)
-    return False
 coreok={("ui:glass","ui:look"),('core:settings','core:model'),('core:settings','core:platform'),('core:model','core:platform'),('core:notice','core:platform'),('core:notice','core:model')}
-out={}
-for (a,b),v in E.items():
-    if (a,b) in coreok: continue
-    if bad(a,b): out[(a,b)]=v
-tot=sum(len(v) for v in out.values())
-print('modules:');[print(f'  {m:20}{nf[m]:5} files {loc[m]:7} loc') for m in sorted(loc,key=lambda m:(rank(m),-loc[m]))]
-print('violating refs',tot,'of',sum(len(v) for v in E.values()))
-# per source module: refs to cut, and per target
-src=collections.defaultdict(lambda: collections.Counter()); inb=collections.Counter(); tcls=collections.defaultdict(collections.Counter)
-for (a,b),v in out.items():
-    src[a][b]+=len(v); inb[b]+=len(v)
-    for s,t in v: tcls[a][t]+=1
-for a in sorted(src,key=lambda m:(rank(m),-sum(src[m].values()))):
-    print(f'\n{a}: {sum(src[a].values())} refs out-of-bounds -> '+', '.join(f'{b.split(":")[-1]} {n}' for b,n in src[a].most_common(9)))
-    print('    classes: '+', '.join(f'{t}({n})' for t,n in tcls[a].most_common(8)))
-json.dump({f'{a}>{b}':v for (a,b),v in out.items()},open('/tmp/bad2.json','w'))
+def bad(a,b,target):
+    """Whether module a may not name the class target of module b: it sees the layers under it, nothing beside it."""
+    if a=='shell' or (a,b) in coreok: return False
+    if a.startswith('surface:') and b.startswith('feature:'): return not target.split('.')[-2]=='api'
+    return rank(a)<=rank(b)
+def references(files):
+    """(module, class, module, class, out of bounds?) for each class of another module that a file names."""
+    at={SOURCE.match(p)[2].replace('/','.'):mod(p) for p in files}
+    for p,src in files.items():
+        a=mod(p); me=os.path.basename(p).rsplit('.',1)[0]
+        for fq in set(pat.findall(src)):
+            b=at.get(fq)
+            if b and a!=b: yield a,me,b,fq.split('.')[-1],bad(a,b,fq)
+def read(root):
+    ls=subprocess.run(['git','-C',root,'ls-files','-co','--exclude-standard','--','*.java','*.kt'],capture_output=True,text=True,check=True).stdout
+    files={p:open(os.path.join(root,p),errors='ignore').read() for p in ls.splitlines() if SOURCE.match(p) and os.path.exists(os.path.join(root,p))}
+    lost=sorted({os.path.dirname(p) for p in files if mod(p) is None})
+    if lost: sys.exit('boundaries: no module for these packages; give each a line in R of boundaries.py:\n  '+'\n  '.join(lost))
+    return files
+def report(files,refs):
+    loc=collections.Counter(); nf=collections.Counter()
+    for p,src in files.items(): loc[mod(p)]+=src.count('\n'); nf[mod(p)]+=1
+    print('modules:');[print(f'  {m:24}{nf[m]:5} files {loc[m]:7} loc') for m in sorted(loc,key=lambda m:(rank(m),-loc[m]))]
+    out=[r for r in refs if r[4]]
+    print('violating refs',len(out),'of',len(refs))
+    to=collections.defaultdict(collections.Counter); tcls=collections.defaultdict(collections.Counter)
+    for a,_,b,t,_ in out: to[a][b]+=1; tcls[a][t]+=1
+    for a in sorted(to,key=lambda m:(rank(m),-sum(to[m].values()))):
+        print(f'\n{a}: {sum(to[a].values())} refs out-of-bounds -> '+', '.join(f'{b.split(":")[-1]} {n}' for b,n in to[a].most_common(9)))
+        print('    classes: '+', '.join(f'{t}({n})' for t,n in tcls[a].most_common(8)))
+def main(args):
+    root=subprocess.run(['git','-C',HERE,'rev-parse','--show-toplevel'],capture_output=True,text=True,check=True).stdout.strip()
+    files=read(root); refs=list(references(files)); listed=os.path.join(HERE,'boundaries.txt')
+    if not args: return report(files,refs)
+    now=sorted(f'{a} {s} -> {b} {t}' for a,s,b,t,out in refs if out)
+    held=open(listed).read().splitlines() if os.path.exists(listed) else []
+    if '--write' in args:
+        if len(now)>len(held) and '--raise' not in args: sys.exit(f'boundaries: {len(now)} references are out of bounds, {len(held)} are listed; the total does not go up')
+        open(listed,'w').write(''.join(l+'\n' for l in now)); return print(f'boundaries: {len(held)} to {len(now)}')
+    new=collections.Counter(now)-collections.Counter(held); gone=collections.Counter(held)-collections.Counter(now)
+    for l in new.elements(): print('NEW  ',l)
+    for l in gone.elements(): print('GONE ',l)
+    if new: print('boundaries: NEW breaks the layering of plan.md: reach the class another way')
+    if gone: print('boundaries: GONE is no longer in the tree: run boundaries.py --write and commit boundaries.txt')
+    print(f'boundaries: {len(now)} out of bounds, {len(held)} listed')
+    return 1 if new or gone else 0
+if __name__=='__main__': sys.exit(main(sys.argv[1:]))
