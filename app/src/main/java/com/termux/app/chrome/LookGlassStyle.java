@@ -66,9 +66,18 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     @Nullable private final LookGlassStyle mPage;
     /** The widget's own Opacity percent; negative follows the Look. */
     private final int mOwnOpacity;
+    /** Whose numbers these are. */
+    @NonNull private final com.termux.app.look.Wearer mWearer;
 
     public LookGlassStyle(@NonNull Context context, @NonNull ChromeRenderer chrome,
                           @NonNull Host host) {
+        this(context, chrome, host, com.termux.app.look.Wearer.HOME_WIDGET);
+    }
+
+    /** The same glass with {@code wearer}'s numbers: a window's, for the Assistant's page (ADR 0099). */
+    public LookGlassStyle(@NonNull Context context, @NonNull ChromeRenderer chrome,
+                          @NonNull Host host, @NonNull com.termux.app.look.Wearer wearer) {
+        mWearer = wearer;
         mContext = context;
         mChrome = chrome;
         mHost = host;
@@ -77,6 +86,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     }
 
     private LookGlassStyle(@NonNull LookGlassStyle page, int ownOpacity) {
+        mWearer = page.mWearer;
         mContext = page.mContext;
         mChrome = page.mChrome;
         mHost = page.mHost;
@@ -114,7 +124,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         if (own != null) return own;
         // The Card-form widgets wear the Trmx look's Home widget glass.
         TermuxAppSharedPreferences preferences = mHost.preferences();
-        return SheetLook.widgets(SheetLook.trmxLook(preferences),
+        return SheetLook.spec(SheetLook.trmxLook(preferences), mWearer,
             preferences != null && preferences.isUseSystemWallpaperEnabled());
     }
 
@@ -196,28 +206,23 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
 
     @Override @NonNull public WidgetInkSource across(int acrossPx) {
         // Home is the picture's first row.
-        return new OnPage(acrossPx, 0, true);
+        return new OnPage(acrossPx, 0);
     }
 
-    /**
-     * This Look for the Assistant's page, in front or not: {@code framed}, a card on Home's ground; without a frame its
-     * own sheet of glass hides that ground.
-     */
-    @NonNull public WidgetInkSource onAssistant(boolean framed) {
+    /** This Look for the Assistant's page, in front or not. */
+    @NonNull public WidgetInkSource onAssistant() {
         int[] at = mHost.assistantInPicture();
-        return new OnPage(at[0], at[1], framed);
+        return new OnPage(at[0], at[1]);
     }
 
     /** This Look for one page, in front or not ({@link #across}). */
     private final class OnPage implements WidgetInkSource {
         private final int mAcrossPx;
         private final int mDownPx;
-        private final boolean mOnHomesGround;
 
-        OnPage(int acrossPx, int downPx, boolean onHomesGround) {
+        OnPage(int acrossPx, int downPx) {
             mAcrossPx = acrossPx;
             mDownPx = downPx;
-            mOnHomesGround = onHomesGround;
         }
 
         @Override public int acrossPx() { return mAcrossPx; }
@@ -230,11 +235,8 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
 
         @Override @NonNull public OnGlass.Resolution widgetInk(@NonNull Rect rootRect, int body, int veilColor,
                                                                int textInk, int graphicInk) {
-            int own = spec().opacityPercent;
-            return mOnHomesGround
-                ? mChrome.ink().widget(rootRect, mAcrossPx, mDownPx, body, veilColor, textInk, graphicInk, own)
-                : mChrome.ink().widget(rootRect, mAcrossPx, mDownPx, android.graphics.Color.TRANSPARENT, body, veilColor,
-                    textInk, graphicInk, own);
+            return mChrome.ink().widget(rootRect, mAcrossPx, mDownPx, body, veilColor, textInk, graphicInk,
+                spec().opacityPercent);
         }
 
         @Override @Nullable public android.graphics.ColorMatrix widgetEvenOut(@NonNull Rect rootRect) {

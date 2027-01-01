@@ -128,4 +128,5 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
         return mSource.wallpaperMode() ? mSource.clearFrame(HomeFloatGlass.blurDp(w, 0)) : null;
     }
     @Nullable @Override public LookGlassStyle lookGlass() { return mBase.lookGlass(); }
+    @Nullable @Override public LookGlassStyle windowGlass() { return mBase.windowGlass(); }
 }

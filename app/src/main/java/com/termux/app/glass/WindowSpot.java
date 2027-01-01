@@ -11,8 +11,11 @@ import androidx.annotation.NonNull;
  */
 public final class WindowSpot {
 
+    /** The {@link #level} of the Assistant's page, which looks like a window and is in no Workspace. */
+    public static final int ASSISTANT = -1;
+
     @NonNull public final Rect onScreen;
-    /** 0 Home, else the Workspace's number. */
+    /** 0 Home, {@link #ASSISTANT}, else the Workspace's number. */
     public final int level;
     /** The window's number in its row, or Home's page, from 0. */
     public final int column;

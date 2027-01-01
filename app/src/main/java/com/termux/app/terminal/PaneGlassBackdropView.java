@@ -318,6 +318,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             && GlassRefraction.available();
     }
 
+    /** Whether its own picture hides what lies under the slab; with none, or a live one, that is seen through it. */
+    public boolean hidesGround() {
+        return mFrame != null && !mFrame.isRecycled() && !showsLive();
+    }
+
     /**
      * Which picture this slab shows: the live one once it is on the live route and the recorder
      * has recorded and blurred it whole ({@link LivePicture#ready}), else the stored frame. The

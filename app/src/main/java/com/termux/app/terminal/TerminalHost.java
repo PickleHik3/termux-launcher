@@ -491,6 +491,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
         return android.graphics.Color.TRANSPARENT;
     }
 
+    /** The panes' grounds and text were fitted again to the terminals' colours and the wallpaper. */
+    default void textGroundsLaid() { }
+
     /** Whether the panes' text is held pale: never darkened to reach its contrast floor. */
     default boolean terminalInkHeldPale() {
         return false;

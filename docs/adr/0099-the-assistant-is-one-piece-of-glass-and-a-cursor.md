@@ -19,6 +19,11 @@ chose from drawings that could be tapped, and then: it turns; bubbles on the pag
    screen's own rate: every frame draws the launcher's whole window again, for as long as a job takes.
 2. **Its page has no frame.** The wallpaper is blurred from one end of the screen to the other, and what stands on it are
    the chat's own pieces and the field's. With a terminal effect the page keeps the effect's case.
+   **It looks like a Workspace's window** (the developer, 2027-01-01: "same as everything else in the app, following
+   workspace's settings"). The page wears a window's Opacity, Blur, Grain and Tint, the terminals' background, and the
+   same thickening over a bright wallpaper in the dark theme (`WindowGround`, `PaneInkFloor`). It had a darkening of its
+   own, at least half, which no setting reached, and which came out brighter or darker by the way the page was opened.
+   Where its words would not read on that ground the ink moves, as in a terminal, not the ground (`AssistantInk.reads`).
 3. **The field stands free** where its Dock holds only buttons and the model (`FreeField`): the folder and the model in a
    row, then the user's own buttons, and under them Chats and the field. A Dock with an item that draws itself, such as
    apps or a clock, is drawn as it was, with the field over its rows.

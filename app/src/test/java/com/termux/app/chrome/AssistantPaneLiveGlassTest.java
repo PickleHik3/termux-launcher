@@ -108,7 +108,6 @@ public class AssistantPaneLiveGlassTest {
     /** The card stands left of Home: it is read there also when it is dressed with Home in front. */
     @Test
     public void theCardIsReadOnTheAssistantsPartOfThePicture() {
-        theCardIsReadOnItsPart(PageHost.NONE);
         theCardIsReadOnItsPart(new PageHost() {
             @Override public void fieldFocusChanged(boolean focused) { }
             @NonNull @Override public PageEffect effect() { return new PageEffect(com.termux.app.terminal.PaneRetroStyle.CRT_AMBER, 1f, null, null); }
@@ -140,90 +139,56 @@ public class AssistantPaneLiveGlassTest {
         }
     }
 
-    /**
-     * The page's veil is its own ground ({@link PageHost#ground}), and while it slides in nothing may be read: dressed
-     * at rest, dressed again on its own veil, and first dressed in a slide, it comes out as dark.
-     */
+    /** Without a frame the page is a Workspace's window: its ground is that one's, whatever lies on the screen, and no more. */
     @Test
-    @Config(qualifiers = "night")
-    public void thePageIsAsDarkHoweverItWasReached() {
-        for (boolean adaptive : new boolean[] {false, true}) {
-            Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-            activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
-            FakeChromeSurfaces surfaces = new FakeChromeSurfaces(activity);
-            surfaces.adaptive = adaptive;
-            surfaces.homeGround = 0;
-            surfaces.frontGround = 0;
-            PageHost host = new PageHost() {
-                @Override public void fieldFocusChanged(boolean focused) { }
-                @Override public void ground(int colour) { surfaces.frontGround = colour; }
-            };
-            ChromeRenderer chrome = new ChromeRenderer(surfaces, null);
-            chrome.ink().setWholePictureForTest(new Rect(0, 0, 1080, 2400));
-            chrome.ink().backdrops().setSampler(rect -> 0xFFF3EEE6);
-            boolean[] sliding = {false};
-            chrome.ink().setMeasureFreeze(() -> sliding[0]);
-            // The terminals' colours are made on the whole picture from the start.
-            assertEquals(0xFFF3EEE6, chrome.ink().wholeWallpaper());
-
-            AssistantPageView rested = laidOut(activity, host);
-            rested.applyStyle(style(look(activity, chrome)));
-            int atRest = surfaces.frontGround;
-            assertTrue("bright behind a dark page: more than its least", android.graphics.Color.alpha(atRest) > 128);
-            rested.applyStyle(style(look(activity, chrome)));
-            assertEquals("again, on its own veil", atRest, (int) surfaces.frontGround);
-            surfaces.homeGround = 0x80000000;
-            rested.applyStyle(style(look(activity, chrome)));
-            assertEquals("Home's Wallpaper tint is not under it", atRest, (int) surfaces.frontGround);
-            surfaces.homeGround = 0;
-
-            surfaces.frontGround = 0;
-            sliding[0] = true;
-            AssistantPageView slid = laidOut(activity, host);
-            slid.layout(0, 0, 1080, 1300);
-            slid.applyStyle(style(look(activity, chrome)));
-            assertEquals("in the slide already, adaptive " + adaptive, atRest, (int) surfaces.frontGround);
-            sliding[0] = false;
-            slid.rests();
-            assertEquals("and at rest", atRest, (int) surfaces.frontGround);
-        }
-    }
-
-    /** With Adaptive legibility on, the page's own part of the picture is read once the slide is over. */
-    @Test
-    @Config(qualifiers = "night")
-    public void aPageThatSlidInReadsItsOwnPartAtRest() {
+    public void thePageLaysAWindowsGroundAndNothingMore() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
-        FakeChromeSurfaces surfaces = new FakeChromeSurfaces(activity);
-        surfaces.homeGround = 0;
-        int[] ground = {0};
+        int[] laid = {0};
+        com.termux.app.tiling.desktop.WindowGround[] window = {ground(118, 0xFF7C7873)};
         PageHost host = new PageHost() {
             @Override public void fieldFocusChanged(boolean focused) { }
-            @Override public void ground(int colour) { ground[0] = colour; }
+            @Override public void ground(int colour) { laid[0] = colour; }
+            @Override public com.termux.app.tiling.desktop.WindowGround windowGround(@NonNull Rect onScreen, int surface, int onSurface) {
+                return window[0];
+            }
         };
-        ChromeRenderer chrome = new ChromeRenderer(surfaces, null);
-        Rect whole = new Rect(0, 0, 1080, 2400);
-        chrome.ink().setWholePictureForTest(whole);
-        chrome.ink().backdrops().setSampler(rect -> rect.equals(whole) ? 0xFF101010 : 0xFFF3EEE6);
-        boolean[] sliding = {true};
-        chrome.ink().setMeasureFreeze(() -> sliding[0]);
-        AssistantPageView page = laidOut(activity, host);
-        page.applyStyle(style(look(activity, chrome)));
-        int inTheSlide = android.graphics.Color.alpha(ground[0]);
-        sliding[0] = false;
-        page.rests();
-        assertTrue(inTheSlide + " then " + android.graphics.Color.alpha(ground[0]), android.graphics.Color.alpha(ground[0]) > inTheSlide);
-    }
-
-    @NonNull private static AssistantPageView laidOut(@NonNull Activity activity, @NonNull PageHost host) {
         FrameLayout root = new FrameLayout(activity);
         activity.setContentView(root, new ViewGroup.LayoutParams(1080, 1800));
         AssistantPageView view = new AssistantPageView(activity, host);
         root.addView(view, new FrameLayout.LayoutParams(1080, 1800));
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        assertTrue(view.getWidth() > 0);
-        return view;
+        ChromeRenderer chrome = new ChromeRenderer(new FakeChromeSurfaces(activity), null);
+        PaneSurfaceStyle style = style(look(activity, chrome));
+        view.applyStyle(style);
+        assertEquals("as see-through as a window", window[0].colour, laid[0]);
+        // No Blur here: the screen's own ground is seen through the glass, so the page lays none over it.
+        assertEquals(View.GONE, view.getChildAt(1).getVisibility());
+        view.groundMayHaveMoved();
+        assertEquals("asked again, the same", window[0].colour, laid[0]);
+
+        window[0] = ground(200, 0xFF504C48);
+        view.groundMayHaveMoved();
+        assertEquals("the windows' Opacity moved", window[0].colour, laid[0]);
+
+        window[0] = ground(255, 0xFF101418);
+        view.groundMayHaveMoved();
+        assertEquals("a window that hides the wallpaper hides it here too", View.VISIBLE, view.getChildAt(1).getVisibility());
+    }
+
+    private static com.termux.app.tiling.desktop.WindowGround ground(int alpha, int face) {
+        GlassService glass = new GlassService(new FramePipeline());
+        glass.setInkEngine(new GlassService.InkEngine() {
+            @Override public int ink(@NonNull Rect rect, float opacity, int tintRgb, boolean overGround, int themeInk) { return themeInk; }
+            @Override public int face(@NonNull Rect rect, float opacity, int tintRgb) { return 0; }
+            @Override public int paneGroundAlpha(@NonNull com.termux.app.glass.WindowSpot spot, int lookAlpha, int ground, int foreground) { return alpha; }
+            @Override public int behindPane(@NonNull com.termux.app.glass.WindowSpot spot, int foreground) { return face; }
+            @Override public int generation() { return 0; }
+        });
+        com.termux.app.look.TrmxGlass.Worn windows = SheetLook.trmxLook(null).wear(com.termux.app.look.Wearer.TILED_WINDOW);
+        return com.termux.app.tiling.desktop.WindowGround.at(new com.termux.app.glass.WindowSpot(new Rect(), com.termux.app.glass.WindowSpot.ASSISTANT, 0),
+            glass, new com.termux.app.tiling.desktop.PaneGroundTint(() -> null, (hue, amount, on) -> on), windows, 4.5d,
+            0xFF101418, 0xFFE3E2E6, 0xFF101418, 0xFFE3E2E6);
     }
 
     @NonNull private static LookGlassStyle look(@NonNull Activity activity) {

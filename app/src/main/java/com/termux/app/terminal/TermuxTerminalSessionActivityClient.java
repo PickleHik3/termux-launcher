@@ -1227,6 +1227,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
         TerminalPaneController panes = mHost.paneController();
         if (panes != null) panes.layGroundsAgain();
+        mHost.textGroundsLaid();
     }
 
     /** What the text stands on is moving (a wallpaper, a Look, an Opacity drag): follow it once it rests. */

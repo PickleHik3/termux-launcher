@@ -78,4 +78,13 @@ public interface PageHost {
      * it and Android's status icons stand on that. Transparent: it stands on Home's ground, as a card does.
      */
     default void ground(@androidx.annotation.ColorInt int colour) { }
+
+    /**
+     * What a terminal's window would lay over its glass at {@code onScreen}, for a page that looks like one; in
+     * {@code surface} and {@code onSurface} where the terminals' own colours are no match for the theme. Null where
+     * there are no windows.
+     */
+    @Nullable
+    default com.termux.app.tiling.desktop.WindowGround windowGround(@NonNull android.graphics.Rect onScreen,
+            @androidx.annotation.ColorInt int surface, @androidx.annotation.ColorInt int onSurface) { return null; }
 }
