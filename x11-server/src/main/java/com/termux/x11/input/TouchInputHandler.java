@@ -1197,7 +1197,14 @@ public class TouchInputHandler {
             mScroller = new GestureDetector(ctx, this, null, false);
         }
         private final Handler handler = new Handler();
-        private final Runnable mouseDownRunnable = () -> mInjector.sendMouseEvent(mRenderData.getCursorPosition(), InputStub.BUTTON_LEFT, true, false);
+        private final Runnable mouseDownRunnable = () -> sendLeft(true);
+        /** The display has the left button down for a finger on the pad, not for the pad's own button. */
+        private boolean mFingerHoldsLeft = false;
+
+        private void sendLeft(boolean down) {
+            mFingerHoldsLeft = down;
+            mInjector.sendMouseEvent(mRenderData.getCursorPosition(), InputStub.BUTTON_LEFT, down, false);
+        }
 
         private final int[][] buttons = {
                 {MotionEvent.BUTTON_PRIMARY, InputStub.BUTTON_LEFT},
@@ -1219,6 +1226,7 @@ public class TouchInputHandler {
             for (int[] button: buttons) {
                 if (isMouseButtonChanged(button[0])) {
                     mInjector.sendMouseEvent(mRenderData.getCursorPosition(), button[1], mouseButtonDown(button[0]), false);
+                    if (button[1] == InputStub.BUTTON_LEFT) mFingerHoldsLeft = false;
                     isHandled = true;
                 }
             }
@@ -1263,7 +1271,7 @@ public class TouchInputHandler {
                         handler.postDelayed(mouseDownRunnable, 0);
                     } else if (!isButtonHandled) {
                         onTap = true;
-                        mInjector.sendMouseEvent(mRenderData.getCursorPosition(), InputStub.BUTTON_LEFT, true, false);
+                        sendLeft(true);
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
@@ -1273,12 +1281,15 @@ public class TouchInputHandler {
                         mIsScrolling = false;
                     }
                     else if (hasFlags(e, 0x4000000)) {
-                        mInjector.sendMouseEvent(mRenderData.getCursorPosition(), InputStub.BUTTON_LEFT, false, false);
+                        handler.removeCallbacks(mouseDownRunnable);
+                        sendLeft(false);
                         mIsDragging = false;
                     } else if (!isButtonHandled && onTap) {
-                        mInjector.sendMouseEvent(mRenderData.getCursorPosition(), InputStub.BUTTON_LEFT, false, false);
+                        sendLeft(false);
                         onTap = false;
                     }
+                    // The pad's own button came and went over the finger's.
+                    if (mFingerHoldsLeft) sendLeft(false);
 
                     return true;
                 case MotionEvent.ACTION_MOVE:
@@ -1292,6 +1303,10 @@ public class TouchInputHandler {
                     return true;
                 case MotionEvent.ACTION_HOVER_EXIT: // when the user removes their hand from the trackpad, all states should be reset
                 case MotionEvent.ACTION_CANCEL:
+                    // No lift comes any more: what the touch pressed comes up here, or the display keeps it pressed.
+                    handler.removeCallbacks(mouseDownRunnable);
+                    if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) checkButtons(e);
+                    if (mFingerHoldsLeft) sendLeft(false);
                     onTap = false;
                     mIsScrolling = false;
                     mIsDragging = false;
