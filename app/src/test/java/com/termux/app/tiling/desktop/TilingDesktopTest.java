@@ -13621,19 +13621,22 @@ public class TilingDesktopTest {
     }
 
     /**
-     * Omen 2, 01-01: on its side the Dock stands beside the Workspaces. The Assistant's page went across the whole
-     * screen and the Workspace only as far as its own view is wide, so the two slid over each other.
+     * Omen 2, 01-01: on its side the Dock stands beside the Workspaces, and Android's buttons beside it. The
+     * Assistant's page went further than the Workspace, which went as far as its own view is wide, so the two slid
+     * over each other.
      */
     @Test public void aStepSidewaysGoesAcrossTheScreenPastADockAtTheSide() throws Exception {
         TilingDesktop desktop = besideTheAssistant(3, 3);
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         int wide = view.getWidth(), high = view.getHeight(), screenWide = wide + 200;
         if (view.getParent() != null) ((android.view.ViewGroup) view.getParent()).removeView(view);
-        FrameLayout host = new FrameLayout(view.getContext());
-        host.addView(view, new FrameLayout.LayoutParams(wide, high));
-        host.measure(View.MeasureSpec.makeMeasureSpec(screenWide, View.MeasureSpec.EXACTLY),
+        FrameLayout layer = new FrameLayout(view.getContext());
+        layer.addView(view, new FrameLayout.LayoutParams(wide, high));
+        FrameLayout window = new FrameLayout(view.getContext());
+        window.addView(layer, new FrameLayout.LayoutParams(wide + 100, high));
+        window.measure(View.MeasureSpec.makeMeasureSpec(screenWide, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(high, View.MeasureSpec.EXACTLY));
-        host.layout(0, 0, screenWide, high);
+        window.layout(0, 0, screenWide, high);
         idle();
         assertEquals(wide, view.getWidth());
         com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
@@ -13641,7 +13644,7 @@ public class TilingDesktopTest {
         screen.follow(300f, screen.commitPx());
         assertEquals("with the finger", 300f, view.pageAt(3).getTranslationX(), 0.5f);
         // The Assistant's right edge is the Workspace's left one.
-        assertEquals(300f, (1f - this.host.homeTravel) * screenWide, 0.5f);
+        assertEquals(300f, (1f - host.homeTravel) * screenWide, 0.5f);
         screen.cancel();
         idle();
         assertEquals(0f, view.pageAt(3).getTranslationX(), 0f);

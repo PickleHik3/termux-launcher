@@ -188,6 +188,27 @@ public class WorkspaceGroundTest {
         }
     }
 
+    /** Android's buttons at the side end the layer the Workspaces stand in before the window does: the ground crosses it all. */
+    @Test
+    public void besideAndroidsButtonsTheTintStaysOnThePagesEdge() {
+        Attached screen = new Attached();
+        // The layer is 80 px wide of the strip's 100, a Dock at the side leaves the view 60 of them.
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(screen.strip.getContext());
+        screen.add(layer, 0, 0, 80, 200);
+        View stack = new View(screen.strip.getContext());
+        layer.addView(stack, new android.widget.FrameLayout.LayoutParams(60, 200));
+        Attached.settle();
+        screen.strip.setStack(stack);
+        screen.strip.setStackBare(true);
+        for (float at : new float[] {0.4f, 0.5f, 0.75f, 1f}) {
+            screen.strip.setStackPosition(at, PlaceSide.RIGHT);
+            Bitmap drawn = draw(screen.strip);
+            int edge = Math.round(100f * (1f - at));
+            if (edge > 2) assertEquals("the page before it, at " + at, 0, alphaAt(drawn, edge - 2, 100));
+            assertTrue("the Workspace's from its edge on, at " + at, alphaAt(drawn, edge + 2, 100) != 0);
+        }
+    }
+
     /**
      * Local 2, 01-01: a window with no frame ends in a sharp edge, and what lies over and under it ended in a soft
      * one, whose steps showed as lines.

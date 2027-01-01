@@ -1506,11 +1506,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     /**
-     * How far a step sideways goes, px: across the whole screen, as Home's column beside it does, and not only
-     * across this view, which a Dock at the side makes narrower. The two then keep one distance all the way.
+     * How far a step sideways goes, px: as far as the window is wide, as Home's column beside it does, and not only
+     * across this view, which a Dock or Android's buttons at the side make narrower. The Assistant's sheet reaches
+     * from one end of the window to the other, and the two keep one distance all the way.
      */
     private int acrossPx() {
-        return getParent() instanceof View ? Math.max(getWidth(), ((View) getParent()).getWidth()) : getWidth();
+        return Math.max(getWidth(), getRootView().getWidth());
     }
 
     /** How far {@code there} stands from the place at {@code level}, px, once the stack is on its step. */

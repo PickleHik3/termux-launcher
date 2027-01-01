@@ -747,8 +747,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     /**
      * Finds where the Workspace's ground stands: its edge is the Workspace's own, and what lies past the
-     * Workspaces' view, behind Android's icons or a Dock at the side, is taken with the first and the last of
-     * the way, so nothing of it is left bare beside the window nor taken at once. False before a layout.
+     * Workspaces' view goes with it sideways, and up and down, behind Android's icons, is taken with the first
+     * and the last of the way: nothing of it is left bare beside the window nor taken at once. False before a layout.
      */
     private boolean placeGround(@NonNull View stack) {
         stack.getLocationOnScreen(mStackAt);
@@ -766,7 +766,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float share = Math.max(0f, Math.min(1f, mStackShare));
         switch (mStackSide) {
             case RIGHT:
-                // Its page goes across the whole screen, past a Dock at the side, and the ground with it as one.
+                // Its page goes as far as the window is wide, and the ground with it as one.
                 mGroundEdge = mGroundRight - share * (mGroundRight - mGroundLeft);
                 break;
             case ABOVE:
@@ -798,7 +798,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
-     * How much of the ground a Workspace has taken, px, {@code share} of the {@code way} in: as far as its page
+     * How much of the ground a Workspace from above or below has taken, px, {@code share} of the {@code way} in: as far as its page
      * has come, with the {@code behind} px it comes in over and the {@code ahead} px past where it lands.
      */
     private static float taken(float share, float way, float behind, float ahead) {
