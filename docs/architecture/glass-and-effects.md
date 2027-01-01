@@ -32,6 +32,9 @@ Every glass aims the same stored frame at where it stands on the screen, so a sl
 to the stored frame while only a still wallpaper lies beneath them (`GlassRoutePolicy`): going back waits for rest, going live does not.
 A playing wallpaper keeps them live.
 
+**In the Docked style the Dock and a docked keyboard are one sheet.** The bar's own glass runs on behind the keyboard, which then paints none and wears the Dock's Opacity and Blur
+(`DockedSheet`). In the Floating style each has its own.
+
 Below Android 13 glass does not bend, and Live blur, which needs the bend, is out. The stored frame works on every version.
 
 ## Parts

@@ -50,6 +50,25 @@ Layers and lent buffers share one budget, 1/64 of the phone's memory, 32 to 128 
 - The clipboard is joined only while a Linux window has the focus.
 - Touches go to the window as they come, not at the next frame (`c7656d5eaf`).
 
+## Sound
+
+The launcher runs one PulseAudio server for its shells, Linux apps and distros. Comments in `app/sound` cite these rules by number.
+
+1. It starts when something may first want sound, as the launcher's own child, and never ends by itself when idle.
+2. It puts out sound through AAudio, and through OpenSL where that does not load. Its start-up file is the launcher's. Termux's is not touched.
+3. If it ends, it is started again at once. After 3 ends in 60 s it stays down until the next need.
+4. Everyone finds the same server: shells by `PULSE_SERVER`, others by a file for the client library, a distro by a file the launcher writes there. Files the user wrote are never changed.
+5. The port for distros is on loopback and asks for a cookie, because every Android app can reach it.
+6. Set-up gives a distro the bridge from ALSA.
+7. With a PulseAudio set-up of the user's own, the launcher starts and writes nothing.
+8. A plain server that some program started by itself is replaced.
+9. One session bus runs beside it, for media players.
+10. A shell helper tells of players as they come, change and go. Nothing polls.
+11. The player that began to play last is shown as Android media. Its picture comes from a local file only.
+12. Audio focus is held while anything plays. For the first 3 s it only asks others to be quieter, so a short alert pauses nobody's music. What the launcher paused, it resumes.
+13. There are two switches, Sound and Media controls. Sound off takes everything down and removes what was written.
+14. The server lives on when the terminal service stops: its folder is not the one that service empties.
+
 ## What must stay fast
 
 - **Copy what changed**, as up to eight rectangles and not the one around them (`a24c5cf0a0`). The same for X11 (`c0647ab76e`).

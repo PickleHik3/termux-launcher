@@ -48,6 +48,7 @@ Sideways is always **windows** (on Home, pages), up and down is always **Workspa
 - **One pane alone is bare** unless Frame a single pane is on: no rim, no corners, its ground to all four edges, its title
   on the bar beside it (`controlbar/TitleLine`). Only lines that scrolled away run under the top bar, so the bar never resizes the shell.
 - A title bar takes the colour of the content's row that touches it. `SteadyRow` holds that colour, because rain or a video made it blink.
+- **Folded into tabs, every pane is as wide as the screen**, and those behind wait at that size, so changing resizes nothing (`KeyboardFold`). The room for the tabs belongs to the Workspace, whatever is in front.
 - A Linux app outlives the launcher. `LinuxWindowReturn` puts a running one back in the pane it had.
 - **The Display place** holds one pane, full size. It is never split, floated or a target of a drop.
 

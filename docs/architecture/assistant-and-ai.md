@@ -61,6 +61,36 @@ They are under `app/src/main/java/com/termux/ai/`.
 - Speech models offered are few on purpose: a new one replaces one.
 - Dictation's own rules are in `app/terminal/inappkeyboard/voice/`, and its measurements in `project-docs/reference/voice-ai/`.
 
+### The feature load plan
+
+Comments in `TaiFeaturePlan` cite these rules by number.
+
+1. Every feature has a plan, also those that only run on the processor.
+2. It holds where the feature runs, the model, the processor, speculative decoding, the window and how long it stays, each with its reason.
+3. The user's pick comes first, then what was measured for this feature here, then the default. Only a pick is sent as one, so a past failure can steer the rest.
+4. Without a measurement a feature follows the GPU verdict, and speculative decoding is on where the model can.
+5. Cleanup has a window of 2048 and app sorting 1024. The others have the automatic one. A loaded model is used again if its window is large enough.
+6. A request names its feature. What an outside program sends by hand counts as a pick for that request.
+7. Cleanup stays loaded until it is idle. App sorting goes when its run is done, and puts nothing back.
+8. Features in a group stay loaded together while in use. Where they do not fit, the chat's window shrinks first, then read aloud loads for each answer. Voice typing is never closed while
+   somebody speaks. Only Android's own low-memory signal breaks a group.
+9. The plan also decides between the phone and the online service.
+10. Each feature's row shows its plan in one line.
+11. Measured means this feature's own work. The general benchmark counts for chat only, and a failed load always counts.
+
+### The feature check
+
+Comments in `TaiFeatureCheck` cite these.
+
+1. It is part of the benchmark's first page.
+2. It runs each feature's real request.
+3. It compares the plan's own set-up with the other processor and with speculative decoding switched, so at most 3 runs.
+4. Speculative decoding counts only if it really ran, and is judged by the speed of the answer.
+5. It runs when the user asks, and is offered once after a model is installed.
+6. Each feature gets one plain figure.
+7. A result belongs to one model file and one version of the engine. An older one is shown greyed and not used.
+8. A run on the graphics chip also settles the GPU verdict for the whole phone.
+
 ## What must stay fast
 
 - **Save an answer once a second, in one write** (`0f2c6cfd50`: 14.2 ms a save before, 0.2 after).
