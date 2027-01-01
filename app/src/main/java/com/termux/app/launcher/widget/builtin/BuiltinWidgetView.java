@@ -1113,7 +1113,6 @@ public abstract class BuiltinWidgetView extends FrameLayout
 
     private int acrossPx() { return glassSource == null ? 0 : glassSource.acrossPx(this); }
 
-
     /**
      * Asks the widget band ({@link com.termux.app.chrome.ChromeInk#widget}) what this card needs
      * where it is laid out: the veil over the glass body, the ground the content stands on, and

@@ -267,12 +267,6 @@ public final class WidgetGridView extends ViewGroup {
     private float cellCornerRadius = Float.NaN;
     /** A grid that only shows a page in motion: it takes no touch and sends no size. */
     private boolean inert;
-    /** The Home page whose cells this grid holds, in front or beside it. */
-    private int page;
-
-    void setPage(int page) { this.page = page; }
-
-    int page() { return page; }
 
     /**
      * Makes this grid a stand-in for {@code source} while a neighbouring page travels beside it

@@ -1021,8 +1021,11 @@ public final class WidgetPaneView extends FrameLayout
         hideWidgetEditOverlay();
         this.repository = repository;
         List<LauncherWidgetRecord> pageRecords = repository.recordsOnPage(page);
-        grid.setPage(page);
-        swapWithNeighbour(repository, page, pageRecords);
+        // Before the layers are filled: a cell asks which page it stands on as it comes in.
+        int leaving = drawnPage;
+        pageCount = Math.max(1, repository.pageCount());
+        drawnPage = Math.max(0, Math.min(pageCount - 1, page));
+        swapWithNeighbour(repository, leaving, page, pageRecords);
         boolean populated = !pageRecords.isEmpty();
         grid.refresh(repository.gridDefinition(), pageRecords);
         // An empty page is bare; the one text it shows says the device has no widgets.
@@ -1031,17 +1034,14 @@ public final class WidgetPaneView extends FrameLayout
         // The grid stays visible even empty: cell-free surface owns the long-press menu, and the
         // picker span/fit is derived from its real measured pixels.
         grid.setVisibility(VISIBLE);
-        setPageState(repository.pageCount(), page);
+        showPage(leaving);
         // A render in the middle of a motion keeps the neighbour beside the page it shows now.
         if (contentShiftPx != 0f) applyContentShift();
     }
 
 
-    /** Notes the page and, after a committed swipe, slides the new page's content in. */
-    public void setPageState(int count, int current) {
-        int previousPage = drawnPage;
-        pageCount = Math.max(1, count);
-        drawnPage = Math.max(0, Math.min(pageCount - 1, current));
+    /** The page was drawn; after a committed swipe its content slides in. */
+    private void showPage(int previousPage) {
         if (pinnedLayer instanceof PagePinnedLayer)
             ((PagePinnedLayer) pinnedLayer).onHomePageShown();
         if (pageCommitPending && drawnPage != previousPage) {
@@ -1792,10 +1792,9 @@ public final class WidgetPaneView extends FrameLayout
         layer.setLayoutParams(params);
         layer.mirrorConfigFrom(grid);
         layer.clear();
-        layer.setPage(page);
+        neighbourPage = page;
         layer.refresh(source.gridDefinition(), source.recordsOnPage(page));
         layer.setVisibility(VISIBLE);
-        neighbourPage = page;
         neighbourRevision = source.revision();
     }
 
@@ -1824,10 +1823,9 @@ public final class WidgetPaneView extends FrameLayout
      * and attaching, never leaving the window, so no built-in stops and starts inside the touch
      * handler. Any other render drops what the layer holds, as it always did.
      */
-    private void swapWithNeighbour(@NonNull LauncherWidgetRepository source, int page,
+    private void swapWithNeighbour(@NonNull LauncherWidgetRepository source, int leaving, int page,
                                    @NonNull List<LauncherWidgetRecord> pageRecords) {
         WidgetGridView layer = neighbour;
-        int leaving = drawnPage;
         boolean swap = layer != null && layer.getVisibility() == VISIBLE && neighbourPage == page
             && neighbourRevision == source.revision() && leaving != page
             && leaving >= 0 && leaving < source.pageCount();
@@ -1836,10 +1834,9 @@ public final class WidgetPaneView extends FrameLayout
         grid.adoptCellsFrom(layer, pageRecords);
         layer.clear();
         layer.mirrorConfigFrom(grid);
-        layer.setPage(leaving);
+        neighbourPage = leaving;
         layer.adoptCellsFrom(grid, leavingRecords);
         layer.refresh(source.gridDefinition(), leavingRecords);
-        neighbourPage = leaving;
     }
 
     /**
@@ -1855,13 +1852,8 @@ public final class WidgetPaneView extends FrameLayout
         return false;
     }
 
-    /** The Home page {@code view} stands on: that of the grid that holds it, else the one in front. */
-    public int pageOf(@NonNull View view) {
-        for (android.view.ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
-            if (parent instanceof WidgetGridView) return ((WidgetGridView) parent).page();
-        }
-        return drawnPage;
-    }
+    /** The Home page {@code view} stands on: the one the second layer keeps, else the one in front. */
+    public int pageOf(@NonNull View view) { return heldAside(view) ? neighbourPage : drawnPage; }
 
     /** The second page layer, shown or hidden with the page it keeps; for tests. */
     @androidx.annotation.VisibleForTesting

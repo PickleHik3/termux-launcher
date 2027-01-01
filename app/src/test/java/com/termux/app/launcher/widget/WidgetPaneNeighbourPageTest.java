@@ -172,9 +172,14 @@ public class WidgetPaneNeighbourPageTest {
         float y = pane.getHeight() / 2f;
         float x0 = w * 7f / 8f;
         assertEquals(0, acrossOf(pane.grid().cellForId(20)));
+        // A widget that is made for a page takes its colours as it comes in.
+        java.util.List<Integer> cameIn = new java.util.ArrayList<>();
+        android.view.ViewGroup.OnHierarchyChangeListener cells = onAdded(cell -> cameIn.add(acrossOf(cell)));
+        pane.setOnHierarchyChangeListener(onAdded(layer -> ((android.view.ViewGroup) layer).setOnHierarchyChangeListener(cells)));
         touch(MotionEvent.ACTION_DOWN, 1000L, x0, y);
         for (int i = 1; i <= 8; i++) touch(MotionEvent.ACTION_MOVE, 1000L + i * 16L, x0 - w * i / 12f, y + 1);
         assertEquals("the page coming in", 135, acrossOf(pane.neighbourGrid().cellForId(21)));
+        assertEquals("as its widget was made", java.util.Collections.singletonList(135), cameIn);
         assertEquals("the page still in front", 0, acrossOf(pane.grid().cellForId(20)));
         assertEquals("the hint is the page in front's", 0, acrossOf(pane.grid()));
         touch(MotionEvent.ACTION_UP, 1210L, x0 - w * 8f / 12f, y + 1);
@@ -182,6 +187,19 @@ public class WidgetPaneNeighbourPageTest {
         assertEquals("landed", 135, acrossOf(pane.grid().cellForId(21)));
         assertEquals("the page that left", 0, acrossOf(pane.neighbourGrid().cellForId(20)));
         assertEquals(135, frame.acrossPx(pane));
+        // A page turned to without a swipe is made in front.
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        cameIn.clear();
+        pane.grid().setOnHierarchyChangeListener(cells);
+        controller.setCurrentPage(0);
+        assertEquals(java.util.Collections.singletonList(0), cameIn);
+    }
+
+    private static android.view.ViewGroup.OnHierarchyChangeListener onAdded(java.util.function.Consumer<View> then) {
+        return new android.view.ViewGroup.OnHierarchyChangeListener() {
+            @Override public void onChildViewAdded(View parent, View child) { then.accept(child); }
+            @Override public void onChildViewRemoved(View parent, View child) { }
+        };
     }
 
     private static int acrossOf(View view) {
