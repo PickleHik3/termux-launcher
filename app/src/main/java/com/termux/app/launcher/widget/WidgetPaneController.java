@@ -5714,7 +5714,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 if (newest == NO_THING_WIDGET) newest = id;
                 else others.add(id);
             }
-            if (newest == NO_THING_WIDGET) {
+            if (newest == NO_THING_WIDGET || selection.covered()) {
                 if (edit != null) exitEditMode();
                 return;
             }

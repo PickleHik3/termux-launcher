@@ -443,6 +443,17 @@ public class WindowSourceRulesTest {
     }
 
     /**
+     * The Dock hears of the front from who changes it: the desktop as it renders, the wall as it commits and lands (#564).
+     * The activity once told it by hand in eight places. Two are left: the wall's word passed on, and a setting it reads.
+     */
+    @Test
+    public void theActivityDoesNotTellTheDockByHandThatTheFrontChanged() throws IOException {
+        String activity = sources().get("app/TermuxActivity.java");
+        int told = activity.split("mControlBar\\.onFrontChanged\\(\\)", -1).length - 1;
+        assertTrue("told by hand " + told + " times", told <= 2);
+    }
+
+    /**
      * One kind enum for pages (ADR 0030 section 1): the older kind types are gone, and nothing outside
      * {@code app/page/PageKind.java} declares an enum of the four page kinds. Storage keys
      * ({@code LookGrid.Kind}, {@code LayoutKind}) are read from {@code PageKind}; they are not page kinds.
