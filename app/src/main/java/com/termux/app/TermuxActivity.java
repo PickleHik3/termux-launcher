@@ -4592,6 +4592,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * What Home writes straight on the wallpaper, on no glass, reads it again: its names, its hint and grabber, and
+     * the letters at its side.
+     */
+    private void inkHomeOnWallpaper() {
+        com.termux.app.wall.WidgetPaneFrame home = mPaneWallController == null ? null : mPaneWallController.widgetsPage();
+        if (home != null) home.inkOnWallpaper();
+        if (azLettersOnWallpaper()) syncAzScrubLettersAndTint();
+    }
+
+    /**
      * Trmx's Workspaces moved to {@code axis} ({@code workspaces.place}): the desktop is placed
      * again on it at once, and the wallpaper follows to where the place in front stands now.
      */
@@ -4897,6 +4907,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (underBar && mControlBar != null) mControlBar.reink();
             else mRetro.skin().readGround();
             syncStatusIcons();
+            // Home's words are first read before its ground is known, or while a Workspace is in front: read again on theirs.
+            if (homeInFrontNow() && !mPageSlide.running()) inkHomeOnWallpaper();
         }
 
         @Override public void onGroundRead() {
@@ -25062,10 +25074,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // The windows, the Dock, the keys, an open sheet and edit mode's Reading line hear it as a change of Look.
                 trmxLooks().floorMoved();
                 if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
-                com.termux.app.wall.WidgetPaneFrame home = mPaneWallController == null ? null : mPaneWallController.widgetsPage();
-                if (home != null) home.inkOnWallpaper();
-                // Letters at Home's side stand on glass of their own, not on the Dock's.
-                syncAzScrubLettersAndTint();
+                inkHomeOnWallpaper();
                 break;
             case EDIT_COLOURS:
                 mEditModePanes.forgetScheme();

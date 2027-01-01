@@ -205,6 +205,49 @@ public class TrmxJoinedAzRowTest {
         }
     }
 
+    /** Contrast changed in a Workspace: what stands bare on Home's wallpaper took the Workspace's ground for its own. */
+    @Test
+    public void aNewGroundWithHomeInFrontInksTheSideLettersAgain() throws Exception {
+        homeWithTheJoinedRow();
+        ReflectionHelpers.setField(screen, "mLastWallPage", PageKind.HOME);
+        boolean[] workspace = {true};
+        ReflectionHelpers.setField(screen, "mInFront", new com.termux.app.page.InFront(() -> PageKind.HOME, () -> workspace[0]));
+        DockLayoutStore docks = DockLayoutStore.shared(screen);
+        try {
+            docks.placeAz("left");
+            ReflectionHelpers.callInstanceMethod(screen, "forgetPageLayouts");
+            ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
+            layoutWindow();
+            idle();
+            ReflectionHelpers.setField(screen, "mTilingDesktop", desktopThatAnswersNothing());
+            AzScrubRowView column = ReflectionHelpers.getField(screen, "mAzBarHostRowView");
+            com.termux.app.chrome.ScreenGround.Host ground = (com.termux.app.chrome.ScreenGround.Host)
+                ReflectionHelpers.callConstructor(Class.forName("com.termux.app.TermuxActivity$GroundHost"),
+                    ReflectionHelpers.ClassParameter.from(TermuxActivity.class, screen));
+
+            column.setTextColor(android.graphics.Color.RED);
+            ground.onGroundChanged(false);
+            assertEquals("the Workspace's ground is not theirs", android.graphics.Color.RED, column.getCurrentTextColor());
+
+            workspace[0] = false;
+            ground.onGroundChanged(false);
+            assertNotEquals("Home's is", android.graphics.Color.RED, column.getCurrentTextColor());
+        } finally {
+            docks.placeAz("bottom");
+        }
+    }
+
+    /** The activity takes Home for in front only once it has a desktop. */
+    private com.termux.app.tiling.desktop.TilingDesktop desktopThatAnswersNothing() throws Exception {
+        Class<?> host = Class.forName("com.termux.app.tiling.desktop.TilingDesktop$Host");
+        Object silent = java.lang.reflect.Proxy.newProxyInstance(host.getClassLoader(), new Class<?>[] {host},
+            (proxy, method, args) -> method.getReturnType() == com.termux.app.tiling.desktop.HomeRow.class
+                ? com.termux.app.tiling.desktop.HomeRow.NONE
+                : ReflectionHelpers.defaultValueForType(method.getReturnType().getName()));
+        return new com.termux.app.tiling.desktop.TilingDesktop(screen, (com.termux.app.tiling.desktop.TilingDesktop.Host) silent,
+            new com.termux.app.tiling.TilingDesktopStore(new java.io.File(screen.getCacheDir(), "tiling.json")), true, null);
+    }
+
     /** Hide in the letters' popup used to write a layout nothing on Home reads. */
     @Test
     public void hidePutsHomesSideLettersAway() throws Exception {
