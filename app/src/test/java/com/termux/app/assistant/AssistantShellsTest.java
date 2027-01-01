@@ -81,11 +81,6 @@ public class AssistantShellsTest {
             return closed ? 0L : 40L;
         }
 
-        @Override public boolean onScreen(@NonNull TerminalSession shell, @NonNull android.graphics.Rect text,
-                                          @NonNull android.graphics.Rect corner) { return false; }
-
-        @Override public void openPage() { }
-
     };
     /** The shells to start, for a Workspace, and those started; and where each was put. */
     private final List<PretendBash> next = new ArrayList<>(), started = new ArrayList<>();

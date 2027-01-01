@@ -3,24 +3,18 @@ package com.termux.app.assistant;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.assistant.mood.MoodTag;
-import com.termux.app.assistant.mood.MoodTagFilter;
 
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 
 /**
  * What one answer says, thinks and does while it is made. Whoever makes it tells this as it comes; it is saved now and
- * then, shown as it stands, timed, and ended once, whichever thread ends it first. A mood tag never gets out: it is held
- * back from the store, the listeners and the live text.
+ * then, shown as it stands, timed, and ended once, whichever thread ends it first.
  *
  * <p>Any thread may call. Nothing is taken in once it has ended.
  */
 final class LiveAnswer {
-    private static final Pattern STRAY_MOOD = Pattern.compile("`?\\[\\[\\s*mood\\s*:[^\\]]*\\]\\]?`?");
-
     private final AssistantChatStore store;
     private final LongSupplier clock;
     /** Tells who watches that it is not what it was. */
@@ -32,9 +26,6 @@ final class LiveAnswer {
     private final StringBuilder text = new StringBuilder();
     /** What it said before each round of its work. */
     private final StringBuilder said = new StringBuilder();
-    private MoodTagFilter moodFilter = new MoodTagFilter();
-    /** What the filter let through of one piece. */
-    private final StringBuilder released = new StringBuilder();
     private final StringBuilder thinking = new StringBuilder();
     /** When the thinking at hand began and when its newest words came; -1 while it does not think. */
     private long thinkStartMs = -1L, thoughtAtMs = -1L;
@@ -135,11 +126,8 @@ final class LiveAnswer {
         boolean save, tell;
         String whole = null;
         synchronized (this) {
-            if (done) return;
-            released.setLength(0);
-            moodFilter.feed(words, released);
-            if (released.length() == 0) return;
-            text.append(released);
+            if (done || words.isEmpty()) return;
+            text.append(words);
             save = now - textSavedMs >= AssistantEngine.PERSIST_INTERVAL_MS;
             tell = now - toldMs >= AssistantEngine.NOTIFY_INTERVAL_MS;
             if (save) {
@@ -238,8 +226,6 @@ final class LiveAnswer {
     private void endRound() {
         synchronized (this) {
             text.setLength(0);
-            released.setLength(0);
-            moodFilter = new MoodTagFilter();
             if (outputTokens > 0) earlierTokens += outputTokens;
             outputTokens = -1;
         }
@@ -252,12 +238,9 @@ final class LiveAnswer {
     int stepSaid() {
         // From its last thought on it wrote the call, and what the call takes is no thinking either.
         endThinking(thoughtAt());
-        // What the filter held back belongs to these words.
-        mood();
         String all;
         synchronized (this) {
-            // A tag written before the answer's end is no mood of the answer: it goes unseen.
-            String words = STRAY_MOOD.matcher(text.toString()).replaceAll("").trim();
+            String words = text.toString().trim();
             if (!words.isEmpty()) {
                 if (said.length() > 0) said.append("\n\n");
                 said.append(words);
@@ -318,22 +301,12 @@ final class LiveAnswer {
         text.append(words);
     }
 
-    /** Takes what is left of a mood tag out of the last words. False when there are no words at all then, before them either. */
+    /** The last words without the space round them. False when there are no words at all, before them either. */
     synchronized boolean tidy() {
-        String clean = STRAY_MOOD.matcher(text.toString()).replaceAll("").trim();
+        String clean = text.toString().trim();
         text.setLength(0);
         text.append(clean);
         return said.length() > 0 || !clean.isEmpty();
-    }
-
-    /** The reply is whole: what the filter still held joins the words. Returns the tag it found. */
-    @NonNull
-    synchronized MoodTag mood() {
-        released.setLength(0);
-        moodFilter.flush(released);
-        text.append(released);
-        released.setLength(0);
-        return moodFilter.tag();
     }
 
     /** Words for which {@code call} holds are the beginning of a call, and are not shown. */
@@ -358,6 +331,12 @@ final class LiveAnswer {
         return text.length() == 0 ? said.toString() : said + "\n\n" + text;
     }
 
+    /** What it said after its last step; nothing for a summary, whose lines are the model's to the app. */
+    @NonNull
+    synchronized String saidLast() {
+        return missed != null ? "" : text.toString();
+    }
+
     /** What it has done so far; null for an answer that takes no steps. */
     @Nullable
     AssistantJob job() {
@@ -372,7 +351,7 @@ final class LiveAnswer {
 
     /** It as it stands now, for the chat's page. */
     @NonNull
-    Conversation.Live live(boolean moodless, @Nullable StartedAgent by) {
+    Conversation.Live live(@Nullable StartedAgent by) {
         String shown = null, lines, thought = "";
         AssistantMissed summary = missed;
         synchronized (this) {
@@ -389,7 +368,7 @@ final class LiveAnswer {
             summary = summary.with(read, false);
         }
         boolean waits = loading || phase == AssistantEngine.AnswerPhase.WAITING || phase == AssistantEngine.AnswerPhase.LOADING;
-        return new Conversation.Live(messageId, shown, thought, phase, waits ? 0L : Math.max(0L, startMs), job(), summary, moodless, by);
+        return new Conversation.Live(messageId, shown, thought, phase, waits ? 0L : Math.max(0L, startMs), job(), summary, by);
     }
 
     // ------------------------------------------------------------------------ the end

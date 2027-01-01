@@ -15,11 +15,11 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.InputMethodManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.app.ActivityCompat;
 
 import com.termux.launcherctl.LauncherToolRegistry;
@@ -39,19 +39,12 @@ import com.termux.app.page.Page;
 import com.termux.app.page.PageDock;
 import com.termux.app.page.PageHost;
 import com.termux.terminal.TerminalSession;
-import com.termux.app.ReducedMotion;
 import com.termux.app.assistant.link.CodingAgent;
-import com.termux.app.assistant.face.BotDirector;
-import com.termux.app.assistant.face.FaceClock;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.termux.TaiPreferencesFragment;
 import com.termux.app.fragments.settings.termux.TaiRemotePreferencesFragment;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.launcherctl.LauncherCtlNotificationListener;
-import com.termux.app.assistant.mood.AppMoodEvents;
-import com.termux.app.assistant.mood.MoodEngine;
-import com.termux.app.assistant.mood.MoodRecipes;
-import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.fragments.settings.termux.CategorySortNow;
 
 import java.text.SimpleDateFormat;
@@ -69,14 +62,14 @@ import java.util.concurrent.Executors;
 
 /**
  * Runs the Assistant page: it draws the {@link Conversation}'s snapshot (the open chat, what is
- * sent and held, the Chats list) and passes the person's actions to it, and it runs the model
- * chip, notice and sheet, dictation, the bot and the screen. It listens only while the page is on
+ * sent and held, the Chats card) and passes the person's actions to it, and it runs the model
+ * chip, notice and sheet, and dictation. It listens only while the page is on
  * screen; an answer that kept going meanwhile is read again (its live text included) when the
  * page returns.
  */
 final class AssistantPageController implements Conversation.Observer, AssistantModelStatus.Observer,
     AssistantChatView.Listener, AssistantComposer.Listener, AssistantThreadAdapter.Actions,
-    AssistantChatsView.ImeListener, AssistantModelMenu.Host {
+    AssistantModelMenu.Host {
 
     static final String PREFS = com.termux.ai.AgentAnswers.PREFS;
     /** The microphone's permission was asked for before. */
@@ -85,40 +78,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** How long a delete can be undone: as long as its notice holds, and it may first wait for another to end. */
     private static final long UNDO_MS = AppNoticeHostView.HOLD_UNDO_MS + AppNoticeHostView.HOLD_LONG_MS;
 
-    /** What the page's views offer the controller: the bot's director to draw, and the screen to dress for. */
-    interface FaceViews {
-        void bindBot(@NonNull BotDirector director);
-
-        /** The page's screen changed: the composer and the chat dress for it. */
-        void setScreen(@NonNull AssistantScreen.State state);
-    }
-
-    /** A clock for a host with no frame pipeline: the face never moves. */
-    private static final FaceClock INERT_CLOCK = new FaceClock() {
-        @Override public long nowMs() { return 0L; }
-        @Override public void postFrame(Runnable r) { }
-        @Override public void postDelayed(Runnable r, long delayMs) { }
-        @Override public void cancel(Runnable r) { }
-    };
-
     private final Context context;
-    private final FaceClock faceClock;
-    private final MoodEngine moodEngine = new MoodEngine(MoodEngine.PAGE_HALF_LIFE_SCALE);
-    private final BotDirector bot;
-    private final float[] moodDeltas = new float[MoodRecipes.CHEMICALS];
-    private final FaceViews faceViews;
-    /** The message whose answer is being watched for the bot (0 when none), and how much of its text was seen. */
-    private long botRequestId;
-    private int botLiveLength;
-    /** The look for when that answer is there; null while its model has a mood of its own. */
-    @Nullable private BotDirector.Bearing botEndLook;
-    /** The answer whose done impulse the tag already applied. */
-    private long moodDoneId;
-    /** The facts the screen derives from, and Back's next step. */
+    /** What Back has to know, and its next step. */
     private final AssistantScreen screen = new AssistantScreen();
-    /** The state the views were last dressed for, so a repeat reaches nobody. */
-    @Nullable private AssistantScreen.State appliedScreen;
-    private boolean faceTail;
     /** The launcher's settings registry, fetched once per page: render, Apply and Undo reuse it. */
     @Nullable private SettingsRegistry deviceRegistry;
     private final View page;
@@ -127,7 +89,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Nullable private final PageDock dock;
     private final Page self;
     private final AssistantChatView chatView;
-    private final AssistantChatsView chatsView;
     private final AssistantEngine engine;
     private final Conversation conversation;
     private final AssistantModelStatus status;
@@ -135,9 +96,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantContextWindow window;
     private final AssistantOffersController offers;
     private final AssistantTerminalStage stage;
-    private final AssistantAway away;
-    /** One card stands over the page at a time. */
-    private final AssistantPopupCard popup;
+    /** One card stands over the page at a time, and the chats under it at the most. */
+    private final AssistantPopupCard popup, chatsPopup;
     private final AssistantSharePicker sharePicker;
     private final AssistantMissedSource notifications;
     private final AssistantMissedOffer missedOffer;
@@ -157,8 +117,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private long allowsFor;
     /** The page as last drawn had a command waiting for the user's word. */
     private boolean askedBefore;
-    /** The newest chats, as last read. */
-    @NonNull private List<AssistantChat> recent = java.util.Collections.emptyList();
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "assistant-page");
         t.setDaemon(true);
@@ -197,31 +155,22 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     AssistantPageController(@NonNull Context context, @NonNull View page, @NonNull PageHost host,
                             @NonNull Page self, @NonNull AssistantChatView chatView,
-                            @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette,
-                            @NonNull FaceViews faceViews, @Nullable FaceClock faceClock) {
-        this(context, page, host, self, chatView, chatsView, palette, faceViews, faceClock, null);
+                            @NonNull Shade shade, @NonNull AssistantUi.Palette palette) {
+        this(context, page, host, self, chatView, shade, palette, null);
     }
 
     /** {@code conversation} null builds the page's own, over the app's engine and chat store. */
     AssistantPageController(@NonNull Context context, @NonNull View page, @NonNull PageHost host,
                             @NonNull Page self, @NonNull AssistantChatView chatView,
-                            @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette,
-                            @NonNull FaceViews faceViews, @Nullable FaceClock faceClock,
+                            @NonNull Shade shade, @NonNull AssistantUi.Palette palette,
                             @Nullable Conversation conversation) {
         this.context = context;
-        this.faceViews = faceViews;
-        this.faceClock = faceClock == null ? INERT_CLOCK : faceClock;
-        bot = new BotDirector(this.faceClock, new java.util.Random(), moodEngine);
-        bot.setReducedMotion(ReducedMotion.isEnabled(context));
-        // Read again each time the page is shown, so motion turned off while it sat away holds.
-        bot.setReducedMotionSource(() -> ReducedMotion.isEnabled(context));
-        faceViews.bindBot(bot);
         this.page = page;
         this.host = host;
         dock = host.dock();
         this.self = self;
         this.chatView = chatView;
-        this.chatsView = chatsView;
+        this.shade = shade;
         this.palette = palette;
         Context app = context.getApplicationContext();
         engine = AssistantEngine.getInstance(app);
@@ -241,23 +190,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void say(@NonNull String message) { AppNotice.show(context, message); }
         });
         AssistantTerminalWindow terminal = new AssistantTerminalWindow(context);
-        stage = new AssistantTerminalStage(terminal, bot, AssistantShells.shared(), (x, y, out) -> chatView.face().lookTo(terminal, x, y, out),
-            this::scheduleRender);
+        stage = new AssistantTerminalStage(terminal, AssistantShells.shared(), this::scheduleRender);
         chatView.setTerminal(terminal);
         terminal.setActions(this::openTerminal, stage::dismiss);
-        away = new AssistantAway(context, engine, AssistantShells.shared(), this.faceClock, new AssistantAway.Host() {
-            @Override public android.view.ViewGroup layer() {
-                return com.termux.app.window.WindowLayers.host(page.getRootView()::findViewById, com.termux.app.window.WindowLayer.CHROME);
-            }
-
-            @Override public void stop(long chatId) { stopChat(chatId); }
-
-            @Override public void open(long chatId) {
-                showChat(chatId);
-                AssistantShells.shared().openPage();
-            }
-        });
-        popup = new AssistantPopupCard(page);
+        AssistantPopupCard.Under under = new AssistantPopupCard.Under() {
+            @NonNull @Override public AssistantGlass.Body body() { return shade.cardBody(); }
+            @Override public void onCard() { AssistantPageController.this.onCard(); }
+            @Override public void cardLies(@Nullable android.graphics.RectF at, float cornerPx) { shade.setCardLies(at, cornerPx); }
+        };
+        popup = new AssistantPopupCard(page, under);
+        chatsPopup = new AssistantPopupCard(page, under);
         sharePicker = new AssistantSharePicker(popup);
         modelMenu = new AssistantModelMenu(popup, this);
         notifications = new AssistantMissedSource(app);
@@ -268,7 +210,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         attachments.listen(activityOf(context), this::take);
         attachCard = new AssistantAttachCard(popup, new Attaches());
         folderCard = new AssistantFolderCard(popup, home, new Folders());
-        chatsCard = new AssistantChatsCard(popup, new NewestChats());
+        chatsCard = new AssistantChatsCard(chatsPopup, new EveryChat());
         chatActions = new AssistantChatActions(context, popup, engine, new Chats());
         projectAsk = new AssistantProjectAsk(context, engine::knowledge, home, AssistantPageController.this::away, this::updateNotice);
         meter = new AssistantChatMeter(new AssistantChatMeter.Source() {
@@ -276,16 +218,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @NonNull @Override public com.termux.app.assistant.usage.UsageTotals spent(long chatId) { return engine.usage().ofChat(chatId); }
         }, AssistantPageController::askService, main::post, this::onMeter);
         chatView.setListener(this);
-        chatView.setEachFrame(popup::follow);
+        chatView.setEachFrame(() -> {
+            chatsPopup.follow();
+            popup.follow();
+        });
         chatView.composer().setListener(this);
-        chatsView.setListener(this);
-        chatsView.setVisibility(View.GONE);
     }
 
     void applyPalette(@NonNull AssistantUi.Palette p) {
         palette = p;
         chatView.applyPalette(p);
-        chatsView.applyPalette(p);
     }
 
     // ---------------------------------------------------------------------- lifecycle
@@ -294,21 +236,20 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (shown) return;
         shown = true;
         arrives = true;
-        stopFaceTail();
-        away.end();
-        AssistantStatus.shared().setOnPage(true);
+        // Called over another place it shows the field alone: how a chat ended is not seen by that.
+        AssistantStatus.shared().setOnPage(!calls);
         AssistantInbox.shared().addListener(inbox);
         engine.addListener(engineListener);
         // Watched while away for a held question: taken again, so the state is told afresh and
         // a download that ended meanwhile is noted against the last state the page drew.
         status.removeObserver(this);
         status.addObserver(this);
-        updateFace();
         stage.onShown();
         AssistantShells.shared().setSharedChanged(this::scheduleRender);
         // Settings may have changed what was said of the folder; one the chat has only now is looked at below.
         projectAsk.look();
         conversation.attach();
+        chatsCard.prepare();
         // They may have been switched off, or installed, meanwhile.
         conversation.setNext(agentSettings.picked());
         lookForAgents();
@@ -336,6 +277,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     void onHidden() {
         if (!shown) return;
+        // Called on the page, by a Dock with no room for the field, and left with nothing asked.
+        if (inDock == null) endCall();
         shown = false;
         AssistantStatus.shared().setOnPage(false);
         AssistantInbox.shared().removeListener(inbox);
@@ -348,10 +291,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         accounts.setObserver(null);
         agentModels.setObserver(null);
         engine.removeListener(engineListener);
+        page.removeCallbacks(steps);
         screen.setDictating(false);
-        updateFace();
-        if (conversation.isGeneratingHere()) startFaceTail();
-        if (conversation.isGenerating()) away.start();
         engine.releaseSettingsLookup();
         AssistantCards.shared().clear();
         // A question held for a model on its way (downloading, loading) is sent when it is ready,
@@ -359,26 +300,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (!watchesModelAway(conversation.awaitingModel(), snapshot)) status.removeObserver(this);
         if (dictation.isActive()) dictation.cancel();
         popup.dismiss();
+        chatsCard.close();
         missedOffer.onHidden();
         appIcons.clear();
         conversation.detach();
     }
 
-    /** The page is gone from the wall: no frame, no idle timer, no listener survives. */
-    void releaseFace() {
+    /** The page is gone from the wall: no listener survives. */
+    void release() {
         status.removeObserver(this);
-        stopFaceTail();
-        away.end();
         attachments.release();
-        bot.release();
-    }
-
-    @NonNull BotDirector botForTest() {
-        return bot;
-    }
-
-    @NonNull MoodEngine moodEngineForTest() {
-        return moodEngine;
     }
 
     /** The window regained focus: a permission dialog this page raised may have been answered. */
@@ -397,11 +328,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     // ------------------------------------------------------------------------ loading
 
-    @Override
-    public void onRecent(@NonNull List<AssistantChat> latest) {
-        recent = latest;
-    }
-
     @NonNull
     private String says(@NonNull Conversation.Work work) {
         return context.getString(work == Conversation.Work.ASKS ? R.string.assistant_chat_asks : R.string.assistant_chat_works);
@@ -410,7 +336,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @NonNull
     private String whenLabel(long updatedMs, long now) {
         TimeZone zone = TimeZone.getDefault();
-        switch (AssistantChatGroups.groupOf(updatedMs, now, zone)) {
+        switch (AssistantChatGroups.dayOf(updatedMs, now, zone)) {
             case TODAY: return context.getString(R.string.assistant_group_today);
             case YESTERDAY: return context.getString(R.string.assistant_group_yesterday);
             case WEEK: return new SimpleDateFormat("EEEE", Locale.getDefault()).format(new Date(updatedMs));
@@ -449,8 +375,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         page.postOnAnimation(renderRunnable);
     }
 
-    /** The ended answers whose work stays open, and the cards the user opened or folded; not saved, so a chat opens with each folded. */
-    private final java.util.Set<Long> unfolded = new java.util.HashSet<>();
+    /** The cards of work the user opened or folded; not saved, so a chat opens with each folded. */
     private final java.util.Map<String, Boolean> opened = new java.util.HashMap<>();
     /** The answer that was being written at the last render, 0 for none, and the chat that was open then. */
     private long written, writtenIn;
@@ -500,13 +425,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.day = ms -> dayName(ms, now);
         rc.today = dayName(now, now);
         boolean follow = !staysPut && (forceFollow || chatView.followsEnd());
-        // What they read further up while it wrote does not fold away under their eyes.
-        if (written != 0L && writtenIn == snap.chatId && written != snap.generatingId && !follow && !staysPut) unfolded.add(written);
         // The last count of an answer can come before its end is stored.
         if (written != 0L && writtenIn == snap.chatId && written != snap.generatingId) meter.stale(snap.chatId);
         written = snap.generatingId;
         writtenIn = snap.chatId;
-        rc.unfolded = unfolded;
         rc.opened = opened;
         answerNotice = answerNotice(snap, rc.offerE2b);
         rc.thoughts = chatView.openThoughts();
@@ -523,7 +445,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         stage.onDrawn();
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
-        updateScreen();
         if (follow) chatView.followEnd(goes);
         else chatView.updateJump();
         // An agent that waits for a place can be stopped before it has one.
@@ -549,7 +470,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         makeRoomToAnswer(snap);
         updateChip();
         updateNotice();
-        updateFace(snap);
+        tellOnDevice(snap);
         // An answer the store still calls streaming that nobody is writing: read it as the store has it.
         if (!renderScheduled) conversation.rereadStale(snap);
     }
@@ -676,19 +597,175 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void renderShares() {
-        chatView.composer().setShares(takesFiles(), AssistantShells.shared().sharedWith(sharingChat()));
+        long chat = sharingChat();
+        List<OpenTerminal> shared = AssistantShells.shared().sharedWith(chat), others = new ArrayList<>();
+        Set<TerminalSession> asked = calls || chat <= 0L ? null : seenIn.get(AssistantShells.NEW_CHAT);
+        // The chat has its number from its first question on, and what was shown goes with it.
+        if (asked != null) for (OpenTerminal each : shared) {
+            if (!asked.contains(each.shell)) continue;
+            seenIn.remove(AssistantShells.NEW_CHAT);
+            seenIn.put(chat, asked);
+            break;
+        }
+        Set<TerminalSession> seen = seenIn.get(chat);
+        for (OpenTerminal each : shared) if (seen == null || !seen.contains(each.shell)) others.add(each);
+        boolean offered = takesFiles();
+        chatView.composer().setShares(offered, others);
+        chatView.composer().setScreen(offered && (others.size() < shared.size() || screenPicture != null && attached.contains(screenPicture)));
+    }
+
+    // ------------------------------------------------------------------------------- open in a place's Dock
+
+    /** Who has the chat open in a Dock; null on the page. */
+    @Nullable private AssistantPageView.InDock inDock;
+    /** It was called for a question about the screen, and nothing was sent yet; and the chat that was open before. */
+    private boolean calls;
+    private long calledFrom;
+    /** The terminals each called chat sees, which stand as one in its row. */
+    private final Map<Long, Set<TerminalSession>> seenIn = new HashMap<>();
+    /** The picture of what was no terminal on that screen, among {@link #attached}. */
+    @Nullable private java.io.File screenPicture;
+    @Nullable private AssistantSeen sees;
+
+    /** {@code calls}: for a question, not to look at a chat. */
+    void setInDock(@Nullable AssistantPageView.InDock dock, boolean calls) {
+        popup.dismiss();
+        chatsCard.close();
+        inDock = dock;
+        this.calls = calls;
+        AssistantPopupCard.Shelf shelf = dock == null ? null : new AssistantPopupCard.Shelf() {
+            @Override public void hold(@NonNull View card, boolean covers, int most) { chatView.setCard(card, covers, most); }
+            @Override public void letGo(@NonNull View card) { chatView.setCard(null, false, 0); }
+        };
+        popup.setShelf(shelf);
+        chatsPopup.setShelf(shelf);
+        if (shown) AssistantStatus.shared().setOnPage(!calls);
+    }
+
+    /** A new chat for a question about {@code seen}: it reads those terminals, and the chat before comes back when nothing is asked. */
+    void beginCall(@NonNull AssistantSeen seen) {
+        // Also from a Dock with no room for the field: then it is called on the page.
+        calls = true;
+        conversation.restore();
+        calledFrom = conversation.openChatId();
+        if (calledFrom > 0L) {
+            leaveChat();
+            conversation.newChat();
+        }
+        sees = seen;
+        Set<TerminalSession> shells = new HashSet<>();
+        // Its own terminal is all there is in the sandbox.
+        if (takesFiles() && !conversation.snapshot().sandbox) for (OpenTerminal each : seen.terminals) {
+            // One they shared themselves stays when the screen is taken back.
+            if (isShared(each)) continue;
+            AssistantShells.shared().share(AssistantShells.NEW_CHAT, each);
+            shells.add(each.shell);
+        }
+        seenIn.put(AssistantShells.NEW_CHAT, shells);
+        renderShares();
+    }
+
+    private static boolean isShared(@NonNull OpenTerminal terminal) {
+        for (OpenTerminal each : AssistantShells.shared().sharedWith(AssistantShells.NEW_CHAT)) if (each.shell == terminal.shell) return true;
+        return false;
+    }
+
+    /** The picture of what is no terminal on that screen; false when nobody asks about it any more. */
+    boolean callSees(@NonNull AssistantSeen seen, @NonNull java.io.File picture) {
+        // A model that reads words alone has no use for it.
+        if (!calls || seen != sees || !takesFiles() || !engine.seesPictures(conversation.snapshot().agent != null)
+            || attached.size() >= AssistantAttachments.MOST) return false;
+        screenPicture = picture;
+        attach(java.util.Collections.singletonList(picture));
+        renderShares();
+        return true;
+    }
+
+    /** They look at a chat now, sent or opened. */
+    private void endsCalling() {
+        if (!calls) return;
+        calls = false;
+        sees = null;
+        if (shown) AssistantStatus.shared().setOnPage(true);
+        if (inDock != null) inDock.looks();
+    }
+
+    /** The user goes on in the chat to come, on the page. */
+    void keepCall() {
+        endsCalling();
+    }
+
+    /** Put away with nothing asked: what it was shown goes back, and the chat before stands on the page. */
+    void endCall() {
+        if (!calls) return;
+        takeScreenBack();
+        calls = false;
+        sees = null;
+        if (calledFrom > 0L && conversation.openChatId() <= 0L) conversation.open(calledFrom);
+    }
+
+    private void takeScreenBack() {
+        long chat = sharingChat();
+        Set<TerminalSession> seen = seenIn.remove(chat);
+        if (seen != null) for (TerminalSession shell : seen) engine.takenBack(chat, AssistantShells.shared().unshare(chat, shell));
+        java.io.File picture = screenPicture;
+        screenPicture = null;
+        if (picture != null && attached.contains(picture)) {
+            List<java.io.File> left = new ArrayList<>(attached);
+            left.remove(picture);
+            attached = left;
+            AssistantSight.drop(picture);
+            renderExtras(conversation.snapshot());
+        }
+        if (sees != null) sees.forget();
+        renderShares();
+    }
+
+    @Override
+    public void onScreenOff() {
+        takeScreenBack();
+    }
+
+    @Override
+    public void onOpenPage() {
+        if (inDock != null) inDock.openPage();
+    }
+
+    void leaveField() {
+        if (screen.fieldFocused()) hideKeyboard();
+    }
+
+    @Override
+    public void onChats(@NonNull View at) {
+        if (chatView.isReviewing()) {
+            chatView.closeChanges();
+            return;
+        }
+        openChats(onField(at));
     }
 
     @Override
     public void onAdd(@NonNull View at) {
-        attachCard.show(context, onField(at), palette);
+        chatView.composer().setAttaching(true);
+        chatsCard.close();
+        attachCard.show(context, onField(chatView.composer().capsule()), palette);
     }
 
     private void renderExtras(@NonNull Conversation.Snapshot snap) {
+        AssistantStatus.shared().setNextFolder(snap.chatId <= 0L ? snap.folder : null);
         String own = ownFolder(snap), folder = snap.folder != null ? snap.folder : own;
         // An agent keeps its folder once it has begun.
         chatView.composer().setExtras(snap.sandbox, folder.isEmpty() ? "" : AssistantFolderCard.shown(folder, home),
-            snap.agent == null || snap.chatId <= 0L, attached);
+            snap.agent == null || snap.chatId <= 0L, listed());
+    }
+
+    /** The files a chip each stands for: the screen's picture has the screen's own. */
+    @NonNull
+    private List<java.io.File> listed() {
+        if (screenPicture == null || !attached.contains(screenPicture)) return attached;
+        List<java.io.File> files = new ArrayList<>(attached);
+        files.remove(screenPicture);
+        return files;
     }
 
     /** Where the chat works with no folder of the user's; "" until a new chat's number is known. */
@@ -700,13 +777,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void onFolder(@NonNull View at) {
         if (conversation.isGeneratingHere()) onFolderRefused();
-        else folderCard.show(context, onField(at), palette);
+        else openFolders(onField(at));
+    }
+
+    /** From the Dock's widget: the folder of the chat to come. */
+    void openFolder() {
+        onceStill(() -> onFolder(chatView.composer().folderPill()));
     }
 
     /** The search in an open card, while it is typed into; null else. */
     @Nullable
     android.widget.EditText cardField() {
-        android.widget.EditText its = folderCard.typing();
+        android.widget.EditText its = folderCard.typing() != null ? folderCard.typing() : chatsCard.typing();
         return its != null ? its : modelMenu.typing();
     }
 
@@ -739,7 +821,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** What another app shared begins a new chat, unsent: in its field, after what was written there already. */
     void share(@NonNull AssistantEntry.Shared shared) {
-        if (screen.chatsOpen()) closeChats();
+        chatsCard.close();
         leaveChat();
         conversation.newChat();
         String written = chatView.composer().text().trim();
@@ -766,9 +848,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onFileOff(int index) {
-        if (index >= attached.size()) return;
+        List<java.io.File> files = listed();
+        if (index >= files.size()) return;
         List<java.io.File> left = new ArrayList<>(attached);
-        left.remove(index);
+        left.remove(files.get(index));
         attached = left;
         renderExtras(conversation.snapshot());
     }
@@ -913,13 +996,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         staysPut = false;
     }
 
-    /** The answer being written has no row for them before its first word: they come at the chat's end, which is where they are read. */
-    @Override
-    public void onThoughts() {
-        long id = conversation.snapshot().generatingId;
-        if (id != 0L) toggleThoughts(id);
-    }
-
     private void shareTerminal(@NonNull AssistantPopupCard.Anchor at) {
         AssistantModelStatus.Snapshot model = snapshot;
         sharePicker.show(AssistantShells.shared().toShare(sharingChat()),
@@ -944,11 +1020,22 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         String plan = step == null || step.command.trim().isEmpty() ? null : step.command.trim();
         String[] at = plan == null ? new String[0] : AssistantPlanView.at(plan);
         boolean asks = snap.job != null && snap.job.asks();
-        // The field asks for their own words then.
-        if (asks && snap.job.last().kind == AssistantJob.Kind.CHOICE) return new AssistantComposer.Work("", "", plan, false, 0L);
-        return new AssistantComposer.Work(at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]),
-            asks ? context.getString(R.string.assistant_work_asks) : plan != null ? AssistantPlanView.name(plan) : answerStatus(snap),
-            plan, !snap.liveThinking.trim().isEmpty(), asks ? 0L : snap.startedMs);
+        // The question has the foot, or the field asks for their own words then.
+        if (asks) return new AssistantComposer.Work("", "", false, plan, 0L, "");
+        String count = at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]);
+        String named = plan == null ? "" : AssistantPlanView.name(plan), status = named.isEmpty() ? answerStatus(snap) : named;
+        AssistantJob.Step last = snap.job == null ? null : snap.job.last();
+        String prints = last == null || last.state != AssistantJob.State.RUNNING ? "" : lastLine(last.output);
+        return status.isEmpty() ? new AssistantComposer.Work(count, AssistantDock.does(context, last), last != null && last.isCommand(), plan, snap.startedMs, prints)
+            : new AssistantComposer.Work(count, status, false, plan, snap.startedMs, prints);
+    }
+
+    @VisibleForTesting
+    @NonNull
+    static String lastLine(@NonNull String printed) {
+        String said = printed.trim();
+        // A meter goes back over its own line.
+        return said.substring(Math.max(said.lastIndexOf('\n'), said.lastIndexOf('\r')) + 1).trim();
     }
 
     /** What an answer is at until it has a word or a step: its model loads, or it waits or thinks. */
@@ -962,39 +1049,20 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             case LOADING_MODEL: return context.getString(R.string.assistant_status_loading, model == null ? "" : modelName(model.defaultModel.modelId, false));
             case WAITING: return context.getString(R.string.assistant_status_waiting);
             case THINKING: return context.getString(R.string.assistant_status_thinking);
-            // Its words, its steps and the field say the rest.
+            // Its words and its steps say the rest.
             default: return "";
         }
     }
 
-    // ---------------------------------------------------------------------------- face
+    // ---------------------------------------------------------------------------- the empty page
 
-    /** The bot, the on-device line and the screen follow the model and the request that runs. */
-    private void updateFace() {
-        updateFace(conversation.snapshot());
-    }
-
-    private void updateFace(@NonNull Conversation.Snapshot snap) {
+    /** The empty chat says that the model runs on the phone. */
+    private void tellOnDevice(@NonNull Conversation.Snapshot snap) {
         AssistantModelStatus.Snapshot model = snapshot;
-        AssistantModelStatus.Kind kind = model == null ? null : model.defaultModel.state.kind;
-        // An agent brings its own model, which is online; it can say nothing before the user is signed in.
-        if (snap.agent != null) kind = isSignedOut(snap.agent.kind) ? AssistantModelStatus.Kind.NONE : AssistantModelStatus.Kind.REMOTE_READY;
-        trackBot(kind, snap);
-        boolean onPhone = kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
-            || kind == AssistantModelStatus.Kind.DOWNLOADED;
-        chatView.setOnDevice(onPhone);
-        updateScreen();
-    }
-
-    // ------------------------------------------------------------------------------ bot
-
-    /**
-     * Whether the bot sleeps for the default model's state: awake while the model can answer (on the
-     * phone or online) or is loading, asleep otherwise. No state known yet keeps it as it was.
-     */
-    static boolean botAsleep(@Nullable AssistantModelStatus.Kind kind) {
-        return kind != null && kind != AssistantModelStatus.Kind.READY && kind != AssistantModelStatus.Kind.LOADING
-            && kind != AssistantModelStatus.Kind.REMOTE_READY;
+        // An agent brings its own model, which is online.
+        AssistantModelStatus.Kind kind = model == null || snap.agent != null ? null : model.defaultModel.state.kind;
+        chatView.setOnDevice(kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
+            || kind == AssistantModelStatus.Kind.DOWNLOADED);
     }
 
     /**
@@ -1009,164 +1077,27 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             || state.kind == AssistantModelStatus.Kind.LOADING;
     }
 
-    /** The bot follows the model (asleep without one), the field's focus and the request that runs. */
-    void trackBot(@Nullable AssistantModelStatus.Kind kind, @NonNull Conversation.Snapshot snap) {
-        bot.setAsleep(botAsleep(kind));
-        bot.setFieldFocused(screen.fieldFocused());
-        long id = snap.generatingId;
-        bot.setWorking(id != 0L && (snap.job == null || !snap.job.asks()));
-        if (id == 0L) {
-            if (botRequestId != 0L) botRequestGone();
-            frown(answerNotice != null && answerNotice.error);
-            return;
-        }
-        frowns = false;
-        if (id != botRequestId) {
-            botRequestId = id;
-            botLiveLength = 0;
-        }
-        if (!snap.contains(id)) return;
-        String live = snap.liveText;
-        int length = live == null ? 0 : live.length();
-        botEndLook = snap.moodless ? AssistantLook.after(snap.job) : null;
-        // A model that says its mood says it at the end: until then the face shows what it is doing too.
-        bot.setLook(AssistantLook.during(snap.job, length));
-        if (snap.job != null && snap.job.asks()) {
-            // It asked the user something: no glances about, it waits with its eyes on them.
-            bot.setWaiting(false);
-            return;
-        }
-        botText(length);
+    /** What the controller hears of the engine itself: what an answer used. */
+    private static final long STEPS_MS = 500L;
+    /** When the rows of the Chats card are read again. */
+    private long stepsAt;
+    private final Runnable steps = this::readSteps;
+
+    private void readSteps() {
+        chatsCard.load();
     }
 
-    /** For as long as the field says that the answer failed. */
-    private void frown(boolean is) {
-        if (is) bot.setLook(BotDirector.Bearing.CONCERN);
-        else if (frowns) bot.setLook(null);
-        frowns = is;
-    }
-
-    private boolean frowns;
-
-    /** Visible text of the running answer is {@code length} long: the first word ends the waiting, growth flaps the mouth. */
-    void botText(int length) {
-        if (length <= 0) {
-            bot.setWaiting(true);
-            return;
-        }
-        bot.setWaiting(false);
-        if (length > botLiveLength) bot.onSpeechText(faceClock.nowMs());
-        botLiveLength = length;
-    }
-
-    /** The request left the engine: stopped by the person (no event), or read from the store how it ended. */
-    private void botRequestGone() {
-        final long id = botRequestId;
-        botRequestId = 0L;
-        botLiveLength = 0;
-        bot.setWaiting(false);
-        if (!conversation.wasStopped(id) && conversation.readEnd(id, this::botRequestEnded)) return;
-        bot.endSpeech();
-        endLook(null);
-    }
-
-    /** The answer is over: {@code how} for a moment, and then the mood. */
-    private void endLook(@Nullable BotDirector.Bearing how) {
-        // Another answer is being written by now: the face is with that one.
-        if (botRequestId != 0L) return;
-        botEndLook = null;
-        if (frowns) return;
-        if (how == null) bot.setLook(null);
-        else bot.showLook(how);
-    }
-
-    /** How the request ended, as the store has it: done (and a no-match card), error, or stopped elsewhere. */
-    void botRequestEnded(long messageId, @Nullable String state, boolean noMatchCard) {
-        // Shown for a moment, it leaves no trace: the next answer starts from an even face.
-        boolean moodless = botEndLook != null;
-        BotDirector.Bearing look = null;
-        if (conversation.wasStopped(messageId)) {
-            bot.endSpeech();
-        } else if (AssistantMessage.STATE_COMPLETE.equals(state)) {
-            if (!moodless && moodDoneId != messageId) moodEvent(AppMoodEvents.ANSWER_DONE);
-            bot.onAnswerEnd();
-            look = noMatchCard ? BotDirector.Bearing.CONCERN : botEndLook;
-        } else if (AssistantMessage.STATE_ERROR.equals(state)) {
-            conversation.noteFailed(messageId);
-            if (moodless) look = BotDirector.Bearing.CONCERN;
-            else moodEvent(AppMoodEvents.ERROR);
-            bot.endSpeech();
-        } else {
-            if (AssistantMessage.STATE_STOPPED.equals(state)) conversation.noteFailed(messageId);
-            bot.endSpeech();
-        }
-        endLook(look);
-    }
-
-    /** The user applied a setting, or took one back. */
-    private void settingLook(boolean worked) {
-        if (botRequestId == 0L) bot.showLook(worked ? BotDirector.Bearing.GLAD : BotDirector.Bearing.CONCERN);
-    }
-
-    /** One app event into the chemistry: advance to now first, so the elapsed time is not lost. */
-    private void moodEvent(int event) {
-        bot.advanceEngine();
-        AppMoodEvents.apply(moodEngine, event);
-        bot.onMoodChanged();
-    }
-
-    /** The answer's tag: its impulses, then the Answer done event. Never after stop or error. */
-    public void onMoodTag(long changedChat, long messageId, @NonNull MoodTag tag) {
-        // The face is the open chat's.
-        if (changedChat != conversation.openChatId()) return;
-        if (conversation.wasStopped(messageId) || conversation.hasFailed(messageId) || tag.isEmpty()) return;
-        bot.advanceEngine();
-        MoodRecipes.expand(tag, moodDeltas);
-        for (int c = 0; c < moodDeltas.length; c++) {
-            if (moodDeltas[c] != 0f) moodEngine.impulse(c, moodDeltas[c], 0f, MoodEngine.NO_SOURCE);
-        }
-        AppMoodEvents.apply(moodEngine, AppMoodEvents.ANSWER_DONE);
-        bot.onMoodChanged();
-        moodDoneId = messageId;
-    }
-
-    /** The screen from {@link AssistantScreen}; the empty chat follows it, only on a change. */
-    private void updateScreen() {
-        AssistantScreen.State next = screen.state();
-        if (next != appliedScreen) {
-            appliedScreen = next;
-            faceViews.setScreen(next);
-        }
-    }
-
-    /** What the controller hears of the engine: the mood tag always, and (page away) each change that ticks the bot. */
     private final AssistantEngine.Listener engineListener = new AssistantEngine.Listener() {
-        @Override public void onMessageChanged(long chatId, long messageId) { if (faceTail) main.post(AssistantPageController.this::faceTick); }
-        @Override public void onChatsChanged() { if (faceTail) main.post(AssistantPageController.this::faceTick); }
-        @Override public void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
-            AssistantPageController.this.onMoodTag(chatId, messageId, tag);
+        @Override public void onMessageChanged(long chatId, long messageId) {
+            // The Chats card says of each what it does now.
+            long now = android.os.SystemClock.uptimeMillis();
+            if (!chatsCard.isOpen() || stepsAt > now) return;
+            stepsAt = now + STEPS_MS;
+            page.postDelayed(steps, STEPS_MS);
         }
+        @Override public void onChatsChanged() { }
         @Override public void onUsageChanged(long chatId, long messageId) { if (shown) meter.stale(chatId); }
     };
-
-    /** With the page away, a running request keeps the bot's mood (its answer's tag) current until it ends. */
-    private void startFaceTail() {
-        if (faceTail) return;
-        faceTail = true;
-        engine.addListener(engineListener);
-    }
-
-    private void stopFaceTail() {
-        if (!faceTail) return;
-        faceTail = false;
-        engine.removeListener(engineListener);
-    }
-
-    private void faceTick() {
-        if (!faceTail) return;
-        updateFace();
-        if (!conversation.isGeneratingHere()) stopFaceTail();
-    }
 
     // ------------------------------------------------------------- the conversation's changes
 
@@ -1178,7 +1109,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 scheduleRender();
                 break;
             case LISTS:
-                if (screen.chatsOpen()) loadChats();
+                chatsCard.load();
                 break;
             default:
                 render();
@@ -1201,24 +1132,19 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onChatList(@NonNull Conversation.ChatList list) {
-        // A list asked for before its page was left, or before the other one opened, comes too late.
-        if (!screen.chatsOpen() || list.history != screen.historyOpen()) return;
-        if (list.history && list.query.isEmpty() && list.items.isEmpty()) {
-            closeHistory();
-            return;
-        }
-        Map<Long, CharSequence> previews = new HashMap<>();
+        Map<Long, CharSequence> says = new HashMap<>();
+        boolean whole = !list.history && list.query.isEmpty();
         for (Map.Entry<Long, Conversation.Preview> e : list.previews.entrySet()) {
             Conversation.Preview p = e.getValue();
-            previews.put(e.getKey(), p.match
-                ? AssistantChatsView.highlight(p.text, list.query, palette.primary) : p.text);
+            if (p.waits) says.put(e.getKey(), context.getString(R.string.assistant_chat_waits));
+            else if (p.match) says.put(e.getKey(), AssistantChatsView.highlight(p.text, list.query, palette.primary));
         }
-        Map<Long, String> states = new HashMap<>();
-        for (Map.Entry<Long, Conversation.Preview> e : list.previews.entrySet()) {
-            if (e.getValue().waits) states.put(e.getKey(), context.getString(R.string.assistant_chat_waits));
+        Map<Long, String> does = new java.util.LinkedHashMap<>();
+        for (Map.Entry<Long, Conversation.Work> e : conversation.work().entrySet()) {
+            if (whole) does.put(e.getKey(), AssistantDock.does(context, engine, e.getKey()));
+            else says.put(e.getKey(), says(e.getValue()));
         }
-        for (Map.Entry<Long, Conversation.Work> e : conversation.work().entrySet()) states.put(e.getKey(), says(e.getValue()));
-        chatsView.bind(new AssistantChatsView.Data(AssistantChatGroups.under(waiting(list, previews), list.items), previews, states,
+        chatsCard.bind(new AssistantChatsView.Data(AssistantChatGroups.list(waiting(list), does, list.chats, list.found, list.older), says,
             list.anyChats, list.query, list.history), conversation.openChatId());
     }
 
@@ -1227,39 +1153,34 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantInbox.Listener inbox = this::onInbox;
 
     private void onInbox() {
-        if (shown && screen.chatsOpen()) loadChats();
+        if (shown) chatsCard.load();
     }
 
-    /** Which chat the user looks at: under the Chats list it is none. */
+    /** Which chat the user looks at: under the Chats card it is none. */
     private void tellInbox() {
-        AssistantInbox.shared().setOnPage(shown && !screen.chatsOpen() ? Math.max(0L, conversation.openChatId()) : 0L);
+        AssistantInbox.shared().setOnPage(shown && !chatsCard.isOpen() ? Math.max(0L, conversation.openChatId()) : 0L);
     }
 
     /** The rows over the newest chats; none in a search and over the older ones. */
     @NonNull
-    private List<AssistantInboxRow.Shown> waiting(@NonNull Conversation.ChatList list, @NonNull Map<Long, CharSequence> previews) {
+    private List<AssistantInboxRow.Shown> waiting(@NonNull Conversation.ChatList list) {
         List<AssistantInboxRow.Shown> waiting = new ArrayList<>();
         if (list.history || !list.query.isEmpty()) return waiting;
         for (AssistantInbox.Row row : AssistantInbox.shared().rows(list.ends)) {
             AssistantChat chat = list.chats.get(row.chatId);
             // One that was deleted, or is not on the list yet: the list is read again when it is.
             if (row.pane == null && (chat == null || conversation.isDeleted(row.chatId))) continue;
-            waiting.add(new AssistantInboxRow.Shown(row, chat == null ? "" : chat.title, previews.get(row.chatId),
-                row.chatId > 0L && row.chatId == conversation.openChatId()));
+            Conversation.Preview last = list.previews.get(row.chatId);
+            waiting.add(new AssistantInboxRow.Shown(row, chat == null ? "" : chat.title, last == null ? null : last.text));
         }
         return waiting;
-    }
-
-    @Override
-    @NonNull
-    public AssistantInboxRow.Actions inbox() {
-        return inboxActions;
     }
 
     private final AssistantInboxRow.Actions inboxActions = new AssistantInboxRow.Actions() {
         @Override public void open(@NonNull AssistantInbox.Row row) {
             if (row.pane == null) showChat(row.chatId);
-            else if (!AssistantInbox.shared().goTo(row.pane)) loadChats();
+            else if (AssistantInbox.shared().goTo(row.pane)) chatsCard.close();
+            else chatsCard.load();
         }
 
         @Override public void answer(@NonNull AssistantStatus.Asked asked, boolean run) {
@@ -1295,10 +1216,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onSent(@NonNull String text, @NonNull List<java.io.File> images, boolean accepted) {
-        if (accepted) {
-            moodEvent(AppMoodEvents.SEND);
-            bot.onSend();
-        } else {
+        if (!accepted) {
             backToField(text);
             attach(images);
         }
@@ -1330,6 +1248,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             return;
         }
         chatView.composer().clearText();
+        chatView.closeChanges();
         forceFollow = true;
         // The answer has the page.
         if (host.keyboardUp()) {
@@ -1338,8 +1257,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
         List<java.io.File> with = attached;
         attached = java.util.Collections.emptyList();
+        screenPicture = null;
         renderExtras(conversation.snapshot());
         conversation.send(text, with);
+        endsCalling();
         // The field is empty already, and a new chat takes a moment: the microphone would flash there.
         chatView.composer().setSending(conversation.snapshot().beginning);
     }
@@ -1354,8 +1275,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
         backToField(String.join("\n", texts));
         conversation.stop();
-        bot.endSpeech();
-        updateFace();
     }
 
     @Override
@@ -1377,11 +1296,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         else conversation.stop(chatId);
     }
 
-    /** The person stopped this answer: no impulse, and a tag that still arrives for it is dropped. */
-    void noteStopped(long messageId) {
-        conversation.noteStopped(messageId);
-    }
-
     @Override
     public void retry(long messageId) {
         // The same answer again: if it fails once more, that is news.
@@ -1389,8 +1303,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantMessage m = conversation.snapshot().find(messageId);
         AssistantRows.ErrorKind kind = m != null && AssistantMessage.STATE_ERROR.equals(m.state)
             ? AssistantRows.errorKind(m.errorCode) : null;
-        conversation.forgetEnd(messageId);
-        bot.endSpeech();
         boolean needsModel = kind == AssistantRows.ErrorKind.MODEL_STOPPED || kind == AssistantRows.ErrorKind.NOT_LOADED
             || kind == AssistantRows.ErrorKind.MEMORY;
         if (needsModel) {
@@ -1473,30 +1385,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void applyCard(long messageId) {
-        AssistantCards cards = AssistantCards.shared();
-        boolean proposed = cards.get(messageId) != null;
-        if (cards.apply(messageId, registry(),
-            LauncherSettings.applier())) {
-            settingLook(true);
-            render();
-        } else if (proposed) {
-            settingLook(false);
-        }
+        if (AssistantCards.shared().apply(messageId, registry(), LauncherSettings.applier())) render();
     }
 
     @Override
     public void undoCard(long messageId) {
-        boolean back = AssistantCards.shared().undo(messageId, registry(),
-            LauncherSettings.applier());
-        if (!back) settingLook(false);
+        AssistantCards.shared().undo(messageId, registry(), LauncherSettings.applier());
         render();
     }
 
     @Override
     public void declineCard(long messageId) {
-        if (AssistantCards.shared().decline(messageId)) {
-            render();
-        }
+        if (AssistantCards.shared().decline(messageId)) render();
     }
 
     @Override
@@ -1528,7 +1428,14 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void swapEarlier(long messageId, int step) {
-        AssistantEngine.getInstance(context).swapEarlier(conversation.snapshot().chatId, messageId, step, (outcome, file) -> {
+        turnRound(messageId, java.util.Collections.singletonList(step).iterator());
+    }
+
+    /** Each of {@code steps} gives its file back, or changes it again, one after the other: a later one stands on those before it. */
+    private void turnRound(long messageId, @NonNull java.util.Iterator<Integer> steps) {
+        if (!steps.hasNext()) return;
+        AssistantEngine.getInstance(context).swapEarlier(conversation.snapshot().chatId, messageId, steps.next(), (outcome, file) -> {
+            if (outcome != com.termux.app.assistant.agent.tools.EarlierFiles.Outcome.FAILED) turnRound(messageId, steps);
             if (outcome == com.termux.app.assistant.agent.tools.EarlierFiles.Outcome.BACK) return;
             AppNotice.show(context, context.getString(outcome == com.termux.app.assistant.agent.tools.EarlierFiles.Outcome.FAILED
                 ? R.string.assistant_work_not_put_back : R.string.assistant_work_changed_since, file.getName()));
@@ -1547,8 +1454,29 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantFiles.open(context, file);
     }
 
+    private final AssistantChangesView.Listener changed = new AssistantChangesView.Listener() {
+        @Override public void swap(long messageId, @NonNull AssistantJob.Change change) { turnRound(messageId, change.turns().iterator()); }
+        @Override public void open(@NonNull java.io.File file) { openFile(file); }
+        @Override public void held(@NonNull View at, @NonNull java.io.File file) { onFile(at, file); }
+    };
+
     @Override
-    public void openFolderOf(@NonNull java.io.File file) {
+    public void showChanges(long messageId, @NonNull String path) {
+        chatView.showChanges(messageId, path, changed);
+    }
+
+    @Override
+    public void onReviews(boolean on) {
+        screen.setReviewing(on);
+        chatView.composer().setReviewing(on);
+    }
+
+    @Override
+    public void onFile(@NonNull View at, @NonNull java.io.File file) {
+        chatActions.onFile(at, file.getName(), AssistantFiles.opens(context, file) ? () -> openFile(file) : null, () -> openFolderOf(file));
+    }
+
+    private void openFolderOf(@NonNull java.io.File file) {
         java.io.File folder = file.getParentFile();
         if (folder == null || !folder.isDirectory()) AppNotice.show(context, context.getString(R.string.assistant_file_gone, file.getName()));
         else AssistantShells.shared().goTo(folder);
@@ -1617,14 +1545,17 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     boolean dockAction(@NonNull String tool) {
         switch (tool) {
             case LauncherToolRegistry.TOOL_ASSISTANT_CHATS:
-                if (screen.chatsOpen()) closeChats();
-                else onceStill(() -> chatsCard.show(context, onDock(LauncherToolRegistry.TOOL_ASSISTANT_CHATS), palette));
+                if (chatsCard.isOpen()) chatsCard.close();
+                else onceStill(() -> openChats(onDock(LauncherToolRegistry.TOOL_ASSISTANT_CHATS)));
                 return true;
             case LauncherToolRegistry.TOOL_ASSISTANT_NEW_CHAT:
                 onNewChat();
                 return true;
             case LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL:
-                onceStill(() -> attachCard.show(context, onDock(LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL), palette));
+                onceStill(() -> {
+                    chatsCard.close();
+                    attachCard.show(context, onDock(LauncherToolRegistry.TOOL_ASSISTANT_SHARE_TERMINAL), palette);
+                });
                 return true;
             case LauncherToolRegistry.TOOL_ASSISTANT_MODEL:
                 onceStill(this::openModelMenu);
@@ -1635,24 +1566,36 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     /** What the Chats card asks of the page. */
-    private final class NewestChats implements AssistantChatsCard.Host {
-        @Override public long openChat() { return conversation.openChatId(); }
-        @Override public boolean isNew() { return chatView.isEmptyShown(); }
-        @NonNull @Override public List<AssistantChat> recent() { return recent; }
-        @Override public boolean isDeleted(long chatId) { return conversation.isDeleted(chatId); }
-        @Nullable @Override public AssistantChat chat(long id) { return AssistantChatStore.getInstance(context.getApplicationContext()).chat(id); }
-        @NonNull @Override public String says(@NonNull AssistantChat chat) {
-            Conversation.Work does = conversation.work().get(chat.id);
-            if (does != null) return AssistantPageController.this.says(does);
-            long now = System.currentTimeMillis();
-            return dayOf(chat.updatedMs) == dayOf(now) ? android.text.format.DateFormat.getTimeFormat(context).format(new Date(chat.updatedMs))
-                : whenLabel(chat.updatedMs, now);
-        }
-        @Override public void open(long chatId) { showChat(chatId); }
-        @Override public void goTo(@NonNull AssistantInbox.Pane pane) { AssistantInbox.shared().goTo(pane); }
-        @Override public void openAll() { openChats(); }
+    private final class EveryChat implements AssistantChatsCard.Host {
+        @Override public void load(@NonNull String query, boolean history) { conversation.loadChats(query, history); }
+        @Override public void onChatsCard(boolean open) { tellInbox(); }
+        @Override public void open(long chatId) { openChat(chatId); }
         @Override public void openNew() { onNewChat(); }
-        @Override public void away(@NonNull Runnable work, @NonNull Runnable then) { AssistantPageController.this.away(work, then); }
+        @Override public void delete(@NonNull List<Long> chatIds, @NonNull String title) { onDelete(chatIds, title); }
+        @NonNull @Override public AssistantInboxRow.Actions inbox() { return inboxActions; }
+        @Override public void searches(boolean focused) { typingFocusChanged(focused); }
+        @Override public boolean lowerKeyboard() { return host.lowerKeyboard(); }
+        @Override public boolean onKeyboard(float rawX, float rawY) { return host.onKeyboard(rawX, rawY); }
+    }
+
+    /** What darkens the page under its cards, and says what those are made of on it. */
+    interface Shade {
+        void setShaded(boolean shaded);
+
+        @NonNull AssistantGlass.Body cardBody();
+
+        /** See {@link AssistantPopupCard.Under#cardLies}. */
+        void setCardLies(@Nullable android.graphics.RectF at, float cornerPx);
+    }
+
+    @NonNull private final Shade shade;
+
+    /** A card came or went: the page darkens under it, and what stands at its foot makes room. */
+    private void onCard() {
+        boolean chats = chatsPopup.isShowing(), any = chats || popup.isShowing();
+        shade.setShaded(any);
+        chatView.composer().setUnderCard(any, chats && chatView.composer().standsFree());
+        if (!any) chatView.composer().setAttaching(false);
     }
 
     /** Between two looks at the field, ms, and the most looks a card waits: longer than the page's way in. */
@@ -1668,7 +1611,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
      * for a page the user has left meanwhile.
      */
     private void onceStill(@NonNull Runnable open) {
-        AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer()), whole = AssistantPopupCard.Anchor.of(page);
+        AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer().foot()), whole = AssistantPopupCard.Anchor.of(page);
         android.graphics.Rect was = new android.graphics.Rect(), now = new android.graphics.Rect();
         android.graphics.Rect pageWas = new android.graphics.Rect(), pageNow = new android.graphics.Rect();
         int[] left = {STILL_LOOKS};
@@ -1700,7 +1643,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
      */
     @NonNull
     private AssistantPopupCard.Anchor onDock(@NonNull String tool) {
-        AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer());
+        AssistantPopupCard.Anchor field = AssistantPopupCard.Anchor.of(chatView.composer().foot());
         return new AssistantPopupCard.Anchor() {
             private final android.graphics.Rect over = new android.graphics.Rect(), last = new android.graphics.Rect();
 
@@ -1728,7 +1671,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** At {@code button} in the text field, and over all of that: the card keeps its distance from the field's edge. */
     @NonNull
     private AssistantPopupCard.Anchor onField(@NonNull View button) {
-        AssistantPopupCard.Anchor on = AssistantPopupCard.Anchor.of(button), field = AssistantPopupCard.Anchor.of(chatView.composer());
+        AssistantPopupCard.Anchor on = AssistantPopupCard.Anchor.of(button), field = AssistantPopupCard.Anchor.of(chatView.composer().foot());
         return new AssistantPopupCard.Anchor() {
             private final android.graphics.Rect over = new android.graphics.Rect(), last = new android.graphics.Rect();
 
@@ -1745,10 +1688,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     /** A new chat; from one that is still empty, the field to write in it. */
-    @Override
-    public void onNewChat() {
-        boolean fresh = chatView.isEmptyShown() && !screen.chatsOpen();
-        if (screen.chatsOpen()) closeChats();
+    private void onNewChat() {
+        boolean fresh = chatView.isEmptyShown();
+        chatsCard.close();
         leaveChat();
         if (fresh) {
             chatView.composer().field().requestFocus();
@@ -1758,13 +1700,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void onOpen(long id) {
-        if (screen.chatsOpen()) closeChats();
-        openChat(id);
-    }
-
-    @Override
     public void openChat(long id) {
+        if (calls) {
+            takeScreenBack();
+            endsCalling();
+        }
         leaveChat();
         forceFollow = true;
         conversation.open(id);
@@ -1780,127 +1720,63 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         backTo = Math.max(0L, from);
     }
 
-    /** Goes to this chat, unless it is the one that is open; the Chats list is out of its way. */
+    /** Goes to this chat, unless it is the one that is open; the Chats card is out of its way. */
     void showChat(long id) {
-        if (screen.chatsOpen()) closeChats();
+        chatsCard.close();
         if (conversation.openChatId() != id) openChat(id);
     }
 
-    /** The face is the open chat's: what it did or showed there stays behind. */
     private void leaveChat() {
+        chatView.closeChanges();
         backTo = 0L;
-        bot.endSpeech();
-        bot.setLook(null);
-        frowns = false;
     }
 
-    boolean chatsOpen() { return screen.chatsOpen(); }
+    @androidx.annotation.VisibleForTesting
+    boolean chatsOpen() { return chatsCard.isOpen(); }
 
     @Override
     public void openChats() {
-        if (screen.chatsOpen()) return;
-        screen.setChatsOpen(true);
-        tellInbox();
-        // The Chats list takes the screen: the composer lets go of focus and the keyboard, and the
-        // list's own search raises it again if it is tapped.
+        onceStill(() -> openChats(onDock(LauncherToolRegistry.TOOL_ASSISTANT_CHATS)));
+    }
+
+    private void openChats(@NonNull AssistantPopupCard.Anchor at) {
+        if (chatsCard.isOpen()) return;
+        popup.dismiss();
+        // The field lets go of the keyboard, and the card's own search raises it again if it is tapped.
         if (chatView.composer().field().hasFocus()) {
             hideKeyboard();
             host.lowerKeyboard();
         }
-        chatsView.startOver();
-        loadChats();
-        int width = Math.max(page.getWidth(), 1);
-        chatsView.setVisibility(View.VISIBLE);
-        chatsView.setTranslationX(-width);
-        chatsView.setAlpha(0f);
-        chatView.face().setCovered(true, CHATS_SLIDE_MS);
-        // The chat moves out as far as the list moves in, on the same curve: the two headers stand
-        // side by side and only one title is ever over the other's place.
-        chatView.animate().translationX(width).setDuration(CHATS_SLIDE_MS)
-            .setInterpolator(new DecelerateInterpolator()).start();
-        chatsView.animate().translationX(0f).alpha(1f).setDuration(CHATS_SLIDE_MS)
-            .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
-                if (!screen.chatsOpen()) return;
-                chatView.setVisibility(View.INVISIBLE);
-                bot.setActive(false);
-            }).start();
+        boolean covers = chatView.composer().standsFree();
+        chatsCard.open(context, covers ? overFoot() : at, covers, palette);
     }
 
-    private void closeChats() {
-        if (!screen.chatsOpen()) return;
-        screen.setChatsOpen(false);
-        tellInbox();
-        chatView.setVisibility(View.VISIBLE);
-        chatView.face().setCovered(false, CHATS_SLIDE_MS);
-        bot.setActive(page.isShown());
-        int width = Math.max(page.getWidth(), 1);
-        chatView.animate().translationX(0f).setDuration(CHATS_SLIDE_MS)
-            .setInterpolator(new DecelerateInterpolator()).start();
-        chatsView.animate().translationX(-width).alpha(0f).setDuration(CHATS_SLIDE_MS)
-            .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
-                if (!screen.chatsOpen()) chatsView.setVisibility(View.GONE);
-            }).start();
-    }
+    /** The whole row the field stands in, wherever a keyboard moves that. */
+    @NonNull
+    private AssistantPopupCard.Anchor overFoot() {
+        AssistantPopupCard.Anchor foot = AssistantPopupCard.Anchor.of(chatView.composer().foot());
+        return new AssistantPopupCard.Anchor() {
+            @Override public boolean inWindow(@NonNull android.graphics.Rect out) { return foot.inWindow(out); }
 
-    /** The Chats list's slide over the chat, and the chat's out from under it, ms. */
-    static final long CHATS_SLIDE_MS = 220L;
-
-    /** The list's own way back: a step as the phone's Back takes one. */
-    @Override
-    public void onBack() {
-        handleBack();
-    }
-
-    /** The older chats, in the place of the newest. */
-    @Override
-    public void onHistory() {
-        showHistory(true);
-    }
-
-    private void closeHistory() {
-        showHistory(false);
-    }
-
-    private void showHistory(boolean history) {
-        screen.setHistoryOpen(history);
-        // What was typed was looked for on the page that is left.
-        chatsView.resetSearch();
-        loadChats();
-    }
-
-    @Override
-    public void onQuery(@NonNull String query) {
-        loadChats();
-    }
-
-    @Override
-    public void onSearchFocused(boolean focused) {
-        if (!focused) searchHadKeys = false;
-        typingFocusChanged(focused);
+            @Override public boolean moves() { return true; }
+        };
     }
 
     /**
-     * Back's work on the page, one step per press ({@link AssistantScreen#nextBack}): the Chats
-     * list closes first (before it the selected chats are let go and the History page is left), then the composer's focus drops and the keyboard goes down. False with
-     * neither to do, and Back then does nothing more (#434); a focus left over with the
-     * keyboard already down is dropped on the way, so the page is Idle when it comes back.
+     * Back's work on the page, one step per press ({@link AssistantScreen#nextBack}): the composer's focus drops and the
+     * keyboard goes down. False with nothing to do, and Back then does nothing more (#434); a focus left over with the
+     * keyboard already down is dropped on the way. A card that is open has Back before the page has.
      */
     boolean handleBack() {
+        if (chatsPopup.back() || popup.back()) return true;
         screen.setKeyboardUp(host.keyboardUp());
-        screen.setSelecting(chatsView.isSelecting());
         switch (screen.nextBack()) {
-            case STOP_SELECTING:
-                chatsView.stopSelecting();
-                return true;
-            case CLOSE_HISTORY:
-                closeHistory();
-                return true;
-            case CLOSE_CHATS:
-                closeChats();
-                return true;
             case LOWER_KEYBOARD:
                 hideKeyboard();
                 host.lowerKeyboard();
+                return true;
+            case TO_CHAT:
+                chatView.closeChanges();
                 return true;
             default:
                 if (screen.fieldFocused()) hideKeyboard();
@@ -1913,22 +1789,17 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
     }
 
-    private void loadChats() {
-        conversation.loadChats(chatsView.query(), screen.historyOpen());
-    }
-
-    @Override
-    public void onDelete(@NonNull List<Long> ids, @NonNull String title) {
+    private void onDelete(@NonNull List<Long> ids, @NonNull String title) {
         int count = ids.size();
         AssistantDeleteDialog.ask(context, count == 1 ? context.getString(R.string.assistant_delete_title)
                 : context.getResources().getQuantityString(R.plurals.assistant_delete_chats_title, count, count),
             count == 1 ? context.getString(R.string.assistant_delete_body, title) : context.getString(R.string.assistant_delete_chats_body),
-            ids, false, () -> screen.chatsOpen() || screen.historyOpen(), files -> deferDelete(ids, files));
+            ids, false, chatsCard::isOpen, files -> deferDelete(ids, files));
     }
 
     /** The chats leave the list at once and are removed from storage once their notice, and Undo with it, is over. */
     private void deferDelete(@NonNull List<Long> ids, boolean files) {
-        chatsView.stopSelecting();
+        chatsCard.stopSelecting();
         conversation.delete(ids, files);
         long id = ids.get(0);
         deletedId = id;
@@ -1966,7 +1837,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         offerSummary();
         Conversation.Snapshot snap = conversation.snapshot();
         chatView.composer().setWork(answerWork(snap));
-        updateFace(snap);
+        tellOnDevice(snap);
         conversation.setModelReady(AssistantModelPresenter.canAnswer(next));
     }
 
@@ -2286,6 +2157,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         offerSummary();
     }
 
+    private void openFolders(@NonNull AssistantPopupCard.Anchor at) {
+        chatsCard.close();
+        folderCard.show(context, at, palette);
+    }
+
     private void openModelMenu() {
         openModelMenu(onDock(LauncherToolRegistry.TOOL_ASSISTANT_MODEL));
     }
@@ -2303,6 +2179,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         String address = settings.baseUrl();
         if (!address.equals(onlineModelsOf)) onlineModels = null;
         AssistantCardList about = chat.agent == null ? null : onAgent(new AssistantCardList(context, palette), chat, chat.agent);
+        chatsCard.close();
         modelMenu.show(context, at, snap, online(settings), agentsNow(), about == null || about.view.getChildCount() == 0 ? null : about.view,
             chat.agent == null ? meter.reading() : null, palette);
         lookForAgents();
@@ -2465,9 +2342,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void onFieldFocused(boolean focused) {
         // It writes in the chat, so the list over that one goes.
-        if (focused && screen.chatsOpen()) closeChats();
+        if (focused) chatsCard.close();
         screen.setFieldFocused(focused);
-        updateFace();
         typingFocusChanged(focused);
     }
 
@@ -2518,7 +2394,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void onFinished(@NonNull String text, boolean cancelled, boolean failed, @Nullable String why) {
                 chatView.composer().setListening(false);
                 screen.setDictating(false);
-                updateFace();
                 if (cancelled) return;
                 // What stopped it, as the keyboard's dictation says it; what was heard before is still used.
                 if (why != null) AppNotice.show(context, R.drawable.ic_rl_mic, context.getString(R.string.voice_input_stopped, why), true);
@@ -2530,7 +2405,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             }
         });
         screen.setDictating(result == AssistantDictation.Start.STARTED);
-        updateFace();
         if (result == AssistantDictation.Start.NO_PERMISSION) showMicNotice();
         else if (result == AssistantDictation.Start.NO_SPEECH_MODEL) showSpeechNotice();
         else if (result == AssistantDictation.Start.FAILED) {
@@ -2627,18 +2501,13 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         group.setDescendantFocusability(before);
     }
 
-    @Nullable AssistantScreen.Screen screenForTest() {
-        return appliedScreen == null ? null : appliedScreen.screen;
-    }
-
-    /** Puts the page on its Conversation screen without a chat behind it. */
+    /** The page is in a chat, with none behind it. */
     void conversationShownForTest() {
         screen.setThreadEmpty(false);
-        updateScreen();
     }
 
     boolean watchesKeyboard() {
-        return screen.watchesKeyboard() || chatsView.isSearchTyping();
+        return screen.watchesKeyboard() || chatsCard.typing() != null;
     }
 
     /** The keyboard was seen up for the chats' search. */
@@ -2653,22 +2522,24 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void keyboardMayHaveChanged() {
         boolean up = host.keyboardUp();
         if (screen.onKeyboard(up)) dropFieldFocus(chatView.composer().field());
-        if (!chatsView.isSearchTyping()) searchHadKeys = false;
-        else if (up) searchHadKeys = true;
-        else if (searchHadKeys) dropFieldFocus(chatsView.search());
+        android.widget.EditText search = chatsCard.typing();
+        if (search == null || !up && searchHadKeys) {
+            searchHadKeys = false;
+            if (search != null) search.clearFocus();
+        } else if (up) {
+            searchHadKeys = true;
+        }
     }
 
     @Override
     public void onCancelDictation() {
         screen.setDictating(false);
-        updateFace();
         dictation.cancel();
     }
 
     @Override
     public void onDoneDictation() {
         screen.setDictating(false);
-        updateFace();
         dictation.stop(true);
     }
 }

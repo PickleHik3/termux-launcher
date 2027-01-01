@@ -297,7 +297,7 @@ public class HomeRemoveUndoTest {
                 @Override public void captureWidgetSurfaceOrigin() { }
                 @Override public void restoreWidgetSurfaceOrigin() { }
             });
-            ReflectionHelpers.setField(controller, "currentPage", 2);
+            controller.setCurrentPage(2);
             controller.onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
             layOut();
             assertEquals(3, repository.pageCount());

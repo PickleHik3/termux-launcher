@@ -1183,7 +1183,7 @@ final class StackOverviewView extends FrameLayout {
     private View buildAiCard(boolean front) {
         Context context = getContext();
         String name = context.getString(R.string.switcher_ai_page);
-        View item = placeTile(R.drawable.ic_ms_auto_awesome, name, front);
+        View item = placeTile(R.drawable.ic_rl_assistant, name, front);
         View tile = ((ViewGroup) item).getChildAt(0);
         tile.setContentDescription(name);
         tile.setOnClickListener(v -> mListener.onAiPage());
@@ -1358,7 +1358,7 @@ final class StackOverviewView extends FrameLayout {
         switch (kind) {
             case LINUX_APP: return R.drawable.ic_distro_linux;
             case DISPLAY: return R.drawable.ic_ms_desktop_windows;
-            case ASSISTANT: return R.drawable.ic_ms_auto_awesome;
+            case ASSISTANT: return R.drawable.ic_rl_assistant;
             case SHELL:
             default: return R.drawable.ic_ms_terminal;
         }
@@ -1584,7 +1584,7 @@ final class StackOverviewView extends FrameLayout {
     }
 
     static int placeGlyphRes(@NonNull PlaceGlyphs.Kind kind) {
-        return kind == PlaceGlyphs.Kind.AI_PAGE ? R.drawable.ic_ms_auto_awesome : R.drawable.ic_ms_desktop_windows;
+        return kind == PlaceGlyphs.Kind.AI_PAGE ? R.drawable.ic_rl_assistant : R.drawable.ic_ms_desktop_windows;
     }
 
     /**

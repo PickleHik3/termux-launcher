@@ -21,7 +21,6 @@ import com.termux.ai.TaiRemotePresets;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.ai.TaiSettings;
 import com.termux.app.activities.SettingsActivity;
-import com.termux.app.fragments.settings.SettingsValuePreference;
 import com.termux.app.fragments.settings.SliderPreference;
 import com.termux.app.fragments.settings.trmx.TrmxSettings;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -107,22 +106,6 @@ public class AssistantPreferencesFragmentTest {
         assertEquals("Answer in rhymes. Always.", String.valueOf(again.findPreference("assistant_instructions_row").getSummary()));
     }
 
-    /** The user sees what the switch adds, beside their own words and apart from them. */
-    @Test
-    public void theInstructionsShowWhatMoodsOnTheFaceAdds() {
-        PreferenceFragmentCompat page = open();
-        for (boolean on : new boolean[] {true, false}) {
-            ((TwoStatePreference) page.findPreference("assistant_moods")).setChecked(on);
-            page.findPreference("assistant_instructions_row").performClick();
-            ShadowLooper.idleMainLooper();
-            android.app.Dialog dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
-            java.util.ArrayList<android.view.View> found = new java.util.ArrayList<>();
-            dialog.getWindow().getDecorView().findViewsWithText(found, "[[mood:", android.view.View.FIND_VIEWS_WITH_TEXT);
-            assertEquals(on ? 1 : 0, found.size());
-            if (on) assertFalse(found.get(0) instanceof android.widget.EditText);
-            dialog.dismiss();
-        }
-    }
 
     /** The switch here is the AI page setting itself (home.ai_page), which has no other row. */
     @Test

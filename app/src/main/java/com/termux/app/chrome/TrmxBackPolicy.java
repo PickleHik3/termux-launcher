@@ -47,6 +47,8 @@ public final class TrmxBackPolicy {
         SHEET,
         /** Overview. */
         OVERVIEW,
+        /** The Assistant over the place in front: what is open in its chat, the keyboard, then the chat, which goes back to a line on the Dock. */
+        ASSISTANT,
         /** The drawer sheet. */
         DRAWER_SHEET,
         /** Navigation mode (#433). */

@@ -39,14 +39,15 @@ public class AssistantChatsViewTest {
     @Before public void setUp() {
         Context context = new ContextThemeWrapper(ApplicationProvider.getApplicationContext(),
             com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
-        view = new AssistantChatsView(context, AssistantUi.Palette.read(new View(context)));
-        view.setListener(new AssistantChatsView.Listener() {
+        view = new AssistantChatsView(context, AssistantUi.Palette.read(new View(context)), new AssistantChatsView.Listener() {
             @Override public void onBack() { }
             @Override public void onNewChat() { }
             @Override public void onOpen(long chatId) { heard.add("open " + chatId); }
             @Override public void onDelete(@NonNull List<Long> chatIds, @NonNull String title) { heard.add("delete " + chatIds + " " + title); }
             @Override public void onHistory() { heard.add("history"); }
             @Override public void onQuery(@NonNull String query) { }
+            @Override public void onSearchFocused(boolean focused) { }
+            @Override public void onResized() { }
             @Override @NonNull public AssistantInboxRow.Actions inbox() { return new AssistantInboxRow.Actions() {
                 @Override public void open(@NonNull AssistantInbox.Row row) { heard.add("go to " + row.key()); }
                 @Override public void answer(@NonNull AssistantStatus.Asked asked, boolean run) { heard.add((run ? "run " : "refuse ") + asked.messageId); }
@@ -57,10 +58,10 @@ public class AssistantChatsViewTest {
     }
 
     private void show(boolean history, String query, int older, long... chats) {
-        List<AssistantChatGroups.Item> items = new ArrayList<>();
-        for (long id : chats) items.add(new AssistantChatGroups.Item(null, new AssistantChat(id, "Chat " + id, id, id)));
-        if (older > 0) items.add(new AssistantChatGroups.Item(older));
-        view.bind(new AssistantChatsView.Data(items, Collections.emptyMap(), Collections.emptyMap(), true, query, history), -1L);
+        List<AssistantChat> all = new ArrayList<>();
+        for (long id : chats) all.add(new AssistantChat(id, "Chat " + id, id, id));
+        view.bind(new AssistantChatsView.Data(AssistantChatGroups.list(new ArrayList<>(), Collections.emptyMap(), Collections.emptyMap(), all, older),
+            Collections.emptyMap(), true, query, history), -1L);
         settle();
     }
 
@@ -113,11 +114,12 @@ public class AssistantChatsViewTest {
         inbox.panesChanged();
         List<AssistantInboxRow.Shown> waiting = new ArrayList<>();
         for (AssistantInbox.Row row : inbox.rows(Arrays.asList(new AssistantChatStore.End(8, AssistantMessage.STATE_ERROR, 4, 0)))) {
-            waiting.add(new AssistantInboxRow.Shown(row, "Chat " + row.chatId, null, false));
+            waiting.add(new AssistantInboxRow.Shown(row, "Chat " + row.chatId, null));
         }
-        List<AssistantChatGroups.Item> chats = new ArrayList<>();
-        for (long id : new long[] {9, 8, 7}) chats.add(new AssistantChatGroups.Item(null, new AssistantChat(id, "Chat " + id, id, id)));
-        view.bind(new AssistantChatsView.Data(AssistantChatGroups.under(waiting, chats), Collections.emptyMap(), Collections.emptyMap(), true, "", false), -1L);
+        List<AssistantChat> chats = new ArrayList<>();
+        for (long id : new long[] {9, 8, 7}) chats.add(new AssistantChat(id, "Chat " + id, id, id));
+        view.bind(new AssistantChatsView.Data(AssistantChatGroups.list(waiting, Collections.emptyMap(), Collections.emptyMap(), chats, 0),
+            Collections.emptyMap(), true, "", false), -1L);
         settle();
     }
 
@@ -130,7 +132,6 @@ public class AssistantChatsViewTest {
         press("Chat 9", false);
         press("Chat 8", true);
         assertEquals(Arrays.asList("run 90", "go to chat 9", "later chat 8"), heard);
-        assertTrue(seen(view, said(R.string.assistant_group_needs)) != null && seen(view, said(R.string.assistant_group_finished)) != null);
     }
 
     @Test public void whileChatsAreSelectedWhatWaitsDoesNothing() {
@@ -183,6 +184,14 @@ public class AssistantChatsViewTest {
         settle();
         show(false, "", 2, chats);
         assertTrue(seen(view, said(R.string.assistant_history)) != null);
+    }
+
+    /** Seen on a phone: a card closed over the list, and the keyboard rose for a search nobody had touched. */
+    @Test public void focusWithNowhereToGoStaysWithTheList() {
+        show(false, "", 0, 9);
+        assertTrue(view.requestFocus());
+        assertFalse(view.search().hasFocus());
+        assertTrue(view.search().requestFocus());
     }
 
     private static RecyclerView list(View in) {

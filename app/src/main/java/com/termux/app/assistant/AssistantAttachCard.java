@@ -9,7 +9,7 @@ import com.termux.R;
 
 /** What the chat can be given, in a card at the Dock's Attach button: a file, one of the user's terminals, a sandbox to work in. */
 final class AssistantAttachCard {
-    private static final float WIDTH_DP = 304f;
+    private static final float WIDTH_DP = 210f, /** With a row that needs more words. */ WIDE_DP = 304f;
 
     enum Answers {
         /** The Assistant, which can use all of it. */
@@ -61,7 +61,7 @@ final class AssistantAttachCard {
 
     void show(@NonNull Context c, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantUi.Palette p) {
         String title = c.getString(R.string.assistant_add_title);
-        AssistantCardList list = new AssistantCardList(c, p).title(title);
+        AssistantCardList list = new AssistantCardList(c, p);
         Answers answers = host.answers();
         if (answers == Answers.PLAIN_MODEL) {
             list.row(R.drawable.ic_ms_auto_awesome, c.getString(R.string.assistant_choose_model), null, 0, () -> host.chooseModel(at));
@@ -72,7 +72,8 @@ final class AssistantAttachCard {
             });
         }
         if (answers == Answers.ASSISTANT) forAssistant(c, list, at, p);
-        card.show(list.view, at, WIDTH_DP, title, p, null);
+        boolean few = answers != Answers.PLAIN_MODEL && (answers != Answers.ASSISTANT || host.sandbox() == null);
+        card.show(list.view, at, few ? WIDTH_DP : WIDE_DP, title, p, null);
     }
 
     private void forAssistant(@NonNull Context c, @NonNull AssistantCardList list, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantUi.Palette p) {
@@ -99,6 +100,6 @@ final class AssistantAttachCard {
             card.dismiss();
             host.setUpSandbox();
         });
-        card.show(list.view, at, WIDTH_DP, title, p, null);
+        card.show(list.view, at, WIDE_DP, title, p, null);
     }
 }

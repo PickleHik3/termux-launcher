@@ -4309,6 +4309,25 @@ public class TilingDesktopTest {
         }
     }
 
+    /** A long answer in the Dock left the panes a room wider than tall, and the lower one went beside the upper one. */
+    @Test public void theAssistantsChatInTheDockTurnsNoPanes() {
+        TilingDesktop desktop = twoRows();
+        int[] takes = {0};
+        desktop.setDockTakes(ahead -> takes[0]);
+        View view = desktop.view();
+        int height = view.getHeight(), width = frame(desktop, 1).getWidth();
+        assertTrue("one over the other", inRoot(frame(desktop, 2))[1] > inRoot(frame(desktop, 1))[1]);
+        takes[0] = height - view.getWidth() / 2;
+        layTall(view, height - takes[0]);
+        idle();
+        assertTrue("still", inRoot(frame(desktop, 2))[1] > inRoot(frame(desktop, 1))[1]);
+        assertEquals("as wide", width, frame(desktop, 1).getWidth());
+        takes[0] = 0;
+        layTall(view, height);
+        idle();
+        assertTrue("and after", inRoot(frame(desktop, 2))[1] > inRoot(frame(desktop, 1))[1]);
+    }
+
     /** Android's keyboard shortened the room, and for a frame the lower window lay over the upper one. */
     @Test public void theRoomAndroidsKeyboardTakesIsLeftInThePassThatTakesIt() {
         TilingDesktop desktop = twoRows();

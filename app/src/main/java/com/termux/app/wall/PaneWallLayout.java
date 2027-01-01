@@ -1890,6 +1890,8 @@ public final class PaneWallLayout extends ViewGroup
             View page = mPageViews.get(place);
             if (page == null || page.getVisibility() != VISIBLE || page.getWidth() <= 0) continue;
             if (!(Math.abs(page.getTranslationX()) < 0.5f)) continue;
+            // It marks a border; the swipe is there without one.
+            if (page instanceof DressedPage && !((DressedPage) page).framed()) continue;
             if (place == PageKind.HOME && loadHomeGrabber(page)) {
                 // Home's stands over the keyboard, centred on the screen, and slides with its page.
                 mGrabber.drawHome(canvas, mHomePill[0], mHomePill[1], mHomePill[2],
@@ -2350,6 +2352,7 @@ public final class PaneWallLayout extends ViewGroup
 
     /** The air {@code child} keeps from the wall's edge on one side ({@link PaneWallPolicy#pageInsetPx}). */
     private int frameMarginPx(@NonNull View child, int marginPx, boolean side) {
+        if (child instanceof DressedPage && !((DressedPage) child).framed()) return 0;
         return PaneWallPolicy.pageInsetPx(pageKindOf(child), marginPx, side,
             getResources().getDisplayMetrics().density);
     }

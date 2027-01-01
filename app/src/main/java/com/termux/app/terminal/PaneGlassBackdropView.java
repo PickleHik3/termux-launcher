@@ -417,9 +417,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 look, density);
         }
         builder.setCurve(mCurveBend, mCurveRect);
-        android.graphics.RenderEffect effect = builder.effect(width, height, margin,
-            slabRadiusPx(mRadiusPx, mCapRadius, width, height),
-            look, mPose);
+        float radius = slabRadiusPx(mRadiusPx, mCapRadius, width, height);
+        builder.setOutlineOut(outlineOutPx(radius));
+        android.graphics.RenderEffect effect = builder.effect(width, height, margin, radius, look, mPose);
         if (effect == null) return false;
         android.graphics.RenderNode node = mLiveNode;
         if (node == null) {
@@ -750,6 +750,27 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         // first use, the shader's matrix after the program cleared it.
         mAimStale = true;
         invalidate();
+    }
+
+    /** Whether this slab has no outline to bend and light the picture along ({@link #setOpen}). */
+    private boolean mOpen;
+
+    /**
+     * An open slab is a sheet that goes on past its bounds: its outline is pushed out as a seam's is
+     * ({@link GlassRefraction#seamReachPx}), so the picture is neither bent nor lit where the sheet
+     * is cut by the screen. It keeps its look, which the live picture is drawn with. Idempotent.
+     */
+    public void setOpen(boolean open) {
+        if (open == mOpen) return;
+        mOpen = open;
+        mAimStale = true;
+        invalidate();
+    }
+
+    /** How far past the slab its outline is drawn, px, at the corner {@code radiusPx}: none but for an open one. */
+    float outlineOutPx(float radiusPx) {
+        return mOpen && mLook != null
+            ? GlassRefraction.seamReachPx(mLook, getResources().getDisplayMetrics().density, radiusPx) : 0f;
     }
 
     /**
@@ -1321,7 +1342,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     // the light move with the page while the wallpaper they bend stays put. The
                     // picture it crossfades from stands on the same slab.
                     mPrograms.aim(aim, aimFrame.getWidth(), aimFrame.getHeight(), mAim.local);
-                    mPrograms.rect(0f, 0f, width, height, rectRadius);
+                    float out = outlineOutPx(rectRadius);
+                    mPrograms.rect(0f - out, 0f - out, width + out, height + out, rectRadius);
                     if (!mPrograms.crossfading() && mPreviousFrameShader != null) {
                         // No program for the retiring frame: it fades out drawn plain.
                         mAim.shaderMatrix(mFrameMatrix);

@@ -84,8 +84,8 @@ public final class DockButtonRows {
     private boolean mNewRowPlaces;
     /** Whether the board keeps one under the top bar's rows, for a row more there. */
     private boolean mNewTopPlace;
-    /** The room over the rows for a page's own field ({@link com.termux.app.page.PageDock}), dp; 0 for none. */
-    private float mFieldDp;
+    /** The room over the rows for a page's own field ({@link com.termux.app.page.PageDock}), dp; 0 for none. {@link #mFieldTypingDp}: while typing. */
+    private float mFieldDp, mFieldTypingDp;
 
     /**
      * These rows with {@code dp} of room over them for a field a page lends the Dock. It is there with no
@@ -93,12 +93,21 @@ public final class DockButtonRows {
      */
     @NonNull
     DockButtonRows withField(float dp) {
+        return withField(dp, dp);
+    }
+
+    /** {@link #withField(float)}, another room while typing: a row that says the same may be hidden then. */
+    @NonNull
+    DockButtonRows withField(float dp, float typingDp) {
+        // The one without a layout is everybody's.
+        if (this == NONE) return dp <= 0f && typingDp <= 0f ? this : new DockButtonRows(null, ControlBarPlacement.Place.HOME).withField(dp, typingDp);
         mFieldDp = Math.max(0f, dp);
+        mFieldTypingDp = Math.max(0f, typingDp);
         return this;
     }
 
-    float fieldDp() {
-        return mFieldDp;
+    float fieldDp(boolean typing) {
+        return typing ? mFieldTypingDp : mFieldDp;
     }
 
     /** Between the field and the first row under it, so their plates stand as far apart as two rows' do. */
@@ -106,7 +115,8 @@ public final class DockButtonRows {
 
     /** How far under the card's padding the first row starts: the field over it, dp. */
     float underFieldDp(boolean typing) {
-        return mFieldDp <= 0f || gridRows(typing).isEmpty() ? mFieldDp : mFieldDp + FIELD_GAP_DP;
+        float field = fieldDp(typing);
+        return field <= 0f || gridRows(typing).isEmpty() ? field : field + FIELD_GAP_DP;
     }
 
     /**
@@ -176,7 +186,7 @@ public final class DockButtonRows {
     /** How the layout in front is placed while {@code typing} or with the keyboard down. */
     @NonNull
     public DockPlacement.Case placement(boolean typing) {
-        return mFieldDp > 0f ? DockPlacement.Case.CHANGED : typing ? mCaseTyping : mCaseDown;
+        return fieldDp(typing) > 0f ? DockPlacement.Case.CHANGED : typing ? mCaseTyping : mCaseDown;
     }
 
     /**
@@ -272,12 +282,13 @@ public final class DockButtonRows {
         mNewRowPlaces = room.mNewRowPlaces;
         mNewTopPlace = room.mNewTopPlace;
         mFieldDp = room.mFieldDp;
+        mFieldTypingDp = room.mFieldTypingDp;
         return true;
     }
 
     /** Whether the rows shown in the keyboard state {@code typing} are as many and as tall as {@code other}'s. */
     boolean sameHeights(@NonNull DockButtonRows other, boolean typing) {
-        return mFieldDp == other.mFieldDp
+        return fieldDp(typing) == other.fieldDp(typing)
             && (typing ? mGridTypingDp.equals(other.mGridTypingDp) : mGridDownDp.equals(other.mGridDownDp));
     }
 
@@ -677,7 +688,7 @@ public final class DockButtonRows {
         if (!(other instanceof DockButtonRows)) return false;
         // The rows each state draws, not the layout.
         DockButtonRows that = (DockButtonRows) other;
-        return mStaged == that.mStaged && mBoard == that.mBoard && mFieldDp == that.mFieldDp && mPagesDown == that.mPagesDown
+        return mStaged == that.mStaged && mBoard == that.mBoard && mFieldDp == that.mFieldDp && mFieldTypingDp == that.mFieldTypingDp && mPagesDown == that.mPagesDown
             && mPagesTyping == that.mPagesTyping && mCaseDown == that.mCaseDown
             && mCaseTyping == that.mCaseTyping && mGridDown.equals(that.mGridDown)
             && mGridTyping.equals(that.mGridTyping) && mGridDownDp.equals(that.mGridDownDp)

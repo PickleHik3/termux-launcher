@@ -2,7 +2,6 @@
 <resources>
     <!-- What waits for the user: the first rows of the Chats list, and the Assistant’s notifications. -->
     <!-- What waits for the user, over the Chats list -->
-    <string name="assistant_group_needs">Needs you</string>
     <string name="assistant_group_finished">Finished</string>
     <!-- %1$s: a command, as it would be typed -->
     <string name="assistant_inbox_runs">Wants to run %1$s</string>

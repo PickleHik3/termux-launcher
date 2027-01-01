@@ -1728,7 +1728,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float[] cell = cellSize();
         Windows.Metrics metrics = new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
             MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]).withLinuxAlone(mLook.linuxAppsAlone())
-            .withPassing(laidSearchGrowthPx()).withLeast(this::leastWidthOf);
+            .withPassing(laidSearchGrowthPx() - laidDockTakesPx()).withLeast(this::leastWidthOf);
         boolean terminals = mLook.frameSinglePane();
         boolean displays = mLook.frameSingleDisplay();
         // A window of one tile that keeps no frame fills the screen: it reaches past the room to the bare
@@ -3158,29 +3158,40 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return workspace.uid();
     }
 
-    /**
-     * Where {@code shell}'s text begins on screen, into {@code text}, and the upper right terminal of its
-     * Workspace, below what lies over its top, into {@code corner}; false while that Workspace is not in front.
-     */
-    public boolean onScreen(@NonNull TerminalSession shell, @NonNull android.graphics.Rect text, @NonNull android.graphics.Rect corner) {
-        TilingWorkspace workspace = !mDestroyed && isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        TerminalPaneController panes = mHost.panes();
-        boolean here = false;
-        corner.setEmpty();
-        int[] at = new int[2];
-        for (TilingPane pane : workspace == null || panes == null ? new ArrayList<TilingPane>() : workspace.panes()) {
-            TerminalSession each = shellOf(pane.id());
-            TerminalView view = panes.getViewForSession(each);
-            if (view == null || !view.isLaidOut() || !view.isShown() || view.mEmulator == null) continue;
-            view.getLocationOnScreen(at);
-            int right = at[0] + view.getWidth(), bottom = at[1] + view.getHeight(), top = at[1] + view.getTextTopInsetPx();
-            if (each == shell) {
-                here = true;
-                text.set(at[0] + view.getPointX(0), at[1] + view.getPointY(view.getTopRow()), right, bottom);
-            }
-            if (corner.isEmpty() || top < corner.top || top == corner.top && at[0] > corner.left) corner.set(at[0], top, right, bottom);
+    /** A pane the user can see now: its view, and its shell where it is a terminal. */
+    public static final class InSight {
+        @NonNull public final TilingPane pane;
+        @NonNull public final View frame;
+        @Nullable public final TerminalSession shell;
+
+        InSight(@NonNull TilingPane pane, @NonNull View frame, @Nullable TerminalSession shell) {
+            this.pane = pane;
+            this.frame = frame;
+            this.shell = shell;
         }
-        return here;
+    }
+
+    /**
+     * The panes of the place in front that are in sight: not one minimised, folded or scrolled away, or behind
+     * another that fills the place, nor one of which only an edge shows.
+     */
+    @NonNull
+    public List<InSight> inSight() {
+        List<InSight> out = new ArrayList<>();
+        if (mDestroyed) return out;
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        TilingPane full = workspace == null ? null : mStack.fullScreenPane(currentLevel());
+        long maximised = workspace == null ? TilingStack.NO_PANE : maximisedOf(workspace);
+        android.graphics.Rect seen = new android.graphics.Rect();
+        for (TilingPane pane : panesAt(mStack.current())) {
+            if (pane.isMinimised() || mFoldedAway.contains(pane.id())) continue;
+            if (full != null && pane != full || maximised != TilingStack.NO_PANE && !pane.isFloat() && pane.id() != maximised) continue;
+            View frame = mView.frameOf(pane.id());
+            if (frame == null || !frame.isShown() || !frame.getGlobalVisibleRect(seen)) continue;
+            if (3L * seen.width() * seen.height() < (long) frame.getWidth() * frame.getHeight()) continue;
+            out.add(new InSight(pane, frame, shellOf(pane.id())));
+        }
+        return out;
     }
 
     /** When the focused terminal was last typed in, on the {@code uptimeMillis} clock, or 0. */
@@ -6432,6 +6443,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mKeyboardUpRoomBottom = mRoom.bottom + (opening ? changePx : 0);
         mKeyboardDownRoomWidth = mKeyboardUpRoomWidth = mRoom.width();
         mKeyboardDownSearchGrowthPx = mKeyboardUpSearchGrowthPx = mSearchGrowthPx;
+        mKeyboardDownDockTakesPx = mDockTakes == null ? 0 : mDockTakes.px(!opening);
     }
 
     /** Whether the running move opens the keyboard. */
@@ -7372,6 +7384,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** See {@link #setSearchGrowthPx}. */
     private int mSearchGrowthPx;
 
+    /** Says how much of the Workspaces' height the Dock has for a while only. */
+    public interface DockTakes {
+        /** As they are laid out, or with {@code ahead} after the pass under way, px. */
+        int px(boolean ahead);
+    }
+
+    @Nullable private DockTakes mDockTakes;
+    /** What it had in the room as it is, and in the room last seen with the keyboard down, px. */
+    private int mDockTakesPx;
+    private int mKeyboardDownDockTakesPx;
+
+    /** The panes keep lying the way they lay while the Dock has {@code takes}' height for the Assistant's chat. */
+    public void setDockTakes(@Nullable DockTakes takes) {
+        mDockTakes = takes;
+    }
+
+    private int laidDockTakesPx() {
+        return roomOverKeyboard() && downRoomBottom(0) > mRoom.bottom ? mKeyboardDownDockTakesPx : mDockTakesPx;
+    }
+
     /**
      * Scrollback search now gives the Workspaces {@code px} of height, its strip being shorter than
      * the Dock it stands in for, or takes it away (negative). The panes keep lying the way they lay.
@@ -7487,7 +7519,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float laidHeight = mRoom.height();
         // While it takes room no page draws below the view's bottom, however it slides (SlideFloor).
         mView.setKeyboardTakesRoom(keyboardTakesRoom());
+        mDockTakesPx = mDockTakes == null ? 0 : mDockTakes.px(mRoomAheadPx != 0);
         if (!roomOverKeyboard()) {
+            mKeyboardDownDockTakesPx = mDockTakesPx;
             mKeyboardDownRoomHeight = laidHeight;
             mKeyboardDownRoomWidth = mRoom.width();
             mKeyboardDownSearchGrowthPx = mSearchGrowthPx;

@@ -82,7 +82,7 @@ public class EverySettingReachesTheScreenTest {
      * the bell rings, or a chat goes on; or by nobody any more. What holds a copy of one belongs above instead.
      */
     private static final List<String> READ_WHEN_USED = Arrays.asList("assistant.ask_before", "assistant.context_window",
-        "assistant.moods", "assistant.summarise_at", "assistant.summarise_long_chats", "assistant.temperature",
+        "assistant.summarise_at", "assistant.summarise_long_chats", "assistant.temperature",
         "assistant.thinking", "drawer.open_only_match", "drawer.search_on_open", "home.quick_reply_swipe",
         "linux.one_at_a_time", "motion.animation_speed", "notifications.badge_style", "search.glance", "status.battery",
         "status.clock_am_pm", "status.media", "status.weather", "terminal.core", "terminal.screen_events");

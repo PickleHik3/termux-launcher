@@ -26,6 +26,13 @@ public final class AssistantEntry {
     public static final String ACTION_OPEN_ASSISTANT =
         TermuxConstants.TERMUX_PACKAGE_NAME + ".app.open_assistant";
 
+    /**
+     * Intent action for the launcher activity: call the Assistant over the place in front, which it then sees
+     * ({@link AssistantDock#call}). Android's assistant gesture ends here ({@link AssistantCallActivity}).
+     */
+    public static final String ACTION_CALL_ASSISTANT =
+        TermuxConstants.TERMUX_PACKAGE_NAME + ".app.call_assistant";
+
     /** The chat to open there, a long, or {@link #CHATS}; without it the page stays on its own. */
     public static final String EXTRA_CHAT = TermuxConstants.TERMUX_PACKAGE_NAME + ".app.assistant_chat";
 
@@ -87,5 +94,11 @@ public final class AssistantEntry {
         intent.removeExtra(EXTRA_SHARED);
         intent.setClipData(null);
         return new Shared(text, files);
+    }
+
+    /** Calls the Assistant over the launcher's place in front, from anywhere. */
+    @NonNull
+    static Intent call(@NonNull Context app) {
+        return open(app).setAction(ACTION_CALL_ASSISTANT);
     }
 }

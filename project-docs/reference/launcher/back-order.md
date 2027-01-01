@@ -32,12 +32,15 @@ policy or the registry disagrees with it. To change the order, change this list 
    widget: Back keeps the edit like Done, or puts a widget being dragged back where it was), a dock
    folder.
 9. **Overview** (`OVERVIEW`): back to the place it was opened over.
-10. **Drawer** (`DRAWER_SHEET`): a typed search is cleared first, then the drawer closes.
-11. **Navigation mode** (`NAVIGATION_MODE`): the mode ends; the window in front stays in front.
-12. **Full screen** (`FULL_SCREEN`): the window gets its room back.
-13. **The window in front** (`PAGE`): a Linux app or the Display hears Back as its own key. On
-    Home and in a terminal window Back does nothing. On the AI page Back closes its Chats list,
-    then drops the composer's focus; past those it does nothing.
+10. **Assistant in the Dock** (`ASSISTANT`): the card that is open in its chat closes (the chats, the
+    models, the changes), then the chat becomes a line on the Dock again, or the field it was called
+    with goes; the place over it stays as it was.
+11. **Drawer** (`DRAWER_SHEET`): a typed search is cleared first, then the drawer closes.
+12. **Navigation mode** (`NAVIGATION_MODE`): the mode ends; the window in front stays in front.
+13. **Full screen** (`FULL_SCREEN`): the window gets its room back.
+14. **The window in front** (`PAGE`): a Linux app or the Display hears Back as its own key. On
+    Home and in a terminal window Back does nothing. On the AI page Back closes its open card,
+    then drops the text field's focus; past those it does nothing.
     That holds with nothing running in the terminal too: upstream Termux's "Back leaves the app
     when the terminal has no emulator" is gone.
 

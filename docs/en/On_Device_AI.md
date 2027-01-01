@@ -31,12 +31,6 @@ Open **Settings → AI**. The page has three parts:
   10 minutes by default, **Memory limits**, **Runtime logs** and **Share diagnostics log**; see
   [Memory](On_Device_AI_Models.md#memory).
 
-The Assistant's face and mood are adapted from [Kindalive](https://github.com/smithandrewjohn/kindalive),
-an MIT-licensed project. With a model on the phone the face shows what the Assistant is doing: it
-thinks, works, answers, and shows how it went. With an [online model](#online-model) it shows how the
-chat feels to the model, which says so in a short line at the end of its answer that the app hides.
-**Moods on the face** turns that off, and the face then shows what the Assistant is doing here too.
-
 ## Models for this phone
 <!-- asked: how do i download models for this phone | the models card never showed up | phone models -->
 
@@ -66,7 +60,7 @@ where a tick marks the service in use. Looking at another service changes nothin
 (or Custom's address) for it.
 
 - **Model** changes the model: it is picked from the service's list, or typed when there is none. The
-  model's name in the [Assistant's Dock](#the-assistants-dock) changes it too: it lists all the models your service has
+  model's name in the [Assistant's page](#the-assistants-page) changes it too: it lists all the models your service has
   and the local ones.
 - **Custom** takes the address of a service or of a server on your network, such as Ollama. Plain
   `http://` is allowed only for this phone and your own network, and a server there usually needs no key.
@@ -255,23 +249,44 @@ each app. Tap an app's line to open its notification.
 - **Login codes are hidden**, on the card too.
 - The summary stays in the chat until you delete it.
 
-## The Assistant's Dock
-<!-- asked: where is the new chat button | where do i change the assistant's model | the assistant's title bar is gone | change the buttons under the assistant | add my apps to the assistant's page | where do i type to the assistant -->
+## The Assistant's page
+<!-- asked: where is the new chat button | where do i change the assistant's model | the assistant's title bar is gone | change the buttons under the assistant | add my apps to the assistant's page | where do i type to the assistant | what does the turning bar mean -->
 
-On the Assistant's page the Dock holds the text field, and under it **Chats**, **Attach** and the model that answers.
-Tap the model's name to choose another. [One list](#choose-a-model) has all that can answer.
+The Assistant's sign is a cursor, a short upright bar. It turns while the Assistant works, is a **!** when it needs you, a
+check when it is done and a cross when something failed.
 
-- **Chats** opens a card with your newest chats, those that wait for your answer first, and with **All chats** and
-  **New chat**.
-- **The folder over the field** is where the chat works. [Tap it to choose another](#choose-the-folder-a-chat-works-in).
-- **While you type** only the field is left over the keyboard. The paper clip in it is
-  [**Attach**](#attach-a-file-or-a-terminal), and until you write something the model's name is beside it.
-- **While you read down a long answer** the Dock folds to the field. Scroll up, or go to the end, and its buttons are back.
-- **What the Assistant asks you opens in the field**: whether to run a command, [which way to go](#read-an-answer-and-open-what-it-made),
-  what went wrong with an answer, or an offer. Tap **×** to put an offer or an error away.
-- **Arrange the rest** as on any Dock: [**Edit Dock**](Dock.md#arrange-the-dock) has a page for it, **Assistant**. Add your
-  apps, the open windows or a clock, or take buttons away. The text field stays.
+At the foot of the page is the text field, with **Chats** beside it and the folder and the model over it. Tap the model to
+choose another, and to set how long it thinks.
+
+- **Chats** opens all your chats, those that need you first, with a search and **+** for a new chat.
+- **The folder** is where the chat works. [Tap it to choose another](#choose-the-folder-a-chat-works-in).
+- **+** in the field is [**Attach**](#attach-a-file-or-a-terminal).
+- **While the Assistant works** the field says what it is doing, with **Stop**. Tap it to write the next question meanwhile.
+- **What the Assistant asks you takes the field's place**: whether to run a command,
+  [which way to go](#read-an-answer-and-open-what-it-made), or what went wrong with an answer. Answer or stop it, and you
+  can write again.
+- **Your own buttons**: [**Edit Dock**](Dock.md#arrange-the-dock) has a page for this one, **Assistant**. Buttons you add
+  stand after the model. With apps, the open windows or a clock in it, the Dock is drawn under the field as elsewhere.
 - **In landscape** the field stands at the foot of the page, and the buttons are on the Dock at the side.
+
+## The Assistant in a Workspace and on Home
+<!-- asked: ask the assistant about what is on my screen | open the assistant without leaving my terminal | what is the line over my dock | how do i close the chat over my terminal | use trmx as my phone's assistant app | assistant shortcut key -->
+
+Call the Assistant without leaving where you are: **Call the Assistant** in **Search**, on a Dock button or a key, or the
+Dock's [Assistant item](Dock.md#what-it-can-hold). To use Android's assistant gesture for it, choose the launcher under
+**Digital assistant app** in Android's settings.
+
+The Dock then turns into the text field. In a Workspace the question goes with what the terminals in front of you show;
+tap **×** on **This screen** to leave that out.
+
+- **While it works** there is one line more on top of your Dock, with what it is doing and **Stop**. At the end the line
+  says how it went, until you look. With a wide Assistant item in the Dock the item says that itself, and there is no line.
+- **Tap the line** and the chat opens in the Dock. Tap the terminal, swipe down or go back, and it is a line again.
+- **What it asks you** opens in the Dock too, in every Workspace and on Home. Tap the question to see the chat. An Assistant
+  item as wide as the Dock and two rows tall asks it itself.
+- **The button with two arrows** opens the chat on the Assistant's page.
+- **A Dock at the side** has no room for the line. There the Assistant item shows the question, and calling the Assistant
+  goes to its page.
 
 ## Let the Assistant run commands
 <!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command | hide the assistant's terminal | open the assistant's terminal | change the assistant's instructions | set the temperature of the model | make the model think longer -->
@@ -303,18 +318,18 @@ and you stay where you are unless you ask it to take you there.
   something to watch. It can also open terminals with a name, such as "tests" for a build that should not hold
   up the rest. They stay out of sight, and **Go to** in the chat opens one in a Workspace. **Hide terminal**, at its upper right, closes it, and so does scrolling the chat;
   **Open in Workspace**, beside it, makes that terminal one of yours. On a phone turned on its side there is
-  no room for it, and the chat shows the last lines the command printed. In a Workspace it sets up, a small
-  card at the upper right says what it runs; tap it to go back to the chat.
+  no room for it, and the chat shows the last lines the command printed. In a Workspace the line on
+  the Dock says what it runs; tap it to open the chat there.
 - **What a command prints is sent** to the model's server.
-- **Stop** in the text field, or on that card, ends the answer and the command.
+- **Stop** in the text field, or on the line in the Dock, ends the answer and the command.
 - **A Workspace it set up is yours.** Its programs run on after the answer, and after you delete the
   chat. **Go to** under the answer takes you back there.
 - **What it did stands where it did it**, between what it said before and after. Tap a step to see
   all of it and what it printed. A long piece of work folds to one line above the answer once it is done,
   such as "Ran 7 commands": tap it to open them. A step that changed a file has **Put back**. **Open in Workspace** makes its terminal one of yours; that chat
   can still use it.
-- **A long job can have a checklist.** While the Assistant works, a line such as "2/5 Write the report" stands over
-  its newest steps: tap it for the whole list. The model decides when one is worth keeping; you can also ask
+- **A long job can have a checklist.** While the Assistant works, a line such as "2/5 Write the report" stands in
+  the field: tap it for the whole list. The model decides when one is worth keeping; you can also ask
   for it.
 
 **Settings › AI › Assistant** has the rest: the **AI page** switch, which adds the Assistant as a
@@ -332,9 +347,6 @@ online model.
   [what you missed](#ask-what-you-missed).
 - **Instructions** is the text the Assistant gets at the start of every chat. Write your own, such as
   "Answer in Spanish"; **Reset** brings the app's text back.
-- **Moods on the face** has the model end each answer with its mood, which the face shows. It adds a few
-  lines to the instructions, also to your own: open **Instructions** to read them. While the
-  Assistant works, the face shows what it is doing, with or without this.
 - **Temperature** and **Thinking** go to the model with each question. **Default** leaves them to the
   model's service, and a service that does not take them answers without them.
 - **Context window** is how much of a chat the model takes at once. Leave it on **Auto** unless answers
@@ -386,7 +398,7 @@ An extension cannot ask you a question of its own yet: it gets no answer.
 ## Ask in several chats at once
 <!-- asked: can the assistant answer two chats at the same time | why does my question wait | what does waiting for another chat mean | how many chats can work at once -->
 
-Ask something, start another chat (**Chats**, then **New chat**) and ask there too: with an [online model](#online-model) the
+Ask something, start another chat (**Chats**, then **+**) and ask there too: with an [online model](#online-model) the
 Assistant works on up to four chats at the same time. Each has its own answer, terminal and **Stop**.
 
 - **The Chats list says what each is doing**: **Working**, **Waits for your answer** or **Waiting**.
@@ -398,12 +410,12 @@ Assistant works on up to four chats at the same time. Each has its own answer, t
 ## See what waits for you
 <!-- asked: what does the number on the chats button mean | which agent is waiting for me | how do I know when the assistant is done | the assistant needs my answer while I use another app | turn off the assistant's notifications | snooze a question from the assistant | see claude code and codex in one list -->
 
-The Chats list starts with what waits for you, from the Assistant's chats and from coding agents such as Claude Code or
+**Chats** starts with what waits for you, from the Assistant's chats and from coding agents such as Claude Code or
 Codex in your terminals.
 
-- **Needs you** has the questions. When the Assistant wants to run a command you read it there and tap **Run** or
+- **Questions** come first, with a **!**. When the Assistant wants to run a command you read it there and tap **Run** or
   **Don't run**. Tap a row to go to its chat or terminal.
-- **Finished** has the chats and agents that ended while you looked elsewhere.
+- **What ended** while you looked elsewhere comes next, with a check, or with a cross where it failed.
 - **The number on the Chats button** counts what needs you, without the chat you are looking at.
 - **A row goes away** when you answer or look. Swipe it off to be rid of it sooner, or hold it for **Later**: in an
   hour, this evening or tomorrow. The chat or terminal itself stays, and a new question brings the row back. Holding a
@@ -417,7 +429,7 @@ are separate in Android's settings. Agents in terminals send [notifications of t
 ## Find and delete chats
 <!-- asked: where are my old chats | how do I delete a chat | delete several chats at once | clear the assistant's history | find something I asked before -->
 
-Tap **Chats** on the [Assistant's Dock](#the-assistants-dock), then **All chats**. It shows your 15 newest chats.
+Tap **Chats** on the [Assistant's page](#the-assistants-page). It shows your 15 newest chats.
 **History** at the end of the list opens the older ones.
 
 - **Find a chat**: **Search chats** looks in the titles and the messages of all your chats.
@@ -457,7 +469,7 @@ and so does everything else in your home folder.
 ## Attach a file or a terminal
 <!-- asked: assistant cannot see my terminal | ask the assistant why a command in my terminal failed | let ai read what my terminal shows | stop sharing my terminal | send a photo to the assistant | ask about a screenshot | give the assistant a pdf | attach a file to a chat -->
 
-Tap **Attach** on the Dock, or the paper clip in the text field while you type. It needs an online model that can
+Tap **+** in the text field. It needs an online model that can
 run commands. What you attach stands above your message; tap its **×** to take it back.
 
 - **File**: pick up to eight files of any kind, then write what you want to know. The model sees a picture as it is. Any other
@@ -522,7 +534,7 @@ meanwhile. [Storage](#see-and-free-the-room-the-assistant-takes) shows how large
 ## Choose a model
 <!-- asked: change the assistant's model | what do the icons in the model list mean | make the assistant think harder | reasoning effort | find a model in the list | switch between claude and gpt -->
 
-Tap the model's name under the text field. The one in use is first in the list, then those you used last.
+Tap the model's name over the text field. The one in use is first in the list, then those you used last.
 
 The icon at the end of a row says where the model comes from:
 
@@ -531,7 +543,7 @@ The icon at the end of a row says where the model comes from:
 - a phone: a model that runs on this phone.
 
 **Thinking**, over the list, is how hard the model in use thinks before it answers. Which levels there are depends on the
-model, and **Default** leaves it to the model. Swipe the row for more levels. A model without this choice shows none.
+model, and **Default** leaves it to the model. Drag the slider to the level you want. A model without this choice shows none.
 
 **Search models**, at the foot, finds a model by its name or by where it comes from, such as "codex".
 
@@ -542,7 +554,7 @@ If you have Claude Code, Codex, OpenCode or pi in Termux, you can talk with it o
 model and no API key for that: it answers with its own account. This is new and may not work well yet, so turn it on first
 in **Settings › AI › Experimental › Other agents**.
 
-Tap the model's name on the Dock. Every model your agents can use has a row of its own, and the mark at the end of the row
+Tap the model's name over the text field. Every model your agents can use has a row of its own, and the mark at the end of the row
 says which agent it comes from. New chats are held with the one you pick until you pick another. In a chat that has begun,
 another model of the same agent answers from your next message on; any other model opens a new chat.
 
@@ -691,7 +703,7 @@ Code has the colours of your terminal's theme. Swipe sideways over long code or 
 <!-- asked: how many tokens has this chat used | what does a chat cost | what is the ring next to the model's name -->
 
 With an online model the ring beside the model's name fills as the chat takes up what the model can read at
-once. Tap the name: **Context** shows how many tokens that is and, where the price is known, what the chat has cost.
+once. Tap the name: the top of the card shows how many tokens that is and, where the price is known, what the chat has cost.
 The gear beside it opens **Settings › AI**. The older part of a long chat is summed up for the model by itself, as
 **Summarise long chats** in the Assistant's settings says. You still see every message.
 

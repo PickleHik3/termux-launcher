@@ -138,7 +138,7 @@ public final class ControlBarRows {
             this.state = state;
         }
 
-        /** Home's mark for the AI page: the Assistant's sparkle before the page numbers. */
+        /** Home's mark for the AI page: the Assistant's cursor before the page numbers. */
         public boolean isAssistant() {
             return kind == null && target == ASSISTANT;
         }

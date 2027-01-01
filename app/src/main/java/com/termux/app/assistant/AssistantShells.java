@@ -1,6 +1,5 @@
 package com.termux.app.assistant;
 
-import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -31,7 +30,7 @@ import java.util.function.BooleanSupplier;
  * <p>This knows whose each terminal is: which chat's, by what name, shared by the user or in a Workspace.
  * How a command is run in one is {@link CommandShell}'s.
  */
-public final class AssistantShells implements AssistantTerminal, AssistantTerminalStage.Shells, AssistantAway.Shells {
+public final class AssistantShells implements AssistantTerminal, AssistantTerminalStage.Shells {
 
     /** What the shells need from the activity. All on the main thread. */
     public interface Host extends CommandShell.Foreground {
@@ -67,13 +66,6 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
          * gone to from the AI page. The Workspace's uid; 0, with nothing opened, when it is gone.
          */
         long addToWorkspace(@NonNull TerminalSession shell, long uid, @NonNull String name);
-        /**
-         * Where {@code shell} stands on screen, into {@code text}, and the upper right terminal of its
-         * Workspace, into {@code corner}; false while that Workspace is not what the user looks at.
-         */
-        boolean onScreen(@NonNull TerminalSession shell, @NonNull Rect text, @NonNull Rect corner);
-        /** Goes to the AI page. */
-        void openPage();
     }
 
     private static final long LOOK_MS = CommandShell.LOOK_MS;
@@ -206,8 +198,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         return shell != null && shell.session.isRunning() ? shell : null;
     }
 
-    /** Main thread. */
-    @Override @Nullable
+    /** The shell of a chat's pane, the one opened last for 0; null when it is gone. Main thread. */
+    @Nullable
     public TerminalSession paneShell(long chatId, int pane) {
         Shell shell = placed(chatId, pane);
         return shell == null ? null : shell.session;
@@ -253,18 +245,6 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     /** What is kept of what those printed. */
     private static final int ENDING_ROWS = 100;
-
-    @Override
-    public boolean onScreen(@NonNull TerminalSession shell, @NonNull Rect text, @NonNull Rect corner) {
-        Host host = hostRef.get();
-        return host != null && host.onScreen(shell, text, corner);
-    }
-
-    /** Goes to the AI page. Main thread. */
-    void openPage() {
-        Host host = hostRef.get();
-        if (host != null) host.openPage();
-    }
 
     @Override @Nullable
     public String workspaceOf(long chatId, int pane) {
