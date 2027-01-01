@@ -54,6 +54,7 @@ public class ColourSourceRulesTest {
         "app/chrome/GlassInk.java",
         "app/chrome/GlassLightModel.java",
         "app/chrome/PageMarkInk.java",
+        "app/chrome/RetroCase.java", // a screen effect's own plastic under its own printed letters
         "app/chrome/StatusIcons.java",
         "app/controlbar/BarDrawKit.java",
         "app/controlbar/ControlBarTint.java",
@@ -84,7 +85,7 @@ public class ColourSourceRulesTest {
         "app/tiling/desktop/TitleBarJoin.java");
 
     /** Calls by hand in TermuxActivity that pass a change of colour on. Something new listens: ScreenRefresh, the Look store. */
-    private static final int PASSED_ON_BY_HAND = 29;
+    private static final int PASSED_ON_BY_HAND = 31;
 
     private static Map<String, String> sSources;
 
@@ -127,7 +128,7 @@ public class ColourSourceRulesTest {
     @Test
     public void nothingNewIsToldByHand() {
         holds("passes a change of colour on by hand",
-            "(?<!void )\\b((redress|restyle)\\w*|refreshMaterialTerminalColorsIfNeeded|floorMoved|syncAzJoinedRowInk|syncStatusIcons)\\s*\\(",
+            "(?<!void )\\b((redress|restyle)\\w*|refreshMaterialTerminalColorsIfNeeded|floorMoved|syncAzJoinedRowInk|syncStatusIcons|inkOnPicture|inkHomeOnWallpaper)\\s*\\(",
             Arrays.asList("app/TermuxActivity.java:" + PASSED_ON_BY_HAND), "app/TermuxActivity.java");
     }
 
