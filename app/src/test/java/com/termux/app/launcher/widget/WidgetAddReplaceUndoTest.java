@@ -197,6 +197,25 @@ public class WidgetAddReplaceUndoTest {
         assertEquals(0, f.repository.records().size());
     }
 
+    /** The same with a widget still selected: closing its session ends the visit's edits, and the id still goes back. */
+    @Test public void leavingWithAWidgetSelectedGivesTheHeldWidgetsIdBackToo() {
+        Fixture f = new Fixture();
+        int clock = f.putBuiltin(new WidgetCellRect(2, 2, 3, 3), 0);
+        f.renderAndLayout();
+        f.open();
+        f.target().place(configured(), null);
+        int platform = f.platform.lastConfigureId;
+        f.configureResult(platform, Activity.RESULT_OK);
+        f.journal.revertAsStep();
+        assertTrue("the clock is selected", org.robolectric.util.ReflectionHelpers.callInstanceMethod(f.controller,
+            "selectForThing", org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, clock)));
+
+        f.controller.thingProvider().attach(null);
+
+        assertTrue(f.platform.deleted.contains(platform));
+        assertNotNull(f.repository.get(clock));
+    }
+
     @Test public void comingBackToTheAppKeepsWhatARevertHolds() {
         Fixture f = new Fixture();
         f.renderAndLayout();
