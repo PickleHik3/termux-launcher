@@ -2160,6 +2160,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private void openModelMenu(@NonNull AssistantPopupCard.Anchor at) {
         Conversation.Snapshot chat = conversation.snapshot();
         if (chat.agent != null && !chat.agent.usersOwn()) {
+            chatsCard.close();
             agentCard(chat, chat.agent, at);
             return;
         }
