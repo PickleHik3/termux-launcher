@@ -81,6 +81,52 @@ public class ControlBarTest {
         assertEquals(whole, bar.barView().buttonRows());
     }
 
+    /**
+     * The HTC, 1 January: the Assistant's page is laid out from the place it slides in from. With a row of buttons counted
+     * that its free field takes the place of, its chat stood a row too high on the way in and dropped as it landed.
+     */
+    @Test public void theAssistantsDockIsAsTallFromAnotherPlaceAsInFront() {
+        com.termux.app.controlbar.dock.DockLayoutKind assistant = com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT;
+        boolean[] onPage = {false};
+        bar.setAiPage(new com.termux.app.page.AiPageReach() {
+            @Override public boolean shows() { return true; }
+            @Override public boolean inFront() { return onPage[0]; }
+            @Override public boolean behind() { return onPage[0]; }
+            @Override public boolean show() { return true; }
+        });
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        DockFieldHolder field = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
+        field.addView(new android.view.View(activity));
+        bar.setField(field, () -> { }, alone -> { });
+        field.layout(0, 0, 400, 96);
+        com.termux.app.controlbar.dock.DockLayouts shipped = com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false);
+        for (boolean apps : new boolean[] {false, true}) {
+            bar.setDockLayouts(!apps ? shipped : shipped.with(assistant, shipped.of(com.termux.app.controlbar.dock.DockLayoutKind.HOME)));
+            bar.fieldSized();
+            for (boolean reads : new boolean[] {false, true}) {
+                bar.foldField(reads);
+                for (boolean typing : new boolean[] {false, true}) {
+                    String what = (apps ? "with apps" : "buttons alone") + (reads ? ", reading on" : "") + (typing ? ", typing" : "");
+                    front = Place.home(0);
+                    bar.setTyping(typing);
+                    onPage[0] = true;
+                    bar.onFrontChanged();
+                    assertEquals(assistant, bar.dockKind());
+                    float drawn = bar.barView().buttonRows().layoutDp(typing);
+                    assertTrue(what, drawn >= 96f);
+                    onPage[0] = false;
+                    bar.onFrontChanged();
+                    assertEquals("from Home, " + what, drawn, bar.restDp(assistant, false, typing), 0f);
+                    front = Place.workspace(1);
+                    bar.onFrontChanged();
+                    assertEquals("from a Workspace, " + what, drawn, bar.restDp(assistant, false, typing), 0f);
+                }
+                bar.setTyping(false);
+            }
+            bar.foldField(false);
+        }
+    }
+
     /** What the Assistant does stands over the rows of a Workspace's Dock and of Home's, and never on its own page's. */
     @Test public void theLineOfTheAssistantsWorkTakesItsRoomInEveryPlaceButItsPage() {
         boolean[] onPage = {false};

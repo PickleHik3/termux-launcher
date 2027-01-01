@@ -2062,7 +2062,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * lays the Workspaces out against it before any has been in front.
      */
     float workspaceLayoutDp(boolean typing) {
-        return restRows(DockLayoutKind.TERMINAL).layoutDp(typing);
+        return restRows(DockLayoutKind.TERMINAL, typing).layoutDp(typing);
     }
 
     /** {@link #workspaceLayoutDp} with nothing of the Assistant's in it: the rows as the user left them. */
@@ -2073,12 +2073,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** {@link #workspaceLayoutDp}, beside the Workspaces in landscape: the side Dock's width at its size. */
     float workspaceRailDp(boolean typing) {
-        return restRows(DockLayoutKind.TERMINAL).railDp(typing, mRailScale);
+        return restRows(DockLayoutKind.TERMINAL, typing).railDp(typing, mRailScale);
     }
 
     /** How thick the Dock of {@code kind} stands while {@code typing}, dp, whichever is in front: a row, or beside the pages. */
     float restDp(@NonNull DockLayoutKind kind, boolean rail, boolean typing) {
-        DockButtonRows rows = restRows(kind);
+        DockButtonRows rows = restRows(kind, typing);
         return rail ? rows.railDp(typing, mRailScale) : rows.layoutDp(typing);
     }
 
@@ -2280,8 +2280,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     private boolean foldsRows(@NonNull DockLayoutKind kind) {
+        return foldsRows(kind, mTyping);
+    }
+
+    /** Whether {@code kind}'s Dock has no rows of its own under what stands in it, in front or not, while {@code typing}. */
+    private boolean foldsRows(@NonNull DockLayoutKind kind, boolean typing) {
         if (kind != DockLayoutKind.ASSISTANT) return mLineTakesRows && takesField();
-        return mField != null && takesField() && (mFieldFolds && !mTyping || standsFree());
+        return mField != null && takesField() && (mFieldFolds && !typing || standsFree());
     }
 
     /** The page's field stands free of the bar, which draws nothing and still hears every swipe. */
@@ -2450,12 +2455,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** {@code kind}'s layout as {@link #syncButtonRows} would give it to the view, measured without it. */
     @NonNull
-    private DockButtonRows restRows(@NonNull DockLayoutKind kind) {
+    private DockButtonRows restRows(@NonNull DockLayoutKind kind, boolean typing) {
         DockLayout layout = drawnLayout(kind);
-        boolean open = kind != DockLayoutKind.ASSISTANT && foldsRows(kind);
+        boolean open = foldsRows(kind, typing);
         // A chat open in the Dock takes its room from the Workspaces. Over Home it stands: the widgets, which made room for
         // the line, stay where they are as that opens.
-        boolean over = open && kind.onHome();
+        boolean over = isOver(kind);
         return DockButtonRows.of(layout == null || open && !over ? null : layout.atRest(), ControlBarPlacement.Place.of(kind.onHome()))
             .withField(over ? mOpenedFromDp[0] : fieldDp(kind, false), over ? mOpenedFromDp[1] : fieldDp(kind, true));
     }
