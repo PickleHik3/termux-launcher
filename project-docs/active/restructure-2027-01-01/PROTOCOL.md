@@ -10,7 +10,7 @@ folder and in the tree. The developer starts each agent and is the only one who 
 | [`plan.md`](plan.md) | What is done, in which order, with each step's "done when". Changed only through `DECISIONS.md`. |
 | [`STATUS.md`](STATUS.md) | One box per step. A box is ticked when that step is on `restructure`. |
 | [`DECISIONS.md`](DECISIONS.md) | Every decision and every change to the plan, dated, newest last. Nothing is removed from it. |
-| `notes/<step>.md` | A step that is open: what is done, what is next, what was not as expected. Deleted by the commit that ticks the box. |
+| `notes/<step>.md` | A step that is open: what is done, what is next, what was not as expected. Deleted by the commit that ticks the box (0.0's `skill-step-1.md` stays until the developer has taken it). |
 | `./status.sh` | Prints what the tree says: the counts, the boxes, the branches under way. |
 | `boundaries.py` | Counts references that break the module layering. |
 
@@ -94,7 +94,7 @@ and no more; a picture or an emulator pass that the table does not ask for is no
 |---|---|
 | Docs, scripts, checks (phase 0, 7.5) | The script's own test, `scripts/contract-tests.sh` |
 | Moves: files to another package or module, nothing else (most of 2, 4, 6) | The move check (0.3), `assembleDebug`, `scripts/contract-tests.sh`, the touched tests. No device. |
-| Edits that cut a reference: an interface in place of a class, a registry, a host out of the activity (2.4, 2.5, 3, 5, parts of 4 and 6) | The same, and one run of `scripts/app-driver.sh` on an emulator: the app starts, Home, a terminal, and the screen the step touched open. No pictures to compare. |
+| Edits that cut a reference: an interface in place of a class, a registry, a host out of the activity (2.4, 2.5, 3, 5, parts of 4 and 6) | The same, and the picture comparison of step 0.0 against the base build: no picture differs. Until 0.0 is merged: one run of `scripts/app-driver.sh` on an emulator, in which the app starts and Home, a terminal and the screen the step touched open. |
 | A phase's end, and 1.8 and 7.6 | The full suite on `restructure`, and the comparison on the test phone that the plan names, by someone who did none of the work |
 
 A step that seems to need more than its row is a question for the developer, not a longer check.

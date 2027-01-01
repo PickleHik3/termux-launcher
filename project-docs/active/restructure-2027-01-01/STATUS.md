@@ -6,6 +6,7 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
 
 ## Phase 0: guards and baselines
 
+- [ ] 0.0 Pictures compared by a machine: one command, no noise, pairs for what differs · needs none
 - [ ] 0.1 Boundary check in the gate, scanning every module root · needs none
 - [ ] 0.2 #564's structure counts committed and held · needs none
 - [ ] 0.3 Check that a move commit is a pure move · needs none

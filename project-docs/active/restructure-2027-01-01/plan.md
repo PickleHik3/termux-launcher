@@ -75,11 +75,28 @@ package. Only `shell` sees everything.
 
 | # | Step | Done when |
 |---|---|---|
+| 0.0 | **Pictures compared by a machine.** One command runs a fixed tour (Home, a terminal, the drawer, Settings, every page of edit mode; in light, dark, large text and turned) on a base build and on this checkout's, with no agent turn in between, and prints which pictures differ, each as a pair side by side. Start from `scripts/app-driver.sh both OLD.apk` with `smoke` and `smoke edit`. First measure its noise: the same build on both sides, three times. Then remove what makes equal builds differ (the clock, the cursor, live blur, the wallpaper, animations), by fixing the state before a shot or by masking a named region, never by a looser comparison of the whole picture. The base build's pictures are kept per commit so they are made once. | Details under the table. |
 | 0.1 | Make `boundaries.py` a committed check: it scans every module's source root, not only `app/`, and fails when a count in a committed counts file goes up. Add it to `scripts/contract-tests.sh`. | A new out-of-bounds reference fails the gate; lowering a count needs the file lowered in the same branch. |
 | 0.2 | Commit the script behind #564's structure counts and hold them the same way. `TermuxActivityOnlyShrinksTest` (limit 29,250 lines) stays beside them. | The four counts of rule 7 are in the gate. |
 | 0.3 | A check for rule 1: given a commit marked as a move, it fails unless only paths, `package` and `import` lines changed. | It passes on a real rename and fails on a rename with one edited line. |
 | 0.4 | Renumber the duplicate ADRs (0011, 0088) and correct the 23 that name classes that no longer exist. | #564 part 10's last box can be ticked. |
 | 0.5 | Group `scripts/` into `gate/ release/ perf/ device/ voice/ codegen/`, with a forwarding stub at each old path for one release. | Every path CI, the docs and the skills name still resolves. |
+
+**Step 0.0, done when** (written before the work, and judged by the reviewer, not the worker):
+
+- The same build on both sides gives no differing picture in three runs one after the other.
+- A change made on purpose on one screen (a padding raised by 4 dp, a label reworded) is reported on
+  the pictures of that screen in every state, and on no other.
+- The run's wall time and the count of pictures are written into the evidence line, with what was
+  masked and why. Nothing the tour shows is masked only because it was hard to make still.
+- `PROTOCOL.md`'s table names the command in the row for edits, in place of the emulator run by hand.
+- A proposed wording for step 1 of the `pre-merge-review` skill is left in `notes/skill-step-1.md` for
+  the developer: the comparison first, and looking only at pairs that differ. The skill itself lives
+  outside this repository and is not edited by the agent.
+
+It needs a leased emulator, which this step allows. It does not need the test phone or pong. What it
+does not cover stays as it is: faults that depend on the order of steps (#564's random-order tests),
+and motion, which is filmed and looked at only when a change is about motion.
 
 The root `AGENTS.md` (written 1 January, about 50 lines) is the only file of instructions for
 agents. It is kept that short: a rule that a test or the compiler can hold goes there instead, and

@@ -56,3 +56,9 @@ changes no behaviour needs neither; the device comes in at a phase's end.
 loads `AGENTS.md`, because Claude Code reads only the former (the file is in `.gitignore`, so it was
 added by force). The clone's `claude.mainBranch` is `restructure`, which makes the review gate hold
 there. Merges are made with `--no-push`: the developer has not yet said that `restructure` may be pushed.
+
+**2027-01-01 · Step 0.0: pictures are compared by a machine.** Looking at pictures by hand before each
+review takes most of the developer's time per change. The step makes one command that compares a tour
+on two builds and shows only what differs; the restructure's edits are then checked by "no picture
+differs". Merging after a clean review without asking stays as it is: the developer does not want to be
+asked before a merge.
