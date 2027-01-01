@@ -136,7 +136,8 @@ public final class TerminalWidgetCoordinator {
             mOnScreen.remove(id);
             TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(id));
             if (window == null) continue;
-            for (TerminalSession shell : panes.removeWindow(window)) host.killShell(shell);
+            panes.removeWindow(window);
+            host.killShell(window.shell());
         }
     }
 
@@ -147,7 +148,7 @@ public final class TerminalWidgetCoordinator {
     public void confirmRemoval(@NonNull Context context, int widgetId, @NonNull Runnable remove) {
         TerminalPaneController panes = host.panes();
         TerminalPaneController.Window window = panes == null ? null : panes.hostedFloatFor(HostedOwner.terminalWidget(widgetId));
-        TerminalSession shell = window == null ? null : panes.windowActiveSession(window);
+        TerminalSession shell = window == null ? null : window.shell();
         if (shell == null || !TerminalWidgetPolicy.removalAsks(host.isShellIdle(shell))) {
             remove.run();
             return;
@@ -169,11 +170,11 @@ public final class TerminalWidgetCoordinator {
         TerminalPaneController panes = host.panes();
         if (!editing || panes == null) return;
         TerminalPaneController.Window focused = panes.focusedHomeFloat();
-        if (focused != null && focused.isHostedFloat())
+        if (focused != null)
             panes.releaseHomeFloatFocus(TerminalFocus.Cause.HOME_EDIT);
         for (TerminalPaneController.Window window : panes.hostedFloats()) {
             TerminalView view = window.isTerminalWidgetFloat()
-                ? panes.getViewForSession(panes.windowActiveSession(window)) : null;
+                ? panes.getViewForSession(window.shell()) : null;
             if (view != null) view.stopTextSelectionMode();
         }
     }
@@ -188,8 +189,7 @@ public final class TerminalWidgetCoordinator {
         for (TerminalPaneController.Window window : panes.hostedFloats()) {
             if (!window.isTerminalWidgetFloat()) continue;
             int widgetKey = window.hostedOwner().widgetKey();
-            TerminalSession shell = panes.windowActiveSession(window);
-            String cwd = shell == null ? null : shell.getCwd();
+            String cwd = window.shell().getCwd();
             if (cwd == null || cwd.isEmpty()) continue;
             Bundle config = host.widgetConfig(widgetKey);
             if (config == null || cwd.equals(config.getString(TerminalWidgetPolicy.KEY_CWD))) continue;
@@ -205,7 +205,7 @@ public final class TerminalWidgetCoordinator {
     public boolean isWidgetShell(@Nullable TerminalSession shell) {
         if (shell == null) return false;
         TerminalPaneController panes = host.panes();
-        TerminalPaneController.Window shown = panes == null ? null : panes.hostedFloatOf(shell);
+        TerminalPaneController.Window shown = panes == null ? null : panes.windowOf(shell);
         boolean hosted = shown != null && shown.isTerminalWidgetFloat();
         if (hosted || host.claimedElsewhere(shell)) return true;
         return TerminalWidgetPolicy.isWidgetShell(false, shell.mHandle,

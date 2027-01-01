@@ -409,7 +409,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Tells the sessions browser its rows changed. */
     void notifySessionListUpdated();
 
-    /** Shows the session's tab and focuses the pane displaying it. */
+    /** Opens a shell no window shows yet as a tile and goes to it; true when the focused one is another now. */
     boolean activateSessionInPanes(TerminalSession session);
 
     /** Go to the pane showing {@code session}, on whichever place it is; false when none shows it. */

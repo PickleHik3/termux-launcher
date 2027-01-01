@@ -157,8 +157,6 @@ public final class RetroEffectBinder {
         refresh();
     };
     @NonNull private final PaneScreenEvent.Slot mEvent = new PaneScreenEvent.Slot();
-    /** 0..1: how far the picture is dimmed ({@link #setDim}); a pane out of focus is 1. */
-    private float mDim;
     /** Whether a pane blends pixels sideways ({@link #setComposite}); CRT only. */
     private boolean mComposite;
     /** The Idle animations switch as last told ({@link #setAmbient}). */
@@ -225,17 +223,6 @@ public final class RetroEffectBinder {
         mHook.setOn(next != PaneRetroStyle.NONE);
         refresh();
         refreshAmbient();
-    }
-
-    /**
-     * How far the picture is dimmed, 0..1 (an unfocused pane is 1): one
-     * uniform, wrapped again only when it changes. Every look but the Starfield's.
-     */
-    public void setDim(float dim) {
-        float next = Math.max(0f, Math.min(1f, dim));
-        if (next == mDim) return;
-        mDim = next;
-        refresh();
     }
 
     /**
@@ -464,7 +451,7 @@ public final class RetroEffectBinder {
             .card(mCard[0], mCard[1], mCard[2], mCard[3], radius, mCard[4])
             .tuning(mAmount, styleBend())
             .open(mOpenLeft, mOpenTop, mOpenRight, mOpenBottom)
-            .picture(mShape.lightGround(), mStyle.wearsVeil() ? mDim : 0f, tube && mComposite);
+            .picture(mShape.lightGround(), 0f, tube && mComposite);
         if (mApplied && mOnScreenStyle == mStyle) mScratch.nearScale(mOnScreen);
         if (boxed) {
             setDown();

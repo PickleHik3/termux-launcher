@@ -8338,7 +8338,7 @@ public class TilingDesktopTest {
         assertEquals(1f, view.position(), 0f);
         TerminalPaneController.Window front = host.panes.hostedFloatFor(HostedOwner.workspacePane(2));
         assertSame(front, host.panes.focusedHomeFloat());
-        assertTrue(shown(view, host.panes.windowActiveSession(front)));
+        assertTrue(shown(view, front.shell()));
         View page = (View) view.frameOf(2).getParent().getParent().getParent();
         assertEquals("the front window's page is on screen", View.VISIBLE, page.getVisibility());
         assertEquals(0f, page.getTranslationY(), 0f);
@@ -8703,7 +8703,7 @@ public class TilingDesktopTest {
         int released = paneHost.focusReleased;
         int closed = paneHost.focusClosed;
 
-        host.panes.onSessionFinished(host.panes.windowActiveSession(two));
+        host.panes.onSessionFinished(two.shell());
         desktop.onHostedShellEnded(2);
         idle();
 
@@ -8780,7 +8780,7 @@ public class TilingDesktopTest {
         assertEquals(1, second.stack().focusedPaneId());
         TerminalPaneController.Window focused = host.panes.focusedHomeFloat();
         assertNotNull(focused);
-        assertSame(focusedShell, host.panes.windowActiveSession(focused));
+        assertSame(focusedShell, focused.shell());
     }
 
     /** Round 4: full screen came back after a force-stop, and with it no bar; a fresh start leaves it. */
