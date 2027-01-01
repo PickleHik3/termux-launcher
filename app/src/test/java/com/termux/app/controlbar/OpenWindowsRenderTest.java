@@ -70,7 +70,7 @@ public class OpenWindowsRenderTest {
                 });
                 view.setInks(ink, accent);
                 view.setButtonRows(DockButtonRows.of(DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true,
-                    Collections.singletonList(DockItem.block(DockBlock.MARKS, 0, DockLayout.UNITS).withHeight(f < TALL ? 1 : 2))))), ControlBarPlacement.Place.of(fronts[f].home)));
+                    Collections.singletonList(DockItem.block(DockBlock.MARKS, 0, DockLayout.UNITS).withHeight(f < TALL ? 1 : 2))).withLines(f < TALL ? 1 : 2))), ControlBarPlacement.Place.of(fronts[f].home)));
                 view.setRows(ControlBarRows.of(fronts[f]));
                 view.setAssistant(states[s]);
                 view.measure(View.MeasureSpec.makeMeasureSpec(Math.round(WIDE * D), View.MeasureSpec.EXACTLY),

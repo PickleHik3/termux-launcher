@@ -713,8 +713,8 @@ public class ControlBarGridBlocksTest {
     /** Two lines tall the windows are cards, and the icon keeps to its own size before them. */
     @Test public void beforeCardsTheAssistantsIconKeepsItsSmallPlace() {
         for (int count : new int[] {0, 1, 3}) {
-            show(Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 10).withHeight(2))), DockLayoutDefaults.terminal(), windows(count, 0, true));
-            float[] icon = spanOf(ControlBarView.ASSISTANT_NODE, 50f);
+            show(Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 10).withHeight(2)).withLines(2)), DockLayoutDefaults.terminal(), windows(count, 0, true));
+            float[] icon = spanOf(ControlBarView.ASSISTANT_NODE, view.getHeight() / 2f);
             assertTrue(count + " windows: " + icon[0] + " to " + icon[1], icon[1] - icon[0] <= PageSegments.HEIGHT_DP + StatusRun.GAP_DP);
         }
     }
