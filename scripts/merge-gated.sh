@@ -63,7 +63,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$branch" ] || usage
 message=${message:-Merge $branch}
-[ ${#checks[@]} -eq 0 ] || message=$(printf '%s\n' "$message" | git interpret-trailers "${checks[@]}")
+[ ${#checks[@]} -eq 0 ] || message=$(printf '%s\n' "$message" | git interpret-trailers --no-divider "${checks[@]}")
 sha=$(git rev-parse --verify --quiet "$branch^{commit}") || { echo "no branch $branch here" >&2; exit 64; }
 here=$(git symbolic-ref --quiet --short HEAD) || { echo "no branch is checked out here to merge into" >&2; exit 64; }
 if [ "$branch" = "$here" ]; then
@@ -219,7 +219,7 @@ closed_by_merge() {
         [ "$ref" != "$here" ] && git rev-parse -q --verify "origin/$ref" > /dev/null && skip+=("^origin/$ref")
     done
     git log --format=%B "$base..$after" "${skip[@]}" --not --remotes=upstream \
-        | grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+(PickleHik3/termux-launcher)?#[0-9]+' \
+        | grep -v '^Device-check:' | grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+(PickleHik3/termux-launcher)?#[0-9]+' \
         | grep -oE '[0-9]+$' | sort -un
 }
 fixed=$(closed_by_merge | sed "s/^/#/" | tr "\n" " ")
@@ -242,6 +242,10 @@ close_issues() {
             echo "could not close issue #$n; close it by hand"
         fi
     done
+}
+
+remind() { # a merge that left nothing for the next pass over a device
+    [ "$here" != "$(git config --get claude.mainBranch)" ] || "$CHECK/scripts/device-checks.sh" --missing "$after"
 }
 
 # Merges the developer asked to hold that a push from here would send. One leaves the list only once
@@ -267,10 +271,7 @@ if [ "$push" = 1 ] && [ -z "$held" ]; then
         exit 1
     fi
     echo "merged $branch into $here at ${after:0:10} and pushed"
-    if [ "$here" = "$(git config --get claude.mainBranch)" ] && ! git diff --quiet "$after^1" "$after" -- '*src/main/*' \
-        && [ -z "$(git log -1 --format='%(trailers:key=Device-check)' "$after")" ]; then
-        echo "no --check was given: the next device pass sees only which files this changed"
-    fi
+    remind
     [ -z "$earlier" ] || printf 'the push also sent what was merged here earlier:\n%s\n' "$earlier"
     if ! advance "$after"; then
         echo "origin has it, but $here in this checkout is behind and could not follow. The next merge tries again;"
@@ -292,6 +293,7 @@ else
     fi
     [ "$push" = 1 ] || echo "$after $here $branch" >> "$STATE.held"
     echo "merged $branch into $here at ${after:0:10} (not pushed)"
+    remind
     [ "$push" = 0 ] || echo "the developer asked to hold$held, and a push would send it too. On their word: git push origin $here"
     [ -z "$fixed" ] || echo "issues left open (a later git push does not close them): $fixed"
 fi

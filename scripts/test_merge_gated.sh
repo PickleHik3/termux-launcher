@@ -55,13 +55,14 @@ case_push() {
     out=$(mg a); is "again: exit" $? 0; has "again: nothing to do" "$out" "already in main"
 }
 case_checks_for_the_device_pass() {
-    git config claude.mainBranch main; git config --add claude.noReviewBranch a; git config --add claude.noReviewBranch b; git config --add claude.noReviewBranch c1
+    git config claude.mainBranch main; git config --add claude.noReviewBranch a; git config --add claude.noReviewBranch b; git config --add claude.noReviewBranch words
+    git checkout -q -b words main; mkdir docs; echo w > docs/w.md; git add -A; git commit -qm words; git checkout -q main
     local b start; start=$(at main)
     for b in a b; do git checkout -q "$b"; mkdir -p app/src/main; echo "$b" > "app/src/main/$b.java"; git add -A; git commit -qm "$b app"; done; git checkout -q main
     out=$(mg a --check 'open the chat: it stays still' --check $'turn the phone:\nthe Dock follows'); is "exit" $? 0
     is "subject as before" "$(git log -1 --format=%s main)" "Merge a"; is "no reminder" "$(grep -c 'no --check' <<< "$out")" 0
     out=$(mg b -m $'Merge b\n\nDevice-check: by hand'); is "a line written by hand counts" "$(grep -c 'no --check' <<< "$out")" 0
-    out=$(mg c1); is "nothing of the app: no reminder" "$(grep -c 'no --check' <<< "$out")" 0
+    out=$(mg words); is "nothing of the app: no reminder" "$(grep -c 'no --check' <<< "$out")" 0
     out=$(scripts/device-checks.sh "$start")
     has "both checks, in order, on one line each" "$out" $'Merge a\n  - open the chat: it stays still\n  - turn the phone: the Dock follows'
     has "the one by hand" "$out" $'Merge b\n  - by hand'; has "the rest is counted" "$out" "1 more changed nothing in the app"
@@ -69,7 +70,13 @@ case_checks_for_the_device_pass() {
     out=$(scripts/device-checks.sh --done main~1); out=$(scripts/device-checks.sh); is "after a pass only what came since" "$(grep -c '^  ' <<< "$out")" 0
     out=$(scripts/device-checks.sh --done nowhere 2>&1); is "a commit that is not here" $? 64
     git checkout -q -b d main; echo d > app/src/main/d.java; git add -A; git commit -qm d; git config --add claude.noReviewBranch d; git checkout -q main
-    out=$(mg d); has "without one it says so" "$out" "no --check was given"; out=$(scripts/device-checks.sh); has "and the list names the files" "$out" "it changed 1 files: d.java"
+    out=$(mg d); has "without one it says so" "$out" "no --check was given"; out=$(scripts/device-checks.sh); has "and the list names the files" "$out" "files changed: 1, d.java"
+    for b in e f; do git checkout -q -b "$b" main; mkdir -p wayland-host scripts; echo "$b" > "$([ "$b" = e ] && echo wayland-host/lib.rs || echo scripts/f.sh)"; git add -A; git commit -qm "$b"; git config --add claude.noReviewBranch "$b"; git checkout -q main; done
+    out=$(mg e); has "a library built into the app counts as the app" "$out" "no --check was given"
+    out=$(mg f -m $'Merge f\n\n--- as before\n\nmore' --check 'fixes #7: the list stays'); is "a script with a check: no reminder" "$(grep -c 'no --check' <<< "$out")" 0
+    is "a check closes no issue" "$(grep -c 'issue' <<< "$out")" 0
+    out=$(scripts/device-checks.sh); has "a check is listed whatever the merge changed" "$out" $'Merge f\n  - fixes #7: the list stays'; has "the library too" "$out" "files changed: 1, lib.rs"
+    out=$(cd scripts && ./device-checks.sh main); has "up to where it goes" "$out" "up to $(git rev-parse --short=10 main)"
 }
 case_two_at_once() {
     export STUB_SLEEP=1; mg a > out-a & local p=$!; until_checking; mg b > out-b; is "second exit" $? 0
