@@ -4740,7 +4740,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private WallpaperBackdropPolicy.Mode wallpaperBackdropMode() {
         return WallpaperBackdropPolicy.mode(shouldUseWallpaperPassthroughMode(),
-            wallpaperPicture(), !mWallpaperReadPermissionDenied, appOnlyWallpaperOnScreen());
+            wallpaperPicture(), !wallpaperRefused(), appOnlyWallpaperOnScreen());
+    }
+
+    /** Whether Android refuses the launcher the picture that is on screen now. */
+    private boolean wallpaperRefused() {
+        return WallpaperBackdropPolicy.refused(mWallpaperReadPermissionDenied, shouldUseManagedWallpaperBlurSource());
     }
 
     /**
@@ -7822,7 +7827,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         }
         if (mWallpaperReadPermissionPromptShowing
-            || !ChromePolicy.shouldPromptForWallpaperRead(mWallpaperReadPermissionDenied,
+            || !ChromePolicy.shouldPromptForWallpaperRead(wallpaperRefused(),
                 shouldUseWallpaperPassthroughMode(),
                 !com.termux.app.look.TrmxLooks.isOpaque(trmxLooks().look()), false,
                 mPreferences.isWallpaperReadPermissionPrompted())) {
