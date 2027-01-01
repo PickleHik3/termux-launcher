@@ -2798,8 +2798,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mScreenOnReasons.set(com.termux.app.window.ScreenOnReasons.BENCHMARK, on));
         // Edit mode's visit, parked when the window saved its state, is this window's again: it
         // was not rebuilt after all.
-        if (mEditWallpaper != null) mEditWallpaper.unpark();
-        if (mDepthEffects != null) mDepthEffects.unpark();
+        unparkEdits();
         // Back after a trim: a policy event, so the Live kinds return at once.
         mGlass.setMemoryShort(false);
         // Live window residency: the rings are rebuilt around the place in front.
@@ -12200,13 +12199,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Nullable private static String sEditModeCarry;
 
+    /** The window was not rebuilt after all: what edit mode's visit parked for that is not waited for. */
+    private void unparkEdits() {
+        if (mEditWallpaper != null) mEditWallpaper.unpark();
+        if (mDepthEffects != null) mDepthEffects.unpark();
+        if (mWidgetPaneController != null) mWidgetPaneController.unparkEdits();
+    }
+
     /** Reopens edit mode where a rebuilt window left it. */
     private void reopenEditModeIfCarried() {
         String carried = sEditModeCarry;
         sEditModeCarry = null;
         if (carried == null) {
-            // Edit mode is not reopened here, so nothing will take the Depth effects' park back.
+            // Edit mode is not reopened here, so nothing will take what was parked back.
             com.termux.app.chrome.wallpaper.DepthEffects.dropParked();
+            if (mWidgetPaneController != null) mWidgetPaneController.dropParkedEdits();
             return;
         }
         View root = findViewById(R.id.activity_termux_root_view);
@@ -16043,8 +16050,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mEditMode.reopen(carried);
                         if (!mEditMode.isOpen()) {
                             // The rebuild could not open: leave as on every other way out.
-                            if (mEditWallpaper != null) mEditWallpaper.unpark();
-                            if (mDepthEffects != null) mDepthEffects.unpark();
+                            unparkEdits();
                             mEditMode.leave();
                         }
                         return;
@@ -16061,8 +16067,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 else {
                     // Not a rebuild: the carry asked above parked nothing for anyone, and the
                     // wallpaper's tries go back as on every other way out.
-                    if (mEditWallpaper != null) mEditWallpaper.unpark();
-                    if (mDepthEffects != null) mDepthEffects.unpark();
+                    unparkEdits();
                     mEditMode.leave();
                 }
                 if (kept != null) sEditModeCarry = kept;

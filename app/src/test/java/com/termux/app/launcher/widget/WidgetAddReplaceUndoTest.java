@@ -343,7 +343,7 @@ public class WidgetAddReplaceUndoTest {
         java.util.List<String[]> opened;
         /** Home opened with nothing on it: an added page takes the blank one's place, and its step is spent. */
         boolean bare;
-        /** What went for good: binned, or with a page that cannot come back. */
+        /** What went for good: its app was uninstalled, or it was on a page that cannot come back. */
         final java.util.Set<Integer> gone = new java.util.HashSet<>();
         /** The pages that held only that. */
         final java.util.Set<String> spent = new java.util.HashSet<>();
@@ -370,7 +370,11 @@ public class WidgetAddReplaceUndoTest {
                 int items = random.nextInt(3);
                 if (page > 0) assertTrue((items == 0 ? f.repository.addFreshPage() : f.repository.addPage()) >= 0);
                 else if (pages > 1) items = Math.max(1, items);
-                for (int i = 0; i < items; i++) f.putBuiltin(new WidgetCellRect(0, 2 * i, 2, 2 * i + 2), page);
+                for (int i = 0; i < items; i++) {
+                    WidgetCellRect cell = new WidgetCellRect(0, 2 * i, 2, 2 * i + 2);
+                    if (random.nextBoolean()) f.putApps(cell, page);
+                    else f.putBuiltin(cell, page);
+                }
                 f.names.put(f.repository.pageIdAt(page), "P" + page);
             }
             f.renderAndLayout();
@@ -416,10 +420,18 @@ public class WidgetAddReplaceUndoTest {
                 }
             }
             tell("leaving");
-            assertTrue(told.toString(), f.journal.revert() != EditJournal.RevertResult.REFUSED);
-            settle();
-            same(opened);
-            sameOthers(othersOpened);
+            // Every third leaves with its changes kept.
+            java.util.List<String[]> leaves = seed % 3 == 0 ? home() : opened;
+            if (leaves == opened) {
+                assertTrue(told.toString(), f.journal.revert() != EditJournal.RevertResult.REFUSED);
+                settle();
+                sameOthers(othersOpened);
+            }
+            same(leaves);
+            f.controller.thingProvider().attach(null);
+            same(leaves);
+            assertEquals("Android has every id back that Home does not use, " + told, f.idsOnHome(), f.platform.info.keySet());
+            assertTrue(told.toString(), f.repository.releasing().isEmpty());
         }
 
         void undo() throws Exception {
@@ -442,6 +454,7 @@ public class WidgetAddReplaceUndoTest {
 
         void settle() throws Exception {
             if (others != null) others.settle();
+            assertTrue("no widget on Home without its id, " + told, f.platform.info.keySet().containsAll(f.idsOnHome()));
             f.bar.showsWhatIsSo("mix " + seed + ": " + told);
         }
 
@@ -522,7 +535,7 @@ public class WidgetAddReplaceUndoTest {
             java.util.List<Object> steps = steps();
             if (others == null || random.nextBoolean()) {
                 changeHome();
-                f.bar.showsWhatIsSo("mix " + seed + ": " + told);
+                settle();
             } else {
                 java.util.List<String[]> was = home();
                 tell(others.change(random));
@@ -540,6 +553,7 @@ public class WidgetAddReplaceUndoTest {
             java.util.List<Integer> ids = f.repository.pageIds();
             int pages = ids.size();
             int at = random.nextInt(pages);
+            java.util.List<Object> had = steps();
             boolean widgetsMoved = false;
             switch (random.nextInt(10)) {
                 case 8:
@@ -557,7 +571,11 @@ public class WidgetAddReplaceUndoTest {
                 case 2:
                     tell("add a widget on " + at);
                     f.controller.setCurrentPage(at);
-                    if (others != null && random.nextBoolean()) {
+                    if (random.nextInt(3) == 0) {
+                        if (f.target().place(configured(), null) == null) return;
+                        tell("an app's, " + f.platform.lastConfigureId);
+                        f.configureResult(f.platform.lastConfigureId, Activity.RESULT_OK);
+                    } else if (others != null && random.nextBoolean()) {
                         boolean[] placed = {false};
                         tell("with a Dock key, as one step");
                         f.journal.grouped(() -> {
@@ -597,7 +615,14 @@ public class WidgetAddReplaceUndoTest {
                     java.util.List<LauncherWidgetRecord> all = f.repository.records();
                     if (all.isEmpty()) return;
                     int id = all.get(random.nextInt(all.size())).appWidgetId;
-                    tell("bin " + id);
+                    if (random.nextInt(4) > 0) {
+                        tell("bin " + id);
+                        call("removeThing", id);
+                        assertNull(told.toString(), f.repository.get(id));
+                        widgetsMoved = true;
+                        break;
+                    }
+                    tell("gone for good " + id);
                     gone.add(id);
                     f.widgets.removeWidget(id);
                     went(ids);
@@ -625,6 +650,10 @@ public class WidgetAddReplaceUndoTest {
             if (widgetsMoved) went(ids);
             told.append(" -> ").append(text(home()));
             java.util.List<Object> steps = steps();
+            steps.removeAll(had);
+            int homes = 0;
+            for (Object step : steps) if (home(step)) homes++;
+            assertEquals("every change to Home is one step, mix " + seed + ": " + told, 1, homes);
             before.put(steps.get(steps.size() - 1), was);
             // Drawing trims a page left blank.
             java.util.List<Integer> drawn = f.repository.pageIds();
@@ -746,6 +775,169 @@ public class WidgetAddReplaceUndoTest {
             }
             assertEquals("mix " + seed + ": " + told, text(wanted), text(is));
         }
+    }
+
+    /** The bin on a widget's card is a step like any other, for the launcher's own widgets and an app's. */
+    @Test public void whatTheBinTookComesBackUntilDone() {
+        Fixture f = new Fixture();
+        Bundle face = new Bundle();
+        face.putString("face", "bauhaus");
+        int clock = f.repository.allocateBuiltinId();
+        LauncherWidgetRecord own = LauncherWidgetRecord.builtin(clock, "clock", new WidgetCellRect(0, 0, 2, 2), 0, face);
+        assertTrue(f.repository.putRecord(own));
+        int app = f.putApps(new WidgetCellRect(2, 0, 4, 2), 0);
+        LauncherWidgetRecord apps = f.repository.get(app);
+        f.renderAndLayout();
+        f.open();
+
+        f.bin(clock);
+        f.bin(app);
+        assertTrue(f.repository.records().isEmpty());
+        assertEquals("the question and Done count both", 2, f.journal.changes());
+        assertFalse(f.platform.deleted.contains(app));
+        assertTrue(f.journal.undo());
+        assertEquals(apps.cell, f.repository.get(app).cell);
+        assertNull(f.repository.get(clock));
+        assertTrue(f.journal.undo());
+        assertEquals(own.cell, f.repository.get(clock).cell);
+        assertEquals("with its settings", "bauhaus", f.repository.get(clock).sizeOptions().getString("face"));
+        assertEquals(0, f.journal.changes());
+
+        f.bin(app);
+        f.bin(clock);
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
+        assertEquals("the Revert button", 2, f.repository.records().size());
+        assertTrue(f.journal.undo());
+        assertTrue("and its Undo", f.repository.records().isEmpty());
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revert());
+        assertEquals("Discard", 2, f.repository.records().size());
+        assertFalse(f.platform.deleted.contains(app));
+
+        f.bin(app);
+        f.controller.thingProvider().attach(null);
+        assertNull("Done", f.repository.get(app));
+        assertEquals(java.util.Collections.singletonList(app), f.platform.deleted);
+        assertTrue(f.repository.releasing().isEmpty());
+    }
+
+    @Test public void theBinOnAWidgetAddedInTheVisit() {
+        for (boolean kept : new boolean[] {false, true}) {
+            Fixture f = new Fixture();
+            f.renderAndLayout();
+            f.open();
+            f.target().place(configured(), null);
+            int added = f.platform.lastConfigureId;
+            f.configureResult(added, Activity.RESULT_OK);
+            f.bin(added);
+            assertTrue(f.journal.undo());
+            assertNotNull(f.repository.get(added));
+            f.bin(added);
+            if (!kept) assertEquals(EditJournal.RevertResult.DONE, f.journal.revert());
+            f.controller.thingProvider().attach(null);
+            assertTrue(f.repository.records().isEmpty());
+            assertEquals("its id goes to Android once", java.util.Collections.singletonList(added), f.platform.deleted);
+        }
+    }
+
+    @Test public void aRefusedBinLeavesTheWidgetAndNoStep() {
+        Fixture f = new Fixture();
+        int app = f.putApps(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        f.memory.fail = true;
+        f.bin(app);
+        f.memory.fail = false;
+        assertNotNull(f.repository.get(app));
+        assertEquals(0, f.journal.size());
+    }
+
+    /** Every start of a window asks Android which widgets it has, and gives back the ids nobody waits for. */
+    @Test public void aRebuiltWindowStillBringsTheBinnedWidgetBack() {
+        Fixture f = new Fixture();
+        int app = f.putApps(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        f.bin(app);
+        f.rebuild();
+        assertFalse(f.platform.deleted.contains(app));
+        assertTrue(f.journal.undo());
+        assertNotNull(f.repository.get(app));
+
+        // Rebuilt, and the visit does not come back: its window lets go of it, and so does the next visit.
+        for (boolean told : new boolean[] {true, false}) {
+            int gone = told ? app : f.putApps(new WidgetCellRect(0, 0, 2, 2), 0);
+            f.renderAndLayout();
+            if (!told) f.open();
+            f.bin(gone);
+            assertNull(f.repository.get(gone));
+            f.controller.thingProvider().park();
+            f.controller.thingProvider().attach(null);
+            f.widgets = new LauncherWidgetHostController(f.activity, f.repository, f.platform);
+            f.controller = f.newController();
+            f.widgets.onStart();
+            f.renderAndLayout();
+            assertFalse("its visit may still come", f.platform.deleted.contains(gone));
+            if (told) f.controller.dropParkedEdits();
+            else f.controller.thingProvider().attach(new EditJournal());
+            assertTrue(f.platform.deleted.contains(gone));
+        }
+    }
+
+    /** Leaving for another app asks for the same text a rebuild does, and nothing is rebuilt. */
+    @Test public void leavingForAnotherAppIsDoneForTheBin() {
+        Fixture f = new Fixture();
+        int app = f.putApps(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        f.bin(app);
+        f.controller.thingProvider().park();
+        f.controller.unparkEdits();
+        assertFalse("its own visit goes on", f.platform.deleted.contains(app));
+        f.controller.thingProvider().park();
+        f.controller.unparkEdits();
+        f.controller.thingProvider().attach(null);
+        assertTrue(f.platform.deleted.contains(app));
+    }
+
+    /** The launcher is killed with the bin's step open: as with every other change, what was done stays. */
+    @Test public void aKilledLauncherGivesTheBinnedWidgetsIdBack() {
+        Fixture f = new Fixture();
+        int app = f.putApps(new WidgetCellRect(0, 0, 2, 2), 0);
+        int stays = f.putApps(new WidgetCellRect(2, 0, 4, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        f.bin(app);
+
+        LauncherWidgetRepository restarted = new LauncherWidgetRepository(f.memory, f.wall);
+        new LauncherWidgetHostController(f.activity, restarted, f.platform).onStart();
+
+        assertEquals(1, restarted.records().size());
+        assertNotNull(restarted.get(stays));
+        assertFalse("Android has it back", f.platform.info.containsKey(app));
+        assertTrue(restarted.releasing().isEmpty());
+    }
+
+    /** The bin emptied the page, which went; then another page goes for good. Undo brings the first back. */
+    @Test public void theBinAndThenAPageRemoved() {
+        Fixture f = new Fixture();
+        int[] ids = new int[3];
+        for (int page = 0; page < 3; page++) {
+            if (page > 0) assertTrue(f.repository.addPage() >= 0);
+            ids[page] = f.putApps(new WidgetCellRect(0, 0, 2, 2), page);
+        }
+        f.renderAndLayout();
+        f.open();
+        f.pages.attach(f.journal);
+        f.bin(ids[1]);
+        assertEquals(2, f.repository.pageCount());
+        assertTrue(f.controller.removePage(f.repository.pageIdAt(0)));
+
+        assertTrue(f.journal.undo());
+
+        assertEquals(2, f.repository.pageCount());
+        assertEquals(0, f.repository.get(ids[1]).page);
+        assertEquals(1, f.repository.get(ids[2]).page);
+        assertEquals(java.util.Collections.singletonList(ids[0]), f.platform.deleted);
     }
 
     /** The added page was Home's only one once the Revert took it back, and is one of the user's own again. */
@@ -1165,6 +1357,7 @@ public class WidgetAddReplaceUndoTest {
             repository = new LauncherWidgetRepository(memory, wall);
             widgets = new LauncherWidgetHostController(activity, repository, platform);
             controller = newController();
+            widgets.onStart();
             renderAndLayout();
             journal = new EditJournal();
             journal.restore(saved);
@@ -1262,6 +1455,27 @@ public class WidgetAddReplaceUndoTest {
             int id = repository.allocateBuiltinId();
             assertTrue(repository.putRecord(LauncherWidgetRecord.builtin(id, "clock", cell, page, new Bundle())));
             return id;
+        }
+
+        /** An app's widget, with its id at Android. */
+        int putApps(WidgetCellRect cell, int page) {
+            int id = platform.nextId++;
+            platform.info.put(id, WidgetTestFixtures.info(true));
+            assertTrue(repository.putRecord(new LauncherWidgetRecord(id, WidgetTestFixtures.PROVIDER, 0,
+                LauncherWidgetRecord.State.ACTIVE, cell, page, new Bundle(), null)));
+            return id;
+        }
+
+        java.util.Set<Integer> idsOnHome() {
+            java.util.Set<Integer> ids = new java.util.HashSet<>();
+            for (LauncherWidgetRecord record : repository.records()) if (record.hasPlatformId()) ids.add(record.appWidgetId);
+            return ids;
+        }
+
+        /** The red bin on the widget's card. */
+        void bin(int id) {
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod(controller, "removeThing",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, id));
         }
 
         void configureResult(int appWidgetId, int resultCode) {

@@ -24,6 +24,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.journal.EditJournal;
 import com.termux.app.journal.StepStack;
+import com.termux.app.launcher.widget.builtin.BuiltinWidgetKind;
 import com.termux.app.things.Selection;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingCard;
@@ -38,6 +39,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -644,6 +646,77 @@ public class WidgetEditModeThingsTest {
         assertEquals("and edit mode hears it", 1, heard[0]);
         assertNull(fixture.provider().find(ThingIds.widget(1)));
         assertFalse(fixture.pane.widgetEditActive());
+    }
+
+    /** Every control on every widget's, icon's and folder's card: what it changes on Home is one step, and Undo takes it back. */
+    @Test public void whateverACardChangesOnHomeIsOneStep() {
+        int changed = 0, bins = 0;
+        for (int item = 0; item < BuiltinWidgetKind.values().length + 3; item++) {
+            for (int control = 0, controls = 1; control < controls; control++) {
+                Fixture f = new Fixture();
+                int id = oneItem(f, item);
+                f.renderAndLayout();
+                EditJournal journal = f.open();
+                java.util.List<View> views = new java.util.ArrayList<>();
+                controls(f.cardOf(id), views);
+                controls = views.size();
+                View view = views.get(control);
+                String was = stored(f.repository);
+                String told = item + ", " + view + " " + view.getContentDescription();
+                if (view instanceof android.widget.SeekBar) f.drag((android.widget.SeekBar) view, 1);
+                else view.performClick();
+                ShadowLooper.idleMainLooper();
+                boolean moved = !was.equals(stored(f.repository));
+                assertEquals(told, moved ? 1 : 0, journal.changes());
+                if (!moved) continue;
+                changed++;
+                if (f.repository.get(id) == null) bins++;
+                assertTrue(told, journal.undo());
+                assertEquals(told, was, stored(f.repository));
+            }
+        }
+        assertEquals("the bin on each", BuiltinWidgetKind.values().length + 3, bins);
+        assertTrue("and the widgets' own settings: " + changed, changed > 2 * bins);
+    }
+
+    /** One of each thing Home holds: the launcher's own widgets, then an app's widget, an icon and a folder. */
+    private static int oneItem(@NonNull Fixture f, int item) {
+        BuiltinWidgetKind[] kinds = BuiltinWidgetKind.values();
+        WidgetCellRect cell = new WidgetCellRect(0, 0, 2, 2);
+        if (item < kinds.length) return f.addBuiltin(kinds[item].id, cell, null);
+        if (item == kinds.length) {
+            f.put(1, cell);
+            return 1;
+        }
+        com.termux.app.launcher.model.AppRef app = new com.termux.app.launcher.model.AppRef("com.example.notes", ".Main");
+        int id = f.repository.allocateBuiltinId();
+        WidgetCellRect one = new WidgetCellRect(0, 0, 1, 1);
+        assertTrue(f.repository.putRecord(item == kinds.length + 1
+            ? LauncherWidgetRecord.app(id, app, one, 0, new Bundle())
+            : LauncherWidgetRecord.folder(id, "Notes", java.util.Collections.singletonList(
+                new LauncherWidgetRecord.FolderApp(app, "Notes")), one, 0)));
+        return id;
+    }
+
+    private static void controls(@NonNull View view, @NonNull java.util.List<View> out) {
+        if (view.getVisibility() != View.VISIBLE) return;
+        if (view.hasOnClickListeners() || view instanceof android.widget.SeekBar
+            || view instanceof android.widget.CompoundButton) out.add(view);
+        if (!(view instanceof android.view.ViewGroup)) return;
+        for (int i = 0; i < ((android.view.ViewGroup) view).getChildCount(); i++) {
+            controls(((android.view.ViewGroup) view).getChildAt(i), out);
+        }
+    }
+
+    private static String stored(@NonNull LauncherWidgetRepository repository) {
+        StringBuilder out = new StringBuilder();
+        for (LauncherWidgetRecord record : repository.records()) {
+            out.append(record.appWidgetId).append(record.kind).append(record.page).append(record.cell);
+            for (LauncherWidgetRecord.FolderApp app : record.folderApps()) out.append(app.label);
+            Bundle options = record.sizeOptions();
+            for (String key : new java.util.TreeSet<>(options.keySet())) out.append(' ').append(key).append('=').append(options.get(key));
+        }
+        return out.toString();
     }
 
     @Test public void rebuildRetainsWidgetHistory() {

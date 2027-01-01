@@ -284,6 +284,38 @@ public class WidgetEditSessionExitTest {
         assertEquals(List.of(1), fixture.platform.deleted);
     }
 
+    /** Taken off Home, put back by the notice, then taken off on the edit page: the first removal's end is not the second's. */
+    @Test public void aWidgetBinnedAgainOnTheEditPageOutlivesTheFirstRemovalsEnd() {
+        for (boolean rebuilt : new boolean[] {false, true}) {
+            Fixture fixture = new Fixture();
+            fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+            fixture.renderAndLayout();
+            fixture.controller.menuEditWidgets();
+            fixture.layout();
+            fixture.dragWidgetToBin(new WidgetCellRect(0, 0, 1, 1));
+            fixture.idle(0);
+            fixture.tapTheNotice();
+            com.termux.app.journal.EditJournal visit = new com.termux.app.journal.EditJournal();
+            fixture.controller.thingProvider().attach(visit);
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod(fixture.controller, "removeThing",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, 1));
+            assertNull(fixture.repository.get(1));
+
+            if (rebuilt) {
+                fixture.controller.thingProvider().park();
+                fixture.controller.thingProvider().attach(null);
+                fixture.controller.destroy();
+                assertEquals("the next window's visit may bring it back", List.of(), fixture.platform.deleted);
+                new Fixture().controller.dropParkedEdits();
+                continue;
+            }
+            fixture.idle(WidgetPaneController.GIVE_BACK_AFTER_MS + 1_000);
+            assertTrue(visit.undo());
+            assertEquals(new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
+            assertEquals(List.of(), fixture.platform.deleted);
+        }
+    }
+
     /** The second notice waits for the first to leave, and its Undo is good for as long as it shows. */
     @Test public void theUndoOfASecondRemovalOutlivesItsWaitBehindTheFirst() {
         Fixture fixture = new Fixture();
