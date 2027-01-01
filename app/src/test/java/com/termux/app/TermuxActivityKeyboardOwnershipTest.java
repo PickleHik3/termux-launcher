@@ -446,6 +446,18 @@ public class TermuxActivityKeyboardOwnershipTest {
         mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         ReflectionHelpers.callInstanceMethod(mActivity, "raiseKeyboardForNewFloat");
         assertTrue(mKeyboard.isHeadingUp());
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
+        assertEquals("yours, as a tap on it raises it", KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+    }
+
+    /** With a hardware keyboard attached a Float is opened to type into with that one. */
+    @Test
+    public void aFloatOpenedWithAHardwareKeyboardLeavesThisOneDown() {
+        boolean[] attached = hardwareKeyboard();
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        attached[0] = true;
+        ReflectionHelpers.callInstanceMethod(mActivity, "raiseKeyboardForNewFloat");
+        assertFalse(mKeyboard.isVisible());
     }
 
     /** The Keyboard button of a Linux window or the Display, pressed again while the keyboard goes down. */

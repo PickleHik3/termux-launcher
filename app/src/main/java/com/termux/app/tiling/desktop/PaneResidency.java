@@ -91,12 +91,10 @@ final class PaneResidency {
         mTier = tier;
     }
 
-    /** A render begins at {@code nowMs} around {@code centre}; {@code landingLevels} are predicted landings. */
-    void begin(long nowMs, int centre, @NonNull Set<Integer> landingLevels) {
-        begin(nowMs, centre, centre, landingLevels);
-    }
-
-    /** {@link #begin}; {@code beside}, as Home is from the Assistant beside any Workspace, is a turn from the centre too. */
+    /**
+     * A render begins at {@code nowMs} around {@code centre}; {@code landingLevels} are predicted landings. {@code beside},
+     * as Home is from the Assistant beside any Workspace, is a turn from the centre too; the centre itself for none.
+     */
     void begin(long nowMs, int centre, int beside, @NonNull Set<Integer> landingLevels) {
         mNow = nowMs;
         mCentre = centre;

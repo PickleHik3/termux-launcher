@@ -17813,11 +17813,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * The frame of the Linux window focused on the Trmx desktop ({@link
      * com.termux.app.tiling.desktop.TilingDesktop#focusedLinuxWindow}), which types like a page;
-     * null while no Linux window has its focus.
+     * null while no Linux window has its focus, or the one that has it on Home stands behind the Assistant.
      */
     @Nullable
     private com.termux.app.terminal.inappkeyboard.TypingPage trmxLinuxTypingPage() {
-        if (mTilingDesktop == null || mLinuxWindows == null) return null;
+        if (mTilingDesktop == null || mLinuxWindows == null || aiPagePlace().inFront()) return null;
         long id = mTilingDesktop.focusedLinuxWindow();
         return id == 0L ? null : mLinuxWindows.paneFrame(id);
     }
@@ -21542,8 +21542,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void raiseKeyboardForNewFloat() {
         if (mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isHeadingUp()) {
-            mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                .ShowReason.TEXT_ENTRY);
+            mInAppKeyboard.showForNewTerminal();
         }
     }
 
