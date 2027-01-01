@@ -154,7 +154,7 @@ final class AgentAnswer {
                 return AnswerEnd.complete(null);
             case FAILED:
                 String code = g.requests.errorCode();
-                return AnswerEnd.failed(code != null ? code : AssistantMessage.ERROR_OTHER);
+                return AnswerEnd.failed(code != null ? code : AssistantMessage.ERROR_OTHER).leaving(g.unanswered());
             case EMPTY:
                 if (g.live.saidLength() == 0) return AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER);
                 // What it said while it worked is the answer.

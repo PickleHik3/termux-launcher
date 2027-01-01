@@ -258,6 +258,26 @@ public class AgentLinkTest {
         assertTrue(pi.argv + "", pi.argv.containsAll(Arrays.asList("--mode", "rpc", "--extension")) && new File(own.getRoot(), "ask.js").isFile());
     }
 
+    /**
+     * Pi takes in what waits after a reply that failed, in the same turn, as its agent-session does
+     * ({@code _handlePostAgentRun}); one it tries again by itself is no failure yet.
+     */
+    @Test
+    public void whatPiGoesOnAfterAFailureIsTold() throws Exception {
+        PiWire wire = new PiWire(new AgentWire.Start(new File("/work"), null, null, null, 0, null), new File("ask.js"), new File("tell.js"), null);
+        wire.out = sent -> { };
+        Notes notes = new Notes(true);
+        wire.turnBegins();
+        wire.ask("go");
+        String cut = "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"stopReason\":\"error\",\"errorMessage\":\"Connection lost\"}}";
+        String begins = "{\"type\":\"message_start\",\"message\":{\"role\":\"assistant\"}}", done = "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"stopReason\":\"stop\"}}";
+        String words = "{\"type\":\"message_update\",\"assistantMessageEvent\":{\"type\":\"text_delta\",\"delta\":\"Here.\"}}";
+        for (String each : new String[] {"{\"type\":\"message_start\",\"message\":{\"role\":\"user\"}}", begins, cut, begins, cut,
+            "{\"type\":\"message_start\",\"message\":{\"role\":\"user\"}}", begins, words, done}) assertNull(wire.read(new JSONObject(each), notes));
+        assertEquals("Connection lost\n\nHere.", notes.words.toString());
+        assertEquals(AgentEnd.How.DONE, wire.read(new JSONObject("{\"type\":\"agent_settled\"}"), notes).how);
+    }
+
     /** Each by a way that adds to the user's own instructions: a flag or setting that replaces them would lose those. */
     @Test
     public void whereTheyAnswerIsToldBesideTheUsersOwnInstructions() throws Exception {

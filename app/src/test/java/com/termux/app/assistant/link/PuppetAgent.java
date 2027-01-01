@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * A coding agent that speaks as Claude Code does and does what the last line of its message says: {@code sh CMD} asks for
  * a command, {@code write FILE WORD} for a file, {@code hold X} works until X is let go, {@code close X} too but takes nothing in
- * meanwhile, {@code say X}, {@code fail X}, {@code die X}. It runs no command, allowed or not: of a file it asked for, it writes the word.
+ * meanwhile, {@code drop X} takes it in and says nothing to it, {@code break X} as {@code close X} and then fails, {@code say X}, {@code fail X}, {@code die X}. It runs no command, allowed or not: of a file it asked for, it writes the word.
  */
 public final class PuppetAgent implements AgentLink.Starter {
     /** What it was told, by whichever program of it. */
@@ -148,18 +148,21 @@ public final class PuppetAgent implements AgentLink.Starter {
                     words(step("Write", new JSONObject().put("file_path", file.getPath()).put("content", both[1]),
                         () -> Files.write(file.toPath(), both[1].getBytes(StandardCharsets.UTF_8))));
                     return true;
-                case "hold": case "close":
+                case "hold": case "close": case "drop": case "break":
                     words("Holding " + what + ".");
                     CountDownLatch gate = gates.computeIfAbsent(what, g -> new CountDownLatch(1));
                     held.computeIfAbsent(what, g -> new CountDownLatch(1)).countDown();
                     while (gate.getCount() > 0L && interrupted.getCount() > 0L && !ended) {
-                        if (verb.equals("close")) {
+                        if (verb.equals("close") || verb.equals("break")) {
                             Thread.sleep(10);
                             continue;
                         }
                         JSONObject more = messages.poll(10, TimeUnit.MILLISECONDS);
-                        if (more != null) words("Heard " + takes(more) + ".");
+                        if (more == null) continue;
+                        String heard = takes(more);
+                        if (!verb.equals("drop")) words("Heard " + heard + ".");
                     }
+                    if (verb.equals("break")) return false;
                     if (interrupted.getCount() > 0L) words("Held " + what + ".");
                     return true;
                 case "fail":

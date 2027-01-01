@@ -119,6 +119,12 @@ final class PiWire extends AgentWire {
                 return null;
             case "message_start":
                 block();
+                // What was sent in meanwhile comes even after a reply that failed: that it did is told where it was.
+                if (!trouble.isEmpty() && "user".equals(text(in(message, "message"), "role"))) {
+                    say(host, trouble);
+                    trouble = "";
+                    block();
+                }
                 return null;
             case "message_end":
                 JSONObject whole = in(message, "message");

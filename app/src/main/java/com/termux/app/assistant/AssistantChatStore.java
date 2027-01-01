@@ -1005,6 +1005,28 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         }
     }
 
+    /**
+     * The model said nothing to it: the question kept as {@code json} leaves the answer's steps and waits again, or
+     * neither. Its row; -1 when the answer has no such step.
+     */
+    public synchronized long takeSteerBack(long chatId, long messageId, @NonNull String json, @NonNull String text,
+                                           @Nullable String imagesJson, long nowMs) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return -1L;
+        database.beginTransaction();
+        try {
+            int taken = database.delete("agent_steps",
+                "id = (SELECT MAX(id) FROM agent_steps WHERE message_id = CAST(? AS INTEGER) AND json = ?)", new String[]{String.valueOf(messageId), json});
+            if (taken == 0) return -1L;
+            long row = addSteer(chatId, text, imagesJson, nowMs);
+            passedSteer(row, text);
+            database.setTransactionSuccessful();
+            return row;
+        } finally {
+            database.endTransaction();
+        }
+    }
+
     /** The memory as the chat's first answer had it; null before that. */
     @Nullable
     public synchronized String chatMemory(long chatId) {

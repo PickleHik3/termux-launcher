@@ -219,11 +219,17 @@ public final class AgentLink {
                     close();
                     return AgentEnd.STOPPED;
                 }
-                if (interruptedMs == 0L) for (String each : host.heard()) if (end != null || !wire.steer(each)) later.add(each);
+                if (interruptedMs == 0L) for (String each : host.heard()) {
+                    if (end != null || !wire.steer(each)) later.add(each);
+                    else host.given(Collections.singletonList(each));
+                }
                 if (end == null) continue;
-                later.addAll(wire.returned());
+                List<String> returned = wire.returned();
+                host.returned(returned);
+                later.addAll(returned);
                 if (end.how != AgentEnd.How.DONE || later.isEmpty() || interruptedMs > 0L) return end;
                 wire.ask(String.join("\n\n", later));
+                host.given(new ArrayList<>(later));
                 later.clear();
             }
         } catch (IOException e) {

@@ -26,4 +26,12 @@ public interface AgentHost {
 
     /** What was sent to it meanwhile, each told once. */
     @NonNull List<String> heard();
+
+    /** The agent has these of what was {@link #heard} now. */
+    default void given(@NonNull List<String> texts) {
+    }
+
+    /** It gave these back: it had no time for them in this turn. */
+    default void returned(@NonNull List<String> texts) {
+    }
 }

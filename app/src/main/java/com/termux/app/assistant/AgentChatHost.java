@@ -43,6 +43,12 @@ final class AgentChatHost implements AgentHost {
 
         /** What was sent to it meanwhile, kept with the answer by now. */
         @NonNull List<String> heard();
+
+        /** As {@link AgentHost#given}. */
+        void given(@NonNull List<String> texts);
+
+        /** As {@link AgentHost#returned}. */
+        void returned(@NonNull List<String> texts);
     }
 
     private final Chat chat;
@@ -82,6 +88,16 @@ final class AgentChatHost implements AgentHost {
     @Override
     public List<String> heard() {
         return chat.heard();
+    }
+
+    @Override
+    public void given(@NonNull List<String> texts) {
+        chat.given(texts);
+    }
+
+    @Override
+    public void returned(@NonNull List<String> texts) {
+        chat.returned(texts);
     }
 
     @Override

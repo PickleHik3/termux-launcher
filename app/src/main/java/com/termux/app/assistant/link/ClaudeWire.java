@@ -104,6 +104,11 @@ final class ClaudeWire extends AgentWire {
         switch (message.optString("type")) {
             case "system":
                 if ("init".equals(message.optString("subtype"))) {
+                    // It goes on with what came too late all the same; that the turn before it failed is told where it did.
+                    if (before != null && before.how == AgentEnd.How.FAILED) {
+                        block();
+                        say(host, before.why);
+                    }
                     before = null;
                     host.session(text(message, "session_id"));
                 }
