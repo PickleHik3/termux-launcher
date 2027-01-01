@@ -5487,7 +5487,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * when that has ended.
      */
     public void unparkEdits() {
-        if (parkedHistory == null || parkedHistory != parkedHere) return;
+        if (parkedHistory == parkedHere) dropParkedEdits();
+    }
+
+    /** No window takes the parked visit back: what it held for its Undo is let go. */
+    public void dropParkedEdits() {
+        if (parkedHistory == null) return;
         parkedHistory = null;
         if (!inEditMode()) widgets.releasePending();
     }

@@ -306,6 +306,7 @@ public class WidgetEditSessionExitTest {
                 fixture.controller.thingProvider().attach(null);
                 fixture.controller.destroy();
                 assertEquals("the next window's visit may bring it back", List.of(), fixture.platform.deleted);
+                new Fixture().controller.dropParkedEdits();
                 continue;
             }
             fixture.idle(WidgetPaneController.GIVE_BACK_AFTER_MS + 1_000);

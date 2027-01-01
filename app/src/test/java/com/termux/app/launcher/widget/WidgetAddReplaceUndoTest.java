@@ -867,7 +867,11 @@ public class WidgetAddReplaceUndoTest {
         f.bin(app);
         f.controller.thingProvider().park();
         f.controller.thingProvider().attach(null);
-        f.newController().thingProvider().attach(new EditJournal());
+        f.widgets = new LauncherWidgetHostController(f.activity, f.repository, f.platform);
+        WidgetPaneController next = f.newController();
+        f.widgets.onStart();
+        assertFalse("its visit may still come", f.platform.deleted.contains(app));
+        next.dropParkedEdits();
         assertTrue(f.platform.deleted.contains(app));
     }
 

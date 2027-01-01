@@ -12211,8 +12211,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         String carried = sEditModeCarry;
         sEditModeCarry = null;
         if (carried == null) {
-            // Edit mode is not reopened here, so nothing will take the Depth effects' park back.
+            // Edit mode is not reopened here, so nothing will take what was parked back.
             com.termux.app.chrome.wallpaper.DepthEffects.dropParked();
+            if (mWidgetPaneController != null) mWidgetPaneController.dropParkedEdits();
             return;
         }
         View root = findViewById(R.id.activity_termux_root_view);
