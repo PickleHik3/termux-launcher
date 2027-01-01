@@ -950,10 +950,25 @@ public class ControlBarEditorStageTest {
 
         bar.setForm(ControlBarForm.TWO_ROWS);
         assertTrue("turned upright, the board has its top row", view.buttonRows().gridRows(false).get(0).isTop());
+        lay();
+        assertTrue("and the Dock's card starts under it", cardTop() > 0);
         bar.setForm(ControlBarForm.RAIL);
+        view.measure(View.MeasureSpec.makeMeasureSpec(Math.round(inUse), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, Math.round(inUse), 360);
+        assertEquals("no part of the Dock at the side is cut away for a top row", 0, cardTop());
         assertEquals("and turned back, the Dock again", inUse, view.railDp(false), 0f);
         stage.clear();
         assertEquals(inUse, view.railDp(false), 0f);
+    }
+
+    /** Where the Dock's glass starts in the view. */
+    private int cardTop() {
+        android.graphics.Outline outline = new android.graphics.Outline();
+        view.getOutlineProvider().getOutline(view, outline);
+        android.graphics.Rect rect = new android.graphics.Rect();
+        assertTrue("one card", outline.getRect(rect));
+        return rect.top;
     }
 
     @Test

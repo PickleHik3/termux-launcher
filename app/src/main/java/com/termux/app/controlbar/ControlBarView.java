@@ -3719,6 +3719,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean typing = placedTyping();
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
         mFrequentPageAsked = endsWithFrequent(grid);
+        // No top row stands apart at the side: the editor's, on a Dock that lay, cuts nothing off this one.
+        mApartTop.setEmpty();
+        mApartTopHolds = false;
+        if (!Float.isNaN(mApartDockTop)) {
+            mApartDockTop = Float.NaN;
+            invalidateOutline();
+        }
         float cardPad = dp(ControlBarPlacement.PAD_DP);
         // A smaller Dock is thinner, not shorter: its ends keep their air, clear of the card's corners.
         float side = Math.max(dp(SIDE_PAD_DP), SIDE_PAD_DP * mKit.screenDensity);
