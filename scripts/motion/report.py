@@ -107,7 +107,7 @@ def page(title, results, left):
     played = {r["batch"] for r in results}
     still = sorted({(flow, r["look"]) for r in results for flow in r["still"]})
     out.append("<h2>What was not measured</h2><ul>"
-               + "".join(f"<li>{e(flow.replace('-', ' '))}, {e(look)}: played, and nothing moved" for flow, look in still)
+               + "".join(f"<li>{e(flow.replace('-', ' '))}, {e(look)}: fewer than four frames drawn, so it has no animation or did not happen" for flow, look in still)
                + "".join(f"<li>{e(b)}: {e(v.get('needs') or 'not played in this pass')}" for b, v in flows.BATCHES.items() if b not in played)
                + "".join(f"<li>{e(' '.join(row.split(chr(9))[:3]))}: {e(row.split(chr(9))[-1])}" for row in left)
                + "".join(f"<li>{e(names)}: {e(why)}" for why, names in flows.LEFT_OUT.items()) + "</ul>")
@@ -135,7 +135,7 @@ def main():
         print(f"{f['flow']:30s} {f['kind']:8s} {f['size']:8.0f} at {f['at']:5d} ms  x{f['times']}  {f['source']:5s} {f['view']} {f['axis']}"
               f" +{f['others']}  film {f.get('shown', '-')}")
     still = sorted({r["batch"] + ": " + flow for r in json.loads((root / "results.json").read_text()) for flow in r["still"]})
-    print("-- played, and nothing moved:", ", ".join(still) or "none")
+    print("-- fewer than four frames drawn, no animation or it did not happen:", ", ".join(still) or "none")
     print("-- missed refreshes")
     for (_, flow, look), t in sorted(times.items(), key=lambda kv: -kv[1]["share"])[:25]:
         print(f"{flow:30s} {look:16s} first {t['first']:5.0f} ms  missed {t['missed']:4.0f} ({t['share']:3.0f} %)  longest {t['worst']:4.0f} ms"

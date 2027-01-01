@@ -171,18 +171,6 @@ wait 1000
 = drawer-open
 swipe {home.low} {centre} {high} 160
 wait 1300
-= drawer-fling
-swipe {centre} {low} {centre} {high} 110
-wait 1400
-= drawer-fling-back
-swipe {centre} {high} {centre} {low} 110
-wait 1400
-= drawer-sections
-swipe {home.free.right} {home.free.left} 120
-wait 1000
-= drawer-sections-back
-swipe {home.free.left} {home.free.right} 120
-wait 1000
 = drawer-close
 key BACK
 wait 500
@@ -201,6 +189,29 @@ key BACK
 wait 1400
 """, covers="""AppDrawerController AppDrawerContentView AppDrawerCategoryView AppDrawerRopeModel AppDrawerRopeColumnView
     AsyncIconBinder AppShelf GlassMotionPlayer"""),
+
+    # Opened by a command: if the drawer did not come, the sweeps below would be Home's own.
+    "drawer-inside": dict(place="home:1", needs="", steps="""
+= drawer-open-by-key
+action run app.open_app_drawer
+wait 1300
+= drawer-sections
+swipe {home.free.right} {home.free.left} 120
+wait 1000
+= drawer-sections-back
+swipe {home.free.left} {home.free.right} 120
+wait 1000
+= drawer-fling
+swipe {centre} {low} {centre} {high} 110
+wait 1400
+= drawer-fling-back
+swipe {centre} {high} {centre} {low} 110
+wait 1400
+key BACK
+wait 500
+key BACK
+wait 900
+""", covers="AppDrawerController AppDrawerContentView AppDrawerCategoryView"),
 
     "letters": dict(place="home:1", asks="letters", needs="letting go on a letter may open an app", steps="""
 = letters-scrub
@@ -404,6 +415,8 @@ action run terminal.search_scrollback
 wait 1200
 = search-text-close
 key BACK
+wait 500
+key BACK
 wait 1100
 = quick-select
 action run terminal.hints
@@ -462,7 +475,7 @@ keyboard hide
 wait 900
 """, covers="FloatingKeyboardController TermuxInAppKeyboard KeyboardColours KeyboardGeometryChoreographer"),
 
-    "assistant": dict(place="home:1", needs="the Assistant's page turned on; sends no question", steps="""
+    "assistant": dict(place="home:1", films="private", needs="the Assistant's page turned on; sends no question", steps="""
 = assistant-open
 action run wall.assistant
 wait 1500
@@ -518,7 +531,7 @@ config set dock.style floating
 wait 1800
 """, covers="FrameCrossfade WallpaperBackdropView LivePicture GlassMotionGate"),
 
-    "apps": dict(place="home:1", asks="leave", needs="leaves the launcher for an app and comes back", steps="""
+    "apps": dict(place="home:1", asks="leave", films="private", needs="leaves the launcher for an app and comes back", steps="""
 = app-open
 tap {home.icon}
 wait 2000
@@ -534,7 +547,7 @@ wait 1900
 """, covers="""LauncherTransitionController GestureNavContractCompat AppShelf HomeLandingGate LayeredEntranceAnimator
     SceneLayerView"""),
 
-    "unlock": dict(place="home:1", asks="screen", needs="the screen goes off and on, and the phone must have no lock code", steps="""
+    "unlock": dict(place="home:1", asks="screen", films="private", needs="the screen goes off and on, and the phone must have no lock code", steps="""
 = screen-off-on
 key POWER
 wait 1800
@@ -665,11 +678,14 @@ def rounds(batch, kind):
 
 def plan(quick=False, allow=(), looks=()):
     """[(batch, look, state, kind)] in the order they are run: every batch timed and filmed in the owner's look, then the
-    batches of CORE filmed in every mix of settings. With `looks`, the batches of CORE timed and filmed in those."""
+    batches of CORE filmed in every mix of settings. With `looks`, the batches of CORE timed and filmed in those.
+    A batch with "asks" is played, and one with "films" filmed, only with that word in `allow`."""
+    may = lambda batch, kind: BATCHES[batch].get("asks", "") in ("", *allow) and (
+        kind == "time" or BATCHES[batch].get("films", "") in ("", *allow))
     if looks:
         return [(batch, look, MIXES.get(look, ("", ""))[1], kind) for look in looks for batch in (BATCHES if look == "own" else CORE)
-                for kind in ("time", "film") if BATCHES[batch].get("asks", "") in ("", *allow)]
-    own = [(batch, "own", "", kind) for kind in ("time", "film") for batch in BATCHES if BATCHES[batch].get("asks", "") in ("", *allow)]
+                for kind in ("time", "film") if may(batch, kind)]
+    own = [(batch, "own", "", kind) for kind in ("time", "film") for batch in BATCHES if may(batch, kind)]
     if quick:
         return [r for r in own if r[0] in CORE]
     return own + [(batch, mix, state, "film") for mix, (_, state) in MIXES.items() for batch in CORE]

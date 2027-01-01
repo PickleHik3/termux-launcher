@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """Plays the motion pass on a phone and brings back its traces and films. measure.py reads them, report.py shows them.
 
-    run.py DEVICE OUTDIR [--quick] [--only REGEX] [--kind time,film] [--look NAMES] [--allow leave,screen,turn,letters]
-    run.py DEVICE OUTDIR --restore       put the launcher's settings back as OUTDIR/settings.tsv has them
+    run.py DEVICE OUTDIR [--quick] [--only REGEX] [--kind time,film] [--look NAMES] [--allow leave,screen,turn,letters,private]
     run.py DEVICE OUTDIR --check         only see whether the pass can run here, and print where things are on the screen
+    run.py DEVICE OUTDIR --rehearse      play everything once with nothing recorded, and look before every flow: first thing
+                                         on a phone the pass was never on. The pictures are in OUTDIR/rehearsal
+    run.py DEVICE OUTDIR --restore       put back what OUTDIR/settings.tsv and OUTDIR/phone.tsv still hold
 
 Each batch of flows.py is played twice: "time" with a trace alone, several rounds; "film" with the launcher's motion probe
-writing where every view stands, and the screen recorded. They are apart because the probe and the recorder cost frames. A run that is in OUTDIR already is not played again, so a pass that was stopped
-goes on where it was.
+writing where every view stands, and the screen recorded. They are apart because the probe and the recorder cost frames.
+A run that is in OUTDIR already is not played again, so a pass that was stopped goes on where it was.
 
 It drives the phone: ask its owner first. It takes the lease for one run at a time. Before each batch it closes what is open,
 goes to the batch's place and looks at the screen: where that is not as expected it touches nothing. It stops when the
 lease is refused, when the launcher is not in front, and when a terminal of the owner's is gone or one more is there. It
-puts back every setting it changed, the launcher's and the phone's, also when it is stopped, and says what it could not. The recordings stay on the phone while it plays, for
-a copy under way takes the link and the processor, and come over every ten runs and at the end.
+puts back every setting it changed, the launcher's and the phone's, also when it is stopped, and says what it could not.
+The recordings stay on the phone while it plays, for a copy under way takes the link and the processor, and come over every
+ten runs and at the end. They show the owner's Home and the names in their palette: delete them when they are read. Other
+apps and the Assistant's chats are filmed only with "private" in --allow.
 
 Needs `ad` of the android-control skill (AD), and a way into the launcher's own shell: an ssh alias (MOTION_SSH; pong's and
 the HTC's are known) or, on a build that can be debugged, run-as.
@@ -45,7 +49,10 @@ TOUCHES = ("tap", "hold", "swipe", "down", "move", "up", "key", "wait")
 COMMANDS = ("action", "config", "keyboard")
 PRELUDE = (f"P=/data/data/{PKG}/files; export HOME=$P/home PREFIX=$P/usr TMPDIR=$P/usr/tmp PATH=$P/usr/bin:/system/bin "
            "LD_PRELOAD=$P/usr/lib/libtermux-exec-ld-preload.so TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable; cd $HOME")
-MARK = "m() { echo \"B|$$|ad mark $1\" > /sys/kernel/tracing/trace_marker; echo \"E|$$\" > /sys/kernel/tracing/trace_marker; }"
+SOCKET = f"{os.environ.get('XDG_RUNTIME_DIR', '/tmp')}/motion-%C"  # one connection for the whole pass
+# Quiet where no trace records, as in a rehearsal.
+MARK = ("m() { echo \"B|$$|ad mark $1\" > /sys/kernel/tracing/trace_marker; echo \"E|$$\" > /sys/kernel/tracing/trace_marker; :; }"
+        " 2>/dev/null")
 
 
 class Stop(Exception):
@@ -91,7 +98,8 @@ class Phone:
         if not self.ssh:
             return self.ad("runas", PKG, script, check=check, timeout=timeout)
         # Through sh: the owner's own shell may be another (fish on pong).
-        p = subprocess.run(["ssh", self.ssh, "sh -s"], input=script, text=True, capture_output=True, timeout=timeout)
+        p = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ControlMaster=auto", "-o", f"ControlPath={SOCKET}",
+                            "-o", "ControlPersist=60", self.ssh, "sh -s"], input=script, text=True, capture_output=True, timeout=timeout)
         if check and p.returncode:
             raise Stop(f"ssh {self.ssh}, exit {p.returncode}: {(p.stderr or p.stdout).strip()[-300:]}")
         return p.stdout
@@ -219,7 +227,8 @@ def workspace_points(nodes, prefix, height, dp, strip=None):
         if box:
             at[prefix + name] = centre(box)
     for n in (1, 2):
-        box = find(nodes, rf"^motion-{'ab'[n - 1]}\b.*window", "clickable")
+        # The Dock's tabs of a folded window, or the windows in the top bar.
+        box = find(nodes, rf"^{n} · motion-", "clickable") or find(nodes, rf"^motion-{'ab'[n - 1]}\b.*window", "clickable")
         if box:
             at[f"{prefix}tab{n}"] = centre(box)
     title = find(nodes, r"^Move window$")
@@ -236,8 +245,10 @@ def workspace_points(nodes, prefix, height, dp, strip=None):
         x, top = centre(host)[0], host[1]
         tall = host[3] - host[1]
         if tall < 120 * dp:
-            if top + 14 * dp < (strip or height):
-                at[prefix + "handle"] = (x, top + 14 * dp)
+            # Above Android's strip, where the handle reaches into it.
+            grip = min(top + 14 * dp, (strip or height) - 8)
+            if grip > top + 2:
+                at[prefix + "handle"] = (x, grip)
                 at[prefix + "handle.up"], at[prefix + "handle.half"] = (x, top - 240 * dp), (x, top - 90 * dp)
         else:
             at[prefix + "handle"], at[prefix + "handle.down"] = (x, top + 6 * dp), (x, height - 30 * dp)
@@ -500,9 +511,9 @@ class Pass:
 
     # playing
 
-    def play(self, name, times, at, kind="time"):
+    def play(self, name, times, at, kind="time", only=None):
         """The batch's flows, so many times over, each named in the trace as NAME#ROUND before its first step."""
-        for channel, lines in self.script(name, times, at, kind):
+        for channel, lines in self.script(name, times, at, kind, only):
             if channel == "touch":
                 said = self.phone.play(lines)
                 if "not in front" in said:
@@ -512,11 +523,13 @@ class Pass:
             else:
                 self.phone.shell(MARK + "\n" + "\n".join(lines))
 
-    def script(self, batch, times, at, kind="time"):
+    def script(self, batch, times, at, kind="time", only=None):
         """[(channel, lines)]: runs of steps that one connection can play without a break."""
         parts = []
         for turn in range(1, times + 1):
             for name, steps in flows.flows_of(batch):
+                if kind == "film" and flows.private(name) or only and name != only:
+                    continue
                 head = f"{name}#{turn}"
                 if flows.BATCHES[batch].get("stays") and steps[0].split()[0] in COMMANDS + ("SPLIT", "CLOSE"):
                     # Somebody who took the phone in the middle of a batch is somewhere else by now.
@@ -526,8 +539,6 @@ class Pass:
                         parts[-1][1].append(guard)
                     else:
                         parts.append(("termux", [guard]))
-                if kind == "film" and flows.private(name):
-                    continue
                 for step in steps:
                     channel, line = self.line(step, at)
                     # Starting the touch player takes seconds, so a key among commands goes through the shell.
@@ -552,6 +563,8 @@ class Pass:
                         wait = re.fullmatch(r"wait (\d+)", line)
                         lines.append(f"sleep {int(wait[1]) / 1000}" if wait else line)
                     head = ""
+        if not parts:
+            return parts
         # The end of the last flow.
         channel, lines = parts[-1]
         lines.append("mark end#0" if channel == "touch" else "m end#0")
@@ -676,6 +689,67 @@ class Pass:
             os.replace(f"{here}.part", here)
         self.phone.shell(f"rm -f {there}", check=False)
 
+    # the rehearsal
+
+    def wrong(self, steps, at):
+        """Looks for what the first touch of these steps is meant for; says what is wrong with it, or nothing."""
+        names = re.findall(r"\{((?:home|ws|wskb)\.[^}]+)\}", next((s for s in steps if s.split()[0] in TOUCHES), ""))
+        # The places Home's sweeps start from are chosen once for both pages, and the drawer is swept there too.
+        names = [n for n in names if not n.startswith(("home.free", "home.low"))]
+        if not names:
+            return ""
+        now = self.seen(names[0].split(".")[0] + ".")
+        for n in names:
+            if n not in now:
+                return f"{n} is not on the screen"
+            if max(abs(a - b) for a, b in zip(now[n], at["named"][n])) > 12 * self.dp:
+                return f"{n} is at {now[n]}, not at {at['named'][n]}"
+        return ""
+
+    def rehearse(self, name, state):
+        """Plays a batch once, flow by flow, with nothing recorded: looks at the screen before each, counts the owner's
+        terminals after it, and keeps a picture. For a phone this pass was never on."""
+        batch, phone = flows.BATCHES[name], self.phone
+        whole = batch.get("asks")
+        shots = f"{TEMP}/motion-shots"
+        phone.take()
+        try:
+            phone.shell(f"input keyevent HOME; mkdir -p {shots}; sleep 0.7")
+            if not phone.in_front():
+                raise Stop("the launcher is not in front")
+            self.set(flows.LOOKS["own"])
+            self.prepare(batch, state or batch.get("state", ""), False)
+            at = self.where(batch, state or batch.get("state", ""))
+            self.script(name, 1, at)
+            for i, (flow, steps) in enumerate(flows.flows_of(name)):
+                wrong = self.wrong(steps, at)
+                if wrong:
+                    return f"{flow}: {wrong}"
+                if whole == "turn":
+                    phone.shell("settings put system accelerometer_rotation 0")
+                self.play(name, 1, at, "time", None if whole else flow)
+                picture = f"{shots}/{name}.{i:02d}.{flow}.png"
+                said = phone.shell("dumpsys window | grep mCurrentFocus"
+                                   + ("" if flows.private(flow) or whole or batch.get("films") else f"; screencap -p {picture}"))
+                if FRONT not in said:
+                    phone.shell(f"rm -f {picture}", check=False)
+                    raise Stop(f"the launcher is not in front after {flow}")
+                if whole:
+                    break
+            if name == "theme":
+                self.set(flows.LOOKS["own"], sure=True)
+            # Its own are closed first, so what is left is the owner's.
+            self.same_terminals(phone.termux(self.close_own() + "; sleep 0.3; launcherctl motion-log places"))
+            return "as meant"
+        finally:
+            phone.give()
+
+    def bring_shots(self):
+        shots = f"{TEMP}/motion-shots"
+        shutil.rmtree(self.out / "rehearsal", ignore_errors=True)
+        self.phone.ad("adb", "pull", shots, str(self.out / "rehearsal"), timeout=600)
+        self.phone.shell(f"rm -rf {shots}", check=False)
+
     def finish(self):
         """The phone as it was: its settings, no probe, no terminal of ours. Each part by itself, and without the lease: what
         the pass changed has to go back also when somebody else has the phone by now. Says what is not back."""
@@ -714,6 +788,7 @@ def main():
     ask.add_argument("--look", default="")
     ask.add_argument("--allow", default="")
     ask.add_argument("--restore", action="store_true")
+    ask.add_argument("--rehearse", action="store_true")
     ask.add_argument("--check", action="store_true")
     o = ask.parse_args()
     o.out.mkdir(parents=True, exist_ok=True)
@@ -747,6 +822,14 @@ def main():
         it.settings()
         it.same_terminals(it.phone.termux("launcherctl motion-log places"))
         it.stay_awake()
+        if o.rehearse:
+            for name, state in dict.fromkeys((r[0], r[2]) for r in runs if r[1] == "own"):
+                try:
+                    print(f"{name}: {it.rehearse(name, state)}", flush=True)
+                except Skip as why:
+                    print(f"{name}: left out: {why}", flush=True)
+            it.bring_shots()
+            runs = []
         for n, (name, look, state, kind) in enumerate(runs, 1):
             try:
                 said = it.run(name, look, state, kind)

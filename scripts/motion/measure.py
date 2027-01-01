@@ -133,21 +133,15 @@ def missed(presents, busy, period, began=None):
     """
     when, worst, at, idle = collections.Counter(), 0, None, 0
     began = began or presents
-    # From the launcher's first work on a frame to the screen, as it mostly goes here.
-    usual = statistics.median([p - s for p, s in zip(presents, began)]) if presents else 0
     start = presents[0] if presents else 0
-    for a, b, s in zip(presents, presents[1:], began[1:]):
-        gap = b - a
-        if gap > STILL_MS and gap - covered(busy, a, b) > .5 * gap:
+    for a, b, last, s in zip(presents, presents[1:], began, began[1:]):
+        if b - a > STILL_MS and b - a - covered(busy, a, b) > .5 * (b - a):
             start = b
             continue
-        free = s - a - covered(busy, a, s) if a < s < b else 0
-        if free > period:
-            idle += round(free / period)
-            n = max(0, round((gap - free - max(usual, period)) / period))
-            gap = gap - free
-        else:
-            n = max(0, round(gap / period) - 1)
+        n = max(0, round((b - a) / period) - 1)
+        # Whole refreshes between the beginnings of the two frames in which the launcher did nothing at all.
+        free = min(n, int((s - last - covered(busy, last, s)) / period + .1)) if n and began is not presents else 0
+        idle, n, gap = idle + free, n - free, b - a - free * period
         if n:
             when["start" if a - start < 150 else "middle" if b < presents[-1] - 120 else "landing"] += n
         if gap > worst:

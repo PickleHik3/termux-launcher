@@ -100,7 +100,7 @@ class MissedTest(unittest.TestCase):
         busy = [(x, x + 4) for x in began]
         n, _, worst, _, idle = measure.missed(shown, busy, PERIOD, began)
         self.assertEqual(n, 0)
-        self.assertEqual(idle, 7)
+        self.assertEqual(idle, 8)
         # The same gap with the main thread at work all along.
         n, *_, idle = measure.missed(shown, busy[:-1] + [(began[-2], began[-1] + 4)], PERIOD, began)
         self.assertEqual((n, idle), (8, 0))
