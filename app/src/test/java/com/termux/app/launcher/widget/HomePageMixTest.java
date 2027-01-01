@@ -7,10 +7,14 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.app.Application;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
@@ -19,11 +23,23 @@ import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.look.WallPagesMigration;
 import com.termux.app.page.PageKind;
+import com.termux.app.terminal.TerminalPaneController;
+import com.termux.app.tiling.HomePlacePolicy;
+import com.termux.app.tiling.PaneKind;
+import com.termux.app.tiling.Place;
+import com.termux.app.tiling.StackAxis;
+import com.termux.app.tiling.TilingDesktopStore;
+import com.termux.app.tiling.TilingStack;
+import com.termux.app.tiling.desktop.HomeRow;
+import com.termux.app.tiling.desktop.TilingDesktop;
+import com.termux.app.tiling.desktop.TilingPaneContent;
 import com.termux.app.wall.PaneWallController;
 import com.termux.app.wall.PaneWallLayout;
 import com.termux.app.wall.WallFacts;
 import com.termux.app.wall.WallPages;
 import com.termux.app.wall.WallPagesStore;
+import com.termux.terminal.TerminalSession;
+import com.termux.view.TerminalView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -33,9 +49,12 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.function.Predicate;
 
@@ -54,6 +73,7 @@ public class HomePageMixTest {
         final LauncherWidgetRepository repository;
         final PaneWallController wall;
         final WidgetPaneController home;
+        TilingDesktop desktop;
         boolean assistant;
         int icons;
 
@@ -76,6 +96,9 @@ public class HomePageMixTest {
                 @Override public void captureWidgetSurfaceOrigin() { }
                 @Override public void restoreWidgetSurfaceOrigin() { }
                 @Override public void onHomePageInFront(int id) { wall.onHomePageInFront(id); }
+                @Override public void onWidgetPageRendered() {
+                    if (desktop != null) desktop.onHomePagesChanged(home.isHomePageSettling());
+                }
             });
             controller = home;
             wall.setHome(new HomeWallSeam(() -> home, store::current, repository::pageIds));
@@ -93,6 +116,49 @@ public class HomePageMixTest {
             root.layout(0, 0, 1080, 2200);
             wall.goHome(false);
             idle();
+            ReflectionHelpers.callStaticMethod(TilingDesktop.class, "forgetProcessCopy");
+            desktop = new TilingDesktop(activity, new DesktopHost(),
+                new TilingDesktopStore(new File(activity.getCacheDir(), "tiling-" + System.nanoTime() + ".json")), true, HomePlacePolicy.StartIn.HOME);
+            layout.addView(desktop.view());
+            desktop.setHomeTurner(page -> wall.goToHomePageAt(page, false));
+            desktop.onServiceConnected();
+            desktop.onShellsReady();
+            idle();
+        }
+
+        void end() {
+            home.destroy();
+            desktop.onDestroy();
+        }
+
+        TilingStack stack() { return ReflectionHelpers.callInstanceMethod(desktop, "stack"); }
+
+        /** Home's row as the activity gives it: the pages of Home's grid and the one in front. */
+        private final class DesktopHost implements TilingDesktop.Host, HomeRow {
+            final TerminalPaneController panes = new TerminalPaneController(new TerminalPaneController.Host() {
+                @Override public void configurePaneView(TerminalView view) { }
+                @Override public void onActivePaneChanged() { }
+            }, new FrameLayout(activity), LayoutInflater.from(activity));
+            final FrameLayout floats = new FrameLayout(activity);
+            final Map<String, TerminalSession> live = new HashMap<>();
+
+            @Override public TerminalPaneController panes() { return panes; }
+            @Override public boolean shellsReady() { return true; }
+            @Override public TerminalSession liveShell(@NonNull String handle) { return live.get(handle); }
+            @Override public TerminalSession createShell(String cwd, boolean welcome) {
+                TerminalSession shell = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
+                shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+                live.put(shell.mHandle, shell);
+                return shell;
+            }
+            @Override public void killShell(@NonNull TerminalSession shell) { live.remove(shell.mHandle); }
+            @Override public void confirmClose(@NonNull TerminalSession shell, Rect over, @NonNull Runnable close) { close.run(); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public TilingPaneContent content(@NonNull PaneKind kind) { return null; }
+            @NonNull @Override public HomeRow homeRow() { return this; }
+            @Override public ViewGroup homeFloatLayer() { return floats; }
+            @NonNull @Override public List<Integer> homePageIds() { return repository.pageIds(); }
+            @Override public int homePageInFront() { return home.homePageIndex(); }
         }
 
         /** The activity's page owner over the same store. */
@@ -156,6 +222,8 @@ public class HomePageMixTest {
             if (wallPage() >= 0) assertEquals(after + ": the wall", id, wallPage());
             assertEquals(after + ": the wall's Home frame", id, wall.wall().boundPageId(PageKind.HOME));
             assertEquals(after + ": the page drawn", home.homePageIndex(), pane.currentPage());
+            assertEquals(after + ": the desktop's pages", repository.pageIds(), stack().homePageIds());
+            assertEquals(after + ": the desktop's page", home.homePageIndex(), stack().homePage());
             for (LauncherWidgetRecord record : repository.recordsOnPage(home.homePageIndex())) {
                 assertNotNull(after + ": icon " + record.appWidgetId + " is drawn", pane.grid().cellForId(record.appWidgetId));
             }
@@ -246,11 +314,31 @@ public class HomePageMixTest {
         stands(world, 2, "a cancelled drop");
     }
 
+    /** In a Workspace, the page Home stood on goes: a pane sent to Home lands on the page Home shows. */
+    @Test
+    public void aPaneSentToHomeLandsOnThePageHomeShows() {
+        World world = on(3, 2);
+        assertTrue("a Workspace is in front", world.desktop.goTo(Place.workspace(1)));
+        world.idle();
+        assertTrue(world.desktop.isWorkspaceInFront());
+        world.uninstalled("com.app1");
+        world.idle();
+        assertEquals("Home went to the page on its left", 1, world.home.homePageId());
+        TilingStack stack = world.stack();
+        long pane = stack.workspace(1).panes().get(0).id();
+        // As the pane's menu does (PaneMenu.sendTo).
+        assertTrue(world.desktop.movePane(pane, Place.home(stack.homePage())));
+        world.idle();
+        assertEquals("the Float is on the page Home shows", Place.home(world.home.homePageIndex()), stack.placeOf(pane));
+        stands(world, 1, "the page behind the Workspace gone");
+    }
+
     @Test
     public void inAnyOrderEveryHolderIsOnOnePage() {
         for (int seed = 0; seed < 60; seed++) {
             Random random = new Random(seed);
             World world = new World(1 + random.nextInt(4));
+            if (seed % 3 == 0) world.desktop.setStackAxis(StackAxis.BESIDE);
             StringBuilder log = new StringBuilder("seed " + seed + ":");
             for (int step = 0; step < 25; step++) {
                 int before = world.home.homePageId();
@@ -264,7 +352,7 @@ public class HomePageMixTest {
                 }
                 if (!turns && onHome) assertTrue(log + " still on Home", world.wallPage() >= 0);
             }
-            world.home.destroy();
+            world.end();
         }
     }
 
@@ -274,7 +362,7 @@ public class HomePageMixTest {
         int count = world.count();
         int page = random.nextInt(count);
         int id = repository.pageIdAt(page);
-        switch (random.nextInt(16)) {
+        switch (random.nextInt(19)) {
             case 0: case 1:
                 ReflectionHelpers.<WidgetPaneView.Listener>getField(world.pane, "listener").onPageChangeRequested(page);
                 return "turn by a swipe to " + id;
@@ -325,7 +413,15 @@ public class HomePageMixTest {
             case 12:
                 world.wall.goToHomePageOne(false);
                 return "go back to page 1";
+            case 15: case 16:
+                if (world.desktop.isWorkspaceInFront()) return world.desktop.goTo(Place.home(world.stack().homePage())) ? "back to Home" : "no way Home";
+                return world.desktop.goTo(Place.workspace(1)) ? "a Workspace opened" : "no Workspace";
+            case 17:
+                if (world.stack().workspace(1).panes().isEmpty()) return "no pane to send";
+                world.desktop.movePane(world.stack().workspace(1).panes().get(0).id(), Place.home(world.stack().homePage()));
+                return "a pane sent to Home";
             case 13: case 14: {
+                if (world.desktop.isWorkspaceInFront()) return "no drag on Home behind a Workspace";
                 List<LauncherWidgetRecord> here = repository.recordsOnPage(world.home.homePageIndex());
                 if (here.isEmpty() || world.wallPage() < 0) return "nothing to drag";
                 int item = here.get(0).appWidgetId;

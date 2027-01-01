@@ -2180,6 +2180,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         boolean floats = homeFloatsShown();
         boolean pages = syncHomePages();
         if (!syncHomePage() && !pages) return;
+        if (!pages && isWorkspaceInFront()) {
+            // The render that brings Home in front shows that page's Floats; a drag toward Home, until it lands, the page's before.
+            scheduleSave();
+            return;
+        }
         if (turning && !pages && !floats && !homeFloatsShown()) {
             mRenderAtRest = true;
             return;
@@ -2222,12 +2227,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mStack.clearHomeFocus()) scheduleSave();
     }
 
-    /** On Home, the stack's Home page follows the one Home shows; true when it moved. */
+    /** The stack's Home page is the one Home shows, behind a Workspace too; true when it moved. */
     private boolean syncHomePage() {
-        if (isWorkspaceInFront() || mStack.homePageCount() == 0) return false;
-        int page = Math.max(0, Math.min(mHost.homeRow().homePageInFront(), mStack.homePageCount() - 1));
-        if (mStack.current().homePage() == page) return false;
-        return mStack.goTo(Place.home(page));
+        return mStack.showHomePage(mHost.homeRow().homePageInFront());
     }
 
     /** Full screen on, or off; false on Home or with no pane in focus. */
@@ -5811,11 +5813,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             List<TilingPane> home = new ArrayList<>();
             boolean homeLive = mHeldLevels.contains(0);
             if (homeLive && homeRoom.width > 0f && homeRoom.height > 0f) {
-                int page = workspaceFront
-                    ? Math.max(0, Math.min(mHost.homeRow().homePageInFront(), mStack.homePageCount() - 1))
-                    : mStack.current().homePage();
                 // While the pinned layer shows, Home's pinned Floats stand in it instead.
-                for (TilingPane pane : TilingStack.stacked(mStack.homeFloats(page)))
+                for (TilingPane pane : TilingStack.stacked(mStack.homeFloats(mStack.homePage())))
                     if ((!pinnedOver || !pane.isPinned()) && !pane.isMinimised() && !pane.isFullScreen())
                         home.add(pane);
             }
