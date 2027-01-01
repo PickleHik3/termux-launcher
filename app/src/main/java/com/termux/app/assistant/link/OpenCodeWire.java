@@ -314,7 +314,8 @@ final class OpenCodeWire extends AgentWire {
         java.util.Set<String> left = new java.util.LinkedHashSet<>(places);
         for (JSONObject each : diffs) left.add(text(each, "path"));
         List<AgentCall> out = new ArrayList<>();
-        // Version 1 says of each file what is done to it, and has no diff of one where that does not fit the file.
+        // Version 1 says of each file what is done to it. It takes the indentation all lines of a patch share off that, and has
+        // no diff of one that does not fit the file any more: of most changes within a block.
         for (JSONObject each : files) {
             String from = text(each, "filePath"), moved = text(each, "movePath"), type = text(each, "type");
             JSONObject diff = null;
@@ -323,7 +324,7 @@ final class OpenCodeWire extends AgentWire {
             left.removeAll(Arrays.asList(from, moved));
             if (type.equals("add")) out.add(AgentCall.write(from, added(text(each, "patch"))));
             else if (type.equals("delete")) out.add(AgentCall.command("rm -- " + AgentCall.quoted(from), null));
-            else changes(from, moved, diff, out);
+            else changes(from, moved, diff, text(each, "patch"), out);
         }
         int at = 0;
         for (JSONObject diff : files.isEmpty() ? diffs : Collections.<JSONObject>emptyList()) {
@@ -332,10 +333,10 @@ final class OpenCodeWire extends AgentWire {
             if (at + 1 < places.size() && !places.get(at).equals(path) && places.get(at + 1).equals(path)) from = places.get(at++);
             if (at < places.size() && places.get(at).equals(path)) at++;
             left.removeAll(Arrays.asList(path, from));
-            if (!from.isEmpty()) changes(from, path, diff, out);
+            if (!from.isEmpty()) changes(from, path, diff, "", out);
             else if (diff.isNull("oldText")) out.add(AgentCall.write(path, text(diff, "newText")));
             else if (text(diff, "newText").isEmpty()) out.add(AgentCall.command("rm -- " + AgentCall.quoted(path), null));
-            else changes(path, "", diff, out);
+            else changes(path, "", diff, "", out);
         }
         // What it does to these is not said, and they are asked about.
         left.remove("");
@@ -343,14 +344,34 @@ final class OpenCodeWire extends AgentWire {
         return out;
     }
 
-    /** The change of the file at {@code path}, and where it goes, "" for nowhere. {@code diff}: null where nothing is said of it. */
-    private static void changes(String path, String moved, @Nullable JSONObject diff, List<AgentCall> into) {
+    /** The change of the file at {@code path}, and where it goes, "" for nowhere. {@code patch} is asked where there is no {@code diff}. */
+    private static void changes(String path, String moved, @Nullable JSONObject diff, String patch, List<AgentCall> into) {
         String before = diff == null ? "" : text(diff, "oldText"), after = diff == null ? "" : text(diff, "newText");
-        if (moved.isEmpty() || diff == null || !before.equals(after)) into.add(AgentCall.edit(path, changed(before, after)));
+        if (diff == null) into.add(AgentCall.edit(path, pieces(patch)));
+        else if (moved.isEmpty() || !before.equals(after)) into.add(AgentCall.edit(path, changed(before, after)));
         if (!moved.isEmpty()) into.add(AgentCall.command("mv -- " + AgentCall.quoted(path) + " " + AgentCall.quoted(moved), null));
     }
 
-    /** All that a new file has, by its {@code patch}: a diff is made of what stands there, which goes. */
+    /** What goes and what comes in each piece of {@code patch}; two times nothing where it has none. */
+    private static String[] pieces(String patch) {
+        List<String> out = new ArrayList<>();
+        StringBuilder goes = new StringBuilder(), comes = new StringBuilder();
+        boolean in = false;
+        for (String line : (patch + "\n@@").split("\n")) {
+            if (line.startsWith("@@")) {
+                if (!goes.toString().contentEquals(comes)) Collections.addAll(out, changed(goes.toString(), comes.toString()));
+                goes.setLength(0);
+                comes.setLength(0);
+                in = true;
+            } else if (in && !line.isEmpty() && !line.startsWith("\\")) {
+                if (!line.startsWith("+")) goes.append(line, 1, line.length()).append('\n');
+                if (!line.startsWith("-")) comes.append(line, 1, line.length()).append('\n');
+            }
+        }
+        return out.isEmpty() ? new String[] {"", ""} : out.toArray(new String[0]);
+    }
+
+    /** What a new file has, by its {@code patch}, less the indentation all its lines share: a diff is made of what stands there, which goes. */
     private static String added(String patch) {
         StringBuilder out = new StringBuilder();
         boolean text = false;

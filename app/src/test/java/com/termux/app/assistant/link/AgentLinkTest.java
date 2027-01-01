@@ -265,6 +265,11 @@ public class AgentLinkTest {
             asks("a.txt", "{'filePath':'a.txt','type':'add','patch':'--- a.txt\\n+++ a.txt\\n@@ -0,0 +1,2 @@\\n+over\\n++2\\n\\\\ No newline at end of file\\n'}", diff("a.txt", "'1'", "'over\\n+21'")));
         assertEquals("one without a diff is not the old place of the next", "edit x.txt >, edit y.txt 2>two|",
             asks("x.txt y.txt", "{'filePath':'x.txt','type':'update'},{'filePath':'y.txt','type':'update'}", diff("y.txt", "'1\\n2\\n'", "'1\\ntwo\\n'")));
+        String within = "--- A.java\\n+++ A.java\\n@@ -3,3 +3,3 @@\\n four();\\n-five();\\n+FIVE();\\n six();\\n@@ -20,2 +20,3 @@\\n ten();\\n+more();\\n-- ten;\\n\\\\ No newline at end of file\\n";
+        assertEquals("within a block version 1 has no diff", "edit A.java five();>FIVE();|;- ten;>more();|, edit b.txt 1>",
+            asks("A.java b.txt", "{'filePath':'A.java','type':'update','patch':'" + within + "'},{'filePath':'b.txt','type':'update'}", diff("b.txt", "'1'", "''")));
+        assertEquals("edit A.java five();>FIVE();|;- ten;>more();|, bash mv -- A.java B.java",
+            asks("A.java B.java", "{'filePath':'A.java','movePath':'B.java','type':'move','patch':'" + within + "'}"));
         assertEquals("edit a.txt 2>two|, bash mv -- a.txt b.txt", asks("a.txt b.txt", "{'filePath':'a.txt','movePath':'b.txt','type':'move'}", diff("b.txt", "'1\\n2\\n'", "'1\\ntwo\\n'")));
         assertEquals("a new one in the place of another", "write a.txt over|", asks("a.txt", "", diff("a.txt", "null", "'over\\n'")));
         assertEquals("write new.txt , bash rm -- empty.txt", asks("new.txt empty.txt", "", diff("new.txt", "null", "''"), diff("empty.txt", "''", "''")));
@@ -302,9 +307,13 @@ public class AgentLinkTest {
         for (String each : places.split(places.contains(",") ? "," : " ")) if (!each.isEmpty()) where.add("{'path':'" + each + "'}");
         for (AgentCall each : OpenCodeWire.patch(new JSONObject("{'locations':[" + String.join(",", where) + "],'rawInput':{'files':[" + files
             + "]},'content':[" + String.join(",", diffs) + "]}"))) {
-            JSONObject edit = each.args.has("edits") ? each.args.getJSONArray("edits").getJSONObject(0) : null;
-            out.add((each.tool + " " + each.args.optString("command", each.args.optString("path") + " " + (edit == null ? each.args.optString("content")
-                : edit.getString("oldText").replaceAll("\n$", edit.getString("newText").isEmpty() ? "|" : "") + ">" + edit.getString("newText")))).replace("\n", "|"));
+            List<String> edits = new ArrayList<>();
+            for (int i = 0; each.args.has("edits") && i < each.args.getJSONArray("edits").length(); i++) {
+                JSONObject edit = each.args.getJSONArray("edits").getJSONObject(i);
+                edits.add(edit.getString("oldText").replaceAll("\n$", edit.getString("newText").isEmpty() ? "|" : "") + ">" + edit.getString("newText"));
+            }
+            out.add((each.tool + " " + each.args.optString("command", each.args.optString("path") + " " + (edits.isEmpty() ? each.args.optString("content")
+                : String.join(";", edits)))).replace("\n", "|"));
         }
         return String.join(", ", out);
     }

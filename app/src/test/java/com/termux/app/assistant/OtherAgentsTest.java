@@ -219,7 +219,7 @@ public class OtherAgentsTest {
     }
 
     private void untilEnded(long of) throws InterruptedException {
-        until("chat " + of + " has its answer", () -> !engine.isGenerating(of) && last(of) != null && !AssistantMessage.STATE_WAITING.equals(last(of).state));
+        until("chat " + of + " has its answer", () -> !engine.isGenerating(of) && last(of) != null && !java.util.Arrays.asList(AssistantMessage.STATE_WAITING, AssistantMessage.STATE_STREAMING).contains(last(of).state));
     }
 
     private void ask(String question) throws InterruptedException {
