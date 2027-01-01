@@ -1750,28 +1750,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         syncFoldRow();
     }
 
-    /** What stands over the bar follows it; also where an animator fades it, which {@link #setAlpha} doesn't hear. */
-    void overlaysFollow() {
-        if (mAssistantDrawer != null) mAssistantDrawer.barMoved();
-    }
-
-    @Override
-    public void setAlpha(float alpha) {
-        super.setAlpha(alpha);
-        overlaysFollow();
-    }
-
-    @Override
-    public void setClipBounds(@Nullable Rect bounds) {
-        super.setClipBounds(bounds);
-        overlaysFollow();
-    }
-
     /** The pills ride with the bar. */
     @Override
     public void setTranslationY(float translationY) {
         super.setTranslationY(translationY);
-        overlaysFollow();
         if (mFoldRow != null) mFoldRow.setTranslationY(translationY + mFoldRowOffPx);
     }
 
@@ -1779,7 +1761,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     public void setTranslationX(float translationX) {
         super.setTranslationX(translationX);
-        overlaysFollow();
         if (mFoldRow != null) mFoldRow.setTranslationX(translationX);
     }
 
@@ -6194,6 +6175,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mSnapShown = true;
     }
 
+    /** A picture of the bar is being made that is kept after it changed: what moves by itself is in it as it is now. */
+    private boolean mPictures;
+
+    /** Whether an item that moves by itself may do so apart from the bar: this draw is the one on screen, each item in its place. */
+    private boolean movesApart() {
+        return !mGlide.running() && !mStaged && !mPictures;
+    }
+
     // ---- placing ---------------------------------------------------------------------------------
 
     /** The glass's rim keeps to the outline: a morph moves the outline's top inside bounds that stand still. */
@@ -6319,7 +6308,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        overlaysFollow();
         // The bar moved or the room settled: the staged layout's place in the window may differ.
         if (mStaged) postStageGeometry();
     }
@@ -7051,14 +7039,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return;
         }
         cutUnderField(canvas, top);
-        mRests = !mStaged && !mGlide.running() && !mRoomMove.running() && !mRail.scrolls() && !morphing() && mItemHole.isEmpty();
         drawContent(canvas);
-        mRests = false;
         canvas.restoreToCount(save);
     }
-
-    /** The draw that goes on is the bar's on the screen, with every item where it stands; or it makes a picture of the bar. */
-    private boolean mRests, mPictures;
 
     /**
      * A morph between two states' parts: the leaving ones (recorded once as it began) fade out and
@@ -7409,10 +7392,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (!mAssistantMark.isEmpty()) mMarks.drawAssistant(canvas, mAssistantMark, mStripBandTo - mStripBandFrom);
         }
         boolean live = !mPicturing && !mLeaves;
-        // What moves by itself is drawn into a picture as it is now.
-        boolean shown = live && !mPictures && canvas.isHardwareAccelerated();
-        if (live) mPlayer.beginDraw();
-        if (shown) mAssistantDrawer.beginDraw(mRests, roomTopPx());
+        if (live) {
+            mPlayer.beginDraw();
+            mAssistantDrawer.beginDraw(movesApart());
+        }
         int items = mStatusItems.count();
         // A picture for the editor's list is drawn with another item's cells: the bar's own stay as drawn.
         if (live) mDrawnMoves = readingMoves();
@@ -7449,8 +7432,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         } else {
             mReadingDrawer.releaseCover();
         }
-        if (live) mPlayer.endDraw();
-        if (shown) mAssistantDrawer.endDraw(mRests, now);
+        if (live) {
+            mPlayer.endDraw();
+            mAssistantDrawer.endDraw(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+        }
         mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE
             && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));
     }
@@ -7492,7 +7477,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mPicturing) {
             MediaTitleItem.drawStill(canvas, mPlayerPill, state, mKit, this, mReadingDrawer::drawRoundCover);
         } else {
-            mPlayer.draw(canvas, mPlayerPill, state, cell.media.bars(), !mGlide.running() && !mStaged && !mPictures);
+            mPlayer.draw(canvas, mPlayerPill, state, cell.media.bars(), movesApart());
         }
     }
 
