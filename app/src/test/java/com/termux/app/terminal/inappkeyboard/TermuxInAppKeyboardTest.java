@@ -546,6 +546,42 @@ public class TermuxInAppKeyboardTest {
         assertTrue(mController.isVisible());
     }
 
+    /**
+     * Raised, and Home comes in front before the first frame of its rise: the move has no way back to go, so it takes
+     * its preview off inside the ask, as a page's. The keyboard is away for Home all the same, and comes back.
+     */
+    @Test
+    public void aRiseThatHomeTurnsRoundAtOnceIsAwayForHome() {
+        createdWithStore();
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mController.setMover(new TermuxInAppKeyboard.Mover() {
+            private boolean mMoving;
+            private boolean mLanding;
+            @Override public boolean move(boolean show, @NonNull Enum<?> reason) {
+                if (mLanding) return false;
+                if (show) {
+                    mController.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+                    mMoving = true;
+                    return true;
+                }
+                if (!mMoving) return false;
+                mLanding = true;
+                mMoving = false;
+                mController.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
+                mLanding = false;
+                return true;
+            }
+            @Override public boolean moving() { return mMoving; }
+            @Override public boolean opening() { return mMoving; }
+        });
+        mController.show(TermuxInAppKeyboard.ShowReason.TOOL);
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, RETURN, USER_EVENT);
+        assertFalse(mController.isVisible());
+        assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT, RETURN, USER_EVENT);
+        assertTrue("the Workspace has it again", mController.isHeadingUp());
+    }
+
     // ---- Round 6: the keyboard confirms what happened, the owner keeps the one record ---------
 
     private static final TermuxInAppKeyboard.ShowReason RETURN = TermuxInAppKeyboard.ShowReason.RETURN;
