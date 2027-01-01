@@ -18,6 +18,9 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.chrome.WallpaperFrame;
+import com.termux.app.chrome.WallpaperPan;
+import com.termux.app.chrome.WallpaperParallax;
 import com.termux.app.launcher.home.HomeWallSeam;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -36,6 +39,7 @@ import com.termux.app.tiling.desktop.TilingPaneContent;
 import com.termux.app.wall.PaneWallController;
 import com.termux.app.wall.PaneWallLayout;
 import com.termux.app.wall.WallFacts;
+import com.termux.app.wall.WallLanding;
 import com.termux.app.wall.WallPages;
 import com.termux.app.wall.WallPagesStore;
 import com.termux.terminal.TerminalSession;
@@ -50,6 +54,7 @@ import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.io.File;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -76,8 +81,16 @@ public class HomePageMixTest {
         TilingDesktop desktop;
         boolean assistant;
         int icons;
+        /** Whether things move, as on most phones, or land at once. */
+        final boolean moves;
+        /** The wallpaper, and every column of it that stood behind the place in front, in order. */
+        final WallpaperPan picture = new WallpaperPan(new WallpaperParallax(), new Picture());
+        final List<Float> stood = new ArrayList<>();
 
-        World(int pages) {
+        World(int pages) { this(pages, false); }
+
+        World(int pages, boolean moves) {
+            this.moves = moves;
             activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
             store.replace(WallPagesMigration.seed("home", 0, "home", pages));
             repository = new LauncherWidgetRepository(new Memory(), new Owner());
@@ -91,7 +104,8 @@ public class HomePageMixTest {
             LauncherWidgetHostController widgets = new LauncherWidgetHostController(activity, repository,
                 new WidgetTestFixtures.Platform(activity));
             home = new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
-                @Override public boolean reducedMotion() { return true; }
+                @Override public boolean reducedMotion() { return !moves; }
+                @Override public void onHomePageShifted() { if (home != null) picture.follow(false); }
                 @Override public boolean isWidgetSurfaceShowing() { return true; }
                 @Override public void captureWidgetSurfaceOrigin() { }
                 @Override public void restoreWidgetSurfaceOrigin() { }
@@ -102,6 +116,9 @@ public class HomePageMixTest {
             });
             controller = home;
             wall.setHome(new HomeWallSeam(() -> home, store::current, repository::pageIds));
+            wall.setLanding(new WallLanding() {
+                @Override public void moved(float offsetPx) { picture.follow(true); }
+            });
             store.addListener(new WallPagesStore.Listener() {
                 @Override public void onChanged(@NonNull WallPages pages) {
                     repository.onHomePagesChanged();
@@ -115,6 +132,7 @@ public class HomePageMixTest {
                 View.MeasureSpec.makeMeasureSpec(2200, View.MeasureSpec.EXACTLY));
             root.layout(0, 0, 1080, 2200);
             wall.goHome(false);
+            picture.follow(false);
             idle();
             ReflectionHelpers.callStaticMethod(TilingDesktop.class, "forgetProcessCopy");
             desktop = new TilingDesktop(activity, new DesktopHost(),
@@ -186,7 +204,27 @@ public class HomePageMixTest {
             }
         }
 
-        @Override public boolean reducedMotion() { return true; }
+        /** Where the picture stands, as the activity reads it off the wall. */
+        private final class Picture implements WallpaperPan.Host {
+            @Override public float column() { return wall.rowPosition() - wall.homeRowStop(0); }
+            @Override public float row() { return 0f; }
+            @Override public int homePages() { return wall.rowCount() - wall.homeRowStop(0); }
+            @NonNull @Override public WallpaperFrame frame() { return WallpaperFrame.of(0, 0, 1080, 2200, true, null, null, 0, 0); }
+            @Override public int widthPx() { return 1080; }
+            @Override public int heightPx() { return 2200; }
+            @Override public boolean reducedMotion() { return !moves; }
+            @Override public float springTime() { return 1f; }
+            @Override public void placed(float column, float row) { stood.add(column); }
+            @Override public void restsAt(float acrossPx, float downPx) { }
+            @Override public void redraw(boolean pagesReaimed) { }
+        }
+
+        /** Time for a page's slide and a glide of the picture to end. */
+        void pass() {
+            for (int frame = 0; frame < 120; frame++) shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
+        }
+
+        @Override public boolean reducedMotion() { return !moves; }
         @Override public boolean aiPage() { return assistant; }
         @Override public WallPages wallPages() { return store.current(); }
 
@@ -216,6 +254,8 @@ public class HomePageMixTest {
         /** Everything that holds or shows Home's page is on one page. */
         void agree(String after) {
             idle();
+            // The frame that shows it.
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
             int id = home.homePageId();
             assertEquals(after + ": the pages", store.current().homePageIdsForRepository(), repository.pageIds());
             assertTrue(after + ": page " + id + " is one of " + repository.pageIds(), repository.pageIds().contains(id));
@@ -224,6 +264,7 @@ public class HomePageMixTest {
             assertEquals(after + ": the page drawn", home.homePageIndex(), pane.currentPage());
             assertEquals(after + ": the desktop's pages", repository.pageIds(), stack().homePageIds());
             assertEquals(after + ": the desktop's page", home.homePageIndex(), stack().homePage());
+            if (wallPage() >= 0) assertEquals(after + ": the wallpaper", home.homePageIndex(), stood.get(stood.size() - 1), 0.001f);
             for (LauncherWidgetRecord record : repository.recordsOnPage(home.homePageIndex())) {
                 assertNotNull(after + ": icon " + record.appWidgetId + " is drawn", pane.grid().cellForId(record.appWidgetId));
             }
@@ -293,6 +334,65 @@ public class HomePageMixTest {
         world.home.removePage(1);
         stands(world, 2, "the first page removed with the Assistant beside it");
         assertEquals(PageKind.HOME, world.wall.currentPage());
+    }
+
+    /** The last icon of page 1 goes and the next page stands in its place: the wallpaper behind it has no reason to move. */
+    @Test
+    public void thePictureStandsStillWhenTheNextPageTakesTheFrontOnesPlace() {
+        for (boolean assistant : new boolean[] {false, true}) {
+            World world = new World(3, true);
+            world.assistant = assistant;
+            world.wall.refreshPages();
+            world.wall.goHome(false);
+            world.pass();
+            assertEquals(1, world.home.homePageId());
+            world.picture.follow(false);
+            world.stood.clear();
+            world.uninstalled("com.app0");
+            world.pass();
+            assertEquals(2, world.home.homePageId());
+            for (float column : world.stood) assertEquals("by its last icon " + world.stood, 0f, column, 0.001f);
+            world.stood.clear();
+            world.home.removePage(2);
+            world.pass();
+            assertEquals(3, world.home.homePageId());
+            for (float column : world.stood) assertEquals("in Overview " + world.stood, 0f, column, 0.001f);
+            world.end();
+        }
+    }
+
+    /** An icon carried past the last page: the new page slides in, and the wallpaper goes along with it, once. */
+    @Test
+    public void thePictureGoesOnceWithThePageADragMakes() {
+        World world = new World(2, true);
+        world.home.setCurrentPage(1);
+        world.pass();
+        world.picture.follow(false);
+        int id = world.repository.recordsOnPage(1).get(0).appWidgetId;
+        world.editAndHold(id);
+        world.pass();
+        world.stood.clear();
+        world.turnRight();
+        world.pass();
+        assertEquals("the drag made a page", 3, world.count());
+        assertEquals("the picture came to it", 2f, world.stood.get(world.stood.size() - 1), 0.001f);
+        float at = 1f;
+        for (float column : world.stood) {
+            assertTrue("one way, from the page before: " + world.stood, column >= at - 0.001f && column <= 2.001f);
+            at = column;
+        }
+        // Let go of nowhere, the icon goes back: the new page goes again and the old one slides in from the left.
+        world.stood.clear();
+        world.release(true);
+        world.pass();
+        assertEquals("the page the drag made went", 2, world.count());
+        assertEquals("the picture came back", 1f, world.stood.get(world.stood.size() - 1), 0.001f);
+        at = 2f;
+        for (float column : world.stood) {
+            assertTrue("one way, back: " + world.stood, column <= at + 0.001f && column >= 0.999f);
+            at = column;
+        }
+        world.end();
     }
 
     /** An app goes from the phone while a finger holds an icon over the page that drag made: the page waits for the icon. */
