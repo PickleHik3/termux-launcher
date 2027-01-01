@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-30
-amends: 0076 (chats answer at the same time): the dot on the Chats button is a count
+amends: 0078 (chats answer at the same time): the dot on the Chats button is a count
 ---
 
 # What waits for the user stands over their chats
