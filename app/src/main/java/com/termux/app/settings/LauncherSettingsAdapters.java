@@ -70,20 +70,12 @@ public final class LauncherSettingsAdapters {
         return new LookCommand.TerminalBackground() {
             @Override
             public int get(@NonNull LookCommand.Setting setting) {
-                switch (setting) {
-                    case OPACITY: return preferences.getTerminalBackgroundOpacity();
-                    case BLUR: return preferences.getTerminalGlassBlurRadius();
-                    default: return preferences.getTerminalWallpaperDim();
-                }
+                return preferences.getTerminalWallpaperDim();
             }
 
             @Override
             public void set(@NonNull LookCommand.Setting setting, int value) {
-                switch (setting) {
-                    case OPACITY: preferences.setTerminalBackgroundOpacity(value); break;
-                    case BLUR: preferences.setTerminalGlassBlurRadius(value); break;
-                    default: preferences.setTerminalWallpaperDim(value);
-                }
+                preferences.setTerminalWallpaperDim(value);
             }
         };
     }

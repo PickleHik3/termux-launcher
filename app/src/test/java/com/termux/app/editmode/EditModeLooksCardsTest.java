@@ -443,6 +443,40 @@ public class EditModeLooksCardsTest {
         assertFalse(tiles(layer).get(ids.indexOf(TrmxLooks.CLEAR)).worn());
     }
 
+    /** The question whether the Look goes everywhere is answered no by Back; the edit page stays. */
+    @Test public void backIsNoToALooksQuestion() {
+        assertTrue(looks.setOwn(com.termux.app.look.TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 37));
+        controller.open(Card.GLOBAL);
+        idle();
+        find(layer, "Solid").performClick();
+        idle();
+        assertNotNull("it asks", find(layer, label(R.string.edit_mode_pick_cancel)));
+        controller.onBack();
+        idle();
+        assertTrue(controller.isOpen());
+        assertEquals(Card.GLOBAL, controller.openCard());
+        assertNull(find(layer, label(R.string.edit_mode_pick_cancel)));
+        assertFalse(TrmxLooks.SOLID.equals(looks.look()));
+        controller.onBack();
+        assertFalse(controller.isOpen());
+    }
+
+    /** The field for a colour's code goes first, also once its keyboard is down. */
+    @Test public void backShutsTheColourField() {
+        controller.open(Card.WINDOWS);
+        idle();
+        find(layer, label(R.string.edit_mode_rim_custom)).performClick();
+        idle();
+        assertNotNull(findByDescription(layer, android.widget.EditText.class, label(R.string.edit_mode_rim_custom)));
+        controller.onBack();
+        idle();
+        assertTrue(controller.isOpen());
+        assertNull(findByDescription(layer, android.widget.EditText.class, label(R.string.edit_mode_rim_custom)));
+        assertEquals("nothing was chosen", "accent", keyed.get(EditSession.Keyed.RIM_COLOUR));
+        controller.onBack();
+        assertFalse(controller.isOpen());
+    }
+
     /** Opacity, Blur and Tint stand under every Look with what it wears; moving one makes Custom of it. */
     @Test public void opacityBlurAndTintShowUnderEveryLookAndMovingOneWearsCustom() {
         looks.pick(TrmxLooks.FROSTED, true);

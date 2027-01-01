@@ -19,14 +19,14 @@ import java.util.Locale;
 /**
  * What still reads the older look grid, as registry ids: {@code look.<property>} is Global's value
  * ({@code look.depth}), {@code look.status.<opacity|blur>} the old status bar's own, and {@code
- * look.background.<opacity|blur|dim>} the Terminal's Background. The Look, the Dock, the keyboard
+ * look.background.dim} the Terminal's Background. The Look, the Dock, the keyboard
  * and the windows are {@link TrmxLookSettingsAdapter}'s, which answers first. Nothing is declared per property:
  * every read and save is a {@code launcherctl look} request answered by {@link LookCommand}, so
  * the clamps, the element rules and the refusals are that verb's, word for word. A save runs
  * {@code onChanged} (the chrome re-dress) itself, so the applier adds nothing.
  *
  * <p>Values are text in the verb's own words, trimmed to what a setter takes back: a blur is its
- * stop ({@code 3}, not {@code 3 (8dp)}), a Background blur its dp.</p>
+ * stop ({@code 3}, not {@code 3 (8dp)}).</p>
  */
 public final class LookSettingsAdapter implements SettingAdapter {
     private static final String PREFIX = "look.";
@@ -74,7 +74,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
         String element = parts.length == 2 ? parts[0].trim().toLowerCase(Locale.ROOT) : null;
         if (property.isEmpty() || (element != null && element.isEmpty())) return null;
         if (BACKGROUND.equals(element)) {
-            return LookCommand.Setting.forKey(LookCommand.backgroundKey(property)) == null
+            return LookCommand.Setting.forKey(property) == null
                 ? null : new Target(property, element);
         }
         if (element != null && !STATUS.equals(element)) return null;
@@ -137,11 +137,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
             default: what = target.property; how = ""; break;
         }
         if (BACKGROUND.equals(target.element)) {
-            String background = "blur".equals(target.property)
-                ? "How blurred the wallpaper behind the terminal panes is, in dp."
-                : "opacity".equals(target.property)
-                ? "How solid the terminal panes' background is, in percent." : how;
-            return declaration.described("Terminal background " + what, background);
+            return declaration.described("Terminal background " + what, how);
         }
         if (target.element == null) return declaration.described("Global " + what, how);
         // The launcher draws no status bar of its own; the ids stay for a settings file that names them.
@@ -152,8 +148,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
     @NonNull
     private static SettingDeclaration declareRange(@NonNull String id, @NonNull Target target) {
         if (BACKGROUND.equals(target.element) || target.property.equals("dim")) {
-            LookCommand.Setting setting = LookCommand.Setting.forKey(
-                LookCommand.backgroundKey(target.property));
+            LookCommand.Setting setting = LookCommand.Setting.forKey(target.property);
             if (setting == null) return SettingDeclaration.text(id, "", SettingRefresh.LISTENER);
             return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id,
                 setting.min, setting.max, SettingDeclaration.visibleStep(setting.min, setting.max), setting.shipped,

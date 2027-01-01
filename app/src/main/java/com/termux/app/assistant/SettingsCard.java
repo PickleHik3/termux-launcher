@@ -51,9 +51,11 @@ public final class SettingsCard {
         @Nullable public volatile String before;
         /**
          * It moved along with a setting that was asked for (Reduce idle activity goes off for Glass
-         * refraction): Undo puts it back and the model is told, the card does not list it.
+         * refraction): a line of its own under that one, and Undo puts it back.
          */
         public final boolean along;
+        /** It was written, and shows nothing until Android gives what it takes: notification access, for the dots. Not stored. */
+        volatile boolean missing;
 
         Item(@NonNull String id, @NonNull String title, @NonNull String oldValue, @NonNull String newValue,
              @NonNull String oldLabel, @NonNull String newLabel) {
@@ -69,6 +71,14 @@ public final class SettingsCard {
             this.newValue = newValue;
             this.oldLabel = oldLabel;
             this.newLabel = newLabel;
+        }
+
+        /**
+         * Whether anything moved that the user can see. Live blur is held off by Reduce idle activity and reads Off
+         * before and after the two change places: it is kept for Undo alone.
+         */
+        boolean moved() {
+            return !along || !oldValue.equals(newValue);
         }
 
         /** "Text size: 100 → 120". */
@@ -200,7 +210,8 @@ public final class SettingsCard {
         StringBuilder out = new StringBuilder("Applied: ");
         boolean any = false;
         for (Item item : items) {
-            if (item.written == null) continue;
+            // One that moved along may have nothing written; one that was asked for was refused then.
+            if (item.written == null && !item.along || !item.moved()) continue;
             if (any) out.append("; ");
             out.append(item.line());
             any = true;
@@ -222,13 +233,23 @@ public final class SettingsCard {
         state = next;
     }
 
-    /** What makes the row draw differently: kind, state and size. */
+    /** What makes the row draw differently: kind, state, size, and what is missing. */
     @NonNull
     public String signature() {
-        return kind + "/" + state + "/" + items.size() + "/" + links.size();
+        StringBuilder out = new StringBuilder(kind + "/" + state + "/" + items.size() + "/" + links.size());
+        for (Item item : items) if (isMissing(item)) out.append("/").append(item.id);
+        return out.toString();
     }
 
-    /** The words stored for the answer: the changes the card lists, one per line. */
+    /** Whether the card says of {@code item} that it shows nothing yet. */
+    boolean isMissing(@NonNull Item item) {
+        return item.missing && (state == State.APPLIED || state == State.CHANGED_SINCE);
+    }
+
+    /**
+     * The words stored for a guided answer: the changes it offered, one per line. What moved along
+     * came after they were stored, and is only on the card.
+     */
     @NonNull
     public String summary() {
         if (kind == Kind.NO_MATCH) return NO_MATCH_TEXT;

@@ -115,6 +115,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @NonNull private List<java.io.File> attached = java.util.Collections.emptyList();
     /** The answer whose summary needs something the user went to allow; 0 for none. */
     private long allowsFor;
+    /** The user went to give notification access for the dots: the card that says they show nothing may be out of date. */
+    private boolean allowsDots;
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "assistant-page");
         t.setDaemon(true);
@@ -313,6 +315,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** The window regained focus: a permission dialog this page raised may have been answered. */
     void onWindowFocusGained() {
         sumUpOnceAllowed();
+        if (allowsDots) {
+            allowsDots = false;
+            render();
+        }
         if (!micRequestPending) return;
         micRequestPending = false;
         composerNotice = null;
@@ -531,14 +537,31 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void allowNotifications(long messageId, @NonNull AssistantMissed.Kind missing) {
         allowsFor = messageId;
-        boolean access = missing == AssistantMissed.Kind.NO_ACCESS;
-        try {
-            open(access ? LauncherNotificationAccess.detailSettingsIntent(context)
-                : SettingsActivity.createFragmentIntent(context, TaiRemotePreferencesFragment.class, R.string.tai_remote_screen_title));
-        } catch (RuntimeException e) {
-            // Android 9 and 10 know only the list of every app.
-            if (access) open(LauncherNotificationAccess.listSettingsIntent());
+        if (missing == AssistantMissed.Kind.NO_ACCESS) {
+            openNotificationAccess();
+            return;
         }
+        open(SettingsActivity.createFragmentIntent(context, TaiRemotePreferencesFragment.class, R.string.tai_remote_screen_title));
+    }
+
+    @Override
+    public void allowDots() {
+        allowsDots = true;
+        openNotificationAccess();
+    }
+
+    private void openNotificationAccess() {
+        // Android 9 and 10 know only the list of every app.
+        for (Intent intent : new Intent[] {LauncherNotificationAccess.detailSettingsIntent(context),
+                LauncherNotificationAccess.listSettingsIntent()}) {
+            try {
+                open(intent);
+                return;
+            } catch (RuntimeException ignored) {
+                // The next one, then the notice.
+            }
+        }
+        AppNotice.show(context, R.string.termux_app_launcher_notification_access_unavailable);
     }
 
     private void open(@NonNull Intent intent) {
@@ -623,10 +646,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatsCard.close();
         inDock = dock;
         this.calls = calls;
-        AssistantPopupCard.Shelf shelf = dock == null ? null : new AssistantPopupCard.Shelf() {
-            @Override public void hold(@NonNull View card, boolean covers, int most) { chatView.setCard(card, covers, most); }
-            @Override public void letGo(@NonNull View card) { chatView.setCard(null, false, 0); }
-        };
+        AssistantPopupCard.Shelf shelf = dock == null ? null : new AssistantPopupCard.Pile(chatView::setCard);
         popup.setShelf(shelf);
         chatsPopup.setShelf(shelf);
         if (shown) AssistantStatus.shared().setOnPage(!calls);
@@ -1557,7 +1577,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** What the Chats card asks of the page. */
     private final class EveryChat implements AssistantChatsCard.Host {
         @Override public void load(@NonNull String query, boolean history) { conversation.loadChats(query, history); }
-        @Override public void onChatsCard(boolean open) { tellInbox(); }
+        @Override public void onChatsCard(boolean open) {
+            // What stands over the chats is about one of them.
+            if (!open) popup.dismiss();
+            tellInbox();
+        }
         @Override public void open(long chatId) { openChat(chatId); }
         @Override public void openNew() { onNewChat(); }
         @Override public void delete(@NonNull List<Long> chatIds, @NonNull String title) { onDelete(chatIds, title); }
@@ -1729,8 +1753,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void openChats(@NonNull AssistantPopupCard.Anchor at) {
-        if (chatsCard.isOpen()) return;
+        // Also one over the chats, which are there again then.
         popup.dismiss();
+        if (chatsCard.isOpen()) return;
         // The field lets go of the keyboard, and the card's own search raises it again if it is tapped.
         if (chatView.composer().field().hasFocus()) {
             hideKeyboard();
@@ -1757,7 +1782,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
      * keyboard already down is dropped on the way. A card that is open has Back before the page has.
      */
     boolean handleBack() {
-        if (chatsPopup.back() || popup.back()) return true;
+        if (popup.back() || chatsPopup.back()) return true;
         screen.setKeyboardUp(host.keyboardUp());
         switch (screen.nextBack()) {
             case LOWER_KEYBOARD:
@@ -2158,6 +2183,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private void openModelMenu(@NonNull AssistantPopupCard.Anchor at) {
         Conversation.Snapshot chat = conversation.snapshot();
         if (chat.agent != null && !chat.agent.usersOwn()) {
+            chatsCard.close();
             agentCard(chat, chat.agent, at);
             return;
         }

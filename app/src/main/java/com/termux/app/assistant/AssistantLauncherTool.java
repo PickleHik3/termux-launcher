@@ -175,6 +175,7 @@ public final class AssistantLauncherTool implements AgentTool {
                 continue;
             }
             for (SettingsCard.Item item : made.items) {
+                if (!item.moved()) continue;
                 if (item.along) out.append("With it: ");
                 out.append(item.title).append(" (").append(item.id).append("): ").append(item.oldValue)
                     .append(" → ").append(item.newValue).append('\n');
@@ -185,12 +186,7 @@ public final class AssistantLauncherTool implements AgentTool {
         // One that another change took where it was asked to go is on the card like the rest.
         for (String id : granted) written = AssistantCards.askedForToo(written, id);
         keep(answerId, written, granted);
-        if (!written.isEmpty()) {
-            boolean along = false;
-            for (SettingsCard.Item item : written) along |= item.along;
-            out.append(along ? "The user sees on a card only what they asked for: say in your answer what changed with it. The card's Undo puts all of it back."
-                : "The user sees these on a card with Undo.");
-        }
+        if (!written.isEmpty()) out.append("The user sees these on a card with Undo.");
         return refused && written.isEmpty() ? ToolResult.error(out.toString()) : ToolResult.ok(out.toString());
     }
 

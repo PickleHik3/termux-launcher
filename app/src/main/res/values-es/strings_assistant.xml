@@ -58,6 +58,7 @@
     <string name="assistant_card_undone">Deshecho</string>
     <string name="assistant_card_changed_since">Cambió después de aplicarlo</string>
     <string name="assistant_card_no_match">Ningún ajuste coincide</string>
+    <string name="assistant_card_dots_access">No se ven puntos hasta que permitas el acceso a las notificaciones</string>
     <string name="assistant_card_search_settings">Buscar en Ajustes</string>
     <string name="assistant_card_find_setting">Buscar %1$s en Ajustes</string>
     <string name="assistant_share_terminal">Compartir una terminal</string>

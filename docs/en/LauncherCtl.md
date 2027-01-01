@@ -626,16 +626,14 @@ launcherctl look reset [PROPERTY] [--element background]
 ```
 
 - **Global**, without `--element`: `depth`, `shine`, `vibrancy`, `corners` and `margin`.
-- **The Terminal's Background**, with `--element background`: `opacity`, `blur` and `dim`
-  (Wallpaper dim).
+- **The Terminal's Background**, with `--element background`: `dim` (Wallpaper dim).
 
 ```sh
 launcherctl look set depth 30
 launcherctl look set dim 30 --element background
 ```
 
-Values are numbers. The Background's `blur` is a size in dp, up to 48. A value outside a
-property's range is held to it.
+Values are numbers. A value outside a property's range is held to it.
 
 `get` answers the value and whose it is: Global's (`"from":"Global"`), the shipped look
 (`"from":"shipped"`) or the Terminal's (`"from":"Terminal"`). `set` changes one value and the

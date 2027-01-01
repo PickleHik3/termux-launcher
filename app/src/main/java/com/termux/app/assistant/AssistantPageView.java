@@ -117,6 +117,7 @@ public class AssistantPageView extends PaneContentFrame
             @Override public void declineCard(long messageId) { holder[0].declineCard(messageId); }
             @Override public void openNotification(@NonNull AssistantMissed.App app) { holder[0].openNotification(app); }
             @Override public void allowNotifications(long messageId, @NonNull AssistantMissed.Kind missing) { holder[0].allowNotifications(messageId, missing); }
+            @Override public void allowDots() { holder[0].allowDots(); }
             @Override public void showIcon(@NonNull android.widget.ImageView view, @NonNull String packageName) { holder[0].showIcon(view, packageName); }
             @Override public void openSettingsSearch(@NonNull String query) { holder[0].openSettingsSearch(query); }
             @Override public void openChat(long chatId) { holder[0].openChat(chatId); }

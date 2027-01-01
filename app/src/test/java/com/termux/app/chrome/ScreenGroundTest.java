@@ -54,6 +54,7 @@ public class ScreenGroundTest {
     private final FramePipeline frames = new FramePipeline();
     private final ScreenGround ground = new ScreenGround(window, window, frames);
     private GroundStripView strip;
+    private View stack;
 
     @Before public void setUp() {
         // The animator's clock moves only as the test moves it: a fade can be met half way.
@@ -66,7 +67,7 @@ public class ScreenGroundTest {
         strip.setVisibility(View.GONE);
         PaneWallLayout wall = new PaneWallLayout(activity);
         wall.setPages(Arrays.asList(PageKind.HOME, PageKind.TERMINAL));
-        View stack = new View(activity);
+        stack = new View(activity);
         for (View view : new View[] {strip, wall, stack}) root.addView(view);
         for (View view : new View[] {strip, wall}) view.layout(0, 0, 400, 800);
         stack.layout(0, 0, 400, 600);
@@ -78,6 +79,8 @@ public class ScreenGroundTest {
         ground.dress(true, 0);
         ground.onStackMoved(1f, PlaceSide.BELOW);
         window.heard.clear();
+        // And there for a while.
+        pass(200);
     }
 
     private static void pass(long ms) {
@@ -151,6 +154,81 @@ public class ScreenGroundTest {
         assertEquals(0, strip.bareGlassAlpha());
         assertEquals(WORKSPACE, strip.stackGround());
         assertTrue("the chrome still stands on the window", strip.chromeSeesWindow());
+    }
+
+    /** HP office, 01-01: half way in from Home or the Assistant the wallpaper lay bare round the window. */
+    @Test public void aBareWindowThatSlidesInWithItsWorkspaceIsWornWholeFromTheStart() {
+        ground.dress(true, 0);
+        ground.onStackMoved(0f, PlaceSide.RIGHT);
+        ground.setWindow(BareGround.shell(0x80112233, 12), true, MOVE_MS);
+        for (float at : new float[] {0.1f, 0.5f, 0.9f, 1f}) {
+            ground.onStackMoved(at, PlaceSide.RIGHT);
+            pass(16);
+            assertEquals("its glass at " + at, 255, strip.bareGlassAlpha());
+            assertEquals("its ground at " + at, 0x80112233, strip.stackGround());
+            assertEquals(1f, ground.bareAmount(), 0f);
+        }
+        ground.onStackMoved(0.4f, PlaceSide.RIGHT);
+        assertEquals("on its way out too", 255, strip.bareGlassAlpha());
+        ground.setWindow(null, false, MOVE_MS);
+        assertEquals("gone with its last part", 0, strip.bareGlassAlpha());
+        assertEquals(WORKSPACE, strip.stackGround());
+    }
+
+    /** Gone to without a slide the Workspace fades in, and what its window wears takes as long. */
+    @Test public void aBareWindowGoneToWithoutASlideFadesInAsItsWorkspaceDoes() {
+        ground.dress(true, 0);
+        ground.setWindow(BareGround.shell(0x80112233, 12), true, MOVE_MS);
+        ground.onStackMoved(4f, PlaceSide.BELOW);
+        assertEquals(0, strip.bareGlassAlpha());
+        assertEquals(WORKSPACE, strip.stackGround());
+        pass(60);
+        int half = strip.bareGlassAlpha();
+        assertTrue("part way: " + half, half > 0 && half < 255);
+        pass(80);
+        assertEquals(255, strip.bareGlassAlpha());
+        assertEquals(0x80112233, strip.stackGround());
+        assertTrue(strip.chromeSeesWindow());
+        ground.onStackMoved(2f, PlaceSide.BELOW);
+        assertEquals("another Workspace is no arrival", 255, strip.bareGlassAlpha());
+    }
+
+    /**
+     * HP office on its side, 01-01: the page of the Workspace gone to was made as it came, so its window told
+     * the ground a moment later, and its shell's colour later still: the wallpaper lay bare round it, lighter than
+     * before, until the fade to the first colour had ended.
+     */
+    @Test public void aWindowToldAsItsWorkspaceArrivesFadesInWithItToTheColourItHasByThen() {
+        ground.dress(true, 0);
+        ground.setWindow(null, false, MOVE_MS);
+        ground.onStackMoved(4f, PlaceSide.BELOW);
+        pass(10);
+        ground.setWindow(BareGround.shell(0, 12), true, MOVE_MS);
+        pass(10);
+        ground.setWindow(BareGround.shell(0xC0112233, 12), true, MOVE_MS);
+        pass(60);
+        int alpha = strip.stackGround() >>> 24;
+        int glass = strip.bareGlassAlpha();
+        assertTrue("its colour comes with its glass: " + alpha + ", " + glass,
+            glass > 60 && Math.abs(alpha - (0x66 + glass * (0xC0 - 0x66) / 255)) < 3);
+        pass(80);
+        assertEquals(255, strip.bareGlassAlpha());
+        assertEquals(0xC0112233, strip.stackGround());
+
+        // A busy phone: the window is told later than the whole fade should have taken, with the view still clear.
+        ground.onStackMoved(0f, PlaceSide.BELOW);
+        ground.setWindow(null, false, MOVE_MS);
+        ground.onStackMoved(4f, PlaceSide.BELOW);
+        stack.setAlpha(0f);
+        pass(130);
+        ground.setWindow(BareGround.shell(0xC0112233, 12), true, MOVE_MS);
+        pass(140);
+        assertEquals("with the Workspace, not after it", 255, strip.bareGlassAlpha());
+        stack.setAlpha(1f);
+
+        ground.setWindow(BareGround.shell(0xC0112233, 12), false, MOVE_MS);
+        pass(130);
+        assertTrue("one framed later takes its own move's time", strip.bareGlassAlpha() > 0);
     }
 
     @Test public void theWindowsGlassIsBuiltOnceAndAgainWhenItsFrameIsAnother() {
@@ -248,6 +326,7 @@ public class ScreenGroundTest {
             built++;
             return new ColorDrawable();
         }
+        @Override public long arrivalFadeMs() { return 120L; }
         @Override public void onBareTurned() { heard.add("turned"); }
         @Override public void onGroundChanged(boolean underBar) { heard.add(underBar ? "changed under the bar" : "changed"); }
         @Override public void onGroundRead() { heard.add("read"); }
