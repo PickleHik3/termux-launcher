@@ -546,6 +546,62 @@ public class TermuxInAppKeyboardTest {
         assertTrue(mController.isVisible());
     }
 
+    /** A mover whose rise, turned round, has no way left to go: it takes its preview off inside the ask, as a page's. */
+    private final class AtOnceMover implements TermuxInAppKeyboard.Mover {
+        private boolean mMoving;
+        private boolean mLanding;
+        @Override public boolean move(boolean show, @NonNull Enum<?> reason) {
+            if (mLanding) return false;
+            if (show) {
+                mController.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+                mMoving = true;
+                return true;
+            }
+            if (!mMoving) return false;
+            mLanding = true;
+            mMoving = false;
+            mController.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
+            mLanding = false;
+            return true;
+        }
+        @Override public boolean moving() { return mMoving; }
+        @Override public boolean opening() { return mMoving; }
+    }
+
+    /** Raised, and Home comes in front while it rises: it is away for Home all the same, and comes back. */
+    @Test
+    public void aRiseThatHomeTurnsRoundAtOnceIsAwayForHome() {
+        createdWithStore();
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mController.setMover(new AtOnceMover());
+        mController.show(TermuxInAppKeyboard.ShowReason.TOOL);
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, RETURN, USER_EVENT);
+        assertFalse(mController.isVisible());
+        assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT, RETURN, USER_EVENT);
+        assertTrue("the Workspace has it again", mController.isHeadingUp());
+    }
+
+    /** The palette opened and put down on Home while its keyboard still rises: the Workspace's own stays away for Home. */
+    @Test
+    public void aLentRisePutDownAtOnceGivesTheKeyboardBackToHomesPark() {
+        MemoryStore store = createdWithStore();
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, RETURN, USER_EVENT);
+        assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());
+        KeyboardOwner.Memory before = store.held;
+        mController.setMover(new AtOnceMover());
+        mController.onOwnerEvent(KeyboardOwner.Event.ENTRY_OPENED, TermuxInAppKeyboard.ShowReason.TOOL,
+            TermuxInAppKeyboard.HideReason.TOOL);
+        assertTrue(mController.isHeadingUp());
+        mController.onOwnerEvent(KeyboardOwner.Event.ENTRY_CLOSED, TermuxInAppKeyboard.ShowReason.TOOL,
+            TermuxInAppKeyboard.HideReason.TOOL);
+        assertFalse(mController.isVisible());
+        assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());
+        assertEquals(before, store.held);
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT, RETURN, USER_EVENT);
+        assertTrue("the Workspace has it again", mController.isHeadingUp());
+    }
+
     // ---- Round 6: the keyboard confirms what happened, the owner keeps the one record ---------
 
     private static final TermuxInAppKeyboard.ShowReason RETURN = TermuxInAppKeyboard.ShowReason.RETURN;
