@@ -139,6 +139,7 @@ public abstract class WallpaperPickerPageTestBase {
     private WallpaperPickerPage laidOut(@NonNull WallpaperPickerPage page) {
         layOut(page.root());
         if (page.root().getWidth() == 0) {
+            System.out.println("laid out at nothing, once more: " + layoutOf(page));
             page.root().requestLayout();
             settle();
         }
