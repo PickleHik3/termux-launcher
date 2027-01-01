@@ -8,6 +8,9 @@ import android.os.Build;
 import android.os.Looper;
 import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import com.termux.x11.LorieHost;
 import com.termux.x11.LorieView;
@@ -36,6 +39,9 @@ public class DexTouchpadButtonTest {
     /** How DeX marks the touch of a tap followed by a drag. */
     private static final int DRAG = 0x4000000;
 
+    /** XI_TouchEnd, as the X server counts its events. */
+    private static final int TOUCH_END = 20;
+
     private final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
     private final LorieHost host = new LorieHost(activity, new LorieHost.Callbacks() { });
     private final List<String> wire = new ArrayList<>();
@@ -50,6 +56,7 @@ public class DexTouchpadButtonTest {
             InputStub.class.getClassLoader(), new Class<?>[]{InputStub.class}, (proxy, m, args) -> {
                 if (m.getName().equals("sendMouseEvent") && (int) args[2] != InputStub.BUTTON_UNDEFINED)
                     wire.add(args[2] + ((boolean) args[3] ? " down" : " up"));
+                if (m.getName().equals("sendTouchEvent")) wire.add("finger " + args[1] + " " + args[0]);
                 return null;
             })));
     }
@@ -68,6 +75,19 @@ public class DexTouchpadButtonTest {
         MotionEvent event = MotionEvent.obtain(0, 0, action, 1, new MotionEvent.PointerProperties[]{who},
             new MotionEvent.PointerCoords[]{where}, 0, buttons, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, flags);
         handler.handleTouchEvent(view, view, event);
+        event.recycle();
+    }
+
+    /** The same for a mouse or a finger on the screen, handed over by the window the display stands in. */
+    private void hand(ViewGroup room, int action, int tool, int source, int buttons) {
+        MotionEvent.PointerProperties who = new MotionEvent.PointerProperties();
+        who.id = 0;
+        who.toolType = tool;
+        MotionEvent.PointerCoords where = new MotionEvent.PointerCoords();
+        where.x = where.y = 20f;
+        MotionEvent event = MotionEvent.obtain(0, 0, action, 1, new MotionEvent.PointerProperties[]{who},
+            new MotionEvent.PointerCoords[]{where}, 0, buttons, 1f, 1f, 0, 0, source, 0);
+        room.dispatchTouchEvent(event);
         event.recycle();
     }
 
@@ -107,6 +127,37 @@ public class DexTouchpadButtonTest {
         assertEquals(List.of("3 down"), wire);
         send(MotionEvent.ACTION_CANCEL, 0, 0);
         assertEquals(List.of("3 down", "3 up"), wire);
+    }
+
+    /** A view that leaves the window mid-touch gets a cancel Android makes up, which says nothing of the device. */
+    @Test
+    public void whatIsHeldComesUpWhenTheDisplayLeavesTheWindow() {
+        FrameLayout room = new FrameLayout(activity);
+        activity.setContentView(room);
+        view.setOnTouchListener((v, event) -> handler.handleTouchEvent(view, view, event));
+        handler.setInputMode(TouchInputHandler.InputMode.TOUCH);
+        int[][] kinds = {
+            {MotionEvent.TOOL_TYPE_MOUSE, InputDevice.SOURCE_MOUSE, MotionEvent.BUTTON_PRIMARY},
+            {MotionEvent.TOOL_TYPE_MOUSE, InputDevice.SOURCE_MOUSE, MotionEvent.BUTTON_SECONDARY},
+            {MotionEvent.TOOL_TYPE_FINGER, InputDevice.SOURCE_MOUSE, 0},
+            {MotionEvent.TOOL_TYPE_FINGER, InputDevice.SOURCE_TOUCHSCREEN, 0}};
+        for (int[] kind : kinds) {
+            room.addView(view, 100, 100);
+            room.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+            room.layout(0, 0, 100, 100);
+            wire.clear();
+            hand(room, MotionEvent.ACTION_DOWN, kind[0], kind[1], kind[2]);
+            hand(room, MotionEvent.ACTION_MOVE, kind[0], kind[1], kind[2]);
+            String pressed = wire.toString();
+            assertEquals(pressed, true, wire.size() > 0 && !pressed.contains("up") && !pressed.contains("finger 0 " + TOUCH_END));
+            room.removeView(view);
+            later();
+            String last = wire.get(wire.size() - 1);
+            assertEquals(wire.toString(), true, last.endsWith(" up") || last.equals("finger 0 " + TOUCH_END));
+            int said = wire.size();
+            hand(room, MotionEvent.ACTION_UP, kind[0], kind[1], 0);
+            assertEquals("it comes up once", said, wire.size());
+        }
     }
 
     /** Touches of every kind, each ended at a random step: no button is down once no finger is. */

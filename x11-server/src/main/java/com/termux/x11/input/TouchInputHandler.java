@@ -303,7 +303,46 @@ public class TouchInputHandler {
                 && (event.getToolType(event.getActionIndex()) == MotionEvent.TOOL_TYPE_FINGER);
     }
 
+    /** The latest event of a touch that has not ended, or null. */
+    private MotionEvent mOpenTouch;
+
+    /**
+     * A view that leaves its window mid-touch gets a cancel Android makes up: one finger at 0, 0, of no known device. Here it
+     * becomes the cancel of the device that began the touch, where that was last, so what it pressed comes up.
+     */
+    private MotionEvent cancelOfOpenTouch(MotionEvent madeUp) {
+        int count = mOpenTouch.getPointerCount();
+        MotionEvent.PointerProperties[] who = new MotionEvent.PointerProperties[count];
+        MotionEvent.PointerCoords[] where = new MotionEvent.PointerCoords[count];
+        for (int i = 0; i < count; i++) {
+            mOpenTouch.getPointerProperties(i, who[i] = new MotionEvent.PointerProperties());
+            mOpenTouch.getPointerCoords(i, where[i] = new MotionEvent.PointerCoords());
+        }
+        return MotionEvent.obtain(mOpenTouch.getDownTime(), madeUp.getEventTime(), MotionEvent.ACTION_CANCEL, count, who, where,
+                mOpenTouch.getMetaState(), 0, mOpenTouch.getXPrecision(), mOpenTouch.getYPrecision(), mOpenTouch.getDeviceId(),
+                mOpenTouch.getEdgeFlags(), mOpenTouch.getSource(), 0);
+    }
+
+    private void keepOpenTouch(MotionEvent event) {
+        int action = event.getActionMasked();
+        boolean ends = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
+        if (!ends && action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_POINTER_DOWN && action != MotionEvent.ACTION_MOVE) return;
+        if (mOpenTouch != null) mOpenTouch.recycle();
+        mOpenTouch = ends ? null : MotionEvent.obtainNoHistory(event);
+    }
+
     public boolean handleTouchEvent(View view0, View view, MotionEvent event) {
+        // The touchpad's own handler gets what this one hands on.
+        if (mTouchpadHandler != null) {
+            if (mOpenTouch != null && event.getActionMasked() == MotionEvent.ACTION_CANCEL
+                    && event.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN) {
+                MotionEvent cancel = cancelOfOpenTouch(event);
+                boolean handled = handleTouchEvent(view0, view, cancel);
+                cancel.recycle();
+                return handled;
+            }
+            keepOpenTouch(event);
+        }
         if (ignoreGamepadEvents && (event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)))
             return true;
 
