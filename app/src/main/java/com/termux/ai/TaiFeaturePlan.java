@@ -297,7 +297,7 @@ public final class TaiFeaturePlan {
         Reason speculativeReason;
         Boolean storedSpeculative = parameters.speculative(info.id, info.backend);
         // Never asked for on a file that does not declare it, or where a check found it never ran
-        // (decision 4.2), whatever the user stored: only then is a stored value a pick.
+        // (the check's rule 4), whatever the user stored: only then is a stored value a pick.
         if (!info.speculative) {
             speculative = Boolean.FALSE;
             speculativeReason = Reason.DEFAULT;
