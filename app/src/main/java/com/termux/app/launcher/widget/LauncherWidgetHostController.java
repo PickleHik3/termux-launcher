@@ -289,11 +289,14 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         return result;
     }
 
-    /** The Undo of {@link #removeForUndo} is over: an ID nothing took back goes to Android. */
+    /**
+     * The Undo of {@link #removeForUndo} is over: an ID nothing took back goes to Android. One the edit mode
+     * visit took off since then is the visit's to give back.
+     */
     public void giveBackRemoved() {
         Integer id = removedForUndo;
         removedForUndo = null;
-        if (id != null && repository.releasing().contains(id)) release(id);
+        if (id != null && !heldForUndo.contains(id) && repository.releasing().contains(id)) release(id);
     }
 
     /** Whether an Undo still on offer may bring {@code appWidgetId} back to Home. */
