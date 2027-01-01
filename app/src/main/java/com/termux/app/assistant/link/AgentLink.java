@@ -195,11 +195,14 @@ public final class AgentLink {
     private AgentEnd asked(String text, AgentHost host) {
         List<String> later = new ArrayList<>();
         try {
-            // What it said while nobody listened is no part of this turn, and what it asked then has a no.
+            // What it said while nobody listened is no part of this turn, and what it asked then has a no. Its conversation's
+            // name can come before the first turn.
+            Nobody nobody = new Nobody();
             for (String line; (line = lines.poll()) != null; ) {
                 if (line.equals(OVER)) return over();
-                read(line, NOBODY);
+                read(line, nobody);
             }
+            if (nobody.session != null) host.session(nobody.session);
             wire.turnBegins();
             wire.ask(text);
             long spokeMs = now();
@@ -282,9 +285,12 @@ public final class AgentLink {
         return System.nanoTime() / 1_000_000L;
     }
 
-    /** Hears nothing and allows nothing. */
-    private static final AgentHost NOBODY = new AgentHost() {
+    /** Hears nothing but its conversation's name, and allows nothing. */
+    private static final class Nobody implements AgentHost {
+        @Nullable String session;
+
         @Override public void session(@NonNull String id) {
+            session = id;
         }
 
         @Override public void says(@NonNull String words) {
@@ -306,5 +312,5 @@ public final class AgentLink {
         @NonNull @Override public List<String> heard() {
             return Collections.emptyList();
         }
-    };
+    }
 }
