@@ -21324,12 +21324,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return false;
     }
 
-    /** A key with no terminal to type into: the overlays, in the order a terminal would offer them. */
+    /** A key with no terminal to type into: the overlays and the launcher's bindings, in the order a terminal offers them. */
     private boolean offerKeyToOverlays(@NonNull KeyEvent event) {
         int keyCode = event.getKeyCode();
-        if (event.getAction() == KeyEvent.ACTION_UP) return mOverlays.consumeKeyUp(keyCode);
-        if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-        if (mOverlays.consumeKeyDown(keyCode, event)) return true;
+        boolean up = event.getAction() == KeyEvent.ACTION_UP;
+        if (!up && event.getAction() != KeyEvent.ACTION_DOWN) return false;
+        if (up ? mOverlays.consumeKeyUp(keyCode) : mOverlays.consumeKeyDown(keyCode, event)) return true;
+        if (mTermuxTerminalViewClient != null && mTermuxTerminalViewClient.consumeStrokeWithNoTerminal(event)) return true;
+        if (up) return false;
         int codePoint = event.getUnicodeChar(event.getMetaState());
         return codePoint > 0 && mOverlays.consumeCodePoint(codePoint, event.isCtrlPressed());
     }
