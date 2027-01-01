@@ -1,11 +1,12 @@
 """Tests for the rules of motion/measure.py, the catalogue of motion/flows.py and what motion/run.py makes of both.
 Run: python3 -m unittest scripts/test_motion_measure.py (no trace or device needed; the film's rules need numpy)."""
+import json
 import math
 import os
-import tempfile
 import pathlib
 import re
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "motion"))
@@ -157,7 +158,7 @@ class PlayerTest(unittest.TestCase):
         it = run.Pass.__new__(run.Pass)
         it.width, it.height, it.dp, it.spare, it.strip = 1080, 2340, 2.625, 3, None
         every = {p: (10, 20) for b in flows.BATCHES.values() for p in re.findall(r"\{((?:home|ws|wskb)\.[^}]+)\}", b["steps"])}
-        return it.script(name, 2, {"named": every, "left": 100, "right": 900, "centre": 540, "mid": 1000, "low": 1500, "high": 500, "keyboard.type": "docked"})
+        return it.script(name, 2, {"named": every, "left": 100, "right": 900, "centre": 540, "mid": 1000, "low": 1500, "high": 500, "keyboard.type": "docked", "last": "2"})
 
     def test_places_are_found_by_name(self):
         at = run.home_points(self.SCREEN, 1080, 2340, 2.625)
@@ -190,14 +191,76 @@ class PlayerTest(unittest.TestCase):
 
     def test_every_batch_makes_a_script_with_a_mark_for_each_flow_and_round(self):
         for name in flows.BATCHES:
-            lines = [line for _, part in self.player(name) for line in part]
+            lines = [line for channel, part in self.player(name) if channel != "look" for line in part]
             marks = [line.split()[1] for line in lines if line.startswith(("mark ", "m "))]
             wanted = [f"{flow}#{turn}" for turn in (1, 2) for flow, _ in flows.flows_of(name)]
-            self.assertEqual(marks, wanted + ["end#0"], name)
+            self.assertEqual([m for m in marks if m != "end#0"], wanted, name)
+            self.assertEqual(marks[-1], "end#0", name)
             self.assertFalse([line for line in lines if re.search(r"(?<!\$)\{[\w.]+\}", line)], name)
 
-    def test_what_follows_a_finger_s_step_stays_with_one_player(self):
-        self.assertEqual([c for c, _ in self.player("home-workspace")], ["touch"])
+    def test_a_finger_comes_down_in_the_first_round_only_after_a_look(self):
+        for name, batch in flows.BATCHES.items():
+            if batch.get("asks") == "leave":
+                continue
+            looked, seen = None, 0
+            for channel, lines in self.player(name):
+                if channel == "look":
+                    looked, seen = lines[0], seen + 1
+                    continue
+                for line in lines:
+                    flow, _, turn = line.split()[1].partition("#") if line.startswith(("mark ", "m ")) else ("", "", "")
+                    first = flow == flows.flows_of(name)[0][0]
+                    # The very first was seen when its places were read.
+                    if run.named(dict(flows.flows_of(name)).get(flow, [])) and (first if turn == "2" else not first):
+                        self.assertEqual(looked, flow, name)
+            self.assertLessEqual(seen, len(flows.flows_of(name)))
+
+    def test_a_sweep_is_planned_with_every_home_page_in_view(self):
+        it = run.Pass.__new__(run.Pass)
+        it.width, it.height, it.dp, it.spare, it.home_pages, it.points, it.strip = 1080, 2340, 2.625, 3, 3, {}, None
+        went = []
+        first = [(d, i, "clickable,selected" if d.startswith("Home page 1") else f, b) for d, i, f, b in self.SCREEN if not d.startswith("Clock")]
+        pages = {"1": [], "2": [], "3": [("Notifications", "", "", (30, 800, 1050, 1300))]}
+        it.phone = type("Phone", (), dict(
+            in_front=lambda _: True, nodes=lambda _: first + pages[went[-1] if went else "1"],
+            termux=lambda _, script, **k: went.extend(re.findall(r"go home:(\d)", script)) or ""))()
+        x, y = it.seen("home.")["home.free.left"]
+        self.assertFalse(800 <= y <= 1300, y)
+        self.assertEqual(went, ["2", "3", "1"])
+
+    def test_the_way_to_a_workspace_follows_where_the_workspaces_lie(self):
+        it = run.Pass.__new__(run.Pass)
+        for own, look, wanted in (("below", "own", "home-workspace"), ("beside", "own", "home-workspace-beside"),
+                                  ("below", "workspaces-beside", "home-workspace-beside")):
+            it.settings = lambda own=own: {"workspaces.place": own}
+            self.assertEqual(it.played("home-workspace", look), wanted)
+
+    def test_only_home_pages_that_were_looked_at_are_swept(self):
+        it = run.Pass.__new__(run.Pass)
+        for front, good in (("Home page 1", True), ("Home page 2", True), ("Home page 3", False), ("Home page 12", False), ("Workspace 1", False)):
+            it.phone = type("Phone", (), dict(termux=lambda _, script, **k: json.dumps({"places": {"front": front}})))()
+            self.assertEqual(it.wrong(["swipe {home.free.left} {home.free.right} 120"], {}, "home:1") == "", good, front)
+
+    def test_a_movement_that_ended_elsewhere_stops_the_batch(self):
+        it = run.Pass.__new__(run.Pass)
+        it.spare, it.dp, it.home_pages = 3, 2.625, 1
+        sent = []
+        it.phone = type("Phone", (), dict(
+            termux=lambda _, script, **k: '{"places": {"front": "Home page 1"}}',
+            play=lambda _, lines: sent.append(lines) or ""))()
+        it.script = lambda *a: [("touch", ["tap 1 1"]), ("look", ["next", "swipe {ws.dock} {ws.dock.down} 120"]), ("touch", ["tap 2 2"])]
+        with self.assertRaises(run.Skip):
+            it.play("keyboard", 1, {"named": {"ws.dock": (1, 1)}})
+        self.assertEqual(sent, [["tap 1 1"]])
+
+    def test_a_tap_goes_only_to_a_button_that_is_still_there(self):
+        it = run.Pass.__new__(run.Pass)
+        it.spare, it.dp, it.home_pages = 3, 2.625, 1
+        it.phone = type("Phone", (), dict(termux=lambda _, script, **k: '{"places": {"front": "Workspace 3"}}'))()
+        at = {"named": {"ws.keyboard": (900, 2000)}}
+        for now, good in (({"ws.keyboard": (905, 2003)}, True), ({"ws.keyboard": (300, 2000)}, False), ({}, False)):
+            it.seen = lambda prefix, now=now: now
+            self.assertEqual(it.wrong(["tap {ws.keyboard}"], at, "workspace:3") == "", good)
 
 
 class EndTest(unittest.TestCase):

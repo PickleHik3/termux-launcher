@@ -4,7 +4,8 @@
     run.py DEVICE OUTDIR [--quick] [--only REGEX] [--kind time,film] [--look NAMES] [--allow leave,screen,turn,letters,private]
     run.py DEVICE OUTDIR --check         only see whether the pass can run here, and print where things are on the screen
     run.py DEVICE OUTDIR --rehearse      play everything once with nothing recorded, and look before every flow: first thing
-                                         on a phone the pass was never on. The pictures are in OUTDIR/rehearsal
+                                         on a phone the pass was never on. In the owner's look, or in those of --look. The
+                                         pictures are in OUTDIR/rehearsal
     run.py DEVICE OUTDIR --restore       put back what OUTDIR/settings.tsv and OUTDIR/phone.tsv still hold
 
 Each batch of flows.py is played twice: "time" with a trace alone, several rounds; "film" with the launcher's motion probe
@@ -46,7 +47,7 @@ TRACES = "/data/misc/perfetto-traces"
 TEMP = "/data/local/tmp"
 FRONT = f"{PKG}/com.termux.app.TermuxActivity"
 TOUCHES = ("tap", "hold", "swipe", "down", "move", "up", "key", "wait")
-COMMANDS = ("action", "config", "keyboard")
+COMMANDS = ("action", "config", "keyboard", "motion-log")
 PRELUDE = (f"P=/data/data/{PKG}/files; export HOME=$P/home PREFIX=$P/usr TMPDIR=$P/usr/tmp PATH=$P/usr/bin:/system/bin "
            "LD_PRELOAD=$P/usr/lib/libtermux-exec-ld-preload.so TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable; cd $HOME")
 SOCKET = f"{os.environ.get('XDG_RUNTIME_DIR', '/tmp')}/motion-%C"  # one connection for the whole pass
@@ -165,13 +166,14 @@ def free_heights(nodes, across, height, dp):
             if not any(b[0] - 8 <= x <= b[2] + 8 and b[1] - 8 <= y <= b[3] + 8 for x in across for b in boxes)]
 
 
-def home_points(nodes, width, height, dp, second=()):
+def home_points(nodes, width, height, dp, others=()):
     at = {}
     dock = find(nodes, r"^Dock$", ident="control_bar")
     spot = dock and free_spot(nodes, dock)
     if spot:
         x, y = spot
         at["home.dock"], at["home.dock.up"], at["home.dock.up2"] = (x, y), (x, y - 190 * dp), (x, y - 260 * dp)
+        at["home.dock.left"], at["home.dock.left2"] = (max(8, x - .45 * width), y), (max(8, x - .6 * width), y)
     for name, pattern in (("home.page1", r"^Home page 1 of"), ("home.page2", r"^Home page 2 of"), ("home.search", r"^Search$")):
         box = find(nodes, pattern, "clickable")
         if box:
@@ -197,7 +199,7 @@ def home_points(nodes, width, height, dp, second=()):
             x, y = centre(box)
             at["home.icon"] = (x, y)
             break
-    rows = free_heights([*nodes, *second], [.15 * width, .85 * width], height, dp)
+    rows = free_heights([*nodes, *others], [.15 * width, .85 * width], height, dp)
     if rows:
         y = min(rows, key=lambda v: abs(v - .45 * height))
         at["home.free.left"], at["home.free.right"], at["home.free.mid"] = (.15 * width, y), (.85 * width, y), (.5 * width, y)
@@ -223,10 +225,9 @@ def workspace_points(nodes, prefix, height, dp, strip=None):
     if spot:
         x, y = spot
         at[prefix + "dock"], at[prefix + "dock.down"] = (x, y), (x, min(height - 2, y + 80 * dp))
-    for name, pattern in (("keyboard", r"^Keyboard$"), ("overview", r"^Overview$|^Workspace \d+ of \d+")):
-        box = find(nodes, pattern, "clickable")
-        if box:
-            at[prefix + name] = centre(box)
+    box = find(nodes, r"^Keyboard$", "clickable")
+    if box:
+        at[prefix + "keyboard"] = centre(box)
     for n in (1, 2):
         # The Dock's tabs of a folded window, or the windows in the top bar.
         box = find(nodes, rf"^{n} · motion-", "clickable") or find(nodes, rf"^motion-{'ab'[n - 1]}\b.*window", "clickable")
@@ -260,6 +261,11 @@ def workspace_points(nodes, prefix, height, dp, strip=None):
     return at
 
 
+def named(steps):
+    """The places of the screen that the first touch of a flow names."""
+    return re.findall(r"\{((?:home|ws|wskb)\.[^}]+)\}", next((s for s in steps if "{home." in s or "{ws" in s), ""))
+
+
 def fill(step, at):
     """The step with its {points} as numbers."""
     def put(m):
@@ -278,7 +284,7 @@ class Pass:
         self.phone, self.out = phone, out
         self.changed = {}
         self.points = {}
-        self.terminals, self.spare = None, 1
+        self.terminals, self.spare, self.home_pages = None, 1, 1
 
     def measure(self):
         """How large the screen is and what Android keeps of it."""
@@ -413,8 +419,8 @@ class Pass:
                 "busy": "while :; do seq 1 120; sleep 0.05; done"}.get(state, "exec sh")
         place = batch["place"]
         lines = [self.close_own() + "; sleep 0.3; launcherctl motion-log places",
-                 f"launcherctl motion-log probe {'on' if probe else 'off'} >/dev/null; launcherctl keyboard hide >/dev/null"]
-        if place.startswith("workspace") or "{ws" in batch["steps"]:
+                 f"launcherctl motion-log probe {'on' if probe else 'off'} >/dev/null; launcherctl keyboard hide >/dev/null 2>&1; :"]
+        if place.startswith("workspace") or "{ws" in batch["steps"] or batch.get("window"):
             where = "new" if place == "workspace:own" else "1"
             lines.append(f"O=$(launcherctl window open --workspace {where} --title motion-a --tag motion --focus"
                          f" -- sh -c {shlex.quote(text)}) || {{ echo \"$O\"; exit 5; }}")
@@ -437,13 +443,14 @@ class Pass:
     def place(self, batch):
         """Where a batch plays. One that stays in a Workspace has an empty one to itself, so that no command of it can reach
         a terminal of the owner's; one that crosses to Home plays in the Workspace next to Home."""
-        return batch["place"].replace("own", str(self.spare))
+        return batch["place"].replace("own", str(self.spare)).replace("last", str(self.home_pages))
 
     def same_terminals(self, said):
         """Stops the pass when the owner's terminals are not the ones it began with: a touch went where it should not."""
         line = next((x for x in said.splitlines() if '"places"' in x), "")
         if not line:
             raise Stop("the launcher did not say which terminals it has")
+        self.home_pages = json.loads(line)["places"]["homePages"] or 1
         here = {w["number"]: len(w["panes"]) for w in json.loads(line)["places"]["workspaces"] if w["panes"]}
         if self.terminals is None:
             self.terminals = here
@@ -463,6 +470,7 @@ class Pass:
         at.update(mid=.45 * self.height, low=.62 * self.height, high=.25 * self.height)
         # One for every page, and Home's layout keeps it.
         at["keyboard.type"] = self.settings().get("layout.home.portrait.keyboard_form", "docked")
+        at["last"] = str(self.home_pages)
         start = "home." if batch["place"].startswith("home") else "ws."
         moved = False
         for prefix in ("home.", "ws.", "wskb."):
@@ -491,14 +499,19 @@ class Pass:
         if over or not find(nodes, r"^Dock$", ident="control_bar"):
             raise Skip(f"something lay over the screen ({over or 'no Dock to be seen'})")
         if prefix == "home.":
-            if "home2" not in self.points:
-                # Both pages must have room where a finger sweeps across them.
-                self.points["home2"] = []
-                if find(nodes, r"^Home page 2 of"):
-                    self.phone.termux("launcherctl motion-log go home:2 >/dev/null; sleep 0.8")
-                    self.points["home2"] = [n for n in self.phone.nodes() if n[0] != "Dock"]
-                    self.phone.termux("launcherctl motion-log go home:1 >/dev/null; sleep 0.8")
-            return home_points(nodes, self.width, self.height, self.dp, self.points["home2"])
+            if "other pages" not in self.points:
+                # Every page must have room where a finger sweeps across them: a sweep that does not take leaves the next one on
+                # another page than it was meant for.
+                here = next((d.split()[2] for d, _, f, _ in nodes if d.startswith("Home page ") and "selected" in f), "1")
+                others = []
+                for n in range(1, self.home_pages + 1):
+                    if str(n) != here:
+                        self.phone.termux(f"launcherctl motion-log go home:{n} >/dev/null; sleep 0.8")
+                        others += [x for x in self.phone.nodes() if x[0] != "Dock"]
+                if others:
+                    self.phone.termux(f"launcherctl motion-log go home:{here} >/dev/null; sleep 0.8")
+                self.points["other pages"] = others
+            return home_points(nodes, self.width, self.height, self.dp, self.points["other pages"])
         return workspace_points(nodes, prefix, self.height, self.dp, self.strip)
 
     def read(self, prefix, place="workspace:1"):
@@ -506,7 +519,7 @@ class Pass:
         if prefix == "home." or not place.startswith("workspace"):
             place = "home:1" if prefix == "home." else "workspace:1"
         keys = "show" if prefix == "wskb." else "hide"
-        self.phone.termux(f"launcherctl motion-log go {place} >/dev/null; launcherctl keyboard {keys} >/dev/null; sleep 1")
+        self.phone.termux(f"launcherctl motion-log go {place} >/dev/null; launcherctl keyboard {keys} >/dev/null 2>&1; sleep 1")
         found = self.seen(prefix)
         if keys == "show":
             self.phone.termux("launcherctl keyboard hide >/dev/null; sleep 0.8")
@@ -517,7 +530,11 @@ class Pass:
     def play(self, name, times, at, kind="time", only=None):
         """The batch's flows, so many times over, each named in the trace as NAME#ROUND before its first step."""
         for channel, lines in self.script(name, times, at, kind, only):
-            if channel == "touch":
+            if channel == "look":
+                wrong = self.wrong(lines, at, self.place(flows.BATCHES[name]))
+                if wrong:
+                    raise Skip(f"stopped before {lines[0]}: {wrong}")
+            elif channel == "touch":
                 said = self.phone.play(lines)
                 if "not in front" in said:
                     raise Stop("the launcher left the front while a batch was played")
@@ -543,6 +560,12 @@ class Pass:
                         parts[-1][1].append(guard)
                     else:
                         parts.append(("termux", [guard]))
+                # The first round is looked at, flow by flow: a movement that ended elsewhere than it should, in this look of
+                # all, must not have the next finger come down on whatever is there. The rounds after it are the same again, and
+                # are looked at where they begin.
+                if parts and (turn == 1 or name == flows.flows_of(batch)[0][0]) and not only and flows.BATCHES[batch].get("asks") != "leave" and named(steps):
+                    parts[-1][1].append("mark end#0" if parts[-1][0] == "touch" else "m end#0")
+                    parts.append(("look", [name, *steps]))
                 for step in steps:
                     channel, line = self.line(step, at)
                     # Starting the touch player takes seconds, so a key among commands goes through the shell.
@@ -597,7 +620,13 @@ class Pass:
                          # A phone with buttons at its foot has no such gesture.
                          "gesture-home": "input keyevent HOME" if self.strip is None else f"input swipe {x} {self.height - 4} {x} {int(self.height * .55)} 140"}[word]
 
+    def played(self, name, look):
+        """The batch that is played for this one in a look: the way to a Workspace depends on where the Workspaces lie."""
+        place = flows.LOOKS[look].get("workspaces.place", self.settings().get("workspaces.place"))
+        return "home-workspace-beside" if name == "home-workspace" and place == "beside" else name
+
     def run(self, name, look, state, kind):
+        name = self.played(name, look)
         batch = flows.BATCHES[name]
         state = state or batch.get("state", "")
         target = self.out / f"{name}.{look}{'.' + state.replace(' ', '-') if state else ''}.{kind}"
@@ -694,12 +723,19 @@ class Pass:
 
     # the rehearsal
 
-    def wrong(self, steps, at):
-        """Looks for what the first touch of these steps is meant for; says what is wrong with it, or nothing."""
-        names = re.findall(r"\{((?:home|ws|wskb)\.[^}]+)\}", next((s for s in steps if s.split()[0] in TOUCHES), ""))
-        # The places Home's sweeps start from are chosen once for both pages, and the drawer is swept there too.
-        names = [n for n in names if not n.startswith(("home.free", "home.low"))]
+    def wrong(self, steps, at, place):
+        """Looks whether the first touch of these steps meets what it is meant for; says what is wrong, or nothing. Where the
+        launcher is takes a second; what is on the screen takes three, and is asked only before a tap or a long press."""
+        names = named(steps)
         if not names:
+            return ""
+        front = json.loads(self.phone.termux("launcherctl motion-log places"))["places"]["front"]
+        meant = "Home" if names[0].startswith("home.") else "Workspace " + (place.split(":")[1] if place.startswith("workspace") else "1")
+        # A page is swept only where both ends were seen to be free, which is the first two.
+        swept = any(n.startswith("home.free") for n in names)
+        if not (front in ("Home page 1", "Home page 2") if swept else front.startswith("Home") if meant == "Home" else front == meant):
+            return f"the launcher is at {front}, not at {meant}"
+        if not any(s.startswith(("tap {", "hold {")) for s in steps[:2]):
             return ""
         now = self.seen(names[0].split(".")[0] + ".")
         for n in names:
@@ -709,28 +745,29 @@ class Pass:
                 return f"{n} is at {now[n]}, not at {at['named'][n]}"
         return ""
 
-    def rehearse(self, name, state):
+    def rehearse(self, name, state, look="own"):
         """Plays a batch once, flow by flow, with nothing recorded: looks at the screen before each, counts the owner's
         terminals after it, and keeps a picture. For a phone this pass was never on."""
+        name = self.played(name, look)
         batch, phone = flows.BATCHES[name], self.phone
-        whole = batch.get("asks")
+        whole = batch.get("asks") not in (None, "beside") and batch["asks"]
         shots = f"{TEMP}/motion-shots"
         phone.take()
         phone.shell(f"input keyevent HOME; mkdir -p {shots}; sleep 0.7")
         if not phone.in_front():
             raise Stop("the launcher is not in front")
-        self.set(flows.LOOKS["own"])
+        self.set(flows.LOOKS[look])
         self.prepare(batch, state or batch.get("state", ""), False)
         at = self.where(batch, state or batch.get("state", ""))
         self.script(name, 1, at)
         for i, (flow, steps) in enumerate(flows.flows_of(name)):
-            wrong = self.wrong(steps, at)
+            wrong = self.wrong(steps, at, self.place(batch))
             if wrong:
                 return f"{flow}: {wrong}"
             if whole == "turn":
                 phone.shell("settings put system accelerometer_rotation 0")
             self.play(name, 1, at, "time", None if whole else flow)
-            picture = f"{shots}/{name}.{i:02d}.{flow}.png"
+            picture = f"{shots}/{name}.{look}.{i:02d}.{flow}.png"
             said = phone.shell("dumpsys window | grep mCurrentFocus"
                                + ("" if flows.private(flow) or whole or batch.get("films") else f"; screencap -p {picture}"))
             if FRONT not in said:
@@ -739,7 +776,7 @@ class Pass:
             if whole:
                 break
         if name == "theme":
-            self.set(flows.LOOKS["own"], sure=True)
+            self.set(flows.LOOKS[look], sure=True)
         # Its own are closed first, so what is left is the owner's.
         self.same_terminals(phone.termux(self.close_own() + "; sleep 0.3; launcherctl motion-log places"))
         return "as meant"
@@ -835,11 +872,11 @@ def main():
         it.same_terminals(it.phone.termux("launcherctl motion-log places"))
         it.stay_awake()
         if o.rehearse:
-            for name, state in dict.fromkeys((r[0], r[2]) for r in runs if r[1] == "own"):
+            for name, state, look in dict.fromkeys((r[0], r[2], r[1]) for r in runs if o.look or r[1] == "own"):
                 try:
-                    print(f"{name}: {it.rehearse(name, state)}", flush=True)
+                    print(f"{name} {look}: {it.rehearse(name, state, look)}", flush=True)
                 except Skip as why:
-                    print(f"{name}: left out: {why}", flush=True)
+                    print(f"{name} {look}: left out: {why}", flush=True)
             runs = []
         for n, (name, look, state, kind) in enumerate(runs, 1):
             try:
