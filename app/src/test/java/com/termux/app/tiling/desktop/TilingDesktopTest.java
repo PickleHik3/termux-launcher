@@ -8687,7 +8687,7 @@ public class TilingDesktopTest {
     }
 
     /**
-     * {@code exit} in the focused shell with a shell beside it (I-3): the pane goes before the
+     * {@code exit} in the focused shell with a shell beside it: the pane goes before the
      * desktop picks the neighbour, and that is a close, never focus let go; the neighbour takes
      * the float's focus and the keyboard types there.
      */

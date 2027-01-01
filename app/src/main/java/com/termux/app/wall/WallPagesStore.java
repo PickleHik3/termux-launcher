@@ -128,7 +128,7 @@ public final class WallPagesStore {
     /**
      * The stored string when one is there but cannot be read (bad JSON, or a version this build
      * does not know, as after a downgrade); null when nothing is stored or it reads. Such a value
-     * is not "no pages": the upgrade must not seed over it (W7).
+     * is not "no pages": the upgrade must not seed over it.
      */
     @Nullable
     public String unreadable() {
@@ -149,14 +149,14 @@ public final class WallPagesStore {
     public void replace(@NonNull WallPages pages) {
         current = pages;
         lastJson = toJson(pages);
-        // Over an unreadable stored value the run's pages live in memory only (W7).
+        // Over an unreadable stored value the run's pages live in memory only.
         if (!memoryOnly) storage.write(lastJson);
         for (Listener l : listeners) l.onChanged(pages);
     }
 
     /**
      * Gives this run {@code pages} without saving them, now or on any later change: the stored
-     * value this build cannot read stays as it was for the build that wrote it (W7).
+     * value this build cannot read stays as it was for the build that wrote it.
      */
     public void useForThisRun(@NonNull WallPages pages) {
         memoryOnly = true;

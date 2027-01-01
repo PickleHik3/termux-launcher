@@ -178,7 +178,7 @@ PYCHECK
     done
 
     # A pre-existing top-level `palette = "..."` line must be displaced, not
-    # discarded (R7): commented out with our tag on apply, surviving a second
+    # discarded: commented out with our tag on apply, surviving a second
     # apply unchanged, then restored verbatim by undo.
     local home="$WORK/starship-userpalette/home"
     rm -rf "$WORK/starship-userpalette"; mkdir -p "$home/.config"

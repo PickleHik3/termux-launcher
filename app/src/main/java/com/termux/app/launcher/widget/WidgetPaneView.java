@@ -1705,7 +1705,7 @@ public final class WidgetPaneView extends FrameLayout
     /**
      * The finger moves the content: a settle under way is cut short, but what waits for it
      * ({@link #runWhenContentSettles}) keeps waiting for the settle this drag ends in, so a Home
-     * crossing's landing never runs with the finger down (C7).
+     * crossing's landing never runs with the finger down.
      */
     private void dragContentTo(float value) {
         ValueAnimator settle = contentSettle;

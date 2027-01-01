@@ -27,7 +27,7 @@ import com.termux.app.page.PageKind;
 /**
  * The wall as one cell per page (ADR 0015, ADR 0043): the AI page while it is on, then Home's
  * pages. The Home frame sits at the cell of the page it is bound to; other cells show a still of
- * their page; a landing binds the frame; a far jump slides one width from a stand-off (W3). The
+ * their page; a landing binds the frame; a far jump slides one width from a stand-off. The
  * tests read what the user sees: the page landed on, the cells in order, which page is live.
  */
 @RunWith(RobolectricTestRunner.class)

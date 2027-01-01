@@ -13873,7 +13873,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.wall.PageRef endpointPageOf(
             @NonNull com.termux.app.page.PageKind page) {
-        // While a Home crossing holds, the end it began on (C6).
+        // While a Home crossing holds, the end it began on.
         com.termux.app.wall.PageRef held = mPageSlide.heldPage(page);
         return held != null ? held : shownEndpointPageOf(page);
     }
