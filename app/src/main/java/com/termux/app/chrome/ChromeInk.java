@@ -711,19 +711,29 @@ public final class ChromeInk {
     public OnGlass.Resolution widget(@NonNull Rect rootRect, @ColorInt int body,
                                      @ColorInt int veilColor, @ColorInt int textInk,
                                      @ColorInt int graphicInk, int ownOpacityPercent) {
-        return widget(rootRect, mAcrossPx, mDownPx, body, veilColor, textInk, graphicInk, ownOpacityPercent);
+        return widget(rootRect, mAcrossPx, mDownPx, dimUnder(rootRect), body, veilColor, textInk, graphicInk,
+            ownOpacityPercent);
     }
 
     /**
      * {@link #widget(Rect, int, int, int, int, int)} for a page that rests with the screen's corner at
      * {@code acrossPx}, {@code downPx} of the picture, in front or not; the others here read the place in front's.
+     * It stands on Home's own ground ({@link #widgetWallpaper(Rect)}): the one under the rect now is the page's in
+     * front, and under the Assistant's page that is the very veil this answers.
      */
     @NonNull
     OnGlass.Resolution widget(@NonNull Rect rootRect, int acrossPx, int downPx, @ColorInt int body,
                               @ColorInt int veilColor, @ColorInt int textInk,
                               @ColorInt int graphicInk, int ownOpacityPercent) {
+        return widget(rootRect, acrossPx, downPx, mSurfaces.homeGround(), body, veilColor, textInk, graphicInk,
+            ownOpacityPercent);
+    }
+
+    @NonNull
+    private OnGlass.Resolution widget(@NonNull Rect rootRect, int acrossPx, int downPx, @ColorInt int dim,
+                                      @ColorInt int body, @ColorInt int veilColor, @ColorInt int textInk,
+                                      @ColorInt int graphicInk, int ownOpacityPercent) {
         readMode();
-        int dim = dimUnder(rootRect);
         double textTarget = mLevel.target(OnGlass.TARGET_BODY_TEXT);
         double graphicTarget = mLevel.target(OnGlass.TARGET_LARGE_TEXT);
         WidgetAnswer answer = widgetSample(inPicture(rootRect, acrossPx, downPx));

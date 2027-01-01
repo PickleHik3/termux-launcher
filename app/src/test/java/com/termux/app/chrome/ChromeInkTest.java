@@ -767,4 +767,23 @@ public class ChromeInkTest {
         surfaces.homeGround = 0x80000000;
         assertNotEquals("Home's own ground still counts", bright, ink.widgetWallpaper(clock));
     }
+
+    /**
+     * What stands on a page is veiled for the page at rest, whatever stands in front as it asks: the Assistant's
+     * page, asked again under its own veil, needed less of it and grew brighter.
+     */
+    @Test
+    public void aPagesVeilIsTheSameWheneverItIsAsked() {
+        wallpaper.other = 0xFFF3EEE6;
+        Rect page = new Rect(0, 100, 1080, 1650);
+        int card = 0xFF0C0D12, text = 0xFFC5C6D0;
+        surfaces.homeGround = Color.TRANSPARENT;
+        surfaces.frontGround = Color.TRANSPARENT;
+        int arriving = ink.widget(page, 0, 0, Color.TRANSPARENT, card, text, text, 100).veil;
+        assertNotEquals("the bright wallpaper asks for a veil", 0, Color.alpha(arriving));
+        for (int front : new int[] {0xA60C0D12, 0x80000000}) {
+            surfaces.frontGround = front;
+            assertEquals(arriving, ink.widget(page, 0, 0, Color.TRANSPARENT, card, text, text, 100).veil);
+        }
+    }
 }
