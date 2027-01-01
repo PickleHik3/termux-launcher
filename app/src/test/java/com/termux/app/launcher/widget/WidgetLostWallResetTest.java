@@ -166,6 +166,43 @@ public class WidgetLostWallResetTest {
         assertEquals("the launcher's own are where portrait has them", new WidgetCellRect(0, 2, 2, 4), repository.get(-1).cell);
     }
 
+    /** The same for one that was taken off Home with the screen turned, before the others were lost. */
+    @Test public void norToOneThatWasRemovedWithTheScreenTurned() {
+        LauncherWidgetRepository repository = WidgetTestFixtures.repository();
+        repository.applyOrientation("portrait", 5, 4);
+        home(repository);
+        repository.applyOrientation("landscape", 5, 4);
+        assertTrue(repository.removeRecord(5));
+        assertTrue(repository.removeAppWidgets());
+        WidgetCellRect put = new WidgetCellRect(2, 3, 3, 4);
+        assertTrue(repository.putRecord(widget(5, put, 2)));
+
+        assertTrue(repository.applyOrientation("portrait", 5, 4));
+
+        assertEquals(put, repository.get(5).cell);
+    }
+
+    /** Home came to a phone that holds fewer columns than it was laid out on, and the full page was cut round them. */
+    @Test public void whatTheyPushedAsideOnASmallerScreenGoesBack() {
+        LauncherWidgetRepository repository = WidgetTestFixtures.repository();
+        WidgetGridDefinition chosen = new WidgetGridDefinition(4, 6), cut = new WidgetGridDefinition(4, 5);
+        assertTrue(repository.setGridDefinition(chosen));
+        repository.putRecord(widget(5, new WidgetCellRect(0, 0, 5, 2), 0));
+        repository.putRecord(widget(6, new WidgetCellRect(0, 2, 5, 4), 0));
+        WidgetCellRect corner = new WidgetCellRect(5, 3, 6, 4);
+        assertTrue(repository.putRecord(LauncherWidgetRecord.app(-2, APP, corner, 0, null)));
+        assertTrue(repository.setGridDefinition(cut, true));
+        assertEquals("the icon is pushed off the page", 2, repository.pageCount());
+
+        assertTrue(repository.removeAppWidgets());
+
+        assertEquals(cut, repository.gridDefinition());
+        assertEquals(1, repository.pageCount());
+        assertEquals(0, repository.get(-2).page);
+        assertTrue("a wider screen has it where it was", repository.setGridDefinition(chosen, true));
+        assertEquals(corner, repository.get(-2).cell);
+    }
+
     /** One of them stands on a page that is out of sight while its removal can be undone. */
     @Test public void onesOnAPageThatIsPutAsideGoToo() {
         WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();

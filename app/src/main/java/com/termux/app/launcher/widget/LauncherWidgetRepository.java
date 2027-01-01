@@ -1443,11 +1443,19 @@ public final class LauncherWidgetRepository {
      * @return true when it was written.
      */
     public synchronized boolean removeAppWidgets() {
+        WidgetGridDefinition cut = grid;
+        // Cut to what this screen holds, the grid is cut anew without them: what they pushed aside goes back.
+        boolean whole = capSnapshot != null && capSnapshot.isUntouched(this) && setGridDefinition(capSnapshot.before.grid);
+        boolean gone = withoutAppWidgets();
+        if (whole) setGridDefinition(cut, true);
+        return gone;
+    }
+
+    private boolean withoutAppWidgets() {
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>();
-        LinkedHashSet<Integer> held = new LinkedHashSet<>(), lost = new LinkedHashSet<>(), nextFresh = new LinkedHashSet<>(freshPages);
+        LinkedHashSet<Integer> held = new LinkedHashSet<>(), nextFresh = new LinkedHashSet<>(freshPages);
         for (LauncherWidgetRecord record : records.values()) {
             if (record.hasPlatformId()) {
-                lost.add(record.appWidgetId);
                 nextFresh.add(record.page);
             } else {
                 next.put(record.appWidgetId, record);
@@ -1457,18 +1465,18 @@ public final class LauncherWidgetRepository {
         nextFresh.removeAll(held);
         LinkedHashMap<Integer, LauncherWidgetRecord> aside = orphans, asideNext = new LinkedHashMap<>();
         for (LauncherWidgetRecord record : aside.values()) {
-            if (record.hasPlatformId()) lost.add(record.appWidgetId);
-            else asideNext.put(record.appWidgetId, record);
+            if (!record.hasPlatformId()) asideNext.put(record.appWidgetId, record);
         }
         LinkedHashMap<String, OrientationLayout> shelf = new LinkedHashMap<>();
         for (Map.Entry<String, OrientationLayout> entry : layouts.entrySet()) {
             OrientationLayout layout = entry.getValue();
             LinkedHashMap<Integer, Placement> cells = new LinkedHashMap<>(layout.cells);
-            cells.keySet().removeAll(lost);
+            // Also one that was taken off Home while that layout was away. The launcher's own are below 0.
+            cells.keySet().removeIf(id -> id > 0);
             shelf.put(entry.getKey(), new OrientationLayout(layout.grid, layout.pageIds, layout.freshPages, cells));
         }
         orphans = asideNext;
-        // Home is not as a smaller grid left it any more: there is nothing to grow back to.
+        // What was kept to grow back to is a Home that has them.
         if (commitValidated(next, pending, grid, pageCount(), nextFresh, orientation, shelf, null, null, revision + 1)) return true;
         orphans = aside;
         return false;
