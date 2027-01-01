@@ -1002,7 +1002,8 @@ public final class LauncherToolRegistry {
             // Ctrl+Shift+V is what every desktop terminal pastes with, so a hardware keyboard
             // gets it too.
             Collections.singletonList(Binding.of("ctrl+shift+v")),
-            REQUIRES_SESSION);
+            // On Home it goes into Search, where typing goes.
+            ON_EVERY_PLACE);
 
         // Classic plumbing, offered nowhere: the classic palette's jump and rename rows and
         // scripts still run them. They go with the classic panes (action-set-2026-12-08.md).

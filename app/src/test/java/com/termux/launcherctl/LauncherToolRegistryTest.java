@@ -312,10 +312,11 @@ public class LauncherToolRegistryTest {
         LauncherToolRegistry.ActionContext present = context(true, true);
         String[] needSession = {"pane.close_focused",
             "terminal.select_url", "terminal.hints",
-            "terminal.search_scrollback", "terminal.share_transcript",
-            "clipboard.paste"};
+            "terminal.search_scrollback", "terminal.share_transcript"};
         assertTrue("Home has a keyboard too",
             registry.getTool("terminal.toggle_soft_keyboard").availabilityIn(none).available);
+        assertTrue("and Search to paste into",
+            registry.getTool("clipboard.paste").availabilityIn(none).available);
         for (String name : needSession) {
             LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
             assertFalse(name + " must be unavailable without a session",

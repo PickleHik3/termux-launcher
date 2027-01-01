@@ -1012,11 +1012,11 @@ public final class TerminalActionDispatcher {
                 case TOOL_CLIPBOARD_PASTE: {
                     TermuxTerminalViewClient viewClient = host.viewClient();
                     if (viewClient == null) return error(503, "unavailable", "Terminal view client is not ready");
-                    // A keyboard comes and goes on every place, the phone's own by way of the terminal used last;
-                    // the rest act on a terminal in front.
+                    // A keyboard comes and goes on every place, the phone's own by way of the terminal used last, and
+                    // a paste goes where typing goes; the rest act on a terminal in front.
                     if (TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD.equals(toolName)
                         ? !host.isInAppKeyboardEnabled() && host.currentSession() == null
-                        : host.typingShell() == null) return noSession(toolName);
+                        : !TOOL_CLIPBOARD_PASTE.equals(toolName) && host.typingShell() == null) return noSession(toolName);
                     switch (toolName) {
                         case TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD:
                             viewClient.onToggleSoftKeyboardRequest();
