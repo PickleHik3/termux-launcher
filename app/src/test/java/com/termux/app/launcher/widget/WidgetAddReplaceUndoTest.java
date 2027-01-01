@@ -863,16 +863,24 @@ public class WidgetAddReplaceUndoTest {
         assertTrue(f.journal.undo());
         assertNotNull(f.repository.get(app));
 
-        // Rebuilt, and the visit does not come back: the next one waits for nothing of it.
-        f.bin(app);
-        f.controller.thingProvider().park();
-        f.controller.thingProvider().attach(null);
-        f.widgets = new LauncherWidgetHostController(f.activity, f.repository, f.platform);
-        WidgetPaneController next = f.newController();
-        f.widgets.onStart();
-        assertFalse("its visit may still come", f.platform.deleted.contains(app));
-        next.dropParkedEdits();
-        assertTrue(f.platform.deleted.contains(app));
+        // Rebuilt, and the visit does not come back: its window lets go of it, and so does the next visit.
+        for (boolean told : new boolean[] {true, false}) {
+            int gone = told ? app : f.putApps(new WidgetCellRect(0, 0, 2, 2), 0);
+            f.renderAndLayout();
+            if (!told) f.open();
+            f.bin(gone);
+            assertNull(f.repository.get(gone));
+            f.controller.thingProvider().park();
+            f.controller.thingProvider().attach(null);
+            f.widgets = new LauncherWidgetHostController(f.activity, f.repository, f.platform);
+            f.controller = f.newController();
+            f.widgets.onStart();
+            f.renderAndLayout();
+            assertFalse("its visit may still come", f.platform.deleted.contains(gone));
+            if (told) f.controller.dropParkedEdits();
+            else f.controller.thingProvider().attach(new EditJournal());
+            assertTrue(f.platform.deleted.contains(gone));
+        }
     }
 
     /** Leaving for another app asks for the same text a rebuild does, and nothing is rebuilt. */
