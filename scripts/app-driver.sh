@@ -501,6 +501,7 @@ tour() {
     local look keep=${#UNDO[@]}
     [ -z "$HTC" ] || die "the tour sets the clock as root: take an emulator"
     a logclear >/dev/null 2>&1
+    restart; step "the app starts again" $?   # a wiped app's first terminal may open before its greeting is written
     a shell "rm -rf $TOUR; mkdir -p $TOUR" >/dev/null
     for look in ${*:-light dark large side}; do
         case $look in light|dark) ;; *) state light ;; esac   # not in whichever the device was left in
