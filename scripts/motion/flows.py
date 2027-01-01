@@ -89,6 +89,34 @@ wait 1400
 """, covers="""TilingDesktopView StackMotion GroundStripView ScreenGround HomeExit HomeLandingGate DockFieldHolder
     ControlBarLayout ControlBar FramePipeline FirstLayout FrameBeat TermuxActivity"""),
 
+    # In place of home-workspace where the Workspaces lie beside Home (run.py sees to it). A swipe back leads to the
+    # window before, and Home's first page may not be the one beside them, so it goes back by the Home key and a command.
+    "home-workspace-beside": dict(place="home:last", asks="beside", needs="played for home-workspace where Workspaces lie beside Home",
+                                  steps="""
+= to-workspace-sideways
+swipe {home.dock} {home.dock.left} 120
+wait 1200
+= to-home-key-sideways
+key HOME
+wait 1300
+motion-log go home:{last}
+wait 1000
+= to-workspace-sideways-slow
+down {home.dock}
+move {home.dock.left2} 700 flat
+up
+wait 1200
+= home-again-sideways
+motion-log go home:{last}
+wait 1200
+= to-workspace-sideways-half-and-back
+down {home.dock}
+move {home.dock.left} 300
+move {home.dock} 300
+up
+wait 1100
+""", covers="TilingDesktopView StackMotion"),
+
     "keyboard": dict(place="workspace:own", needs="", steps="""
 = keyboard-open
 tap {ws.keyboard}
@@ -165,6 +193,9 @@ wait 900
 = keyboard-away
 key BACK
 wait 1000
+= keyboard-back-for-keys
+keyboard show
+wait 1100
 """, covers="KeyPopupOverlayView Keyboard2View PaneMotionOverlayView TerminalView TermuxTerminalSessionActivityClient"),
 
     "drawer": dict(place="home:1", needs="", steps="""

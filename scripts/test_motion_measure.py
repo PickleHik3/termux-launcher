@@ -1,11 +1,12 @@
 """Tests for the rules of motion/measure.py, the catalogue of motion/flows.py and what motion/run.py makes of both.
 Run: python3 -m unittest scripts/test_motion_measure.py (no trace or device needed; the film's rules need numpy)."""
+import json
 import math
 import os
-import tempfile
 import pathlib
 import re
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "motion"))
@@ -157,7 +158,7 @@ class PlayerTest(unittest.TestCase):
         it = run.Pass.__new__(run.Pass)
         it.width, it.height, it.dp, it.spare, it.strip = 1080, 2340, 2.625, 3, None
         every = {p: (10, 20) for b in flows.BATCHES.values() for p in re.findall(r"\{((?:home|ws|wskb)\.[^}]+)\}", b["steps"])}
-        return it.script(name, 2, {"named": every, "left": 100, "right": 900, "centre": 540, "mid": 1000, "low": 1500, "high": 500, "keyboard.type": "docked"})
+        return it.script(name, 2, {"named": every, "left": 100, "right": 900, "centre": 540, "mid": 1000, "low": 1500, "high": 500, "keyboard.type": "docked", "last": "2"})
 
     def test_places_are_found_by_name(self):
         at = run.home_points(self.SCREEN, 1080, 2340, 2.625)
@@ -208,13 +209,21 @@ class PlayerTest(unittest.TestCase):
                     continue
                 for line in lines:
                     flow, _, turn = line.split()[1].partition("#") if line.startswith(("mark ", "m ")) else ("", "", "")
-                    if turn == "1" and run.named(dict(flows.flows_of(name))[flow]) and flow != flows.flows_of(name)[0][0]:
+                    first = flow == flows.flows_of(name)[0][0]
+                    # The very first was seen when its places were read.
+                    if run.named(dict(flows.flows_of(name)).get(flow, [])) and (first if turn == "2" else not first):
                         self.assertEqual(looked, flow, name)
             self.assertLessEqual(seen, len(flows.flows_of(name)))
 
+    def test_only_home_pages_that_were_looked_at_are_swept(self):
+        it = run.Pass.__new__(run.Pass)
+        for front, good in (("Home page 1", True), ("Home page 2", True), ("Home page 3", False), ("Home page 12", False), ("Workspace 1", False)):
+            it.phone = type("Phone", (), dict(termux=lambda _, script, **k: json.dumps({"places": {"front": front}})))()
+            self.assertEqual(it.wrong(["swipe {home.free.left} {home.free.right} 120"], {}, "home:1") == "", good, front)
+
     def test_a_movement_that_ended_elsewhere_stops_the_batch(self):
         it = run.Pass.__new__(run.Pass)
-        it.spare, it.dp = 3, 2.625
+        it.spare, it.dp, it.home_pages = 3, 2.625, 1
         sent = []
         it.phone = type("Phone", (), dict(
             termux=lambda _, script, **k: '{"places": {"front": "Home page 1"}}',
@@ -226,7 +235,7 @@ class PlayerTest(unittest.TestCase):
 
     def test_a_tap_goes_only_to_a_button_that_is_still_there(self):
         it = run.Pass.__new__(run.Pass)
-        it.spare, it.dp = 3, 2.625
+        it.spare, it.dp, it.home_pages = 3, 2.625, 1
         it.phone = type("Phone", (), dict(termux=lambda _, script, **k: '{"places": {"front": "Workspace 3"}}'))()
         at = {"named": {"ws.keyboard": (900, 2000)}}
         for now, good in (({"ws.keyboard": (905, 2003)}, True), ({"ws.keyboard": (300, 2000)}, False), ({}, False)):
