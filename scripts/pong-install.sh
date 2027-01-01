@@ -95,6 +95,6 @@ pid="$("$AD" -s "$DEVICE" shell "pidof $PKG" | tr -d '\r')"
 # (~/.config/fish/conf.d/sshd-autostart.fish on pong). Don't start it from here: one started over adb has no
 # access to shared storage.
 "$AD" -s "$DEVICE" shell "pidof sshd" >/dev/null || \
-  echo "pong-install: no ssh server on $DEVICE yet; the next terminal that opens there starts it" >&2
+  echo "pong-install: no ssh server runs on $DEVICE now, and the next install goes over it: open a terminal there first" >&2
 
 echo "installed $head ($BUILD_TYPE) on $DEVICE at $after (launcher pid $pid)"
