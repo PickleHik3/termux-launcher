@@ -6,7 +6,7 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <!-- Use as and Start in, together (editor-redesign §1): Terminal only takes Home's section
+    <!-- Use as and Start in, together: Terminal only takes Home's section
          away, so Start in cannot live there. Start in's key is the one it had on Home. Its
          choices are filled in code: Home goes under Terminal only, Display on a build without
          one (GeneralPreferencesFragment). -->

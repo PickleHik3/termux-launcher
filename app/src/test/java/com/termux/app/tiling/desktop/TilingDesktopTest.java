@@ -8620,7 +8620,7 @@ public class TilingDesktopTest {
     }
 
     /**
-     * A pill's close leaves the keyboard as it was (2026-12-01; the keyboard model, 2026-12-03):
+     * A pill's close leaves the keyboard as it was (the keyboard model):
      * closing a pane beside the focused one keeps focus where it is, closing the focused one
      * hands focus to its neighbour, and none lets focus go (the activity's cue to put the keyboard
      * down). The last pane's close is a close too, never focus let go.

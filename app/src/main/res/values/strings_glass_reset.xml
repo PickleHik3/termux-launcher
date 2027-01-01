@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Reset everything and the upgrade nudge (overhaul §6). -->
+    <!-- Reset everything and the upgrade nudge. -->
     <string name="glass_reset_nudge_title">Glass options</string>
     <string name="glass_reset_nudge_line">It is recommended that you reset the Glass options to default to migrate safely to the new version. Please pick one from below.</string>
     <string name="glass_reset_nudge_decline">Decline</string>

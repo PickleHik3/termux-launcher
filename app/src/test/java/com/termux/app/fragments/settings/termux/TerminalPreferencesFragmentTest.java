@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
 /**
- * The Terminal section (settings restructure 10-19): a Layout row and one row per part of the
+ * The Terminal section: a Layout row and one row per part of the
  * Terminal half. The rows the old Terminal page held moved, keys unchanged, to Windows &amp; panes,
  * Text &amp; display and Clipboard &amp; compatibility; Status bar and Linux apps joined from the root.
  */

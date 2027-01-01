@@ -783,7 +783,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private Set<String> mDotPackages = Collections.emptySet();
     @NonNull private final Runnable mHold = this::fireHold;
 
-    // Home's App deck (control bar refinement): placed by place(), drawn by mDeckDrawer.
+    // Home's App deck: placed by place(), drawn by mDeckDrawer.
     @androidx.annotation.VisibleForTesting
     @NonNull final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
     /** The status row's items laid by content in the grid, as the top bar lays them. */

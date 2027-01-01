@@ -4370,8 +4370,7 @@ public final class TerminalView extends View {
      * Where the padding fill may start, in the grid's draw coordinates (the view's top is
      * {@code -drawOffset}, row 0's top {@code firstRowTopPx}): the view's top with no text top
      * inset; with one, row 0's own top, so its colours never run up under the bar the inset
-     * clears, into the slack or the lines that scrolled away there (plain ground under the bar,
-     * spec bare-single-window 2026-12-16).
+     * clears, into the slack or the lines that scrolled away there (plain ground under the bar).
      */
     static float paddingFillTopPx(int textTopInsetPx, float firstRowTopPx, float drawOffset) {
         return textTopInsetPx <= 0 ? -drawOffset : firstRowTopPx;

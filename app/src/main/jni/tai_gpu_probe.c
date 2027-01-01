@@ -3,7 +3,7 @@
 //
 // 1. Does an OpenCL driver exist? LiteRT-LM's GPU path on Android is OpenCL, and a failed GPU load
 //    has no automatic CPU fallback, so a phone with no usable libOpenCL.so must never be offered the
-//    GPU (tai-device-tiers spec §2.2). OpenCL lives in the vendor partition on most phones; apps
+//    GPU. OpenCL lives in the vendor partition on most phones; apps
 //    reach it either through the platform's public-library list (a plain dlopen) or, where the
 //    vendor keeps it private, through android_load_sphal_library from libvndksupport.so. Pixels ship
 //    the driver as libOpenCL-pixel.so.

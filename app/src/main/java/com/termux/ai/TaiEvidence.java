@@ -23,7 +23,7 @@ import java.util.Set;
  * <p>Every result is matched on the backend as well as the model id: an MNN and a LiteRT-LM file
  * of the same model are different files on different runtimes.
  *
- * <p>Step 2 of the feature load plan, the feature check ({@link TaiFeatureCheck}), plugs its results
+ * <p>The feature check ({@link TaiFeatureCheck}) plugs its results
  * in at {@link #featureChecks}; until a feature has been checked, launcher features run on their
  * defaults.
  */

@@ -91,8 +91,8 @@ public final class WorkspaceReelGeometry {
     public static final float WIDE_LEAST_DP = 64f;
 
     /**
-     * The places a block {@code widthDp} wide and {@code lines} tall holds (spec
-     * dock-item-sizes-and-forms-2026-12-12, amending 2026-12-12's "always the reel"): three lines
+     * The places a block {@code widthDp} wide and {@code lines} tall holds:
+     * three lines
      * every place in a column, two lines the tall reel, one line the square reel, the wide one
      * with room, and with room for words the place in front by name. Every reel turns up and down.
      */

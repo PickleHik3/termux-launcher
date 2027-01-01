@@ -7,8 +7,8 @@ import com.termux.app.chrome.GlassInk;
 import com.termux.app.chrome.OnGlass;
 
 /**
- * The control bar's tint correction layer (control bar refinement, "Material and contrast"; ADR
- * 0029 section 9), pure. The card's glass is not rebuilt per page: the bar draws one fill over it,
+ * The control bar's tint correction layer (ADR 0029 section 9), pure. The card's glass is not rebuilt
+ * per page: the bar draws one fill over it,
  * in the look's tint colour, whose alpha is the extra the page's face needs so the scheme's ink
  * holds the target for text. The face the layer is worked out on is the kept one, already under the
  * look's glass and tint. It only deepens: zero when the look already holds, never negative, capped

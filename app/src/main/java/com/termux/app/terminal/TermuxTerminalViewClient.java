@@ -311,7 +311,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     private void showInAppKeyboardForTap() {
-        // A tap is you raising the keyboard (the keyboard model, 2026-12-03): it comes back from
+        // A tap is you raising the keyboard (the keyboard model): it comes back from
         // "away for now", and one a field raised becomes yours, so the field's end leaves it up.
         // A Home terminal widget tapped is the typing target: a stale external-field flag would
         // keep the keyboard's container hidden on Home (#178).

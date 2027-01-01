@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Where Home's App deck, its tools pill, targets and rail stand (control bar refinement). */
+/** Where Home's App deck, its tools pill, targets and rail stand. */
 public class AppDeckLayoutTest {
 
     private static final float EPS = 1e-3f;

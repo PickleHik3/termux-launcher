@@ -1536,7 +1536,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mAzRowListener = listener;
     }
 
-    // ---- the command palette in the bar's glass (control bar refinement, wave 3) ---------------
+    // ---- the command palette in the bar's glass ---------------
 
     /** Who lays the bar out again when the morph's bounds change (once per morph). */
     void setMorphListener(@Nullable Runnable listener) {

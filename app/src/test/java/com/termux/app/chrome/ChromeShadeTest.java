@@ -104,7 +104,7 @@ public class ChromeShadeTest {
 
     /**
      * One reference is enough for a rim. Resolved against the nominal glass, the same rim still
-     * reads on the bands the reporting device was actually measured at once phase 1's veil is over
+     * reads on the bands the reporting device was actually measured at once the veil is over
      * them — those land a little darker than the nominal glass, so the answer comes in a little
      * under 2.0 rather than a lot, which is the slack a single reference buys and the reason
      * structure does not need the per-band sampling text does.

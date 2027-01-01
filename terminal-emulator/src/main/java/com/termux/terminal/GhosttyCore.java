@@ -325,7 +325,7 @@ final class GhosttyCore implements GhosttyNative.Sink, GhosttyMirror.HistorySour
         return mHandle == 0 ? -1 : GhosttyNative.nativeCompress(mHandle, full);
     }
 
-    // Fail-safes and memory (wave 3 slice 6).
+    // Fail-safes and memory.
 
     /**
      * Bytes of history per row Ghostty may keep, as {@link #pageRowsBound} counts them; with the

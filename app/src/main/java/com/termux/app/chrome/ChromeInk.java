@@ -1137,7 +1137,7 @@ public final class ChromeInk {
     }
 
     /**
-     * The even-out a chrome band draws with (ADR 0014, wave 2c; decided 2026-10-28), or null for
+     * The even-out a chrome band draws with (ADR 0014), or null for
      * none. {@code terminal} is the terminal pane's stage as the Developer switch and the Contrast
      * level make it, at the terminal Opacity's strength — null while the switch is off, which
      * turns every band off. By default a band copies it: the terminal palette's ceilings and the

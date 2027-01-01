@@ -18,7 +18,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/** The policy table of tai-device-tiers §3, the platform intersection of §2, §4.4 and §5.3. */
+/** The policy table, what the phone's platform leaves of it, and what is ticked at first. */
 public class TaiTierPolicyTest {
     private static final long GIB = 1024L * 1024L * 1024L;
     private static final long E4B_BYTES = 3_659_530_240L;

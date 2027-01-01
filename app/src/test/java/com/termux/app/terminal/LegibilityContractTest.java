@@ -30,7 +30,7 @@ import java.util.Properties;
  * here, and a failure names the seed, ground, level, pair, both colours and the ratio, so a miss
  * can't ship silently.
  *
- * <p>The mid glass grounds are the even-out stage's worst ends (ADR 0014, wave 2) for a mid-tone
+ * <p>The mid glass grounds are the even-out stage's worst ends (ADR 0014) for a mid-tone
  * wallpaper like pong's cloud pane under pale ink and a light one under dark ink, not the raw mid
  * colour: over a raw mid-tone no accent reaches its floor in either ink, which is what the stage
  * exists to prevent. On glass the floors are the glass ones, and red and blue are held by the

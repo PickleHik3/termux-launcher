@@ -356,7 +356,7 @@ public final class GlassStack {
         }
         if (backdrop != null) {
             // The content-aware light scatter every glass surface's frame wears.
-            // Even-out first where the band has one (ADR 0014, wave 2c): the keyboard's frame is
+            // Even-out first where the band has one (ADR 0014): the keyboard's frame is
             // evened on its own rect, then frosted as before. Null for every other stack.
             backdrop.setColorFilter(GlassFilters.withEvenOut(glass.bandEvenOut(spec.band),
                 GlassFilters.frost(Math.round(spec.tintAlpha * 100f))));

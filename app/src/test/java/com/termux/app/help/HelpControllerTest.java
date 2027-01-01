@@ -31,7 +31,7 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class)
 public class HelpControllerTest {
 
-    /** The explorer phase C owns, as this side sees it. */
+    /** The explorer, as this side sees it. */
     private static final class FakeExplorer implements HelpController.Explorer {
         HelpController.ExploreListener listener;
         PageKind place;

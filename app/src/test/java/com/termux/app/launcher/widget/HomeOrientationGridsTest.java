@@ -16,7 +16,7 @@ public class HomeOrientationGridsTest {
 
     @Test
     public void aLandscapeThatNeverSetItsOwnDrawsWhatItDrewWhenOneGridServedBoth() {
-        // Before §13 landscape drew portrait's stored count held to portrait's caps.
+        // With one grid for both, landscape drew portrait's stored count held to portrait's caps.
         HomeOrientationGrids grids = new HomeOrientationGrids(8, 7, 0, 0);
         assertEquals(PORTRAIT.clampColumns(8), grids.drawnColumns(true, PORTRAIT, LANDSCAPE));
         assertEquals(PORTRAIT.clampRows(7), grids.drawnRows(true, PORTRAIT, LANDSCAPE));

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Trmx's Settings (spec "Edit mode and Settings", ADR 0040; round 3 of 2026-11-28): five groups,
-     opening on search, with a Changed filter. Shown only while the Trmx desktop switch is on. -->
+<!-- Trmx's Settings (ADR 0040), opening on search, with a Changed
+     filter. -->
 <resources>
-    <!-- Groups: each place and everything about it (decided 2026-11-28, round 3). -->
+    <!-- Groups: each place and everything about it. -->
     <string name="trmx_settings_group_home">Home</string>
     <string name="trmx_settings_group_home_summary">Home pages, icons, drawer and notifications</string>
     <string name="trmx_settings_group_gestures">Gestures</string>

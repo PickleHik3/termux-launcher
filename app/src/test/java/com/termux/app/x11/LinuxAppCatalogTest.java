@@ -419,7 +419,7 @@ public class LinuxAppCatalogTest {
 
     // --- whole desktop sessions ---------------------------------------------------------------
     //
-    // The bodies below are the literal files out of Termux's x11 repository (RESEARCH.md §3), not
+    // The bodies below are the literal files out of Termux's x11 repository, not
     // plausible reconstructions: they are what decides whether this works on a phone.
 
     /** Fixture directories read as the prefix's own {@code xsessions} directories. */

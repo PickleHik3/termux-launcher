@@ -247,7 +247,7 @@ public class GlassRegistryTest {
         assertEquals(0, registry.liveCount());
     }
 
-    // ---- Routes (live window residency, 2026-11-28) ---------------------------------------------
+    // ---- Routes ---------------------------------------------
 
     private static java.util.Map<String, GlassRegistry.Routing> routes(Object... elementRouting) {
         java.util.Map<String, GlassRegistry.Routing> map = new java.util.HashMap<>();

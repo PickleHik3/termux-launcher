@@ -275,7 +275,7 @@ public final class TaiPlatformCaps {
     private static final Pattern TENSOR_GENERATION = Pattern.compile("tensor\\s*g(\\d+)");
     private static final Pattern EXYNOS_NUMBER = Pattern.compile("exynos\\s*(\\d+)");
 
-    /** Our own small SoC table (soc §5): which GPU a chip carries, for phones with no Vulkan answer. */
+    /** Our own small SoC table: which GPU a chip carries, for phones with no Vulkan answer. */
     @NonNull
     static GpuFamily familyFromSoc(@NonNull String manufacturer, @NonNull String model) {
         String mfr = manufacturer.toLowerCase(Locale.ROOT);

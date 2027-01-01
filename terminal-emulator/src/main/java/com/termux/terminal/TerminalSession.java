@@ -1026,7 +1026,7 @@ public class TerminalSession extends TerminalOutput {
         }
     }
 
-    // Fail-safes and memory (wave 3 slice 6).
+    // Fail-safes and memory.
 
     /** Where the idle compressor's callbacks go; a test in this package swaps in a fake. */
     GhosttyIdleCompressor.Scheduler mGhosttyIdleScheduler = new GhosttyIdleCompressor.Scheduler() {

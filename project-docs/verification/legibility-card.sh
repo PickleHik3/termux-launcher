@@ -1,5 +1,5 @@
 #!/bin/sh
-# Legibility card: prints the pairs of project-docs/active/legibility-contract-2026-10-27.md in a
+# Legibility card: prints the pairs of the legibility contract (ADR 0014) in a
 # terminal pane, for a screenshot and the pixel script. Run it in a Termux pane over a wallpaper with
 # a bright patch (pong's cloud wallpaper) and read the ratios off the screenshot.
 #

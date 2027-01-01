@@ -847,7 +847,7 @@ public class TermuxInAppKeyboardTest {
 
     /**
      * The keyboard is the observer of the place's keyboard type, not its owner: it hears a change
-     * and re-runs the geometry pass. That pass is all phase 1 does with it — the floating frame
+     * and re-runs the geometry pass. That pass is all it does with it — the floating frame
      * and the split row transform hang off the same callback.
      */
     @Test

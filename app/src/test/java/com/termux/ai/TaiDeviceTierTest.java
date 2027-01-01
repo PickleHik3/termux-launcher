@@ -7,7 +7,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/** The tier boundaries of tai-device-tiers §1: 6 GB and under, 8 to 12 GB, 16 GB and more. */
+/** The tier boundaries: 6 GB and under, 8 to 12 GB, 16 GB and more. */
 public class TaiDeviceTierTest {
     private static final long GIB = 1024L * 1024L * 1024L;
 

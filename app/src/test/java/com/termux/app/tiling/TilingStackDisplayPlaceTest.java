@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** The Display place in the stack (ADR 0055, spec display-place slice 1), through the public interface. */
+/** The Display place in the stack (ADR 0055), through the public interface. */
 public class TilingStackDisplayPlaceTest {
 
     private static final PaneSpec SHELL = PaneSpec.shell("/home");

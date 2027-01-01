@@ -16,7 +16,7 @@ import android.view.inputmethod.EditorInfo;
  *   <li>With the phone's keyboard already up, the window still takes its input connection
  *       ({@link Action#FOCUS_PHONE}).</li>
  *   <li>A field left lowers the keyboard only if a field raised it: one the user opened by hand
- *       stays up. Its window losing focus leaves the field too (the keyboard model, 2026-12-03:
+ *       stays up. Its window losing focus leaves the field too (the keyboard model:
  *       whoever raised it lowers it). The lowering waits one main-thread turn
  *       ({@link Action#LOWER_SOON}), so focus moving straight to another field keeps the keyboard
  *       up instead of dropping and raising it; the host's keyboard owner has the last word, so a

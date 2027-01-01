@@ -238,7 +238,7 @@ public class ControlBarSwitcherTest {
     }
 
     /**
-     * Workspace navigation (2026-12-09): a tap on the Workspace chip opens Overview, to stay, and no
+     * Workspace navigation: a tap on the Workspace chip opens Overview, to stay, and no
      * map: the navigator's map is gone.
      */
     @Test public void aTapOnTheWorkspaceChipOpensOverview() {

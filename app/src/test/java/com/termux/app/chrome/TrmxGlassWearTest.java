@@ -461,7 +461,7 @@ public class TrmxGlassWearTest {
         assertEquals("a plain picture keeps the material's rim, as v1's panels", spec.rim, plain.rim);
     }
 
-    // ---- Windows (live window residency, 2026-11-28) --------------------------------------------
+    // ---- Windows --------------------------------------------
 
     private static java.util.Map<String, com.termux.app.glass.GlassRegistry.Routing> route(
             String element, com.termux.app.glass.GlassRoute route) {

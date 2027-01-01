@@ -39,7 +39,7 @@ import java.util.List;
  * </pre>
  *
  * <p>The choice itself is {@link TERMUX_APP#KEY_WALLPAPER_MOTION} ({@link WallpaperMotion}). The
- * picker (wave C) applies a shader with {@link #apply} after {@link ShaderCheck} passed.</p>
+ * picker applies a shader with {@link #apply} after {@link ShaderCheck} passed.</p>
  */
 public final class ShaderStore {
 

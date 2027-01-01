@@ -1,7 +1,7 @@
 package com.termux.app.controlbar;
 
 /**
- * The capsule material (control bar refinement, "Capsules"), pure: the denser glass every capsule
+ * The capsule material, pure: the denser glass every capsule
  * of the bar wears (the Home pill, the Workspace chip and its bottom capsules, the status capsule,
  * Home's tools pill). A tint over the bar's glass, a fine border at a fifth of the ink and a faint
  * sheen in the top band, inside the outline. The numbers live here once; {@link CapsuleGlass}

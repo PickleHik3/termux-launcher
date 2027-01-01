@@ -4,7 +4,7 @@ import com.termux.app.chrome.ConcentricCorner;
 
 /**
  * Where Home's App deck and its tools pill stand in the bar's bottom row, pure, the one owner of
- * the deck's numbers (control bar refinement, "Home bar"). The deck is an inset plane, the
+ * the deck's numbers. The deck is an inset plane, the
  * container, holding the pinned apps and their reflections; its bottom border marks the app pages.
  * The tools pill (move, search) stands beside it on the deck's top and bottom edges. The tools
  * pill's room is reserved first; the deck takes the rest. Pinned apps past a page flow onto the

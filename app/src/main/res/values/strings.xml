@@ -3218,7 +3218,7 @@
     <string name="help_term_dictation_title">Dictation</string>
     <string name="help_term_dictation_definition">Speaking instead of typing; nothing is typed until you tap the tick.</string>
 
-    <!-- Help centre, phase B: the reading panel's own words. -->
+    <!-- Help centre: the reading panel's own words. -->
     <string name="help_centre_title">Help</string>
     <string name="help_back_action">Back</string>
     <string name="help_search_field_hint">Search help</string>
@@ -3240,7 +3240,7 @@
     <string name="help_topic_words">Words used here</string>
     <string name="help_topic_open_glossary">Open glossary</string>
     <string name="help_show_on_screen">Show on screen</string>
-    <!-- Explore this screen (phase C). -->
+    <!-- Explore this screen. -->
     <string name="help_explore_title">Explore this screen</string>
     <string name="help_explore_back">Back to help</string>
     <string name="help_explore_read">Read topic</string>

@@ -36,7 +36,7 @@ import java.util.List;
  * </ul>
  *
  * <p>Graphics drivers and the starter apps are deliberately <em>not</em> probed. There is no cheap
- * honest test for "the right Mesa is here", and the spec parks whether it helps at all; they are
+ * honest test for "the right Mesa is here", and whether it helps at all is open; they are
  * steps the flow performs, never a reason to tell the user something is wrong.
  *
  * <h3>Which containers it will read</h3>

@@ -5231,7 +5231,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * {@link #closePane(long)}, letting go of the pane's shell float {@code hosted} once the
      * stack has closed it: a shell that takes focus takes the float's focus first. Whatever comes
      * next (a shell, a Linux or Display pane, nothing), the float leaving is a close, never
-     * focus let go: the keyboard stays as it was (the keyboard model, 2026-12-03).
+     * focus let go: the keyboard stays as it was (the keyboard model).
      */
     private void closePane(long id, @Nullable TerminalPaneController.Window hosted) {
         mShells.remove(id);
