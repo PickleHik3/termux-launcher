@@ -36,7 +36,7 @@ END = "<!-- end of the made table -->"
 LINK = re.compile(r"\]\(<?([^()\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 DOC_PATH = re.compile(r"docs/([\w./-]+)\.md\b")
 DOCS_FOLDER = re.compile(r"(?:(?:en|adr|glossary|research|agents)/)?[\w.-]+$")
-ADR_NUMBERS = re.compile(r"\bADRs?[ -](\d{4}\b(?:(?:,? and |,? or | to |, )\d{4}\b(?!-\d))*)")
+ADR_NUMBERS = re.compile(r"\bADRs?[ -](\d{4}\b(?:(?:,? and |,? or | to |, )0\d{3}\b)*)")
 TERM = re.compile(r"\*\*(.+?)\*\*(?:(?:,? or |, | / )(?=\*\*))?")
 
 
@@ -143,6 +143,7 @@ def adr_index(found, problems):
     """An amendment counts from either side: the newer record's amends and supersedes, or the older one's amended-by."""
     files = {number: path.name for number, path, *_ in found}
     amended = {number: set() for number in files}
+    gone = {number for number, _, _, meta in found if meta.get("status", "").startswith("superseded")}
     for number, path, _, meta in found:
         for field in ("status", "amended-by", "amends", "supersedes"):
             for other in named(meta.get(field, "")):
@@ -154,7 +155,7 @@ def adr_index(found, problems):
                     amended[number].add(other)
 
     def links(numbers):
-        return ", ".join(f"[{n}]({files[n]})" for n in numbers)
+        return ", ".join(f"[{n}]({files[n]})" + (" (superseded)" if n in gone else "") for n in numbers)
 
     rows = []
     for number, path, title, meta in found:

@@ -57,7 +57,7 @@ Each fact has one home:
 | `docs/research/` | Dated measurements. Not updated later |
 
 - **New ADR:** take the next free number and start with `status` and `date`, as the others do. To change a
-  decision, write a new ADR with `amends:` and the old one's number; the index then says so beside the old one.
+  decision, write a new ADR with `amends:` and the old one's number (remarks in brackets); the index then says so beside the old one.
   When nothing of the old one holds, set its status to `superseded by` and the new number.
 - **New term:** add it to the glossary file for its area.
 - **After either:** run `scripts/check-docs.py --write`. It rewrites the ADR index and the glossary map; don't edit those by hand.
