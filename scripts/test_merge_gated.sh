@@ -26,10 +26,12 @@ setup() { # a repo on `main` with an origin and the branches a, b, bad (own file
     cat > scripts/contract-tests.sh <<'S'
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.." || exit 1
-mkdir -p build; head=$(git rev-parse HEAD); echo "check $head share=${SHARE_BUILD:-0}" | tee -a build/contract-tests.log
+mkdir -p build; head=$(git rev-parse HEAD); echo "check $head share=${SHARE_BUILD:-0}" >> build/contract-tests.log
 sleep "${STUB_SLEEP:-0}"
 [ "$(git rev-parse HEAD)" = "$head" ] || { echo "the tree moved under the build"; exit 1; }
-code=0; for f in bad*; do [ ! -e "$f" ] || { echo "FAILED $f"; code=1; }; done; exit $code
+code=0; for f in bad*; do [ ! -e "$f" ] || { echo "FAILED $f"; code=1; }; done
+[ ! -e broken ] || { echo "X.java:1: error: $(cat broken)"; code=1; }; [ ! -e quiet ] || code=1
+echo "contract tests exit=$code (log here)"; exit $code
 S
     printf '#!/bin/sh\necho none\n' > scripts/unit-tests-status.sh
     chmod +x scripts/*.sh; printf 'build\ngh-calls\n' > .gitignore; echo 0 > shared; git add -A; git commit -qm base
@@ -128,9 +130,32 @@ case_check_after_finds_who_broke_it() {
     out=$(mc "$one"); is "it: exit" $? 1; has "it: says so" "$out" "${one:0:10} is pushed and BROKE this on main:"; has "it: names it" "$out" "FAILED bad"
     out=$(mc "$b"); is "after it: exit" $? 0; has "after it: says so" "$out" "${b:0:10} broke nothing. This failed on main before it:"
     out=$(mc "$two"); is "a second one: exit" $? 1; is "a second one: names its own first" "$(sed -n 2,3p <<< "$out" | grep -c .)" 2
-    has "a second one: its own" "$(sed -n 2p <<< "$out")" "FAILED bad2"; is "every commit built once" "$(checks)" 4
+    has "a second one: its own" "$(sed -n 2p <<< "$out")" "FAILED bad2"
     git checkout -q -b repair main; git rm -q bad bad2; git commit -qm repair; git checkout -q main; out=$(mg repair); is "the repair: exit" $? 0
     out=$(mc "$one"); is "after the repair: exit" $? 0; has "after the repair: says so" "$out" "which holds it, builds and passes"
+}
+case_repairs_get_in_one_at_a_time() {
+    local b; git checkout -q -b bad2 main; echo x > bad2; git add -A; git commit -qm bad2; git checkout -q main
+    passed bad; passed bad2; mg bad > /dev/null; mg bad2 > /dev/null
+    for b in bad bad2; do git checkout -q -b "fix-$b" main; git rm -q "$b"; echo > "fix-$b"; git add -A; git commit -qm "fix $b"; git checkout -q main; done
+    out=$(mg fix-bad); is "the first: exit" $? 0; has "the first: says what is left" "$out" "fix-bad breaks nothing. This failed at"; is "the first: only that" "$(grep -c '^FAILED' <<< "$out")" 1
+    git checkout -q -b bad3 main; echo x > bad3; git add -A; git commit -qm bad3; git checkout -q main
+    out=$(mg bad3); is "a new failure beside the old one: exit" $? 1; has "names it" "$out" "FAILED bad3"
+    out=$(mg fix-bad2); is "the second: exit" $? 0; is "the second: all pass" "$(grep -c '^FAILED' <<< "$out")" 0
+}
+case_check_after_a_build_that_breaks() {
+    local b; for b in broken quiet; do git checkout -q -b "$b" main; echo one > "$b"; git add -A; git commit -qm "$b"; git checkout -q main; done
+    passed broken; mg broken > /dev/null; out=$(mc "$(at main)"); is "exit" $? 1; has "names the error" "$out" "X.java:1: error: one"
+    git checkout -q -b more main; echo two > broken; git commit -qam more; git checkout -q main; passed more; mg more > /dev/null
+    out=$(mc "$(at main)"); is "another error in its place: exit" $? 1; has "another error: named" "$(sed -n 2p <<< "$out")" "error: two"
+    git checkout -q -b mend main; git rm -q broken; git commit -qm mend; git checkout -q main; mg mend > /dev/null
+    passed quiet; mg quiet > /dev/null; out=$(mc "$(at main)"); is "one that says nothing: exit" $? 1
+    before=$(at main); out=$(mg a); is "before a push, a build that fails on both: exit" $? 1; is "before a push: not merged" "$(at main)" "$before"
+    is "only passes are kept" "$(ls .git/merge-gated.checks | grep -c "$(at main)")" 0
+}
+case_two_passed_at_once() {
+    passed a; passed b; mg a > out-a & local p=$!; mg b > out-b; is "one: exit" $? 0; wait $p; is "the other: exit" $? 0
+    is "both pushed" "$(subjects origin/main | tr , '\n' | LC_ALL=C sort | paste -sd,)" "Merge a,Merge b,base"; is "checkout level" "$(at main)" "$(at origin/main)"
 }
 case_record_of_a_passed_run() {
     cp "$SCRIPTS/contract-tests.sh" scripts/real.sh; echo > scripts/check-translations.py; echo > scripts/check-docs.py

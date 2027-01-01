@@ -14,7 +14,7 @@
 # merged result is checked after that: the last line names the command (scripts/merge-check.sh). Start it
 # in the background, give your report without waiting for it, and repair what it says this merge broke.
 # A branch without such a run is built and tested merged first, which takes minutes, and is pushed only
-# when that passes. So is one that changes native code or the build and passed without --build.
+# when nothing new fails. So is one that changes native code or the build and passed without --build.
 # Decided by the developer on 1 January 2027: of 194 merges checked before the push in three days, 12
 # failed. Of the 16 failures on file then, one was code that did not compile.
 #
@@ -199,10 +199,12 @@ if ! passed; then
     make_merge
     checked=$after
     echo "$branch is checked before the push: $why" >&2
-    if ! scripts/merge-check.sh --before "$branch" "$checked" "${patterns[@]}"; then
-        echo "NOT merged: the checks failed. To see it, merge $from into $branch in its own worktree"
-        exit 1
-    fi
+    scripts/merge-check.sh --before "$branch" "$checked" "${patterns[@]}"
+    case $? in
+        0) ;;
+        1) echo "NOT merged: the checks failed. To see it, merge $from into $branch in its own worktree"; exit 1 ;;
+        *) echo "NOT merged: the checks could not run"; exit 1 ;;
+    esac
 fi
 
 # One merge at a time from here on. python3 takes the lock, on this shell's fd 9, because macOS has no

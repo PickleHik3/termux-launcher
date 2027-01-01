@@ -16,7 +16,8 @@
 #
 #   scripts/merge-check.sh --before BRANCH COMMIT [PATTERN...]
 #
-# is merge-gated.sh's own call, before it pushes a branch that has no passed run: checks COMMIT alone.
+# is merge-gated.sh's own call, before it pushes a branch that has no passed run. It checks COMMIT, and when
+# a test fails the commit before it: what failed there already holds no merge up, so a repair can get in.
 #
 # The worktree is wt-merge-check beside the main checkout. Every run empties it of edits: don't work there.
 set -u
@@ -35,18 +36,20 @@ name=${branch:-${commit:0:10}}
 COMMON=$(cd "$(git rev-parse --git-common-dir)" && pwd)
 STATE=$COMMON/merge-gated
 CHECK=$(dirname "$(dirname "$COMMON")")/wt-merge-check
-# One file for each commit checked (and its patterns): empty when it passed, else what was printed.
-RESULTS=$STATE.checks
-mkdir -p "$RESULTS"
-find "$RESULTS" -type f -mtime +7 -delete 2> /dev/null
+# An empty file for each commit that passed (and its patterns). A failure is kept for this run only, in
+# $FAILED, so that running again checks again.
+PASSED=$STATE.checks
+mkdir -p "$PASSED"
+find "$PASSED" -type f -mtime +7 -delete 2> /dev/null
+FAILED=$(mktemp -d) || exit 2
+trap 'rm -rf "$FAILED"' EXIT
 key=
 [ ${#patterns[@]} -eq 0 ] || key=.$(printf '%s\n' "${patterns[@]}" | git hash-object --stdin | cut -c1-10)
 
 covered() { # a later merge that holds this one was green; not enough for a run with patterns of its own
     local f green
     [ -z "$branch$key" ] || return 1
-    for f in "$RESULTS"/*; do
-        [ -e "$f" ] && [ ! -s "$f" ] || continue
+    for f in "$PASSED"/*; do
         green=${f##*/}; green=${green%%.*}
         git merge-base --is-ancestor "$commit" "$green" 2> /dev/null || continue
         echo "${commit:0:10} is fine: ${green:0:10}, which holds it, builds and passes"
@@ -70,7 +73,7 @@ if ! take_lock; then
     until take_lock; do if [ -n "$branch" ]; then sleep 1; else sleep 3; fi; done
     covered && exit 0
 fi
-trap 'rm -f "$STATE.owner"' EXIT
+trap 'rm -rf "$FAILED" "$STATE.owner"' EXIT
 printf 'branch=%s\npid=%s\nsince=%s\n' "$name" "$$" "$(date +%H:%M)" > "$STATE.owner"
 
 prepare() { # <commit>: gets the worktree to it. Its build output stays between runs; edits do not.
@@ -88,31 +91,43 @@ prepare() { # <commit>: gets the worktree to it. Its build output stays between 
     return 1
 }
 
-failing() { # <commit>: its failing classes, sorted; nothing when it passed
-    [ -s "$RESULTS/$1$key" ] || return 0
-    grep '^FAILED ' "$RESULTS/$1$key" | sort -u | grep . || echo "FAILED the build, or the check of the translations or the docs"
-}
-
-check() { # <commit>: runs the checks on it, unless it passed before or failed within the hour
-    local out=$STATE.check.out log
-    [ -z "$(find "$RESULTS/$1$key" \( -size 0 -o -mmin -60 \) 2> /dev/null)" ] || return 0
+check() { # <commit>: true when it builds and passes; else what was printed is in $FAILED/<commit>
+    local log
+    [ ! -e "$PASSED/$1$key" ] || return 0
+    [ ! -e "$FAILED/$1" ] || return 1
     prepare "$1" || exit 2
     # SHARE_BUILD: the first build of each new worktree starts from what this one leaves in the build cache (app/build.gradle).
-    if SHARE_BUILD=1 "$CHECK/scripts/contract-tests.sh" --build "${patterns[@]}" > "$out" 2>&1 9>&-; then
-        : > "$out"
-    else
-        log=$name; [ "$1" = "$commit" ] || log=${1:0:10}
-        log=$CHECK/build/merge-failed-${log//\//-}.log
-        cp "$CHECK/build/contract-tests.log" "$log" 2> /dev/null && echo "log kept: $log" >> "$out"
+    if SHARE_BUILD=1 "$CHECK/scripts/contract-tests.sh" --build "${patterns[@]}" > "$STATE.check.out" 2>&1 9>&-; then
+        : > "$PASSED/$1$key" && return
     fi
-    mv "$out" "$RESULTS/$1$key"
+    mv "$STATE.check.out" "$FAILED/$1"
+    log=$name; [ "$1" = "$commit" ] || log=${1:0:10}
+    log=$CHECK/build/merge-failed-${log//\//-}.log
+    cp "$CHECK/build/contract-tests.log" "$log" 2> /dev/null && echo "log kept: $log" >> "$FAILED/$1"
+    return 1
+}
+
+failing() { # <commit>: what is wrong with it, a line each and sorted: failed classes, compile errors, documents
+    grep -vE '^(contract tests exit=|log kept: |hint: |.*: 0 problems$|$)' "$FAILED/$1" 2> /dev/null | sort -u
+}
+
+before=$(git rev-parse "$commit^1")
+new_failures() { # what fails in COMMIT and not in the commit before it. Nothing to compare with: all of it
+    check "$before"
+    comm -23 <(failing "$commit") <(failing "$before") > "$FAILED/new"
+    [ -s "$FAILED/new" ] && return
+    # Failed without a word it can be held to, while the commit before it passed.
+    [ -e "$FAILED/$before" ] || cat "$FAILED/$commit" > "$FAILED/new"
+    [ -s "$FAILED/new" ]
 }
 
 if [ -n "$branch" ]; then
-    check "$commit"
-    cat "$RESULTS/$commit$key"
-    [ ! -s "$RESULTS/$commit$key" ]
-    exit
+    check "$commit" && exit 0
+    # Only a test that ran and failed can have failed before. A build that does not get that far stops the
+    # merge: Gradle not starting looks the same on both commits.
+    if ! grep -q '^FAILED ' "$FAILED/$commit" || new_failures; then cat "$FAILED/$commit"; exit 1; fi
+    printf '%s breaks nothing. This failed at %s before it, and still does:\n%s\n' "$branch" "${before:0:10}" "$(failing "$commit")"
+    exit 0
 fi
 
 here=$(git symbolic-ref --quiet --short HEAD)
@@ -120,24 +135,19 @@ tip=$commit
 for ref in "refs/heads/$here" "refs/remotes/origin/$here"; do
     git merge-base --is-ancestor "$tip" "$ref" 2> /dev/null && tip=$(git rev-parse "$ref")
 done
-check "$tip"
-if [ -z "$(failing "$tip")" ]; then
+if check "$tip"; then
     echo "${commit:0:10} is fine: ${tip:0:10} on $here builds and passes"
     exit 0
 fi
-check "$commit"
-if [ -z "$(failing "$commit")" ]; then
+if check "$commit"; then
     printf '%s is fine. A later merge into %s fails, and its own check says so:\n%s\n' "${commit:0:10}" "$here" "$(failing "$tip")"
     exit 0
 fi
-before=$(git rev-parse "$commit^1")
-check "$before"
-new=$(comm -23 <(failing "$commit") <(failing "$before"))
-if [ -z "$new" ]; then
+if ! new_failures; then
     printf '%s broke nothing. This failed on %s before it:\n%s\n' "${commit:0:10}" "$here" "$(failing "$commit")"
     exit 0
 fi
-printf '%s is pushed and BROKE this on %s:\n%s\n' "${commit:0:10}" "$here" "$new"
-cat "$RESULTS/$commit$key"
+printf '%s is pushed and BROKE this on %s:\n%s\n' "${commit:0:10}" "$here" "$(cat "$FAILED/new")"
+grep '^log kept: ' "$FAILED/$commit"
 echo "Repair it now, on a new branch from $here: every new branch starts from it."
 exit 1
