@@ -42,7 +42,7 @@
     <string name="widget_storage_failure">Не удалось сохранить виджет</string>
     <string name="widget_add_failed">Виджет не добавлен</string>
     <string name="widget_grid_full">Сетка заполнена</string>
-    <string name="widget_wall_reset">Ваши виджеты пропали — добавьте их снова</string>
+    <string name="widget_wall_reset">Некоторые виджеты пропали. Добавьте их снова.</string>
     <string name="widget_no_room_on_page">На этой странице нет места.</string>
     <string name="widget_picker_search_hint">Поиск виджетов</string>
     <string name="widget_picker_no_matches">По запросу виджетов не найдено.</string>
