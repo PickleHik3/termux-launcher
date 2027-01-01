@@ -4,6 +4,9 @@
      https://material.io/develop/android/theming/dark
     -->
 
+    <!-- With its light half in values/ this is Android's Theme.DeviceDefault.DayNight, which Android 8 and 9 lack. -->
+    <style name="Theme.TermuxApp.Widget" parent="android:Theme.DeviceDefault" />
+
     <!-- TermuxActivity DayNight NoActionBar theme. -->
     <!-- See https://developer.android.com/training/material/theme.html for how to customize the Material theme. -->
     <!-- NOTE: Cannot use "Light." since it hides the terminal scrollbar on the default black background. -->
