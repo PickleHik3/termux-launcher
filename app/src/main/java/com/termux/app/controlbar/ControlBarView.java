@@ -758,7 +758,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private WindowStateMark mMarksMoreState = WindowStateMark.NONE;
     @NonNull private final RectF mMarksMoreDisc = new RectF();
     @NonNull private final RectF mWorkspaceRight = new RectF();
-    @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
+    @NonNull MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
     /** What each shown window's tab takes, and the width it gets ({@link WindowPips#hugTabsPx}): grown, never shrunk. */
     @NonNull private float[] mTabWants = new float[0];
     @NonNull private float[] mTabWidths = new float[0];
@@ -779,7 +779,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private final java.util.Map<ControlBarTool, NameLine> mToolNames = new java.util.EnumMap<>(ControlBarTool.class);
     /** The Label a tool's button draws in its cell in place of the glyph, laid out when placed. */
     @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolLabels = new java.util.EnumMap<>(ControlBarTool.class);
-    @NonNull private final List<RectF> mPinnedCells = new ArrayList<>();
+    @NonNull final List<RectF> mPinnedCells = new ArrayList<>();
     @NonNull private Set<String> mDotPackages = Collections.emptySet();
     @NonNull private final Runnable mHold = this::fireHold;
 
@@ -3708,10 +3708,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /**
      * Places the layout in front down the rail (landscape): each row shown is a column as thick as
-     * its band on the grid, the first row the furthest from the rail's outer side, and its cells run
-     * from the rail's top to its bottom. Buttons stand at their cells as on the grid; the place, the
-     * marks, the pinned apps and an older readings cluster stand in their span as the rail draws them
-     * (along its length); a status item fills its cell. The A-Z item runs down its cells and its rows
+     * its band on the grid, the first row the furthest from the rail's outer side, its lines lanes side by
+     * side across it ({@link DockButtonRows#across}), and its cells run from the rail's top to its bottom.
+     * Buttons stand at their cells as on the grid; the place, the marks, the pinned apps and an older
+     * readings cluster stand in their span as the rail draws them (along its length); a status item fills its cell. The A-Z item runs down its cells and its rows
      * do not turn pages: each shows the page in front. Where the rail scrolls ({@link RailScroll}) its
      * cells run on past its bottom.
      */
@@ -3760,30 +3760,33 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > com.termux.app.controlbar.dock.DockLayout.UNITS) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = along.span(item);
+                com.termux.app.controlbar.dock.DockGrid.Span across = mButtonRows.across(row, page, item, x, right, gap);
+                float middle = (across.from + across.to) / 2f;
+                float thick = Math.min(tool, across.length());
                 switch (item.block()) {
                     case PLACE:
-                        placeLine(rows, RAIL_PLACE, true, centre, tool, span.from, span.to);
+                        placeLine(rows, RAIL_PLACE, true, middle, thick, span.from, span.to);
                         break;
                     case MARKS:
                         // Beside a Workspace's capsule its pips stand there.
                         if (capsule) break;
-                        mStripBandFrom = centre - tool / 2f;
-                        mStripBandTo = centre + tool / 2f;
-                        placeLine(rows, RAIL_MARKS, true, centre, tool, span.from, span.to);
+                        mStripBandFrom = middle - thick / 2f;
+                        mStripBandTo = middle + thick / 2f;
+                        placeLine(rows, RAIL_MARKS, true, middle, thick, span.from, span.to);
                         break;
                     case PINNED_APPS:
-                        placeLine(rows.withToolsOnly(ControlBarTool.PINNED_APPS), RAIL_TOOLS, true, centre, tool,
+                        placeLine(rows.withToolsOnly(ControlBarTool.PINNED_APPS), RAIL_TOOLS, true, middle, thick,
                             span.from, span.to);
                         break;
                     case FREQUENT_APPS:
-                        mFrequent.placeDown(centre, tool, dp(INNER_GAP_DP), span.from, span.to);
+                        mFrequent.placeDown(middle, thick, dp(INNER_GAP_DP), span.from, span.to);
                         break;
                     case AZ:
                         // The letters turn with the column: they run down its cells.
-                        mAzItem.set(x, span.from, right, span.to);
+                        mAzItem.set(across.from, span.from, across.to, span.to);
                         break;
                     default:
-                        placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1);
+                        placeBlock(rows, item.block(), across.from, across.to, span.from, span.to, cardPad, thick, capsule, 1);
                         if (StatusItemCells.holds(item.block())) {
                             mStatusItems.sizeLast(item, mKit.density);
                         }

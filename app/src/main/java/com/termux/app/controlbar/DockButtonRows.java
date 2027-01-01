@@ -530,6 +530,26 @@ public final class DockButtonRows {
         }
     }
 
+    /**
+     * Where {@code block}, an item that is no button, stands across {@code row}'s column from {@code left} to
+     * {@code right}: with something beside it in another lane, in its own lanes as every button does ({@link
+     * #placeDown}); alone along its cells, across the whole column.
+     */
+    @NonNull
+    DockGrid.Span across(@NonNull DockRow row, int page, @NonNull DockItem block, float left, float right, float cellGapPx) {
+        boolean beside = false;
+        for (DockItem item : row.itemsOf(page)) beside |= !item.isBlock() && sharesCells(block, item);
+        // The blocks are the first page's on every page.
+        for (DockItem item : row.itemsOf(0)) beside |= item.isBlock() && !item.equals(block) && sharesCells(block, item);
+        if (!beside) return new DockGrid.Span(left, right);
+        DockGrid lanes = lines(row, left, right, cellGapPx);
+        return new DockGrid.Span(lanes.from(block.line()), lanes.to(block.line(), block.height()));
+    }
+
+    private static boolean sharesCells(@NonNull DockItem one, @NonNull DockItem other) {
+        return one.first() < other.end() && other.first() < one.end();
+    }
+
     private static boolean holdsTool(@NonNull DockGroup group, @NonNull List<DockItem> items) {
         for (DockItem item : items)
             if (!item.isBlock() && item.first() >= group.first() && item.end() <= group.end()
