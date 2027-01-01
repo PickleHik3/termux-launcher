@@ -58,6 +58,7 @@
     <string name="assistant_card_undone">Desfeito</string>
     <string name="assistant_card_changed_since">Mudou depois que você aplicou</string>
     <string name="assistant_card_no_match">Nenhuma configuração encontrada</string>
+    <string name="assistant_card_dots_access">Nenhum ponto aparece até você permitir o acesso às notificações</string>
     <string name="assistant_card_search_settings">Buscar nas Configurações</string>
     <string name="assistant_card_find_setting">Encontrar %1$s nas Configurações</string>
     <string name="assistant_share_terminal">Compartilhar um terminal</string>
