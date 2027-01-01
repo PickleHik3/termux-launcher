@@ -131,10 +131,17 @@ public abstract class WallpaperPickerPageTestBase {
         return laidOut(page);
     }
 
-    /** {@code page} in the activity after the usual frames. A run on GitHub once missed a card then, cause unknown: say what is there. */
+    /**
+     * {@code page} in the activity after the usual frames. Runs on GitHub came to a page laid out at nothing now and then
+     * (1 January: 0x0, attached, no layout owed), cause unknown: it is laid out once more, and what is there is said.
+     */
     @NonNull
     private WallpaperPickerPage laidOut(@NonNull WallpaperPickerPage page) {
         layOut(page.root());
+        if (page.root().getWidth() == 0) {
+            page.root().requestLayout();
+            settle();
+        }
         assertTrue("no card at its size: " + layoutOf(page), page.sharedCard() != null);
         return page;
     }
@@ -188,7 +195,8 @@ public abstract class WallpaperPickerPageTestBase {
     private static String layoutOf(@NonNull WallpaperPickerPage page) {
         View root = page.root();
         RecyclerView pager = root.findViewById(R.id.wallpaper_picker_pager);
-        StringBuilder said = new StringBuilder("page " + root.getWidth() + "x" + root.getHeight()
+        View window = root.getRootView();
+        StringBuilder said = new StringBuilder("window " + window.getWidth() + "x" + window.getHeight() + ", page " + root.getWidth() + "x" + root.getHeight()
             + (root.isAttachedToWindow() ? "" : " detached") + (root.isLayoutRequested() ? " owes a layout" : "")
             + ", pager " + pager.getWidth() + "x" + pager.getHeight() + " pad " + pager.getPaddingStart()
             + " cells " + pager.getChildCount());
