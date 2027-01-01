@@ -93,10 +93,21 @@ public final class WallpaperPan {
         if (renumbered && !mRenumbering) {
             // In the middle of the change the place in front has its old number, or is about to slide in: the way the
             // picture has to go is read in the frame that first shows the new pages.
+            stop();
             mRenumbering = true;
             Choreographer.getInstance().postFrameCallback(mRenumbered);
         }
         if (!mRenumbering) put(pagesReaimed);
+    }
+
+    /** The launcher comes up, in a new window too, on the place it was left on: the picture stands there at once. */
+    public void land() {
+        if (mHeld) return;
+        stop();
+        Choreographer.getInstance().removeFrameCallback(mRenumbered);
+        mRenumbering = false;
+        mHomePages = mHost.homePages();
+        put(false);
     }
 
     private void put(boolean pagesReaimed) {
@@ -176,8 +187,6 @@ public final class WallpaperPan {
     /** Leaves the picture where it stands for good, a glide included, so that its animator lets the activity go. */
     public void hold() {
         stop();
-        if (mRenumbering) Choreographer.getInstance().removeFrameCallback(mRenumbered);
-        mRenumbering = false;
         mHeld = true;
     }
 
