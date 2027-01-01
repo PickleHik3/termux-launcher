@@ -1,8 +1,7 @@
 package com.termux.app.controlbar;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertEquals;
 
 import android.app.Application;
 import android.content.Context;
