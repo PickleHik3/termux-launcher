@@ -2,9 +2,11 @@
 # Merges a worker's branch into the branch checked out here and pushes it, once the merge builds
 # and the contract tests pass.
 #
-#   scripts/merge-gated.sh BRANCH [-m MESSAGE] [--no-push] [PATTERN...]
+#   scripts/merge-gated.sh BRANCH [-m MESSAGE] [--check TEXT]... [--no-push] [PATTERN...]
 #
 #   MESSAGE   merge commit subject (default: "Merge BRANCH")
+#   --check   what to look at on a device after the merge: what to do, and what is seen when it is
+#             right. One session goes through these in one pass (scripts/device-checks.sh).
 #   --no-push hold the merge here because the developer asked. Later merges are then held with it,
 #             until someone pushes by hand on the developer's word.
 #   PATTERN   extra :app test filters for what the branch touched, e.g. 'com.termux.app.tiling.*'
@@ -47,10 +49,12 @@ usage() { sed -n '2,/^set -u/p' "$SELF" | sed '$d'; exit 64; }
 branch=
 message=
 push=1
+checks=()
 patterns=()
 while [ $# -gt 0 ]; do
     case "$1" in
         -m) [ $# -ge 2 ] || usage; message=$2; shift ;;
+        --check) [ $# -ge 2 ] && [ -n "$2" ] || usage; checks+=(--trailer "Device-check: ${2//$'\n'/ }"); shift ;;
         --no-push) push=0 ;;
         -*) usage ;;
         *) if [ -z "$branch" ]; then branch=$1; else patterns+=("$1"); fi ;;
@@ -59,6 +63,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$branch" ] || usage
 message=${message:-Merge $branch}
+[ ${#checks[@]} -eq 0 ] || message=$(printf '%s\n' "$message" | git interpret-trailers "${checks[@]}")
 sha=$(git rev-parse --verify --quiet "$branch^{commit}") || { echo "no branch $branch here" >&2; exit 64; }
 here=$(git symbolic-ref --quiet --short HEAD) || { echo "no branch is checked out here to merge into" >&2; exit 64; }
 if [ "$branch" = "$here" ]; then
@@ -262,6 +267,10 @@ if [ "$push" = 1 ] && [ -z "$held" ]; then
         exit 1
     fi
     echo "merged $branch into $here at ${after:0:10} and pushed"
+    if [ "$here" = "$(git config --get claude.mainBranch)" ] && ! git diff --quiet "$after^1" "$after" -- '*src/main/*' \
+        && [ -z "$(git log -1 --format='%(trailers:key=Device-check)' "$after")" ]; then
+        echo "no --check was given: the next device pass sees only which files this changed"
+    fi
     [ -z "$earlier" ] || printf 'the push also sent what was merged here earlier:\n%s\n' "$earlier"
     if ! advance "$after"; then
         echo "origin has it, but $here in this checkout is behind and could not follow. The next merge tries again;"
