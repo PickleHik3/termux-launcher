@@ -5260,8 +5260,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRecord record = widgets.repository().get(drag.id);
         if (record == null) return;
         drag.standsAt(pane.grid().metrics().boundsFor(record.cell));
+        // What the Dock was shown may have changed too: a folder can have lost an app.
+        drag.payload = null;
         pane.widgetEditOverlay().resumeMoveDrag();
         if (drag.travelled()) moveDrag(drag.lastRawX, drag.lastRawY);
+        // The fresh chrome does not say any more that letting go here makes a folder.
+        armMergeTarget();
     }
 
     /** The same for a handle under the finger: the size it asks for is worked out anew, on the page as it is now. */
