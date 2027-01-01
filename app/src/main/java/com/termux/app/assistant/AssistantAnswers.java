@@ -1,5 +1,8 @@
 package com.termux.app.assistant;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
@@ -13,13 +16,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
  * How each chat's answer stands: it works, it asks the user, or it has ended. This alone says so. Who shows it keeps only what
- * is its own, as what was put off, put aside or seen. What an answer does comes from the engine, and whether its question still
+ * is its own, as what was taken off a list or seen. What an answer does comes from the engine, and whether its question still
  * waits from {@link AssistantApprovals}, which has the user's word before the engine goes on; kept here is what neither knows
- * afterwards: how an answer ended, and that the user said no in it. An answer goes from what it does to its end in one
+ * afterwards: how an answer ended, that the user said no in it, and until when they put its question off. An answer goes from what it does to its end in one
  * step. It makes no engine. Main thread, but for {@link #now}.
  */
 final class AssistantAnswers implements AssistantEngine.Listener {
@@ -36,8 +40,11 @@ final class AssistantAnswers implements AssistantEngine.Listener {
         @NonNull final AssistantJob.Step what;
         /** The coding agent that asks, as it is called; null for the Assistant. */
         @Nullable final String agent;
+        /** The user put it off until then, by the clock; 0 for one that asks now. */
+        final long laterMs;
 
-        Asked(long chatId, long messageId, int step, @NonNull AssistantJob.Step what, @Nullable StartedAgent agent) {
+        private Asked(long chatId, long messageId, int step, @NonNull AssistantJob.Step what, @Nullable StartedAgent agent, long laterMs) {
+            this.laterMs = laterMs;
             this.agent = agent == null ? null : StartedAgent.title(agent.kind, agent.name);
             this.chatId = chatId;
             this.messageId = messageId;
@@ -91,7 +98,21 @@ final class AssistantAnswers implements AssistantEngine.Listener {
         }
     }
 
-    private static final AssistantAnswers SHARED = new AssistantAnswers(AssistantEngine::started, AssistantApprovals.shared());
+    /** A question that was put off: its step, and until when. */
+    private static final class Later {
+        final int step;
+        final long untilMs;
+
+        Later(int step, long untilMs) {
+            this.step = step;
+            this.untilMs = untilMs;
+        }
+    }
+
+    /** As long as a question is put off whose card is closed with no answer. */
+    static final long LATER_MS = 3_600_000L;
+
+    private static final AssistantAnswers SHARED = new AssistantAnswers(AssistantEngine::started, AssistantApprovals.shared(), System::currentTimeMillis);
 
     @NonNull
     static AssistantAnswers shared() {
@@ -106,11 +127,17 @@ final class AssistantAnswers implements AssistantEngine.Listener {
     private final Map<Long, Ended> ended = new HashMap<>();
     /** The step the user said no to last, by answer. */
     private final Map<Long, Integer> refused = new ConcurrentHashMap<>();
+    /** By answer; one whose time has come asks again. */
+    private final Map<Long, Later> later = new ConcurrentHashMap<>();
+    private final LongSupplier clock;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable due = () -> read(null);
 
     @VisibleForTesting
-    AssistantAnswers(@NonNull Supplier<? extends Conversation.Runner> engine, @NonNull AssistantApprovals approvals) {
+    AssistantAnswers(@NonNull Supplier<? extends Conversation.Runner> engine, @NonNull AssistantApprovals approvals, @NonNull LongSupplier clock) {
         this.engine = engine;
         this.approvals = approvals;
+        this.clock = clock;
     }
 
     void addListener(@NonNull Listener listener) {
@@ -152,6 +179,8 @@ final class AssistantAnswers implements AssistantEngine.Listener {
     boolean answer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
         if (!approvals.answer(messageId, step, answer)) return false;
         if (answer == AssistantApprovals.Answer.REFUSE) refused.put(messageId, step);
+        // The same step may ask something else yet.
+        later.remove(messageId);
         read(null);
         return true;
     }
@@ -159,8 +188,30 @@ final class AssistantAnswers implements AssistantEngine.Listener {
     /** What the user chose where a step has them choose; as {@link #answer}. */
     boolean choose(long messageId, int step, @NonNull String choice) {
         if (!approvals.choose(messageId, step, choice)) return false;
+        later.remove(messageId);
         read(null);
         return true;
+    }
+
+    /** The user puts the question off: until then it asks nowhere but in its chat, where it can still be answered. */
+    void putOff(@NonNull Asked question, long untilMs) {
+        later.put(question.messageId, new Later(question.step, untilMs));
+        read(null);
+    }
+
+    /** Its card was closed with no answer. A time the user picked before stays. */
+    void putOff(@NonNull Asked question) {
+        if (question.laterMs == 0L) putOff(question, clock.getAsLong() + LATER_MS);
+    }
+
+    /** The user is back: the phone may have slept past the time a question was put off until. */
+    void wake() {
+        long at = clock.getAsLong();
+        for (Running each : running) {
+            if (each.asked == null || each.asked.laterMs == 0L || each.asked.laterMs > at) continue;
+            read(null);
+            return;
+        }
     }
 
     /** Ends the chat's answer. */
@@ -208,6 +259,11 @@ final class AssistantAnswers implements AssistantEngine.Listener {
         running = now;
         // Nobody is told how some end; and one that is tried again is the same message, whose steps count from one.
         refused.keySet().retainAll(messages);
+        later.keySet().retainAll(messages);
+        long next = Long.MAX_VALUE;
+        for (Running each : now) if (each.asked != null && each.asked.laterMs > 0L) next = Math.min(next, each.asked.laterMs);
+        main.removeCallbacks(due);
+        if (next != Long.MAX_VALUE) main.postDelayed(due, Math.max(0L, next - clock.getAsLong()));
         for (Listener listener : listeners) listener.onAnswers(end);
     }
 
@@ -216,6 +272,8 @@ final class AssistantAnswers implements AssistantEngine.Listener {
         int steps = live.job == null ? 0 : live.job.steps.size();
         Integer no = refused.get(live.messageId);
         boolean asks = live.job != null && live.job.asks() && approvals.isOpen(live.messageId, steps);
-        return new Running(chat, live, asks ? new Asked(chat, live.messageId, steps, live.job.last(), live.by) : null, no != null && steps <= no);
+        Later put = asks ? later.get(live.messageId) : null;
+        long until = put != null && put.step == steps && put.untilMs > clock.getAsLong() ? put.untilMs : 0L;
+        return new Running(chat, live, asks ? new Asked(chat, live.messageId, steps, live.job.last(), live.by, until) : null, no != null && steps <= no);
     }
 }

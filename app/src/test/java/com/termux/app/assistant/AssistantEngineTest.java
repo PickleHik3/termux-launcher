@@ -112,7 +112,7 @@ public class AssistantEngineTest {
     public void whoReadsBetweenTheEndAndTheWordOfItStillFindsTheAnswer() {
         java.util.ArrayDeque<Runnable> main = new java.util.ArrayDeque<>();
         AssistantEngine mine = new AssistantEngine(store, transport, () -> window, Runnable::run, Runnable::run, main::add, clock::get);
-        AssistantAnswers answers = new AssistantAnswers(() -> mine, new AssistantApprovals());
+        AssistantAnswers answers = new AssistantAnswers(() -> mine, new AssistantApprovals(), System::currentTimeMillis);
         long chat = store.createChat(1);
         List<String> says = new ArrayList<>();
         answers.addListener(ended -> {

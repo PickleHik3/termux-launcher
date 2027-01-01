@@ -70,11 +70,11 @@ public class AssistantStandingTest {
         boolean refused;
         /** The step at which the user said no; 0 for none. */
         int no;
-        /** The step put off on the Dock's card; 0 for none. */
+        /** The step put off, by closing its card or in the list, and until when; 0 for none. */
         int later;
-        /** The question put aside in the list, and until when. */
+        long laterUntil;
+        /** The question taken off the list; 0 for none. */
         int aside;
-        long asideUntil;
 
         Chat(long id) {
             this.id = id;
@@ -114,7 +114,7 @@ public class AssistantStandingTest {
     public void setUp() {
         ConversationFakes.Runner engine = this.engine = new ConversationFakes.Runner();
         approvals = new AssistantApprovals();
-        answers = new AssistantAnswers(() -> engine, approvals);
+        answers = new AssistantAnswers(() -> engine, approvals, () -> now);
         dock = new AssistantStatus(answers);
         inbox = new AssistantInbox(answers, () -> now);
         ends.clear();
@@ -260,10 +260,14 @@ public class AssistantStandingTest {
             return card == it.message && cardStep == it.steps;
         }
 
+        private boolean isLater(@NonNull Chat it) {
+            return it.later == it.steps && it.laterUntil > now;
+        }
+
         /** The chat whose step, words and end the Dock shows. One whose question was put off is not. */
         @Nullable
         Chat shows(@Nullable Chat asks, @Nullable Chat works) {
-            return asks != null && asks.later != asks.steps ? asks : works != null ? works : dockEnds.isEmpty() ? null : chat(dockEnds.get(dockEnds.size() - 1));
+            return asks != null && (!isLater(asks) || onCard(asks)) ? asks : works != null ? works : dockEnds.isEmpty() ? null : chat(dockEnds.get(dockEnds.size() - 1));
         }
 
         /** The chat whose question the Dock has: the one on its card, else the first that was not put off. */
@@ -272,7 +276,7 @@ public class AssistantStandingTest {
             List<Chat> ask = new ArrayList<>();
             for (Chat it : byBeginning()) if (it.waits()) ask.add(it);
             for (Chat it : ask) if (onCard(it)) return it;
-            for (Chat it : ask) if (it.later != it.steps) return it;
+            for (Chat it : ask) if (!isLater(it)) return it;
             return ask.isEmpty() ? null : ask.get(0);
         }
 
@@ -329,12 +333,12 @@ public class AssistantStandingTest {
                     listLater.remove(it.id);
                     away.remove(it.id);
                 }
-                if (!it.waits() || it.aside != it.steps || it.asideUntil <= now) it.aside = 0;
+                if (!it.waits() || it.aside != it.steps) it.aside = 0;
             }
             if (card != 0L && !(one.waits() && onCard(one)) && !(two.waits() && onCard(two))) card = 0L;
 
             Chat asks = question(), works = dockWorks();
-            boolean putOff = asks != null && asks.later == asks.steps;
+            boolean putOff = asks != null && isLater(asks) && !onCard(asks);
             State state = asks != null && !putOff ? State.ASKS : works != null ? State.WORKS
                 : dockEnds.isEmpty() ? State.REST : dockEnd.get(dockEnds.get(dockEnds.size() - 1));
             assertEquals(how + " the Dock", state, dockSays());
@@ -361,7 +365,8 @@ public class AssistantStandingTest {
                 }
                 (it.waits() ? asking : working).add(it.id);
                 onChats.put(it.id, it.waits() ? Conversation.Work.ASKS : Conversation.Work.WORKS);
-                if (!it.waits() || it.aside == it.steps) continue;
+                if (it.waits()) assertEquals(how + " until when", isLater(it) ? it.laterUntil : 0L, answers.in(it.id).asked.laterMs);
+                if (!it.waits() || isLater(it) || it.aside == it.steps) continue;
                 rows.add(it.id + " asks " + it.steps);
                 shade.add(it.id + " step " + it.steps);
                 if (!sees(it)) needs++;
@@ -416,7 +421,7 @@ public class AssistantStandingTest {
             if (seed > 0) {
                 tearDown();
                 // What was posted for the last ones goes with them.
-                passes(60_000L);
+                passes(AssistantAnswers.LATER_MS);
                 setUp();
             }
             Said said = new Said();
@@ -460,6 +465,7 @@ public class AssistantStandingTest {
                         step = (first ? "" : "again ") + word;
                         if (!first) break;
                         it.said = word;
+                        it.later = 0;
                         if (word == AssistantApprovals.Answer.REFUSE) it.no = it.steps;
                         break;
                     case 8:
@@ -501,12 +507,14 @@ public class AssistantStandingTest {
                             dock.setCardOpen(true, false);
                             said.card = of.message;
                             said.cardStep = of.steps;
-                            of.later = 0;
                             step = "card of " + of.id;
                         } else {
                             boolean later = random.nextBoolean();
                             dock.setCardOpen(false, later);
-                            if (later) of.later = of.steps;
+                            if (later && !said.isLater(of)) {
+                                of.later = of.steps;
+                                of.laterUntil = now + AssistantAnswers.LATER_MS;
+                            }
                             said.card = 0L;
                             step = later ? "card later" : "card closed";
                         }
@@ -521,8 +529,11 @@ public class AssistantStandingTest {
                         else inbox.later(row, until);
                         it = chat(row.chatId);
                         if (row.asked != null) {
-                            it.aside = it.steps;
-                            it.asideUntil = forGood ? Long.MAX_VALUE : until;
+                            if (forGood) it.aside = it.steps;
+                            else {
+                                it.later = it.steps;
+                                it.laterUntil = until;
+                            }
                         } else if (forGood) {
                             said.listEnds.remove(it.id);
                         } else {
@@ -660,6 +671,54 @@ public class AssistantStandingTest {
         assertEquals(State.DONE, dockSays());
         assertEquals("How 50 ended.", dock.doing().ended);
         assertEquals(one.id, dock.chat());
+    }
+
+    @Test
+    public void whatIsPutOffInTheListTheDockDoesNotAskUntilThen() {
+        one.begins(30L, 1);
+        asks(one);
+        inbox.later(inbox.rows(Collections.emptyList()).get(0), now + 10_000L);
+        assertEquals(State.REST, dockSays());
+        assertTrue("it is marked", heard.get(heard.size() - 1).waits);
+        assertEquals("a tap leads to it", one.id, dock.chat());
+        passes(10_000L);
+        assertEquals(State.ASKS, dockSays());
+        assertEquals("[" + one.id + " asks 1]", rows());
+    }
+
+    @Test
+    public void aCardClosedWithNoAnswerPutsItOffInTheListForAnHourOrUntilTheTimePickedThere() {
+        one.begins(30L, 1);
+        asks(one);
+        dock.setCardOpen(true, false);
+        dock.setCardOpen(false, true);
+        assertEquals("[]", rows());
+        assertEquals(0, inbox.needs());
+        passes(AssistantAnswers.LATER_MS - 1L);
+        assertEquals("[]", rows());
+        passes(1L);
+        assertEquals(1, inbox.needs());
+        long tomorrow = now + 20L * AssistantAnswers.LATER_MS;
+        inbox.later(inbox.rows(Collections.emptyList()).get(0), tomorrow);
+        dock.setCardOpen(true, false);
+        assertEquals("it stands in its card", State.ASKS, dockSays());
+        dock.setCardOpen(false, true);
+        assertEquals("looked at, it still waits until then", tomorrow, answers.in(one.id).asked.laterMs);
+        assertEquals(State.REST, dockSays());
+    }
+
+    /** Android's own clock for what is posted stands still while the phone sleeps. */
+    @Test
+    public void afterASleepPastItsTimeItAsksAsTheUserComesBack() {
+        one.begins(30L, 1);
+        asks(one);
+        inbox.later(inbox.rows(Collections.emptyList()).get(0), now + 10_000L);
+        inbox.setInFront(false);
+        now += 60_000L;
+        assertEquals(State.REST, dockSays());
+        inbox.setInFront(true);
+        assertEquals(State.ASKS, dockSays());
+        assertEquals(1, inbox.needs());
     }
 
     @Test

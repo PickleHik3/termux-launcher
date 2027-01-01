@@ -117,10 +117,10 @@ public class OtherAgentsTest {
             }
         }, new File(home, "own"), clock);
         engine.setLinks(links, 2);
-        AssistantAnswers answers = new AssistantAnswers(() -> engine, approvals);
+        AssistantAnswers answers = new AssistantAnswers(() -> engine, approvals, System::currentTimeMillis);
         engine.addListener(answers);
         agents = new OtherAgents(engine, answers, store, agent, links, () -> on, (folder, words, gone) -> git(folder, words.toArray(new String[0])));
-        afterTheWord = new OtherAgents(engine, new AssistantAnswers(() -> engine, new AssistantApprovals()), store, agent, links, () -> on, (folder, words, gone) -> "");
+        afterTheWord = new OtherAgents(engine, new AssistantAnswers(() -> engine, new AssistantApprovals(), System::currentTimeMillis), store, agent, links, () -> on, (folder, words, gone) -> "");
         OtherAgentTools.addTo(agent.tools, agents);
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {

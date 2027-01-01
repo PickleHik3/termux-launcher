@@ -26,7 +26,7 @@ public class AssistantInboxTest {
     private final ConversationFakes.Runner runner = new ConversationFakes.Runner();
     private long now = 1_000L;
     private final AssistantApprovals approvals = new AssistantApprovals();
-    private final AssistantAnswers answers = new AssistantAnswers(() -> runner, approvals);
+    private final AssistantAnswers answers = new AssistantAnswers(() -> runner, approvals, () -> now);
     private final AssistantInbox inbox = new AssistantInbox(answers, () -> now);
     private final List<AssistantChatStore.End> ends = new ArrayList<>();
     private final List<AssistantInbox.Pane> waiting = new ArrayList<>();

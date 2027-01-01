@@ -312,7 +312,7 @@ final class ConversationFakes {
     @NonNull
     static AssistantAnswers answers(@NonNull Runner runner, @NonNull AssistantApprovals word) {
         if (runner.job != null && runner.job.asks()) word.open(runner.generatingMessage, runner.job.steps.size());
-        AssistantAnswers answers = new AssistantAnswers(() -> runner, word);
+        AssistantAnswers answers = new AssistantAnswers(() -> runner, word, System::currentTimeMillis);
         answers.onChatsChanged();
         return answers;
     }
