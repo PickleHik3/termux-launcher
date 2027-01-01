@@ -237,8 +237,8 @@ public class CommandPaletteControlBarTest {
         RecordingTrmxHost trmx = new RecordingTrmxHost();
         palette.setTrmxHost(trmx);
 
-        // A printable key on Trmx's Home (keyboard not "always on") went past the palette into the
-        // hidden shell.
+        // A printable key on Trmx's Home (keyboard not "always on") goes to the palette, never past
+        // it into the hidden shell.
         assertTrue(CommandPaletteHomeTyping.offer('g', false, true, false, palette));
         assertTrue(palette.isOpen());
         assertEquals("g", palette.query());

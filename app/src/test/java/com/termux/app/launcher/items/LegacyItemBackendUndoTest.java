@@ -67,6 +67,7 @@ public class LegacyItemBackendUndoTest {
         store.pins.addAll(Arrays.asList(pin("a"), pin("b"), pin("c")));
         int a = writer.snapshot().children(Container.DOCK).get(0).id;
         writer.commit(new ItemCommand.Move(a, new Place.Dock(2)), "Moved");
+        // Another path writes the pins itself.
         store.pins = new ArrayList<>(Arrays.asList(store.pins.get(2), store.pins.get(0),
             store.pins.get(1)));
 

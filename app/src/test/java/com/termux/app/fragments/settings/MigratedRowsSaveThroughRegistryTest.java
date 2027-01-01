@@ -30,7 +30,7 @@ public class MigratedRowsSaveThroughRegistryTest {
     private final InMemorySettingStore preferences = new InMemorySettingStore();
     private final List<SettingRefresh> refreshed = new ArrayList<>();
     private final List<String> messages = new ArrayList<>();
-    /** Live blur's switch: the switch's default (off), nothing stored. */
+    /** Live blur's switch: its default (off), nothing stored. */
     private final com.termux.app.settings.LiveBlurSettingAdapter.Memory liveBlur =
         new com.termux.app.settings.LiveBlurSettingAdapter.Memory(false);
 

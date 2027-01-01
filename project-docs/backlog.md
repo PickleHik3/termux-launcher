@@ -18,6 +18,8 @@ Nothing new goes in before v2.0 is out.
 | Kitty's unscroll (`CSI + T`) | No program has asked for it. |
 | Octants and the rest of the legacy computing symbols (`U+1CD00`–`U+1CDE5`, `U+1FB3C`–`U+1FB6F`, `U+1FB90`–`U+1FBFF`) drawn by the launcher | The font draws them today. Octants are what newer plotting programs print, and need a 2×4 grid in the cell. |
 | Iosevka in the font list | It is published only as an archive of several hundred megabytes. |
+| **Get** on the scenes site opens the launcher | It needs `/.well-known/assetlinks.json` on the site with the release certificate of each edition. Until then Get downloads the `.tlscene`, which opens in the launcher. |
+| More scenes on the scenes site | It holds the four shipped ones, which the app's gallery row hides, so the row is empty. The developer picks which go up. |
 | A font list that is refreshed from the net (`refreshUrl` in `assets/fonts/catalog.json`) | It needs signing first. |
 
 ## Builds, models and the store

@@ -243,7 +243,8 @@ public final class SettingDeclarations {
         .saidAs("my battery drains too fast", "my phone feels slow").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
-    // ---- Status bar switches ---- The launcher draws no status bar; its readings are Dock items.
+    // ---- Status bar switches ----
+    // The launcher draws no status bar; its readings are Dock items.
     // The ids stay, so a terl.conf that names one still applies, and the Assistant offers none of
     // them.
 
@@ -307,7 +308,7 @@ public final class SettingDeclarations {
         "Notification dots", "Marks app icons that have notifications.")
         .saidAs("I can't tell which apps have messages", "show a dot on apps with notifications");
 
-    /** The old menu's switch; nothing draws a number. Its id stays, and the Assistant does not
+    /** Nothing draws a number on an icon. Its id stays, and the Assistant does not
      * offer it. */
     @NonNull
     public static final SettingDeclaration NOTIFICATION_BADGE_STYLE = SettingDeclaration.choice(
@@ -317,7 +318,7 @@ public final class SettingDeclarations {
         "Notification badge", "The old menu's badge. It changes nothing: Notification dots decides whether app icons show a dot.")
         .saidAs("I want to see how many notifications", "the dot is not enough").notOffered();
 
-    /** The old menu's switch; a swipe up on a Dock app with a dot never asks it. Kept as {@link #NOTIFICATION_BADGE_STYLE} is. */
+    /** A swipe up on a Dock app with a dot never asks it. Kept as {@link #NOTIFICATION_BADGE_STYLE} is. */
     @NonNull
     public static final SettingDeclaration QUICK_REPLY_SWIPE = SettingDeclaration.bool(
         "home.quick_reply_swipe", SettingDeclaration.Store.APP_PREFERENCES,

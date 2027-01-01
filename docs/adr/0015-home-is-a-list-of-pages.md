@@ -16,4 +16,5 @@ date: 2026-10-27
 4. **A jump to a page far off slides one page's width**, and the pages in between are never shown.
 5. **Something carried goes along**: an icon, a folder, a widget or a Float is held while the pages turn, by resting at the side or with a second
    finger. While a carry lasts, a tap on more items adds them to it, and the drop lays them out in that order.
-6. **Start in** says where a cold start and a home press land: Home, Workspace 1, the Display or the Assistant (`StartInPolicy`).
+6. **Start in** says which place is home: Home, or Workspace 1. With Workspace 1 a cold start and the Home button always land there; with Home a cold start
+   opens where the desktop was left (`tiling/HomePlacePolicy`, [0051](0051-the-dock-is-layouts-of-buttons.md)).

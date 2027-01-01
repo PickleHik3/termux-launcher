@@ -201,7 +201,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Nullable default LiftOverlay.Place dropTargetPlace() { return null; }
         /**
          * Whether a second finger's tap adds Home items to a carry (a multi-pick,
-         * {@link HomeMultiPick}):
+         * {@link HomeMultiPick}).
          */
         default boolean multiPickOn() { return false; }
     }

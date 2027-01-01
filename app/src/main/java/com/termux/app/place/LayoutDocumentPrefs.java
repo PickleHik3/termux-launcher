@@ -110,8 +110,8 @@ final class LayoutDocumentPrefs implements SharedPreferences {
         }
         if (rest.indexOf('.') >= 0) return null;
         if (orientation == null) {
-            // The dock's design, search field and drawer tile are one value for every page (ADR
-            // 0023 §1): held by Home, whatever scope asks.
+            // The dock's design, search field and drawer tile are one value for every page: held by
+            // Home, whatever scope asks.
             if (LayoutsJson.SHARED_WIDE_FIELDS.contains(rest))
                 return new Route(LayoutKind.HOME, null, rest);
             return LayoutsJson.WIDE_FIELDS.contains(rest)

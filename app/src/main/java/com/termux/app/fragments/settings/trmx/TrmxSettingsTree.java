@@ -324,8 +324,8 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.WALLPAPER_PARALLAX.id);
 
         // Gestures: how a swipe on the Dock moves, what a swipe or tap on Home's free space does,
-        // and the swipe across a terminal. The Home and terminal rows, built here: their choices
-        // are filled in code, with an app picker.
+        // and the swipe across a terminal. The Home and terminal rows are built here:
+        // their choices are filled in code, with an app picker.
         group(Group.GESTURES);
         heading(R.string.trmx_settings_heading_gestures_dock);
         row(SettingDeclarations.DOCK_HINTS.id);

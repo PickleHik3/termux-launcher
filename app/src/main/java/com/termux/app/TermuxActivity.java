@@ -242,7 +242,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     TerminalView mTerminalView;
 
-    // ---- Split-pane model ---- A "tab" = one primary session. Each tab owns a recursive binary
+    // ---- Split-pane model ----
+    // A "tab" = one primary session. Each tab owns a recursive binary
     // pane tree (tmux-style, unlimited splits) managed by mPaneController. Non-primary pane
     // sessions are not listed.
     /** Recursive pane-tree engine; source of truth for panes/windows. */
@@ -24392,7 +24393,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!(pages instanceof android.widget.RelativeLayout) || bottomStack == null
             || bottomStack.getParent() != pages) return;
         android.widget.RelativeLayout host = (android.widget.RelativeLayout) pages;
-        // The Start in the wall's pages hold: Trmx takes it over once.
+        // The Start in that the wall's pages hold is taken over once.
         com.termux.app.upgrade.TrmxUpgrade.carryStartInOnce(this, mPreferences);
         mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
