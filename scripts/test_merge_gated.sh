@@ -43,6 +43,7 @@ S
 bad=0
 is() { if [ "$2" = "$3" ]; then echo "ok   $CASE: $1"; else echo "FAIL $CASE: $1: wanted '$3', got '$2'"; bad=1; fi; }
 has() { case "$2" in *"$3"*) echo "ok   $CASE: $1" ;; *) echo "FAIL $CASE: $1: no '$3' in: $2"; bad=1 ;; esac; }
+hasnt() { case "$2" in *"$3"*) echo "FAIL $CASE: $1: '$3' in: $2"; bad=1 ;; *) echo "ok   $CASE: $1" ;; esac; }
 at() { git rev-parse "$1"; }
 subjects() { git log --first-parent --format=%s "$1" | paste -sd, -; }
 mg() { scripts/merge-gated.sh "$@" 2>&1; }
@@ -62,28 +63,45 @@ case_push() {
     out=$(mg a); is "again: exit" $? 0; has "again: nothing to do" "$out" "already in main"
 }
 case_checks_for_the_device_pass() {
-    git config claude.mainBranch main; git config --add claude.noReviewBranch a; git config --add claude.noReviewBranch b; git config --add claude.noReviewBranch words
+    git config claude.mainBranch main; local b n H=project-docs/device-checks-done.md
+    for b in a b words; do git config --add claude.noReviewBranch "$b"; done
     git checkout -q -b words main; mkdir docs; echo w > docs/w.md; git add -A; git commit -qm words; git checkout -q main
-    local b start; start=$(at main)
+    n=$(at main)
     for b in a b; do git checkout -q "$b"; mkdir -p app/src/main; echo "$b" > "app/src/main/$b.java"; git add -A; git commit -qm "$b app"; done; git checkout -q main
-    out=$(mg a --check 'open the chat: it stays still' --check $'turn the phone:\nthe Dock follows'); is "exit" $? 0
+    out=$(mg a --check 'open the chat: it stays still'); is "a check without a device: exit" $? 64
+    has "it says which there are" "$out" "  htc     HTC"; has "and how important" "$out" "  critical  data"; is "nothing merged" "$(at main)" "$n"
+    out=$(mg a --check 'htc urgent: open the chat'); is "a word nobody knows: exit" $? 64
+    out=$(mg a --check 'htc minor: open the chat: it stays still' --check $'local normal: turn the phone:\nthe Dock follows' --check 'local critical: restart: the files are there'); is "exit" $? 0
     is "subject as before" "$(git log -1 --format=%s main)" "Merge a"; is "no reminder" "$(grep -c 'no --check' <<< "$out")" 0
     out=$(mg b -m $'Merge b\n\nDevice-check: by hand'); is "a line written by hand counts" "$(grep -c 'no --check' <<< "$out")" 0
     out=$(mg words); is "nothing of the app: no reminder" "$(grep -c 'no --check' <<< "$out")" 0
-    out=$(scripts/device-checks.sh "$start")
-    has "both checks, in order, on one line each" "$out" $'Merge a\n  - open the chat: it stays still\n  - turn the phone: the Dock follows'
-    has "the one by hand" "$out" $'Merge b\n  - by hand'; has "the rest is counted" "$out" "1 more changed nothing in the app"
-    out=$(scripts/device-checks.sh); is "no pass yet and no start: usage" $? 64
-    out=$(scripts/device-checks.sh --done main~1); out=$(scripts/device-checks.sh); is "after a pass only what came since" "$(grep -c '^  ' <<< "$out")" 0
-    out=$(scripts/device-checks.sh --done nowhere 2>&1); is "a commit that is not here" $? 64
+    out=$(scripts/device-checks.sh 2>&1); is "no start yet: exit" $? 64; has "it says how to start" "$out" "git update-ref"
+    git update-ref refs/device-checked "$n"; local ma mb; ma=$(git rev-parse --short=10 main~2); mb=$(git rev-parse --short=10 main~1)
+    out=$(scripts/device-checks.sh)
+    has "by device, the critical ones first, then the oldest" "$out" "Local 1 or 2 (any emulator can take these)
+  critical  $ma.3  restart: the files are there
+  normal    $ma.2  turn the phone: the Dock follows
+  normal    $mb.1  by hand
+HTC
+  minor     $ma.1  open the chat: it stays still
+4 left, 1 critical"
+    out=$(scripts/device-checks.sh htc); has "one device" "$out" "1 left, 0 critical"; hasnt "and no other" "$out" "Local 1"
+    out=$(scripts/device-checks.sh --done "$ma.3" "$ma.9" 2>&1); is "one that is not in the list: exit" $? 64; is "nothing written down" "$([ -e $H ] && echo yes)" ""
+    out=$(scripts/device-checks.sh --done "$ma.3" "$ma.2"); is "two are done" "$out" "2 done, 2 left"
+    out=$(cd scripts && ./device-checks.sh --done "$mb.1" -m 'the Dock was gone'); has "with what was wrong" "$(tail -1 $H)" "$mb.1 · local normal · by hand · the Dock was gone"
+    has "the history tells agents to leave it" "$(cat $H)" "Agents: don't read this"; is "a line for each" "$(grep -c '^- ' $H)" 3
+    out=$(scripts/device-checks.sh); has "the HTC's is still there" "$out" "$ma.1"; hasnt "what is done is not" "$out" "$ma.3"; hasnt "nor shown from the history" "$out" "by hand"
+    is "the list still starts before the oldest" "$(at refs/device-checked)" "$n"
+    out=$(scripts/device-checks.sh --done "$ma.1"); is "the start moves up with the last one" "$(at refs/device-checked)" "$(at main)"
+    out=$(scripts/device-checks.sh); has "an empty list" "$out" "Nothing is left"
     git checkout -q -b d main; echo d > app/src/main/d.java; git add -A; git commit -qm d; git config --add claude.noReviewBranch d; git checkout -q main
-    out=$(mg d); has "without one it says so" "$out" "no --check was given"; out=$(scripts/device-checks.sh); has "and the list names the files" "$out" "files changed: 1, d.java"
+    out=$(mg d); has "without one it says so" "$out" "no --check was given"; out=$(scripts/device-checks.sh); has "and the list names the files" "$out" ".0  Merge d: 1 files, d.java"
     for b in e f; do git checkout -q -b "$b" main; mkdir -p wayland-host scripts; echo "$b" > "$([ "$b" = e ] && echo wayland-host/lib.rs || echo scripts/f.sh)"; git add -A; git commit -qm "$b"; git config --add claude.noReviewBranch "$b"; git checkout -q main; done
     out=$(mg e); has "a library built into the app counts as the app" "$out" "no --check was given"
-    out=$(mg f -m $'Merge f\n\n--- as before\n\nmore' --check 'fixes #7: the list stays'); is "a script with a check: no reminder" "$(grep -c 'no --check' <<< "$out")" 0
+    out=$(mg f -m $'Merge f\n\n--- as before\n\nmore' --check 'omen normal: fixes #7: the list stays'); is "a script with a check: no reminder" "$(grep -c 'no --check' <<< "$out")" 0
     is "a check closes no issue" "$(grep -c 'issue' <<< "$out")" 0
-    out=$(scripts/device-checks.sh); has "a check is listed whatever the merge changed" "$out" $'Merge f\n  - fixes #7: the list stays'; has "the library too" "$out" "files changed: 1, lib.rs"
-    out=$(cd scripts && ./device-checks.sh main); has "up to where it goes" "$out" "up to $(git rev-parse --short=10 main)"
+    out=$(scripts/device-checks.sh); has "a check is listed whatever the merge changed" "$out" ".1  fixes #7: the list stays"; has "the library too, after the rest" "$out" "Merge e: 1 files, lib.rs"
+    out=$(scripts/device-checks.sh --done "$(git rev-parse --short=10 main~2).0"); is "the oldest done: the start moves to it" "$(at refs/device-checked)" "$(at main~2)"
 }
 case_two_at_once() {
     export STUB_SLEEP=1; mg a > out-a & local p=$!; until_checking; mg b > out-b; is "second exit" $? 0

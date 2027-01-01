@@ -1,47 +1,16 @@
-# Device checks owed (Agent)
+# Device checks (Agent)
 
-Built, merged, not yet seen on a device, and an agent can drive it over adb: the emulator, or pong
-with the developer's go-ahead. An item that needs the developer's hand goes to
-`project-docs/developer-checks.md` instead.
+What is built and merged but not yet seen on a device is listed by
 
-**Only the developer adds items.** An agent proposes a check in chat and writes it here only after
-the developer says yes to that item. Nothing else puts an
-item here: not a plan, a handoff, a review or a wrap-up. What the next pass over everything merged
-looks at is not kept here: it travels with the merges (`scripts/device-checks.sh`).
+    scripts/device-checks.sh
 
-One line per item: date · commit or PR · what to look at · what passes · how (device, route).
-Seen items are **deleted**, never ticked; the commit or a bug is the record.
+It sorts the checks by the device that can show them (Local 1 or 2, HP office, Omen, the HTC, Pong) and puts
+the critical ones first. `scripts/device-checks.sh htc` lists one device. The top of the script says what each device is for
+and what critical, normal and minor mean.
 
-Cleared 2026-12-18: every item was dropped unchecked (the list as it stood is in git at
-39df2412c2).
-
-Before the three drawer category items on pong: back up the `app_launcher_category_*` prefs and
-`~/.termux/app-categories.conf`, and put them back afterwards unless the developer keeps the result.
-Ask before starting: it takes the phone for some minutes and sends its app names to the online
-model's provider.
-
-- 2026-12-22 · e320ae2c69 · Suggest categories with a real online model, then review the moves ·
-  moves into a shipped category that the built-in rules are sure is wrong come first under "Check
-  these", unticked; the rest are ticked; Move files exactly the ticked ones; a rotation while the settings page
-  shows the review keeps the ticks · pong, staging build of `v2-redesign`, drawer settings → Sort apps into
-  categories → Suggest categories.
-- 2026-12-22 · e320ae2c69 · Delete a category, then delete another while a fill is running · both
-  questions are answered: neither set of apps is lost or left without a review or a Try again row ·
-  pong, same build, hold a category's title in the drawer.
-- 2026-12-22 · 7ac753ae42 · First drawer open after a cold start, on Categories · no visible wait or
-  jump while the longer known-apps list is read, and apps don't change category after it opens ·
-  pong, same build, screen recording and `scripts/perf-frametime.sh`.
-- 2026-12-24 · bdb2842e38 · Re-measure the swipes in the four slide timing scenarios (`pong.txt`,
-  `pong-home-terminal-swipe.txt`, `pong-home-swipe-widgets.txt`, `pong-home-float-swipe.txt`) · every
-  slide lands: `scripts/perf-frametime.sh` prints "Slides that landed" with both numbers equal and
-  exits 0. The first two still swipe sideways between Home and a Workspace, which is now up and down
-  on the Dock; correct the coordinates and comments, then record a new scripted gestures baseline
-  if `pong.txt` changed · pong, before the next slide timings, each
-  scenario with `DEVICE=<serial> ON_DEVICE=1`.
-- 2026-12-24 · 87bdc88d1c (branch `trmx-edition`) · A real Termux guide from start to finish in the edition that
-  runs Termux's packages under its own name (`io.trmx.tl`) · the first start finishes installing; the guide's script
-  prints "Running as Termux", ends by itself and gives the prompt back; what it installed runs in a new
-  window; `ls /data/data/com.termux/files/usr/etc/apt` shows "Made for Termux", and a tap runs it again with the files
-  listed · pong, a build of that branch, installed new: the developer first uninstalls the older `io.trmx.tl` there,
-  which wipes that edition's data. A script that installs programs of its own, such as AnLinux's Alpine and
-  termux-ohmyzsh; both pass on x86_64 (emulator or container).
+- **A check is added** with the merge it belongs to: `scripts/merge-gated.sh BRANCH --check "DEVICE IMPORTANCE: what to do: what is
+  seen when it is right"`. One that belongs to no merge goes along with the next.
+- **A check is done** with `scripts/device-checks.sh --done ID...`, and `-m "what was wrong"` when it did not pass. It leaves the
+  list and moves to `device-checks-done.md` in this folder of the main checkout. That file is history for the
+  developer, git ignores it, and agents don't read it.
+- **What needs the developer's hand** goes to [`developer-checks.md`](developer-checks.md) instead.

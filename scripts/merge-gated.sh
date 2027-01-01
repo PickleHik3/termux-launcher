@@ -4,8 +4,8 @@
 #   scripts/merge-gated.sh BRANCH [-m MESSAGE] [--check TEXT]... [--no-push] [PATTERN...]
 #
 #   MESSAGE   merge commit subject (default: "Merge BRANCH")
-#   --check   what to look at on a device after the merge: what to do, and what is seen when it is
-#             right. One session goes through these in one pass (scripts/device-checks.sh).
+#   --check   what is left to look at after the merge: "DEVICE IMPORTANCE: what to do: what is seen when it
+#             is right". scripts/device-checks.sh says which words those are and lists what is left.
 #   --no-push hold the merge here because the developer asked. Later merges are then held with it,
 #             until someone pushes by hand on the developer's word.
 #   PATTERN   extra :app test filters for what the branch touched, e.g. 'com.termux.app.tiling.*'
@@ -58,7 +58,7 @@ patterns=()
 while [ $# -gt 0 ]; do
     case "$1" in
         -m) [ $# -ge 2 ] || usage; message=$2; shift ;;
-        --check) [ $# -ge 2 ] && [ -n "$2" ] || usage; checks+=(--trailer "Device-check: ${2//$'\n'/ }"); shift ;;
+        --check) [ $# -ge 2 ] && [ -n "$2" ] || usage; scripts/device-checks.sh --valid "${2//$'\n'/ }" || exit 64; checks+=(--trailer "Device-check: ${2//$'\n'/ }"); shift ;;
         --no-push) push=0 ;;
         -*) usage ;;
         *) if [ -z "$branch" ]; then branch=$1; else patterns+=("$1"); fi ;;
