@@ -101,7 +101,11 @@ public class LorieHost extends ContextWrapper {
      * until then, and the handler this host and the activity it calls back.
      */
     private void dropInputHandler() {
-        if (mInputHandler != null) mInputHandler.onDestroy();
+        if (mInputHandler != null) {
+            // The next handler knows nothing of what this one holds down.
+            mInputHandler.letGo();
+            mInputHandler.onDestroy();
+        }
         mInputHandler = null;
         mInjector = null;
     }

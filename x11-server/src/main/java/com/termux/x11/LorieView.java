@@ -383,6 +383,9 @@ public class LorieView extends SurfaceView implements InputStub {
 
     @Override
     protected void onDetachedFromWindow() {
+        // A captured mouse gets no cancel, and the context below is the last that can say its button came up.
+        if (activity != null && activity.mInputHandler != null)
+            activity.mInputHandler.letGo();
         super.onDetachedFromWindow();
         // The page can go without anyone telling us; a listener left on the clipboard manager
         // would outlive the native context it announces into.

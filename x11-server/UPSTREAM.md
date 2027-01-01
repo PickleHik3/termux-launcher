@@ -71,6 +71,10 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   gesture/notification actions lose their target — "toggle additional key bar" and "open
   preferences" become no-ops, and the notification's "restart activity" is gone — because they
   were upstream's own chrome.
+- **`input/TouchInputHandler.letGo()` (new)**: a touch that is taken away, and a display that leaves its window, let go of
+  whatever is held in X (a mouse's or a touchpad's button, a finger, a pen). Upstream's `DexListener` keeps the button it pressed
+  down at a cancel, its pen and mouse read the cancel like any event, and its view never leaves its window; here the launcher
+  takes touches over and moves panes, and the cancels made up for that (no tool type) were ignored.
 - **`utils/SamsungDexUtils.dexMetaKeyCapture`** takes a `Context` instead of an `Activity` and
   resolves the component name itself; there is no activity behind the page.
 - **`LoriePreferences`** is a plain container for `PrefsProto` and `Receiver`. Its

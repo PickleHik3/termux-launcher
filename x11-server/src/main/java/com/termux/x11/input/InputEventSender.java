@@ -163,7 +163,7 @@ public final class InputEventSender {
     }
 
     /** Ends every touch still held on the X side, except those carried by {@code keep} (may be null). */
-    private void endStaleTouches(MotionEvent keep) {
+    void endStaleTouches(MotionEvent keep) {
         for (int id = 0; id < MAX_TOUCH_IDS; id++) {
             if (!down[id])
                 continue;
