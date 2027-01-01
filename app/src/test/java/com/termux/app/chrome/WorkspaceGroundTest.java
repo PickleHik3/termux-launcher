@@ -177,8 +177,8 @@ public class WorkspaceGroundTest {
 
             screen.strip.setStackPosition(0.5f, PlaceSide.RIGHT);
             drawn = draw(screen.strip);
-            // The page's left edge stands half a view in, with half of what lies before the view ahead of it.
-            int edge = left + 40 - left / 2;
+            // The page goes across the whole screen, a Dock at the side included, with what lies before its view ahead of it.
+            int edge = 50;
             assertEquals("the page before it", 0, alphaAt(drawn, edge - 13, 100));
             for (int x = edge + 13; x < 100; x++) assertEquals("x " + x, 0xCC, alphaAt(drawn, x, 100));
             screen.strip.setStackPosition(1f, PlaceSide.RIGHT);

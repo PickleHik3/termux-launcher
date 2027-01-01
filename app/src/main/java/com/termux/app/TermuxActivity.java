@@ -26946,7 +26946,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // step; away, it is INVISIBLE too (no focus into a Home off the screen), set on change.
             View column = findViewById(R.id.terminal_content_column);
             if (column == null) return;
-            float x = step.homeShiftXPx(travel, column.getRight());
+            // Sideways by the whole screen, past the camera's side too, where the Assistant's sheet reaches: the
+            // Workspaces' pages go as far (TilingDesktopView#acrossPx).
+            float x = step.homeShiftXPx(travel, Math.max(column.getRight(), ((View) column.getParent()).getWidth()));
             float y = step.homeShiftYPx(travel, column.getBottom());
             if (column.getTranslationX() != x) column.setTranslationX(x);
             if (column.getTranslationY() != y) column.setTranslationY(y);

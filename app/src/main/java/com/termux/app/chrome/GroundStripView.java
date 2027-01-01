@@ -766,8 +766,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float share = Math.max(0f, Math.min(1f, mStackShare));
         switch (mStackSide) {
             case RIGHT:
-                mGroundEdge = mGroundRight
-                    - taken(share, right - left, mGroundRight - right, left - mGroundLeft);
+                // Its page goes across the whole screen, past a Dock at the side, and the ground with it as one.
+                mGroundEdge = mGroundRight - share * (mGroundRight - mGroundLeft);
                 break;
             case ABOVE:
                 mGroundEdge = mGroundTop + taken(share, bottom - top, top - mGroundTop, 0f);
