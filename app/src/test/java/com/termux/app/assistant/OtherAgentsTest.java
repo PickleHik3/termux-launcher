@@ -115,7 +115,9 @@ public class OtherAgentsTest {
             }
         }, new File(home, "own"), clock);
         engine.setLinks(links, 2);
-        agents = new OtherAgents(engine, store, agent, links, () -> on, (folder, words, gone) -> git(folder, words.toArray(new String[0])));
+        AssistantAnswers answers = new AssistantAnswers(() -> engine, approvals);
+        engine.addListener(answers);
+        agents = new OtherAgents(engine, answers, store, agent, links, () -> on, (folder, words, gone) -> git(folder, words.toArray(new String[0])));
         OtherAgentTools.addTo(agent.tools, agents);
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
@@ -417,6 +419,23 @@ public class OtherAgentsTest {
         assertEquals("Back", last(one).text.trim());
         assertTrue("it went on", engine.offWork(chat).isEmpty());
         assertEquals("in the same conversation", 1, puppet.starts.size());
+    }
+
+    /** With the phone's storage full, say. The page calls it stopped, and so does who started it. */
+    @Test
+    public void oneWhoseEndCouldNotBeStoredIsStopped() throws Exception {
+        StartedAgent one = begin("one", "hold one");
+        puppet.awaitHeld("one");
+        until("it is written", () -> agents.stands(one).state == OtherAgents.State.RUNNING && AssistantMessage.STATE_STREAMING.equals(last(one.chatId).state));
+        assertTrue("it is at work", engine.offWork(chat).isEmpty());
+        engine.stop(one.chatId);
+        until("it is over", () -> owed.get() == 0 && !engine.writes(one.chatId));
+        assertEquals(OtherAgents.State.STOPPED, agents.stands(one).state);
+        AssistantMessage last = last(one.chatId);
+        store.updateMessage(last.id, last.text, AssistantMessage.STATE_STREAMING, null, 1L);
+        assertEquals(OtherAgents.State.STOPPED, agents.stands(one).state);
+        assertEquals(OtherAgents.State.STOPPED, agents.await(one, 100L, () -> false).state);
+        assertEquals(java.util.Collections.singletonMap(one.chatId, Conversation.Work.STOPPED), engine.offWork(chat));
     }
 
     /** Two work at once: the third would get the place of the first that is stopped. */

@@ -32,6 +32,8 @@ public class ConversationTest {
     private ConversationFakes.Observer observer;
     private ConversationFakes.Queue io;
     private ConversationFakes.Queue main;
+    private AssistantApprovals approvals;
+    private AssistantAnswers answers;
     private Conversation c;
 
     @Before
@@ -42,7 +44,11 @@ public class ConversationTest {
         observer = new ConversationFakes.Observer();
         io = new ConversationFakes.Queue();
         main = new ConversationFakes.Queue();
-        c = new Conversation(store, runner, memory, () -> 4096, io, main, () -> 5000L);
+        approvals = new AssistantApprovals();
+        answers = ConversationFakes.answers(runner, approvals);
+        // As in the app: before the page hears anything.
+        runner.addListener(answers);
+        c = new Conversation(store, runner, answers, memory, () -> 4096, io, main, () -> 5000L);
         c.setObserver(observer);
     }
 
@@ -576,10 +582,12 @@ public class ConversationTest {
     }
 
     @Test public void theEngineIsListenedToOnlyWhileAttached() {
+        // That one says how the answers stand, page or none.
+        assertEquals(Collections.singletonList(answers), runner.listeners);
         c.attach();
-        assertEquals(1, runner.listeners.size());
+        assertEquals(2, runner.listeners.size());
         c.detach();
-        assertEquals(0, runner.listeners.size());
+        assertEquals(Collections.singletonList(answers), runner.listeners);
     }
 
     // -------------------------------------------------------------------------- delete and undo
@@ -1033,6 +1041,7 @@ public class ConversationTest {
         settle();
         assertEquals(Conversation.Work.WAITS, c.snapshot().work.get(agent));
         runner.ends();
+        runner.emitMessage(here, 90);
         c.open(agent);
         settle();
         runner.offWork.clear();
@@ -1051,6 +1060,7 @@ public class ConversationTest {
         settle();
         runner.answering(other, 77);
         runner.job = AssistantJob.NONE.with("make", AssistantJob.State.ASKING, null, 0, false);
+        approvals.open(77, 1);
         observer.changes.clear();
         runner.emitMessage(other, 77);
         settle();
@@ -1059,10 +1069,39 @@ public class ConversationTest {
         runner.emitMessage(other, 77);
         settle();
         assertEquals("told once", 2, observer.changes.size());
+        assertEquals(Conversation.Work.ASKS, c.snapshot().work.get(other));
+        assertTrue(answers.answer(77, 1, AssistantApprovals.Answer.RUN));
+        assertEquals("the word is enough", 4, observer.changes.size());
+        assertEquals(Conversation.Work.WORKS, c.snapshot().work.get(other));
         runner.job = runner.job.lastBecame(AssistantJob.State.RUNNING, null, "");
         runner.emitMessage(other, 77);
         settle();
-        assertEquals(4, observer.changes.size());
+        assertEquals("the answer goes on, which is no news", 4, observer.changes.size());
+    }
+
+    /** With their yes the question goes from the page, before the answer's thread has heard of it. */
+    @Test public void theOpenChatsQuestionGoesWithTheUsersWord() {
+        long here = chatWith("build it");
+        long answer = store.append(here, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_STREAMING);
+        memory.saved = here;
+        c.attach();
+        runner.answering(here, answer);
+        runner.job = AssistantJob.NONE.with("make", AssistantJob.State.ASKING, null, 0, false);
+        approvals.open(answer, 1);
+        runner.emitMessage(here, answer);
+        settle();
+        assertEquals("make", c.snapshot().asked.what.command);
+        observer.changes.clear();
+        assertTrue(answers.answer(answer, 1, AssistantApprovals.Answer.REFUSE));
+        assertNull(c.snapshot().asked);
+        assertTrue("it is drawn again", observer.changes.contains(Conversation.Change.STREAMED));
+        assertTrue(c.snapshot().generatingHere);
+        c.detach();
+        observer.changes.clear();
+        approvals.open(answer, 2);
+        runner.job = runner.job.with("make", AssistantJob.State.ASKING, null, 0, false);
+        answers.onMessageChanged(here, answer);
+        assertTrue("a page that is away hears nothing", observer.changes.isEmpty());
     }
 
     @Test public void aWaitingQuestionNamesTheChatThatHasTheModel() {

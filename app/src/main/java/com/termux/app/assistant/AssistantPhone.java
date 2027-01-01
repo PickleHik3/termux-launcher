@@ -22,14 +22,13 @@ import com.termux.app.assistant.phone.PhoneControl;
 import com.termux.app.theme.TermuxThemeManager;
 
 import java.util.concurrent.Executor;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The Assistant at work in the phone's other apps, as the user sees it (ADR 0087): a line over every app with Stop, the
  * question it has, and the way back to the chat at the end. A touch of the user's anywhere else stops it until they
  * let it go on. Main thread, but for what {@link PhoneControl} tells.
  */
-final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.Listener, AssistantEngine.Listener {
+final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.Listener, AssistantAnswers.Listener {
     /** The way back to the chat goes by itself; the chat is on the phone's notifications as well. */
     private static final long DONE_MS = 15_000L;
     private static final int WIDEST_DP = 480, BESIDE_DP = 8, TITLE_DP = 64, TALL_DP = 600;
@@ -43,9 +42,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable seen;
     private PhoneControl.State state = PhoneControl.State.NONE;
-    private volatile long chat;
-    /** How its answer ended. */
-    private boolean failed;
+    private long chat;
     @Nullable private AssistantPhoneView view;
     /**
      * Whether the launcher was left. It is stopped seconds later at times, and Stop has to stand over the next app
@@ -61,15 +58,16 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
         if (app instanceof Application) ((Application) app).registerActivityLifecycleCallbacks(fronts);
     }
 
-    /** It watches the engine from then on. */
+    /** It hears how the answers stand from then on. */
     @NonNull
     static synchronized AssistantPhone getInstance(@NonNull Context app) {
         if (sInstance == null) {
             AssistantPhone phone = new AssistantPhone(app.getApplicationContext());
             sInstance = phone;
             phone.main.post(() -> {
-                AssistantEngine.watch(phone);
+                // The list first: what it says of an end is read at the same news.
                 AssistantInbox.shared().addListener(phone);
+                AssistantAnswers.shared().addListener(phone);
             });
         }
         return sInstance;
@@ -102,21 +100,26 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
     }
 
     @Override
-    public void onMessageChanged(long chatId, long messageId) {
-        // Told on another thread, and with every word.
-        if (chatId == chat && filling.compareAndSet(false, true)) main.postDelayed(fill, FILL_MS);
+    public void onAnswers(@Nullable AssistantAnswers.Ended ended) {
+        if (ended != null) onEnded(ended);
+        // Told with every word.
+        if (view == null || filling || AssistantAnswers.shared().in(chat) == null) return;
+        filling = true;
+        main.postDelayed(fill, FILL_MS);
     }
 
     private static final long FILL_MS = 200L;
-    private final AtomicBoolean filling = new AtomicBoolean();
+    private boolean filling;
     private final Runnable fill = () -> {
-        filling.set(false);
+        filling = false;
         fill();
     };
 
     private void fill() {
-        Conversation.Live live = view == null ? null : AssistantEngine.getInstance(app).live(chat);
-        if (live != null) view.fill(done(AssistantStatus.does(chat, live).plan, live.job == null ? 0 : live.job.steps.size()));
+        AssistantAnswers.Running answer = view == null ? null : AssistantAnswers.shared().in(chat);
+        if (answer == null) return;
+        AssistantJob job = answer.live.job;
+        view.fill(done(AssistantStatus.does(chat, answer.live).plan, job == null ? 0 : job.steps.size()));
     }
 
     /**
@@ -133,17 +136,11 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
         return steps / (steps + 3f);
     }
 
-    @Override
-    public void onChatsChanged() {
-    }
-
-    @Override
-    public void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
-        if (!control.ended(chatId)) return;
-        failed = AssistantMessage.STATE_ERROR.equals(state);
+    private void onEnded(@NonNull AssistantAnswers.Ended ended) {
+        if (!control.ended(ended.chatId)) return;
         away.execute(control::letGo);
         // Who stopped it knows.
-        if (AssistantMessage.STATE_STOPPED.equals(state)) control.seen();
+        if (ended.stopped()) control.seen();
     }
 
     @Nullable
@@ -173,7 +170,8 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
             // The launcher's own colours, as its page has them.
             view = new AssistantPhoneView(TermuxThemeManager.launcherTheme(app), actions);
         }
-        view.show(state, failed, question);
+        AssistantAnswers.Ended ended = AssistantAnswers.shared().ended(chat);
+        view.show(state, ended != null && ended.failed(), question);
         fill();
         WindowManager.LayoutParams params = params(question != null);
         try {

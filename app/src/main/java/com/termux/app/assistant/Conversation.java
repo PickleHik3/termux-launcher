@@ -189,12 +189,6 @@ final class Conversation {
         /** The answer being written in the chat, as it stands now; null for none. */
         @Nullable Live live(long chatId);
 
-        /** What that answer has done so far; null for nothing, and for none. */
-        @Nullable default AssistantJob liveJob(long chatId) {
-            Live live = live(chatId);
-            return live == null ? null : live.job;
-        }
-
         /** What a waiting answer waits for. */
         @NonNull default Waits waits(long messageId) {
             return Waits.FOR_MODEL;
@@ -339,6 +333,8 @@ final class Conversation {
         @NonNull final AssistantEngine.AnswerPhase phase;
         /** What the running answer of this chat has done in the terminal so far; null for nothing. */
         @Nullable AssistantJob job;
+        /** What that answer asks the user; null while it does not. */
+        @Nullable AssistantAnswers.Asked asked;
         /** The summary the running answer of this chat is; null for any other answer. */
         @Nullable AssistantMissed missed;
         /** What it thought so far; "" for nothing, and when none runs. */
@@ -434,6 +430,7 @@ final class Conversation {
 
     private final Store store;
     private final Runner runner;
+    private final AssistantAnswers answers;
     private final Memory memory;
     private final IntSupplier windowTokens;
     private final Executor io;
@@ -447,6 +444,7 @@ final class Conversation {
         @Override public void onHandled(long chat, @NonNull String text) { Conversation.this.onHandled(chat, text); }
         @Override public void onQueueChanged(long chat) { if (chat == chatId) reload(); }
     };
+    private final AssistantAnswers.Listener answersListener = ended -> onAnswers();
     @Nullable private Observer observer;
 
     private long chatId = -1L;
@@ -492,11 +490,13 @@ final class Conversation {
     /** What was made in them goes too, once they do. */
     private boolean deletedFiles;
 
-    Conversation(@NonNull Store store, @NonNull Runner runner, @NonNull Memory memory,
+    /** {@code answers}: how the chats' answers stand, which the page says as every other place does. */
+    Conversation(@NonNull Store store, @NonNull Runner runner, @NonNull AssistantAnswers answers, @NonNull Memory memory,
                  @NonNull IntSupplier windowTokens, @NonNull Executor io, @NonNull Executor main,
                  @NonNull LongSupplier clock) {
         this.store = store;
         this.runner = runner;
+        this.answers = answers;
         this.memory = memory;
         this.windowTokens = windowTokens;
         this.io = io;
@@ -530,6 +530,7 @@ final class Conversation {
     /** The page is on screen: the saved chat opens (once), the engine is listened to, the thread and recent chats are read. */
     void attach() {
         restore();
+        answers.addListener(answersListener);
         runner.addListener(runnerListener);
         reload();
     }
@@ -543,6 +544,7 @@ final class Conversation {
 
     /** The page left the screen: the engine is no longer listened to, and a delete still waiting is made final. */
     void detach() {
+        answers.removeListener(answersListener);
         runner.removeListener(runnerListener);
         commitDelete();
     }
@@ -551,7 +553,8 @@ final class Conversation {
 
     @NonNull
     Snapshot snapshot() {
-        Live live = chatId > 0 ? runner.live(chatId) : null;
+        AssistantAnswers.Running answer = chatId > 0 ? answers.now(chatId) : null;
+        Live live = answer == null ? null : answer.live;
         boolean here = live != null;
         long writing = here ? live.messageId : 0L;
         Snapshot now = new Snapshot(chatId, title, messages, cutIndex, pending, writing, here,
@@ -559,6 +562,7 @@ final class Conversation {
         if (writing != 0L) {
             wroteId = writing;
             now.job = live.job;
+            now.asked = answer.asked;
             now.missed = live.missed;
             now.startedMs = live.startedMs;
             now.liveThinking = live.thinking;
@@ -587,10 +591,7 @@ final class Conversation {
     @NonNull
     Map<Long, Work> work() {
         Map<Long, Work> work = new LinkedHashMap<>();
-        for (long chat : runner.generatingChats()) {
-            AssistantJob job = runner.liveJob(chat);
-            work.put(chat, job != null && job.asks() ? Work.ASKS : Work.WORKS);
-        }
+        for (AssistantAnswers.Running each : answers.running()) work.put(each.chatId, each.asked != null ? Work.ASKS : Work.WORKS);
         return work;
     }
 
@@ -635,15 +636,18 @@ final class Conversation {
         });
     }
 
-    private void onMessageChanged(long changedChat, long messageId) {
+    /** A chat began to work, asks, has the user's word or is done. */
+    private void onAnswers() {
         Map<Long, Work> work = work();
-        if (!work.equals(toldWork)) {
-            toldWork = work;
-            changed(Change.LISTS);
-            if (changedChat != chatId) changed(Change.STREAMED);
-        }
+        if (work.equals(toldWork)) return;
+        toldWork = work;
+        changed(Change.LISTS);
+        changed(Change.STREAMED);
+    }
+
+    private void onMessageChanged(long changedChat, long messageId) {
         if (changedChat != chatId) {
-            if (chatId > 0L && !work.containsKey(changedChat)) readOffWork();
+            if (chatId > 0L && answers.in(changedChat) == null) readOffWork();
             return;
         }
         if (messageId == runner.generatingMessageId(chatId) && contains(messageId)) changed(Change.STREAMED);

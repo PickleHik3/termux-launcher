@@ -638,6 +638,11 @@ final class AssistantComposer extends FrameLayout {
         refreshLine();
     }
 
+    /** Whether the field asks the user about a step. */
+    boolean isAsking() {
+        return ask.asks();
+    }
+
     /** What the empty field is for. */
     private void dressHint() {
         field.setHint(ask.asksToChoose() ? R.string.assistant_composer_hint_choice
