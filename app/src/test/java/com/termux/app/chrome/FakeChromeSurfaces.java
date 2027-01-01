@@ -177,9 +177,12 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
      * rect; null leaves it at the wall-wide dim.
      */
     Integer frontGround;
+    /** Where the ground was asked for, on the screen. */
+    @NonNull final List<Rect> groundAsked = new ArrayList<>();
 
     @Override
     public int groundUnder(@NonNull android.graphics.Rect screenRect) {
+        groundAsked.add(new Rect(screenRect));
         return frontGround != null ? frontGround : dim;
     }
 

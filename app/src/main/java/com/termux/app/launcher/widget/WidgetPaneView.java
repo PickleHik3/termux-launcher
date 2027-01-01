@@ -1021,6 +1021,7 @@ public final class WidgetPaneView extends FrameLayout
         hideWidgetEditOverlay();
         this.repository = repository;
         List<LauncherWidgetRecord> pageRecords = repository.recordsOnPage(page);
+        grid.setPage(page);
         swapWithNeighbour(repository, page, pageRecords);
         boolean populated = !pageRecords.isEmpty();
         grid.refresh(repository.gridDefinition(), pageRecords);
@@ -1791,6 +1792,7 @@ public final class WidgetPaneView extends FrameLayout
         layer.setLayoutParams(params);
         layer.mirrorConfigFrom(grid);
         layer.clear();
+        layer.setPage(page);
         layer.refresh(source.gridDefinition(), source.recordsOnPage(page));
         layer.setVisibility(VISIBLE);
         neighbourPage = page;
@@ -1834,6 +1836,7 @@ public final class WidgetPaneView extends FrameLayout
         grid.adoptCellsFrom(layer, pageRecords);
         layer.clear();
         layer.mirrorConfigFrom(grid);
+        layer.setPage(leaving);
         layer.adoptCellsFrom(grid, leavingRecords);
         layer.refresh(source.gridDefinition(), leavingRecords);
         neighbourPage = leaving;
@@ -1850,6 +1853,14 @@ public final class WidgetPaneView extends FrameLayout
             if (parent == layer) return true;
         }
         return false;
+    }
+
+    /** The Home page {@code view} stands on: that of the grid that holds it, else the one in front. */
+    public int pageOf(@NonNull View view) {
+        for (android.view.ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent instanceof WidgetGridView) return ((WidgetGridView) parent).page();
+        }
+        return drawnPage;
     }
 
     /** The second page layer, shown or hidden with the page it keeps; for tests. */

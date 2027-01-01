@@ -21,8 +21,9 @@ import com.termux.app.chrome.WidgetInkSource;
  * text: it remembers the wallpaper it last read and reads again only when the text moved, the
  * chrome dropped its samples (a new wallpaper, dim or mode) or the last read found nothing yet.
  *
- * <p>Sampled where the text is laid out, as the widgets are; a wall slide or a wallpaper pan is
- * not a new place (the widgets' rule: {@link GlassAnchor#layoutOriginOnScreen}).</p>
+ * <p>Sampled where the text is laid out, as the widgets are, on the part of the picture its page rests on
+ * ({@link WidgetInkSource#across}); a wall slide or a wallpaper pan is not a new place (the widgets'
+ * rule: {@link GlassAnchor#layoutOriginOnScreen}).</p>
  */
 public final class HomeLabelInk {
 
@@ -34,6 +35,7 @@ public final class HomeLabelInk {
     private final int[] location = new int[2];
     private final int[] rootScratch = new int[2];
     private int generation;
+    private int across;
     private boolean sampled;
     @ColorInt private int wallpaper = Color.TRANSPARENT;
 
@@ -43,9 +45,10 @@ public final class HomeLabelInk {
         if (!view.isAttachedToWindow()) return null;
         for (ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
             if (parent instanceof com.termux.app.launcher.widget.builtin.BuiltinWidgetView.GlassSource) {
-                Object look = ((com.termux.app.launcher.widget.builtin.BuiltinWidgetView.GlassSource)
-                    parent).widgetGlassStyle();
-                return look instanceof WidgetInkSource ? (WidgetInkSource) look : null;
+                com.termux.app.launcher.widget.builtin.BuiltinWidgetView.GlassSource page =
+                    (com.termux.app.launcher.widget.builtin.BuiltinWidgetView.GlassSource) parent;
+                Object look = page.widgetGlassStyle();
+                return look instanceof WidgetInkSource ? ((WidgetInkSource) look).across(page.acrossPx(view)) : null;
             }
         }
         return null;
@@ -64,7 +67,7 @@ public final class HomeLabelInk {
         int right = left + text.getWidth();
         int bottom = top + text.getHeight();
         int now = source.wallpaperGeneration();
-        if (sampled && now == generation && rect.left == left && rect.top == top
+        if (sampled && now == generation && across == source.acrossPx() && rect.left == left && rect.top == top
                 && rect.right == right && rect.bottom == bottom) {
             return wallpaper;
         }
@@ -73,6 +76,7 @@ public final class HomeLabelInk {
         sampled = Color.alpha(read) != 0;
         int under = sampled ? read : source.wallpaperFallback();
         generation = now;
+        across = source.acrossPx();
         if (Color.alpha(under) != 0) wallpaper = under;
         return wallpaper;
     }

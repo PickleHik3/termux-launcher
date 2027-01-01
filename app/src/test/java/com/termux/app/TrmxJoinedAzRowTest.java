@@ -255,6 +255,13 @@ public class TrmxJoinedAzRowTest {
             assertNotEquals("Home's is", android.graphics.Color.RED, column.getCurrentTextColor());
             assertTrue(names[0] > 0);
 
+            column.setTextColor(android.graphics.Color.RED);
+            names[0] = 0;
+            ReflectionHelpers.callInstanceMethod(screen, "inkOnPicture");
+            assertNotEquals("Home turned to another of its pages", android.graphics.Color.RED,
+                column.getCurrentTextColor());
+            assertTrue(names[0] > 0);
+
             names[0] = 0;
             ReflectionHelpers.callInstanceMethod(screen, "doSettlePlaceChrome",
                 ReflectionHelpers.ClassParameter.from(PageKind.class, PageKind.HOME));

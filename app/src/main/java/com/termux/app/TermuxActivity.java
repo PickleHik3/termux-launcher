@@ -4048,6 +4048,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public com.termux.app.chrome.WallpaperParallax parallax() {
                         return mWallpaperParallax;
                     }
+                    @NonNull @Override public int[] assistantInPicture() {
+                        return pictureAt(com.termux.app.wall.PageRef.of(com.termux.app.page.PageKind.ASSISTANT));
+                    }
                 });
         }
         return mLookGlass;
@@ -4576,6 +4579,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar != null) mControlBar.reink();
         syncStatusIcons();
         rejudgeKeyboardGlassFaces();
+        // Home turned to another of its pages: one grabber and one row of side letters serve them all.
+        inkHomeWhereItStands();
     }
 
     /**
@@ -20589,6 +20594,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void openSurfaceEditor() {
                 TermuxActivity.this.openSurfaceEditor(com.termux.app.surfaces.EditorDoor.PANE_CONTROLS);
+            }
+            @Override public int acrossPx(int homePage) {
+                getWallpaperCaptureFrameRect();
+                return Math.round(mWallpaperPan.restPx(homePage));
             }
             @Override public boolean editWidgets() {
                 return mWidgetPaneController != null && mWidgetPaneController.editWidgets();
