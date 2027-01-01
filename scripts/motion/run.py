@@ -12,7 +12,7 @@ goes on where it was.
 It drives the phone: ask its owner first. It takes the lease for one run at a time. Before each batch it closes what is open,
 goes to the batch's place and looks at the screen: where that is not as expected it touches nothing. It stops when the
 lease is refused, when the launcher is not in front, and when a terminal of the owner's is gone or one more is there. It
-puts every launcher setting it changed back, also when it is stopped. The recordings stay on the phone while it plays, for
+puts back every setting it changed, the launcher's and the phone's, also when it is stopped, and says what it could not. The recordings stay on the phone while it plays, for
 a copy under way takes the link and the processor, and come over every ten runs and at the end.
 
 Needs `ad` of the android-control skill (AD), and a way into the launcher's own shell: an ssh alias (MOTION_SSH; pong's and
@@ -63,8 +63,10 @@ class Phone:
         self.env = dict(os.environ, AD_RUNAS_PRELUDE=PRELUDE)
         self.held = None
 
-    def ad(self, *args, text=None, check=True, timeout=120):
-        p = subprocess.run([AD, "-s", self.name, *args], input=text, text=True, capture_output=True, env=self.env,
+    def ad(self, *args, text=None, check=True, timeout=120, back=False):
+        """`back` is for putting back what the pass changed: `ad` lets that through also when the owner has the phone."""
+        p = subprocess.run([AD, "-s", self.name, *args], input=text, text=True, capture_output=True,
+                           env=dict(self.env, AD_YES="1") if back else self.env,
                            timeout=timeout, **({} if text is not None else {"stdin": subprocess.DEVNULL}))
         if check and p.returncode:
             raise Stop(f"ad {' '.join(args)[:80]}: {(p.stderr or p.stdout).strip()[-300:]}")
@@ -144,7 +146,17 @@ def free_spot(nodes, box):
     return (min(spots)[2], y) if spots else None
 
 
-def home_points(nodes, width, height, dp):
+def free_heights(nodes, across, height, dp):
+    """The heights above the Dock at which a finger can go down at every one of `across` and touch nothing but the page: no
+    widget, whose rows a swipe may send away, no icon and no button."""
+    # Whatever is not as large as the page itself counts, also what says nothing of itself.
+    boxes = [b for d, _, f, b in nodes if b[3] - b[1] < (.8 if d or "click" in f else .6) * height]
+    dock = find(nodes, r"^Dock$", ident="control_bar")
+    return [y for y in range(int(60 * dp), int((dock[1] if dock else .7 * height) - 24 * dp), 8)
+            if not any(b[0] - 8 <= x <= b[2] + 8 and b[1] - 8 <= y <= b[3] + 8 for x in across for b in boxes)]
+
+
+def home_points(nodes, width, height, dp, second=()):
     at = {}
     dock = find(nodes, r"^Dock$", ident="control_bar")
     spot = dock and free_spot(nodes, dock)
@@ -176,6 +188,13 @@ def home_points(nodes, width, height, dp):
             x, y = centre(box)
             at["home.icon"] = (x, y)
             break
+    rows = free_heights([*nodes, *second], [.15 * width, .85 * width], height, dp)
+    if rows:
+        y = min(rows, key=lambda v: abs(v - .45 * height))
+        at["home.free.left"], at["home.free.right"], at["home.free.mid"] = (.15 * width, y), (.85 * width, y), (.5 * width, y)
+    low = [y for y in free_heights(nodes, [.5 * width], height, dp) if y > .4 * height]
+    if low:
+        at["home.low"] = (.5 * width, min(low, key=lambda v: abs(v - .62 * height)))
     # An empty place: the point of the page that is furthest from anything that answers a touch.
     boxes = [b for _, _, f, b in nodes if "clickable" in f] + ([dock] if dock else [])
     bottom = int((dock[1] if dock else height * .8) - 40 * dp)
@@ -187,7 +206,8 @@ def home_points(nodes, width, height, dp):
     return at
 
 
-def workspace_points(nodes, prefix, height, dp):
+def workspace_points(nodes, prefix, height, dp, strip=None):
+    """`strip` is where Android's own gesture area at the foot begins: a drag from there is Android's."""
     at = {}
     dock = find(nodes, r"^Dock$", ident="control_bar")
     spot = dock and free_spot(nodes, dock)
@@ -216,8 +236,9 @@ def workspace_points(nodes, prefix, height, dp):
         x, top = centre(host)[0], host[1]
         tall = host[3] - host[1]
         if tall < 120 * dp:
-            at[prefix + "handle"] = (x, top + 14 * dp)
-            at[prefix + "handle.up"], at[prefix + "handle.half"] = (x, top - 240 * dp), (x, top - 90 * dp)
+            if top + 14 * dp < (strip or height):
+                at[prefix + "handle"] = (x, top + 14 * dp)
+                at[prefix + "handle.up"], at[prefix + "handle.half"] = (x, top - 240 * dp), (x, top - 90 * dp)
         else:
             at[prefix + "handle"], at[prefix + "handle.down"] = (x, top + 6 * dp), (x, height - 30 * dp)
             row = top + .15 * tall
@@ -231,16 +252,11 @@ def fill(step, at):
     """The step with its {points} as numbers."""
     def put(m):
         if m[1] in at:
-            return str(round(at[m[1]]))
+            return at[m[1]] if isinstance(at[m[1]], str) else str(round(at[m[1]]))
         if m[1] not in at["named"]:
             raise Skip(f"no {m[1]} on this phone's screen")
         return "{} {}".format(*(round(v) for v in at["named"][m[1]]))
     return re.sub(r"\{([^}]+)\}", put, step)
-
-
-def flow_is_private(name):
-    """What the owner copied does not belong in a film."""
-    return name.startswith("clipboard")
 
 
 # --- one run ----------------------------------------------------------------------------------------------------------
@@ -254,6 +270,11 @@ class Pass:
         size = phone.shell("wm size; wm density")
         self.width, self.height = map(int, re.findall(r"(\d+)x(\d+)", size)[-1])
         self.dp = int(re.findall(r"density: (\d+)", size)[-1]) / 160
+        # Android keeps the foot for its gestures only where it has no buttons there.
+        foot = phone.shell("settings get secure navigation_mode; dumpsys window | grep 'type=mandatorySystemGestures' "
+                           "| grep 'sideHint=BOTTOM'", check=False)
+        at = re.search(r"frame=\[\d+,(\d+)\]", foot)
+        self.strip = int(at[1]) if at and foot.split()[:1] == ["2"] else None
 
     def home_key(self):
         home = self.phone.shell("cmd package resolve-activity --brief -a android.intent.action.MAIN "
@@ -301,12 +322,32 @@ class Pass:
                 print(f"will be left out: {name}, for want of {', '.join(sorted(set(lacking)))}")
         return good
 
+    KEPT = (("global", "stay_on_while_plugged_in"), ("system", "accelerometer_rotation"), ("system", "user_rotation"))
+
     def stay_awake(self):
-        """Keeps the screen on while the phone is on its charger; finish() puts back how it was."""
-        kept = self.out / "stay-on.txt"
+        """Keeps the screen on while the phone is on its charger, and notes the phone's own settings that the pass touches."""
+        kept = self.out / "phone.tsv"
         if not kept.exists():
-            kept.write_text(self.phone.shell("settings get global stay_on_while_plugged_in").strip())
+            said = self.phone.shell("; ".join(f"settings get {space} {name}" for space, name in self.KEPT)).split()
+            if len(said) != len(self.KEPT):
+                raise Stop("the phone did not say how its rotation and its stay-awake setting stand")
+            kept.write_text("".join(f"{space}\t{name}\t{v}\n" for (space, name), v in zip(self.KEPT, said)))
         self.phone.shell("settings put global stay_on_while_plugged_in 15; input keyevent WAKEUP")
+
+    def phone_back(self):
+        """Puts the phone's own settings back. The note of them goes only once the phone says they are."""
+        kept = self.out / "phone.tsv"
+        if not kept.exists():
+            return []
+        rows = [line.split("\t") for line in kept.read_text().splitlines()]
+        put = lambda space, name, v: f"settings delete {space} {name} >/dev/null" if v == "null" else f"settings put {space} {name} {v}"
+        # The rotation itself before the switch that lets it turn by itself.
+        said = self.phone.shell("; ".join(put(*r) for r in reversed(rows)) + "; "
+                                + "; ".join(f"settings get {r[0]} {r[1]}" for r in rows), check=False, back=True).split()
+        left = [f"{r[1]} is not back to {r[2]}" for r, now in zip(rows, said + ["?"] * 9) if r[2] != now and r[1] != "user_rotation"]
+        if not left:
+            kept.unlink()
+        return left
 
     # settings
 
@@ -332,29 +373,35 @@ class Pass:
             raise Skip(f"this build has no setting {unknown[0]}")
         if wanted == self.changed and not sure:
             return
-        for _ in range(3):
+        for _ in range(4):
             now = self.listed()
             # What a look takes along with it (its own glass values) stays while it is on, and goes back after.
             todo = {k: v for k, v in {**own, **wanted}.items() if now.get(k) != v
                     and not (wanted and k not in wanted and k not in self.changed and k.startswith("look."))}
             if not todo:
                 break
-            first = sorted(todo, key=lambda k: (k != "look", k))
+            # The look first and alone: it brings most of the other values along, and one that is written by itself no longer
+            # follows its look.
+            first = ["look"] if "look" in todo else sorted(todo)
             self.phone.termux("; ".join(f"launcherctl config set {k} {shlex.quote(todo[k])} >/dev/null 2>&1" for k in first)
                               + "; sleep 2")
         self.changed = dict(wanted)
         self.points = {}
 
+    def keyboard_type(self):
+        said = self.phone.termux("launcherctl layout get terminal")
+        return (re.search(r'"keyboard_form":"(\w+)"', said) or [0, "docked"])[1]
+
     # the terminals of the pass's own
 
     def prepare(self, batch, state, probe):
-        """Goes to the batch's place, with a terminal of the pass's own in front on a Workspace, and sets the probe."""
+        """Goes to the batch's place, with a terminal of the pass's own in front on a Workspace."""
         text = {"long text": "seq -f 'line %g of the motion pass, long enough to cross the whole screen' 1 2500; exec sh",
                 "reader": "stty -echo; cat > /dev/null",
                 "busy": "while :; do seq 1 120; sleep 0.05; done"}.get(state, "exec sh")
         place = batch["place"]
         lines = [self.close_own() + "; sleep 0.3; launcherctl motion-log places",
-                 f"launcherctl motion-log probe {'on' if probe else 'off'} >/dev/null", "launcherctl keyboard hide >/dev/null"]
+                 f"launcherctl motion-log probe {'on' if probe else 'off'} >/dev/null; launcherctl keyboard hide >/dev/null"]
         if place.startswith("workspace") or "{ws" in batch["steps"]:
             where = "new" if place == "workspace:own" else "1"
             lines.append(f"O=$(launcherctl window open --workspace {where} --title motion-a --tag motion --focus"
@@ -430,8 +477,15 @@ class Pass:
         if over or not find(nodes, r"^Dock$", ident="control_bar"):
             raise Skip(f"something lay over the screen ({over or 'no Dock to be seen'})")
         if prefix == "home.":
-            return home_points(nodes, self.width, self.height, self.dp)
-        return workspace_points(nodes, prefix, self.height, self.dp)
+            if "home2" not in self.points:
+                # Both pages must have room where a finger sweeps across them.
+                self.points["home2"] = []
+                if find(nodes, r"^Home page 2 of"):
+                    self.phone.termux("launcherctl motion-log go home:2 >/dev/null; sleep 0.8")
+                    self.points["home2"] = [n for n in self.phone.nodes() if n[0] != "Dock"]
+                    self.phone.termux("launcherctl motion-log go home:1 >/dev/null; sleep 0.8")
+            return home_points(nodes, self.width, self.height, self.dp, self.points["home2"])
+        return workspace_points(nodes, prefix, self.height, self.dp, self.strip)
 
     def read(self, prefix, place="workspace:1"):
         """The points of another place than the batch's start: goes there, looks, and leaves the keyboard down."""
@@ -464,7 +518,15 @@ class Pass:
         for turn in range(1, times + 1):
             for name, steps in flows.flows_of(batch):
                 head = f"{name}#{turn}"
-                if kind == "film" and flow_is_private(name):
+                if flows.BATCHES[batch].get("stays") and steps[0].split()[0] in COMMANDS + ("SPLIT", "CLOSE"):
+                    # Somebody who took the phone in the middle of a batch is somewhere else by now.
+                    guard = (f"launcherctl motion-log places | grep -q '\"front\":\"Workspace {self.spare}\"' "
+                             "|| { echo 'the phone is somewhere else' >&2; exit 9; }")
+                    if parts and parts[-1][0] == "termux":
+                        parts[-1][1].append(guard)
+                    else:
+                        parts.append(("termux", [guard]))
+                if kind == "film" and flows.private(name):
                     continue
                 for step in steps:
                     channel, line = self.line(step, at)
@@ -474,6 +536,9 @@ class Pass:
                     # `ad play` stops at once where another app is in front, which is what this batch is about.
                     if flows.BATCHES[batch].get("asks") == "leave" and channel == "touch":
                         channel, line = "shell", "input " + line.replace("key ", "keyevent ")
+                        if "tap" in line:
+                            line = (f"case \"$(dumpsys window | grep mCurrentFocus)\" in *{FRONT}*) {line};; "
+                                    "*) echo 'another app is in front' >&2; exit 9;; esac")
                     if channel == "any":
                         channel = parts[-1][0]
                     if not parts or parts[-1][0] != channel:
@@ -501,7 +566,7 @@ class Pass:
         if word in TOUCHES:
             return "touch", fill(step, at)
         if word in COMMANDS:
-            return "termux", f"launcherctl {step} >/dev/null"
+            return "termux", f"launcherctl {fill(step, at)} >/dev/null"
         if step == "SPLIT":
             return "termux", ("launcherctl pane open --from $(head -1 $TMPDIR/motion-own) --title motion-b --tag motion"
                               " --focus --print-id -- sh >> $TMPDIR/motion-own")
@@ -512,7 +577,8 @@ class Pass:
         return "shell", {"start": f"am start -n {step.split()[-1]} >/dev/null",
                          "turn": f"settings put system user_rotation {step.split()[-1]}",
                          "unlock": f"input swipe {x} {int(self.height * .8)} {x} {int(self.height * .25)} 160",
-                         "gesture-home": f"input swipe {x} {self.height - 4} {x} {int(self.height * .55)} 140"}[word]
+                         # A phone with buttons at its foot has no such gesture.
+                         "gesture-home": "input keyevent HOME" if self.strip is None else f"input swipe {x} {self.height - 4} {x} {int(self.height * .55)} 140"}[word]
 
     def run(self, name, look, state, kind):
         batch = flows.BATCHES[name]
@@ -525,14 +591,13 @@ class Pass:
         try:
             # HOME closes what the batch before may have left open.
             before = phone.shell("F=$(dumpsys window | grep mCurrentFocus); echo \"$F\"; "
-                                 f"case \"$F\" in *{FRONT}*) input keyevent HOME; sleep 0.7;; esac; "
-                                 "settings get system accelerometer_rotation; settings get system user_rotation")
+                                 f"case \"$F\" in *{FRONT}*) input keyevent HOME; sleep 0.7;; esac")
             if FRONT not in before:
                 raise Stop("the launcher is not in front")
-            turning = before.split()[-2:]
             self.set(flows.LOOKS[look])
             self.prepare(batch, state, kind == "film")
             at = self.where(batch, state)
+            at["keyboard.type"] = self.keyboard_type() if name == "keyboard-types" else ""
             # Every step must have its point before anything is recorded.
             times = flows.rounds(name, kind)
             self.script(name, times, at, kind)
@@ -540,24 +605,32 @@ class Pass:
             stamp = f"motion-{os.getpid()}-{int(time.time())}"
             trace, film = f"{TRACES}/{stamp}.pftrace", f"{TEMP}/{stamp}.mp4"
             turned = batch.get("asks") == "turn"
-            # The trace is on first, so that it has every mark; the recorder follows within the second.
-            phone.shell((f"settings put system accelerometer_rotation 0; " if turned else "")
-                        + f"perfetto --txt -c - -o {trace} --background > {TEMP}/{stamp}.pid; "
-                        + (f"(screenrecord --bit-rate 40000000 --time-limit 175 {film} >/dev/null 2>&1 & echo $! >> {TEMP}/{stamp}.pid); "
-                           if kind == "film" else "") + "sleep 1", text=(HERE / "trace.pbtxt").read_text())
+            began = phone.shell(("settings put system accelerometer_rotation 0; " if turned else "")
+                                + f"P=$(perfetto --txt -c - -o {trace} --background); echo on $P; "
+                                + (f"screenrecord --bit-rate 40000000 --time-limit 175 {film} >/dev/null 2>&1 & echo on $!; "
+                                   if kind == "film" else "") + "sleep 1",
+                                text=(HERE / "trace.pbtxt").read_text().replace("com.termux", PKG))
+            recorders = re.findall(r"^on (\d+)", began, re.M)
+            if len(recorders) != (2 if kind == "film" else 1):
+                raise Stop(f"the recording did not start: {began[-200:]}")
             try:
+                if kind == "film":
+                    # Once more with the trace running: then it has every view's place from the start.
+                    phone.termux("launcherctl motion-log probe on >/dev/null; sleep 0.2")
                 self.play(name, times, at, kind)
             finally:
-                after = phone.shell((f"settings put system user_rotation {turning[1]}; "
-                                     f"settings put system accelerometer_rotation {turning[0]}; " if turned else "")
-                                    + f"for p in $(cat {TEMP}/{stamp}.pid); do kill -INT $p; done; "
-                                    f"for p in $(cat {TEMP}/{stamp}.pid); do for i in 1 2 3 4 5 6 7 8 9 10; do "
-                                    "kill -0 $p 2>/dev/null || break; sleep 0.3; done; kill -TERM $p 2>/dev/null; done; "
-                                    f"rm -f {TEMP}/{stamp}.pid; "
+                pids = " ".join(recorders)
+                after = phone.shell(f"kill -INT {pids}; for p in {pids}; do for i in 1 2 3 4 5 6 7 8 9 10 11 12; do "
+                                    "kill -0 $p 2>/dev/null || break; sleep 0.3; done; kill -0 $p 2>/dev/null && "
+                                    "{ kill -TERM $p; echo STILL RECORDING; }; done; "
+                                    + ("input keyevent HOME; sleep 1.2; " if batch.get("asks") == "leave" else "") +
                                     "dumpsys window | grep mCurrentFocus; dumpsys battery | grep -E 'level|temperature'; "
                                     "dumpsys thermalservice | grep -m1 'Thermal Status'; "
-                                    f"dumpsys package {PKG} | grep -m1 versionName", check=False)
-            (target / "about.txt").write_text(f"batch {name}\nlook {look}\nstate {state}\nkind {kind}\n{after}")
+                                    f"dumpsys package {PKG} | grep -m1 versionName", check=False, back=True)
+            if "STILL RECORDING" in after:
+                raise Stop("the recording would not stop, and the next one would be spoilt by it")
+            (target / "about.txt").write_text(f"batch {name}\nlook {look}\nstate {state}\nkind {kind}\npackage {PKG}\n"
+                                              f"size {self.width} {self.height}\n{after}")
             if FRONT not in after:
                 raise Stop("the launcher was not in front at the end of the batch")
             (target / "on-phone.tsv").write_text(f"{trace}\ttrace.pftrace\n" + (f"{film}\tfilm.mp4\n" if kind == "film" else ""))
@@ -604,20 +677,31 @@ class Pass:
         self.phone.shell(f"rm -f {there}", check=False)
 
     def finish(self):
-        """The phone as it was: its settings, no probe, no terminal of ours."""
-        self.phone.take("the motion pass, putting the settings back")
-        try:
-            kept = self.out / "stay-on.txt"
-            if kept.exists():
-                self.phone.shell(f"settings put global stay_on_while_plugged_in {kept.read_text() or 0}", check=False)
-                kept.unlink()
-            self.set({}, sure=True)
-            self.phone.termux(self.close_own() + "; launcherctl motion-log probe off >/dev/null; "
-                              "launcherctl motion-log go home:1 >/dev/null", check=False)
-            now = self.listed()
-            return {k: (v, now.get(k)) for k, v in self.settings().items() if now.get(k) != v}
-        finally:
-            self.phone.give()
+        """The phone as it was: its settings, no probe, no terminal of ours. Each part by itself, and without the lease: what
+        the pass changed has to go back also when somebody else has the phone by now. Says what is not back."""
+        left = []
+        def part(what, do):
+            try:
+                left.extend(do() or [])
+            except (Stop, Skip, subprocess.TimeoutExpired, OSError, ValueError) as why:
+                left.append(f"{what}: {str(why)[-160:]}")
+        part("the phone's own settings", self.phone_back)
+        part("the launcher's settings", self.settings_back)
+        part("the pass's terminals", lambda: self.phone.termux(
+            self.close_own() + "; launcherctl motion-log probe off >/dev/null", check=False) and None)
+        return left
+
+    def settings_back(self):
+        kept = self.out / "settings.tsv"
+        if not kept.exists():
+            return []
+        self.set({}, sure=True)
+        now = self.listed()
+        left = [f"{k} is {now.get(k)}, it was {v}" for k, v in self.settings().items() if now.get(k) != v]
+        if not left:
+            # The next sitting notes them anew: the owner may have changed one by then.
+            kept.replace(self.out / "settings-before.tsv")
+        return left
 
 
 def main():
@@ -633,15 +717,14 @@ def main():
     ask.add_argument("--check", action="store_true")
     o = ask.parse_args()
     o.out.mkdir(parents=True, exist_ok=True)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    for end in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(end, lambda *_: sys.exit(1))
     allow = [a for a in o.allow.split(",") if a]
     looks = [x for x in o.look.split(",") if x]
     runs = [r for r in flows.plan(o.quick, allow, looks) if re.search(o.only, r[0]) and r[3] in o.kind.split(",")]
     phone = Phone(o.device)
     phone.take()
     it = Pass(phone, o.out)
-    if o.restore:
-        runs = []
     if o.check:
         try:
             sys.exit(0 if it.check() else 1)
@@ -649,6 +732,11 @@ def main():
             sys.exit(f"the pass cannot run here: {why}")
         finally:
             phone.give()
+    if o.restore:
+        left = it.finish()
+        phone.give()
+        print("\n".join(left) or "everything is back")
+        sys.exit(1 if left else 0)
     stopped = ""
     began = time.time()
     try:
@@ -673,10 +761,15 @@ def main():
         stopped = str(why)
     finally:
         left = it.finish()
-        it.bring()
-        for k, (was, now) in left.items():
-            print(f"setting {k} is {now}, it was {was}", file=sys.stderr)
-        print(f"{(time.time() - began) / 60:.1f} minutes; the settings are {'NOT all back' if left else 'back'}")
+        try:
+            it.bring()
+        except Stop as why:
+            print(f"recordings are still on the phone, the next run fetches them: {why}", file=sys.stderr)
+        phone.give()
+        for what in left:
+            print("NOT BACK:", what, file=sys.stderr)
+        print(f"{(time.time() - began) / 60:.1f} minutes; " + (
+            f"not everything is back: run.py {o.device} {o.out} --restore" if left else "everything is back as it was"))
     if stopped:
         sys.exit(f"stopped: {stopped}")
 

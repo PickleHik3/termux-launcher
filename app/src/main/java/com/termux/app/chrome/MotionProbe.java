@@ -86,14 +86,18 @@ public final class MotionProbe {
         sParallax = new WeakReference<>(parallax);
     }
 
-    /** Turns the probe on or off; false where Android has no counters to write (before Android 10). */
+    /**
+     * Turns the probe on or off; false where Android has no counters to write (before Android 10). Turned on again, it
+     * starts afresh: a trace that began since has every number.
+     */
     public static boolean turn(boolean on) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false;
-        if (on == sOn) return true;
+        boolean was = sOn;
         sOn = on;
         if (on) {
             if (sProbe == null) sProbe = new MotionProbe(Trace::setCounter);
-            sProbe.findWindows();
+            sProbe.forget();
+            if (!was) sProbe.findWindows();
         }
         return true;
     }
@@ -144,7 +148,7 @@ public final class MotionProbe {
         }
     }
 
-    private void forget() {
+    void forget() {
         for (Map<View, Seen> views : mWindows.values()) views.clear();
         mWallpaper = new Seen("M:wallpaper@0^-@0");
         mClockMs = 0L;

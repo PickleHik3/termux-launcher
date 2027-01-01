@@ -85,13 +85,25 @@ class MissedTest(unittest.TestCase):
     def test_refreshes_missed_in_a_motion_and_rests_that_are_none(self):
         p = [i * PERIOD for i in range(20)]
         late = p[:10] + [x + 2 * PERIOD for x in p[10:]]
-        n, when, worst, _ = measure.missed(late + [late[-1] + 900, late[-1] + 911.1], [], PERIOD)
+        n, when, worst, *_ = measure.missed(late + [late[-1] + 900, late[-1] + 911.1], [], PERIOD)
         self.assertEqual(n, 2)
         self.assertAlmostEqual(worst, 3 * PERIOD, places=3)
 
     def test_a_long_stall_with_somebody_at_work_counts(self):
         n, *_ = measure.missed([0, PERIOD, PERIOD + 300], [(PERIOD + 5, PERIOD + 290)], PERIOD)
         self.assertEqual(n, 26)
+
+    def test_refreshes_with_nothing_to_draw_are_counted_apart(self):
+        # Every frame is on the screen two refreshes after the launcher began it. The one after the landing began late.
+        shown = [i * PERIOD for i in range(10)] + [9 * PERIOD + 100]
+        began = [x - 2 * PERIOD for x in shown]
+        busy = [(x, x + 4) for x in began]
+        n, _, worst, _, idle = measure.missed(shown, busy, PERIOD, began)
+        self.assertEqual(n, 0)
+        self.assertEqual(idle, 7)
+        # The same gap with the main thread at work all along.
+        n, *_, idle = measure.missed(shown, busy[:-1] + [(began[-2], began[-1] + 4)], PERIOD, began)
+        self.assertEqual((n, idle), (8, 0))
 
 
 class FilmTest(unittest.TestCase):
@@ -141,9 +153,9 @@ class PlayerTest(unittest.TestCase):
 
     def player(self, name):
         it = run.Pass.__new__(run.Pass)
-        it.width, it.height, it.dp = 1080, 2340, 2.625
+        it.width, it.height, it.dp, it.spare, it.strip = 1080, 2340, 2.625, 3, None
         every = {p: (10, 20) for b in flows.BATCHES.values() for p in re.findall(r"\{((?:home|ws|wskb)\.[^}]+)\}", b["steps"])}
-        return it.script(name, 2, {"named": every, "left": 100, "right": 900, "centre": 540, "mid": 1000, "low": 1500, "high": 500})
+        return it.script(name, 2, {"named": every, "left": 100, "right": 900, "centre": 540, "mid": 1000, "low": 1500, "high": 500, "keyboard.type": "docked"})
 
     def test_places_are_found_by_name(self):
         at = run.home_points(self.SCREEN, 1080, 2340, 2.625)
@@ -153,6 +165,22 @@ class PlayerTest(unittest.TestCase):
         x, y = at["home.empty"]
         for _, _, flags, (left, top, right, bottom) in self.SCREEN:
             self.assertFalse("clickable" in flags and left <= x <= right and top <= y <= bottom)
+
+    def test_a_finger_that_sweeps_across_home_goes_down_on_nothing_of_the_owner_s(self):
+        list_of_notes = ("Notifications", "", "", (30, 800, 1050, 1300))
+        for second in ([], [list_of_notes]):
+            at = run.home_points(self.SCREEN, 1080, 2340, 2.625, second)
+            for point in ("home.free.left", "home.free.right"):
+                x, y = at[point]
+                for _, _, _, (left, top, right, bottom) in [*self.SCREEN[1:], *second]:
+                    self.assertFalse(left <= x <= right and top <= y <= bottom, (point, at[point]))
+        # A list as tall as the page leaves no room, and then the batch is left out.
+        full = run.home_points([*self.SCREEN, ("Notifications", "", "", (30, 100, 1050, 1860))], 1080, 2340, 2.625)
+        self.assertNotIn("home.free.left", full)
+
+    def test_a_handle_in_android_s_gesture_area_is_not_pulled(self):
+        foot = [("Keyboard", "", "clickable", (900, 2100, 1040, 2200)), ("", "ws_bottom", "", (0, 2270, 1080, 2340))]
+        self.assertNotIn("ws.handle", run.workspace_points(foot, "ws.", 2340, 2.625, 2260))
 
     def test_a_place_that_is_not_there_leaves_the_batch_out(self):
         with self.assertRaises(run.Skip):
@@ -164,7 +192,7 @@ class PlayerTest(unittest.TestCase):
             marks = [line.split()[1] for line in lines if line.startswith(("mark ", "m "))]
             wanted = [f"{flow}#{turn}" for turn in (1, 2) for flow, _ in flows.flows_of(name)]
             self.assertEqual(marks, wanted + ["end#0"], name)
-            self.assertFalse([line for line in lines if "{" in line and "$" not in line], name)
+            self.assertFalse([line for line in lines if re.search(r"(?<!\$)\{[\w.]+\}", line)], name)
 
     def test_what_follows_a_finger_s_step_stays_with_one_player(self):
         self.assertEqual([c for c, _ in self.player("home-workspace")], ["touch"])

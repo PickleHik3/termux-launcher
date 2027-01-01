@@ -57,6 +57,14 @@ public class MotionProbeTest {
         assertTrue(mWritten.toString(), mWritten.isEmpty());
     }
 
+    @Test public void startedAfreshItSaysAllOfItAgain() {
+        mWritten.clear();
+        mProbe.forget();
+        mProbe.read(mRoot);
+        assertEquals(4000, written(mCard, "w"));
+        assertEquals(1, written(mIcon, "v"));
+    }
+
     @Test public void whatIsInAMovedViewMovedWithIt() {
         mWritten.clear();
         mCard.setTranslationX(30.5f);

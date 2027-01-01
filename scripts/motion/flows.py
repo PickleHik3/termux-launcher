@@ -25,31 +25,31 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 BATCHES = {
     "home-pages": dict(place="home:1", needs="two Home pages", steps="""
 = page-next
-swipe {right} {mid} {left} {mid} 120
+swipe {home.free.right} {home.free.left} 120
 wait 1100
 = page-prev
-swipe {left} {mid} {right} {mid} 120
+swipe {home.free.left} {home.free.right} 120
 wait 1100
 = page-drag-slow
-down {right} {mid}
-move {left} {mid} 700 flat
+down {home.free.right}
+move {home.free.left} 700 flat
 up
 wait 1100
 = page-drag-back
-down {left} {mid}
-move {right} {mid} 700 flat
+down {home.free.left}
+move {home.free.right} 700 flat
 up
 wait 1100
 = page-half-and-back
-down {right} {mid}
-move {centre} {mid} 300
-move {right} {mid} 300
+down {home.free.right}
+move {home.free.mid} 300
+move {home.free.right} 300
 up
 wait 1000
 = page-two-flicks
-swipe {right} {mid} {left} {mid} 90
+swipe {home.free.right} {home.free.left} 90
 wait 90
-swipe {left} {mid} {right} {mid} 90
+swipe {home.free.left} {home.free.right} 90
 wait 1200
 = page-by-dock
 tap {home.page2}
@@ -96,6 +96,16 @@ wait 1100
 = keyboard-close
 key BACK
 wait 1100
+= keyboard-turned-round
+tap {ws.keyboard}
+wait 130
+key BACK
+wait 1300
+""", covers="""KeyboardGeometryChoreographer TermuxInAppKeyboard KeyboardColours PanePlank PaneGlassBackdropView
+    TerminalPaneController LandingSlide PaneMotionOverlayView"""),
+
+    # Apart from the taps, so that a pull that fails has no tap after it that lands on something else.
+    "keyboard-by-hand": dict(place="workspace:own", needs="the keyboard's handle clear of Android's gesture area", steps="""
 = keyboard-pull-up
 down {ws.handle}
 move {ws.handle.up} 500
@@ -112,13 +122,7 @@ move {ws.handle.half} 300
 move {ws.handle} 300
 up
 wait 1000
-= keyboard-turned-round
-tap {ws.keyboard}
-wait 130
-key BACK
-wait 1300
-""", covers="""KeyboardGeometryChoreographer TermuxInAppKeyboard KeyboardColours PanePlank PaneGlassBackdropView
-    TerminalPaneController LandingSlide PaneMotionOverlayView"""),
+""", covers="KeyboardGeometryChoreographer TermuxInAppKeyboard"),
 
     "keyboard-and-pages": dict(place="workspace:1", needs="", steps="""
 = keyboard-open-then-home
@@ -165,7 +169,7 @@ wait 1000
 
     "drawer": dict(place="home:1", needs="", steps="""
 = drawer-open
-swipe {centre} {low} {centre} {high} 160
+swipe {home.low} {centre} {high} 160
 wait 1300
 = drawer-fling
 swipe {centre} {low} {centre} {high} 110
@@ -174,10 +178,10 @@ wait 1400
 swipe {centre} {high} {centre} {low} 110
 wait 1400
 = drawer-sections
-swipe {right} {mid} {left} {mid} 120
+swipe {home.free.right} {home.free.left} 120
 wait 1000
 = drawer-sections-back
-swipe {left} {mid} {right} {mid} 120
+swipe {home.free.left} {home.free.right} 120
 wait 1000
 = drawer-close
 key BACK
@@ -185,13 +189,13 @@ wait 500
 key BACK
 wait 1200
 = drawer-half-and-back
-down {centre} {low}
+down {home.low}
 move {centre} {mid} 300
-move {centre} {low} 300
+move {home.low} 300
 up
 wait 1100
 = drawer-turned-round
-swipe {centre} {low} {centre} {high} 160
+swipe {home.low} {centre} {high} 160
 wait 140
 key BACK
 wait 1400
@@ -242,6 +246,9 @@ tap {home.search}
 wait 140
 key BACK
 wait 1300
+= palette-away
+key BACK
+wait 700
 """, covers="CommandPaletteView TerminalCommandPaletteController GlassMotion"),
 
     "overview": dict(place="workspace:own", needs="", steps="""
@@ -256,6 +263,9 @@ tap {ws.overview}
 wait 140
 key BACK
 wait 1300
+= overview-away
+key BACK
+wait 700
 """, covers="StackOverviewView LayersUnderOverview GlassMotionPlayer"),
 
     "menus": dict(place="home:1", needs="", steps="""
@@ -328,7 +338,7 @@ key BACK
 wait 900
 """, covers="TerminalView TerminalRenderer TextSelectionCursorController RetroEffectBinder"),
 
-    "panes": dict(place="workspace:own", state="own pane", needs="", steps="""
+    "panes": dict(place="workspace:own", stays=True, state="own pane", needs="", steps="""
 = pane-split
 SPLIT
 wait 1300
@@ -388,7 +398,7 @@ action run wall.terminal
 wait 1300
 """, covers="TilingDesktopView StackMotion GroundStripView"),
 
-    "surfaces": dict(place="workspace:own", state="long text", needs="", steps="""
+    "surfaces": dict(place="workspace:own", stays=True, state="long text", needs="", steps="""
 = search-text-open
 action run terminal.search_scrollback
 wait 1200
@@ -433,9 +443,6 @@ wait 1200
 = keyboard-type-floating
 action run keyboard.set_form form=floating
 wait 1300
-= keyboard-type-split
-action run keyboard.set_form form=split
-wait 1300
 = keyboard-type-docked
 action run keyboard.set_form form=docked
 wait 1300
@@ -448,6 +455,11 @@ wait 1000
 = keyboard-down-after-types
 keyboard hide
 wait 1100
+= keyboard-type-as-it-was
+action run keyboard.set_form form={keyboard.type}
+wait 900
+keyboard hide
+wait 900
 """, covers="FloatingKeyboardController TermuxInAppKeyboard KeyboardColours KeyboardGeometryChoreographer"),
 
     "assistant": dict(place="home:1", needs="the Assistant's page turned on; sends no question", steps="""
@@ -543,7 +555,7 @@ wait 2500
 }
 
 # The batches that a changed setting can break, played in every mix of settings.
-CORE = ["home-pages", "home-workspace", "keyboard", "drawer", "overview", "panes"]
+CORE = ["home-pages", "home-workspace", "keyboard", "keyboard-by-hand", "drawer", "overview", "panes"]
 
 # A look is the phone as its owner has it, with these settings changed for the run and put back after. These change one
 # thing each, to find out which one is at fault: --look NAME plays them.
@@ -570,6 +582,11 @@ VALUES = {
     "terminal.effect": ["none", "crt_material"], "motion.wallpaper_parallax": ["true", "false"],
     "motion.animation_speed": ["normal", "slower"], "": ["", "busy"],
 }
+
+
+def private(name):
+    """What the owner copied, and what they talked about, does not belong in a film."""
+    return name.startswith(("clipboard", "assistant-chats"))
 
 
 def mixes():

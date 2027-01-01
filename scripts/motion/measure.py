@@ -123,43 +123,73 @@ def pops(times, alpha, period):
     return found
 
 
-def missed(presents, busy, period):
-    """(refreshes missed while something moved, {moment: n}, longest gap, when it began)."""
-    when, worst, at = collections.Counter(), 0, None
+def missed(presents, busy, period, began=None):
+    """(refreshes missed while there was something to draw, {moment: n}, longest gap, when it began, refreshes that passed
+    with nobody at work).
+
+    `began` is when the launcher began each frame. Between two frames it may have had nothing to do: a finger that stands,
+    a clock that ticks after the landing. Those refreshes are no fault of the drawing, so they are counted apart; an
+    animation that asks for its frames too seldom shows up there.
+    """
+    when, worst, at, idle = collections.Counter(), 0, None, 0
+    began = began or presents
+    # From the launcher's first work on a frame to the screen, as it mostly goes here.
+    usual = statistics.median([p - s for p, s in zip(presents, began)]) if presents else 0
     start = presents[0] if presents else 0
-    for a, b in zip(presents, presents[1:]):
-        if b - a > STILL_MS:
-            if not any(x < b and y > a and min(y, b) - max(x, a) > .5 * (b - a) for x, y in busy):
-                start = b
-                continue
-        n = max(0, round((b - a) / period) - 1)
+    for a, b, s in zip(presents, presents[1:], began[1:]):
+        gap = b - a
+        if gap > STILL_MS and gap - covered(busy, a, b) > .5 * gap:
+            start = b
+            continue
+        free = s - a - covered(busy, a, s) if a < s < b else 0
+        if free > period:
+            idle += round(free / period)
+            n = max(0, round((gap - free - max(usual, period)) / period))
+            gap = gap - free
+        else:
+            n = max(0, round(gap / period) - 1)
         if n:
             when["start" if a - start < 150 else "middle" if b < presents[-1] - 120 else "landing"] += n
-        if b - a > worst:
-            worst, at = b - a, a
-    return sum(when.values()), dict(when), worst, at
+        if gap > worst:
+            worst, at = gap, b - gap
+    return sum(when.values()), dict(when), worst, at, idle
+
+
+def covered(spans, a, b):
+    """How much of a..b lies in one of `spans`, which are sorted by their start."""
+    total, upto = 0, a
+    for x, y in spans:
+        x, y = max(x, upto), min(y, b)
+        if y > x:
+            total, upto = total + y - x, y
+    return total
 
 
 # --- a trace -----------------------------------------------------------------------------------------------------------
 
 class Trace:
-    def __init__(self, path):
+    def __init__(self, path, package="com.termux"):
         from perfetto.trace_processor import TraceProcessor
         self.tp = TraceProcessor(trace=str(path))
         self.marks = [(r.ts / MS, r.name[8:]) for r in self.q("select ts, name from slice where name glob 'ad mark *' order by ts")]
         # The launcher by its main thread's name too: Android may hand over the processes' names late.
-        app = ("(p.name glob 'com.termux*' or p.upid in (select upid from thread where is_main_thread "
-               "and name glob 'com.termux*'))")
+        # A thread's name holds the last 15 letters of a longer one.
+        app = (f"(p.name glob '{package}*' or p.upid in (select upid from thread where is_main_thread "
+               f"and (name glob '{package}*' or name = '{package[-15:]}')))")
         # When the screen showed a frame is in the row of the display's frame it went into. The app's own row ends when the app
         # was done with it, which moves about by milliseconds that nobody sees.
-        self.presents = [(r.at / MS, r.j, r.late) for r in self.q(
-            "select d.ts + d.dur at, a.jank_type j, a.on_time_finish late from actual_frame_timeline_slice a "
+        self.presents = [(r.at / MS, r.j, r.began / MS) for r in self.q(
+            "select d.ts + d.dur at, a.jank_type j, a.ts began from actual_frame_timeline_slice a "
             "join process p using (upid) join actual_frame_timeline_slice d on d.display_frame_token = a.display_frame_token "
             f"and d.surface_frame_token is null where {app} and a.dur > 0 and d.dur > 0 order by 1")]
         self.slices = [(r.id, r.parent_id, r.ts / MS, r.dur / MS, r.name, r.main) for r in self.q(
             "select s.id id, s.parent_id parent_id, s.ts ts, s.dur dur, s.name name, t.is_main_thread main from slice s "
             "join thread_track k on s.track_id = k.id join thread t using (utid) join process p using (upid) "
             f"where {app} and (t.is_main_thread or t.name = 'RenderThread') and s.dur > 0 order by s.ts")]
+        # The main thread at work, also where no section names what it does.
+        self.ran = [(r.ts / MS, (r.ts + r.dur) / MS) for r in self.q(
+            "select s.ts ts, s.dur dur from thread_state s join thread t using (utid) join process p using (upid) "
+            f"where {app} and t.is_main_thread and s.state = 'Running' and s.dur > 0 order by s.ts")]
         kids = collections.Counter()
         for s in self.slices:
             if s[1] is not None:
@@ -188,9 +218,14 @@ def time_of(t):
     draws = [s for s in t.slices if not s[5] and s[4].startswith("DrawFrame")]
     for name, turn, a, b in t.flows():
         p = [x for x in t.presents if a <= x[0] < b]
-        ends = sorted({round(x[0], 2) for x in p})
-        busy = [(s[2], s[2] + s[3]) for s in frames + draws if a <= s[2] < b]
-        n, when, worst, at = missed(ends, busy, t.period)
+        # Several windows may be drawn into one frame of the screen: it began with the first of them.
+        first = {}
+        for x in p:
+            first[round(x[0], 2)] = min(x[2], first.get(round(x[0], 2), x[2]))
+        ends = sorted(first)
+        busy = sorted([(s[2], s[2] + s[3]) for s in frames + draws if a - 200 <= s[2] < b]
+                      + [r for r in t.ran if a - 200 <= r[0] < b])
+        n, when, worst, at, idle = missed(ends, busy, t.period, [first[e] for e in ends])
         why = []
         if at is not None and worst > 1.5 * t.period:
             own = collections.Counter()
@@ -202,7 +237,7 @@ def time_of(t):
         draw = sorted(s[3] for s in draws if a <= s[2] < b)
         at95 = lambda v: round(v[int(.95 * (len(v) - 1))], 1) if v else 0
         out[name].append(dict(
-            round=turn, frames=len(ends), first=round(ends[0] - a, 1) if ends else None, missed=n, when=when,
+            round=turn, frames=len(ends), first=round(ends[0] - a, 1) if ends else None, missed=n, when=when, idle=idle,
             worst=round(worst, 1), why=why, app=sum("App Deadline" in x[1] for x in p),
             system=sum("SurfaceFlinger" in x[1] or "Display" in x[1] for x in p), main=at95(main), render=at95(draw),
             rest=sum(1 for e in ends if e > b - 300)))
@@ -417,7 +452,7 @@ def shows(times, pictures, at, box, scale):
     return most / max(1.0, statistics.median(around) if around else 1.0), frame
 
 
-def film_of(t, path, out, places=None):
+def film_of(t, path, out, places=None, width=1080):
     """{flow: [fault]}: the film's own, and the probe's with what the film shows of them. Each has three frames of the film
     beside each other in OUTDIR."""
     times, pictures = film_times(path), film_frames(path)
@@ -426,7 +461,7 @@ def film_of(t, path, out, places=None):
     began = {(name, turn): a for name, turn, a, _ in t.flows()}
     for name, faults in (places or {}).items():
         for f in faults:
-            how, frame = shows(times[:n], pictures[:n], began[name, f["round"]] + f["at"], f.pop("box"), pictures.shape[2] / 1080)
+            how, frame = shows(times[:n], pictures[:n], began[name, f["round"]] + f["at"], f.pop("box"), pictures.shape[2] / width)
             f.update(shown=round(how, 1), frame=frame)
             found[name].append(f)
             if frame and f["kind"] != "resize":
@@ -455,19 +490,22 @@ def film_of(t, path, out, places=None):
 def one(target):
     target = pathlib.Path(target)
     about = dict(line.split(" ", 1) for line in (target / "about.txt").read_text().splitlines() if " " in line.strip())
-    t = Trace(target / "trace.pftrace")
+    t = Trace(target / "trace.pftrace", about.get("package", "com.termux").strip())
+    width, height = map(int, about.get("size", "1080 2400").split())
     kind = about["kind"]
     out = dict(batch=about["batch"], look=about["look"], state=about.get("state", "").strip(), kind=kind,
                period=round(t.period, 2), about=(target / "about.txt").read_text())
     if kind == "time":
         out["flows"] = time_of(t)
     else:
-        out["flows"] = film_of(t, target / "film.mp4", target, place_of(t, dict(flows.flows_of(about["batch"]))))
+        out["flows"] = film_of(t, target / "film.mp4", target,
+                                place_of(t, dict(flows.flows_of(about["batch"])), width, height), width)
     # A flow in which the launcher drew next to nothing did not happen: a tap that missed, a page that is not there.
     drew = collections.Counter()
     for name, _, a, b in t.flows():
         drew[name] += sum(1 for x in t.presents if a <= x[0] < b)
-    out["still"] = [n for n, steps in flows.flows_of(about["batch"]) if drew[n] < 4]
+    out["still"] = [n for n, steps in flows.flows_of(about["batch"]) if drew[n] < 4
+                    and not (kind == "film" and flows.private(n))]
     t.tp.close()
     (target / "result.json").write_text(json.dumps(out))
     return out
