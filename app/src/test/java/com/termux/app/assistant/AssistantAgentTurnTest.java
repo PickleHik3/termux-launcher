@@ -402,6 +402,8 @@ public class AssistantAgentTurnTest {
         turn.onResult("a", ToolResult.ok("Written."));
         turn.onCall("b", new LsTool(), new JSONObject(), Risk.READ);
         turn.onResult("b", ToolResult.ok("done"));
-        assertEquals(java.util.Map.of(new File(dir, "none/new.txt").getPath(), 2), AssistantJob.fromJson(turn.job().toJson()).files());
+        List<AssistantJob.Change> changes = AssistantJob.fromJson(turn.job().toJson()).changes();
+        assertEquals(1, changes.size());
+        assertEquals(new File(dir, "none/new.txt").getPath() + " +2 -0", changes.get(0).path + " +" + changes.get(0).plus + " -" + changes.get(0).minus);
     }
 }

@@ -14,7 +14,7 @@ import androidx.core.graphics.ColorUtils;
 /**
  * Draws a pages pill (#485, board "Home"): one capsule track behind every pip, the accent thumb
  * where {@link PillThumb} stands it now, and each pip's label (a number, or an icon such as the
- * Assistant's sparkle) in the idle ink, turning to the ink on the accent as the thumb covers it.
+ * Assistant's cursor) in the idle ink, turning to the ink on the accent as the thumb covers it.
  *
  * <p>The cells come from the {@link MarkStrip} the view placed, the heights from
  * {@link PageSegments}; the caller owns the thumb and its clock and asks for frames while

@@ -964,6 +964,8 @@ public final class TermuxInAppKeyboard {
         if (!mEnabled || mDestroyed)
             return;
         Objects.requireNonNull(reason, "reason");
+        // A move with no way left to go lands inside the ask, as whatever takes its preview off: it is the ask's hide.
+        if (mHideAsked != null) reason = mHideAsked;
         // The height editor holds the keyboard up; only the feature switched off takes it down.
         if (mHeightAdjusting && reason != HideReason.PREFERENCE_DISABLED) {
             confirmHide(reason, KeyboardOwner.Outcome.SKIPPED);
@@ -975,7 +977,10 @@ public final class TermuxInAppKeyboard {
             confirmHide(reason, KeyboardOwner.Outcome.REFUSED);
             return;
         }
-        if (mMover != null && (isVisible() || mMover.moving()) && mMover.move(false, reason)) {
+        boolean wasUp = mVisible;
+        if (mMover != null && (isVisible() || mMover.moving()) && moverHides(reason)) {
+            // Landed inside the ask: the owner has heard it, and a second time would end what it gave back to.
+            if (wasUp && !mVisible) return;
             // A hide turns a pending show's move round: that show will not land.
             forgetMoveShow();
             confirmHide(reason, KeyboardOwner.Outcome.DEFERRED);
@@ -1000,6 +1005,19 @@ public final class TermuxInAppKeyboard {
             if (wasVisible && reason != HideReason.FOCUS) notifyVisibilityChanged(false);
         } finally {
             Trace.endSection();
+        }
+    }
+
+    /** The hide the mover is being asked for now; null outside that ask. */
+    @Nullable private HideReason mHideAsked;
+
+    private boolean moverHides(@NonNull HideReason reason) {
+        HideReason before = mHideAsked;
+        mHideAsked = reason;
+        try {
+            return mMover.move(false, reason);
+        } finally {
+            mHideAsked = before;
         }
     }
 

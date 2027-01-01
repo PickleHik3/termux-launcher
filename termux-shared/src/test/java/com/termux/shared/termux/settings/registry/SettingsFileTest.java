@@ -65,6 +65,14 @@ public class SettingsFileTest {
         assertEquals(12, store.getInt("status_bar_cutout_margin", -1));
     }
 
+    /** Exported by default up to pre.17. */
+    @Test
+    public void aFileThatStillNamesTheAssistantsMoodsApplies() {
+        SettingsFile.Result result = SettingsFile.check("assistant.moods = true\ncutout.inset = 12", registry);
+        assertTrue(result.errors.toString(), result.errors.isEmpty());
+        assertEquals(1, result.assignments.size());
+    }
+
     @Test
     public void legacyRimColourDoesNotRejectTheFile() {
         for (String name : new String[] {"accent", "white", "red", "orange", "green", "blue"}) {

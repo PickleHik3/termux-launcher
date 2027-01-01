@@ -79,7 +79,7 @@ public class WidgetPanePagingTest {
         fixture.platform.directBind = true;
         LauncherWidgetHostController.AddResult result = fixture.widgets.beginAdd(
             WidgetTestFixtures.info(false), new WidgetCellRect(0, 0, 1, 1), 1,
-            fixture.repository.revision(), new Bundle(), null);
+            fixture.repository.revision(), new Bundle());
         assertEquals(LauncherWidgetHostController.AddResult.READY, result);
         assertEquals(2, fixture.repository.records().size());
         assertEquals("the reservation's page is durable end-to-end",
@@ -243,7 +243,7 @@ public class WidgetPanePagingTest {
             addView(terminal, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         }
 
-        @Override public void onHomePageShown(int page) { }
+        @Override public void onHomePageShown() { }
         @Override public boolean holdsPoint(float x, float y) { return true; }
         @Override public boolean yieldsSidewaysSwipe(float x, float y) { return yields; }
     }

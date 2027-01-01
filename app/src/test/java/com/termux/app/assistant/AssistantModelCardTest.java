@@ -51,7 +51,7 @@ public class AssistantModelCardTest {
         page = new FrameLayout(activity);
         activity.setContentView(page);
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        return new AssistantModelMenu(new AssistantPopupCard(page), host);
+        return new AssistantModelMenu(new AssistantPopupCard(page, null), host);
     }
 
     private static List<String> hundreds() {
@@ -65,16 +65,16 @@ public class AssistantModelCardTest {
         AssistantModelMenu menu = menu();
         open(menu, activity, page, online(null));
         RecyclerView list = settled(menu);
-        // What stands over the models, their heading, the one in use, the phone's two, and that the rest is being fetched.
-        assertEquals(6, list.getAdapter().getItemCount());
-        assertTrue("the one in use is the first", row(list, 2).isSelected());
+        // What stands over the models, the one in use, the phone's two, and that the rest is being fetched.
+        assertEquals(5, list.getAdapter().getItemCount());
+        assertTrue("the one in use is the first", row(list, 1).isSelected());
 
         menu.onOnline(online(hundreds()));
         // At once, for it is measured to find its place: all of them are never made.
         assertTrue(list.getChildCount() + " rows made", list.getChildCount() < 30);
         settled(menu);
-        assertEquals(4 + 500, list.getAdapter().getItemCount());
-        assertTrue(row(list, 2).isSelected() && shows(list, 2));
+        assertEquals(3 + 500, list.getAdapter().getItemCount());
+        assertTrue(row(list, 1).isSelected() && shows(list, 1));
 
         // Asked again, the list stays where the user took it.
         list.scrollToPosition(300);
@@ -108,17 +108,17 @@ public class AssistantModelCardTest {
     public void eachModelOfAnAgentHasARowAndOnlyOneOfAllIsChosen() {
         AssistantModelMenu menu = menu();
         open(menu, activity, page, online(Arrays.asList("model-" + IN_USE)));
-        assertEquals("[Models, model-60*, Gemma]", said(settled(menu)));
+        assertEquals("[model-60*, Gemma]", said(settled(menu)));
         menu.onAgents(agents(null));
-        assertEquals("[Models, model-60*, Opus, Haiku, GPT, Gemma]", said(settled(menu)));
-        assertEquals("[Models, Online, Claude Code, Claude Code, Codex, Local]", from(settled(menu)));
-        row(settled(menu), 4).performClick();
+        assertEquals("[model-60*, Opus, Haiku, GPT, Gemma]", said(settled(menu)));
+        assertEquals("[Online, Claude Code, Claude Code, Codex, Local]", from(settled(menu)));
+        row(settled(menu), 3).performClick();
         assertEquals(new AgentPick(CodingAgent.CLAUDE, "haiku", null), host.agent);
 
         open(menu, activity, page, online(Arrays.asList("model-" + IN_USE)));
         menu.onAgents(agents(new AgentPick(CodingAgent.CODEX, "gpt", "low")));
-        assertEquals("[Models, GPT*, Opus, Haiku, Gemma, model-60]", said(settled(menu)));
-        row(settled(menu), 3).performClick();
+        assertEquals("[GPT*, Opus, Haiku, Gemma, model-60]", said(settled(menu)));
+        row(settled(menu), 2).performClick();
         assertEquals("told as hard, for it knows that word", new AgentPick(CodingAgent.CLAUDE, "opus", "low"), host.agent);
     }
 
@@ -128,7 +128,7 @@ public class AssistantModelCardTest {
         host.used.addAll(Arrays.asList(UsedModels.online("model-7"), UsedModels.of(CodingAgent.CODEX, "gpt"), UsedModels.online("gone")));
         open(menu, activity, page, online(Arrays.asList("model-7", "model-" + IN_USE)));
         menu.onAgents(agents(null));
-        assertEquals("[Models, model-60*, Model 7, GPT, Opus, Haiku, Gemma]", said(settled(menu)));
+        assertEquals("[model-60*, Model 7, GPT, Opus, Haiku, Gemma]", said(settled(menu)));
     }
 
     @Test
@@ -137,18 +137,18 @@ public class AssistantModelCardTest {
         open(menu, activity, page, online(Arrays.asList("model-" + IN_USE)));
         menu.onAgents(agents(null, CodingAgent.CLAUDE));
         RecyclerView list = settled(menu);
-        assertEquals("[Models, model-60*, Claude Code, GPT, Gemma]", said(list));
-        assertEquals("Not signed in", second(list, 3));
-        assertEquals("", second(list, 4));
+        assertEquals("[model-60*, Claude Code, GPT, Gemma]", said(list));
+        assertEquals("Not signed in", second(list, 2));
+        assertEquals("", second(list, 3));
         // Chosen before it could say its models; and one it does not list any more.
         Map<CodingAgent, List<AgentModel>> none = new HashMap<>();
         List<CodingAgent> one = Collections.singletonList(CodingAgent.CLAUDE);
         menu.onAgents(new AssistantModelMenu.Agents(one, new AgentPick(CodingAgent.CLAUDE, null, null), Collections.emptySet(), none));
-        assertEquals("[Models, Claude Code*, Gemma, model-60]", said(settled(menu)));
-        assertEquals("", second(settled(menu), 2));
+        assertEquals("[Claude Code*, Gemma, model-60]", said(settled(menu)));
+        assertEquals("", second(settled(menu), 1));
         none.put(CodingAgent.CLAUDE, Arrays.asList(model("opus", "Opus")));
         menu.onAgents(new AssistantModelMenu.Agents(one, new AgentPick(CodingAgent.CLAUDE, "old-one", null), Collections.emptySet(), new HashMap<>(none)));
-        assertEquals("[Models, Old One*, Opus, Gemma, model-60]", said(settled(menu)));
+        assertEquals("[Old One*, Opus, Gemma, model-60]", said(settled(menu)));
     }
 
     @Test
@@ -158,9 +158,9 @@ public class AssistantModelCardTest {
         assertEquals("[Default*, Low, Medium, High]", levels(settled(menu)));
         menu.onAgents(agents(new AgentPick(CodingAgent.CLAUDE, "opus", "ultra")));
         assertEquals("[Default, Low, Ultra*]", levels(settled(menu)));
-        level(settled(menu), "Low").performClick();
+        think(settled(menu), 1);
         assertEquals("low", host.thinks);
-        level(settled(menu), "Default").performClick();
+        think(settled(menu), 0);
         assertEquals(null, host.thinks);
         menu.onAgents(agents(new AgentPick(CodingAgent.CLAUDE, "haiku", null)));
         assertEquals("one that has no choice", "[]", levels(settled(menu)));
@@ -179,14 +179,14 @@ public class AssistantModelCardTest {
         field.setText("nothing like it");
         assertEquals("[No models]", said(settled(menu)));
         field.setText("");
-        assertEquals("Models", name(row(settled(menu), 1)));
+        assertEquals("Model 60", name(row(settled(menu), 1)));
     }
 
     @Test
     public void thePhonesTwoAloneNeedNoSearch() {
         AssistantModelMenu menu = menu();
         open(menu, activity, page, new AssistantModelMenu.Online(false, "", Collections.emptyList(), null));
-        assertEquals("[Models, Gemma, Set up an online model]", said(settled(menu)));
+        assertEquals("[Gemma, Set up an online model]", said(settled(menu)));
         assertEquals(null, find(menu.listForTest().getRootView(), android.widget.EditText.class));
         assertEquals("nor is there anything to tell how hard to think", "[]", levels(settled(menu)));
     }
@@ -200,22 +200,29 @@ public class AssistantModelCardTest {
         return null;
     }
 
-    private static android.view.ViewGroup levelRow(RecyclerView list) {
-        AssistantLevels levels = find(row(list, 0), AssistantLevels.class);
-        return ((View) levels.getParent()).getVisibility() == View.VISIBLE ? (android.view.ViewGroup) levels.getChildAt(0) : null;
-    }
-
+    /** The slider's steps, a star at the one it stands on; none while it is not there. */
     private static String levels(RecyclerView list) {
-        android.view.ViewGroup row = levelRow(list);
+        AssistantStepSlider slider = find(row(list, 0), AssistantStepSlider.class);
         List<String> out = new ArrayList<>();
-        for (int i = 0; row != null && i < row.getChildCount(); i++) out.add(name(row.getChildAt(i)) + (row.getChildAt(i).isSelected() ? "*" : ""));
+        if (slider == null || ((View) slider.getParent()).getVisibility() != View.VISIBLE) return out.toString();
+        for (int i = 0; i <= slider.getMax(); i++) out.add(slider.stepForTest(i) + (i == slider.getProgress() ? "*" : ""));
         return out.toString();
     }
 
-    private static View level(RecyclerView list, String name) {
-        android.view.ViewGroup row = levelRow(list);
-        for (int i = 0; i < row.getChildCount(); i++) if (name(row.getChildAt(i)).equals(name)) return row.getChildAt(i);
-        throw new AssertionError(name);
+    /** As a finger sets it: what is kept is where that let go. */
+    private void think(RecyclerView list, int step) {
+        AssistantStepSlider slider = find(row(list, 0), AssistantStepSlider.class);
+        host.thinks = "untold";
+        int side = slider.getPaddingLeft(), way = slider.getWidth() - 2 * side, y = slider.getHeight() / 2;
+        float to = side + way * (float) step / slider.getMax();
+        long now = android.os.SystemClock.uptimeMillis();
+        slider.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, side + way, y, 0));
+        for (int i = 1; i <= 10; i++) {
+            slider.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now + 10 * i, android.view.MotionEvent.ACTION_MOVE,
+                side + way + (to - side - way) * i / 10f, y, 0));
+        }
+        assertEquals("nothing is told on the way", "untold", host.thinks);
+        slider.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now + 110, android.view.MotionEvent.ACTION_UP, to, y, 0));
     }
 
     /** What TalkBack hears of where each row's model comes from; the phone's own as one. */
@@ -240,7 +247,7 @@ public class AssistantModelCardTest {
         List<String> out = new ArrayList<>();
         for (int i = 0; i < list.getAdapter().getItemCount(); i++) {
             View row = row(list, i);
-            if (find(row, AssistantLevels.class) != null) continue;
+            if (find(row, android.widget.ImageButton.class) != null) continue;
             String name = name(row).toLowerCase(java.util.Locale.ROOT);
             if (name.contains("gemma")) {
                 if (!out.contains("Gemma")) out.add("Gemma");

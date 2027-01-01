@@ -4309,6 +4309,25 @@ public class TilingDesktopTest {
         }
     }
 
+    /** A long answer in the Dock left the panes a room wider than tall, and the lower one went beside the upper one. */
+    @Test public void theAssistantsChatInTheDockTurnsNoPanes() {
+        TilingDesktop desktop = twoRows();
+        int[] takes = {0};
+        desktop.setDockTakes(ahead -> takes[0]);
+        View view = desktop.view();
+        int height = view.getHeight(), width = frame(desktop, 1).getWidth();
+        assertTrue("one over the other", inRoot(frame(desktop, 2))[1] > inRoot(frame(desktop, 1))[1]);
+        takes[0] = height - view.getWidth() / 2;
+        layTall(view, height - takes[0]);
+        idle();
+        assertTrue("still", inRoot(frame(desktop, 2))[1] > inRoot(frame(desktop, 1))[1]);
+        assertEquals("as wide", width, frame(desktop, 1).getWidth());
+        takes[0] = 0;
+        layTall(view, height);
+        idle();
+        assertTrue("and after", inRoot(frame(desktop, 2))[1] > inRoot(frame(desktop, 1))[1]);
+    }
+
     /** Android's keyboard shortened the room, and for a frame the lower window lay over the upper one. */
     @Test public void theRoomAndroidsKeyboardTakesIsLeftInThePassThatTakesIt() {
         TilingDesktop desktop = twoRows();
@@ -8151,7 +8170,7 @@ public class TilingDesktopTest {
 
         TilingDesktop second = start();
         idle();
-        second.setCommitListener(host.commits::add);
+        second.setCommitListener((front, fromHome) -> host.commits.add(front));
         int commits = host.commits.size();
         second.linuxReplayEnded();
         idle();
@@ -9769,6 +9788,20 @@ public class TilingDesktopTest {
         assertEquals("matched by the app id it learnt", id, second.paneOfLinux(91));
     }
 
+    /** The Dock's marks wear both: no one else tells it (#564). */
+    @Test public void aLinuxAppsNameAndIconAreToldToWhoeverReadsTheFront() {
+        TilingDesktop desktop = start();
+        List<String> told = new ArrayList<>();
+        desktop.setFrontListener(new TilingDesktop.FrontListener() {
+            @Override public void onFrontChanged() { told.add("front"); }
+            @Override public void paneIconsChanged() { told.add("icons"); }
+        });
+
+        desktop.linuxAppsChanged();
+
+        assertEquals(Arrays.asList("front", "icons"), told);
+    }
+
     @Test public void savedLinuxWindowsStopWaitingWhenNoReplayComes() {
         TilingDesktop first = start();
         first.run(TilingInput.Command.DOWN);
@@ -10147,6 +10180,119 @@ public class TilingDesktopTest {
         assertTrue(desktop.isNavigating());
     }
 
+    /** The Workspace last in front is who it is, however the numbers move while Home is in front (#564). */
+    @Test public void theLastWorkspaceStaysTheSameOneWhileTheNumbersMove() {
+        TilingDesktop desktop = start();
+        for (int mix = 0; mix < 40; mix++) {
+            Random random = new Random(20270101L + mix);
+            long last = 0;
+            StringBuilder steps = new StringBuilder("mix " + mix + ":");
+            for (int step = 0; step < 25; step++) {
+                TilingStack stack = desktop.stack();
+                int many = stack.workspaceCount();
+                switch (random.nextInt(7)) {
+                    case 0: {
+                        int to = 1 + random.nextInt(many);
+                        steps.append(" go").append(to);
+                        desktop.goTo(Place.workspace(to));
+                        break;
+                    }
+                    case 1:
+                        steps.append(" home");
+                        desktop.goTo(Place.home(0));
+                        break;
+                    case 2: {
+                        int in = 1 + random.nextInt(many);
+                        steps.append(" open").append(in);
+                        stack.openIn(Place.workspace(in), PaneSpec.shell(null), false);
+                        desktop.onRoomChanged();
+                        break;
+                    }
+                    case 3: {
+                        List<TilingPane> panes = desktop.workspacePanes(1 + random.nextInt(many));
+                        if (panes.isEmpty()) break;
+                        long gone = panes.get(random.nextInt(panes.size())).id();
+                        steps.append(" close").append(stack.placeOf(gone).workspaceNumber());
+                        desktop.closeShellPaneNow(gone);
+                        break;
+                    }
+                    case 4: {
+                        int from = 1 + random.nextInt(many), to = 1 + random.nextInt(many);
+                        steps.append(" move").append(from).append('-').append(to);
+                        desktop.moveWorkspace(from, to);
+                        break;
+                    }
+                    case 5: {
+                        // A pane carried away: the Workspace it leaves empty goes, and another may take its number.
+                        List<TilingPane> panes = desktop.workspacePanes(1 + random.nextInt(many));
+                        if (panes.isEmpty()) break;
+                        long carried = panes.get(random.nextInt(panes.size())).id();
+                        int to = 1 + random.nextInt(many);
+                        steps.append(" pane").append(stack.placeOf(carried).workspaceNumber()).append('-').append(to);
+                        desktop.movePane(carried, Place.workspace(to));
+                        break;
+                    }
+                    default:
+                        steps.append(" display");
+                        if (stack.displayPlaceNumber() > 0) desktop.removeDisplayPlace();
+                        else desktop.addDisplayPlace(1 + random.nextInt(many));
+                        break;
+                }
+                idle();
+                int front = desktop.isWorkspaceInFront() ? desktop.stack().current().workspaceNumber() : 0;
+                if (front > 0 && front != desktop.stack().displayPlaceNumber()) last = desktop.stack().workspace(front).uid();
+                int number = last == 0 ? 0 : desktop.stack().numberOfUid(last);
+                if (number > 0) assertEquals(steps.toString(), number, desktop.lastWorkspace());
+            }
+        }
+    }
+
+    /** The Workspace in front empties into the next one, which takes its number: that one was in front last (#564). */
+    @Test public void aWorkspaceThatTakesTheNumberInFrontIsTheLastOne() {
+        TilingDesktop desktop = start();
+        TilingStack stack = desktop.stack();
+        assertTrue(desktop.goTo(Place.workspace(1)));
+        long only = desktop.workspacePanes(1).get(0).id();
+        for (int in = 2; in <= 3; in++) {
+            stack.openIn(Place.workspace(in), PaneSpec.shell(null), false);
+            desktop.onRoomChanged();
+        }
+        assertTrue(desktop.goTo(Place.workspace(1)));
+        idle();
+        assertEquals("alone in Workspace 1", 1, desktop.workspacePanes(1).size());
+
+        assertTrue(desktop.movePane(only, Place.workspace(2)));
+        idle();
+        long joined = stack.workspace(stack.placeOf(only).workspaceNumber()).uid();
+        assertEquals("it came along under the same number", 1, stack.current().workspaceNumber());
+        desktop.goTo(Place.home(0));
+        desktop.moveWorkspace(1, 2);
+        idle();
+        assertEquals(2, stack.numberOfUid(joined));
+        assertEquals(2, desktop.lastWorkspace());
+    }
+
+    /** The keyboard a place gets depends on whether Home was in front before it: the commit says so (#564). */
+    @Test public void aCommitSaysWhetherHomeWasInFrontBeforeIt() {
+        TilingDesktop desktop = start();
+        assertTrue(desktop.goTo(Place.workspace(1)));
+        desktop.run(TilingInput.Command.NEW_PANE);
+        assertTrue(desktop.onTool("window.send.2"));
+        assertTrue(desktop.goTo(Place.home(0)));
+        idle();
+        List<String> said = new ArrayList<>();
+        desktop.setCommitListener((front, fromHome) -> said.add((front.isHome() ? "Home" : "W" + front.workspaceNumber())
+            + (fromHome ? " from Home" : " from a Workspace")));
+
+        for (Place place : new Place[] {Place.workspace(1), Place.workspace(2), Place.workspace(1), Place.home(0), Place.workspace(2), Place.home(0)}) {
+            assertTrue(desktop.goTo(place));
+            idle();
+        }
+
+        assertEquals(Arrays.asList("W1 from Home", "W2 from a Workspace", "W1 from a Workspace", "Home from a Workspace",
+            "W2 from Home", "Home from a Workspace"), said);
+    }
+
     /**
      * Review P2 (terl-integration-5): a drag toward Home that is let go back shows Home on the way
      * but commits nothing, so the Workspace keeps its keyboard; a slide that settles on Home
@@ -10158,7 +10304,7 @@ public class TilingDesktopTest {
         idle();
         desktop.toggleNavigation();
         idle();
-        desktop.setCommitListener(host.commits::add);
+        desktop.setCommitListener((front, fromHome) -> host.commits.add(front));
         host.leastHomeTravel = 1f;
 
         long now = android.os.SystemClock.uptimeMillis();
@@ -11993,12 +12139,14 @@ public class TilingDesktopTest {
         host.homePage = 1;
         desktop.onHomePagesChanged(true);
         assertEquals("the page is known at once", Place.home(1), desktop.front());
-        assertEquals("nothing in sight to render", 0, fronts[0]);
+        assertEquals("nothing in sight to render: the Dock's pages hear of the turn, and that is all", 1, fronts[0]);
         desktop.onHomePageAtRest();
         int rendered = fronts[0];
-        assertNotEquals(0, rendered);
+        assertNotEquals("rendered as it stands", 1, rendered);
         desktop.onHomePageAtRest();
         assertEquals("rendered once", rendered, fronts[0]);
+        desktop.onHomePagesChanged(false);
+        assertEquals("the same page again: heard, not rendered", rendered + 1, fronts[0]);
 
         host.homePage = 2;
         desktop.onHomePagesChanged(true);
@@ -15187,7 +15335,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = besideWithTwoWorkspaces();
         assertEquals(Place.workspace(1), desktop.stack().current());
         // The activity's commit moves the wall to the page the front names.
-        desktop.setCommitListener(front -> { if (front.isHome()) host.homePage = front.homePage(); });
+        desktop.setCommitListener((front, fromHome) -> { if (front.isHome()) host.homePage = front.homePage(); });
         com.termux.app.tiling.navigation.NavigationSettle.Target home =
             com.termux.app.tiling.navigation.NavigationSettle.nearest(Arrays.asList(
                 new com.termux.app.tiling.navigation.NavigationSettle.Candidate(0,

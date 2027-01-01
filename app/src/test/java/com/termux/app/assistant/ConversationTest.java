@@ -367,6 +367,18 @@ public class ConversationTest {
         assertEquals("", s.title);
     }
 
+    /** Called over a Workspace before its page was ever on screen: a new chat, and the one before can be gone back to. */
+    @Test public void aNewChatBeforeThePageWasShownStaysNew() {
+        long before = chatWith("one", "two");
+        memory.saved = before;
+        c.restore();
+        assertEquals(before, c.openChatId());
+        c.newChat();
+        c.attach();
+        assertNothingLeftOver();
+        assertEquals(-1L, c.openChatId());
+    }
+
     @Test public void newChatLeavesNothingOfTheLastOne() {
         withOpenChatAndAQuestionJustSent(chatWith("one", "two"));
         c.newChat();
@@ -479,23 +491,13 @@ public class ConversationTest {
 
     // -------------------------------------------------------------- stop, retry and engine events
 
-    @Test public void stopNotesTheAnswerBeforeTheEngineIsToldToStop() {
+    @Test public void stopTellsTheEngineWhichChat() {
         long id = chatWith("one");
         c.open(id);
         settle();
         runner.answering(id, 77);
         c.stop();
-        assertTrue(c.wasStopped(77));
-        assertEquals(Collections.emptyList(), runner.beforeStop);
         assertEquals("stop " + id, runner.calls.get(0));
-    }
-
-    @Test public void retryForgetsWhatEndedTheAnswer() {
-        c.noteStopped(5);
-        c.noteFailed(5);
-        c.forgetEnd(5);
-        assertFalse(c.wasStopped(5));
-        assertFalse(c.hasFailed(5));
     }
 
     /**
@@ -550,19 +552,6 @@ public class ConversationTest {
         runner.emitMessage(id, answer);
         assertEquals(Collections.singletonList(Conversation.Change.STREAMED), observer.changes);
         assertTrue(io.work.isEmpty());
-    }
-
-    @Test public void thePageHearsThatTheModelSaysNoMoodWhileItWritesAnAnswer() {
-        long id = chatWith("one");
-        c.attach();
-        c.open(id);
-        settle();
-        runner.moodless = true;
-        assertFalse(c.snapshot().moodless);
-        runner.answering(id, 77);
-        assertTrue(c.snapshot().moodless);
-        runner.moodless = false;
-        assertFalse(c.snapshot().moodless);
     }
 
     @Test public void aChangeInAnotherChatIsIgnored() {
@@ -656,13 +645,8 @@ public class ConversationTest {
         long b = chatWith("x", "y");
         c.delete(Collections.singleton(a), false);
         c.loadChats("", false);
-        c.loadRecent();
         settle();
-        assertEquals(1, observer.recent.size());
-        assertEquals(b, observer.recent.get(0).id);
-        for (AssistantChatGroups.Item item : observer.list.items) {
-            if (item.chat != null) assertTrue(item.chat.id != a);
-        }
+        assertEquals(Collections.singletonList(b), listed());
         assertTrue(observer.list.anyChats);
     }
 
@@ -682,13 +666,12 @@ public class ConversationTest {
 
     private List<Long> listed() {
         List<Long> ids = new ArrayList<>();
-        for (AssistantChatGroups.Item item : observer.list.items) if (item.chat != null) ids.add(item.chat.id);
+        for (AssistantChat each : observer.list.found) ids.add(each.id);
         return ids;
     }
 
     private int older() {
-        List<AssistantChatGroups.Item> items = observer.list.items;
-        return items.isEmpty() ? 0 : items.get(items.size() - 1).older;
+        return observer.list.older;
     }
 
     /** The newest first, as the list has them. */
@@ -859,7 +842,6 @@ public class ConversationTest {
         runner.answering(a, 55);
         c.delete(Collections.singleton(a), false);
         assertTrue(runner.calls.contains("stop " + a));
-        assertTrue("a tag racing the stop is dropped", c.wasStopped(55));
     }
 
     @Test public void deletingAnotherChatLeavesTheAnswerRunning() {
@@ -1134,5 +1116,4 @@ public class ConversationTest {
         settle();
         assertFalse("the Assistant's waits for its model", runner.calls.contains("send " + parent + " and mine"));
     }
-
 }

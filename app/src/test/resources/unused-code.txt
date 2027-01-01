@@ -149,9 +149,6 @@ com.termux.app.TermuxActivity.mVoiceSpokenLanguage
 com.termux.app.TermuxActivity.mWallpaperDoorFromEditMode
 com.termux.app.TermuxLauncherConfigInstaller.install(Context, File)
 com.termux.app.assistant.AssistantChatStore.close()
-com.termux.app.assistant.AssistantChatView.bandHeightPx()
-com.termux.app.assistant.AssistantChatView.botCellDp()
-com.termux.app.assistant.AssistantChatView.isSublineShown()
 com.termux.app.assistant.AssistantEngine.new(AssistantChatStore, ChatTransport, WindowSource, Executor, Executor, Executor, LongSupplier)
 com.termux.app.assistant.AssistantEngine.new(AssistantChatStore, ChatTransport, WindowSource, Executor, Executor, Executor, LongSupplier, Supplier, AssistantCards)
 com.termux.app.assistant.AssistantEngine.setHelp(Supplier)
@@ -162,7 +159,6 @@ com.termux.app.assistant.AssistantModelStatus.Download.inProgress
 com.termux.app.assistant.AssistantModelStatus.Download.new(boolean, long, long)
 com.termux.app.assistant.AssistantModelStatus.isObserving(Observer)
 com.termux.app.assistant.AssistantModelStatus.isPolling()
-com.termux.app.assistant.AssistantPageController.noteStopped(long)
 com.termux.app.assistant.AssistantPageController.self
 com.termux.app.assistant.AssistantPageView.new(Context)
 com.termux.app.assistant.AssistantSettingsLookup.holdsVectors()
@@ -171,24 +167,6 @@ com.termux.app.assistant.AssistantSettingsTurn.Answer.dropped
 com.termux.app.assistant.ContextFitter.Result.newestTruncated
 com.termux.app.assistant.Conversation.Snapshot.title
 com.termux.app.assistant.SettingsCorpus.line(String, String, String, List)
-com.termux.app.assistant.face.BotBand.compute(float, float, boolean)
-com.termux.app.assistant.face.BotDirector.blinksStarted()
-com.termux.app.assistant.face.BotDirector.coverage()
-com.termux.app.assistant.face.BotDirector.driftArmed
-com.termux.app.assistant.face.BotDirector.driftArmed()
-com.termux.app.assistant.face.BotDirector.driftPeriodMs()
-com.termux.app.assistant.face.BotDirector.gazeX()
-com.termux.app.assistant.face.BotDirector.gazeY()
-com.termux.app.assistant.face.BotDirector.muscle(int)
-com.termux.app.assistant.face.BotDirector.restMuscle(int)
-com.termux.app.assistant.face.BotDirector.setIdleLife(boolean)
-com.termux.app.assistant.face.BotDirector.speechJaw()
-com.termux.app.assistant.face.BotRaster.mouthPointY(int)
-com.termux.app.assistant.face.BotRaster.mouthStart
-com.termux.app.assistant.mood.MoodChemicals.NAMES
-com.termux.app.assistant.mood.MoodChemicals.parse(String)
-com.termux.app.assistant.mood.MoodEngine.timeSeconds()
-com.termux.app.assistant.mood.MoodRecipes.delta(int, int)
 com.termux.app.azrail.AzRailModel.inFan()
 com.termux.app.chrome.BackdropLayers.Layer
 com.termux.app.chrome.BackdropLayers.Motion
@@ -613,8 +591,6 @@ com.termux.app.controlbar.KeyboardMoveChannel.tick(boolean, float)
 com.termux.app.controlbar.KeyboardPeekView.bandFromPx()
 com.termux.app.controlbar.KeyboardPeekView.footDrawnPx()
 com.termux.app.controlbar.KeyboardPeekView.footPx()
-com.termux.app.controlbar.MarkDrawer.mKit
-com.termux.app.controlbar.MarkDrawer.mTools
 com.termux.app.controlbar.PageKeyboardRide.drawnInsetPx(int, int)
 com.termux.app.controlbar.PaneMenuView.actionLabels()
 com.termux.app.controlbar.PaneMenuView.actionsEnabled()
@@ -1140,7 +1116,7 @@ com.termux.app.launcher.widget.HomeIconStyle.new(HomeIconSize, LabelSize, boolea
 com.termux.app.launcher.widget.HomeItemBackend.keptForUndo()
 com.termux.app.launcher.widget.HomeMultiPick.Layout.unplaced
 com.termux.app.launcher.widget.LauncherWidgetHostController.beginAdd(AppWidgetProviderInfo, Bundle)
-com.termux.app.launcher.widget.LauncherWidgetHostController.beginAdd(AppWidgetProviderInfo, WidgetCellRect, long, Bundle, String)
+com.termux.app.launcher.widget.LauncherWidgetHostController.beginAdd(AppWidgetProviderInfo, WidgetCellRect, long, Bundle)
 com.termux.app.launcher.widget.LauncherWidgetHostController.new(Activity)
 com.termux.app.launcher.widget.LauncherWidgetHostController.onHostSizeCommitted(int, int, int, int)
 com.termux.app.launcher.widget.LauncherWidgetRecord.folder(int, String, List, WidgetCellRect, int)
@@ -1163,8 +1139,8 @@ com.termux.app.launcher.widget.SafeLauncherAppWidgetHostView.isDeferringUpdatesF
 com.termux.app.launcher.widget.SafeLauncherAppWidgetHostView.isShowingLocalError()
 com.termux.app.launcher.widget.SafeLauncherAppWidgetHostView.setBoundaryProbeForTests(BoundaryProbe)
 com.termux.app.launcher.widget.WidgetAddTransaction.new(String, int, ComponentName, long, Stage, Bundle, long)
-com.termux.app.launcher.widget.WidgetAddTransaction.new(String, int, ComponentName, long, Stage, WidgetCellRect, int, long, String, Bundle, long)
-com.termux.app.launcher.widget.WidgetAddTransaction.new(String, int, ComponentName, long, Stage, WidgetCellRect, long, String, Bundle, long)
+com.termux.app.launcher.widget.WidgetAddTransaction.new(String, int, ComponentName, long, Stage, WidgetCellRect, int, long, Bundle, long)
+com.termux.app.launcher.widget.WidgetAddTransaction.new(String, int, ComponentName, long, Stage, WidgetCellRect, long, Bundle, long)
 com.termux.app.launcher.widget.WidgetBindFlowPolicy.cancel(WidgetAddTransaction)
 com.termux.app.launcher.widget.WidgetDragLayerView.fanCount()
 com.termux.app.launcher.widget.WidgetDragLayerView.ghostBlocked()

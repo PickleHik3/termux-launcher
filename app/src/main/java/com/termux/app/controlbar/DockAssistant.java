@@ -17,12 +17,12 @@ public final class DockAssistant {
         REST(R.string.dock_item_assistant),
         WORKS(R.string.dock_assistant_works),
         /** A command, a file or a setting waits for the user's yes. */
-        ASKS(R.string.assistant_chat_waits, R.string.dock_assistant_asks),
+        ASKS(R.string.dock_assistant_needs, R.string.dock_assistant_asks),
         DONE(R.string.dock_assistant_done),
         /** The answer broke off, which the user has not seen yet. */
         FAILED(R.string.dock_assistant_failed);
 
-        /** Beside the face, where there is little room; and read out. */
+        /** Beside the sign, where there is little room; and read out. */
         @StringRes final int words, spoken;
 
         State(@StringRes int words) {
@@ -35,51 +35,177 @@ public final class DockAssistant {
         }
     }
 
-    public static final DockAssistant REST = new DockAssistant(State.REST, false, false, 0);
+    /** What a tap on the widget is for. */
+    public enum Tap {
+        /** No button: the chat with what it answered or asks, else the field. */
+        ELSEWHERE,
+        /** The step it is at, where the widget says that: the chat with it. */
+        JOB,
+        /** Its field, for something new. */
+        FIELD,
+        TALK, STOP, CHATS, FOLDER, MODEL, REFUSE, RUN, ALWAYS
+    }
+
+    /** A step that waits for the user's word, for a widget with room to ask it. */
+    public static final class Ask {
+        /** Which answer's step it is: the user's word goes back with it. */
+        public final long message;
+        public final int step;
+        /** What it asks to do, and whether that is a command. */
+        @NonNull public final String what;
+        public final boolean typed;
+        /** What a delete takes, "12 files, 3 MB"; "" for nothing said. */
+        @NonNull public final String takes;
+        /** It cannot be taken back. */
+        public final boolean loses;
+        /** What the buttons say; {@code always} is "" where it is asked each time. */
+        @NonNull public final String no, yes, always;
+        /** It is more than those buttons answer: something to choose, or something to read beside the command. */
+        public final boolean whole;
+        /** It opens over the Dock's rows where the widget does not ask it itself; beside a side Dock it opens at a tap. */
+        public final boolean above;
+
+        public Ask(long message, int step, @NonNull String what, boolean typed, @NonNull String takes, boolean loses,
+                   @NonNull String no, @NonNull String yes, @NonNull String always, boolean whole, boolean above) {
+            this.message = message;
+            this.step = step;
+            this.what = what;
+            this.typed = typed;
+            this.takes = takes;
+            this.loses = loses;
+            this.no = no;
+            this.yes = yes;
+            this.always = always;
+            this.whole = whole;
+            this.above = above;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            if (!(other instanceof Ask)) return false;
+            Ask o = (Ask) other;
+            return message == o.message && step == o.step && typed == o.typed && loses == o.loses && whole == o.whole && above == o.above
+                && what.equals(o.what) && takes.equals(o.takes) && no.equals(o.no) && yes.equals(o.yes) && always.equals(o.always);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(message, step, what);
+        }
+    }
+
+    public static final DockAssistant REST = new DockAssistant(State.REST, false);
 
     @NonNull public final State state;
-    /** A question the user put off still waits: a mark says so while the face rests. */
+    /** A question the user put off still waits: a mark says so while the sign rests. */
     public final boolean waits;
-    /** Its question's card is open, and it looks there. */
-    public final boolean looks;
-    /** How many times the user said yes: one more than before, and it is glad for a moment. */
-    public final int cheers;
+    /** The step it is at, how its answer begins, or why that broke off; "" for nothing to say but the state. {@link #typed}: a command. */
+    @NonNull public final String step;
+    public final boolean typed;
+    /** What that step runs, where the step has a name of its own. */
+    @NonNull public final String runs;
+    /** How far it is, "4 of 5". */
+    @NonNull public final String count;
+    /** What the user asked, and what it said last while it works. */
+    @NonNull public final String asked, said;
+    /** When it began, by the clock; 0 for not known. */
+    public final long sinceMs;
+    /** Where the next question works, and what answers it. */
+    @NonNull public final String folder, model;
+    @Nullable public final Ask ask;
 
-    public DockAssistant(@NonNull State state, boolean waits, boolean looks, int cheers) {
+    public DockAssistant(@NonNull State state, boolean waits) {
+        this(state, waits, "", false, "", "", "", "", 0L, "", "", null);
+    }
+
+    private DockAssistant(@NonNull State state, boolean waits, @NonNull String step, boolean typed, @NonNull String runs, @NonNull String count,
+                          @NonNull String asked, @NonNull String said, long sinceMs, @NonNull String folder, @NonNull String model, @Nullable Ask ask) {
         this.state = state;
         this.waits = waits;
-        this.looks = looks;
-        this.cheers = cheers;
+        this.step = step;
+        this.typed = typed;
+        this.runs = runs;
+        this.count = count;
+        this.asked = asked;
+        this.said = said;
+        this.sinceMs = sinceMs;
+        this.folder = folder;
+        this.model = model;
+        this.ask = ask;
+    }
+
+    /** With the step it is at, or for one that ended the first words of its answer. */
+    @NonNull
+    public DockAssistant at(@NonNull String step, boolean typed, @NonNull String runs, @NonNull String count) {
+        return new DockAssistant(state, waits, step, typed, runs, count, asked, said, sinceMs, folder, model, ask);
+    }
+
+    /** With what the chat is about. */
+    @NonNull
+    public DockAssistant of(@NonNull String asked, @NonNull String said, long sinceMs) {
+        return new DockAssistant(state, waits, step, typed, runs, count, asked, said, sinceMs, folder, model, ask);
+    }
+
+    /** With where the next question goes. */
+    @NonNull
+    public DockAssistant next(@NonNull String folder, @NonNull String model) {
+        return new DockAssistant(state, waits, step, typed, runs, count, asked, said, sinceMs, folder, model, ask);
     }
 
     @NonNull
-    private State said() {
+    public DockAssistant asking(@Nullable Ask ask) {
+        return new DockAssistant(state, waits, step, typed, runs, count, asked, said, sinceMs, folder, model, ask);
+    }
+
+    @NonNull
+    private State saidState() {
         return waits && state == State.REST ? State.ASKS : state;
     }
 
-    /** What it says beside the face: at rest the Assistant's name, unless something waits. */
+    /** The one word there is room for beside the sign: at rest the Assistant's name, unless something waits; at work how far it is. */
     @NonNull
     String words(@NonNull Context context) {
-        return context.getString(said().words);
+        return state == State.WORKS && !count.isEmpty() ? count : context.getString(saidState().words);
     }
 
-    /** What a screen reader says for it: its name, and its state while it has one. */
+    /** The one word under a large sign. */
+    @NonNull
+    String word(@NonNull Context context) {
+        return saidState() == State.REST ? context.getString(R.string.dock_assistant_ask) : words(context);
+    }
+
+    /** What it says on a line of its own, where the step or the answer has room. */
+    @NonNull
+    String line(@NonNull Context context) {
+        switch (saidState()) {
+            case REST: return context.getString(R.string.assistant_composer_hint);
+            case ASKS: return context.getString(R.string.dock_assistant_needs);
+            case FAILED: return step.isEmpty() ? context.getString(R.string.dock_assistant_broke_off) : step;
+            default: return step.isEmpty() ? context.getString(state.words) : step;
+        }
+    }
+
+    /** What a screen reader says for it: its name, and its state while it has one, with what it does or answered. */
     @NonNull
     String spoken(@NonNull Context context) {
         String name = context.getString(R.string.dock_item_assistant);
-        return state == State.REST && !waits ? name : context.getString(R.string.control_bar_reading, name,
-            context.getString(said().spoken));
+        if (state == State.REST && !waits) return name;
+        String said = context.getString(R.string.control_bar_reading, name, context.getString(saidState().spoken));
+        if (saidState() == State.ASKS) return said;
+        return said + (step.isEmpty() ? "" : ". " + step) + (count.isEmpty() ? "" : ". " + count);
     }
 
     @Override
     public boolean equals(@Nullable Object other) {
         if (!(other instanceof DockAssistant)) return false;
         DockAssistant o = (DockAssistant) other;
-        return state == o.state && waits == o.waits && looks == o.looks && cheers == o.cheers;
+        return state == o.state && waits == o.waits && typed == o.typed && sinceMs == o.sinceMs && step.equals(o.step) && runs.equals(o.runs)
+            && count.equals(o.count) && asked.equals(o.asked) && said.equals(o.said) && folder.equals(o.folder) && model.equals(o.model)
+            && Objects.equals(ask, o.ask);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(state, waits, looks, cheers);
+        return Objects.hash(state, waits, step, count, asked, said, ask);
     }
 }

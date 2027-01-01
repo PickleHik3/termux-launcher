@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="assistant_group_needs">Нужны вы</string>
     <string name="assistant_group_finished">Готово</string>
     <string name="assistant_inbox_runs">Хочет выполнить %1$s</string>
     <string name="assistant_inbox_changes">Хочет изменить %1$s</string>

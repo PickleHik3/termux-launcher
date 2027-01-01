@@ -13,7 +13,6 @@ import android.os.Looper;
 import android.view.View;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.model.AppRef;
 
@@ -31,9 +30,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * A drag that ends takes away the page it made, and the wall that owns Home's pages turns Home to
- * the page beside it there and then, in the middle of the drop: the drop still settles, and
- * nothing is lost.
+ * A drag that ends takes away the page it made, or the one it emptied: the drop still settles, and
+ * nothing is lost. {@code HomePageMixTest} does the same with the wall joined.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
@@ -97,14 +95,10 @@ public class WidgetDropSettleTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
-    /**
-     * Home's pages kept the way the wall keeps them: when one goes, the wall lands on the page
-     * before it and turns Home there at once ({@code HomeWallSeam.show}).
-     */
+    /** Home's pages kept outside the repository, as the wall's store keeps them. */
     static final class WallOwner implements LauncherWidgetRepository.HomePageOwner {
         final List<Integer> ids = new ArrayList<>(Collections.singletonList(1));
         int next = 2;
-        @Nullable WidgetPaneController home;
 
         @NonNull @Override public List<Integer> homePageIds() { return new ArrayList<>(ids); }
 
@@ -116,10 +110,7 @@ public class WidgetDropSettleTest {
         }
 
         @Override public void removeHomePages(@NonNull Collection<Integer> gone) {
-            int first = Integer.MAX_VALUE;
-            for (Integer id : gone) if (ids.contains(id)) first = Math.min(first, ids.indexOf(id));
             ids.removeAll(gone);
-            if (home != null && first != Integer.MAX_VALUE) home.showHomePage(Math.max(0, first - 1));
         }
 
         @Override public void reorderHomePages(@NonNull List<Integer> order) {
@@ -128,53 +119,10 @@ public class WidgetDropSettleTest {
         }
     }
 
-    /**
-     * Home of three pages, the middle one shown: Chrome at (0, 0) there, with Maps beside it when
-     * {@code withMaps}; a Clock icon on each of the others.
-     */
-    static final class Fixture {
-        final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        final WallOwner owner = new WallOwner();
-        final LauncherWidgetRepository repository =
-            new LauncherWidgetRepository(new WidgetTestFixtures.Memory(), owner);
-        final WidgetPaneView pane;
-        final WidgetPaneController controller;
-        final int chromeId;
-        final int mapsId;
-
-        Fixture(boolean withMaps) {
-            activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
-            assertNotNull(repository.addAppAt(CLOCK, 0, cell(1, 1), label("Clock")));
-            repository.setPages(3, Collections.emptyList());
-            LauncherWidgetRecord chrome = repository.addAppAt(CHROME, 1, cell(0, 0),
-                label("Chrome"));
-            assertNotNull(chrome);
-            chromeId = chrome.appWidgetId;
-            LauncherWidgetRecord maps = withMaps
-                ? repository.addAppAt(MAPS, 1, cell(1, 1), label("Maps")) : null;
-            mapsId = maps == null ? 0 : maps.appWidgetId;
-            assertNotNull(repository.addAppAt(CLOCK, 2, cell(1, 1), label("Clock")));
-            LauncherWidgetHostController widgets = new LauncherWidgetHostController(activity,
-                repository, new WidgetTestFixtures.Platform(activity));
-            pane = new WidgetPaneView(activity);
-            activity.setContentView(pane);
-            controller = new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
-                @Override public boolean reducedMotion() { return true; }
-                @Override public boolean isWidgetSurfaceShowing() { return true; }
-                @Override public void captureWidgetSurfaceOrigin() { }
-                @Override public void restoreWidgetSurfaceOrigin() { }
-                @Override public boolean multiPickOn() { return true; }
-            });
-            owner.home = controller;
-            ReflectionHelpers.setField(controller, "currentPage", 1);
-            controller.onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
-            View root = activity.getWindow().getDecorView();
-            root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(2200, View.MeasureSpec.EXACTLY));
-            root.layout(0, 0, 1080, 2200);
-            idle();
-            assertNotNull(pane.grid().cellForId(chromeId));
-        }
+    /** A finger that holds an item of {@link #pane}, carries it and lets go. */
+    static class Finger {
+        WidgetPaneView pane;
+        WidgetPaneController controller;
 
         float[] centreOf(int id) {
             View view = pane.grid().cellForId(id);
@@ -204,6 +152,69 @@ public class WidgetDropSettleTest {
                 ClassParameter.from(float.class, x), ClassParameter.from(float.class, y));
         }
 
+        /** The finger rests in the trailing edge band until the page turns. */
+        void turnRight() { assertTrue("the page turned", turn(1)); }
+
+        /** The finger rests in an edge band, -1 or 1; whether a page came in. */
+        boolean turn(int direction) {
+            Object edit = ReflectionHelpers.getField(controller, "edit");
+            Object turn = ReflectionHelpers.getField(edit, "turn");
+            ReflectionHelpers.setField(turn, "armed", true);
+            ReflectionHelpers.setField(turn, "edgeDirection", direction);
+            return ReflectionHelpers.callInstanceMethod(controller, "turnDragPage");
+        }
+
+        void release(boolean canceled) {
+            ReflectionHelpers.callInstanceMethod(controller, "endMoveDrag",
+                ClassParameter.from(boolean.class, canceled));
+        }
+    }
+
+    /**
+     * Home of three pages, the middle one shown: Chrome at (0, 0) there, with Maps beside it when
+     * {@code withMaps}; a Clock icon on each of the others.
+     */
+    static final class Fixture extends Finger {
+        final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        final WallOwner owner = new WallOwner();
+        final LauncherWidgetRepository repository =
+            new LauncherWidgetRepository(new WidgetTestFixtures.Memory(), owner);
+        final int chromeId;
+        final int mapsId;
+
+        Fixture(boolean withMaps) {
+            activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+            assertNotNull(repository.addAppAt(CLOCK, 0, cell(1, 1), label("Clock")));
+            repository.setPages(3, Collections.emptyList());
+            LauncherWidgetRecord chrome = repository.addAppAt(CHROME, 1, cell(0, 0),
+                label("Chrome"));
+            assertNotNull(chrome);
+            chromeId = chrome.appWidgetId;
+            LauncherWidgetRecord maps = withMaps
+                ? repository.addAppAt(MAPS, 1, cell(1, 1), label("Maps")) : null;
+            mapsId = maps == null ? 0 : maps.appWidgetId;
+            assertNotNull(repository.addAppAt(CLOCK, 2, cell(1, 1), label("Clock")));
+            LauncherWidgetHostController widgets = new LauncherWidgetHostController(activity,
+                repository, new WidgetTestFixtures.Platform(activity));
+            pane = new WidgetPaneView(activity);
+            activity.setContentView(pane);
+            controller = new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
+                @Override public boolean reducedMotion() { return true; }
+                @Override public boolean isWidgetSurfaceShowing() { return true; }
+                @Override public void captureWidgetSurfaceOrigin() { }
+                @Override public void restoreWidgetSurfaceOrigin() { }
+                @Override public boolean multiPickOn() { return true; }
+            });
+            controller.setCurrentPage(1);
+            controller.onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
+            View root = activity.getWindow().getDecorView();
+            root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(2200, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1080, 2200);
+            idle();
+            assertNotNull(pane.grid().cellForId(chromeId));
+        }
+
         /** {@code id} stands at {@code where} on {@code page}, Home shows it, edit mode holds it. */
         void assertSettledOn(int id, int page, @NonNull WidgetCellRect where) {
             LauncherWidgetRecord record = repository.get(id);
@@ -214,21 +225,6 @@ public class WidgetDropSettleTest {
             Object edit = ReflectionHelpers.getField(controller, "edit");
             assertNotNull("edit mode carries on with it selected", edit);
             assertEquals(id, (int) ReflectionHelpers.getField(edit, "appWidgetId"));
-        }
-
-        /** The finger rests in the trailing edge band until the page turns. */
-        void turnRight() {
-            Object edit = ReflectionHelpers.getField(controller, "edit");
-            Object turn = ReflectionHelpers.getField(edit, "turn");
-            ReflectionHelpers.setField(turn, "armed", true);
-            ReflectionHelpers.setField(turn, "edgeDirection", 1);
-            boolean turned = ReflectionHelpers.callInstanceMethod(controller, "turnDragPage");
-            assertEquals("the page turned", true, turned);
-        }
-
-        void release(boolean canceled) {
-            ReflectionHelpers.callInstanceMethod(controller, "endMoveDrag",
-                ClassParameter.from(boolean.class, canceled));
         }
 
         private static Bundle label(String value) {

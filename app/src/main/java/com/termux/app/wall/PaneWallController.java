@@ -45,6 +45,66 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             mWall.removeView(view);
         }
     };
+    /** Who has the Assistant's view over another place now; null while it stands on the wall ({@link #lendAssistant}). */
+    @Nullable private Borrower mBorrower;
+
+    /** Has the Assistant's one view for a while, as the Dock does with a chat open in it. */
+    public interface Borrower {
+        /** The wall wants the view back, or drops it: it is let go of before this returns. */
+        void giveBack();
+    }
+
+    /**
+     * Takes the Assistant's view off the wall for {@code borrower}, which gives it back with {@link #takeBackAssistant}; null while
+     * there is none. The page stays the wall's: it is dressed and dropped as before, and going to it asks for the view first.
+     */
+    @Nullable
+    public View lendAssistant(@NonNull Borrower borrower) {
+        View view = mAssistant.view();
+        if (view == null) return null;
+        if (mBorrower == null) {
+            mAssistantStage.hide(view);
+            // Where the wall last had it: beside the page in front, out of sight and maybe on its way.
+            view.setTranslationX(0f);
+            view.setRotationY(0f);
+            view.setScaleX(1f);
+            view.setScaleY(1f);
+            view.setLayerType(View.LAYER_TYPE_NONE, null);
+            view.setVisibility(View.VISIBLE);
+        }
+        mBorrower = borrower;
+        return view;
+    }
+
+    /** The borrower has let go of the view: it stands on the wall again, if the wall still has the page. */
+    public void takeBackAssistant() {
+        if (mBorrower == null) return;
+        mBorrower = null;
+        View view = mAssistant.view();
+        if (view == null) return;
+        // The wall says where it stands, and whether that is in sight, as it places its pages.
+        view.setVisibility(View.INVISIBLE);
+        mAssistantStage.show(view);
+    }
+
+    @androidx.annotation.VisibleForTesting
+    public boolean isAssistantLent() {
+        return mBorrower != null;
+    }
+
+    private void callAssistantBack() {
+        if (mBorrower != null) mBorrower.giveBack();
+    }
+
+    /** The wall is about to follow a finger: with the Assistant's page beside the one in front, that shows it. */
+    void beginDrag() {
+        if (mBorrower != null && (isAssistant(mWall.neighbourId(-1)) || isAssistant(mWall.neighbourId(1)))) callAssistantBack();
+        mWall.beginPlainDrag();
+    }
+
+    private boolean isAssistant(int pageId) {
+        return mWall.kindOf(pageId) == PageKind.ASSISTANT;
+    }
     /** Scratch for the {@link DressedPages} fan-out: the frames the wall holds, in a fixed order. */
     @NonNull private final Object[] mDressed = new Object[3];
     /** The page registry the host owns (ADR 0030); null until the host sets it. */
@@ -101,6 +161,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * is registered and the current cell is the recorded front.
      */
     public void setPages(@Nullable com.termux.app.page.Pages pages) {
+        callAssistantBack();
         mAssistant.unregister(mPages);
         if (mPages != null) for (Integer id : mHomePages.keySet()) mPages.remove(id);
         mHomePages.clear();
@@ -221,6 +282,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         syncLinux();
         syncAssistantPage();
         recordFront();
+        mLanding.frontChanged();
     }
 
     /**
@@ -271,6 +333,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     private void syncAssistantPage() {
         int id = assistantCellId();
         if (id == PaneWallLayout.NO_PAGE) {
+            callAssistantBack();
             mAssistant.drop(mPages, mAssistantStage);
             return;
         }
@@ -394,6 +457,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     private boolean goToPage(int pageId, boolean animate) {
         PageKind kind = mWall.kindOf(pageId);
         if (kind == null) return false;
+        if (kind == PageKind.ASSISTANT) callAssistantBack();
         if (turnsInPlace(pageId)) {
             boolean changed = pageId != mWall.currentPageId();
             // The frame turns as a swipe turns it, the wallpaper panning with the page.
@@ -429,8 +493,10 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mWall.takePicture(PageKind.HOME, pageId);
         int index = homeIndexOf(pageId);
         if (index >= 0 && mHome.index() != index) {
+            mTurningHome = true;
             if (slide) mHome.turn(index);
             else mHome.show(index);
+            mTurningHome = false;
         }
         mWall.bind(PageKind.HOME, pageId);
     }
@@ -464,21 +530,23 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     }
 
     /**
-     * The Home frame turned by the user's own swipe, the one change of Home page
-     * the wall does not make itself: the wall stands on the cell of the Home page the frame now
-     * shows. Told by the host as the swipe commits, before the turned page is drawn. Everywhere
-     * else the wall's page id is the owner and the frame is turned to it ({@link #bindHome});
-     * a read of the current page never moves the wall. Only while the frame is bound to the cell
-     * the wall rests on: a wall carried to another Home cell (a home press, a far jump under
-     * way) has not bound the frame yet, and the frame's old page must not pull the wall back.
+     * Home page {@code id} came in front ({@link com.termux.app.launcher.home.HomePageInFront}):
+     * the wall stands on its cell, before the page is drawn. Its own turns it makes itself
+     * ({@link #bindHome}). Only while the frame is bound to the cell the wall rests on: a wall
+     * carried to another Home cell (a home press, a far jump under way) has not bound the frame
+     * yet, and the frame's old page must not pull the wall back.
      */
-    public void onHomePageTurned() {
-        if (mKnownPages == null || mWall.currentPage() != PageKind.HOME) return;
-        if (mWall.isMoving()) return;
-        if (mWall.boundPageId(PageKind.HOME) != mWall.currentPageId()) return;
-        int id = homeIdAt(mHome.index());
-        if (id != PaneWallLayout.NO_PAGE) mWall.follow(id);
+    public void onHomePageInFront(int id) {
+        if (mTurningHome || mKnownPages == null || mWall.isMoving()) return;
+        if (mWall.currentPage() != PageKind.HOME) {
+            mWall.bind(PageKind.HOME, id);
+        } else if (mWall.boundPageId(PageKind.HOME) == mWall.currentPageId()) {
+            mWall.follow(id);
+        }
     }
+
+    /** The wall itself is turning Home's frame to the page it goes to. */
+    private boolean mTurningHome;
 
     /**
      * True while the wall itself moves: its slide to another page and a border drag. A finger swipe between Home pages is not covered: Home's own pager
@@ -565,7 +633,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
                     && mWall.neighbourId(-1) != PaneWallLayout.NO_PAGE;
             }
             @Override public void begin() {
-                mWall.beginPlainDrag();
+                beginDrag();
             }
             @Override public void drag(float dxPx) { mWall.dragTo(dxPx); }
             @Override public void end(float velocityPxPerSec) { mWall.endDrag(velocityPxPerSec); }
@@ -767,6 +835,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * its view is bound to.
      */
     public boolean goTo(@NonNull PageKind page, boolean animate) {
+        if (page == PageKind.ASSISTANT) callAssistantBack();
         return mWall.goTo(page, animate);
     }
 
@@ -848,6 +917,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     @Override
     public void onWallCellChanged(int pageId, @NonNull PageKind page) {
         if (mPages != null) mPages.recordCommit(pageId, page);
+        mLanding.frontChanged();
         mLanding.committed(page);
         if (mPages != null) mPages.committed(pageId, page);
     }
@@ -862,6 +932,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         bindCell(pageId);
         // Recorded before the host's settle, which applies the typing claim and reads the front.
         if (mPages != null) mPages.landed(pageId, page);
+        mLanding.frontChanged();
         mLanding.landed(page);
         syncLinux();
     }

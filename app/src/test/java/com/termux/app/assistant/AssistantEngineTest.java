@@ -115,7 +115,7 @@ public class AssistantEngineTest {
         return FeatureRequest.Event.text("", "stop");
     }
 
-    /** The request's messages without the leading system line (the mood tag's, on a plain turn). */
+    /** The request's messages without the leading system line . */
     private static JSONArray chat(JSONObject body) throws Exception {
         JSONArray all = body.getJSONArray("messages");
         if (all.length() == 0 || !"system".equals(all.getJSONObject(0).getString("role"))) return all;
@@ -799,116 +799,6 @@ public class AssistantEngineTest {
         assertTrue(engine.retry(first.id));
         assertNull(last(chat).thinking);
         assertNull(last(chat).thinkingMs);
-    }
-
-    private static final String TAG = "[[mood: happiness 0.6, calm 0.3]]";
-
-    private final List<String> moods = new ArrayList<>();
-    private final List<String> snapshots = new ArrayList<>();
-
-    private void listenForMoods() {
-        engine.addListener(new AssistantEngine.Listener() {
-            @Override
-            public void onMessageChanged(long chatId, long messageId) {
-                AssistantMessage m = store.message(messageId);
-                if (m != null) snapshots.add(m.text);
-                Conversation.Live live = engine.live(chatId);
-                if (live != null && live.text != null) snapshots.add(live.text);
-                moods.add("m");
-            }
-
-            @Override
-            public void onChatsChanged() {
-            }
-
-            @Override
-            public void onMoodTag(long chatId, long messageId,
-                                  @androidx.annotation.NonNull com.termux.app.assistant.mood.MoodTag tag) {
-                moods.add("tag" + tag.count);
-            }
-        });
-    }
-
-    private void assertNoTagAnywhere() {
-        for (String s : snapshots) {
-            assertFalse(s, s.contains("[[") || s.contains("mood"));
-        }
-    }
-
-    @Test
-    public void aModelOnThePhoneIsNeverAskedForItsMood() throws Exception {
-        listenForMoods();
-        List<Boolean> moodless = new ArrayList<>();
-        transport.script = (body, sink) -> {
-            moodless.add(engine.live(engine.generatingChats().get(0)).moodless);
-            sink.onEvent(delta("ok\n" + TAG));
-        };
-        long chat = store.createChat(1);
-        engine.send(chat, "question");
-        JSONArray all = new JSONObject(transport.bodies.get(0)).getJSONArray("messages");
-        assertEquals(1, all.length());
-        assertEquals("question", all.getJSONObject(0).getString("content"));
-        assertEquals(java.util.Collections.singletonList(true), moodless);
-        for (String m : moods) assertFalse("one it writes all the same moves nothing", m.startsWith("tag"));
-    }
-
-    @Test
-    public void aTagIsNeverInTheStoreTheListenersOrTheNextRequest() throws Exception {
-        listenForMoods();
-        transport.script = (body, sink) -> {
-            String full = "Hello there.\n" + TAG;
-            for (int i = 0; i < full.length(); i++) {
-                sink.onEvent(delta(full.substring(i, i + 1)));
-                clock.addAndGet(300);
-            }
-            sink.onEvent(finish());
-        };
-        long chat = store.createChat(1);
-        engine.send(chat, "hi");
-        assertEquals("Hello there.", last(chat).text);
-        assertEquals(AssistantMessage.STATE_COMPLETE, last(chat).state);
-        assertNoTagAnywhere();
-        engine.send(chat, "again");
-        JSONArray sent = chat(new JSONObject(transport.bodies.get(1)));
-        assertEquals("Hello there.", sent.getJSONObject(1).getString("content"));
-    }
-
-    @Test
-    public void aTagCutShortOrBeforeAnErrorIsNotShown() throws Exception {
-        listenForMoods();
-        long chat = store.createChat(1);
-        transport.script = (body, sink) -> sink.onEvent(delta("Fine.\n[[mood: hap"));
-        engine.send(chat, "cut");
-        assertEquals("Fine.", last(chat).text);
-        transport.script = (body, sink) -> sink.onEvent(delta("No tag here"));
-        engine.send(chat, "none");
-        transport.script = (body, sink) -> {
-            sink.onEvent(delta("Half\n" + TAG));
-            sink.onEvent(FeatureRequest.Event.error("tai_runtime_crashed", "x"));
-        };
-        engine.send(chat, "error");
-        assertEquals(AssistantMessage.STATE_ERROR, last(chat).state);
-        assertNoTagAnywhere();
-    }
-
-    @Test
-    public void anAnswerThatIsOnlyATagIsTheEmptyAnswerError() throws Exception {
-        transport.script = (body, sink) -> sink.onEvent(delta(TAG));
-        long chat = store.createChat(1);
-        engine.send(chat, "hi");
-        assertEquals(AssistantMessage.STATE_ERROR, last(chat).state);
-        assertEquals(AssistantMessage.ERROR_EMPTY_ANSWER, last(chat).errorCode);
-    }
-
-    @Test
-    public void retryStartsACleanFilter() throws Exception {
-        long chat = store.createChat(1);
-        transport.script = (body, sink) -> sink.onEvent(delta("Bad\n[[mood: calm"));
-        engine.send(chat, "q");
-        AssistantMessage first = last(chat);
-        transport.script = (body, sink) -> sink.onEvent(delta("Good\n" + TAG));
-        assertTrue(engine.retry(first.id));
-        assertEquals("Good", last(chat).text);
     }
 
     @Test

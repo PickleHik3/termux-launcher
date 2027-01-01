@@ -877,6 +877,11 @@ public class ControlBarRideViewTest {
             @Override public boolean behind() { return true; }
             @Override public boolean show() { return true; }
         });
+        // One with a clock in it: with buttons alone the field stands free, over no card (FreeField).
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false).with(
+            com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT, com.termux.app.controlbar.dock.DockLayout.of(java.util.Collections.singletonList(
+                com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true, java.util.Collections.singletonList(
+                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CLOCK, 0, com.termux.app.controlbar.dock.DockLayout.UNITS)))))));
         View field = new View(host.getContext());
         DockFieldHolder holder = new DockFieldHolder(host.getContext(), bar.barView(), bar::fieldSized);
         assertTrue(holder.standIn(host));

@@ -19,7 +19,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TimeZone;
 import java.util.concurrent.Executor;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
@@ -64,8 +63,6 @@ final class Conversation {
 
         /** The chat's messages, oldest first. */
         @NonNull List<AssistantMessage> messages(long chatId);
-
-        @Nullable AssistantMessage message(long messageId);
 
         void deleteChat(long chatId);
 
@@ -228,13 +225,11 @@ final class Conversation {
         @Nullable final AssistantJob job;
         /** The summary of the notifications it is, with the lines that have come; null for any other. */
         @Nullable final AssistantMissed missed;
-        /** The model writing it is known, and is not asked for its mood. */
-        final boolean moodless;
         /** The coding agent that writes it; null for the Assistant. */
         @Nullable final StartedAgent by;
 
         Live(long messageId, @Nullable String text, @NonNull String thinking, @NonNull AssistantEngine.AnswerPhase phase, long startedMs,
-             @Nullable AssistantJob job, @Nullable AssistantMissed missed, boolean moodless, @Nullable StartedAgent by) {
+             @Nullable AssistantJob job, @Nullable AssistantMissed missed, @Nullable StartedAgent by) {
             this.messageId = messageId;
             this.text = text;
             this.thinking = thinking;
@@ -242,7 +237,6 @@ final class Conversation {
             this.startedMs = startedMs;
             this.job = job;
             this.missed = missed;
-            this.moodless = moodless;
             this.by = by;
         }
     }
@@ -298,9 +292,6 @@ final class Conversation {
     interface Observer {
         void onChanged(@NonNull Change change);
 
-        /** The newest chats, those being deleted left out. */
-        void onRecent(@NonNull List<AssistantChat> latest);
-
         void onChatList(@NonNull ChatList list);
 
         /** A question was handed over: {@code accepted} false means it was not taken and goes back to the field. */
@@ -349,8 +340,6 @@ final class Conversation {
         @NonNull String liveThinking = "";
         /** When its model began on it, 0 while it waits or loads. */
         long startedMs;
-        /** The model writing the running answer of this chat says no mood: the face shows what it is doing. */
-        boolean moodless;
         /** What this chat's waiting questions wait for, and the title of the chat it names; null when none waits. */
         @Nullable Waits waits;
         @NonNull String waitsTitle = "";
@@ -376,10 +365,6 @@ final class Conversation {
         /** No text of the answer has arrived yet (or none runs): the request is still waiting. */
         boolean liveEmpty() {
             return liveText == null || liveText.isEmpty();
-        }
-
-        boolean contains(long messageId) {
-            return find(messageId) != null;
         }
 
         @Nullable
@@ -413,7 +398,10 @@ final class Conversation {
 
     /** The Chats list or its History page: grouped chats, a preview each, whether any chat exists at all, and the query. */
     static final class ChatList {
-        @NonNull final List<AssistantChatGroups.Item> items;
+        /** The newest first. */
+        @NonNull final List<AssistantChat> found;
+        /** How many older ones stand on the History page; 0 on it, and in a search. */
+        final int older;
         @NonNull final Map<Long, Preview> previews;
         final boolean anyChats;
         @NonNull final String query;
@@ -423,25 +411,20 @@ final class Conversation {
         @NonNull final List<AssistantChatStore.End> ends;
         @NonNull final Map<Long, AssistantChat> chats;
 
-        ChatList(@NonNull List<AssistantChatGroups.Item> items, @NonNull Map<Long, Preview> previews,
+        ChatList(@NonNull List<AssistantChat> found, int older, @NonNull Map<Long, Preview> previews,
                  boolean anyChats, @NonNull String query, boolean history,
                  @NonNull List<AssistantChatStore.End> ends, @NonNull Map<Long, AssistantChat> chats) {
             this.ends = ends;
             this.chats = chats;
             this.history = history;
-            this.items = items;
+            this.found = found;
+            this.older = older;
             this.previews = previews;
             this.anyChats = anyChats;
             this.query = query;
         }
     }
 
-    /** How a request ended, as the store has it. */
-    interface EndReader {
-        void onEnd(long messageId, @Nullable String state, boolean noMatchCard);
-    }
-
-    static final int RECENT = 5;
     private static final int PREVIEW_LIMIT = 200;
 
     private final Store store;
@@ -497,8 +480,6 @@ final class Conversation {
     private long waitsChatId = -1L;
     private String waitsTitle = "";
     private boolean awaitingModel;
-    private long stoppedId;
-    private long failedId;
     /** The chats deleted together that can still come back. */
     private Set<Long> deleted = Collections.emptySet();
     /** The one of them that was open, or -1. */
@@ -543,13 +524,16 @@ final class Conversation {
 
     /** The page is on screen: the saved chat opens (once), the engine is listened to, the thread and recent chats are read. */
     void attach() {
-        if (!restored) {
-            restored = true;
-            chatId = memory.load();
-        }
+        restore();
         runner.addListener(runnerListener);
         reload();
-        loadRecent();
+    }
+
+    /** The chat the user had open is known from here on, though the page may not have been on screen since. */
+    void restore() {
+        if (restored) return;
+        restored = true;
+        chatId = memory.load();
     }
 
     /** The page left the screen: the engine is no longer listened to, and a delete still waiting is made final. */
@@ -571,7 +555,6 @@ final class Conversation {
             wroteId = writing;
             now.job = live.job;
             now.missed = live.missed;
-            now.moodless = live.moodless;
             now.startedMs = live.startedMs;
             now.liveThinking = live.thinking;
         } else {
@@ -615,11 +598,6 @@ final class Conversation {
     /** The open chat's id, or -1 for none. */
     long openChatId() {
         return chatId;
-    }
-
-    /** Whether any answer runs, in any chat. */
-    boolean isGenerating() {
-        return !runner.generatingChats().isEmpty();
     }
 
     /** Whether the open chat is being answered. */
@@ -694,7 +672,6 @@ final class Conversation {
     }
 
     private void onChatsChanged() {
-        loadRecent();
         changed(Change.LISTS);
         reload();
     }
@@ -742,7 +719,6 @@ final class Conversation {
         startedNew();
         switchTo(-1L);
         readNext();
-        loadRecent();
         changed(Change.THREAD);
     }
 
@@ -1020,53 +996,13 @@ final class Conversation {
         if (chatId > 0) stop(chatId);
     }
 
-    /** Stops this chat's answer, no other. Its id is noted first, so a mood tag racing the stop is dropped. */
+    /** Stops this chat's answer, no other. */
     void stop(long id) {
-        noteStopped(runner.generatingMessageId(id));
         runner.stop(id);
-    }
-
-    /** The person stopped this answer: no impulse, and a tag that still arrives for it is dropped. */
-    void noteStopped(long messageId) {
-        if (messageId != 0L) stoppedId = messageId;
-    }
-
-    void noteFailed(long messageId) {
-        failedId = messageId;
-    }
-
-    boolean wasStopped(long messageId) {
-        return messageId == stoppedId;
-    }
-
-    boolean hasFailed(long messageId) {
-        return messageId == failedId;
-    }
-
-    /** The answer is tried again: it is no longer stopped or failed. */
-    void forgetEnd(long messageId) {
-        if (stoppedId == messageId) stoppedId = 0L;
-        if (failedId == messageId) failedId = 0L;
     }
 
     boolean retry(long messageId) {
         return runner.retry(messageId);
-    }
-
-    /** Reads how a request ended from the store, off the main thread; false when the read could not be queued. */
-    boolean readEnd(long messageId, @NonNull EndReader reader) {
-        try {
-            io.execute(() -> {
-                AssistantMessage m = store.message(messageId);
-                SettingsCard card = m == null || m.card == null ? null : SettingsCard.fromJson(m.card);
-                final String state = m == null ? null : m.state;
-                final boolean noMatch = card != null && card.kind == SettingsCard.Kind.NO_MATCH;
-                main.execute(() -> reader.onEnd(messageId, state, noMatch));
-            });
-            return true;
-        } catch (RuntimeException rejected) {
-            return false;
-        }
     }
 
     // ------------------------------------------------------------------------ delete, undo
@@ -1102,7 +1038,6 @@ final class Conversation {
             switchTo(-1L);
             readNext();
         }
-        loadRecent();
         changed(Change.LISTS);
         if (open) changed(Change.THREAD);
     }
@@ -1116,7 +1051,6 @@ final class Conversation {
             switchTo(deletedOpen);
             reload();
         }
-        loadRecent();
         changed(Change.LISTS);
         return true;
     }
@@ -1156,7 +1090,6 @@ final class Conversation {
                 }
             });
         });
-        loadRecent();
         changed(Change.LISTS);
     }
 
@@ -1166,18 +1099,6 @@ final class Conversation {
     }
 
     // ----------------------------------------------------------------------------- lists
-
-    /** The newest chats, to the observer's {@code onRecent}. */
-    void loadRecent() {
-        final Set<Long> gone = deleted;
-        io.execute(() -> {
-            List<AssistantChat> latest = newest(RECENT, gone);
-            main.execute(() -> {
-                Observer o = observer;
-                if (o != null) o.onRecent(latest);
-            });
-        });
-    }
 
     /** The newest {@code n} chats but for those {@code gone}. */
     @NonNull
@@ -1195,7 +1116,7 @@ final class Conversation {
 
     /**
      * The newest {@link AssistantChatGroups#NEWEST} chats with the way to the older ones, or with {@code history} those
-     * older ones, grouped, with a preview each, to the observer's {@code onChatList}. A {@code query} looks
+     * older ones, with a preview each, to the observer's {@code onChatList}. A {@code query} looks
      * in every chat from the list, and in the older ones from their page.
      */
     void loadChats(@NonNull String query, boolean history) {
@@ -1220,17 +1141,9 @@ final class Conversation {
             Map<Long, Preview> previews = new HashMap<>();
             int limit = Math.min(chats.size(), PREVIEW_LIMIT);
             for (int i = 0; i < limit; i++) previews.put(chats.get(i).id, previewOf(chats.get(i).id, query));
-            List<AssistantChatGroups.Item> items;
-            if (query.isEmpty()) {
-                items = AssistantChatGroups.build(chats, clock.getAsLong(), TimeZone.getDefault());
-            } else {
-                items = new ArrayList<>();
-                for (AssistantChat chat : chats) items.add(new AssistantChatGroups.Item(null, chat));
-            }
-            if (older > 0) items.add(new AssistantChatGroups.Item(older));
             // A line on what an older one said, whose row stands with the newest now.
             for (AssistantChatStore.End end : ends) if (byId.containsKey(end.chatId)) previews.computeIfAbsent(end.chatId, id -> previewOf(id, query));
-            ChatList list = new ChatList(items, previews, any, query, history, ends, byId);
+            ChatList list = new ChatList(chats, older, previews, any, query, history, ends, byId);
             main.execute(() -> {
                 Observer o = observer;
                 if (o != null) o.onChatList(list);

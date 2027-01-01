@@ -82,7 +82,6 @@ workspaces.place	Workspaces. Whether Workspaces stand below Home's pages, or bes
 dock.clock_face	Dock clock face. The face the clock in the dock wears when it is two or three rows tall. People say: change the dock clock; analog clock in the dock
 dock.navigation_look	Navigation button look. Whether the navigation button in the dock is four arrows or a line; both point the way you are heading as you swipe. People say: make the dock arrows a line; change the four arrows in the dock
 assistant.ask_before	Ask before. What the Assistant asks you about before it does it, with an online model. People say: stop the assistant asking before every command; the assistant asks too often; ask me before the assistant changes anything
-assistant.moods	Moods on the face. The Assistant's face shows how the chat feels to an online model. Adds a few lines to its instructions. People say: the assistant's face shows no emotions; stop the face from changing its mood
 assistant.temperature	Temperature. How varied an online model's answers are: low is steady, high is surprising. People say: make the assistant more creative; make the assistant more predictable
 assistant.thinking	Thinking. How long an online model thinks before it answers. People say: the assistant thinks too long; make the assistant think harder
 assistant.context_window	Context window. How much of a chat your online model can take at once, in tokens. People say: the chat is too long for the model; my model has a larger context window

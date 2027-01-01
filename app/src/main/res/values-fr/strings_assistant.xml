@@ -6,7 +6,6 @@
     <string name="assistant_title">Assistant</string>
     <string name="assistant_chip_ready">Modèle de chat : %1$s, prêt</string>
     <string name="assistant_chip_full">Modèle de chat : %1$s, prêt. Contexte utilisé : %2$d %%</string>
-    <string name="assistant_context">Contexte</string>
     <string name="assistant_ai_settings">Paramètres d’IA</string>
     <string name="assistant_context_of">%1$s sur %2$s tokens</string>
     <string name="assistant_cost_about">Environ %1$s</string>
@@ -16,8 +15,9 @@
     <string name="assistant_chip_none">Modèle de chat : aucun</string>
     <string name="assistant_chip_no_model">Aucun modèle</string>
     <string name="assistant_empty_heading">Comment puis-je vous aider ?</string>
-    <string name="assistant_all_chats">Tous les chats</string>
     <string name="assistant_composer_hint">Posez une question</string>
+    <string name="assistant_composer_hint_changes">Dites ce qu’il faut changer</string>
+    <string name="assistant_back_to_chat">Revenir au chat</string>
     <string name="assistant_send">Envoyer</string>
     <string name="assistant_stop">Arrêter</string>
     <string name="assistant_dictate">Dictée</string>
@@ -49,7 +49,6 @@
     <string name="assistant_thinking_hide">Masquer la réflexion</string>
     <string name="assistant_copy">Copier</string>
     <string name="assistant_try_again">Réessayer</string>
-    <string name="assistant_face_ready">Assistant, prêt</string>
     <string name="assistant_card_not_now">Pas maintenant</string>
     <string name="assistant_card_not_applied">Non appliqué</string>
     <string name="assistant_idle_subline">Fonctionne sur ce téléphone. Rien n’en sort.</string>
@@ -84,7 +83,6 @@
     <string name="assistant_files_coming">Un fichier est encore en cours de lecture</string>
     <string name="assistant_message_actions">Actions du message</string>
     <string name="assistant_work_step">%1$s sur %2$s</string>
-    <string name="assistant_work_asks">Vous attend</string>
     <string name="assistant_select_text">Sélectionner le texte</string>
     <string name="assistant_ask_about">Poser une question dessus</string>
     <string name="assistant_answer_actions">Actions pour cette réponse</string>
@@ -146,16 +144,6 @@
     <string name="assistant_work_lines">%1$d lignes ajoutées, %2$d supprimées</string>
     <string name="assistant_work_changed_since">%1$s avait changé depuis. Appliquer le ramène.</string>
     <string name="assistant_work_not_put_back">Impossible de rétablir %1$s</string>
-    <plurals name="assistant_file_lines">
-        <item quantity="one">%1$d ligne</item>
-        <item quantity="many">%1$d lignes</item>
-        <item quantity="other">%1$d lignes</item>
-    </plurals>
-    <plurals name="assistant_files_more">
-        <item quantity="one">%1$d autre fichier</item>
-        <item quantity="many">%1$d autres fichiers</item>
-        <item quantity="other">%1$d autres fichiers</item>
-    </plurals>
     <string name="assistant_file_folder">Terminal dans son dossier</string>
     <string name="assistant_file_no_app">Aucune application n’ouvre %1$s</string>
     <string name="assistant_file_gone">%1$s n’est plus là</string>
@@ -194,9 +182,6 @@
         <item quantity="many">%1$d échecs</item>
         <item quantity="other">%1$d échecs</item>
     </plurals>
-    <string name="assistant_status_asking">En attente de votre réponse</string>
-    <string name="assistant_away_working">J’y travaille</string>
-    <string name="assistant_away_done">Voir la réponse</string>
     <string name="assistant_code">Code</string>
     <string name="assistant_code_to_terminal">L’écrire dans un terminal</string>
     <string name="assistant_copied">Copié</string>
@@ -283,8 +268,6 @@
     <string name="assistant_search_clear">Effacer la recherche</string>
     <string name="assistant_group_today">Aujourd’hui</string>
     <string name="assistant_group_yesterday">Hier</string>
-    <string name="assistant_group_week">Cette semaine</string>
-    <string name="assistant_group_earlier">Plus tôt</string>
     <string name="assistant_current_chat">Chat actuel</string>
     <string name="assistant_delete">Supprimer</string>
     <string name="assistant_delete_title">Supprimer ce chat ?</string>
@@ -341,4 +324,12 @@
     <string name="assistant_missed_keep">Ne pas envoyer</string>
     <string name="assistant_missed_kept">Vos notifications ne sont pas envoyées à %1$s, qui ne peut donc pas les résumer.</string>
     <string name="assistant_missed_change">Modifier</string>
+    <string name="assistant_sees_screen">Cet écran</string>
+    <string name="assistant_sees_screen_off">Ne pas lui montrer cet écran</string>
+    <string name="assistant_open_page">Ouvrir sur la page</string>
+    <plurals name="assistant_files_changed">
+        <item quantity="one">%1$d fichier modifié</item>
+        <item quantity="many">%1$d de fichiers modifiés</item>
+        <item quantity="other">%1$d fichiers modifiés</item>
+    </plurals>
 </resources>

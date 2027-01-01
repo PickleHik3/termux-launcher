@@ -71,6 +71,16 @@ public class TrmxBackOrderSourceTest {
         assertTrue(display > 0 && displayAsked > display && displayBack > displayAsked);
     }
 
+    /** Edit mode draws the keyboard in its miniature: Back is the edit page's, not that keyboard's. */
+    @Test
+    public void inEditModeTheKeyboardDoesNotTakeBack() throws IOException {
+        String text = activity();
+        int step = text.indexOf("private boolean closeKeyboardForBack() {");
+        int passed = text.indexOf("if (mPicker.isOpen() || mEditMode.isOpen() && !settingHeight) return false;", step);
+        int lowered = text.indexOf("hideKeyboardByHand();", step);
+        assertTrue(step > 0 && passed > step && lowered > passed);
+    }
+
     @Test
     public void registrationOrderIsThePolicyOrder() throws IOException {
         String text = activity();

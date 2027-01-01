@@ -18,7 +18,6 @@ import androidx.core.widget.ImageViewCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
-import com.termux.app.chrome.OnGlass;
 
 /**
  * Sizes, type and colour roles of the Assistant page's views (sheet 01's tokens), in one place so
@@ -54,6 +53,8 @@ final class AssistantUi {
         int stepOwn, stepOwnInk, stepLose, stepLoseInk;
         /** On {@link #stepLoseInk}, where that fills a button. */
         int onStepLose;
+        /** The chat is read as a text, with no bubbles: it is open in the Dock, whose glass is under all of it. */
+        boolean plain;
 
         @NonNull
         static Palette read(@NonNull View view) {
@@ -77,24 +78,28 @@ final class AssistantUi {
             p.success = ContextCompat.getColor(view.getContext(), R.color.termux_chip_done);
             boolean dark = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > .5;
             p.grounds(dark);
-            if (!dark) p.bubble = role(view, com.google.android.material.R.attr.colorSurfaceContainerLowest, 0xFFFFFFFF);
             return p;
         }
 
-        /** What the chat's bubbles and cards stand on, of the roles this has; {@code dark}: the words on them are pale. */
+        /** What the chat's bubbles and cards stand on: more glass on the page's. {@code dark}: the words on them are pale. */
         void grounds(boolean dark) {
-            bubble = androidx.core.graphics.ColorUtils.blendARGB(surfaceHigh, surfaceHighest, .5f);
-            stepLook = surfaceHigh;
+            bubble = dark ? ColorUtils.setAlphaComponent(onSurface, 28) : 0xC7FFFFFF;
+            stepLook = dark ? fill() : 0x8FFFFFFF;
             marks(dark);
         }
+
+        /** The ink as a ground: under a field, a row or a pill, and stronger under a button; and as a hairline. */
+        int fill() { return ColorUtils.setAlphaComponent(onSurface, 23); }
+        int fillStrong() { return ColorUtils.setAlphaComponent(onSurface, 38); }
+        int hair() { return ColorUtils.setAlphaComponent(onSurface, 36); }
 
         /** Amber and red say the same whatever the theme's accent is, so they are no roles of it. */
         void marks(boolean dark) {
             stepOwn = dark ? 0xFF43351B : 0xFFFBE3B4;
-            stepOwnInk = dark ? 0xFFF5C36C : 0xFF6B4700;
+            stepOwnInk = com.termux.app.controlbar.AskInk.waits(dark);
             stepLose = dark ? 0xFF4C272B : 0xFFFFDAD6;
-            stepLoseInk = dark ? 0xFFFFB4AB : 0xFF9C1C17;
-            onStepLose = dark ? 0xFF561E19 : 0xFFFFFFFF;
+            stepLoseInk = com.termux.app.controlbar.AskInk.loses(dark);
+            onStepLose = com.termux.app.controlbar.AskInk.onLoses(dark);
         }
 
         private static int role(View view, int attr, int fallback) {
@@ -139,6 +144,34 @@ final class AssistantUi {
         androidx.core.widget.TextViewCompat.setLineHeight(view, android.util.TypedValue.COMPLEX_UNIT_SP, lineSp);
     }
 
+    private static Typeface serif;
+
+    /** What is asked, and what a page says of itself: in a serif. */
+    static void serif(@NonNull TextView view, float sizeSp, float lineSp, int color) {
+        type(view, sizeSp, lineSp, false, color);
+        view.setTypeface(serifFace(view.getContext()));
+        androidx.core.widget.TextViewCompat.setLineHeight(view, android.util.TypedValue.COMPLEX_UNIT_SP, lineSp);
+    }
+
+    /** Caladea, with the phone's own serif for the letters it has none of: it draws no Cyrillic. */
+    @NonNull
+    static Typeface serifFace(@NonNull Context context) {
+        if (serif != null) return serif;
+        Typeface made = null;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                made = new Typeface.CustomFallbackBuilder(new android.graphics.fonts.FontFamily.Builder(
+                    new android.graphics.fonts.Font.Builder(context.getAssets(), "fonts/Caladea-Regular.ttf").build()).build())
+                    .setSystemFallback("serif").build();
+            } else {
+                made = Typeface.createFromAsset(context.getAssets(), "fonts/Caladea-Regular.ttf");
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            // Without it the phone's own says the same words.
+        }
+        return serif = made == null ? Typeface.SERIF : made;
+    }
+
     /** {@link #type} at an exact weight (600 for the semibold titles); medium before API 28. */
     static void typeWeight(@NonNull TextView view, float sizeSp, float lineSp, int weight, int color) {
         type(view, sizeSp, lineSp, true, color);
@@ -148,7 +181,7 @@ final class AssistantUi {
     }
 
     static void body(@NonNull TextView v, int color) {
-        type(v, 16f, 24f, false, color);
+        type(v, 16.5f, 24f, false, color);
     }
 
     static void bodySmall(@NonNull TextView v, int color) {
@@ -165,6 +198,15 @@ final class AssistantUi {
 
     static void meta(@NonNull TextView v, int color) {
         type(v, 12f, 16f, false, color);
+    }
+
+    /** A row of a card, and what it says small. */
+    static void row(@NonNull TextView v, int color) {
+        type(v, 16.5f, 22f, false, color);
+    }
+
+    static void rowSmall(@NonNull TextView v, int color) {
+        type(v, 14f, 19f, false, color);
     }
 
     @NonNull
@@ -217,11 +259,6 @@ final class AssistantUi {
     }
 
     /** For a line of words: the ripple keeps to the line. */
-    @NonNull
-    static android.graphics.drawable.Drawable lineRipple(@NonNull Context context) {
-        return lineRipple(context, 10);
-    }
-
     @NonNull
     static android.graphics.drawable.Drawable lineRipple(@NonNull Context context, int radiusDp) {
         return ripple(context, fill(Color.WHITE, dp(context, radiusDp)));

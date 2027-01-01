@@ -290,6 +290,23 @@
             </intent-filter>
         </activity>
 
+        <!-- Android's assistant gesture, once the user chose the launcher as the phone's assistant app. -->
+        <activity
+            android:name=".app.assistant.AssistantCallActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_assistant"
+            android:label="@string/control_bar_kind_assistant"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity-alias
             android:name=".app.api.file.FileShareReceiverActivity"
             android:exported="true"

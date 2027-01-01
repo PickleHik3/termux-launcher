@@ -136,7 +136,7 @@ public class WidgetPaneNeighbourPageTest {
     private static final class Pinned extends android.widget.FrameLayout
             implements WidgetPaneView.PagePinnedLayer {
         Pinned(Activity activity) { super(activity); }
-        @Override public void onHomePageShown(int page) { }
+        @Override public void onHomePageShown() { }
         @Override public boolean holdsPoint(float x, float y) { return false; }
         @Override public boolean yieldsSidewaysSwipe(float x, float y) { return true; }
     }
