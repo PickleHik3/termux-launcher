@@ -799,11 +799,33 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         for (Iterator<Page> it = mPages.iterator(); it.hasNext(); ) {
             Page page = it.next();
             if (live.contains(page.mLevel)) continue;
-            LandingSlide slide = slideOn(page);
-            if (slide != null) slide.finish();
-            removeView(page);
             it.remove();
+            letGo(page);
         }
+    }
+
+    private void letGo(@NonNull Page page) {
+        LandingSlide slide = slideOn(page);
+        if (slide != null) slide.finish();
+        removeView(page);
+    }
+
+    /**
+     * Workspace {@code closed} is no more, and its last pane went to {@code heir}, which has its number, {@code level},
+     * now: the pane stays where it is, so the page under it is the heir's from here on. Before {@link #stands} tells of
+     * it. False where the closed one stood at another level, or is not the one on the screen: a carry has gone on.
+     */
+    boolean passOn(long closed, long heir, int level) {
+        Page kept = pageOn(level);
+        if (kept == null || kept.mWho != closed || frontLevel() != level) return false;
+        for (Iterator<Page> it = mPages.iterator(); it.hasNext(); ) {
+            Page page = it.next();
+            if (page.mWho != heir) continue;
+            it.remove();
+            letGo(page);
+        }
+        kept.mWho = heir;
+        return true;
     }
 
     /** Who stands at {@code level} in {@code order}: a Workspace's own mark, or one for a level that has none. */
@@ -4339,7 +4361,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull final FloatLayer mFloats;
         @Nullable private TextView mNewTerminal;
         /** The Workspace this page shows ({@link #whoAt}), and the level that one stands at now. */
-        final long mWho;
+        long mWho;
         int mLevel;
 
         Page(@NonNull Context context, long who) {

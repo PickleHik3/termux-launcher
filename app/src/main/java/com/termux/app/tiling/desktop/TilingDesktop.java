@@ -4150,7 +4150,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void tellOrder() {
         long[] order = new long[mStack.workspaceCount()];
         for (int i = 0; i < order.length; i++) order[i] = mStack.workspace(i + 1).uid();
+        passOnFront();
         mView.stands(order);
+    }
+
+    /** The Workspace in front closed as its last pane went to the one that has its number now: what was drawn stays under it. */
+    private void passOnFront() {
+        Drawn left = mDrawn.get(mDrawnFront);
+        int level = currentLevel();
+        TilingWorkspace front = mStack.workspace(level);
+        if (left == null || left.page == null || front == null || mStack.numberOfUid(mDrawnFront) != 0) return;
+        boolean went = false;
+        for (TilingPane pane : front.panes()) went |= left.page.panes.contains(pane.id());
+        if (!went || !mView.passOn(mDrawnFront, front.uid(), level)) return;
+        mDrawn.remove(mDrawnFront);
+        mDrawn.put(front.uid(), left);
+        mDrawnFront = front.uid();
     }
 
     private static void noteTabInView(@NonNull Drawn drawn, @NonNull ShownLayout.Shown shown) {
@@ -5607,7 +5622,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         tellTitleLine(current, frontLined, mView.panesSliding() && !mView.floatOnItsWay(current));
         android.os.Trace.endSection();
         mBareFront = frontLined;
-        mBareFrontWho = current == 0 ? 0L : mStack.workspace(current).uid();
+        mDrawnFront = current == 0 ? 0L : mStack.workspace(current).uid();
         mWindowFront = frontWindow;
         tellTitleLineShare();
         android.os.Trace.beginSection("Render.bareGround");
@@ -7051,11 +7066,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     private long mBareFront = TilingStack.NO_PANE;
     /** The Workspace in front at the last render, by who it is; 0 for Home. */
-    private long mBareFrontWho;
+    private long mDrawnFront;
 
     /** The level it stands at now; 0 for Home, and for one that closed. */
     private int bareFrontPage() {
-        return mBareFrontWho == 0L ? 0 : mStack.numberOfUid(mBareFrontWho);
+        return mDrawnFront == 0L ? 0 : mStack.numberOfUid(mDrawnFront);
     }
 
     /** The focused pane of the window in front, bare or split, or the full-screen pane; none on a Display. */

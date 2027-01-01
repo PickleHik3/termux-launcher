@@ -9308,6 +9308,36 @@ public class TilingDesktopTest {
         assertEquals(0f, page.getTranslationY(), 0f);
     }
 
+    /** The one window of a Workspace goes to the one below: it stays on the screen and gives the other its room. */
+    @Test public void aLastWindowThatMovesBelowStaysInSight() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        long below = desktop.stack().focusedPaneId();
+        desktop.goTo(Place.workspace(1));
+        idle();
+        animatorScale(1f);
+        long pane = desktop.stack().focusedPaneId();
+        TilingDesktopView.PaneFrame frame = frame(desktop, pane);
+        int[] left = {0};
+        frame.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) { left[0]++; }
+        });
+
+        assertTrue(desktop.onTool("pane.move_down"));
+
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertEquals(Place.workspace(1), desktop.stack().placeOf(below));
+        assertSame(frame, frame(desktop, pane));
+        assertEquals("it never left the screen", 0, left[0]);
+        assertTrue("and is in sight", frame.getGlobalVisibleRect(new android.graphics.Rect()));
+        idle();
+        assertEquals("nor after", 0, left[0]);
+        assertSame(frame, view(desktop).pageAt(1).mFrames.get(pane));
+        assertNotNull(view(desktop).pageAt(1).mFrames.get(below));
+    }
+
     @Test public void goToHomeAndGoToTerminalMoveBetweenHomeAndTheLastWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

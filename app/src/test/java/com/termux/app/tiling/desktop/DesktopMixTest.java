@@ -179,11 +179,14 @@ public class DesktopMixTest {
                 List<Float> atOnce = new ArrayList<>(told);
                 run.settle();
                 if (shown != null) shown.removeOnAttachStateChangeListener(leaves);
-                if (front == 0L || now == 0 || now == number || stack.numberOfUid(front) != now) continue;
-                renumbered++;
-                if (left[0] > 0 && stack.pane(pane) != null && stack.focusedPaneId() == pane && !stack.pane(pane).isFloat())
+                if (front == 0L || now == 0) continue;
+                // The same Workspace, or the one that has its number now and the pane with it.
+                if ((now == number || stack.numberOfUid(front) == now) && left[0] > 0 && stack.pane(pane) != null
+                    && stack.focusedPaneId() == pane && !stack.pane(pane).isFloat())
                     red.add("\nseed " + seed + ": Workspace " + number + " is " + now + " and its window " + pane
                         + " left the screen after " + run.done);
+                if (now == number || stack.numberOfUid(front) != now) continue;
+                renumbered++;
                 float rests = run.desktop.columnAt(now);
                 for (float column : atOnce) if (column != was && column != rests)
                     red.add("\nseed " + seed + ": Workspace " + number + " is " + now + " and shows window " + column

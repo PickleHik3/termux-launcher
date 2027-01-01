@@ -52,24 +52,22 @@ public final class LandingPlan {
 
     /**
      * The answer: home, or the frame the carried pane takes. It is drawn on the page of
-     * Workspace {@link #page} as numbered before the drop, and the pane is on Workspace
-     * {@link #level} after it: they differ when the drop empties a Workspace before it.
+     * Workspace {@link #page} as numbered before the drop: that Workspace may have another number after it, when
+     * the drop empties one above.
      */
     public static final class Landing {
         /** Nothing lands: the carried pane stays on its own slot. */
-        public static final Landing HOME = new Landing(true, 0, 0, null, -1, 0, 0, -1, new ArrayList<Frame>());
+        public static final Landing HOME = new Landing(true, 0, null, -1, 0, 0, -1, new ArrayList<Frame>());
         /**
          * The drop does change something but the plan cannot show it (the carried tile folded away
          * under the keyboard, a Float or minimised pane, a copy that failed): the frame shows
          * nothing, and the real drop runs without the flight home.
          */
-        public static final Landing UNSHOWN = new Landing(true, 0, 0, null, -1, 0, 0, -1, new ArrayList<Frame>());
+        public static final Landing UNSHOWN = new Landing(true, 0, null, -1, 0, 0, -1, new ArrayList<Frame>());
 
         public final boolean home;
         /** The Workspace it lands on, numbered as before the drop: the page the frame is drawn on. */
         public final int page;
-        /** The same Workspace numbered as after the drop: the page its pane is on once let go. */
-        public final int level;
         /**
          * The tile the carried pane stands in after the drop: its own frame, or for a tab join the
          * whole group's, which keeps its size. Null for home.
@@ -87,11 +85,10 @@ public final class LandingPlan {
         /** The panes that shrink or move for it, at their new frames; the carried tile not among them. */
         @NonNull public final List<Frame> giving;
 
-        Landing(boolean home, int page, int level, @Nullable Frame frame, int tabIndex, int tabSpan, int tabCount,
+        Landing(boolean home, int page, @Nullable Frame frame, int tabIndex, int tabSpan, int tabCount,
                 int tabSelected, @NonNull List<Frame> giving) {
             this.home = home;
             this.page = page;
-            this.level = level;
             this.frame = frame;
             this.tabIndex = tabIndex;
             this.tabSpan = tabSpan;
@@ -223,7 +220,7 @@ public final class LandingPlan {
             }
             if (index < 0) count = 0;
         }
-        return new Landing(false, page, number, own, index, span, count, selected, giving);
+        return new Landing(false, page, own, index, span, count, selected, giving);
     }
 
     /**

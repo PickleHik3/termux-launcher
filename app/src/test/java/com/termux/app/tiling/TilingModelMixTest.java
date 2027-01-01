@@ -644,14 +644,14 @@ public class TilingModelMixTest {
                 return;
             }
             int number = mStack.placeOf(id).workspaceNumber();
-            boolean page = plan.page < 1 || plan.page >= uids.length || mStack.numberOfUid(uids[plan.page]) == plan.level;
+            boolean page = plan.page < 1 || plan.page >= uids.length || mStack.numberOfUid(uids[plan.page]) == number;
             LandingPlan.Frame stands = null;
-            for (LandingPlan.Frame each : LandingPlan.frames(mStack, plan.level, mBook, mMetrics, room)) {
+            for (LandingPlan.Frame each : LandingPlan.frames(mStack, number, mBook, mMetrics, room)) {
                 if (each.id == PaneDrop.shownTabOf(mStack, id)) stands = each;
             }
-            must(Rule.LANDS_AS_SHOWN, number == plan.level && page && stands != null && near(stands.left, plan.frame.left)
+            must(Rule.LANDS_AS_SHOWN, page && stands != null && near(stands.left, plan.frame.left)
                 && near(stands.top, plan.frame.top) && near(stands.right, plan.frame.right) && near(stands.bottom, plan.frame.bottom),
-                "the preview stood on " + plan.level + " at " + text(plan.frame) + ", the pane is on " + number + " at "
+                "the preview stood on " + plan.page + " as it was then, at " + text(plan.frame) + ", the pane is on " + number + " at "
                     + (stands == null ? "no place" : text(stands)));
         }
 
