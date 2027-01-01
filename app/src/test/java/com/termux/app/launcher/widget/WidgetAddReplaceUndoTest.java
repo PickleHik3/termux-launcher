@@ -1041,7 +1041,7 @@ public class WidgetAddReplaceUndoTest {
         WidgetPaneController rebuilt = f.newController();
         EditJournal journal = new EditJournal();
         rebuilt.thingProvider().attach(journal);
-        assertTrue("it waits on Android", awaiting(rebuilt));
+        assertTrue("it waits on Android", f.widgets.awaitsAnswer());
 
         // Android never answers: the reservation outlives its age and reconciliation ends it.
         java.lang.reflect.Field started = WidgetAddTransaction.class.getDeclaredField("startedAtMillis");
@@ -1050,16 +1050,10 @@ public class WidgetAddReplaceUndoTest {
             - WidgetProviderReconcilePolicy.PENDING_MAX_AGE_MS - 1000L);
         f.widgets.reconcileProviders();
         assertNull(f.repository.pending());
-        assertFalse("the wait is over", awaiting(rebuilt));
+        assertFalse("the wait is over", f.widgets.awaitsAnswer());
         assertNotNull("the original stays", f.repository.get(old));
         assertNull(f.repository.get(fresh));
         assertEquals("and there is no step", 0, journal.size());
-    }
-
-    private static boolean awaiting(@NonNull WidgetPaneController pane) throws Exception {
-        java.lang.reflect.Field field = WidgetPaneController.class.getDeclaredField("awaitingExternal");
-        field.setAccessible(true);
-        return field.getBoolean(pane);
     }
 
     @Test public void failedCommitDoesNotResumeAsReplacement() {

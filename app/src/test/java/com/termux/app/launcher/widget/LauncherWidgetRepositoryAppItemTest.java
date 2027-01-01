@@ -175,7 +175,7 @@ public class LauncherWidgetRepositoryAppItemTest {
         long revision = repository.revision();
         WidgetAddTransaction reservation = new WidgetAddTransaction("token", 20,
             WidgetTestFixtures.PROVIDER, 0, WidgetAddTransaction.Stage.ALLOCATED,
-            new WidgetCellRect(0, 0, 1, 1), 0, revision, null, new Bundle(), 10);
+            new WidgetCellRect(0, 0, 1, 1), 0, revision, new Bundle(), 10);
         assertTrue(repository.reservePending(revision, reservation));
         LauncherWidgetRecord app = repository.addApp(CLOCK, 0, label("Clock"));
         assertNotNull(app);

@@ -2266,7 +2266,6 @@ public final class LauncherWidgetRepository {
         out.put("cell", encodeCell(value.cell));
         out.put("page", value.page);
         out.put("gridRevision", value.gridRevision);
-        if (value.originToken != null) out.put("origin", value.originToken);
         out.put("options", encodeBundle(value.requestedOptions()));
         out.put("started", value.startedAtMillis);
         if (value.replacesId != 0) out.put("replaces", value.replacesId);
@@ -2284,7 +2283,7 @@ public final class LauncherWidgetRepository {
             value.getLong("profile"), WidgetAddTransaction.Stage.valueOf(value.getString("stage")),
             cell, Math.max(0, value.optInt("page", 0)),
             hasCell ? value.optLong("gridRevision", 0) : 0,
-            value.optString("origin", null), decodeBundle(value.optJSONObject("options")),
+            decodeBundle(value.optJSONObject("options")),
             value.getLong("started"), value.optInt("replaces", 0));
     }
 
