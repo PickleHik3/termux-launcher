@@ -21,7 +21,6 @@ import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.extensions.AssistantExtensions;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
-import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import com.termux.app.assistant.usage.ContextUsage;
@@ -460,8 +459,7 @@ public final class AssistantEngine implements Conversation.Runner {
     /** The launcher's settings registry, the one every door uses. */
     @NonNull
     static SettingsRegistry deviceRegistry(@NonNull Context app) {
-        return LauncherSettings.registry(app, c -> LauncherSettingsAdapters.forDevice(c,
-            () -> TerminalActionDispatcher.getInstance().redressChrome()));
+        return LauncherSettings.registry(app, LauncherSettingsAdapters::forDevice);
     }
 
     static Thread daemon(Runnable r, String name) {
@@ -899,6 +897,27 @@ public final class AssistantEngine implements Conversation.Runner {
         if (!aside) drainWaiting();
     }
 
+    /** The questions that are asked by themselves since the answer before them failed, by their waiting answers; with their chats. */
+    private final java.util.Map<Long, Long> afterFailures = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The user stopped the answer of {@code chatId}: what was to be asked after it by itself is not. */
+    private void stopNext(long chatId) {
+        for (java.util.Map.Entry<Long, Long> each : afterFailures.entrySet()) {
+            if (each.getValue() != chatId) continue;
+            long id = each.getKey();
+            afterFailures.remove(id);
+            try {
+                AssistantMessage waiting = store.message(id);
+                if (waiting == null || !AssistantMessage.STATE_WAITING.equals(waiting.state)) continue;
+                store.updateMessage(id, "", AssistantMessage.STATE_STOPPED, null, clock.getAsLong());
+            } catch (RuntimeException | OutOfMemoryError e) {
+                // As in stopWaiting: the store may be full, and the answer that runs is stopped all the same.
+                Log.e(LOG_TAG, "The next question could not be stopped: " + e);
+            }
+            notifyMessage(chatId, id);
+        }
+    }
+
     /** Starts what waits and finds a place, oldest first, one of each chat; and notes what is left waiting for one. */
     private void drainWaiting() {
         if (!turns.modelReady() && kit.links == null) return;
@@ -1014,6 +1033,7 @@ public final class AssistantEngine implements Conversation.Runner {
         for (long agent : started) stop(agent);
         controlExecutor.execute(() -> {
             for (long agent : waiting) stopWaiting(agent, false);
+            stopNext(chatId);
             g.requests.cancel();
             try {
                 end(g, AnswerEnd.STOPPED);
@@ -1519,7 +1539,14 @@ public final class AssistantEngine implements Conversation.Runner {
             if (started && !g.quiet) store.setAgentNews(g.chatId, true);
         });
         if (ended == null) return;
-        g.sent.end();
+        // It may have been stopped meanwhile: then nothing more is asked.
+        boolean failed = AssistantMessage.STATE_ERROR.equals(ended);
+        if (failed) g.sent.askNext(g.live.messageId(), end.unanswered);
+        List<Long> next = g.sent.end();
+        afterFailures.remove(g.live.messageId());
+        if (failed) for (long waiting : next) afterFailures.put(waiting, g.chatId);
+        // Stopped while this was written: that Stop may have looked before they were there.
+        if (g.live.stopped()) stopNext(g.chatId);
         // One that ends while the chat that started it is at work is that chat's to hear of, and not the user's yet.
         boolean told = !started || !isGenerating(other.parent);
         // Who stopped it sees it gone at once.

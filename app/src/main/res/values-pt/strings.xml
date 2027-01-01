@@ -2392,6 +2392,15 @@
     </plurals>
     <string name="tool_desc_app_open_app_drawer">Abre a gaveta de apps.</string>
     <string name="tool_desc_pane_rename_prompt">Dá um nome ao shell do painel em foco.</string>
+    <string name="separate_terminal">Terminal separado</string>
+    <string name="separate_terminal_closed">Esse terminal foi fechado</string>
+    <string name="tool_pane_separate">Abrir como terminal separado</string>
+    <string name="tool_desc_pane_separate">Com o próprio cartão nos Recentes, para a tela dividida ao lado de um app.</string>
+    <string name="open_terminals">Terminais abertos</string>
+    <string name="open_terminals_description">Os terminais abertos. Um toque abre um deles separado, para a tela dividida ao lado de um app.</string>
+    <string name="open_terminals_title">Terminais</string>
+    <string name="open_terminals_new">Novo terminal</string>
+    <string name="open_terminals_none">Nenhum terminal aberto</string>
     <string name="tool_terminal_share_selected">Compartilhar texto selecionado</string>
     <string name="tool_clipboard_copy_selected">Copiar texto selecionado</string>
     <string name="tool_desc_terminal_share_selected">Compartilha o texto selecionado do terminal com outro app.</string>

@@ -34,6 +34,22 @@ public class PlaceKeyboardTest {
     }
 
     @Test
+    public void theAssistantComesWithTheKeyboardOfThePlaceLeftForIt() {
+        assertTrue(PlaceKeyboard.staysForAssistant(true, true));
+        assertFalse(PlaceKeyboard.staysForAssistant(false, true));
+        assertFalse("a field's goes with its field", PlaceKeyboard.staysForAssistant(true, false));
+    }
+
+    /** A Workspace's keyboard that was up on the Assistant beside it comes back with the Workspace; one raised beside Home ends on Home. */
+    @Test
+    public void homeAfterTheAssistantBesideAWorkspacePutsTheKeyboardAwayForNow() {
+        assertTrue(PlaceKeyboard.onlyAwayForHome(PageKind.HOME, true, true));
+        assertFalse(PlaceKeyboard.onlyAwayForHome(PageKind.HOME, true, false));
+        assertFalse("a field's", PlaceKeyboard.onlyAwayForHome(PageKind.HOME, false, true));
+        assertFalse(PlaceKeyboard.onlyAwayForHome(PageKind.ASSISTANT, true, true));
+    }
+
+    @Test
     public void backClosesTheKeyboardOnHomeOnlyWhenItIsUp() {
         assertTrue(PlaceKeyboard.backClosesKeyboard(HOME, true));
         assertFalse("nothing up, nothing to close", PlaceKeyboard.backClosesKeyboard(HOME, false));

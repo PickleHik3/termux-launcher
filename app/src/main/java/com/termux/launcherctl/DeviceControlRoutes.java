@@ -37,7 +37,6 @@ import com.termux.app.settings.LayoutCommand;
 import com.termux.app.settings.LayoutSettingsAdapter;
 import com.termux.app.settings.LookCommand;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.registry.SettingAdapter;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -133,7 +132,7 @@ final class DeviceControlRoutes {
             case "/v1/layout":
                 return layout(context, arguments);
             case "/v1/config":
-                return ConfigCommand.handleInOneHop(LauncherSettings.registry(context, DeviceControlRoutes::adapters),
+                return ConfigCommand.handleInOneHop(LauncherSettings.registry(context, LauncherSettingsAdapters::forDevice),
                     LauncherSettings.applier(), arguments, LayoutSettingsAdapter.DEVICE);
             case "/v1/volume":
                 return "GET".equals(method) ? volumeList(context) : volumeSet(context, arguments);
@@ -324,18 +323,9 @@ final class DeviceControlRoutes {
 
     // ------------------------------------------------------------------------------------- look
 
-    /** The registry's adapters, redressing the live chrome after a save. */
-    @NonNull
-    private static List<SettingAdapter> adapters(
-            @NonNull Context context) {
-        return LauncherSettingsAdapters.forDevice(context,
-            () -> TerminalActionDispatcher.getInstance().redressChrome());
-    }
-
     /**
-     * {@code launcherctl look}: the look grid, answered by {@link LookCommand}. A change re-dresses
-     * the live chrome on the main thread the way edit mode's Done does; with no
-     * launcher running the grid is written all the same and the next start reads it.
+     * {@code launcherctl look}: the look grid, answered by {@link LookCommand}. What is on the
+     * screen hears the write; with no launcher running the next start reads it.
      */
     @NonNull
     private static JSONObject look(@NonNull Context context, @NonNull JSONObject arguments)
@@ -343,8 +333,8 @@ final class DeviceControlRoutes {
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
         if (preferences == null) return error(503, "unavailable", "The launcher's settings are not ready");
-        return LookCommand.handle(preferences.lookGrid(), LauncherSettingsAdapters.terminalBackground(preferences), arguments,
-            () -> TerminalActionDispatcher.getInstance().redressChrome());
+        return LookCommand.handle(preferences.lookGrid(), LauncherSettingsAdapters.terminalBackground(preferences),
+            arguments);
     }
 
     // ----------------------------------------------------------------------------------- layout
@@ -353,7 +343,7 @@ final class DeviceControlRoutes {
      * {@code launcherctl layout get|set <kind>} (ADR 0020 §10): {@code {"op":"get","kind":k}}
      * answers {@code {"ok":true,"kind":k,"layout":{...}}}; {@code {"op":"set","kind":k,
      * "layout":{...}}} validates the document (400 naming the field), writes it whole on the main
-     * thread through {@link LayoutCommand}, and re-dresses the live chrome once.
+     * thread through {@link LayoutCommand}; the screen hears the write.
      */
     @NonNull
     private static JSONObject layout(@NonNull Context context, @NonNull JSONObject arguments)
@@ -377,11 +367,7 @@ final class DeviceControlRoutes {
         if (json == null) return error(400, "bad_layout", "layout is a JSON object");
         String refused = LayoutCommand.refusal(kind, json);
         if (refused != null) return error(400, "invalid_layout", refused);
-        String failed = callOnMain(() -> {
-            String why = LayoutCommand.set(store, kind, json);
-            if (why == null) TerminalActionDispatcher.getInstance().redressChrome();
-            return why;
-        });
+        String failed = callOnMain(() -> LayoutCommand.set(store, kind, json));
         if (failed != null) return error(400, "invalid_layout", failed);
         return ok().put("kind", kind);
     }

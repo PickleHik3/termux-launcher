@@ -32,7 +32,7 @@ public class AgentLinkTest {
         final List<String> events = new ArrayList<>();
         final StringBuilder words = new StringBuilder();
         final boolean allows;
-        final List<String> steers = new ArrayList<>();
+        final List<String> steers = new ArrayList<>(), taken = new ArrayList<>();
         String session = "";
 
         Notes(boolean allows) {
@@ -61,6 +61,10 @@ public class AgentLinkTest {
 
         @Override public void ends(@NonNull String id, @NonNull String printed, @Nullable Integer exit, boolean failed) {
             events.add("ends" + (failed ? " failed" : "") + (exit == null ? "" : " " + exit));
+        }
+
+        @Override public void taken(@NonNull String text) {
+            taken.add(text);
         }
 
         @NonNull @Override public List<String> heard() {
@@ -256,6 +260,83 @@ public class AgentLinkTest {
         TapedAgent pi = new TapedAgent("pi-make");
         link(CodingAgent.PI, pi, null).close();
         assertTrue(pi.argv + "", pi.argv.containsAll(Arrays.asList("--mode", "rpc", "--extension")) && new File(own.getRoot(), "ask.js").isFile());
+    }
+
+    /**
+     * Pi takes in what waits after a reply that failed, in the same turn, as its agent-session does
+     * ({@code _handlePostAgentRun}); one it tries again by itself is no failure yet.
+     */
+    @Test
+    public void whatPiGoesOnAfterAFailureIsTold() throws Exception {
+        PiWire wire = new PiWire(new AgentWire.Start(new File("/work"), null, null, null, 0, null), new File("ask.js"), new File("tell.js"), null);
+        wire.out = sent -> { };
+        Notes notes = new Notes(true);
+        wire.turnBegins();
+        wire.ask("go");
+        String cut = "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"stopReason\":\"error\",\"errorMessage\":\"Connection lost\"}}";
+        String begins = "{\"type\":\"message_start\",\"message\":{\"role\":\"assistant\"}}", done = "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"stopReason\":\"stop\"}}";
+        String words = "{\"type\":\"message_update\",\"assistantMessageEvent\":{\"type\":\"text_delta\",\"delta\":\"Here.\"}}";
+        for (String each : new String[] {"{\"type\":\"message_start\",\"message\":{\"role\":\"user\"}}", begins, cut, begins, cut,
+            "{\"type\":\"message_start\",\"message\":{\"role\":\"user\"}}", begins, words, done}) assertNull(wire.read(new JSONObject(each), notes));
+        assertEquals("Connection lost\n\nHere.", notes.words.toString());
+        assertEquals(AgentEnd.How.DONE, wire.read(new JSONObject("{\"type\":\"agent_settled\"}"), notes).how);
+    }
+
+    /** As Claude Code 2.1.358, Codex 0.180 and Pi 1.12 were seen to: what was sent in is told when its turn comes, not when they got it. */
+    @Test
+    public void whatEachTakesInIsTold() throws Exception {
+        AgentWire.Start start = new AgentWire.Start(new File("/work"), null, null, null, 0, null);
+        List<JSONObject> sent = new ArrayList<>();
+        Notes notes = new Notes(true);
+        ClaudeWire claude = new ClaudeWire(start);
+        claude.out = sent::add;
+        claude.ask("go");
+        claude.steer("more");
+        String lifecycle = "{\"type\":\"command_lifecycle\",\"command_uuid\":\"%s\",\"state\":\"%s\"}";
+        String first = sent.get(0).getString("uuid"), second = sent.get(1).getString("uuid");
+        for (String each : new String[] {first + " queued", first + " started", second + " queued"}) {
+            assertNull(claude.read(new JSONObject(String.format(lifecycle, (Object[]) each.split(" "))), notes));
+        }
+        assertEquals(Arrays.asList(""), notes.taken);
+        for (String state : new String[] {"started", "cancelled"}) claude.read(new JSONObject(String.format(lifecycle, second, state)), notes);
+        assertEquals(Arrays.asList("", "more"), notes.taken);
+
+        notes.taken.clear();
+        PiWire pi = new PiWire(start, new File("ask.js"), new File("tell.js"), null);
+        pi.out = sent::add;
+        pi.ask("go");
+        pi.steer("more");
+        for (String each : new String[] {"system", "user", "assistant", "toolResult", "user"}) {
+            pi.read(new JSONObject("{\"type\":\"message_start\",\"message\":{\"role\":\"" + each + "\",\"content\":[{\"type\":\"text\",\"text\":\"more\"}]}}"), notes);
+        }
+        assertEquals(Arrays.asList("", "more"), notes.taken);
+
+        notes.taken.clear();
+        CodexWire codex = new CodexWire(start);
+        codex.out = sent::add;
+        codex.open();
+        codex.ask("go");
+        codex.read(new JSONObject("{\"id\":2,\"result\":{\"thread\":{\"id\":\"t\"}}}"), notes);
+        codex.read(new JSONObject("{\"method\":\"turn/started\",\"params\":{\"threadId\":\"t\",\"turn\":{\"id\":\"u\"}}}"), notes);
+        for (String each : new String[] {"t go", "helper more", "t more"}) {
+            String[] of = each.split(" ");
+            codex.read(new JSONObject("{\"method\":\"item/started\",\"params\":{\"threadId\":\"" + of[0]
+                + "\",\"item\":{\"type\":\"userMessage\",\"id\":\"i\",\"content\":[{\"type\":\"text\",\"text\":\"" + of[1] + "\"}]}}}"), notes);
+        }
+        assertEquals(Arrays.asList("", "more"), notes.taken);
+    }
+
+    /** It asks a failed request again by itself: what comes in meanwhile is not told of a failure. */
+    @Test
+    public void aFailurePiTriesAgainIsNotTold() throws Exception {
+        PiWire wire = new PiWire(new AgentWire.Start(new File("/work"), null, null, null, 0, null), new File("ask.js"), new File("tell.js"), null);
+        wire.out = sent -> { };
+        Notes notes = new Notes(true);
+        wire.ask("go");
+        for (String each : new String[] {"{\"type\":\"message_start\",\"message\":{\"role\":\"user\"}}",
+            "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"stopReason\":\"error\",\"errorMessage\":\"Connection lost\"}}",
+            "{\"type\":\"auto_retry_start\",\"attempt\":1}", "{\"type\":\"message_start\",\"message\":{\"role\":\"user\"}}"}) wire.read(new JSONObject(each), notes);
+        assertEquals("", notes.words.toString());
     }
 
     /** Each by a way that adds to the user's own instructions: a flag or setting that replaces them would lose those. */

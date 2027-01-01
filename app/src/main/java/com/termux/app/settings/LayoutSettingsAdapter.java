@@ -38,7 +38,7 @@ import java.util.concurrent.TimeoutException;
  * stands and hands the whole document to {@link LayoutCommand#set}, so the validation, the field
  * named in a refusal and the one write are the {@code layout} verb's. The store asserts the main
  * thread, so the adapter moves every read and save there itself: a caller on the HTTP thread, the
- * Assistant or restore posts nothing. The chrome re-dress follows a save.
+ * Assistant or restore posts nothing. The screen hears the store.
  */
 public final class LayoutSettingsAdapter implements SettingAdapter {
 
@@ -97,13 +97,10 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
 
     @NonNull private final LayoutStore mStore;
     @NonNull private final Main mMain;
-    @NonNull private final Runnable mRedress;
 
-    LayoutSettingsAdapter(@NonNull LayoutStore store, @NonNull Main main,
-                          @NonNull Runnable redress) {
+    LayoutSettingsAdapter(@NonNull LayoutStore store, @NonNull Main main) {
         mStore = store;
         mMain = main;
-        mRedress = redress;
     }
 
     /** An id's document and the path of the field inside it. */
@@ -338,7 +335,7 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
             root.toString(), existing == null ? "" : String.valueOf(existing));
     }
 
-    /** Main thread: the candidate saved through the verb's own set, then the re-dress. */
+    /** Main thread: the candidate saved through the verb's own set. */
     @NonNull
     private SettingsRegistry.Outcome save(@NonNull SettingDeclaration declaration,
                                           @NonNull Target target, @NonNull String text)
@@ -349,7 +346,6 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
                 : new SettingsRegistry.Refusal("the layouts are not ready", null);
         String refused = LayoutCommand.set(mStore, target.document, candidate.json);
         if (refused != null) return new SettingsRegistry.Refusal(refused, null);
-        mRedress.run();
         String now = read(target);
         return new SettingsRegistry.Change(declaration, candidate.old, now == null ? text : now);
     }
@@ -364,7 +360,6 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
                 : new SettingsRegistry.Refusal("the layouts are not ready", null);
         String refused = LayoutCommand.set(mStore, target.document, candidate.json);
         if (refused != null) return new SettingsRegistry.Refusal(refused, null);
-        mRedress.run();
         String now = read(target);
         return new SettingsRegistry.Change(declaration, candidate.old, now == null ? "" : now);
     }

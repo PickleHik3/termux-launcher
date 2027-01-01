@@ -40,6 +40,7 @@
     <string name="palette_words_assistant_share_terminal">add a file, picture or document, let the ai see a terminal</string>
     <string name="palette_words_assistant_model">choose ai|switch model|llm</string>
     <string name="palette_words_pane_rename_prompt">name terminal|change title</string>
+    <string name="palette_words_pane_separate">pop out|detach|split screen|recents|own window|activity|standalone|side by side</string>
     <string name="palette_words_extra_keys_edit">customise keys|shortcut buttons</string>
     <string name="palette_words_app_key_inspector">test keys|what key pressed</string>
     <string name="palette_hint_settings">Settings</string>

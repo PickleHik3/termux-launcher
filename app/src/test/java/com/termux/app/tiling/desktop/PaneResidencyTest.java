@@ -38,19 +38,31 @@ public class PaneResidencyTest {
     @Test
     public void thePlaceInFrontAndItsNeighboursHoldViews() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 2, NONE);
+        residency.begin(0L, 2, 2, NONE);
         assertEquals(new HashSet<>(Arrays.asList(1, 2, 3)), residency.holdLevels(0, 5));
+    }
+
+    /** From the Assistant beside Workspace 3 Home is one turn away, and a small step down in the list of places is not. */
+    @Test
+    public void aPlaceATurnAwayIsHeldHoweverFarItsLevelIs() {
+        PaneResidency residency = new PaneResidency(PONG);
+        residency.begin(0L, 3, 0, NONE);
+        assertEquals(new HashSet<>(Arrays.asList(0, 2, 3, 4)), residency.holdLevels(0, 5));
+        assertEquals(1f, residency.levelDistance(0), 0f);
+        assertEquals(2f, residency.levelDistance(1), 0f);
+        residency.begin(0L, 3, 3, NONE);
+        assertEquals("the centre itself", 0f, residency.levelDistance(3), 0f);
     }
 
     /** Review P2-1: a place exactly two away leaves after the dwell; it does not stay for good. */
     @Test
     public void aPlaceTwoAwayLeavesAfterItsDwell() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 2, NONE);
+        residency.begin(0L, 2, 2, NONE);
         residency.holdLevels(0, 5);
-        residency.begin(100L, 3, NONE);
+        residency.begin(100L, 3, 3, NONE);
         assertTrue("waiting out its dwell", residency.holdLevels(0, 5).contains(1));
-        residency.begin(100L + GlassResidency.DWELL_MS, 3, NONE);
+        residency.begin(100L + GlassResidency.DWELL_MS, 3, 3, NONE);
         assertFalse(residency.holdLevels(0, 5).contains(1));
     }
 
@@ -58,11 +70,11 @@ public class PaneResidencyTest {
     @Test
     public void placesBeyondTheAdjacentRingAreCappedByTheTier() {
         PaneResidency residency = new PaneResidency(SMALL);
-        residency.begin(0L, 1, NONE);
+        residency.begin(0L, 1, 1, NONE);
         residency.holdLevels(1, 5);
-        residency.begin(10L, 2, NONE);
+        residency.begin(10L, 2, 2, NONE);
         residency.holdLevels(1, 5);
-        residency.begin(20L, 4, NONE);
+        residency.begin(20L, 4, 4, NONE);
         // 4 in front, 3 and 5 beside it; 1 and 2 wait out their dwell, but the small tier keeps one.
         assertEquals(new HashSet<>(Arrays.asList(2, 3, 4, 5)), residency.holdLevels(1, 5));
     }
@@ -70,7 +82,7 @@ public class PaneResidencyTest {
     @Test
     public void aPredictedLandingIsHeldAheadOfTheJump() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 1, Collections.singleton(5));
+        residency.begin(0L, 1, 1, Collections.singleton(5));
         assertTrue(residency.holdLevels(0, 5).contains(5));
         assertTrue(residency.isLanding(5));
     }
@@ -78,7 +90,7 @@ public class PaneResidencyTest {
     @Test
     public void aTileIsLiveOnTheParityRouteWithNoArea() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 1, NONE);
+        residency.begin(0L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         residency.note(10, 0f, false, GlassResidency.Surface.TILE, 5_000_000L, 1, true);
         residency.note(11, 0.5f, false, GlassResidency.Surface.TILE, 5_000_000L, 1, true);
@@ -93,7 +105,7 @@ public class PaneResidencyTest {
     @Test
     public void aFloatTakesTheEffectRouteGroupedByItsPlace() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 1, NONE);
+        residency.begin(0L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         residency.note(20, 0f, false, GlassResidency.Surface.FLOAT, 6_000L, 1, true);
         residency.note(21, 0f, false, GlassResidency.Surface.FLOAT, 3_000L, PaneResidency.PINNED_LEVEL, true);
@@ -111,7 +123,7 @@ public class PaneResidencyTest {
     @Test
     public void theAreaBudgetComesFromTheResidentBudget() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 1, NONE);
+        residency.begin(0L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         PaneResidency.Commit commit = residency.commit(1080, 2412);
         assertEquals((LiveBackdrop.residentBudgetBytes(PONG, 1080, 2412) - LiveBackdrop.BUDGET_BYTES) / 4L,
@@ -122,7 +134,7 @@ public class PaneResidencyTest {
     @Test
     public void aColumnThatNeverEnteredHoldsNothingAndIsNotRouted() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 1, NONE);
+        residency.begin(0L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         assertFalse(residency.holdsPane(40, 1.5f, false));
         residency.note(40, 1.5f, false, GlassResidency.Surface.TILE, 4_000L, 1, false);
@@ -134,11 +146,11 @@ public class PaneResidencyTest {
     @Test
     public void aColumnScrolledIntoTheBandKeepsItsViews() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 1, NONE);
+        residency.begin(0L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         residency.note(40, 1f, false, GlassResidency.Surface.TILE, 4_000L, 1, true);
         residency.commit(1080, 2412);
-        residency.begin(500L, 1, NONE);
+        residency.begin(500L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         assertTrue(residency.holdsPane(40, 1.8f, false));
         assertTrue("beyond the leave ring it waits out the dwell", residency.holdsPane(40, 3f, false));
@@ -147,18 +159,18 @@ public class PaneResidencyTest {
     @Test
     public void theWarmCapLetsAColumnGoAndAsksForAnotherRender() {
         PaneResidency residency = new PaneResidency(SMALL);
-        residency.begin(0L, 1, NONE);
+        residency.begin(0L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         for (long id = 1; id <= 6; id++) residency.note(id, 1f, false, GlassResidency.Surface.TILE, 1L, 1, true);
         residency.commit(1080, 2412);
-        residency.begin(10L, 1, NONE);
+        residency.begin(10L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         for (long id = 1; id <= 6; id++) {
             residency.note(id, 1f + id / 10f, false, GlassResidency.Surface.TILE, 1L, 1, true);
         }
         PaneResidency.Commit commit = residency.commit(1080, 2412);
         assertTrue(commit.rerender);
-        residency.begin(20L, 1, NONE);
+        residency.begin(20L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         assertFalse(residency.holdsPane(6, 1.6f, false));
         assertFalse(residency.holdsPane(5, 1.5f, false));
@@ -172,7 +184,7 @@ public class PaneResidencyTest {
     @Test
     public void aFarPlacesPanesCountAgainstTheWarmCap() {
         PaneResidency residency = new PaneResidency(SMALL);
-        residency.begin(0L, 3, NONE);
+        residency.begin(0L, 3, 3, NONE);
         residency.holdLevels(1, 5);
         for (long id = 1; id <= 8; id++) {
             residency.note(id, 1f, false, id <= 6 ? GlassResidency.Surface.TILE : GlassResidency.Surface.FLOAT,
@@ -180,7 +192,7 @@ public class PaneResidencyTest {
         }
         residency.commit(1080, 2412);
         // Workspace 4 in front: Workspace 2 is two away, waiting out its dwell, still built.
-        residency.begin(10L, 4, NONE);
+        residency.begin(10L, 4, 4, NONE);
         residency.holdLevels(1, 5);
         for (long id = 1; id <= 8; id++) {
             residency.note(id, 2f, false, id <= 6 ? GlassResidency.Surface.TILE : GlassResidency.Surface.FLOAT,
@@ -188,7 +200,7 @@ public class PaneResidencyTest {
         }
         PaneResidency.Commit commit = residency.commit(1080, 2412);
         assertTrue("the cap let four go: render again", commit.rerender);
-        residency.begin(20L, 4, NONE);
+        residency.begin(20L, 4, 4, NONE);
         residency.holdLevels(1, 5);
         int held = 0;
         for (long id = 1; id <= 8; id++) if (residency.holdsPane(id, 2f, false)) held++;
@@ -199,11 +211,11 @@ public class PaneResidencyTest {
     @Test
     public void provisionalRoutesKeepWhatRestGaveAndAddOnlyNewPanes() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 1, NONE);
+        residency.begin(0L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         residency.note(20, 0f, false, GlassResidency.Surface.FLOAT, 6_000L, 1, true);
         Map<String, GlassRegistry.Routing> rest = residency.commit(1080, 2412).routes;
-        residency.begin(10L, 2, NONE);
+        residency.begin(10L, 2, 2, NONE);
         residency.holdLevels(0, 3);
         residency.note(20, 1f, false, GlassResidency.Surface.FLOAT, 6_000L, 1, true);
         residency.note(30, 0f, false, GlassResidency.Surface.FLOAT, 5_000L, 2, true);
@@ -217,30 +229,30 @@ public class PaneResidencyTest {
     @Test
     public void aRunningLowTrimKeepsOnlyThePlaceInFrontUntilResume() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 2, NONE);
+        residency.begin(0L, 2, 2, NONE);
         residency.holdLevels(0, 5);
         residency.trim(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
-        residency.begin(10L, 2, NONE);
+        residency.begin(10L, 2, 2, NONE);
         assertEquals(Collections.singleton(2), residency.holdLevels(0, 5));
         assertTrue(residency.resumed());
         assertFalse("nothing to rebuild the second time", residency.resumed());
-        residency.begin(20L, 2, NONE);
+        residency.begin(20L, 2, 2, NONE);
         assertEquals(new HashSet<>(Arrays.asList(1, 2, 3)), residency.holdLevels(0, 5));
     }
 
     @Test
     public void aModerateTrimLetsTheBandGo() {
         PaneResidency residency = new PaneResidency(PONG);
-        residency.begin(0L, 1, NONE);
+        residency.begin(0L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         residency.note(40, 1f, false, GlassResidency.Surface.TILE, 1L, 1, true);
         residency.commit(1080, 2412);
-        residency.begin(10L, 1, NONE);
+        residency.begin(10L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         residency.note(40, 1.5f, false, GlassResidency.Surface.TILE, 1L, 1, true);
         residency.commit(1080, 2412);
         residency.trim(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE);
-        residency.begin(20L, 1, NONE);
+        residency.begin(20L, 1, 1, NONE);
         residency.holdLevels(0, 3);
         assertFalse(residency.holdsPane(40, 1.5f, false));
     }

@@ -146,6 +146,7 @@ public final class SessionReports extends TermuxTerminalSessionClientBase {
     @Override
     public void onTitleChanged(@NonNull TerminalSession session) {
         tell(session, screen -> screen.onTitleChanged(session));
+        OpenTerminalsWidget.changed(mService);
         // The Assistant's list of shared terminals names them by their titles; it is the launcher's.
         ShellScreen launcher = lastTakingLooseShells();
         if (launcher != null && launcher.isVisible()) mListing.accept(session);

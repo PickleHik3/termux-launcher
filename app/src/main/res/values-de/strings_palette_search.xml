@@ -38,6 +38,7 @@
     <string name="palette_words_assistant_share_terminal">Datei, Bild oder Dokument hinzufügen, KI ein Terminal zeigen</string>
     <string name="palette_words_assistant_model">KI wählen|Modell wechseln|LLM</string>
     <string name="palette_words_pane_rename_prompt">Terminal benennen|Titel ändern</string>
+    <string name="palette_words_pane_separate">herauslösen|abtrennen|geteilter bildschirm|übersicht|eigenes fenster|eigenständig|nebeneinander</string>
     <string name="palette_words_extra_keys_edit">Tasten anpassen|Schnelltasten</string>
     <string name="palette_words_app_key_inspector">Tasten testen|welche Taste gedrückt</string>
     <string name="palette_hint_settings">Einstellungen</string>

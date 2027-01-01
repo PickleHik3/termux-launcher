@@ -33,6 +33,8 @@ final class CodexWire extends AgentWire {
     private int asked = THREAD;
     private String thread = "", turn = "", waits = null, trouble = "";
     private volatile boolean interrupted;
+    /** What it takes in next is the question of the turn. */
+    private boolean asks;
 
     CodexWire(@NonNull Start start) {
         super(start);
@@ -72,6 +74,7 @@ final class CodexWire extends AgentWire {
         interrupted = false;
         trouble = "";
         turn = "";
+        asks = true;
         if (thread.isEmpty()) {
             waits = text;
             return;
@@ -123,6 +126,10 @@ final class CodexWire extends AgentWire {
                 if ("agentMessage".equals(item.optString("type"))) {
                     if (own) block();
                     return null;
+                }
+                if (own && "userMessage".equals(item.optString("type"))) {
+                    host.taken(asks ? "" : words(item.opt("content")));
+                    asks = false;
                 }
                 List<AgentCall> calls = calls(item, start.folder.getPath());
                 if (calls.isEmpty()) return null;

@@ -157,6 +157,7 @@ default); the rest take no arguments.
 | `pane.fullscreen` | Full screen ¹ | `leader+F` |
 | `pane.float` | Float pane ¹ | `leader+V` |
 | `pane.pop_out` | Pop out pane ¹ | `leader+O` |
+| `pane.separate` | Open as separate terminal |  |
 | `pane.tab` | Tab with neighbour ¹ | `leader+G` |
 | `pane.rename` | Rename pane |  |
 | `pane.rename_prompt` | Rename pane… |  |

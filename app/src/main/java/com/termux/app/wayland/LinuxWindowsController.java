@@ -229,6 +229,7 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         int fitSlotH;
         /** The scale in force when it last reported its drawn size: the one that size is in px of. */
         float drawnScale;
+        /** The button a mouse holds down in it, 0 for none. */
         int mouseButton;
         final int[] slots = new int[MAX_POINTS];
         final float[] xs = new float[MAX_POINTS];
@@ -2513,7 +2514,9 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
 
     /** The whole MotionEvent in one call: a second finger going down is one wl_touch frame. */
     private boolean onTouch(@NonNull Win w, @NonNull MotionEvent e) {
-        if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return onMouse(w, e);
+        // A view that leaves the screen mid-touch gets a cancel Android makes up, which does not say that a mouse held it.
+        if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE || w.mouseButton != 0 && e.getActionMasked() == MotionEvent.ACTION_CANCEL)
+            return onMouse(w, e);
         int action = e.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             tapped(w);
@@ -2601,7 +2604,8 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                sendPointer(w, ILinuxWindows.POINTER_BUTTON_UP, w.mouseButton, e.getX(), e.getY(), e.getEventTime());
+                if (w.mouseButton != 0) sendPointer(w, ILinuxWindows.POINTER_BUTTON_UP, w.mouseButton, e.getX(), e.getY(), e.getEventTime());
+                w.mouseButton = 0;
                 return true;
             default:
                 return true;

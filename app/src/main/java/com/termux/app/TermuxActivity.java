@@ -805,14 +805,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         PlaceLayoutStore store = placeLayoutStore();
         boolean home = place == com.termux.app.page.PageKind.HOME;
         return new com.termux.app.page.Rest.Inputs.Builder()
-            .keyboardRemembered(store != null && place != null && (home
-                ? homePageKeyboardRemembered(store) : store.wasKeyboardOpen(place)))
+            .keyboardRemembered(store != null && place != null && (home ? homePageKeyboardRemembered(store)
+                : place == com.termux.app.page.PageKind.ASSISTANT && !mResting.is(place) ? keyboardStaysForAssistant()
+                : store.wasKeyboardOpen(place)))
             .inAppKeyboard(isInAppKeyboardEnabled())
             .floatFocused(mPaneController != null && mPaneController.focusedHomeFloat() != null)
             .androidKeyboard(mPreferences != null && mPreferences.isX11AndroidKeyboardEnabled())
             .displayRunning(mDisplayServer.isRunning())
             .mouseMode(mFrameContent != null && isMouseMode())
             .build();
+    }
+
+    /** Whether the Assistant's page, come to from here, has its keyboard up: as it stands now. */
+    private boolean keyboardStaysForAssistant() {
+        return com.termux.app.place.PlaceKeyboard.staysForAssistant(committedKeyboardVisible(), keyboardIsYours());
+    }
+
+    /** Whether you raised the keyboard that is up or away now, rather than a field, an entry or a mode. */
+    private boolean keyboardIsYours() {
+        return mInAppKeyboard != null && mInAppKeyboard.owner().owner() == KeyboardOwner.Raiser.USER;
     }
 
     /** The front page's rest now; null when the front is not a contract page. */
@@ -11420,14 +11431,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * as a commit of that place would ({@link #onFrontCommitted}). On Home, a keyboard you raised
      * is parked for Home, not ended: an end would forget it and remember the keyboard down, and the
      * first Workspace in front brings it back. On a Workspace, one remembered away for Home comes
-     * back now. A Home that wants the keyboard keeps the wall's rule. Whether it
-     * answered.
+     * back now. The Assistant in front has it as you left it there. A Home that wants the keyboard keeps the wall's
+     * rule. Whether it answered.
      */
     private boolean syncTrmxKeyboardForRestoredFront() {
         if (mTilingDesktop == null) return false;
         boolean home = mTilingDesktop.front().isHome();
-        if (home && restWantsKeyboard(com.termux.app.page.PageKind.HOME)) return false;
-        mInAppKeyboard.onOwnerEvent(home
+        boolean assistant = home && aiPagePlace().inFront();
+        if (home && !assistant && restWantsKeyboard(com.termux.app.page.PageKind.HOME)) return false;
+        if (!assistant) mInAppKeyboard.onOwnerEvent(home
                 ? com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_ARRIVED
                 : com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_LEFT,
             com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
@@ -12235,7 +12247,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 int value = Math.max(0, Math.min(100, percent));
                 if (value == mPreferences.getTerminalWallpaperDim()) return;
                 mPreferences.setTerminalWallpaperDim(value);
-                redressChromeFromState(false);
             }
 
             @Override public int homeDim() {
@@ -12247,7 +12258,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 int value = Math.max(0, Math.min(100, percent));
                 if (value == mPreferences.getHomeWallpaperDim()) return;
                 mPreferences.setHomeWallpaperDim(value);
-                redressChromeFromState(false);
             }
 
             @Override public boolean drift() {
@@ -12622,9 +12632,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (size == null) break;
                         com.termux.app.place.layout.LayoutStore.shared(TermuxActivity.this)
                             .updateSizes(size::into);
-                        applyHomeSettings();
-                        syncPlaceLayout();
-                        mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
                         break;
                     }
                     case MONOCHROME:
@@ -12988,7 +12995,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences.getSharedPreferences());
             mTrmxLooks = new com.termux.app.look.StoredTrmxLookStore(mTrmxLookBacking,
                 java.util.Collections.singletonList(com.termux.app.look.TrmxLooks.shipped()),
-                com.termux.app.look.StoredTrmxLookStore.physicalOver(mPreferences));
+                com.termux.app.look.StoredTrmxLookStore.physicalOver(mPreferences), mArrangementAutosaveHandler::post);
             mTrmxTintWorn = mTrmxLooks.tint();
             mTrmxCornersWorn = mTrmxLooks.cornerRadiusDp();
             mTrmxLooks.addListener(() -> {
@@ -16329,8 +16336,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         // Last, so every surface above has had the stroke: on Home with the keyboard up, a typed
-        // character no binding took opens the palette with it (spec §5.2). Code points only — a
-        // key event reaches here as one after the bindings have passed it by.
+        // character no binding took opens the palette with it (spec §5.2), and on the Assistant it goes into the
+        // message field. Code points only — a key event reaches here as one after the bindings have passed it by.
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
             @Override public boolean onBack() { return false; }
             // None: it draws nothing of its own; the palette it opens is the palette's overlay.
@@ -16339,6 +16346,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return false;
             }
             @Override public boolean onCodePoint(int codePoint, boolean ctrlDown) {
+                if (mPaneWallController != null && aiPagePlace().inFront() && !registry.anyOpen()
+                        && mPaneWallController.assistantView() instanceof com.termux.app.assistant.AssistantPageView
+                        && ((com.termux.app.assistant.AssistantPageView) mPaneWallController.assistantView())
+                            .typesUnfocused(codePoint, ctrlDown)) return true;
                 boolean floatFocused = mPaneController != null
                     && mPaneController.focusedHomeFloat() != null;
                 return com.termux.app.terminal.CommandPaletteHomeTyping.offer(codePoint, ctrlDown,
@@ -17797,11 +17808,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * The frame of the Linux window focused on the Trmx desktop ({@link
      * com.termux.app.tiling.desktop.TilingDesktop#focusedLinuxWindow}), which types like a page;
-     * null while no Linux window has its focus.
+     * null while no Linux window has its focus, or the one that has it on Home stands behind the Assistant.
      */
     @Nullable
     private com.termux.app.terminal.inappkeyboard.TypingPage trmxLinuxTypingPage() {
-        if (mTilingDesktop == null || mLinuxWindows == null) return null;
+        if (mTilingDesktop == null || mLinuxWindows == null || aiPagePlace().inFront()) return null;
         long id = mTilingDesktop.focusedLinuxWindow();
         return id == 0L ? null : mLinuxWindows.paneFrame(id);
     }
@@ -18883,7 +18894,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return shell != null
             && com.termux.app.terminal.ServiceShellAdoption.canBecomeTile(shell.mSessionName,
                 mTerminalWidgets.isWidgetShell(shell)
-                    || com.termux.app.assistant.AssistantShells.shared().owns(shell),
+                    || com.termux.app.assistant.AssistantShells.shared().owns(shell)
+                    || com.termux.app.terminal.SeparateTerminals.shared().holds(shell.mHandle),
                 mPaneController != null && mPaneController.windowOf(shell) != null);
     }
 
@@ -18935,7 +18947,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.page.PageKind left = mResting.kind();
         boolean change = page != left && remember;
         if (change) rememberPlaceKeyboard(left, com.termux.app.place.PlaceKeyboard.leftUp(leavingKeyboardUp,
-            mInAppKeyboard != null && mInAppKeyboard.owner().heldByPageRaiser(), mInFront.workspace()));
+            mInAppKeyboard != null && mInAppKeyboard.owner().heldByPageRaiser(),
+            mInFront.workspace() || page == com.termux.app.page.PageKind.ASSISTANT));
+        if (change && page == com.termux.app.page.PageKind.ASSISTANT) rememberPlaceKeyboard(page,
+            com.termux.app.place.PlaceKeyboard.staysForAssistant(leavingKeyboardUp, keyboardIsYours()));
         commitWallPage(page);
         // What the page left's raiser held up ends with it (the rest below takes it down, or keeps
         // it as its own); what the arriving page's raised stays (KeyboardOwner.onPageCommitted).
@@ -18990,6 +19005,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // confirmation, and a travel preview under it lands through mLandTravelKeyboardRunnable.
         if (mInAppKeyboard == null || keepUp) return;
         boolean wanted = restWantsKeyboard(page);
+        // Before the look at what is up: one parked for a hardware keyboard is away for Home from here on as well.
+        if (!wanted && com.termux.app.place.PlaceKeyboard.onlyAwayForHome(page, keyboardIsYours(),
+                mTilingDesktop != null && mTilingDesktop.assistantStandsBy() > 0)) {
+            mInAppKeyboard.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, TermuxInAppKeyboard.ShowReason.RETURN,
+                TermuxInAppKeyboard.HideReason.WALL_PAGE);
+            return;
+        }
         // A keyboard the slide pre-rolled is only a preview: the place wanting it confirms it here,
         // as the show the travel stood in for (it lands without redoing the travel's work).
         if (mInAppKeyboard.isHeadingUp() == wanted && !(wanted && mInAppKeyboard.isShownForTravel())) return;
@@ -19310,7 +19332,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * becomes the layout, the keyboard the page wants and the content's room among it.
      */
     private void settlePlaceChrome(@NonNull com.termux.app.page.PageKind page) {
-        if (page == com.termux.app.page.PageKind.HOME && mTilingDesktop != null) mTilingDesktop.onRowOnHome();
         // A landing still waiting for its post lands first, so this settle reads it done.
         flushLandedFrameSettle();
         Trace.beginSection("Wall.settleChrome");
@@ -19320,6 +19341,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPlacePassGate.end();
             Trace.endSection();
         }
+        // After the keyboard, which Home's arrival puts away by where the Assistant stood.
+        if (page == com.termux.app.page.PageKind.HOME && mTilingDesktop != null) mTilingDesktop.onRowOnHome();
         // The keyboard put away is measured once the landed frame is out, so the next swipe's
         // first frame shows it without laying it out from scratch.
         getWindow().getDecorView().removeCallbacks(mKeyboardPrewarmRunnable);
@@ -21515,8 +21538,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void raiseKeyboardForNewFloat() {
         if (mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isHeadingUp()) {
-            mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                .ShowReason.TEXT_ENTRY);
+            mInAppKeyboard.showForNewTerminal();
         }
     }
 
@@ -23825,8 +23847,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Show the window that owns {@code session} and focus that pane. A brand-new shell (not in any
-     * window yet) becomes its own new session with a single window.
+     * Opens a shell that is in no window yet as a tile and goes to it. One that has its window keeps it, focused or not.
      * @return true if the focused session changed.
      */
     boolean activateSessionInPanes(TerminalSession session) {
@@ -23839,41 +23860,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 + (previousFocused == null ? -1 : previousFocused.getPid()),
                 new Throwable("activateSessionInPanes"));
         }
-        com.termux.app.terminal.TerminalPaneController.Window w = mPaneController.windowOf(session);
-        if (w != null && (w.isTerminalWidgetFloat() || w.isAssistantFloat())) {
-            // A Terminal widget's shell, or the Assistant's, takes focus by a tap on it and no other way: a
-            // return to the launcher (whose fallback is the newest shell, often a widget's) never
-            // hands the keyboard to a widget, least of all one off the page in view.
-            return false;
-        }
-        if (w != null && w.isWorkspacePaneFloat()) {
-            // A Workspace pane's shell is focused by its Workspace (TilingDesktop.applyFocus),
-            // never through here. Refused as it always was; unknown whether any caller relies on
-            // the refusal, so it is kept.
-            return false;
-        }
-        if (w == null) {
-            // A shell nobody drew yet (a plug-in's, a script's, a notification's): it opens as a
-            // tile after the focused pane and is gone to. A scratchpad's or a Terminal widget's
-            // shell is no window of this kind.
-            if (!canBecomeTile(session)) return false;
-            if (!adoptShellIntoTile(session, true)) return false;
-            if (getTermuxTerminalSessionClient() != null) {
-                getTermuxTerminalSessionClient().checkForFontAndColors();
-                getTermuxTerminalSessionClient().applyClipboardCleanupPreference();
-            }
-            rebuildDrawerSessions();
-            return previousFocused != session;
-        }
-        mPaneController.showWindow(w);
-        mPaneController.focusSession(session);
-        // Apply font/colours (nerd-font typeface) to every populated pane.
+        // A shell that has its place is focused there: a Terminal widget's or the Assistant's by a tap on it and no
+        // other way, so a return to the launcher (whose fallback is the newest shell, often a widget's) never hands
+        // the keyboard to a widget, least of all one off the page in view; a Workspace pane's by its Workspace
+        // (TilingDesktop.applyFocus).
+        if (mPaneController.windowOf(session) != null) return false;
+        // A shell nobody drew yet (a plug-in's, a script's, a notification's): it opens as a
+        // tile after the focused pane and is gone to. A scratchpad's or a Terminal widget's
+        // shell is no window of this kind.
+        if (!canBecomeTile(session)) return false;
+        if (!adoptShellIntoTile(session, true)) return false;
         if (getTermuxTerminalSessionClient() != null) {
             getTermuxTerminalSessionClient().checkForFontAndColors();
             getTermuxTerminalSessionClient().applyClipboardCleanupPreference();
         }
-        for (TerminalView v : getTerminalPaneViews())
-            if (v.getCurrentSession() != null) v.onScreenUpdated();
         rebuildDrawerSessions();
         return previousFocused != session;
     }
@@ -25090,6 +25090,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             case GLASS:
                 updateTerminalGlassFrost();
                 mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+                break;
+            case CHROME:
+                redressChromeFromState(false);
                 break;
             case RECENTS:
                 syncRecentsVisibilityPolicy();
@@ -26851,7 +26854,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // so unplugging on Home brings nothing back until the Workspace returns.
         boolean up = mInAppKeyboard.isVisible() || mInAppKeyboard.owner().away()
             == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away.HARDWARE;
-        if (com.termux.app.controlbar.TrmxKeyboardRest.downOnHomeCommitted(fromHome, home, up)) {
+        if (com.termux.app.controlbar.TrmxKeyboardRest.downOnHomeCommitted(fromHome, home, up,
+                aiPagePlace().besideWorkspace() && keyboardIsYours())) {
             mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_ARRIVED,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
@@ -27162,8 +27166,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 return;
             }
-            // Home's rule only: with a Workspace in front Home is not there.
-            if (homeInFrontNow()) feedHomeTerminalKeyboard(event);
+            // Home's rule only: with a Workspace or the Assistant in front Home is not there, and the keyboard is theirs.
+            if (homePageInFront()) feedHomeTerminalKeyboard(event);
         }
 
         @Override public void onTapBesideHomeFloats() {
@@ -27180,12 +27184,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Bridges the terminal clients back into the activity. */
     private final class ActivityTerminalHost implements com.termux.app.terminal.TerminalHost {
-
-        @Override public void redressChrome() {
-            // The editor's Done path: chrome bands, keyboard, sheets, Home's widgets and the
-            // terminal's surface and frost, all from the stored Look.
-            redressChromeFromState();
-        }
 
         @Override @Nullable public TerminalView focusedView() {
             return getTerminalView();
@@ -27308,9 +27306,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean isHomeTerminalWidgetFocused() {
             com.termux.app.terminal.TerminalPaneController.Window w = mPaneController == null
                 ? null : mPaneController.focusedHomeFloat();
-            // Any hosted terminal: a widget's, and a Float on a Home page, which is a Workspace
+            // A widget's, and a Float on a Home page, which is a Workspace
             // pane's (PlaceKeyboard.tapReclaimsFromExternalInput, #178).
-            return w != null && w.isHostedFloat();
+            return w != null;
         }
 
         @Override public boolean touchMovedFocus(long downTime) {
@@ -27652,6 +27650,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean goToShell(@NonNull TerminalSession session) {
+            // Only here, where the user asked for that shell: a return to the launcher picks a
+            // current shell by itself, and must never leave Home behind a separate terminal.
+            if (com.termux.app.terminal.SeparateTerminals.shared().show(TermuxActivity.this, session.mHandle)) return true;
             if (mTilingDesktop == null || !mTilingDesktop.goToShell(session)) return false;
             showWhereTheDesktopWent();
             return true;
@@ -27663,6 +27664,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void adoptShellQuietly(TerminalSession session) {
             if (canBecomeTile(session)) adoptShellIntoTile(session, false);
+        }
+
+        @Override public void adoptShellQuietly(@NonNull TerminalSession session, @Nullable String name) {
+            if (canBecomeTile(session) && mTilingDesktop != null && mTilingDesktop.adoptShell(session, name))
+                rebuildDrawerSessions();
+        }
+
+        @Override @Nullable public String letGoOfShell(@NonNull TerminalSession session) {
+            String name = mTilingDesktop == null ? null : mTilingDesktop.letGoOf(session);
+            rebuildDrawerSessions();
+            return name;
+        }
+
+        @Override @Nullable public String paneNameOf(@NonNull TerminalSession session) {
+            return mTilingDesktop == null ? null : mTilingDesktop.paneNameOf(session);
         }
 
         @Override public boolean restartPane(@NonNull TerminalSession ended,

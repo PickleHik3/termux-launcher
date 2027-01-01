@@ -122,13 +122,16 @@ public class TerminalPaneController {
     public static final int FINISHED_PANE = 1;    // pane dropped, window still alive
     public static final int FINISHED_WINDOW = 2;  // window's last pane closed, window removed
 
-    // --- Tree model ---
-    static final class Leaf {
-        TerminalSession session;
+    /** A hosted terminal: one shell and its pane. Stable identity (object). */
+    public static final class Window {
+        private static final java.util.concurrent.atomic.AtomicLong NEXT_ID =
+            new java.util.concurrent.atomic.AtomicLong(1L);
+        /** Runtime-stable UI identity; independent from the window's mutable list index. */
+        public final long id = NEXT_ID.getAndIncrement();
+        @NonNull final TerminalSession shell;
         /**
          * This pane's pinned font size, or 0 while it follows the app-wide default. Set the first
-         * time the pane is zoomed (and inherited by panes split off it), never by the default
-         * changing — so zooming one pane can't move any other.
+         * time the pane is zoomed, never by the default changing, so zooming one pane can't move any other.
          */
         int fontSize;
         /**
@@ -136,44 +139,19 @@ public class TerminalPaneController {
          * else the pinned size it had; {@link FontCompactPolicy#NOT_COMPACT} otherwise.
          */
         int compactReturn = FontCompactPolicy.NOT_COMPACT;
-        Leaf(TerminalSession session) { this.session = session; }
-    }
-
-    @Nullable
-    private static TerminalSession activeSessionOf(@Nullable Window w) {
-        return w == null || w.active == null ? null : w.active.session;
-    }
-
-    /** A hosted float: its one pane. Stable identity (object). */
-    public static final class Window {
-        private static final java.util.concurrent.atomic.AtomicLong NEXT_ID =
-            new java.util.concurrent.atomic.AtomicLong(1L);
-        /** Runtime-stable UI identity; independent from the window's mutable list index. */
-        public final long id = NEXT_ID.getAndIncrement();
-        Leaf active;
-        /**
-         * Panes detached from the tiled tree into freely positioned floats. List order is z-order
-         * (last on top). A float always coexists with a non-empty tiled tree: the last tiled pane
-         * can never float, and a dying tiled root promotes a float back into the tree.
-         */
-        final List<Leaf> floating = new ArrayList<>();
-        /**
-         * The share a focused pane grows to along each axis, learned from the last divider the
-         * user dragged in this window; 0 until then, meaning {@link #FOCUS_GROW_SHARE}.
-         */
         /**
          * Whose terminal this is: a Terminal widget's or a Workspace pane's. A hosted float is in
          * no float layer, no chip, no pill and no count: its owner's frame is its frame, and it
          * lives and dies with the owner.
          */
         @NonNull final HostedOwner hostedOwner;
-        Window(@NonNull Leaf leaf, @NonNull HostedOwner owner) {
-            active = leaf;
+        Window(@NonNull TerminalSession shell, @NonNull HostedOwner owner) {
+            this.shell = shell;
             hostedOwner = owner;
         }
 
-        /** Whether this float is a hosted terminal; every window is. */
-        public boolean isHostedFloat() { return true; }
+        /** The shell it shows. */
+        @NonNull public TerminalSession shell() { return shell; }
 
         /** Whether a Terminal widget hosts this float. */
         public boolean isTerminalWidgetFloat() { return hostedOwner.isTerminalWidget(); }
@@ -193,19 +171,12 @@ public class TerminalPaneController {
     private final FrameLayout mHostView;
     private final LayoutInflater mInflater;
 
-    /** All live windows (across every session). */
-    private final List<Window> mWindows = new ArrayList<>();
     /** Cached pane frames + terminal views, keyed by shell session (reused across re-renders). */
     private final Map<TerminalSession, PaneContentFrame> mPaneFrames = new HashMap<>();
     private final Map<TerminalSession, TerminalView> mPaneViews = new HashMap<>();
     /** Which panes are asking for the user. */
     private final PaneAttention mPaneAttention = new PaneAttention();
-    /**
-     * Home floats a terminal widget hosts, in the order they were opened. Each is also in
-     * {@link #mWindows}, so a shell finds it as a window and no adoption makes a second one, but
-     * none is a free Home float of its own: there are none any more, so the lists and counts of
-     * Home floats below are always empty.
-     */
+    /** Every hosted terminal, in the order they were opened. */
     private final List<Window> mHostedFloats = new ArrayList<>();
     /** Each hosted float's container, kept while its widget is off screen. */
     private final Map<Window, HostedFloatContainer> mHostedContainers = new HashMap<>();
@@ -527,7 +498,7 @@ public class TerminalPaneController {
     /** The screen effect of the slot showing {@code session}, when it has one of its own; else null. */
     @Nullable
     private PaneRetroStyle ownScreenEffectOf(@NonNull TerminalSession session) {
-        Window hosted = hostedFloatOf(session);
+        Window hosted = windowOf(session);
         HostedFloatContainer container = hosted == null ? null : mHostedContainers.get(hosted);
         HostedFloatSlot slot = container == null ? null : container.slot();
         return slot == null ? null : slot.ownScreenEffect();
@@ -562,7 +533,7 @@ public class TerminalPaneController {
 
     /**
      * Create and show a single sessionless pane view so the activity has a non-null active view
-     * during onCreate (before any window exists). Discarded on the first {@link #showWindow}.
+     * during onCreate (before any window exists). Discarded once one is shown.
      */
     public TerminalView createBootstrapView() {
         FrameLayout frame = (FrameLayout) mInflater.inflate(R.layout.view_terminal_pane, mHostView, false);
@@ -578,51 +549,31 @@ public class TerminalPaneController {
 
     // --- Behaviour preferences ---
 
-    /** Bring {@code w} to the front: a hosted float is focused where its owner draws it. */
-    public void showWindow(Window w) {
-        if (w == null) return;
-        focusHomeFloat(w, TerminalFocus.Cause.TAP);
-    }
-
-    /** The window whose tree or floats contain {@code shell}, or null. */
+    /** The window showing {@code shell}, or null. */
     @Nullable public Window windowOf(@Nullable TerminalSession shell) {
         if (shell == null) return null;
-        for (Window w : mWindows)
-            for (Leaf leaf : allLeavesOf(w))
-                if (leaf.session == shell) return w;
+        for (Window w : mHostedFloats) if (w.shell == shell) return w;
         return null;
     }
 
-    /** The focused shell of {@code w} (its representative for the drawer). */
-    @Nullable public TerminalSession windowActiveSession(@Nullable Window w) {
-        return activeSessionOf(w);
-    }
-
-    /** Remove a whole window (all panes, floating included). Returns its shells to kill. */
-    public List<TerminalSession> removeWindow(Window w) {
-        List<TerminalSession> sessions = new ArrayList<>();
-        if (w == null) return sessions;
-        for (Leaf leaf : allLeavesOf(w)) {
-            sessions.add(leaf.session);
-            detachPaneView(leaf.session);
-        }
-        mWindows.remove(w);
+    /** Removes {@code w}; its shell runs on. */
+    public void removeWindow(@Nullable Window w) {
+        if (w == null) return;
+        detachPaneView(w.shell);
         if (mHostedFloats.remove(w)) {
             // Its widget lets go of it: no lift left on the widget, no container in its slot.
             HostedFloatContainer container = mHostedContainers.remove(w);
             if (container != null) container.leaveSlot();
             if (mFocus.isFocused(targetOf(w))) mFocus.release(TerminalFocus.Cause.CLOSED);
         }
-        return sessions;
     }
 
     // --- Queries ---
 
     @Nullable public TerminalSession getActiveSession() {
         // A focused hosted float takes the keyboard: it is the pane typing reaches.
-        Window focusedFloat = focusedFloat();
-        return focusedFloat != null && focusedFloat.active != null
-            ? focusedFloat.active.session : null;
+        Window focused = focusedHomeFloat();
+        return focused == null ? null : focused.shell;
     }
 
     @Nullable public TerminalView getActivePaneView() {
@@ -641,8 +592,6 @@ public class TerminalPaneController {
      *  (the return hold among them) the posted updateSize only marks the pane pending, and the
      *  lease's release sends the one size. */
     public void refreshPaneSizes() {
-        for (TerminalView v : shownHomeFloatPaneViews())
-            v.post(v::updateSize);
         for (TerminalView v : shownHostedFloatPaneViews())
             v.post(v::updateSize);
     }
@@ -653,7 +602,7 @@ public class TerminalPaneController {
         List<TerminalView> out = new ArrayList<>();
         for (Window w : mHostedFloats) {
             HostedFloatContainer container = mHostedContainers.get(w);
-            TerminalView view = w.active == null ? null : mPaneViews.get(w.active.session);
+            TerminalView view = mPaneViews.get(w.shell);
             if (container != null && container.isInSlot() && view != null && view.getWidth() > 0
                 && view.getHeight() > 0) out.add(view);
         }
@@ -666,21 +615,10 @@ public class TerminalPaneController {
         List<TerminalView> out = new ArrayList<>();
         for (Window w : mHostedFloats) {
             HostedFloatContainer container = mHostedContainers.get(w);
-            TerminalView view = w.active == null ? null : mPaneViews.get(w.active.session);
+            TerminalView view = mPaneViews.get(w.shell);
             if (container != null && container.isInSlot() && view != null && view.isShown())
                 out.add(view);
         }
-        return out;
-    }
-
-    /**
-     * The pane views of the Home floats laid out in the float layer now: not minimised and on the
-     * Home page shown. They are never the pane host's, so {@link #getVisiblePaneViews()} leaves
-     * them out, but a grid hold pauses them with every other pane and they are owed its size.
-     */
-    @NonNull
-    private List<TerminalView> shownHomeFloatPaneViews() {
-        List<TerminalView> out = new ArrayList<>();
         return out;
     }
 
@@ -789,20 +727,16 @@ public class TerminalPaneController {
         mTravelBottomCoverPx = cover;
     }
 
-    /** The pane view showing {@code session}, if it is a leaf of the active window. */
+    /** The pane view showing {@code session}, if a window does. */
     @Nullable public TerminalView getViewForSession(@Nullable TerminalSession session) {
         return session == null ? null : mPaneViews.get(session);
     }
 
     /** Focus the pane showing {@code session} when a hosted float holds it. */
     public void focusSession(TerminalSession session) {
-        Window hosted = hostedFloatOf(session);
+        Window hosted = windowOf(session);
         if (hosted != null) focusHomeFloat(hosted, TerminalFocus.Cause.TAP);
     }
-
-    // --- Linux panes (#387) ---
-
-    // --- Pane operations (act on the active window) ---
 
     /** The place in front when the active pane last changed, for {@link #snapTrailOnPlaceChange}. */
     @Nullable private Object mTrailPlace;
@@ -820,18 +754,10 @@ public class TerminalPaneController {
         if (changed) mMotionOverlay.snapCursorTrailOnNextFrame();
     }
 
-    /** Tells the host the active pane may have changed, and dims the others. */
+    /** Tells the host the active pane may have changed. */
     private void activePaneChanged() {
         snapTrailOnPlaceChange();
-        refreshPaneDims();
         mHost.onActivePaneChanged();
-    }
-
-    /**
-     * Dims every pane of the window on screen but its focused one when it holds more than one; panes of other windows are off screen and stay undimmed. Snaps.
-     */
-    private void refreshPaneDims() {
-        for (PaneContentFrame frame : mPaneFrames.values()) frame.setDimmed(false);
     }
 
     /**
@@ -877,10 +803,6 @@ public class TerminalPaneController {
         return FINISHED_PANE;
     }
 
-    // --- Columns: consume and expel ---
-
-    // --- Floating panes ---
-
     // ------------------------------------------------------------------ Home floats
 
     public void setHomeFloatLayer(@Nullable HomeFloatLayer layer) {
@@ -919,18 +841,11 @@ public class TerminalPaneController {
         return mHomeFloatLayer;
     }
 
-    /** The Home float holding focus, or null while Home or a window has it. */
+    /** The terminal the focus record names, or null while Home or a window has the keys. */
     @Nullable
     public Window focusedHomeFloat() {
-        return focusedFloat();
-    }
-
-    /** The window the focus record names, or null. A hosted terminal is found by its owner. */
-    @Nullable
-    private Window focusedFloat() {
         TerminalFocus.Target target = mFocus.focused();
-        if (target == null) return null;
-        return hostedFloatFor(target.owner());
+        return target == null ? null : hostedFloatFor(target.owner());
     }
 
     @NonNull
@@ -962,7 +877,7 @@ public class TerminalPaneController {
      * float takes it only while its widget is on screen, and is raised over nothing.
      */
     public boolean focusHomeFloat(@NonNull Window w, @NonNull TerminalFocus.Cause cause) {
-        if (!mHostedFloats.contains(w) || w.active == null) return false;
+        if (!mHostedFloats.contains(w)) return false;
         if (!isHostedFloatInSlot(w)) return false;
         // A move of focus dresses the rims, lifts the float and tells the host
         // ({@link #onTerminalFocusChanged}); asking for what it already has only refreshes them.
@@ -1048,10 +963,7 @@ public class TerminalPaneController {
     public Window openHostedFloat(@NonNull TerminalSession shell, @NonNull HostedOwner owner) {
         Window existing = hostedFloatFor(owner);
         if (existing != null) return existing;
-        Leaf leaf = new Leaf(shell);
-        Window w = new Window(leaf, owner);
-        w.floating.add(leaf);
-        mWindows.add(w);
+        Window w = new Window(shell, owner);
         mHostedFloats.add(w);
         return w;
     }
@@ -1060,15 +972,6 @@ public class TerminalPaneController {
     @Nullable
     public Window hostedFloatFor(@NonNull HostedOwner owner) {
         for (Window w : mHostedFloats) if (owner.equals(w.hostedOwner)) return w;
-        return null;
-    }
-
-    /** The hosted float showing {@code session}, or null. */
-    @Nullable
-    public Window hostedFloatOf(@Nullable TerminalSession session) {
-        if (session == null) return null;
-        for (Window w : mHostedFloats)
-            if (w.active != null && w.active.session == session) return w;
         return null;
     }
 
@@ -1086,7 +989,7 @@ public class TerminalPaneController {
      * in one slide, and each drew the text and the screen effect whole.
      */
     public void attachHostedFloat(@NonNull Window w, @NonNull HostedFloatSlot slot) {
-        if (!mHostedFloats.contains(w) || w.active == null) return;
+        if (!mHostedFloats.contains(w)) return;
         HostedFloatContainer container = mHostedContainers.get(w);
         if (container == null) {
             container = new HostedFloatContainer(w);
@@ -1097,7 +1000,7 @@ public class TerminalPaneController {
         // Drawn outside the pane host: the motion overlay has to stand over it, and doRender, which
         // attaches it for the panes of this host, is never entered for a hosted pane.
         placeMotionOverlay();
-        TerminalView view = mPaneViews.get(w.active.session);
+        TerminalView view = mPaneViews.get(w.shell);
         if (view != null && (moves || view.isScreenMissed())) view.onScreenUpdated();
         if (moves && view != null && mFocus.isFocused(targetOf(w))) keepKeysOf(view);
     }
@@ -1142,7 +1045,7 @@ public class TerminalPaneController {
 
     /** Whether a press at this screen point lands on the focused hosted float's widget. */
     private boolean pressIsOnFocusedHostedFloat(float rawX, float rawY) {
-        Window focused = focusedFloat();
+        Window focused = focusedHomeFloat();
         HostedFloatContainer container = focused == null ? null : mHostedContainers.get(focused);
         HostedFloatSlot slot = container == null ? null : container.slot();
         if (slot == null || !container.isInSlot()) return false;
@@ -1167,7 +1070,7 @@ public class TerminalPaneController {
         HostedFloatContainer(@NonNull Window window) {
             super(mHostView.getContext());
             mWindow = window;
-            addView(paneFrameFor(window.active.session), new LayoutParams(
+            addView(paneFrameFor(window.shell), new LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
 
@@ -1198,8 +1101,7 @@ public class TerminalPaneController {
 
         /** The widget's corner is the pane's: the text keeps clear of it, and no rim is drawn. */
         private void dress(@NonNull HostedFloatSlot slot) {
-            TerminalSession session = mWindow.active == null ? null : mWindow.active.session;
-            PaneContentFrame frame = session == null ? null : mPaneFrames.get(session);
+            PaneContentFrame frame = mPaneFrames.get(mWindow.shell);
             if (frame != null) {
                 frame.setPaneShape(slot.cornerRadiusPx(), false);
                 frame.setBareRoom(slot.bareRoom());
@@ -1214,7 +1116,7 @@ public class TerminalPaneController {
                 });
             }
             // A bare Workspace pane reaches under the top bar: its grid starts below it.
-            TerminalView view = session == null ? null : mPaneViews.get(session);
+            TerminalView view = mPaneViews.get(mWindow.shell);
             if (view != null) {
                 view.setTextTopInsetPx(slot.textTopInsetPx());
                 view.setTextBottomInsetPx(slot.textBottomInsetPx());
@@ -1225,8 +1127,7 @@ public class TerminalPaneController {
 
         /** The palette's background as the slot has it, behind the terminal, and its text held to read on that. */
         private void wearGround(@NonNull HostedFloatSlot slot) {
-            TerminalSession session = mWindow.active == null ? null : mWindow.active.session;
-            TerminalEmulator emulator = session == null ? null : session.getEmulator();
+            TerminalEmulator emulator = mWindow.shell.getEmulator();
             int background = emulator != null
                 ? emulator.mColors.mCurrentColors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND]
                 : com.termux.terminal.TerminalColors.COLOR_SCHEME
@@ -1239,7 +1140,7 @@ public class TerminalPaneController {
                 slot.groundAlpha(background, foreground));
             setBackgroundColor(worn);
             slot.woreGround(worn);
-            TerminalView view = session == null ? null : mPaneViews.get(session);
+            TerminalView view = mPaneViews.get(mWindow.shell);
             if (view == null) return;
             int behind = worn >>> 24 == 0xFF ? worn : slot.behindGround(foreground);
             view.setContrastBackdrop(behind >>> 24 == 0xFF ? com.termux.view.ContrastFloor.composite(worn, behind)
@@ -1282,15 +1183,14 @@ public class TerminalPaneController {
 
         void leaveSlot() {
             putLiftBack();
-            PaneContentFrame worn = mWindow.active == null ? null : mPaneFrames.get(mWindow.active.session);
+            PaneContentFrame worn = mPaneFrames.get(mWindow.shell);
             if (worn != null) worn.setGlassListener(null);
             if (mSlot != null) {
                 mSlot.curved(0f, mCurveInSlot);
                 setTint(mSlot, 0xFFFFFFFF);
             }
             // The band under a Workspace's top bar was the slot's: the view leaves it behind.
-            TerminalSession session = mWindow.active == null ? null : mWindow.active.session;
-            TerminalView view = session == null ? null : mPaneViews.get(session);
+            TerminalView view = mPaneViews.get(mWindow.shell);
             if (view != null) {
                 view.setTextTopInsetPx(0);
                 view.setTextBottomInsetPx(0);
@@ -1331,9 +1231,8 @@ public class TerminalPaneController {
          * is carrying its page, whose end is where it meets the keyboard.
          */
         private int liftPx(@NonNull View target) {
-            if (mHomeKeyboardTopOnScreenPx < 0 || mWindow.active == null || !target.isShown())
-                return 0;
-            TerminalView view = mPaneViews.get(mWindow.active.session);
+            if (mHomeKeyboardTopOnScreenPx < 0 || !target.isShown()) return 0;
+            TerminalView view = mPaneViews.get(mWindow.shell);
             TerminalEmulator emulator = view == null ? null : view.mEmulator;
             if (emulator == null || emulator.mRows <= 0) return 0;
             int row = Math.max(0, Math.min(emulator.mRows - 1, emulator.getCursorRow()));
@@ -1377,11 +1276,6 @@ public class TerminalPaneController {
             || LEGACY_SCRATCHPAD_SESSION_NAME.equals(sessionName);
     }
 
-    /** True when {@code leaf} hosts the dedicated scratchpad shell. */
-    private static boolean isScratchpadLeaf(@NonNull Leaf leaf) {
-        return leaf.session != null && isScratchpadShellName(leaf.session.mSessionName);
-    }
-
     /**
      * Reduce-motion check. {@link ValueAnimator#areAnimatorsEnabled()} is the framework's own
      * cached read of the same setting; the previous {@code Settings.Global} lookup hit the content
@@ -1390,8 +1284,6 @@ public class TerminalPaneController {
     private boolean arePaneAnimationsEnabled() {
         return ValueAnimator.areAnimatorsEnabled();
     }
-
-    // --- Movement: niri's render-offset model, as FLIP ---
 
     // --- Pane appearance / disappearance / cursor travel ---
 
@@ -1650,26 +1542,13 @@ public class TerminalPaneController {
     /** The pane's pinned font size, or 0 while it follows the app-wide default. */
     private int pinnedFontSizeOf(TerminalSession session) {
         Window owner = windowOf(session);
-        Leaf leaf = owner == null ? null : findLeafInWindow(owner, session);
-        return leaf != null && leaf.fontSize > 0 ? leaf.fontSize : 0;
-    }
-
-    /**
-     * The pane a pinch sizes: the focused Home float's (a Trmx window's shell, a widget's) while
-     * one has the keys, else the Terminal window's focused pane; null when there is none.
-     */
-    @Nullable
-    private Leaf fontSizeLeaf() {
-        Window floatWindow = focusedFloat();
-        if (floatWindow != null && floatWindow.active != null && floatWindow.active.session != null)
-            return floatWindow.active;
-        return null;
+        return owner != null && owner.fontSize > 0 ? owner.fontSize : 0;
     }
 
     /** The focused pane's pinned font size, or 0 while it follows the app-wide default. */
     public int getActivePaneFontSize() {
-        Leaf leaf = fontSizeLeaf();
-        return leaf == null ? 0 : leaf.fontSize;
+        Window focused = focusedHomeFloat();
+        return focused == null ? 0 : focused.fontSize;
     }
 
     /**
@@ -1678,13 +1557,13 @@ public class TerminalPaneController {
      * Home float's pane is the one sized, so a pinch in a Trmx window sizes that window alone.
      */
     public boolean setActivePaneFontSize(int size) {
-        Leaf leaf = fontSizeLeaf();
-        if (leaf == null || size <= 0) return false;
-        leaf.fontSize = size;
+        Window focused = focusedHomeFloat();
+        if (focused == null || size <= 0) return false;
+        focused.fontSize = size;
         // A size set by hand is the pane's own, so it leaves Compact.
-        leaf.compactReturn = FontCompactPolicy.afterManualChange(leaf.compactReturn);
+        focused.compactReturn = FontCompactPolicy.afterManualChange(focused.compactReturn);
         // Through the host, which draws the pane's own size at the shared Text size.
-        refreshAttachedPaneView(leaf.session);
+        refreshAttachedPaneView(focused.shell);
         return true;
     }
 
@@ -1692,16 +1571,16 @@ public class TerminalPaneController {
      * The font toggle on the focused pane: its own size and Compact, back and forth, through the
      * same per-pane size the zoom pins, so the shell restarts nothing and a TUI gets the normal
      * resize. The scratchpad keeps its own size and is left alone. A focused Home float's pane (a
-     * Trmx window's shell) is the one toggled, as a pinch sizes it ({@link #fontSizeLeaf}).
+     * Trmx window's shell) is the one toggled, as a pinch sizes it.
      */
     public boolean toggleActivePaneCompact(int compactSize) {
-        Leaf leaf = fontSizeLeaf();
-        if (leaf == null || compactSize <= 0 || isScratchpadLeaf(leaf)) return false;
+        Window focused = focusedHomeFloat();
+        if (focused == null || compactSize <= 0 || isScratchpadShellName(focused.shell.mSessionName)) return false;
         FontCompactPolicy.Next next =
-            FontCompactPolicy.toggle(leaf.fontSize, leaf.compactReturn, compactSize);
-        leaf.fontSize = next.pinnedSize;
-        leaf.compactReturn = next.returnSize;
-        refreshAttachedPaneView(leaf.session);
+            FontCompactPolicy.toggle(focused.fontSize, focused.compactReturn, compactSize);
+        focused.fontSize = next.pinnedSize;
+        focused.compactReturn = next.returnSize;
+        refreshAttachedPaneView(focused.shell);
         return true;
     }
 
@@ -1796,10 +1675,7 @@ public class TerminalPaneController {
         boolean roomChanged = mRoomHoldInSpan;
         mRoomHoldInSpan = false;
         java.util.HashSet<TerminalView> visible = new java.util.HashSet<>();
-        // A Home float laid out during the hold is owed that size: discarded, its shell never gets
-        // an emulator and the pane draws nothing but black.
-        visible.addAll(shownHomeFloatPaneViews());
-        // So is a terminal widget whose cell moved during the hold: discarded, its shell kept the
+        // A terminal widget whose cell moved during the hold is owed that size: discarded, its shell kept the
         // old rows in a shorter cell and the rows past the cell, the prompt among them, were cut.
         visible.addAll(shownHostedFloatPaneViews());
         // The room changed under the hold: a Workspace pane laid out in its slot but not shown (the
@@ -1811,18 +1687,4 @@ public class TerminalPaneController {
             } else view.resumeTerminalSizeUpdatesDiscardingPending();
         }
     }
-
-    // --- Tree helpers ---
-
-    /** Every leaf of {@code w}: tiled tree leaves in order, then floats in z-order. */
-    @NonNull private List<Leaf> allLeavesOf(@NonNull Window w) {
-        return new ArrayList<>(w.floating);
-    }
-
-    @Nullable private Leaf findLeafInWindow(@NonNull Window w, TerminalSession session) {
-        for (Leaf leaf : allLeavesOf(w))
-            if (leaf.session == session) return leaf;
-        return null;
-    }
-
 }

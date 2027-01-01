@@ -187,6 +187,7 @@ public final class DockCatalogue {
         action(all, s, "pane.fullscreen", R.drawable.ic_dk_window_fullscreen);
         action(all, s, "pane.float", R.drawable.ic_dk_window_float);
         action(all, s, "pane.pop_out", R.drawable.ic_dk_window_pop_out);
+        action(all, s, "pane.separate", R.drawable.ic_ms_open_in_new);
         action(all, s, "pane.tab", R.drawable.ic_dk_window_tab);
         action(all, s, "pane.rename_prompt", R.drawable.ic_dk_pane_rename);
         action(all, s, "window_menu", R.drawable.ic_ms_more_horiz);

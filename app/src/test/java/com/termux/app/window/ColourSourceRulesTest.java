@@ -97,7 +97,7 @@ public class ColourSourceRulesTest {
         "app/tiling/desktop/TitleBarJoin.java:1");
 
     /** Calls by hand in TermuxActivity that pass a change of colour on. Something new listens: ScreenRefresh, the Look store. */
-    private static final int PASSED_ON_BY_HAND = 52;
+    private static final int PASSED_ON_BY_HAND = 50;
 
     private static Map<String, String> sSources;
 

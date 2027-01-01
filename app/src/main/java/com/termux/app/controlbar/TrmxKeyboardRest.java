@@ -37,8 +37,9 @@ public final class TrmxKeyboardRest {
      * commits nothing, so the Workspace keeps its keyboard), the keyboard is up (or parked for a
      * hardware keyboard, which Home's arrival makes away for Home instead). How the page was once
      * left does not matter: the keyboard is the Workspace's, and only away until that returns.
+     * The Assistant beside the Workspace keeps a keyboard that is yours ({@code assistantKeeps}).
      */
-    public static boolean downOnHomeCommitted(boolean wasHome, boolean home, boolean keyboardUp) {
-        return !wasHome && home && keyboardUp;
+    public static boolean downOnHomeCommitted(boolean wasHome, boolean home, boolean keyboardUp, boolean assistantKeeps) {
+        return !wasHome && home && keyboardUp && !assistantKeeps;
     }
 }

@@ -3,8 +3,6 @@ package com.termux.app.terminal;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.media.AudioAttributes;
-import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -19,13 +17,10 @@ import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.app.TermuxService;
-import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
-import com.termux.shared.termux.terminal.io.BellHandler;
 import com.termux.shared.logger.Logger;
 import com.termux.terminal.KittyClipboard;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -52,20 +47,10 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public static final int MAX_SESSIONS = 32;
     private static final long FOREGROUND_REFRESH_DEFER_MS = 120L;
 
-    private SoundPool mBellSoundPool;
-
-    private int mBellSoundId;
+    @NonNull private final TerminalBell mBell;
 
     private static final String LOG_TAG = "TermuxTerminalSessionActivityClient";
     private final Handler mUiHandler = new Handler(Looper.getMainLooper());
-
-    /** Reads the name of a program asking for the clipboard from /proc, off the main thread. */
-    private static final java.util.concurrent.ExecutorService PROGRAM_NAME_READER =
-        java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "termux-clipboard-program");
-            thread.setDaemon(true);
-            return thread;
-        });
 
     private boolean mTerminalScreenUpdatePending;
     /** Sessions with a coalesced screen-update posted but not yet drawn (one entry per pane). */
@@ -150,6 +135,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
         });
         this.mClipboard = TerminalClipboard.create(context, mSignals);
+        this.mBell = new TerminalBell(context);
         this.mFonts = new TerminalFonts(context, new TerminalFonts.Host() {
             @Override public void onFontConfig(@NonNull TerminalFontConfig.Result config) {
                 TerminalPaneController panes = mHost.paneController();
@@ -230,10 +216,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * Should be called when onResume() is called
      */
     public void onResume() {
-        // Just initialize the mBellSoundPool and load the sound, otherwise bell might not run
-        // the first time bell key is pressed and play() is called, since sound may not be loaded
-        // quickly enough before the call to play(). https://stackoverflow.com/questions/35435625
-        loadBellSoundPool();
+        mBell.load();
         // A kill while Home was away is said once the return has settled: the phantom trim runs
         // while the launcher is in the background, and a frozen process only hears of the exits
         // as it comes back, before the notice pill can show anything.
@@ -265,11 +248,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // Store current session in shared preferences so that it can be restored later in
         // {@link #onStart} if needed.
         setCurrentStoredSession();
-        // Release mBellSoundPool resources, specially to prevent exceptions like the following to be thrown
-        // java.util.concurrent.TimeoutException: android.media.SoundPool.finalize() timed out after 10 seconds
-        // Bell is not played in background anyways
-        // Related: https://stackoverflow.com/a/28708351/14686958
-        releaseBellSoundPool();
+        // A pane may have another name by now, and the widget is what is looked at next.
+        if (mHost.service() != null) OpenTerminalsWidget.changed(mHost.service());
+        mBell.release();
         mTerminalScreenUpdatePending = false;
         mPendingScreenUpdateSessions.clear();
         mForegroundRefreshPending = false;
@@ -456,7 +437,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         com.termux.app.terminal.TerminalPaneController panes = mHost.paneController();
         com.termux.app.terminal.TerminalPaneController.Window window = panes == null ? null : panes.windowOf(session);
         // A Terminal widget says itself that its shell is gone; Bash takes the place of a pane.
-        if (service == null || session.isRunning() || window == null || !window.isWorkspacePaneFloat()) return false;
+        return service != null && window != null && window.isWorkspacePaneFloat()
+            && neverStarted(service, session);
+    }
+
+    /** Whether {@code session} was the user's own shell and could not start. */
+    static boolean neverStarted(@NonNull TermuxService service, @NonNull TerminalSession session) {
+        if (session.isRunning()) return false;
         TermuxSession started = service.getTermuxSessionForTerminalSession(session);
         String[] arguments = started == null ? null : started.getExecutionCommand().arguments;
         // TermuxSession.execute marks the shell it chose itself the way login(1) does.
@@ -586,6 +573,23 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
     }
 
+    /** Takes {@code session} out of its place here and leaves it running; what its pane was called, null for no name. */
+    @Nullable
+    String letGoOf(@NonNull TerminalSession session) {
+        return mHost.letGoOfShell(session);
+    }
+
+    /** Gives {@code session} a pane of the Workspace, the focus staying where it is. */
+    void takeIn(@NonNull TerminalSession session, @Nullable String name) {
+        mHost.adoptShellQuietly(session, name);
+    }
+
+    /** What {@code session} is called here, empty for no name; null when it has no pane, the place a user knows it by. */
+    @Nullable
+    String paneNameOf(@NonNull TerminalSession session) {
+        return mHost.paneNameOf(session);
+    }
+
     /** The signal paths this client feeds, for the local API to feed the same way. */
     @NonNull
     public ShellSignals signals() {
@@ -609,8 +613,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     /**
-     * The clipboard into the terminal that has the keys. Where none has, its first line goes where typed letters go:
-     * on Home that is Search.
+     * The clipboard into the terminal that has the keys. Where none has, a surface that takes Ctrl+V has all of it (the
+     * Assistant's message field); else its first line goes where typed letters go: on Home that is Search.
      */
     public void pasteWhereTypingGoes() {
         if (!mHost.isVisible())
@@ -620,6 +624,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             if (view != null && view.mEmulator != null) mClipboard.paste(view.mEmulator);
             return;
         }
+        if (mHost.overlaysConsumeCodePoint('v', true)) return;
         String text = ClipboardText.forContext(mContext).read();
         if (text == null) return;
         int[] typed = text.trim().codePoints().limit(TYPED_PASTE_LIMIT).toArray();
@@ -687,12 +692,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     @Override
     public void onClipboardReadRequest(@NonNull TerminalSession session,
                                        @NonNull com.termux.terminal.ClipboardReadRequest request) {
-        clipboardConsent().onRequest(session, new ClipboardReadConsent.Request() {
-            @Override public void allow(@Nullable String text) { request.allow(text); }
-            @Override public void deny() { request.deny(); }
-            @Override public boolean isPasted() { return request.isPasted(); }
-            @Override public boolean isListingOnly() { return request.isListingOnly(); }
-        });
+        clipboardConsent().onRequest(session, ClipboardReadQuestion.request(request));
     }
 
     /** The front pane or the launcher's visibility may have changed: queued clipboard reads may be due. */
@@ -704,77 +704,34 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     @NonNull
     private ClipboardReadConsent clipboardConsent() {
         if (mClipboardConsent == null) {
-            mClipboardConsent = new ClipboardReadConsent(new ClipboardReadConsent.Ui() {
-                private boolean mSheetOpen;
-                /** The card this policy showed; closing closes it and no other. */
-                @Nullable private android.view.View mSheetCard;
+            mClipboardConsent = ClipboardReadQuestion.consent(mContext, new ClipboardReadQuestion() {
+                /** The card this question showed; closing closes it and no other. */
+                @Nullable private android.view.View mCard;
 
-                @Override public boolean isReadSettingOn() {
-                    com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
-                        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(mContext, false);
-                    return preferences != null && preferences.isOsc52ClipboardReadEnabled();
-                }
-
-                @Nullable @Override public Object frontSession() {
+                @Nullable @Override public TerminalSession frontShell() {
                     return mHost.shellInFront();
                 }
 
-                @Override public void resolveProgramName(@NonNull Object session,
-                                                         @NonNull ClipboardReadConsent.NameCallback done) {
-                    // The process group is taken now, so the name belongs to the program that
-                    // asked; /proc is read off the main thread.
-                    final int pgid = ((TerminalSession) session).getForegroundProcessGroup();
-                    if (pgid <= 0) {
-                        done.onName(null);
-                        return;
-                    }
-                    PROGRAM_NAME_READER.execute(() -> {
-                        final String name = TerminalSession.programNameOf(pgid);
-                        mUiHandler.post(() -> done.onName(name));
-                    });
-                }
-
-                @Nullable @Override public String readClipboard() {
-                    return com.termux.shared.interact.ShareUtils.getTextStringFromClipboardIfSet(mContext, true);
-                }
-
-                @Override public boolean showSheet(@Nullable String programName,
-                                                   @NonNull ClipboardReadConsent.Callback callback) {
-                    TerminalSheetController sheet = mHost.sheetController();
+                @Override public boolean show(@NonNull String title, @NonNull java.util.List<Answer> answers,
+                                              @NonNull Runnable gone) {
                     android.widget.LinearLayout body = TerminalSheetViews.body(mContext);
-                    TerminalSheetViews.addMenuRow(body, mContext.getString(R.string.clipboard_read_deny),
-                        () -> callback.onChoice(ClipboardReadConsent.Choice.DENY));
-                    TerminalSheetViews.addMenuRow(body, mContext.getString(R.string.clipboard_read_once),
-                        () -> callback.onChoice(ClipboardReadConsent.Choice.ONCE));
-                    TerminalSheetViews.addMenuRow(body, mContext.getString(R.string.clipboard_read_session),
-                        () -> callback.onChoice(ClipboardReadConsent.Choice.SESSION));
-                    if (programName != null)
-                        TerminalSheetViews.addMenuRow(body,
-                            mContext.getString(R.string.clipboard_read_always, programName),
-                            () -> callback.onChoice(ClipboardReadConsent.Choice.ALWAYS));
-                    String title = programName != null
-                        ? mContext.getString(R.string.clipboard_read_title, programName)
-                        : mContext.getString(R.string.clipboard_read_title_unnamed);
-                    mSheetOpen = true;
-                    boolean shown = sheet.show(title, body, false, null, () -> {
-                        mSheetOpen = false;
-                        mSheetCard = null;
-                        callback.onDismissed();
+                    for (Answer answer : answers) TerminalSheetViews.addMenuRow(body, answer.label, answer.give);
+                    boolean[] closed = {false};
+                    boolean shown = mHost.sheetController().show(title, body, false, null, () -> {
+                        closed[0] = true;
+                        mCard = null;
+                        gone.run();
                     });
-                    if (!shown) mSheetOpen = false;
-                    else if (mSheetOpen) mSheetCard = sheet.topCard();
+                    if (shown && !closed[0]) mCard = mHost.sheetController().topCard();
                     return shown;
                 }
 
-                @Override public void closeSheet() {
-                    if (!mSheetOpen) return;
-                    mSheetOpen = false;
-                    android.view.View card = mSheetCard;
-                    mSheetCard = null;
+                @Override public void close() {
+                    android.view.View card = mCard;
+                    mCard = null;
                     mHost.sheetController().dismiss(card);
                 }
-            }, new ClipboardReadGrants(
-                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(mContext, false)));
+            });
         }
         return mClipboardConsent;
     }
@@ -791,19 +748,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         TerminalPaneController bellPanes = mHost.paneController();
         if (bellPanes != null) bellPanes.screenEvent(session, PaneScreenEvent.Kind.BELL_TEAR, false);
         raiseAttentionNotice(session);
-        switch(mHost.properties().getBellBehaviour()) {
-            case TermuxPropertyConstants.IVALUE_BELL_BEHAVIOUR_VIBRATE:
-                BellHandler.getInstance(mContext).doBell();
-                break;
-            case TermuxPropertyConstants.IVALUE_BELL_BEHAVIOUR_BEEP:
-                loadBellSoundPool();
-                if (mBellSoundPool != null)
-                    mBellSoundPool.play(mBellSoundId, 1.f, 1.f, 1, 0, 1.f);
-                break;
-            case TermuxPropertyConstants.IVALUE_BELL_BEHAVIOUR_IGNORE:
-                // Ignore the bell character.
-                break;
-        }
+        mBell.ring(mHost.properties());
     }
 
     /**
@@ -914,31 +859,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void onColorsChanged(@NonNull TerminalSession changedSession) {
         if (mHost.currentSession() == changedSession)
             updateBackgroundColor();
-    }
-
-    /**
-     * Load mBellSoundPool
-     */
-    private synchronized void loadBellSoundPool() {
-        if (mBellSoundPool == null) {
-            mBellSoundPool = new SoundPool.Builder().setMaxStreams(1).setAudioAttributes(new AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build()).build();
-            try {
-                mBellSoundId = mBellSoundPool.load(mContext, com.termux.shared.R.raw.bell, 1);
-            } catch (Exception e){
-                // Catch java.lang.RuntimeException: Unable to resume activity {com.termux/com.termux.app.TermuxActivity}: android.content.res.Resources$NotFoundException: File res/raw/bell.ogg from drawable resource ID
-                Logger.logStackTraceWithMessage(LOG_TAG, "Failed to load bell sound pool", e);
-            }
-        }
-    }
-
-    /**
-     * Release mBellSoundPool resources
-     */
-    private synchronized void releaseBellSoundPool() {
-        if (mBellSoundPool != null) {
-            mBellSoundPool.release();
-            mBellSoundPool = null;
-        }
     }
 
     /**

@@ -96,6 +96,52 @@ public class AssistantSteeringTest extends AgentHarness {
         assertTrue(waiting().isEmpty());
     }
 
+    /** The model had the question, and the connection went before a word to it. */
+    @Test
+    public void oneThatWasSentInAndGotNoWordIsAskedOnceMoreAfterTheFailure() throws Exception {
+        replies.add(calls("bash", "{\"command\":\"echo one\"}").during(steering("and this")));
+        replies.add(fails());
+        replies.add(fails());
+
+        assertTrue(engine.send(chat, "go"));
+
+        assertEquals(List.of("user complete go", "assistant error ", "user complete and this", "assistant error "), rows());
+        assertEquals("asked once more, and no third time", 3, bodies.size());
+        assertTrue("it stands in the chat once", engine.steeredIn(chat).isEmpty());
+        assertTrue(waiting().isEmpty());
+    }
+
+    @Test
+    public void oneThatGotAWordStaysWhereItIs() throws Exception {
+        replies.add(calls("bash", "{\"command\":\"echo one\"}").during(steering("and this")));
+        Reply cut = says("It is");
+        cut.after = () -> { };
+        cut.error = fails().error;
+        replies.add(cut);
+
+        assertTrue(engine.send(chat, "go"));
+
+        assertEquals(List.of("user complete go", "assistant error It is"), rows());
+        assertEquals("and this", engine.steered(answer().id).get(0).text);
+    }
+
+    /** Two wait behind the failure. */
+    @Test
+    public void aStopWhileTheFirstOfThemIsAnsweredAsksNoMore() throws Exception {
+        replies.add(calls("bash", "{\"command\":\"echo one\"}").during(() -> {
+            assertTrue(engine.steer(chat, "first"));
+            assertTrue(engine.steer(chat, "second"));
+        }));
+        replies.add(fails());
+        replies.add(says("Fir").during(() -> engine.stop(chat)));
+
+        assertTrue(engine.send(chat, "go"));
+
+        assertEquals(List.of("user complete go", "assistant error ", "user complete first", "assistant stopped ", "user complete second",
+            "assistant stopped "), rows());
+        assertEquals(3, bodies.size());
+    }
+
     /** Asked again without tools, an answer takes no questions: what went into the first try is asked after it. */
     @Test
     public void anAnswerMadeAgainWithoutToolsLosesNoQuestion() throws Exception {

@@ -168,7 +168,7 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
         HostedOwner owner = HostedOwner.assistant();
         TerminalPaneController.Window window = panes.hostedFloatFor(owner);
         // One window for the page: another chat's shell lets go of it and runs on.
-        if (window != null && panes.windowActiveSession(window) != shell) {
+        if (window != null && window.shell() != shell) {
             panes.removeWindow(window);
             window = null;
         }
@@ -180,7 +180,7 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
     @Override
     public void hideShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) {
         TerminalPaneController panes = service.panes();
-        TerminalPaneController.Window window = panes == null ? null : panes.hostedFloatOf(shell);
+        TerminalPaneController.Window window = panes == null ? null : panes.windowOf(shell);
         if (window != null && window.isAssistantFloat()) panes.detachHostedFloat(window, slot);
     }
 
@@ -189,7 +189,7 @@ public final class AssistantShellRoom implements AssistantShells.Host, Assistant
         TerminalPaneController panes = service.panes();
         if (panes == null) return false;
         if (!service.claimedElsewhere(shell)) {
-            TerminalPaneController.Window window = panes.hostedFloatOf(shell);
+            TerminalPaneController.Window window = panes.windowOf(shell);
             if (window != null) panes.removeWindow(window);
             AssistantShells.shared().onMovedOut(shell);
             TilingDesktop desktop = host.desktop();

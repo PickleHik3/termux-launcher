@@ -2357,6 +2357,15 @@
     </plurals>
     <string name="tool_desc_app_open_app_drawer">Öffnet den App-Drawer.</string>
     <string name="tool_desc_pane_rename_prompt">Benennt die Shell des aktiven Bereichs.</string>
+    <string name="separate_terminal">Eigenes Terminal</string>
+    <string name="separate_terminal_closed">Dieses Terminal wurde geschlossen</string>
+    <string name="tool_pane_separate">Als eigenes Terminal öffnen</string>
+    <string name="tool_desc_pane_separate">Eine eigene Karte in der App-Übersicht, für den geteilten Bildschirm neben einer App.</string>
+    <string name="open_terminals">Offene Terminals</string>
+    <string name="open_terminals_description">Die offenen Terminals. Ein Tippen öffnet eines für sich, für den geteilten Bildschirm neben einer App.</string>
+    <string name="open_terminals_title">Terminals</string>
+    <string name="open_terminals_new">Neues Terminal</string>
+    <string name="open_terminals_none">Keine offenen Terminals</string>
     <string name="tool_terminal_share_selected">Ausgewählten Text teilen</string>
     <string name="tool_clipboard_copy_selected">Ausgewählten Text kopieren</string>
     <string name="tool_desc_terminal_share_selected">Teilt den ausgewählten Terminaltext mit einer anderen App.</string>

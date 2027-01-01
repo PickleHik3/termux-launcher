@@ -34,7 +34,7 @@ Only a widget bigger than the whole grid is greyed out ("too big for this grid")
 ## The launcher's own widgets
 <!-- asked: how do I use the clock widget? | how do I show the whole month or a big date | I cannot find the weather widget in the picker | weather widget sizes -->
 
-Ten widgets come with the launcher, drawn in the launcher's colours and following its theme,
+Ten widgets come with the launcher and show only in it, drawn in the launcher's colours and following its theme,
 wallpaper colours and glass. The picker shows one card per widget, with its sizes grouped on it and
 a line that says what it is for:
 
@@ -67,6 +67,14 @@ it had.
   (Notes can switch between several files).
 - Glance and Calendar ask for calendar access on the card itself. Notifications and Media ask for
   notification access the same way.
+
+### Open terminals
+<!-- asked: is there a widget with my running sessions | open a terminal from the home screen of another launcher | terminal widget for Nova or Pixel launcher -->
+
+**Open terminals** is an Android widget, so any launcher can show it. It lists the terminals that are
+open, each with its name or program and its folder. Tap one to open it as a
+[separate terminal](Panes_Windows_And_Sessions.md#a-terminal-of-its-own), or **+** for a new one.
+Made one row high, it is only a **New terminal** button.
 
 ### Glass
 <!-- asked: how do I make a widget glass or bare? | my widget still shows a card background I want gone | widget glass on off -->

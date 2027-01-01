@@ -456,6 +456,8 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
                     slot.addView(host, 0);
                 }
                 host.setAppWidget(0, item.info);
+                // The card is the edge here, so it needs none of a home screen's room around it.
+                host.setPadding(0, 0, 0, 0);
                 host.updateAppWidget(artwork.remoteViews);
                 if (host.failed) throw new IllegalStateException("the preview layout did not build");
                 // A picture of a widget, not a widget: it says nothing of its own and is not read.
