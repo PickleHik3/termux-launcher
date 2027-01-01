@@ -304,7 +304,6 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertEquals(KeyboardOwner.Memory.UP, stored());
     }
 
-    /** #5: Workspace, hardware park, Home, unplug: down until the Workspace returns. */
     /** The terminal used last stays known on every place; what is typed or pasted goes to it only where it is in front. */
     @Test
     public void aTerminalUsedLastIsNotTypedIntoWhereNoneIsInFront() {
@@ -323,6 +322,7 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertFalse("nor a search in it", mActivity.beginScrollbackFind());
     }
 
+    /** #5: Workspace, hardware park, Home, unplug: down until the Workspace returns. */
     @Test
     public void aHardwareParkBecomesAwayForHomeAndUnpluggingOnHomeKeepsItDown() {
         boolean[] attached = hardwareKeyboard();

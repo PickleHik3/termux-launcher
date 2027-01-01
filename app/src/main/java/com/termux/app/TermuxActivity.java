@@ -639,6 +639,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public static final int REQUEST_CODE_PALETTE_CONTACTS = 4719;
     /** Whether this process has already asked for the calendar once; see the widget host. */
     private boolean mWidgetCalendarAsked;
+    /** Android's recognizer was opened, and the terminal it was opened over; null where none was in front. */
+    private boolean mVoiceTypingAsked;
     @Nullable private TerminalSession mVoiceTypingTargetSession;
     /** The on-device voice input in progress, from the voice key to its end; null between. */
     @Nullable private VoiceInputSession mVoiceInput;
@@ -16870,9 +16872,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
         } else if (requestCode == REQUEST_CODE_VOICE_TYPING) {
-            TerminalSession target = mVoiceTypingTargetSession;
+            TerminalSession startedFrom = mVoiceTypingTargetSession;
+            boolean asked = mVoiceTypingAsked;
             mVoiceTypingTargetSession = null;
-            if (resultCode != RESULT_OK || data == null || target == null) return;
+            mVoiceTypingAsked = false;
+            if (resultCode != RESULT_OK || data == null || !asked) return;
             java.util.ArrayList<String> results = data.getStringArrayListExtra(
                 android.speech.RecognizerIntent.EXTRA_RESULTS);
             if (results == null) return;
@@ -16882,13 +16886,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // one has claimed it, into the shell it was started from otherwise. With no
                     // shell in front (the Dictate key on Home or on a display) it goes where ✓
                     // would, or to the clipboard.
-                    if (typingShell() == null) {
+                    TerminalSession target = typingShell();
+                    if (target == null) {
                         String text = VoiceTextSanitizer.clean(result);
                         if (!text.isEmpty() && !typeVoiceText(text) && copyVoiceText(text))
                             AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_input_no_target_copied), false);
                     } else if (!offerToInAppKeyboardInterceptor(
                             juloo.keyboard2.KeyValue.makeStringKey(result), false, false, false)) {
-                        target.write(result);
+                        (startedFrom == null ? target : startedFrom).write(result);
                     }
                     break;
                 }
@@ -16897,8 +16902,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void launchVoiceTyping(boolean chooser) {
-        TerminalSession target = typingShell();
-        if (target == null) return;
         Intent recognition = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         recognition.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
             android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -16909,10 +16912,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         Intent launch = createVoiceTypingIntent(this, chooser);
         try {
-            mVoiceTypingTargetSession = target;
+            mVoiceTypingTargetSession = typingShell();
+            mVoiceTypingAsked = true;
             startActivityForResult(launch, REQUEST_CODE_VOICE_TYPING);
         } catch (android.content.ActivityNotFoundException e) {
-            mVoiceTypingTargetSession = null;
+            mVoiceTypingAsked = false;
             AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_typing_unavailable), false);
         }
     }
