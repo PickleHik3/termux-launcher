@@ -1171,6 +1171,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         android.view.ViewPropertyAnimator fade = view.animate().alpha(alpha)
             .setDuration(fadeMs);
+        if (view instanceof ControlBarView) fade.setUpdateListener(a -> ((ControlBarView) view).overlaysFollow());
         if (then != null) fade.withEndAction(then);
         fade.start();
     }

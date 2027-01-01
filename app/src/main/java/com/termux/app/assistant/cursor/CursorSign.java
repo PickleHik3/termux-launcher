@@ -37,8 +37,8 @@ public final class CursorSign implements DockAssistantSign {
     private static final float SETS_OUT = timeOf(HOLDS), ARRIVES = timeOf(1f - HOLDS);
     private static final long NEVER = Long.MIN_VALUE;
     /**
-     * Between two drawn moments of the turn. Every one draws the launcher's window again, and a job can take minutes:
-     * asked for this long after a frame, the next falls on the screen's 33rd ms at 60, 90 and 120 Hz alike.
+     * Between two drawn moments of the turn, at most: the next of the steps all signs share ({@link com.termux.app.window.FrameBeat#bookShared}).
+     * Every one draws part of the launcher's window again, and a job can take minutes.
      */
     static final long TURNS_EVERY_MS = 25L;
 

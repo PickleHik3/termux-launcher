@@ -69,12 +69,15 @@ final class DockAssistantDrawer {
     @NonNull private final Supplier<DockAssistantSign> signs;
     /** Null until it is first needed, and while nobody gives one: its place is empty then. {@link #rests}: the one of a field with nothing going on. */
     @Nullable private DockAssistantSign sign, rests;
-    /** The sign of what goes on moves by itself: where the bar drew it, in what colour, and whether this draw of the bar did. */
-    @NonNull private final ItemNode signNode;
+    /** The sign of what goes on moves by itself, over the bar while that is at rest, or else with the bar. */
+    @NonNull private final View bar;
+    @NonNull private final DockSignView signView;
     @NonNull private final SignTurn signTurn;
+    /** Where the bar drew it last, in what colours, the dot's with it (0: none); and whether this draw of the bar did. */
     @NonNull private final RectF signAt = new RectF();
-    private int signLit;
-    private boolean drawing, alone, signDrawn;
+    private int signLit, dotLit, dotUnder;
+    private boolean drawing, apart, signDrawn;
+    private float barTop;
     @NonNull private final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final FittedWords.Measure measure = new FittedWords.Measure(paint);
     @NonNull private final DockAssistantLayout layout = new DockAssistantLayout();
@@ -93,9 +96,10 @@ final class DockAssistantDrawer {
     DockAssistantDrawer(@NonNull BarDrawKit kit, @NonNull View bar, @NonNull ToolDrawer tools, @NonNull Art art, @NonNull DockModelDrawer model,
                         @NonNull Supplier<Typeface> serif, @NonNull Supplier<DockAssistantSign> signs) {
         this.kit = kit;
+        this.bar = bar;
         context = bar.getContext();
-        signNode = new ItemNode(bar, "AssistantSign", this::paintSign);
-        signTurn = new SignTurn(context, signNode::redraw);
+        signView = new DockSignView(bar, this::paintApart);
+        signTurn = new SignTurn(context, this::step);
         this.tools = tools;
         this.art = art;
         this.model = model;
@@ -112,9 +116,10 @@ final class DockAssistantDrawer {
         boolean another = next.state != value.state || (next.ask == null ? value.ask != null
             : value.ask == null || next.ask.message != value.ask.message || next.ask.step != value.ask.step);
         value = next;
+        // Held still, it asks for nothing: what may move now is heard with the job's next step.
+        signTurn.read();
         if (another) {
             // With animations off a change is there at once.
-            signTurn.read();
             came = signTurn.isStill() ? Long.MIN_VALUE : now;
             pressed = null;
         }
@@ -144,27 +149,50 @@ final class DockAssistantDrawer {
     void release() {
         signTurn.setSeen(false);
         signAt.setEmpty();
-        signNode.clear();
+        signView.hide();
     }
 
-    /** Around the bar's own draw, as it stands on screen. {@code alone}: the sign may then move with nothing else of the bar drawn. */
-    void beginDraw(boolean alone) {
+    /** The bar moved, faded or was cut. */
+    void barMoved() {
+        signView.follow();
+    }
+
+    /**
+     * Around the bar's own draw, as it stands on screen: its items begin {@code barTop} under its top. {@code rests}: none
+     * of them is on its way, so the sign may stand over the bar.
+     */
+    void beginDraw(boolean rests, float barTop) {
         drawing = true;
         signDrawn = false;
-        this.alone = alone;
+        apart = rests && signView.stands();
+        this.barTop = barTop;
     }
 
-    void endDraw(long now) {
+    void endDraw(boolean rests, long now) {
         drawing = false;
-        if (signDrawn) return;
-        signAt.setEmpty();
-        signNode.clear();
-        signTurn.drawn(null, now);
+        if (!signDrawn) {
+            signAt.setEmpty();
+            signTurn.drawn(null, now);
+        } else if (rests && !apart && sign != null && sign.waitAt(now) != DockAssistantSign.STILL) {
+            signView.standSoon();
+        }
+        if (!signDrawn || !apart) signView.hide();
+    }
+
+    private void step() {
+        if (apart) signView.step();
+        else bar.invalidate();
+    }
+
+    private void paintApart(@NonNull Canvas canvas, float middle, long now) {
+        canvas.translate(middle - signAt.centerX(), middle - signAt.centerY());
+        paintSign(canvas, now);
     }
 
     private void paintSign(@NonNull Canvas canvas, long now) {
         turn(now, signLit);
         drawSign(canvas, signAt, sign, now);
+        if (dotLit != 0) drawDot(canvas, signAt, dotLit, dotUnder);
         signTurn.drawn(sign, now);
     }
 
@@ -388,10 +416,10 @@ final class DockAssistantDrawer {
         }
         if (layer >= 0) canvas.restoreToCount(layer);
         // The sign goes from one shape to the next by itself.
-        boolean twoSigns = !layout.bodySign.isEmpty();
-        drawOwn(canvas, twoSigns ? layout.bodySign : layout.sign, own, now);
+        boolean twoSigns = !layout.bodySign.isEmpty(), dot = !idle && value.waits && value.ask == null && value.state != State.ASKS;
+        drawOwn(canvas, twoSigns ? layout.bodySign : layout.sign, own, dot && !twoSigns, now);
         if (twoSigns && rests != null) drawSign(canvas, layout.sign, rests, now);
-        if (!idle && value.waits && value.ask == null && value.state != State.ASKS) drawDot(canvas, layout.sign);
+        if (twoSigns && dot) drawDot(canvas, layout.sign, dotColour(), kit.haloBacking());
         canvas.restoreToCount(saved);
     }
 
@@ -413,16 +441,21 @@ final class DockAssistantDrawer {
         plate(canvas, at, whole ? corner() : at.height() / 2f, ofInk(PRESS));
     }
 
-    /** The sign of the widget: what goes on, by itself where the bar is on screen, or the one at rest. */
-    private void drawOwn(@NonNull Canvas canvas, @NonNull RectF at, @Nullable DockAssistantSign own, long now) {
+    /** The sign of the widget, and the {@code dot} on it: what goes on, which moves by itself where the bar is on screen, or the one at rest. */
+    private void drawOwn(@NonNull Canvas canvas, @NonNull RectF at, @Nullable DockAssistantSign own, boolean dot, long now) {
+        int lit = dot ? dotColour() : 0, under = dot ? kit.haloBacking() : 0;
         if (!drawing || own == null || own != sign || at.isEmpty()) {
             drawSign(canvas, at, own, now);
+            if (dot) drawDot(canvas, at, lit, under);
             return;
         }
         signAt.set(at);
         signLit = colour(signState());
+        dotLit = lit;
+        dotUnder = under;
         signDrawn = true;
-        signNode.draw(canvas, signAt, now, alone);
+        if (apart) signView.show(at.centerX(), barTop + at.centerY());
+        else paintSign(canvas, now);
     }
 
     private void drawSign(@NonNull Canvas canvas, @NonNull RectF at, @Nullable DockAssistantSign shown, long now) {
@@ -430,14 +463,18 @@ final class DockAssistantDrawer {
     }
 
     /** What was put off still waits: beside the cursor's head. */
-    private void drawDot(@NonNull Canvas canvas, @NonNull RectF sign) {
+    private void drawDot(@NonNull Canvas canvas, @NonNull RectF sign, int colour, int under) {
         if (sign.isEmpty()) return;
         float r = kit.dp(MARK_DP) / 2f, x = sign.centerX() + Math.max(.3f * sign.width(), r), y = sign.centerY() - .32f * sign.height();
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(kit.haloBacking());
+        paint.setColor(under);
         canvas.drawCircle(x, y, r + kit.dp(MARK_HALO_DP), paint);
-        paint.setColor(kit.glow != 0 ? kit.accent : AskInk.waits(pale()));
+        paint.setColor(colour);
         canvas.drawCircle(x, y, r, paint);
+    }
+
+    private int dotColour() {
+        return kit.glow != 0 ? kit.accent : AskInk.waits(pale());
     }
 
     /** In the top bar: the sign and a word, in the middle of their cell. */
@@ -448,8 +485,7 @@ final class DockAssistantDrawer {
         float text = said.isEmpty() ? 0f : gap + measure.width(said, kit.sp(BarType.READING_SP), kit.readingFace);
         float left = cell.centerX() - (side + text) / 2f;
         kit.scratch.set(left, cell.centerY() - side / 2f, left + side, cell.centerY() + side / 2f);
-        drawOwn(canvas, kit.scratch, own, time);
-        if (now.waits && now.state != State.ASKS) drawDot(canvas, kit.scratch);
+        drawOwn(canvas, kit.scratch, own, now.waits && now.state != State.ASKS, time);
         if (text > 0f) write(canvas, said, left + side + gap, cell.centerY(), BarType.READING_SP, kit.readingFace, kit.ink);
     }
 
