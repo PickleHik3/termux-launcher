@@ -31,7 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The command palette as the Trmx control bar's search opens it (Trmx decisions 2026-11-28),
+ * The command palette as the Trmx control bar's search opens it,
  * driven through its hosts alone: it opens on its list with All apps first, pairs with the keyboard
  * it raised, wears the glass the Trmx host gives it, keeps one height while typing, and its rows
  * run through the Trmx host.

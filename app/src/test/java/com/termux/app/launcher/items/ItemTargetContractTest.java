@@ -15,7 +15,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** The table of what each drop target takes (spec section 4.3) and the landing values. */
+/** The table of what each drop target takes and the landing values. */
 public class ItemTargetContractTest {
 
     private static final Payload APP = new Payload.App(new AppRef("com.a", "com.a.Main"));

@@ -4456,7 +4456,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long shown = shownTabOf(paneId);
         int level = currentLevel();
         if (!mStack.joinTab(paneId, besideId, before)) return;
-        // A reorder keeps the group's selection and focus (spec section 05).
+        // A reorder keeps the group's selection and focus.
         if (shown != TilingStack.NO_PANE) mStack.focusPane(shown);
         afterRearrange(level);
     }
@@ -4470,7 +4470,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long shown = shownTabOf(paneId);
         int before = currentLevel();
         if (!mStack.joinTab(paneId, neighbour, step < 0)) return;
-        // A reorder keeps the group's selection and focus (spec section 05).
+        // A reorder keeps the group's selection and focus.
         if (shown != TilingStack.NO_PANE) mStack.focusPane(shown);
         afterRearrange(before);
     }

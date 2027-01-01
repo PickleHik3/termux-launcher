@@ -313,7 +313,7 @@ public final class AppShelf {
         };
     /**
      * The list inside the held-icon card (Trmx): the same cards, with the time. A Reply types in the
-     * card itself (#458, Trmx decisions 2026-11-28): the card's window takes the keyboard and stands
+     * card itself (#458): the card's window takes the keyboard and stands
      * above it; the card goes away on a tap, and once the reply is sent.
      */
     private final NotificationCardSurface inlineNotificationCards = new NotificationCardSurface(

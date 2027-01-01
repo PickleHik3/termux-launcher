@@ -148,7 +148,7 @@ public class CommandPaletteViewTest {
         assertEquals("four lines for sixty results", 216f * density, view.wantedResultsHeight(), 0.01f);
     }
 
-    /** Walking back to a tile already in view keeps the lines where they are (review P2). */
+    /** Walking back to a tile already in view keeps the lines where they are. */
     @Test
     public void walkingBackToATileInViewKeepsTheScroll() {
         CommandPaletteView view = palette();

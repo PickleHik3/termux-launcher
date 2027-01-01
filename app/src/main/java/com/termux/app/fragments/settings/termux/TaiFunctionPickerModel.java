@@ -75,7 +75,7 @@ final class TaiFunctionPickerModel {
     }
 
     /**
-     * The feature load plan in one line (decision 10): "Gemma 4 E2B · GPU · 1.6× faster" and why,
+     * The feature load plan in one line: "Gemma 4 E2B · GPU · 1.6× faster" and why,
      * plus the offer of a setup measured faster than the user's pick, said beside the Processor choice.
      */
     static final class PlanLine {
@@ -225,7 +225,7 @@ final class TaiFunctionPickerModel {
     }
 
     /**
-     * The plan as one line and its reason (decision 10): the model, where it runs and the speed-up when
+     * The plan as one line and its reason: the model, where it runs and the speed-up when
      * measured; "Online · gpt-x"; or what the function does without a model.
      */
     @NonNull

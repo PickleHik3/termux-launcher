@@ -322,7 +322,7 @@ public class TaiFeaturePlanTest {
         assertEquals(Reason.MEASURED, assistant.acceleratorReason);
         assertEquals(2.0, assistant.speedup, 1e-9);
         assertEquals(CPU, pong(TaiFunction.DAWN_CHAT).accelerator);
-        // Cleanup and app sorting wait for a check of their own workload (decision 11).
+        // Cleanup and app sorting wait for a check of their own workload.
         for (TaiFunction feature : new TaiFunction[] {TaiFunction.TIDY_DICTATION, TaiFunction.APP_CATEGORIES}) {
             assertEquals(feature.name(), GPU, pong(feature).accelerator);
             assertEquals(feature.name(), Reason.DEFAULT, pong(feature).acceleratorReason);

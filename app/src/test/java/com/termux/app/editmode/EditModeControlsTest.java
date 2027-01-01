@@ -139,7 +139,7 @@ public class EditModeControlsTest {
             EditModeControls.of(EditSession.Setting.READABLE_GLASS).card);
     }
 
-    /** Round 2 (terl-decisions 2026-11-28): the Text tab's, the Pane tab's and the Keyboard card's new rows. */
+    /** The Text tab's, the Pane tab's and the Keyboard card's new rows. */
     @Test
     public void theRoundTwoRowsLiveOnTheirCards() {
         EditModeController.Card win = EditModeController.Card.WINDOWS;

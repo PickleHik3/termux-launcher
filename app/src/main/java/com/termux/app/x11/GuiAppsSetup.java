@@ -79,7 +79,7 @@ public final class GuiAppsSetup {
 
     /**
      * {@code /etc/asound.conf} in a distro: ALSA's default device is PulseAudio, so an app that
-     * plays through ALSA alone reaches the launcher's server too (sound decision 6). Its first
+     * plays through ALSA alone reaches the launcher's server too. Its first
      * line marks it as the launcher's, which is what lets a later run rewrite it.
      */
     static final String ASOUND_CONF = "# written by termux-launcher: ALSA plays through the launcher sound server\n"

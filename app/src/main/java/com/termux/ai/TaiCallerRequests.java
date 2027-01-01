@@ -123,7 +123,7 @@ public final class TaiCallerRequests {
     }
 
     /**
-     * What a sort does with the runtime once done (the feature load plan's residency, decision 7):
+     * What a sort does with the runtime once done (the feature load plan's residency):
      * {@code UNLOAD} the model it loaded, {@code KEEP} when it loaded none. The model that was resident
      * before is never reloaded; the next feature loads what it needs.
      */

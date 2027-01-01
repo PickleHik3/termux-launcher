@@ -1552,7 +1552,7 @@ public final class EditModeController {
 
         // The pane's bars are known already: the overlay stands inside them from its first layout,
         // so the bar's lift (and the panes' one resize) is the settled one at once, never a
-        // second when the insets are dispatched (review P3).
+        // second when the insets are dispatched.
         WindowInsetsCompat known = ViewCompat.getRootWindowInsets(layer);
         if (known != null) {
             Insets bars = known.getInsets(WindowInsetsCompat.Type.systemBars());

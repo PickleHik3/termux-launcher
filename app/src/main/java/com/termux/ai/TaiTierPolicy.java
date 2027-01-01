@@ -36,7 +36,7 @@ public final class TaiTierPolicy {
     public static final String ACCEL_GPU = "gpu";
     public static final String ACCEL_CPU = "cpu";
 
-    /** The picker's note for a GPU that is not confirmed (decision 3). */
+    /** The picker's note for a GPU that is not confirmed. */
     public static final String NOTE_GPU_UNCONFIRMED = "Not confirmed on this GPU yet";
     /** The picker's note on the GPU choice of a CPU-first phone. */
     public static final String NOTE_GPU_OFTEN_FAILS = "Often fails on this GPU";

@@ -1435,7 +1435,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.form();
     }
 
-    // ---- Home's A–Z as a row of the card (Trmx decisions 2026-11-28) ----------------------------
+    // ---- Home's A–Z as a row of the card ----------------------------
 
     /** The letters' row the activity lends the bar, laid out over its bottom band; null for none. */
     @Nullable private View mAzRow;

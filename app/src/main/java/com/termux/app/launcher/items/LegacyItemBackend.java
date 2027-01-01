@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * {@link ItemWriter}'s store until the one store exists (spec section 9, step 3): the dock's pin
+ * {@link ItemWriter}'s store until the one store exists: the dock's pin
  * list in {@link LauncherConfigRepository}, read as items on the dock and in dock folders and
  * written back as pins. Home's records join in step 3b.
  *

@@ -251,7 +251,7 @@ final class TaiFunctionRows {
     }
 
     /**
-     * Why the plan is what it is (decision 10): the user's pick ("Your choice"), a measurement on this
+     * Why the plan is what it is: the user's pick ("Your choice"), a measurement on this
      * phone, the phone's default ("Suggested for this phone"), or the remote routing. Empty while
      * nothing serves the feature: there is no choice to explain.
      */

@@ -8,7 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/** Where a popup stands and what it wears (decisions 9 and 10). */
+/** Where a popup stands and what it wears. */
 public class PopupGlassPolicyTest {
 
     @Test

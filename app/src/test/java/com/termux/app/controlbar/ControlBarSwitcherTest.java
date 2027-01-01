@@ -183,7 +183,7 @@ public class ControlBarSwitcherTest {
         touch(MotionEvent.ACTION_MOVE, x, toY);
     }
 
-    /** Developer decision 11-29: the bar-wide slide up no longer opens the Switcher. */
+    /** A slide up along the bar does not open the Switcher. */
     @Test public void aSlideUpOnTheBarOpensNothing() {
         slideUpTo(BAR_TOP - 60f);
         assertFalse("no Overview", calls.contains("overview"));

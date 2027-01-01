@@ -12,7 +12,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-/** Which player the media session shows (decision 11) and what audio focus does (decision 12). */
+/** Which player the media session shows and what audio focus does. */
 public class MediaPolicyTest {
 
     private static PlayerState player(String name, PlayerState.Status status) {

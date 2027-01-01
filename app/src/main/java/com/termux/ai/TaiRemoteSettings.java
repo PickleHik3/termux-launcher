@@ -49,7 +49,7 @@ public final class TaiRemoteSettings {
     /** The {@link TaiSecretStore} name of the API key. */
     public static final String SECRET_API_KEY = "remote_api_key";
 
-    /** Ask the remote model first; the phone only when it is unreachable. The default (decision 3). */
+    /** Ask the remote model first; the phone only when it is unreachable. The default. */
     public static final String ROUTING_PREFER_REMOTE = "prefer_remote";
     /** Use the phone whenever a local model fits; the remote model is the fallback. */
     public static final String ROUTING_LOCAL_FIRST = "local_first";

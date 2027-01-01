@@ -174,7 +174,7 @@ public class DockGroupsTest {
         assertEquals(Collections.singletonList(new DockGroup(0, C, 1, 2 * C + C / 2)), rows(half).get(0).trim(0).groups());
     }
 
-    /** A nudge takes the plate along only over free cells: it never swallows an item that stood outside it (review P3). */
+    /** A nudge takes the plate along only over free cells: it never swallows an item that stood outside it. */
     @Test
     public void aNudgedItemDoesNotDrawALooseItemOntoItsPlate() {
         // Two lines: a and b grouped on line 0, cells 0 and 1; z loose under a.

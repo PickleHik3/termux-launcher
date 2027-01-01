@@ -1010,8 +1010,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The bar's own view in its host away from the dock, built the first time it is needed. */
     @Nullable private AzScrubRowView mAzBarHostRowView;
     /**
-     * Home's A–Z letters as a row of the control bar's card, when they stand at the bottom
-     * (Trmx decisions 2026-11-28): laid out over the bar's bottom band, shown and moved by
+     * Home's A–Z letters as a row of the control bar's card, when they stand at the bottom: laid out over the bar's bottom band, shown and moved by
      * the bar.
      */
     @Nullable private AzScrubRowView mAzJoinedRowView;
@@ -10369,7 +10368,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int gravity = params.gravity;
         if (column && mControlBar != null) {
             // Under Trmx a side column's letters are grouped toward the bottom of the screen, a
-            // compact column ending above the control bar (Trmx decisions 2026-11-28).
+            // compact column ending above the control bar.
             int[] grouped = trmxGroupedAzColumn(host);
             if (grouped != null) {
                 height = grouped[0];
@@ -16003,7 +16002,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // terl-back: SEARCH
         // The search sits next: it owns typing and its keyboard.
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
-            // The command palette, the control bar's search (Trmx decisions 2026-11-28): it takes
+            // The command palette, the control bar's search: it takes
             // Back, keys and typing first, and closes on Home and pause.
             @Override public boolean onBack() {
                 com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
@@ -25858,8 +25857,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The command palette, as the control bar's search and every other door opens it (#435; Trmx
-     * decisions 2026-11-28): its place host installed, so it lists the apps and opens them as the
+     * The command palette, as the control bar's search and every other door opens it (#435): its place host installed, so it lists the apps and opens them as the
      * desktop does.
      */
     @NonNull

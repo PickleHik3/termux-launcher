@@ -45,7 +45,7 @@ import java.util.regex.Pattern;
  * <p>What it guards, all as pure static functions so they are unit-tested:
  * <ul>
  *   <li>{@link #checkUrl}: only http and https; {@code http://} only to this phone or a private
- *   LAN / Tailscale address (decision 2 of the remote-provider spec). The manifest allows
+ *   LAN / Tailscale address. The manifest allows
  *   cleartext so that this rule, not the platform, is the guard.</li>
  *   <li>{@link #sanitize}: the outgoing body loses {@code context_window} and every {@code _tai*}
  *   key; {@link #retryBody} decides the one retry after a 400 ({@code max_tokens} →
@@ -705,7 +705,7 @@ public final class TaiRemoteClient {
         return normalizeBaseUrl(baseUrl) + "/" + path;
     }
 
-    /** The scheme/host rule (decision 2); see {@link UrlVerdict}. */
+    /** The scheme/host rule; see {@link UrlVerdict}. */
     @NonNull
     public static UrlVerdict checkUrl(@Nullable String url) {
         String value = normalizeBaseUrl(url);

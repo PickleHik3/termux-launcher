@@ -47,14 +47,14 @@ final class StepAside {
         return false;
     }
 
-    /** The entries of {@code ~/.config/pulse} that are the user's own (decision 7). */
+    /** The entries of {@code ~/.config/pulse} that are the user's own. */
     @NonNull
     static List<String> userFiles(@Nullable String[] entries) {
         return userFiles(entries, null);
     }
 
     /**
-     * The entries of {@code ~/.config/pulse} that are the user's own (decision 7), where
+     * The entries of {@code ~/.config/pulse} that are the user's own, where
      * {@code clientConf} is the text of the {@code client.conf} there (null when it is absent or
      * could not be read). A {@code client.conf} that sets nothing (see {@link #setsNothing}) is
      * not a setup: it names no server, so it only hides the launcher's drop-in from clients.

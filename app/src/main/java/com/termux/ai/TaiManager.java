@@ -1592,8 +1592,7 @@ public final class TaiManager {
     @Nullable
     private JSONObject makeResident(@NonNull TaiModelSpec spec, @NonNull TaiRuntimeOptions options,
                                     boolean explicit, boolean fresh, boolean userAsking) throws JSONException {
-        // Resident: used as it is, unless a feature asks for a larger window than it was loaded with
-        // (decision 5) - then it reloads once at the feature's window, and stays if that cannot happen.
+        // Resident: used as it is, unless a feature asks for a larger window than it was loaded with - then it reloads once at the feature's window, and stays if that cannot happen.
         boolean resident = localRuntime().isModelLoaded(spec.id);
         // A resident the load cannot replace keeps serving as it is, rather than a refusal that reads as
         // no model at all; a fresh load asked for a rebuild and is refused.
@@ -1657,7 +1656,7 @@ public final class TaiManager {
         new java.util.concurrent.atomic.AtomicBoolean(false);
 
     /**
-     * A chat load, with the GPU check of spec section 2.3 after it. On the first GPU load of a Gemma 4
+     * A chat load, with the GPU check after it. On the first GPU load of a Gemma 4
      * file on a phone whose GPU path is unconfirmed, a fixed prompt is answered greedily before the
      * caller's request; a wrong answer (or a crash, which {@link TaiGpuVerdict} reads on the next
      * start) stores Failed, and this load is redone on the CPU with the reason stamped on it.
@@ -2156,7 +2155,7 @@ public final class TaiManager {
     }
 
     /**
-     * Whether the resident {@code spec} can serve a feature's request as it is (decision 5): its window is
+     * Whether the resident {@code spec} can serve a feature's request as it is: its window is
      * at least the one the feature asks, or the load that put it there asked as much and the memory budget
      * gave less, which a reload would only repeat. A request that names no feature always reuses.
      */

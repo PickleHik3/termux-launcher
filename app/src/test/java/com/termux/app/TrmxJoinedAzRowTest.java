@@ -50,7 +50,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Home's A–Z under Trmx (Trmx decisions 2026-11-28; review P1 and P2), through the activity's own
+ * Home's A–Z under Trmx, through the activity's own
  * population and scrub: at the bottom the letters are the control bar's row, which the activity
  * fills and scrubs; on a side the grouped column waits for its band's layout with no re-post.
  *

@@ -506,7 +506,7 @@ final class MediaBridge {
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build())
-                // The launcher ducks the server itself (decision 12), so the system must tell it
+                // The launcher ducks the server itself, so the system must tell it
                 // rather than duck on its own.
                 .setWillPauseWhenDucked(true)
                 .setOnAudioFocusChangeListener(focusListener, main)

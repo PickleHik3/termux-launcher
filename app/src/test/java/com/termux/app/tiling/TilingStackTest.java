@@ -397,7 +397,7 @@ public class TilingStackTest {
 
     @Test
     public void aTabMovedWithinItsGroupLandsAtItsSlotAndTheShownTabStays() {
-        // The pane header's reorder (spec section 05): join before or after a tab of the same
+        // The pane header's reorder: join before or after a tab of the same
         // group, then the shown tab takes the focus back.
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));

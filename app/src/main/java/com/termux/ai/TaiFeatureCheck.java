@@ -261,7 +261,7 @@ public final class TaiFeatureCheck {
     // ----------------------------------------------------------------------------- staleness
 
     /**
-     * The model file as a result is tied to it (decision 7): its sha-256 when the store recorded one, else
+     * The model file as a result is tied to it: its sha-256 when the store recorded one, else
      * its size and modification time.
      */
     @NonNull
@@ -307,7 +307,7 @@ public final class TaiFeatureCheck {
     }
 
     /**
-     * What one feature's runs say about the GPU (decision 8): {@code FAILED} when a GPU run crashed, or
+     * What one feature's runs say about the GPU: {@code FAILED} when a GPU run crashed, or
      * gave wrong answers while a CPU run of the same model and speculative setting got them right (the model is fine, the GPU is
      * not); {@code VERIFIED} when a GPU run answered correctly and none failed; {@code UNKNOWN} when the
      * runs say nothing (no GPU run, or the model is wrong on every processor).

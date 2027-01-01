@@ -3320,7 +3320,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /**
      * The landing place at strip point ({@code sx}, {@code sy}) of {@code page}: over a pane's
-     * header a carried tab goes in among its tabs at the slot there (spec section 05: a header
+     * header a carried tab goes in among its tabs at the slot there (a header
      * outranks the body); over a pane's centre it is appended after the last tab; else the body's
      * drop. A whole pane carried by its grip joins as tabs the same way, but not its own group.
      */

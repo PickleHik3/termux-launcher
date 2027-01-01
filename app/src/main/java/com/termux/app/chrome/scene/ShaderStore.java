@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Where shaders and the motion choice live, and the pending marker of decision 8.
+ * Where shaders and the motion choice live, and the pending marker.
  *
  * <pre>
  * files/wallpaper/shaders/&lt;id&gt;/source.glsl   the user's text, as pasted

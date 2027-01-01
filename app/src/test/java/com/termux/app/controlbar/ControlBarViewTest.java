@@ -283,7 +283,7 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark 1", "mark 2"), heard);
     }
 
-    /** Developer decision 11-29: the bar-wide slide up no longer opens the Switcher; the tool is not tapped either. */
+    /** A slide up along the bar does not open the Switcher; the tool is not tapped either. */
     @Test public void aSlideUpFromAToolRaisesNothingAndTheToolIsNotTapped() {
         view.setOverviewTapEnabled(true);
         long t = SystemClock.uptimeMillis();
@@ -1443,7 +1443,7 @@ public class ControlBarViewTest {
         return new android.graphics.PointF(cell.centerX(), cell.centerY());
     }
 
-    /** Developer decision 11-29: a tap on the four-arrow button still toggles navigation mode. */
+    /** A tap on the four-arrow button toggles navigation mode. */
     @Test public void aTapOnTheFourArrowButtonTogglesNavigation() {
         android.graphics.PointF nav = nav();
         tap(nav.x, nav.y);

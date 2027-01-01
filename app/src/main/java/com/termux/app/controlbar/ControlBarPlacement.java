@@ -198,7 +198,7 @@ public final class ControlBarPlacement {
 
     /**
      * The A–Z letters' row in the card, in dp: Home's A–Z placed at the bottom under Trmx joins
-     * the bar's glass as a row under its tools (Trmx decisions 2026-11-28), inside its padding.
+     * the bar's glass as a row under its tools, inside its padding.
      */
     public static final float AZ_ROW_DP = 24f;
 

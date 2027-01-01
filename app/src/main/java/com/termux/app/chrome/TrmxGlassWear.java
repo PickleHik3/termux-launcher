@@ -275,7 +275,7 @@ public final class TrmxGlassWear {
      * with that one by {@link #refreshStored} as it lands; the old frame is let go at that swap.
      * When no replacement is coming, it is dressed now with what the cache has (nothing), so the
      * drawable lets the frame go. Either way {@link #holds} answers for the frame while the
-     * drawable draws it: the bookkeeping follows what the drawable holds (review P2). Called after
+     * drawable draws it: the bookkeeping follows what the drawable holds. Called after
      * the clear, posted.
      */
     public void onCacheCleared() {

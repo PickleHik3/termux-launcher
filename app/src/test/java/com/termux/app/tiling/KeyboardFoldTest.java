@@ -74,7 +74,7 @@ public class KeyboardFoldTest {
 
     @Test
     public void foldGivesTheFocusedPaneTheWholeRoomAboveTheKeyboard() {
-        // The tabs stand in the bar's row (decision 7): no row of their own above it.
+        // The tabs stand in the bar's row: no row of their own above it.
         KeyboardFold.Arranged arranged = fold(three(), 1);
         assertNotNull(arranged);
         assertTrue(arranged.folded());
