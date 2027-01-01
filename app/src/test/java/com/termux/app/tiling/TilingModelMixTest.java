@@ -494,15 +494,15 @@ public class TilingModelMixTest {
             layOut();
         }
 
-        /** Turned back, the row may rest a window further on: it moves only as far as the focus needs (Windows#withFirst). */
+        /** Turned back, the row rests on the windows it rested on. */
         private void turnThereAndBack() {
-            String before = everyPane(false);
+            String before = everyPane();
             turn();
             did("turn the phone");
             check();
             turn();
             did("turn it back");
-            String now = everyPane(false);
+            String now = everyPane();
             must(Rule.SAME_AFTER_TURNING, before.equals(now), "stood " + before + "\n  stands " + now);
         }
 
@@ -834,23 +834,14 @@ public class TilingModelMixTest {
             return Math.abs(a - b) <= EPS;
         }
 
+        /** Every Workspace's panes as they stand in its row with the keyboard down, and where the row rests. */
         private String everyPane() {
-            return everyPane(true);
-        }
-
-        /**
-         * Every Workspace's panes as they stand in its row with the keyboard down, and where the row {@code rests}. A
-         * maximised one stands wherever the row rests, so without that it is told from there.
-         */
-        private String everyPane(boolean rests) {
             StringBuilder out = new StringBuilder();
             for (int n = 1; n <= mStack.workspaceCount(); n++) {
-                TilingWorkspace workspace = mStack.workspace(n);
-                float rest = Windows.arrange(mBook.get(workspace), mMetrics).scroll;
-                boolean over = mStack.fullScreenPane(n) == null && ShownLayout.maximisedOf(workspace) != TilingStack.NO_PANE;
-                out.append(n == 1 ? "" : " | ").append(n).append(rests ? " resting at " + Math.round(rest) : "").append(": ");
+                float rest = Windows.arrange(mBook.get(mStack.workspace(n)), mMetrics).scroll;
+                out.append(n == 1 ? "" : " | ").append(n).append(" resting at ").append(Math.round(rest)).append(": ");
                 for (LandingPlan.Frame p : LandingPlan.frames(mStack, n, mBook, mMetrics, room(KeyboardFold.Mode.SHORTEN, 1f))) {
-                    out.append(!rests && over ? "maximised, " + text(p, rest) : text(p, 0f)).append(' ');
+                    out.append(text(p, 0f)).append(' ');
                 }
             }
             return out.toString();
