@@ -939,7 +939,10 @@ public class MiniatureShellTest {
     }
 
     @Test public void backOnTheLayoutTabLetsGoOfAnItemAndThenLeaves() {
-        FakeBoard board = arrange();
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        controller.openDockLayout();
+        ShadowLooper.idleMainLooper();
         assertEquals("the table: the Dock itself is selected", ThingIds.DOCK, controller.selectedThing());
         controller.select(board.key.id);
         ShadowLooper.idleMainLooper();
@@ -1087,6 +1090,70 @@ public class MiniatureShellTest {
         assertEquals(ThingIds.DOCK, controller.selectedThing());
         assertTrue("and the other surfaces are back", controller.thingStrip().isShown());
         controller.leave();
+    }
+
+    /** A tap on the Dock in the miniature opens Edit Dock: Back lets go of the item, then goes to the Dock's card. */
+    @Test public void backFromAnItemTappedInTheMiniatureStaysOnTheEditPage() {
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        openAndLayOut();
+        controller.touchTarget().select(new com.termux.app.things.ThingRegistry.Hit(board, board.key, null));
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        rebuild();
+        controller.onBack();
+        ShadowLooper.idleMainLooper();
+        assertTrue("the item is let go", controller.isArranging());
+        controller.onBack();
+        ShadowLooper.idleMainLooper();
+        assertFalse(controller.isArranging());
+        assertTrue("edit mode stays", controller.isOpen());
+        assertEquals(ThingIds.DOCK, controller.selectedThing());
+        controller.leave();
+    }
+
+    /** Settings opens Edit Dock itself: Back from it leaves, after the phone was turned as well. */
+    @Test public void backFromEditDockOpenedFromSettingsLeaves() {
+        controller.registerProvider(new FakeBoard());
+        controller.openDockLayout();
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        rebuild();
+        controller.onBack();
+        ShadowLooper.idleMainLooper();
+        assertFalse(controller.isOpen());
+    }
+
+    /** A search hit in Settings on the app icons' rows stands Edit Dock: Back leaves only the edit page that it opened. */
+    @Test public void backFromASearchHitLeavesOnlyTheEditPageItOpened() {
+        controller.registerProvider(new FakeBoard());
+        String hit = EditModeController.Card.BAR.name() + "/" + EditSession.Setting.BAR_ICON_SIZE.encode();
+        controller.openAt(hit);
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        controller.onBack();
+        ShadowLooper.idleMainLooper();
+        assertFalse(controller.isOpen());
+
+        openAndLayOut();
+        controller.openAt(hit);
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        controller.onBack();
+        ShadowLooper.idleMainLooper();
+        assertFalse(controller.isArranging());
+        assertTrue("the edit page was there before", controller.isOpen());
+        controller.leave();
+    }
+
+    /** The window is built anew, as on a rotation: edit mode is taken down and stands again as it was. */
+    private void rebuild() {
+        String carried = controller.carry();
+        assertNotNull(carried);
+        controller.leaveForRebuild();
+        controller.reopen(carried);
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
     }
 
     /** Under the palette nothing on the board could be picked, and its button is not there to put it down. */
