@@ -190,9 +190,9 @@ public final class DockAssistant {
     String spoken(@NonNull Context context) {
         String name = context.getString(R.string.dock_item_assistant);
         if (state == State.REST && !waits) return name;
-        String said = context.getString(R.string.control_bar_reading, name, context.getString(saidState().spoken));
+        String stands = context.getString(saidState().spoken), said = context.getString(R.string.control_bar_reading, name, stands);
         if (saidState() == State.ASKS) return said;
-        return said + (step.isEmpty() ? "" : ". " + step) + (count.isEmpty() ? "" : ". " + count);
+        return said + (step.isEmpty() || step.equals(stands) ? "" : ". " + step) + (count.isEmpty() ? "" : ". " + count);
     }
 
     @Override
