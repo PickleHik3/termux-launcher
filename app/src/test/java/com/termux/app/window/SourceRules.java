@@ -145,6 +145,11 @@ public final class SourceRules {
         return counts;
     }
 
+    /** How often {@code pattern} stands in each file's code. */
+    static Map<String, Integer> counts(Map<String, String> sources, Pattern pattern) {
+        return countMatches(sources, pattern, false);
+    }
+
     /** Frame hooks outside the pipeline's package: file to count. */
     static Map<String, Integer> frameHooks(Map<String, String> sources) {
         return countMatches(sources, FRAME_HOOK, true);
