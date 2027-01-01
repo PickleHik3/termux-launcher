@@ -15,14 +15,15 @@ import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /** What a program says that is started to be asked one thing. */
 public final class ProgramAnswer {
     private static final int MOST_CHARS = 16 * 1024 * 1024;
-    /** How often it is looked at while it says nothing, and how many such looks an ended one has more to say in. */
-    private static final int LOOK_MS = 50, LOOKS = 10;
+    /** How often it is looked at while it says nothing, and how long the last words of an ended one may take. */
+    private static final long LOOK_MS = 50L, LAST_WORDS_MS = 500L;
 
     private ProgramAnswer() {
     }
@@ -40,26 +41,27 @@ public final class ProgramAnswer {
         long until = System.nanoTime() + withinMs * 1_000_000L;
         // Empty: its output's end.
         BlockingQueue<Optional<String>> lines = new LinkedBlockingQueue<>();
-        thread("program-out", () -> read(process.getInputStream(), lines));
+        AtomicBoolean heard = new AtomicBoolean();
+        thread("program-out", () -> read(process.getInputStream(), lines, heard));
         thread("program-err", () -> drain(process.getErrorStream()));
-        boolean killed = false;
         // It stays open until the answer is there: some end with it at once.
         try (OutputStream in = process.getOutputStream()) {
             for (String line : asks) in.write((line + "\n").getBytes(StandardCharsets.UTF_8));
             in.flush();
             List<String> said = new ArrayList<>();
-            for (int chars = 0, quiet = 0; quiet < LOOKS; ) {
-                if (System.nanoTime() > until || chars > MOST_CHARS) throw new IOException("It did not say all of them");
-                Optional<String> line = lines.poll(LOOK_MS, TimeUnit.MILLISECONDS);
+            long ended = 0L;
+            for (int chars = 0; ; ) {
+                long now = System.nanoTime();
+                if (now > until || chars > MOST_CHARS) throw new IOException("It did not say all of them");
+                if (ended == 0L && !process.isAlive()) ended = now;
+                // From then on what is said comes from what it left running.
+                boolean over = ended != 0L && now - ended > LAST_WORDS_MS * 1_000_000L;
+                Optional<String> line = lines.poll(over ? 0L : LOOK_MS, TimeUnit.MILLISECONDS);
                 if (line == null) {
-                    if (process.isAlive()) continue;
-                    quiet++;
-                    if (!killed) kill.accept(process);
-                    killed = true;
+                    if (over) break;
                     continue;
                 }
                 if (!line.isPresent()) break;
-                quiet = 0;
                 chars += line.get().length();
                 said.add(line.get());
                 if (last.test(line.get())) return said;
@@ -71,13 +73,16 @@ public final class ProgramAnswer {
             Thread.currentThread().interrupt();
             throw new IOException(e);
         } finally {
-            if (!killed) kill.accept(process);
+            heard.set(true);
+            // Not before: it closes the output, with what was not read yet.
+            kill.accept(process);
         }
     }
 
-    private static void read(@NonNull InputStream from, @NonNull BlockingQueue<Optional<String>> lines) {
+    /** What comes once the answer was {@code heard} is read all the same, and left: what writes it would wait else. */
+    private static void read(@NonNull InputStream from, @NonNull BlockingQueue<Optional<String>> lines, @NonNull AtomicBoolean heard) {
         try (BufferedReader in = new BufferedReader(new InputStreamReader(from, StandardCharsets.UTF_8))) {
-            for (String line; (line = in.readLine()) != null; ) lines.add(Optional.of(line));
+            for (String line; (line = in.readLine()) != null; ) if (!heard.get()) lines.add(Optional.of(line));
         } catch (IOException e) {
             // Its end, as any other.
         }

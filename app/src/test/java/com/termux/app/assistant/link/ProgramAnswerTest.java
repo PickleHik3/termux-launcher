@@ -10,8 +10,14 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -96,5 +102,45 @@ public class ProgramAnswerTest {
         Process leaves = runs(String.format(LEAVES, leftFile()));
         assertEquals(Collections.singletonList("one"), ProgramAnswer.of(leaves, NOTHING, line -> false, 60_000L, process -> kills++));
         assertTrue("it is still there", kill("-0"));
+    }
+
+    /** What it left may talk on and on. */
+    @Test(timeout = 10_000L)
+    public void norOneThatGoesOnTalking() throws Exception {
+        Process leaves = runs("echo one; (while :; do echo noise; sleep .02; done) & echo $! > '" + leftFile() + "'; sleep .3");
+        assertEquals("one", ProgramAnswer.of(leaves, NOTHING, line -> false, 60_000L, process -> kills++).get(0));
+        assertTrue("it is still there", kill("-0"));
+    }
+
+    /** The last words of one that ended are on their way for a moment, and ending it closes its output: that comes after them. */
+    @Test(timeout = 10_000L)
+    public void theLastWordsOfAnEndedOneAreHeard() throws Exception {
+        PipedOutputStream says = new PipedOutputStream();
+        PipedInputStream out = new PipedInputStream(says);
+        Process ended = new Process() {
+            @Override public OutputStream getOutputStream() { return new ByteArrayOutputStream(); }
+            @Override public InputStream getInputStream() { return out; }
+            @Override public InputStream getErrorStream() { return new ByteArrayInputStream(new byte[0]); }
+            @Override public int waitFor() { return 0; }
+            @Override public int exitValue() { return 0; }
+            @Override public void destroy() { }
+        };
+        Thread late = new Thread(() -> {
+            try {
+                Thread.sleep(200L);
+                says.write("late\n".getBytes(StandardCharsets.UTF_8));
+                says.flush();
+            } catch (IOException | InterruptedException e) {
+                // It was closed before: nothing is heard.
+            }
+        });
+        late.start();
+        assertEquals(Collections.singletonList("late"), ProgramAnswer.of(ended, NOTHING, line -> false, 60_000L, process -> {
+            try {
+                out.close();
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+        }));
     }
 }
