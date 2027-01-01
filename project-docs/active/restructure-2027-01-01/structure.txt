@@ -1,0 +1,2163 @@
+call applyAppDrawerEdgeBleed
+call applyAppIconSettings
+call applyAppIconSettings
+call applyAppIconSettings
+call applyAppShelfPreferences
+call applyAppShelfPreferences
+call applyAppShelfPreferences
+call applyAppShelfStyling
+call applyAppShelfStyling
+call applyAppShelfStyling
+call applyBarDeck
+call applyBarDeck
+call applyBarDeck
+call applyBarFaces
+call applyBarFaces
+call applyBarStatusPlace
+call applyBarStatusPlace
+call applyBodySurfaceBottom
+call applyBorderKeyboardSwipe
+call applyBorderKeyboardSwipe
+call applyBorderKeyboardSwipe
+call applyBorderKeyboardSwipe
+call applyBorderKeyboardSwipe
+call applyBorderKeyboardSwipe
+call applyBottomKept
+call applyChromeSpec
+call applyContentImeReach
+call applyCursorToTerminals
+call applyCursorToTerminals
+call applyCursorTrailEnabledToPanes
+call applyCursorTrailEnabledToPanes
+call applyDockImeOffset
+call applyDockImeOffset
+call applyDockImeOffset
+call applyEdgeStacks
+call applyEdgeStacksAndInvalidate
+call applyEdgeStacksAndInvalidate
+call applyFirstLaunchLook
+call applyFullScreenSetting
+call applyFullscreenMode
+call applyFullscreenMode
+call applyFullscreenMode
+call applyFullscreenMode
+call applyGlassSurfaceColor
+call applyHomeKeyboardSwipe
+call applyHomeSettings
+call applyHomeSettings
+call applyHomeSettings
+call applyHomeTopInset
+call applyHomeWallpaperInPlace
+call applyHomeWallpaperInPlace
+call applyHomeWallpaperInPlace
+call applyInAppKeyboardHostMaterial
+call applyInAppKeyboardSurfaceClip
+call applyInAppKeyboardSurfaceState
+call applyInAppKeyboardSurfaceState
+call applyInAppKeyboardSurfaceState
+call applyInAppKeyboardSurfaceState
+call applyInAppKeyboardSurfaceState
+call applyInAppKeyboardTypingClaim
+call applyInAppKeyboardTypingClaim
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardGeometry
+call applyKeyboardMargin
+call applyKeyboardMove
+call applyKeyboardMove
+call applyKeyboardMove
+call applyKeyboardTranslation
+call applyKeyboardTranslation
+call applyKeyboardTranslation
+call applyMemorySignal
+call applyMemorySignal
+call applyPaddingFillPolicyToVisiblePanes
+call applyPageRooms
+call applyPaneLook
+call applyPaneLook
+call applyPaneLook
+call applyPaneLook
+call applyPendingRootBottomMargin
+call applyPlaceKeyboard
+call applyPlaceKeyboard
+call applyPlaceKeyboard
+call applyPlaceKeyboard
+call applyPlaceKeyboard
+call applyPlaceSizes
+call applyPlaceSizes
+call applyPlaceSizes
+call applyPlaceSystemImeOwner
+call applyPlaceSystemImeOwner
+call applyPlaceSystemImeOwner
+call applyPlaceSystemImeOwner
+call applyPlaceSystemImeOwner
+call applySeamlessStatusBackgroundModeIfNeeded
+call applySeamlessStatusBackgroundModeIfNeeded
+call applySeamlessStatusBackgroundModeIfNeeded
+call applySeamlessStatusBackgroundModeIfNeeded
+call applySeamlessStatusBackgroundModeIfNeeded
+call applySearchPrefix
+call applySearchPrefix
+call applySearchPrefix
+call applySideStackDockInsets
+call applySideStackFrameInset
+call applySideStackFrameInset
+call applySizedSurfaces
+call applySizedSurfaces
+call applySizedSurfaces
+call applyStackAxis
+call applyStackAxis
+call applyTerminalBodySurface
+call applyTerminalBodySurface
+call applyTerminalFrameInsets
+call applyTerminalFrameInsets
+call applyTerminalOverlayInsets
+call applyTerminalStatusBarSurfaceColor
+call applyTerminalStatusBarSurfaceColor
+call applyTerminalSurfaceAppearance
+call applyTerminalSurfaceAppearance
+call applyTerminalSurfaceAppearance
+call applyTerminalSurfaceAppearance
+call applyTerminalSurfaceAppearance
+call applyTerminalSurfaceAppearance
+call applyTerminalSurfaceAppearance
+call applyTerminalSurfaceAppearance
+call applyTrailStyleAndRetroEffect
+call applyTrailStyleAndRetroEffect
+call applyTrailStyleAndRetroEffect
+call applyUnifiedBackgroundDim
+call applyUnifiedBackgroundDim
+call applyUseAs
+call applyWallpaperOffsetFixIfNeeded
+call applyWallpaperRenderZoomIfChanged
+call applyWidgetGridPreference
+call applyWidgetGridPreference
+call applyWidgetGridPreference
+call applyWidgetGridPreference
+call rebuildDrawerSessions
+call rebuildDrawerSessions
+call rebuildDrawerSessions
+call rebuildDrawerSessions
+call rebuildDrawerSessions
+call rebuildDrawerSessions
+call rebuildDrawerSessions
+call rebuildDrawerSessions
+call rebuildDrawerSessions
+call rebuildForNewScale
+call redressChromeAfterFirstLayout
+call redressChromeFromState
+call redressChromeFromState
+call redressChromeFromState
+call redressChromeFromState
+call redressChromeFromState
+call redressKeyboardForStyle
+call redressKeyboardForStyle
+call redressKeysBesideDock
+call redressKeysBesideDock
+call redressKeysBesideDock
+call refreshAppsFromPackageState
+call refreshAppsFromPackageState
+call refreshAppsIfLauncherCatalogChanged
+call refreshCalendarIconsIfDayChanged
+call refreshCalendarIconsIfDayChanged
+call refreshCatalogueData
+call refreshCatalogueData
+call refreshDisplayEmptyStateReadiness
+call refreshDisplayEmptyStateReadiness
+call refreshDockWeather
+call refreshDockWeather
+call refreshFrequentApps
+call refreshFrequentApps
+call refreshLauncherIconsIfPreferencesChanged
+call refreshLinuxApps
+call refreshLinuxApps
+call refreshLinuxApps
+call refreshLinuxApps
+call refreshPaneSizesOnReturn
+call refreshPaneSizesOnReturn
+call refreshPrivilegedBackendIfNeeded
+call refreshShownPageIds
+call refreshShownPageIds
+call refreshShownPageIds
+call refreshSurfaces
+call refreshSurfaces
+call refreshSurfaces
+call refreshSurfaces
+call refreshSurfaces
+call refreshSurfacesOnFocus
+call refreshTrmxMarks
+call refreshVoiceWarmUp
+call refreshVoiceWarmUp
+call refreshVoiceWarmUp
+call refreshVoiceWarmUp
+call refreshVoiceWarmUp
+call refreshWallpaperPicture
+call refreshWallpaperPicture
+call refreshWallpaperPicture
+call refreshWallpaperPicture
+call refreshWallpaperPicture
+call refreshWallpaperPicture
+call refreshWallpaperPicture
+call refreshWallpaperPictureOnArrival
+call refreshWallpaperPictureOnArrival
+call refreshWallpaperSourceFacts
+call refreshWallpaperSourceFacts
+call refreshWallpaperSourceFacts
+call refreshWallpaperSourceFacts
+call refreshWallpaperSourceFacts
+call refreshWallpaperSourceFacts
+call reloadActivityStyling
+call reloadActivityStyling
+call reloadActivityStyling
+call reloadActivityStyling
+call reloadProperties
+call reloadProperties
+call reloadProperties
+call reloadProperties
+call restyleChromeForHalfIfChanged
+call settleHomePress
+call settleKeyboardMove
+call settleKeyboardMove
+call settleKeyboardMove
+call settleKeyboardSwipeTravelNow
+call settleKeyboardSwipeTravelNow
+call settlePlaceChrome
+call settlePlaceChrome
+call settleStartIn
+call settleStartIn
+call settleVoiceDictation
+call settleVoiceDictation
+call settleVoiceDictation
+call settleVoiceDictation
+call settleVoiceDictation
+call settleVoiceDictation
+call settleVoiceDictation
+call syncAzBarHosts
+call syncAzBarHosts
+call syncAzBarHosts
+call syncAzBarHosts
+call syncAzBarHosts
+call syncAzBarHosts
+call syncAzScrubLettersAndTint
+call syncAzScrubLettersAndTint
+call syncAzScrubLettersAndTint
+call syncAzScrubLettersAndTint
+call syncAzScrubLettersAndTint
+call syncAzScrubLettersAndTint
+call syncAzScrubLettersAndTint
+call syncAzScrubLettersAndTint
+call syncCameraKeepOut
+call syncControlBarPlacement
+call syncControlBarPlacement
+call syncControlBarPlacement
+call syncControlBarPlacement
+call syncControlBarPlacement
+call syncDisplayEnvironment
+call syncDisplayEnvironment
+call syncDisplayEnvironment
+call syncDisplayEnvironment
+call syncDockGlassInks
+call syncDrawnIconSize
+call syncDrawnIconSize
+call syncFancierGlassLook
+call syncFancierGlassLook
+call syncFancierGlassLook
+call syncHomeFloatObstructions
+call syncHomeFloatObstructions
+call syncHomeFloatObstructions
+call syncHomeFloor
+call syncHomeFloor
+call syncHomeFloor
+call syncHomeFloor
+call syncKeyTarget
+call syncKeyTarget
+call syncKeyTarget
+call syncKeyboardColours
+call syncKeyboardColours
+call syncKeyboardColours
+call syncKeyboardColours
+call syncKeyboardColours
+call syncKeyboardColours
+call syncKeyboardColours
+call syncKeyboardColours
+call syncKeyboardGrip
+call syncKeyboardGrip
+call syncKeyboardGrip
+call syncKeyboardGrip
+call syncKeyboardGrip
+call syncKeyboardGrip
+call syncKeyboardHandleApplies
+call syncKeyboardHandleApplies
+call syncKeyboardHandleApplies
+call syncKeyboardHandleApplies
+call syncKeyboardHandleApplies
+call syncKeyboardHandleApplies
+call syncKeyboardHandleApplies
+call syncKeyboardHandleApplies
+call syncKeyboardSheetFrame
+call syncLegibilityCrossing
+call syncLegibilityCrossing
+call syncLegibilityCrossing
+call syncLegibilityCrossing
+call syncNavigationIcons
+call syncNavigationIcons
+call syncNavigationIcons
+call syncNavigationIcons
+call syncPanesFullScreenTop
+call syncPanesFullScreenTop
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceLayout
+call syncPlaceState
+call syncRecentsVisibilityPolicy
+call syncRecentsVisibilityPolicy
+call syncRecentsVisibilityPolicy
+call syncRecentsVisibilityPolicy
+call syncStatsConsumer
+call syncStatsConsumer
+call syncStatsConsumer
+call syncStatusIcons
+call syncStatusIcons
+call syncStatusIcons
+call syncSystemWallpaperBehindWindow
+call syncTerminalWallpaperRenderingMode
+call syncTerminalWallpaperRenderingMode
+call syncTerminalWallpaperRenderingMode
+call syncTerminalWallpaperRenderingMode
+call syncTopRowShowsHistory
+call syncTopRowShowsHistory
+call syncTrackpadSheet
+call syncTrackpadSheet
+call syncTrackpadSheet
+call syncTrackpadSheet
+call syncTrackpadSheet
+call syncTrackpadSheet
+call syncTrackpadSheet
+call syncTrackpadSheet
+call syncTrackpadSheet
+call syncTrmxKeyboardForRestoredFront
+call syncWallKeyboard
+call syncWallKeyboardForRestoredPlace
+call updateBandEvenOutPolicies
+call updateEvenOutPolicy
+call updateEvenOutPolicy
+call updateKeyboardHostBottomMargin
+call updateKeyboardHostHeight
+call updateTerminalGlassFrost
+call updateTerminalGlassFrost
+call updateTerminalGlassFrost
+call updateTerminalGlassFrost
+call updateTerminalGlassFrost
+call updateTerminalGlassFrost
+call updateTerminalGlassFrost
+call updateTerminalGlassFrost
+call updateTerminalGlassFrost
+call updateTermuxActivityStyling
+call updateViewPadding
+call updateViewPadding
+call updateWallpaperBackdrop
+call updateWallpaperBackdrop
+call updateWallpaperBackdrop
+call updateWindowBackgroundForCurrentSession
+call updateWindowBackgroundForCurrentSession
+call updateWindowBackgroundForCurrentSession
+call updateWindowBackgroundForCurrentSession
+call updateWindowBackgroundForCurrentSession
+call updateWindowBackgroundForCurrentSession
+pair ai app/chrome
+pair ai app/launcher
+pair ai app/terminal
+pair app app/api
+pair app app/assistant
+pair app app/chrome
+pair app app/controlbar
+pair app app/editmode
+pair app app/fonts
+pair app app/fragments
+pair app app/help
+pair app app/launcher
+pair app app/overview
+pair app app/settings
+pair app app/setup
+pair app app/sound
+pair app app/surfaces
+pair app app/terminal
+pair app app/tiling
+pair app app/wall
+pair app app/wayland
+pair app app/x11
+pair app launcherctl
+pair app/activities app/fragments
+pair app/activities app/settings
+pair app/assistant app/fragments
+pair app/assistant app/wall
+pair app/chrome app/controlbar
+pair app/chrome app/editmode
+pair app/chrome app/launcher
+pair app/chrome app/look
+pair app/chrome app/notice
+pair app/chrome app/page
+pair app/chrome app/settings
+pair app/chrome app/surfaces
+pair app/chrome app/terminal
+pair app/chrome app/theme
+pair app/chrome app/tiling
+pair app/chrome app/wall
+pair app/chrome app/x11
+pair app/controlbar app/editmode
+pair app/controlbar app/launcher
+pair app/controlbar app/terminal
+pair app/controlbar app/tiling
+pair app/controlbar app/wall
+pair app/dock app/launcher
+pair app/dock app/place
+pair app/editmode app/launcher
+pair app/editmode app/surfaces
+pair app/editmode app/wall
+pair app/editmode app/x11
+pair app/fonts app/terminal
+pair app/fragments app/launcher
+pair app/fragments app/processlimit
+pair app/fragments app/settings
+pair app/fragments app/setup
+pair app/fragments app/surfaces
+pair app/fragments app/terminal
+pair app/fragments app/x11
+pair app/help app/processlimit
+pair app/launcher app/overview
+pair app/launcher app/place
+pair app/launcher app/surfaces
+pair app/launcher app/terminal
+pair app/launcher app/wall
+pair app/launcher app/x11
+pair app/launcher launcherctl
+pair app/look app/wall
+pair app/page app/tiling
+pair app/place app/surfaces
+pair app/place app/terminal
+pair app/sound app/x11
+pair app/sound launcherctl
+pair app/surfaces app/terminal
+pair app/terminal app/theme
+pair app/terminal app/tiling
+pair app/terminal app/wall
+pair app/terminal launcherctl
+pair app/tiling app/wayland
+pair app/tiling app/x11
+pair app/wall app/x11
+pair app/wayland app/x11
+question AddSheetController.Host apps
+question AddSheetController.Host context
+question AddSheetController.Host dockItems
+question AddSheetController.Host glass
+question AddSheetController.Host iconOf
+question AddSheetController.Host layer
+question AddSheetController.Host providerOf
+question AddSheetController.Host providers
+question AddSheetController.Host toDesktop
+question AddSheetController.Host widgets
+question AddToHomeListener canAddToHome
+question AddToHomeListener canOpenWidgets
+question AgentHost heard
+question AgentHost refuses
+question AiPagePlace.Host behind
+question AiPagePlace.Host besideWorkspace
+question AiPagePlace.Host goToPage
+question AiPagePlace.Host inFront
+question AiPagePlace.Host laidOut
+question AiPagePlace.Host settingOn
+question AppDrawerCategoryEditing.Host anchor
+question AppDrawerCategoryEditing.Host catalogue
+question AppDrawerCategoryEditing.Host shelf
+question AppDrawerContentView.Callbacks gridColumnIndex
+question AppDrawerContentView.Callbacks gridRowIndex
+question AppDrawerController.Host appShelf
+question AppDrawerController.Host applyWallpaperFrost
+question AppDrawerController.Host context
+question AppDrawerController.Host dockCornerRadiusPx
+question AppDrawerController.Host dockIsRail
+question AppDrawerController.Host drawerCloseLowersKeyboard
+question AppDrawerController.Host drawerSearchGlassBlurDp
+question AppDrawerController.Host drawerSearchGlassWear
+question AppDrawerController.Host drawerSwitchGlass
+question AppDrawerController.Host drawerTabBorderPx
+question AppDrawerController.Host drawerTabStyle
+question AppDrawerController.Host findView
+question AppDrawerController.Host homeAppDropTarget
+question AppDrawerController.Host inAppKeyboardCardRadiusPx
+question AppDrawerController.Host inAppKeyboardShown
+question AppDrawerController.Host isFloatingStyle
+question AppDrawerController.Host preferences
+question AppDrawerController.Host scrollPutsKeyboardDown
+question AppDrawerController.Host searchKeyboardCornerRadiusPx
+question AppDrawerController.Host searchKeyboardGapPx
+question AppDrawerController.Host searchKeyboardMarginPx
+question AppDrawerController.Host sheetSideGapPx
+question AppDrawerController.Host sheetsBandPx
+question AppDrawerController.Host solveCardInk
+question AppDrawerCornerTab.Host cardCornerRadiusPx
+question AppDrawerCornerTab.Host categoryOrderReset
+question AppDrawerCornerTab.Host chromeRects
+question AppDrawerCornerTab.Host editModel
+question AppDrawerCornerTab.Host gridSizeText
+question AppDrawerCornerTab.Host section
+question AppDrawerCornerTab.Host tabBorderPx
+question AppDrawerCornerTab.Host tabStyle
+question AppDrawerCornerTab.Host view
+question AppDrawerCornerTab.Host viewType
+question AppDrawerDragController.Host canDropOnCurrentTarget
+question AppDrawerDragController.Host claimPickupContext
+question AppDrawerDragController.Host claimPickupDrag
+question AppDrawerDragController.Host dragMayLeaveDrawer
+question AppDrawerDragController.Host dragOnlyGoesHome
+question AppDrawerDragController.Host drawerAnchorFor
+question AppDrawerDragController.Host frozenSourceViewType
+question AppDrawerDragController.Host handOverTopRawY
+question AppDrawerDragController.Host homeAppDropTarget
+question AppDrawerDragController.Host isFrozenPickupEligible
+question AppDrawerDragController.Host resolveCurrentDropTarget
+question AppDrawerSearchController.Host isSearchActive
+question AppDrawerSearchInputView.Listener onArrowKey
+question AssistantAttachCard.Host answers
+question AssistantAttachCard.Host isAnswering
+question AssistantAttachCard.Host sandbox
+question AssistantChatActions.Host isAgents
+question AssistantChatActions.Host isHeldWithAgent
+question AssistantChatActions.Host openChat
+question AssistantChatActions.Host palette
+question AssistantChatsCard.Host inbox
+question AssistantChatsCard.Host lowerKeyboard
+question AssistantChatsCard.Host onKeyboard
+question AssistantChatsView.Listener inbox
+question AssistantDock.Host isPageInFront
+question AssistantDock.Host keyboardUp
+question AssistantDock.Host lend
+question AssistantDock.Host openPage
+question AssistantDock.Host roomPx
+question AssistantDock.Host sees
+question AssistantDockChat.Host lend
+question AssistantDockChat.Host roomPx
+question AssistantDockChat.Host typing
+question AssistantFolderCard.Host folder
+question AssistantFolderCard.Host onKeyboard
+question AssistantFolderCard.Host ownFolder
+question AssistantFolderCard.Host terminals
+question AssistantFolderCard.Host usedFolders
+question AssistantModelMenu.Host failures
+question AssistantModelMenu.Host onKeyboard
+question AssistantModelMenu.Host thinking
+question AssistantModelMenu.Host used
+question AssistantPageHost createPage
+question AssistantShellRoom.Host createTerminal
+question AssistantShellRoom.Host desktop
+question AssistantShellRoom.Host goTo
+question AssistantShellRoom.Host page
+question AssistantShellRoom.Host sizeLikeATerminal
+question AssistantShellRoom.Host waiting
+question AssistantShells.Host addToWorkspace
+question AssistantShells.Host createBeside
+question AssistantShells.Host createShell
+question AssistantShells.Host hasOwnBash
+question AssistantShells.Host openInWorkspace
+question AssistantShells.Host openTerminals
+question AssistantShells.Host shellsReady
+question AssistantShells.Host showShell
+question AzEngine.Host appShelf
+question AzEngine.Host barEdge
+question AzEngine.Host catalogEnabled
+question AzEngine.Host indexEnabled
+question AzEngine.Host labelOverlay
+question AzEngine.Host launchesHeld
+question AzEngine.Host overlay
+question AzEngine.Host pinnedRow
+question AzEngine.Host row
+question AzEngine.Host underlay
+question AzRail.Host accent
+question AzRail.Host catalogue
+question AzRail.Host cornerRadiusPx
+question AzRail.Host glass
+question AzRail.Host icon
+question AzRail.Host ink
+question AzRail.Host inkAt
+question BarHost bar
+question BarHost barView
+question BarHost raiseBar
+question BarHost statusInDock
+question BarHost statusStrip
+question BuiltinWidgetServices.Host isHomeLayoutLocked
+question BuiltinWidgetServices.Host monoTypeface
+question BuiltinWidgetServices.Host openCommandWindow
+question CarryHost binRect
+question ClipboardPanelController.Host isCard
+question ClipboardPanelController.Host isReducedMotionEnabled
+question ClipboardPanelController.Host keyboardView
+question ClipboardPanelController.Host keyboardViewHost
+question ClipboardPanelController.Host palette
+question CommandPalettePlaceHost homeInFront
+question CommandPalettePlaceHost windows
+question CommandPaletteTrmxHost appsInReach
+question CommandPaletteTrmxHost barOnScreen
+question CommandPaletteTrmxHost front
+question CommandPaletteTrmxHost inkGround
+question CommandPaletteTrmxHost material
+question CommandPaletteTrmxHost raiseKeyboard
+question CommandPaletteTrmxHost retroCase
+question CommandPaletteTrmxHost windowOpen
+question ControlBar.Host accent
+question ControlBar.Host cornerRadiusPx
+question ControlBar.Host drawerToolShown
+question ControlBar.Host glass
+question ControlBar.Host homePageCount
+question ControlBar.Host homePageInFront
+question ControlBar.Host ink
+question ControlBar.Host keyboardHandle
+question ControlBar.Host pinnedApps
+question ControlBarLayout.Host cutoutClearPx
+question ControlBarLayout.Host keptBottomPx
+question ControlBarLayout.Host keyboardDownLaidOutPx
+question ControlBarLayout.Host launcherKeyboardShown
+question ControlBarLayout.Host marginDp
+question ControlBarLayout.Host navigation
+question ControlBarLayout.Host phoneKeyboardShown
+question ControlBarLayout.Host railSide
+question ControlBarLayout.Host stack
+question ControlBarLayout.Host terminalMode
+question ControlBarView.Listener assistantLineSays
+question ControlBarView.Listener assistantSerif
+question ControlBarView.Listener assistantSign
+question ControlBarView.Listener canStepPlace
+question ControlBarView.Listener joinsBeside
+question ControlBarView.Listener markActionDone
+question ControlBarView.Listener markActions
+question ControlBarView.Listener markCarries
+question ControlBarView.Listener markMoves
+question ControlBarView.Listener onAzCanRaise
+question ControlBarView.Listener onAzRaise
+question ControlBarView.Listener onCue
+question ControlBarView.Listener onDeckDrop
+question ControlBarView.Listener onFrequentAppLift
+question ControlBarView.Listener onHint
+question ControlBarView.Listener onHintAsked
+question ControlBarView.Listener onHintMove
+question ControlBarView.Listener onItemLift
+question ControlBarView.Listener onMarkMove
+question ControlBarView.Listener onPinAction
+question ControlBarView.Listener onPinnedAppLift
+question ControlBarView.Listener onPlaceLevel
+question ControlBarView.Listener onQuickReplyClaims
+question ControlBarView.Listener onQuickReplyOpen
+question ControlBarView.Listener onStepPlace
+question ControlBarView.Listener onThumbFlick
+question ControlBarView.Listener pinPickable
+question ControlBarView.Listener placeDisplay
+question ControlBarView.Listener placeFirst
+question ControlBarView.Listener placeLast
+question ControlBarView.Listener placesSideways
+question ControlBarView.Listener screenDrag
+question CursorAndColours.Host colours
+question CursorAndColours.Host property
+question DeckHost dropTargetDress
+question DeckHost homeAppDropTarget
+question DeckHost homeDockPicks
+question DeckHost isFolderOpen
+question DeckHost liftReducedMotion
+question DeckHost placeFolderOnHome
+question DeckHost placeOnHome
+question DepthEffects.Host backdrop
+question DepthEffects.Host behindApps
+question DepthEffects.Host builtins
+question DepthEffects.Host gridMetrics
+question DepthEffects.Host layered
+question DepthEffects.Host miniatureScale
+question DepthEffects.Host prefs
+question DepthEffects.Host rows
+question DepthEffects.Host topBarsBottomOnScreen
+question Desktop canStepPlace
+question Desktop closeFrontWindow
+question Desktop displayLevel
+question Desktop focusPane
+question Desktop front
+question Desktop frontAutoTile
+question Desktop frontFitPanes
+question Desktop frontFocusedPaneId
+question Desktop frontFoldTabs
+question Desktop frontFullScreen
+question Desktop frontMainPane
+question Desktop frontMinimised
+question Desktop frontName
+question Desktop frontPanes
+question Desktop frontUid
+question Desktop frontWindows
+question Desktop goToLevel
+question Desktop goToWorkspace
+question Desktop hueColour
+question Desktop isNavigating
+question Desktop isNavigatingToCarry
+question Desktop isTrackpadOn
+question Desktop markName
+question Desktop paneActions
+question Desktop paneIcon
+question Desktop paneMark
+question Desktop paneOutcome
+question Desktop placeFirst
+question Desktop placeLast
+question Desktop placesSideways
+question Desktop renameFrontWindow
+question Desktop setFrontAutoTile
+question Desktop setFrontFitPanes
+question Desktop setFrontFullScreen
+question Desktop splitOutcome
+question Desktop stepPlace
+question Desktop toggleFrontKeyboard
+question Desktop toggleFrontMouseMode
+question Desktop workspaces
+question DisplayContent.Host frame
+question DisplayContent.Host toggleKeyboard
+question DisplayKeys.Host androidKeyboardEnabled
+question DisplayKeys.Host displayFrame
+question DisplayKeys.Host inAppKeyboard
+question DisplayKeys.Host isDisplayTouchpadFrame
+question DisplayKeys.Host isDisplayTypingTargetInFront
+question DisplayKeys.Host isImeVisible
+question DisplayKeys.Host rootView
+question DisplayPageHost displayView
+question DisplayPageHost frameContent
+question DisplayPageHost handKeysToTerminal
+question DisplayPageHost isDisplayShowing
+question DisplayPageHost isLayerOpen
+question DisplayPageHost isRunning
+question DisplayPageHost link
+question DisplayPageHost wantsKeyboardOnEnter
+question DisplayScaleRail.Host currentScaleStep
+question DisplayServer.Host hasDisplayWindow
+question DisplayServer.Host isActivityGone
+question DisplayServer.Host preferences
+question DisplayServer.Host service
+question DisplayTouchpad.Host attachedKeyboardView
+question DisplayTouchpad.Host displayFrame
+question DisplayTouchpad.Host dpToPx
+question DisplayTouchpad.Host findView
+question DisplayTouchpad.Host frameContent
+question DisplayTouchpad.Host inAppKeyboard
+question DisplayTouchpad.Host isDisplayWindowInFront
+question DisplayTouchpad.Host isReducedMotionEnabled
+question DisplayTouchpad.Host newTouchpad
+question DockEditorController.Host createScreen
+question DockEditorController.Host dockIsRail
+question DockEditorController.Host extraKeysAnswered
+question DockEditorController.Host frontKind
+question DockEditorController.Host importPhrases
+question DockEditorController.Host layouts
+question DockEditorController.Host oldStripShown
+question DockEditorController.Host shipped
+question DockEditorController.Host sink
+question DockEditorController.Host stage
+question DockEditorController.Host typing
+question DrawerCardGlassStyle.Host cardBlurDp
+question DrawerCardGlassStyle.Host glassBaseColor
+question DrawerCardGlassStyle.Host parallax
+question DrawerCardGlassStyle.Host preferences
+question DrawerCardGlassStyle.Host refraction
+question DrawerCardGlassStyle.Host wallpaperFrame
+question DrawerCardGlassStyle.Host wallpaperPassthrough
+question DrawerCardGlassStyle.Host wallpaperSampleable
+question EditModeController.Host context
+question EditModeController.Host editorLayer
+question EditModeController.Host home
+question EditModeController.Host iconPacks
+question EditModeController.Host isKeyboardShown
+question EditModeController.Host keyboardView
+question EditModeController.Host launcher
+question EditModeController.Host legibility
+question EditModeController.Host looks
+question EditModeController.Host showKeyboard
+question EditModeController.Host wallpaper
+question ExtensionHost alive
+question ExtensionHost request
+question FloatingKeyboardController.Host floatingHost
+question FloatingKeyboardController.Host floatingKeyboardHeightScale
+question FloatingKeyboardController.Host floatingKeyboardWidthScale
+question FloatingKeyboardController.Host keyboardContainer
+question FloatingKeyboardController.Host orientation
+question FloatingKeyboardController.Host placeLayoutStore
+question FolderRenameController.Host commit
+question FolderRenameHost isFolderRenameTypingTouch
+question FrequentHost apps
+question FrequentHost tile
+question FullScreenHost keyboardGapPx
+question FullScreenHost railAwayPx
+question FullScreenHost reducedMotion
+question FullScreenHost surfaceOpen
+question GeometryScheduler.Host isAlive
+question GeometryScheduler.Host layoutInputsKey
+question GlassHost glassFrame
+question GlassHost rowAtRest
+question GlassHost uptimeMs
+question HomeExitController.Host animationSpeed
+question HomeExitController.Host anyHoldsUnsavedChanges
+question HomeExitController.Host anyOpen
+question HomeExitController.Host beginExit
+question HomeExitController.Host closeAllForHome
+question HomeExitController.Host gestureNavigation
+question HomeExitController.Host goesHome
+question HomeExitController.Host landingRoot
+question HomeExitController.Host launcherVisible
+question HomeExitController.Host reducedMotion
+question HomeExitController.Host turnsToHomePage
+question HomeFloatLayer.Listener floatYieldsSideways
+question HomeFolderPopup.Callbacks keepsOpenOnTouch
+question HomeFolderPopup.Callbacks onDragOut
+question HomeFolderPopup.Callbacks onMoveInFolder
+question HomeFolderPopup.Callbacks reducedMotion
+question HomePageHost committedKind
+question HomePageHost frame
+question HomePageHost homeFloatFocused
+question HomePageHost lowerKeyboard
+question HomePageHost view
+question HomePageHost widgets
+question HomePageOwner addHomePages
+question HomePageOwner homePageIds
+question HomePagesKeyboard.Host keyboardOf
+question HomePagesKeyboard.Host pageIndex
+question HomePagesKeyboard.Host pages
+question HomePagesKeyboard.Host revision
+question HomePagesKeyboard.Host settling
+question HomePagesKeyboard.Host shift
+question HomePagesKeyboard.Host wallSlides
+question IconCarry.Host dropOnDock
+question IconCarry.Host handsOverToHome
+question IconCarry.Host home
+question IconCarry.Host hoverDock
+question IconCarry.Host reducedMotion
+question IconCarry.Host returnPlace
+question IconCarry.Host targetDress
+question IconCarry.Host targetPlace
+question InAppKeyboardHost getCurrentSession
+question InAppKeyboardHost getKeyboardContainer
+question InAppKeyboardHost getTerminalView
+question InAppKeyboardHost keepKeysWithDisplay
+question InProcessTaiRuntimeLink.Host cancelAllHere
+question InProcessTaiRuntimeLink.Host generateHere
+question InProcessTaiRuntimeLink.Host keepWarmHere
+question InProcessTaiRuntimeLink.Host loadHere
+question InProcessTaiRuntimeLink.Host residentsHere
+question InProcessTaiRuntimeLink.Host stateHere
+question InProcessTaiRuntimeLink.Host unloadChatHere
+question InProcessTaiRuntimeLink.Host unloadEmbedderHere
+question InProcessTaiRuntimeLink.Host unloadHere
+question KeyThings.Host keyboard
+question KeyThings.Host storedEdits
+question KeyboardColours.Host animates
+question KeyboardColours.Host keyboardShown
+question KeyboardColours.Host keyboardStands
+question KeyboardColours.Host ownColours
+question KeyboardColours.Host plastic
+question KeyboardColours.Host theme
+question KeyboardColours.Host typedWindow
+question KeyboardHandle.Listener applies
+question KeyboardHandle.Listener glass
+question KeyboardHandle.Listener onDragBegin
+question KeyboardHandleMenu.Host floating
+question KeyboardHandleMenu.Host sheetSet
+question LandingOverlay.Host laidFrame
+question LandingOverlay.Host stripOrigin
+question LiftHost homeAppDropTarget
+question LiftHost reducedMotion
+question LinuxAppContent.Host appName
+question LinuxAppContent.Host icon
+question LinuxAppContent.Host showScale
+question LinuxAppContent.Host take
+question LinuxAppContent.Host takesScale
+question LinuxAppContent.Host toggleKeyboard
+question LinuxLayers.Host facts
+question LinuxLayers.Host focusedId
+question LinuxLayers.Host textureOf
+question LinuxWindowPageView.Host fillsSlot
+question LinuxWindowPageView.Host hasWindow
+question LinuxWindowPageView.Host keys
+question LinuxWindowPageView.Host textInput
+question LinuxWindowPageView.Host windowScales
+question LinuxWindowsController.Host appName
+question LinuxWindowsController.Host fullScreen
+question LinuxWindowsController.Host iconLookup
+question LinuxWindowsController.Host moves
+question LinuxWindowsController.Host pageHost
+question LookGlassStyle.Host assistantInPicture
+question LookGlassStyle.Host glassBaseColor
+question LookGlassStyle.Host parallax
+question LookGlassStyle.Host preferences
+question LookGlassStyle.Host refraction
+question LookGlassStyle.Host spec
+question LookGlassStyle.Host wallpaperBlurs
+question LookGlassStyle.Host wallpaperFrame
+question LooksHost refractionTunable
+question LooksHost wallpaperFrame
+question MiniatureHost paletteShown
+question MiniatureHost shell
+question NotificationCardSurface.Host context
+question NotificationCardSurface.Host dp
+question NotificationCardSurface.Host hasActiveNotifications
+question NotificationCardSurface.Host outlineColor
+question NotificationCardSurface.Host panelColor
+question NotificationCardSurface.Host sendButtonBackgroundColor
+question NotificationCardSurface.Host sendButtonTextColor
+question NotificationCardSurface.Host subtleTextColor
+question NotificationCardSurface.Host textColor
+question OutlineHost homeOnScreen
+question OutlineHost panesOnScreen
+question Owner afterExit
+question Owner build
+question Owner host
+question Owner live
+question Owner values
+question PageAdds.Host homePagesShown
+question PageHost dock
+question PageHost effect
+question PageHost fieldLetKeyboardGo
+question PageHost fieldsRaiseKeyboard
+question PageHost frames
+question PageHost glassSlabs
+question PageHost keyboardUp
+question PageHost launcherKeyboard
+question PageHost lowerKeyboard
+question PageHost onKeyboard
+question PageHost windowGround
+question PageSlideController.Host endOf
+question PageSlideController.Host front
+question PageSlideController.Host keyboardDownPx
+question PageSlideController.Host keyboardPx
+question PageSlideController.Host layoutsRevision
+question PageSlideController.Host mayMove
+question PageSlideController.Host moved
+question PageSlideController.Host restsWithKeyboard
+question PageSlideController.Host walls
+question PaneWallLayout.Listener dragElsewhere
+question PaneWallLayout.Listener isBodySwipePaging
+question PaneWallLayout.Listener isBorderKeyboardSwipeEnabled
+question PaneWallLayout.Listener isBorderPagingEnabled
+question PaneWallLayout.Listener isPlankTiltEnabled
+question PaneWallLayout.Listener onKeyboardRevealBegin
+question PaneWallLayout.Listener onWallPastEnd
+question PanesHost bareWindowInFront
+question PanesHost fontSizeRangeDp
+question PanesHost hasOwnColours
+question PanesHost installedFonts
+question PanesHost panes
+question PickerHost pickerBack
+question PlaceHost frontPage
+question PlaceHost frontPlace
+question PlaceHost goToHomePage
+question PlaceHost goToPlace
+question PlaceHost hasAssistant
+question PlaceHost homePage
+question PlaceHost homePageCount
+question PlaceHost lastWorkspace
+question PlaceHost workspaceCount
+question PlaceHost workspaceHolds
+question PlaceHost workspacesToShow
+question ProgressListener onProgress
+question QuickReply.Host accent
+question QuickReply.Host active
+question QuickReply.Host appIcon
+question QuickReply.Host appLabel
+question QuickReply.Host cornerRadiusPx
+question QuickReply.Host find
+question QuickReply.Host glass
+question QuickReply.Host hasAccess
+question QuickReply.Host ink
+question QuickReply.Host inkAt
+question QuickReply.Host onKeyboard
+question ReadingCardView.Listener weatherNeedsLocation
+question ReadingSlot.Host fahrenheit
+question ReadingSlot.Host shown
+question RestRoom.Host front
+question RestRoom.Host imeLiftPx
+question RestRoom.Host keyboardEdgeGapPx
+question RestRoom.Host keyboardHeightPx
+question RestRoom.Host layout
+question RestRoom.Host restLayout
+question ResultsListener searchColumns
+question ResultsListener searchRowsReversed
+question RetroStage.Host assistantShare
+question RetroStage.Host bareAmount
+question RetroStage.Host workspaceShare
+question SceneController.Host behindStage
+question SceneController.Host homeInFront
+question SceneController.Host lazyMode
+question SceneController.Host overDock
+question SceneController.Host overKeyboard
+question SceneController.Host preferences
+question ScreenGround.Host arrivalFadeMs
+question ScreenGround.Host barRect
+question ScreenGround.Host baseColour
+question ScreenGround.Host cell
+question ScreenGround.Host cells
+question ScreenGround.Host homeTintPercent
+question ScreenGround.Host liveBlur
+question ScreenGround.Host wallpaperRect
+question ScreenGround.Host wallpaperShows
+question ScreenGround.Host workspaceTintPercent
+question SearchGlassHost blurDp
+question SearchGlassHost wear
+question ServerArrival.Host ready
+question SettingsRefreshScreen.Host isGone
+question SetupWizardController.Host activity
+question SetupWizardController.Host context
+question SetupWizardController.Host findView
+question SetupWizardController.Host isWallpaperPickerOpen
+question SetupWizardController.Host landing
+question SetupWizardController.Host looks
+question SetupWizardController.Host preferences
+question SetupWizardController.Host terminalSetup
+question SetupWizardController.Host wallpaper
+question SheetsController.Host activity
+question SheetsController.Host chromeFrost
+question SheetsController.Host chromeGlass
+question SheetsController.Host currentSession
+question SheetsController.Host dpToPx
+question SheetsController.Host ensureInAppTypingKeyboard
+question SheetsController.Host frameContent
+question SheetsController.Host handKeysToActivePane
+question SheetsController.Host hasAppShelf
+question SheetsController.Host hasPreferences
+question SheetsController.Host inAppKeyboard
+question SheetsController.Host isActivityVisible
+question SheetsController.Host isDisplayTouchpadFrame
+question SheetsController.Host isPointOnInAppKeyboard
+question SheetsController.Host isTerminalStylingAvailable
+question SheetsController.Host isWallpaperPickerOpen
+question SheetsController.Host launcherConfigRepository
+question SheetsController.Host newAppDrawerHost
+question SheetsController.Host newCommandPaletteHost
+question SheetsController.Host newPaletteTrmxHost
+question SheetsController.Host newTerminalSheetHost
+question SheetsController.Host preferences
+question SheetsController.Host shouldUseWallpaperPassthroughMode
+question SheetsController.Host terminalDressSource
+question SheetsController.Host terminalView
+question SheetsController.Host trmxSheetSurface
+question SheetsController.Host viewContainsScreenPoint
+question SoundAddOn.Host wanted
+question StackOverview.Host appIcon
+question StackOverview.Host cutoutClearPx
+question StackOverview.Host focusPane
+question StackOverview.Host goTo
+question StackOverview.Host joinTab
+question StackOverview.Host look
+question StackOverview.Host motion
+question StackOverview.Host movePane
+question StackOverview.Host stack
+question StackOverview.Host titleOf
+question StackOverview.Host wakeLockHeld
+question StackOverview.Host wakeLockPane
+question StackOverviewView.Listener appIcon
+question StackOverviewView.Listener cutoutClearPx
+question StackOverviewView.Listener judge
+question StackOverviewView.Listener judgeWindow
+question StackOverviewView.Listener offersHome
+question StackOverviewView.Listener onPlaceLifted
+question StackOverviewView.Listener pageActions
+question StackOverviewView.Listener picture
+question SurfaceLongPress.Host context
+question SurfaceLongPress.Host findView
+question SurfaceLongPress.Host keyboard
+question SurfaceLongPress.Host pressBlocked
+question SurfaceLongPress.Host root
+question Surfaces accentColor
+question Surfaces adaptiveLegibility
+question Surfaces bakeDrawing
+question Surfaces bakeFrame
+question Surfaces buildChromeSpec
+question Surfaces chromeGroundUnder
+question Surfaces context
+question Surfaces controlBarFlushOnBottom
+question Surfaces controlBarView
+question Surfaces dockIsChromeHole
+question Surfaces dockTintPercent
+question Surfaces dockedForm
+question Surfaces dpToPx
+question Surfaces drawerBlurRadiusDp
+question Surfaces effectiveDockBlurRadiusDp
+question Surfaces effectiveStatusBarBlurRadiusDp
+question Surfaces fancierGlassLook
+question Surfaces findChromeView
+question Surfaces glassBaseColor
+question Surfaces glassService
+question Surfaces glassVibrancyPercent
+question Surfaces groundUnder
+question Surfaces homeGround
+question Surfaces keyboardGroundUnder
+question Surfaces keyboardIsChromeHole
+question Surfaces keyboardLookPage
+question Surfaces legibilityLevel
+question Surfaces planeGlassCornerRadiusPx
+question Surfaces preferences
+question Surfaces retroCase
+question Surfaces terminalSheetBlurRadiusDp
+question Surfaces trmxLooks
+question Surfaces wallpaperDimColor
+question Surfaces wallpaperHintColor
+question Surfaces wallpaperParallax
+question Surfaces wallpaperPassthroughEnabled
+question Surfaces wallpaperSampleable
+question Surfaces wallpaperStillPossible
+question Surfaces windowGroundUnder
+question Switcher.Host aiPage
+question Switcher.Host goTo
+question Switcher.Host screenDrag
+question Switcher.Host settleHomePage
+question Switcher.Host stack
+question Switcher.Host stackAxis
+question Switcher.Host stepFocus
+question Switcher.Host titleOf
+question SystemImeAnimation.Host laidForImePx
+question SystemImeAnimation.Host suppressed
+question TaiBenchHarness.Host chat
+question TaiBenchHarness.Host describe
+question TaiBenchHarness.Host load
+question TaiBenchHarness.Host longInputLog
+question TaiBenchHarness.Host processPssBytes
+question TaiBenchHarness.Host residentChat
+question TaiBenchHarness.Host startMeter
+question TaiBenchHarness.Host unload
+question TaiGenerationCallback shouldCancelGeneration
+question TaiImportFlow.Host context
+question TaiImportFlow.Host executor
+question TaiImportFlow.Host handler
+question TaiModelExport.Listener onProgress
+question TaiVoiceBenchRunner.Host clipDurationMs
+question TaiVoiceBenchRunner.Host loadCold
+question TaiVoiceBenchRunner.Host nowMs
+question TaiVoiceBenchRunner.Host startRefusal
+question TaiVoiceBenchRunner.Host transcribe
+question TerminalCommandPaletteController.Host activeInAppKeyboardLayoutId
+question TerminalCommandPaletteController.Host applyCommandPaletteWallpaperFrost
+question TerminalCommandPaletteController.Host commandPaletteCornersDp
+question TerminalCommandPaletteController.Host context
+question TerminalCommandPaletteController.Host currentSession
+question TerminalCommandPaletteController.Host dockedKeyboardTravelPx
+question TerminalCommandPaletteController.Host findView
+question TerminalCommandPaletteController.Host glanceReading
+question TerminalCommandPaletteController.Host inAppKeyboard
+question TerminalCommandPaletteController.Host inAppKeyboardLayoutRing
+question TerminalCommandPaletteController.Host inAppKeyboardSpaceBarRect
+question TerminalCommandPaletteController.Host isFloatingStyle
+question TerminalCommandPaletteController.Host isInAppKeyboardEnabled
+question TerminalCommandPaletteController.Host isRowHapticsEnabled
+question TerminalFindCoordinator.Host barColors
+question TerminalFindCoordinator.Host ensureTypingKeyboard
+question TerminalFindCoordinator.Host findBarHost
+question TerminalFindCoordinator.Host isReducedMotionEnabled
+question TerminalHost activateSessionInPanes
+question TerminalHost activeInAppKeyboardLayout
+question TerminalHost activePaneFontSize
+question TerminalHost assistant
+question TerminalHost beginScrollbackFind
+question TerminalHost beginTerminalRename
+question TerminalHost context
+question TerminalHost currentSession
+question TerminalHost cycleInAppKeyboardLayout
+question TerminalHost displayTakesSystemKeyboard
+question TerminalHost extraKeyModifiers
+question TerminalHost fieldLetKeyboardGo
+question TerminalHost fieldsRaiseKeyboard
+question TerminalHost findPaneById
+question TerminalHost focusedView
+question TerminalHost frameMetricsSnapshot
+question TerminalHost goToShell
+question TerminalHost goToWallPage
+question TerminalHost hideInAppKeyboard
+question TerminalHost isActivityRecreated
+question TerminalHost isCursorTrailEnabled
+question TerminalHost isHomeTerminalWidgetFocused
+question TerminalHost isHostAlive
+question TerminalHost isInAppKeyboardEnabled
+question TerminalHost isKeybindHintPopupVisible
+question TerminalHost isKeyboardUp
+question TerminalHost isOnResumeAfterOnCreate
+question TerminalHost isSplitPanesEnabled
+question TerminalHost isVisible
+question TerminalHost isWallpaperModeEnabled
+question TerminalHost keyboardForm
+question TerminalHost keyboardHandleShown
+question TerminalHost letGoOfShell
+question TerminalHost listWorkspaces
+question TerminalHost openNewTerminalOnHome
+question TerminalHost overlaysConsumeCodePoint
+question TerminalHost overlaysConsumeKeyDown
+question TerminalHost overlaysConsumeKeyUp
+question TerminalHost paneController
+question TerminalHost paneNameOf
+question TerminalHost paneViews
+question TerminalHost preferences
+question TerminalHost properties
+question TerminalHost refreshPaneFontSizes
+question TerminalHost resetCurrentSession
+question TerminalHost restartPane
+question TerminalHost selectInAppKeyboardLayout
+question TerminalHost service
+question TerminalHost sessionClient
+question TerminalHost sessions
+question TerminalHost setActivePaneFontSize
+question TerminalHost setKeyboardForm
+question TerminalHost sheetController
+question TerminalHost shellInFront
+question TerminalHost showInAppKeyboard
+question TerminalHost showReadAloudCard
+question TerminalHost showTerminalActionSheet
+question TerminalHost staysWhenTerminalEmpty
+question TerminalHost swipesToProgram
+question TerminalHost terminalInkHeldPale
+question TerminalHost terminalTextGround
+question TerminalHost tilingDesktopRunsTool
+question TerminalHost toggleActivePaneCompact
+question TerminalHost toggleCursorTrail
+question TerminalHost toggleDisplayFrameKeyboard
+question TerminalHost toggleKeyInspector
+question TerminalHost toggleKeyboardClipboard
+question TerminalHost toggleMouseMode
+question TerminalHost toggleVoiceDictation
+question TerminalHost toggleWallpaperMode
+question TerminalHost touchMovedFocus
+question TerminalHost trmxPanes
+question TerminalHost typedSearchTakesCodePoint
+question TerminalHost typedSearchTakesKey
+question TerminalHost typingShell
+question TerminalHost typingView
+question TerminalHost viewClient
+question TerminalHost viewForSession
+question TerminalPaneController.Host onHostedFloatSwitchesOff
+question TerminalPaneController.Host pagesAreMoving
+question TerminalPaneController.Host placeInFront
+question TerminalPaneController.Host placeMotionOverlay
+question TerminalPaneController.Host shouldTerminalTakeFocus
+question TerminalRenameCoordinator.Host anchorFor
+question TerminalRenameCoordinator.Host applyName
+question TerminalRenameCoordinator.Host chipBackground
+question TerminalRenameCoordinator.Host chipColors
+question TerminalRenameCoordinator.Host chipHost
+question TerminalRenameCoordinator.Host currentName
+question TerminalRenameCoordinator.Host ensureTypingKeyboard
+question TerminalRenameCoordinator.Host isPointOnTypingKeyboard
+question TerminalRenameCoordinator.Host isReducedMotionEnabled
+question TerminalSheetController.Host applyWallpaperFrost
+question TerminalSheetController.Host context
+question TerminalSheetController.Host findView
+question TerminalSheetController.Host glassMotion
+question TerminalSheetController.Host glassTouchLightAllowed
+question TerminalSheetController.Host inAppKeyboardBoundsOnScreen
+question TerminalSheetController.Host isPointOnInAppKeyboard
+question TerminalSheetController.Host isReducedMotionEnabled
+question TerminalSheetController.Host sheetSurface
+question TerminalSheetController.Host terminalCornerRadiusPx
+question TerminalSheetController.Host terminalDressSource
+question TerminalSheetController.Host terminalFrameOnScreen
+question TerminalWidgetCoordinator.Host claimedElsewhere
+question TerminalWidgetCoordinator.Host createShell
+question TerminalWidgetCoordinator.Host isShellIdle
+question TerminalWidgetCoordinator.Host liveShell
+question TerminalWidgetCoordinator.Host panes
+question TerminalWidgetCoordinator.Host shellsReady
+question TerminalWidgetCoordinator.Host terminalWidgets
+question TerminalWidgetCoordinator.Host widgetConfig
+question TilingDesktop.Host content
+question TilingDesktop.Host createCommandShell
+question TilingDesktop.Host createShell
+question TilingDesktop.Host homeRow
+question TilingDesktop.Host liveShell
+question TilingDesktop.Host panes
+question TilingDesktop.Host reducedMotion
+question TilingDesktop.Host savedLinuxApps
+question TilingDesktop.Host shellPrograms
+question TilingDesktop.Host shellsReady
+question TilingDesktopView.Listener landingOf
+question TilingDesktopView.Listener onPaneMove
+question TilingDesktopView.Listener onTabHeld
+question TilingDesktopView.Listener onTerminalSwipe
+question TilingDesktopView.Listener paneMoves
+question TilingDesktopView.Listener swipePastTheRow
+question TilingDesktopView.Listener swipesToProgram
+question TilingDesktopView.Listener terminalGivesSwipe
+question TilingDesktopView.Listener titleBarDrag
+question TilingTabStrip.Listener onPaneMove
+question TilingTabStrip.Listener paneMoves
+question TilingTabStrip.Listener screenDrag
+question TilingTabStrip.Listener swipesToProgram
+question TrmxHintCardView.Host accent
+question TrmxHintCardView.Host cornerRadiusPx
+question TrmxHintCardView.Host floorPx
+question TrmxHintCardView.Host glass
+question TrmxHintCardView.Host ink
+question TrmxHintCardView.Host inkAt
+question TrmxHintCardView.Host isReducedMotionEnabled
+question TrmxHintCardView.Host sheetsHost
+question TrmxHintCardView.Host sideClearPx
+question TrmxHintCardView.Host splitGoesBeside
+question TrmxHintCardView.Host topPx
+question TrmxPrefixSearch.Host alternateBuffer
+question TrmxPrefixSearch.Host barCanShowResults
+question TrmxPrefixSearch.Host capacity
+question TrmxPrefixSearch.Host catalogue
+question TrmxPrefixSearch.Host launch
+question TrmxPrefixSearch.Host prefixChar
+question TrmxPrefixSearch.Host prefixOnLine
+question TrmxPrefixSearch.Host rank
+question TrmxPrefixSearch.Host showResults
+question TrmxPrefixSearch.Host typedAfterPrefix
+question VoiceCardEdit.Host card
+question VoiceCardEdit.Host ensureTypingKeyboard
+question VoiceCardEdit.Host isOnTypingKeyboard
+question VoiceEditController.Host offsetOnAdjacentLine
+question WallpaperCard.Host framedForLauncherAlone
+question WallpaperCard.Host rows
+question WallpaperFramer.Host picture
+question WallpaperPan.Host column
+question WallpaperPan.Host frame
+question WallpaperPan.Host heightPx
+question WallpaperPan.Host homePages
+question WallpaperPan.Host reducedMotion
+question WallpaperPan.Host row
+question WallpaperPan.Host springTime
+question WallpaperPan.Host widthPx
+question WallpaperPickerSurface.Host content
+question WallpaperPickerSurface.Host context
+question WidgetEditOverlayView.Listener editModeOpen
+question WidgetPaneController.Host builtinWidgetHost
+question WidgetPaneController.Host builtinWidgetNumerals
+question WidgetPaneController.Host cardRows
+question WidgetPaneController.Host dockTakesItems
+question WidgetPaneController.Host dockTarget
+question WidgetPaneController.Host dropTargetPlace
+question WidgetPaneController.Host homeDropTargetDress
+question WidgetPaneController.Host homeMenuTheme
+question WidgetPaneController.Host isFolderRenameTypingTouch
+question WidgetPaneController.Host isOverDock
+question WidgetPaneController.Host isWidgetSurfaceShowing
+question WidgetPaneController.Host multiPickOn
+question WidgetPaneController.Host onHomeDrawerDragBegin
+question WidgetPaneController.Host onHomePullDownBegin
+question WidgetPaneController.Host openEditModeOn
+question WidgetPaneController.Host reducedMotion
+question WidgetPaneController.Host showHomeAppMenu
+question WidgetPaneController.Host visitPages
+question WidgetPaneFrame.Host acrossPx
+question WidgetPaneFrame.Host editWidgets
+question WidgetPaneFrame.Host sheetGlass
+question WidgetPaneFrame.Host widgetGridCaps
+question WidgetPaneFrame.Host widgetGridColumns
+question WidgetPaneFrame.Host widgetGridRows
+question WidgetPaneView.Listener editModeOpen
+question WidgetPaneView.Listener editedWidget
+question WidgetPaneView.Listener editedWidgetHasSettings
+question WidgetPaneView.Listener onFreeAreaDrawerDragBegin
+question WidgetPaneView.Listener onFreeAreaPullDownBegin
+question WidgetPaneView.Listener widgetEditChanges
+question WindowWallpaper.Host context
+question WindowWallpaper.Host homeTint
+question WindowWallpaper.Host ink
+question WindowWallpaper.Host showsWallpaper
+question WindowWallpaper.Host wallpaperHint
+question X11LinuxAppRunner.Host isDisplayRunning
+question X11LinuxAppRunner.Host raiseWindowFor
+question X11LinuxAppRunner.Host runScript
+question X11PaneFrame.Host consumeLauncherKey
+state ActionSheet wasOpen
+state ActionSheet wasShown
+state AgentStatusTracker lastScreenAtMs
+state AgentStatusTracker lastScreenHash
+state AgentStatusTracker lastScreenLength
+state AiCardPage mLastUpdateMs
+state AppDeckLayout shownScale
+state AppDrawerCategoryClassifier lastReport
+state AppDrawerCategoryNames toldAt
+state AppDrawerCategoryNudgePolicy mLastNudgedCount
+state AppDrawerChromeLayout drawnLeft
+state AppDrawerChromeLayout drawnRight
+state AppDrawerContentView mLastFrameTimeNanos
+state AppDrawerContentView mLastRawY
+state AppDrawerContentView mLastTouchX
+state AppDrawerContentView mLastTouchY
+state AppDrawerContentView wasSearchRows
+state AppDrawerController mLastFrameTimeNanos
+state AppDrawerCornerTab mShownAtDown
+state AppDrawerCornerTab mShownCornerAtDown
+state AppDrawerDragOverlayView lastFrame
+state AppDrawerHorizontalPagerView mLastRawY
+state AppDrawerHorizontalPagerView mLastRawY
+state AppDrawerPlaneView wasDragging
+state AppDrawerPreferencesFragment lastRun
+state AppDrawerPreferencesFragment lastWaiting
+state AppDrawerSearchPillView mDrawnLeft
+state AppDrawerSearchPillView mDrawnRight
+state AppNoticeHostView mAppliedTextCapPx
+state AppNoticeHostView mReportedHeightPx
+state AppNoticePlacement mAppliedTopPx
+state AppShelf heldApps
+state AppShelf previousWasSpace
+state AppShelf shownPopup
+state AssistantAgentTurn lastProgressMs
+state AssistantChatView heldTop
+state AssistantChatView stoodAtEnd
+state AssistantCodeInk lastFor
+state AssistantExperimentalFragment shownInstalling
+state AssistantExperimentalFragment shownInstalling
+state AssistantExtensionsFragment shownInstalling
+state AssistantPageController seenIn
+state AssistantPageView shownDressed
+state AssistantQuestionLine shownPx
+state AssistantShellRoom lastPlace
+state AssistantTableView shownColor
+state AssistantThreadRide drawnAt
+state AssistantThreadRide shownAt
+state AzScrubGesture mLastAnchorRawX
+state AzScrubGesture mLastAnchorRawY
+state AzScrubGesture mLastMotionEventTimeMs
+state AzScrubGesture mLastRawX
+state AzScrubGesture mLastRawY
+state AzScrubGesture mLastScrubTouchX
+state AzScrubGesture mLastScrubTouchY
+state AzScrubRowView lastHapticLetterIndex
+state AzScrubRowView lastTapUpAlong
+state AzScrubRowView lastTapUpTimeMs
+state AzStripMatches mLastSlot
+state BashTool lastNanos
+state BorderDrag mLastRow
+state BuiltinWidgetView shownWhenKey
+state BuiltinWidgetView shownWhenValue
+state BuiltinWidgetView wasStarted
+state CalendarEventsSource lastDay
+state CalendarEventsSource lastZone
+state CalendarWidgetView shownSignature
+state CameraCutoutOutline mPreviousCutoutMode
+state CarryLedger lastBeganMs
+state ChromePolicy wasEnabled
+state ClockWidgetView shownAlarm
+state ClockWidgetView shownDate
+state ClockWidgetView shownZones
+state CommandPaletteActionStats lastRunEpochMs
+state CommandPaletteAppMatch previousWasSpace
+state CommandPaletteQueryMemory lastEpochMs
+state CommandPaletteQueryMemory lastEpochMs
+state CommandPaletteView mLastTouchY
+state CommandPaletteView previousProgress
+state CommandShell stoodSince
+state ContextFitter lastText
+state ControlBar mDrawnListener
+state ControlBar mHeldMark
+state ControlBar mShownChanged
+state ControlBar mStoodKind
+state ControlBar mStoodKind
+state ControlBar wasAside
+state ControlBar wasAside
+state ControlBar wasAside
+state ControlBar wasAside
+state ControlBar wasFull
+state ControlBar wasNavigating
+state ControlBar wasOpen
+state ControlBarLayout drawnStack
+state ControlBarLayout mDrawnBottomAbovePx
+state ControlBarLayout mToldDockCoverPx
+state ControlBarLayout mToldOffRest
+state ControlBarLayout mToldOutlineTopAbovePx
+state ControlBarLayout mToldTopAbovePx
+state ControlBarView drawnAt
+state ControlBarView mDrawnMoves
+state ControlBarView mHeldCell
+state ControlBarView mLastRawX
+state ControlBarView mLastRawY
+state ControlBarView mPrevPageActionId
+state ControlBarView wasHome
+state ControlBarView wasPage
+state Conversation toldWork
+state DeckArtFeed mHeldDensity
+state DeckMove mWasKeys
+state DeckMove mWasPage
+state DepthEffects mWasOn
+state DesktopsPreferencesFragment shownDesktop
+state DesktopsPreferencesFragment shownState
+state DeviceWidgetView lastDay
+state DeviceWidgetView lastSampleAtMs
+state DeviceWidgetView shownSignature
+state DictationMarks lastIds
+state DisplayTouchpadView mLastTapTime
+state DockButtonArt mHeldBytes
+state DockClockArt mDrawnFace
+state DockClockArt mDrawnInk
+state DockClockArt mDrawnIs24
+state DockEditorController mHeldBlock
+state DockEditorController mHeldButton
+state DockEditorController mHeldPlace
+state DockEditorController mHeldPlace
+state DockEditorController mHeldPlaceFor
+state DockEditorOverlay mHeldPlace
+state DockEditorOverlay mHeldPlaceSet
+state DockEditorOverlay mLastX
+state DockEditorOverlay mLastY
+state DockEditorStage drawnRadius
+state DockFinger heldApp
+state DockFolderPopupDrag heldCell
+state DockFolderPopupDrag heldCell
+state DockFolderPopupDrag heldEntry
+state DockFolderPopupDrag heldEntry
+state DockFolderPopupDrag heldEntry
+state DockFolderPopupDrag lastRawX
+state DockFolderPopupDrag lastRawY
+state DockLayoutText lastDivider
+state DockLimits previousEnd
+state DockRoomMove mShownFrom
+state DockThings mHeldGroupSelected
+state DockThings mLastUndo
+state DockThings wasArranging
+state DrawablePixels previousBounds
+state EditGlyphButton mShownFill
+state EditModeController mLastCrt
+state EditModeController mLastCustomRim
+state EditModeController mLastCustomRim
+state EditModeController shownOwn
+state EditSession mLastWritten
+state ExtensionAnswer toldMs
+state ExtraKeyPressPolicy mHeldModifier
+state ExtraKeyPressPolicy wasPressed
+state ExtraKeyPressPolicy wasRepeating
+state FeatureRequest lastFinish
+state FeatureRequest lastUsage
+state FloatingKeyboardFrame mHeldCorner
+state FocusPolicy previousPlaying
+state FocusPolicy previousStreams
+state FontCatalog seenIds
+state FontInstallCoordinator lastProgress
+state FramePipeline mLastFlushBy
+state GeometryScheduler mLastPassKey
+state GifToVideo mLastPtsUs
+state GlanceReading shownModel
+state GlanceReading shownModel
+state GlanceReading shownModelFahrenheit
+state GlanceReading shownModelFetchedAt
+state GlanceReading shownModelFor
+state GlanceWidgetView shownItem
+state GlanceWidgetView shownSignature
+state GlassPrograms mPreviousPaint
+state GraphicsAccelerationFragment shownTestRunning
+state GroundStripView mShownNone
+state GroundStripView mShownNone
+state GroundStripView mShownTint
+state HardwareNodes lastCpu
+state HardwareStats lastCpu
+state HelpOverlayView reportedNoSeat
+state HelpOverlayView wasSpec
+state HelpOverlayView wasSpec
+state HelpOverlayView wasView
+state HomeCardSkin mHeldLook
+state HomeDrag lastColumn
+state HomeFolderOverlay lastPosition
+state HomeGestures previousX
+state HomeGestures previousY
+state HomeItemBackend lastIndex
+state HomeLandingGate mLastEnd
+state HomeWallSeam mShownIds
+state InstallNotice lastPostAt
+state InstallNotice lastState
+state InstallNotice lastState
+state InstallNotice lastText
+state InstallRunFragment mShownAdded
+state InstallRunFragment mShownAdded
+state InstallRunFragment mShownState
+state InstallSampler lastAt
+state InstallSampler lastGroup
+state InstallSampler lastRx
+state InstallSampler lastTicks
+state KeyPopupOverlayView previousHalfWidthPx
+state KeyPopupOverlayView previousLabel
+state KeyPopupOverlayView previousLabelKeyFont
+state KeyPopupOverlayView previousMetrics
+state KeyPopupOverlayView shownAtMs
+state KeyboardColorSchemeFragment mShownLayoutId
+state KeyboardGeometryChoreographer mAppliedKeyboardShown
+state KeyboardGeometryChoreographer mAppliedKeyboardShown
+state KeyboardGeometryChoreographer mLastImeVisible
+state KeyboardHandle drawnPx
+state KeyboardHoldTracker heldByHandle
+state KeyboardLayoutEditorFragment mPreviousSoftInputMode
+state KeyboardLayoutsFragment wasOpen
+state KeyboardLog seenAsk
+state KeyboardRoom heldReservationPx
+state KittenTtsRuntime wasLoaded
+state LandingSlide mHeldWindows
+state LaneAllowlist lastModified
+state LaneAllowlist lastModified
+state LauncherAppDataProvider cachedApps
+state LauncherAppDataProvider cachedById
+state LauncherAppDataProvider cachedDefaultByPackage
+state LauncherAppDataProvider cachedFirstByPackage
+state LauncherAppDataProvider lastUpdateEpochMs
+state LauncherAppDataProvider previousById
+state LauncherAppDataProvider previousById
+state LauncherAppEntry previousWasSpace
+state LauncherCategoryAssignmentSource cachedLastModified
+state LauncherCategoryAssignmentSource cachedLength
+state LauncherCategoryAssignmentSource lastModified
+state LauncherCategoryRemoteSort heldInOther
+state LauncherCategorySortService lastError
+state LauncherCategorySortService lastNotificationUpdateMs
+state LauncherCategorySortState lastRunEpochMs
+state LauncherConfigRepository previousSchema
+state LauncherCtlApiServer lastPercent
+state LauncherCtlApiServer lastStep
+state LauncherCtlApiServer previousWasSpace
+state LauncherCtlNotificationListener mLastMediaResyncMs
+state LauncherCtlNotificationStore lastPruneMs
+state LauncherRankingEngine previousWasSpace
+state LauncherUsageStatsStore lastComparison
+state LauncherUsageStatsStore lastLaunchEpochMs
+state LauncherUsageStatsStore lastLaunchEpochMs
+state LauncherWidgetHostController heldForUndo
+state LauncherWidgetRecord lastRenderFailure
+state LayeredPhotoLayers heldRigX
+state LayeredPhotoLayers heldRigY
+state LayeredPhotoWallpaper mDrawnFront
+state LayeredPhotoWallpaper mDrawnFront
+state LayeredPhotoWallpaper mLastFrameNanos
+state LayeredPhotoWallpaper mLastMovedMs
+state LayeredPhotoWallpaper mLastMovedMs
+state LayeredPhotoWallpaper mToldKey
+state LayeredStore lastAt
+state LayeredTapping wasCut
+state LifecycleTrail lastFire
+state LiftOverlay stoodAt
+state LinuxAppPiecesOffer toldNow
+state LinuxLayerPolicy lastFrameMs
+state LinuxLayers lastFrameMs
+state LinuxRefreshVote lastFrameMs
+state LinuxRefreshVote lastFrameMs
+state LinuxTextFieldPolicy wasPhone
+state LinuxTextFieldPolicy wasRaised
+state LinuxTouchPointer lastTapUp
+state LinuxTouchPointer lastX
+state LinuxTouchPointer lastY
+state LinuxWindowIcons heldBytes
+state LinuxWindowPageView drawnHeight
+state LinuxWindowPageView drawnWidth
+state LinuxWindowsController drawnScale
+state LinuxWindowsController wasDesktop
+state LinuxWindowsController wasFocused
+state LinuxWindowsController wasOverParent
+state LiteRtEmbeddingRuntime reportedTokens
+state LiteRtEmbeddingRuntime reportedTokens
+state LiteRtEmbeddingRuntime reportedWindow
+state LiteRtTaiRuntime lastDecodeTokens
+state LiteRtTaiRuntime lastDecodeTokens
+state LiteRtTaiRuntime lastInitSpeculativeRan
+state LiteRtTaiRuntime lastLoadDropBytes
+state LiteRtTaiRuntime lastLoadMeter
+state LiteRtTaiRuntime lastPrefillTokens
+state LiteRtTaiRuntime lastPrefillTokens
+state LiteRtTaiRuntime lastUsedAtMs
+state LivePicture mShownPages
+state LivePicture mShownScale
+state ManagedWallpaperSource lastModified
+state ManagedWallpaperSource mHeldKey
+state ManagedWallpaperSource mLastModified
+state MarkdownFileSource lastModified
+state MediaBridge heldRequest
+state MediaBridge reportedAt
+state MediaSeekView mShownDuration
+state MediaSeekView mShownSecond
+state MediaTitleItem mHeldAt
+state MediaWidgetView lastPackage
+state MediaWidgetView previousButton
+state MediaWidgetView reportedPositionMs
+state MediaWidgetView shownArt
+state MediaWidgetView shownIcon
+state MemoryBudget mLastCheckMs
+state MnnTaiRuntime lastUsedAtMs
+state MnnTaiRuntime wasCancelled
+state ModelAvailability lastProgressAt
+state ModelExportService lastNotificationMs
+state NavigationGesture mLastX
+state NavigationGesture mLastY
+state NoticeSequence mHeldForDockEditor
+state NoticeSequence mHeldForDockEditor
+state NoticeSequence mHeldForEditor
+state NoticeSequence mHeldForEditor
+state NotificationsWidgetView drawnNew
+state NotificationsWidgetView shownGroups
+state OverviewDropPolicy heldCard
+state PageLayerRefresh mLastTakenMs
+state PageSlideController wasDown
+state PagesJournal mHeldByContents
+state PaneButtons mLastRawX
+state PaneButtons mLastRawY
+state PaneContentFrame mShownBox
+state PaneContentFrame mToldBend
+state PaneContentFrame mToldRect
+state PaneContentFrame mToldTint
+state PaneGlassBackdropView mLastAimShader
+state PaneGlassBackdropView mLastHeight
+state PaneGlassBackdropView mLastParallax
+state PaneGlassBackdropView mLastParallaxY
+state PaneGlassBackdropView mLastRectRadius
+state PaneGlassBackdropView mLastToScreen
+state PaneGlassBackdropView mLastWidth
+state PaneGlassBackdropView mPreviousFrame
+state PaneGlassBackdropView mPreviousFramePaint
+state PaneGlassBackdropView mPreviousFrameShader
+state PaneMenu shownNumber
+state PaneMenuView shownNumber
+state PaneMotionOverlayView mPreviousTrailBounds
+state PanePlank mLastFrameTimeNanos
+state PaneTextFieldPolicy wasRaised
+state PaneTextFieldPolicy wasRaised
+state PaneWallLayout mDrawnGrabberShown
+state PaneWallLayout mDrawnKeyboardTop
+state PaneWallLayout previousExists
+state PaneWallLayout wasOnScreen
+state ParakeetReduxSttRuntime wasLoaded
+state ParakeetSttRuntime wasLoaded
+state ParakeetTdtDecoder lastToken
+state PendingWallpaperPort mHeldSets
+state PhononTtsRuntime wasLoaded
+state PlayerPick wasPlaying
+state PrivilegedBackendManager previousBackend
+state PrivilegedBackendManager previousShellHealthy
+state PrivilegedLaneService lastModified
+state PrivilegedLaneService lastModified
+state ProgramStatusAlerts mLastAlerted
+state ProgramStatusAlerts mLastAt
+state QuickReplyView mShownLines
+state ReadingCardView lastSample
+state ReadingDrawer mLastMedia
+state ReadingSlot mDrawnOnce
+state ReadingSlot mDrawnShown
+state RetroEffectBinder mSeenX
+state RetroEffectBinder mSeenY
+state SafeLauncherAppWidgetHostView wasShowingError
+state SceneInvalTrace mLastScene
+state SceneLayerView mHeldReason
+state SceneLayerView mLastDrawNs
+state SceneLayerView mLastLowNs
+state SceneLayerView mSeenGlassBlurGen
+state SceneLayerView mSeenKnobsGen
+state SceneLayerView mSeenLookGen
+state SceneLayerView mSeenPanGen
+state SceneLayerView mSeenQuality
+state SceneLayerView mSeenWakeAtMs
+state SceneLayerView mWasAwake
+state SceneWake mLastWakeMs
+state SceneWake mLastWakeMs
+state SettingsSectionChips shownPositions
+state SetupCards seenKnown
+state SetupFlowView mShownAt
+state SetupProgress toldAll
+state ShaderInputs mLastMs
+state ShaderListPage mShownGeneration
+state ShaderSafety mLastMs
+state SharedFrameDrawable mPreviousFrame
+state SharedFrameDrawable mPreviousFrame
+state SharedFrameDrawable mPreviousPaint
+state SharedFrameDrawable mPreviousShader
+state SharedFrameDrawable previousShader
+state SheetTouchFrame mLastY
+state ShellActivityTracker lastMs
+state ShellPhaseTracker lastWorkMs
+state SileroVoiceDecider lastProbability
+state SlabAim mLastKept
+state SlabAim mLastParallax
+state SlabAim mLastParallaxY
+state SliderPace mShownSlow
+state SliderSettlePolicy mLastTickAt
+state StackOverview heldKeys
+state StackOverviewModel shownNumber
+state StackOverviewView mHeldId
+state StackOverviewView mHeldItem
+state StackOverviewView mHeldWhole
+state StackOverviewView shownNumber
+state StatusBarStatSmoother mLastPublishMs
+state StatusBarStatSmoother mLastSampleMs
+state StatusMediaPanel mShownPlaying
+state StatusRun mDrawnEndPx
+state SteadyRow mSeenSince
+state SubjectTapper lastUsedMs
+state Switcher shownNumber
+state SystemStatsController mLastBackendRetryAtMs
+state SystemStatsController mLastSampleAtMs
+state SystemStatsController mPrevIdle
+state SystemStatsController mPrevTotal
+state TaiBenchHarness lastEventMs
+state TaiBenchHarness lastReply
+state TaiBenchHarness lastTokenMs
+state TaiBenchHomeFragment lastFacts
+state TaiBenchHomeFragment lastSeenEntries
+state TaiBenchHomeFragment lastVoice
+state TaiBenchHomeFragment lastVoice
+state TaiBenchLeaderboard lastRun
+state TaiBenchLeaderboard lastRunMs
+state TaiBenchRunFragment lastDownloadAt
+state TaiBenchRunFragment lastDownloadBytes
+state TaiBenchRunFragment lastFinished
+state TaiBenchRunFragment shownLines
+state TaiBenchRunState lastAtMs
+state TaiBenchRunState lastFinished
+state TaiBenchSession heldTooLong
+state TaiBenchSession heldWanted
+state TaiDepthFlow lastPercent
+state TaiDeviceConditions cachedHeadroom
+state TaiDeviceConditions cachedHeadroomAtMs
+state TaiDownloadHub lastEmitMs
+state TaiDownloadRate lastAtMs
+state TaiDownloadRate lastAtMs
+state TaiDownloadRate lastBytes
+state TaiDownloadRate lastBytes
+state TaiFeatureCheckRunner lastEvent
+state TaiFeatureCheckRunner lastMs
+state TaiImageAdmission lastMode
+state TaiLoadBudget heldBackAccelerator
+state TaiLoadBudget heldBackAgeMs
+state TaiLoadBudget previousCrashed
+state TaiManager heldBack
+state TaiModelCentreFragment shownTransfers
+state TaiModelDownloadService lastStartId
+state TaiModelDownloader lastCallbackMs
+state TaiModelDownloader lastSlash
+state TaiResidency lastUsedMs
+state TaiRuntimeService lastActivityMs
+state TaiRuntimeService lastClient
+state TaiRuntimeService lastClient
+state TaiRuntimeService lastSlowTickMs
+state TaiRuntimeState lastUsedAtMs
+state TaiSpeechModels previousPath
+state TaiSpeechOutput wasSpeaking
+state TapModelStore lastUsed
+state TapModelStore lastUsed
+state TapModelStore mLastUsed
+state TasksWidgetView shownPath
+state TerminalColours wasWallpaper
+state TerminalCommandPaletteController mHeldRowPicked
+state TerminalCommandPaletteController mLastFrameTimeNanos
+state TerminalFindModel lastRow
+state TerminalFonts mLastErrors
+state TerminalRenameCoordinator lastAnchor
+state TermuxActivity heldProvider
+state TermuxActivity mAppliedKeyboardChinDp
+state TermuxActivity mAppliedKeyboardHeightScale
+state TermuxActivity mAppliedKeyboardTopInsetPx
+state TermuxActivity mAppliedPaneStyleKey
+state TermuxActivity mAppliedPlaceLayout
+state TermuxActivity mAppliedPlaceLayout
+state TermuxActivity mAppliedRoom
+state TermuxActivity mAppliedWallpaperRenderZoomPercent
+state TermuxActivity mAppliedWindowGlassKey
+state TermuxActivity mDrawnIconDp
+state TermuxActivity mLastAppliedInsetsSignature
+state TermuxActivity mLastDispatchedImeBottomPx
+state TermuxActivity mLastDisplayCutoutInsetLeft
+state TermuxActivity mLastDisplayCutoutInsetRight
+state TermuxActivity mLastEmptySessionRecoveryElapsedMs
+state TermuxActivity mLastLaunchWasLauncherEntry
+state TermuxActivity mLastLauncherCatalogSignature
+state TermuxActivity mLastLauncherIconDayKey
+state TermuxActivity mLastLauncherIconPreferencesSignature
+state TermuxActivity mLastNavigationInsetLeft
+state TermuxActivity mLastNavigationInsetRight
+state TermuxActivity mLastStatusBarInsetTop
+state TermuxActivity mShownHomePageIds
+state TermuxActivity mShownPagesValue
+state TermuxActivity mShownTerminalPageId
+state TermuxActivity previousFocused
+state TermuxActivity previousKey
+state TermuxActivity wasEngaged
+state TermuxActivityRootView lastMarginBottom
+state TermuxActivityRootView lastMarginBottomExtraTime
+state TermuxActivityRootView lastMarginBottomTime
+state TermuxActivityRootView mLastMarginCommitTimeMs
+state TermuxApplication mLastDensityDpi
+state TermuxInAppKeyboard mAppliedConfigSignature
+state TermuxInAppKeyboard mAppliedPalette
+state TermuxInAppKeyboard mAppliedPaletteInputs
+state TermuxInAppKeyboard mAppliedPaletteSignature
+state TermuxInAppKeyboard mLastHideReason
+state TermuxInAppKeyboard mLastShowReason
+state TermuxInAppKeyboard mLastToggleReason
+state TermuxInAppKeyboard mShownForTravel
+state TermuxInAppKeyboard wasUp
+state TermuxInAppKeyboardLayoutLoader lastModified
+state TermuxInAppKeyboardLayoutLoader mCachedSignature
+state TermuxInAppKeyboardLayoutLoader mLastKnownGood
+state TermuxInAppKeyboardLayoutLoader mLastReportedErrorSignature
+state TermuxInstaller shownElsewhere
+state TermuxTerminalSessionActivityClient heldPale
+state TermuxTerminalSessionActivityClient mHeldKilledShellNotices
+state TermuxTerminalSessionActivityClient mHeldKilledShellNotices
+state TermuxTerminalSessionActivityClient mLastKilledShellNoticeAt
+state ThemeTemplateApplier mAppliedFile
+state TilingDesktop heldLevels
+state TilingDesktop heldTiles
+state TilingDesktop mDrawnFront
+state TilingDesktop mHeldLevels
+state TilingDesktop mLastWorkspace
+state TilingDesktop seenDown
+state TilingDesktop wasBeside
+state TilingDesktop wasHome
+state TilingDesktopView heldAction
+state TilingDesktopView mHeldGeneration
+state TilingDesktopView mHeldSpot
+state TilingDesktopView mHeldSwipe
+state TilingDesktopView mHeldSwipe
+state TilingDesktopView mHeldSwipe
+state TilingDesktopView mLastLevel
+state TilingDesktopView mLastTapGap
+state TilingDesktopView mLastTapMs
+state TilingDesktopView mShownBottom
+state TilingDesktopView mShownEdges
+state TilingDesktopView mShownEdges
+state TilingDesktopView mShownLeft
+state TilingDesktopView mShownPart
+state TilingDesktopView mShownRect
+state TilingDesktopView mShownRight
+state TilingDesktopView mToldFirstLevel
+state TilingDesktopView mToldLastLevel
+state TilingDesktopView mToldPosition
+state TilingDesktopView mToldStep
+state TilingDesktopView wasResizing
+state TilingStack lastRaised
+state TilingStack shownFocus
+state TilingStack shownFocus
+state TilingStack wasFocused
+state TilingTabStrip mShownIndex
+state TilingTabStrip mShownIndex
+state TinyAsrSttRuntime wasLoaded
+state TokenUsage reportedCost
+state TouchEngine mHeldCount
+state TouchEngine mLastDownAt
+state TouchEngine mLastUpAt
+state TouchpadGesturePolicy lastTapTime
+state TrackpadExit mLastEsc
+state TrackpadGesture mLastTapUp
+state TrackpadGesture mLastX
+state TrackpadGesture mLastY
+state TrmxGlassWear heldFrame
+state TrmxGlassWear wasHeld
+state TrmxGlassWear wasLive
+state TrmxHintCardPresenter mShownForSuper
+state TrmxHintCardPresenter mShownForSuper
+state TrmxHintCardPresenter mShownSource
+state TrmxHintCardView mShownLeader
+state TrmxHintCardView mShownMore
+state TrmxHintCardView mShownSections
+state TrmxHintCardView mShownSections
+state TrmxHintCardView mShownShift
+state TrmxPrefixSearch mSeenOnLine
+state UserMotion mLastMs
+state VideoDecoder mLastFedSampleUs
+state VideoPacer mLastKeptUs
+state VideoPacer mLastLateNs
+state VideoProgressLogic mLastUpdateMs
+state VideoTranscode lastOutUs
+state VoiceActivityDetector lastVoicedIndex
+state VoiceCleanupPlan lastEnd
+state VoiceCleanupPlan lastOutcome
+state VoiceEditModel lastKeptEnd
+state VoiceInputSession lastVoice
+state VoiceListeningIndicator lastHandleTapMs
+state VoiceSpeechModelRows shownLabels
+state VoiceSpeechModelRows shownValues
+state WakeLockAsker mSeenAt
+state WallFraming wasLeft
+state WallPages lastHomePageId
+state WallPagesStore lastJson
+state WallpaperBackdropView mPreviousFrame
+state WallpaperBackdropView mPreviousFrame
+state WallpaperBackdropView wasMoved
+state WallpaperBackdropView wasShowing
+state WallpaperBlurCache mLastAskedMs
+state WallpaperBlurCache wasHeld
+state WallpaperLiveHost mHeldReason
+state WallpaperLiveHost mHeldReason
+state WallpaperLiveHost previousDepth
+state WallpaperTilt mLastRecheckMs
+state WallpaperTiltFilter mLastEventMs
+state WallpaperTiltFilter mLastMovedMs
+state WaylandAppRunner lastRunAt
+state WaylandAppRunner wasConnected
+state WeatherController mLastFailure
+state WeatherWidgetView shownError
+state WeatherWidgetView shownFahrenheit
+state WeatherWidgetView shownFetchedAt
+state WeatherWidgetView shownHour
+state WeatherWidgetView shownStale
+state WhisperSegmenter lastVoiced
+state WhisperSttRuntime wasLoaded
+state WidgetPaneController appliedCaps
+state WidgetPaneController lastPortraitScreen
+state WidgetPaneController shownFor
+state WidgetPaneFrame mShownAtDown
+state WidgetPaneFrame mShownCornerAtDown
+state WidgetPaneView drawnPage
+state WidgetPaneView drawnPage
+state WidgetPaneView lastTapUpMs
+state WidgetPickerAdapter wasSearching
+state WidgetPickerSheetView previousFocus
+state WidgetProviderCatalogLoader cachedGroups
+state WidgetProviderCatalogLoader cachedMetrics
+state WindowForegroundResolver mLastPrivilegedAt
+state WindowForegroundResolver mLastRunAt
+state WindowTextGround heldPale
+state Windows previousFocus
+state Windows previousFocus
+state Windows shownFocus
+state Windows shownOf
+state WorkspaceCapsule shownPips
+state WorkspaceCapsuleDrawer lastPlain
+state X11GpuProbe cachedRenderer
+state X11GpuProbe cachedRenderer
+state X11PaneFrame mShownAtDown
+state X11PaneFrame mShownCornerAtDown
+update applyAppDrawerEdgeBleed
+update applyAppIconSettings
+update applyAppShelfPreferences
+update applyAppShelfStyling
+update applyBarDeck
+update applyBarFaces
+update applyBarStatusPlace
+update applyBodySurfaceBottom
+update applyBorderKeyboardSwipe
+update applyBottomKept
+update applyChromeSpec
+update applyContentImeReach
+update applyCursorToTerminals
+update applyCursorTrailEnabledToPanes
+update applyDockImeOffset
+update applyEdgeStacks
+update applyEdgeStacksAndInvalidate
+update applyFirstLaunchLook
+update applyFullScreenSetting
+update applyFullscreenMode
+update applyGlassSurfaceColor
+update applyHomeKeyboardSwipe
+update applyHomeSettings
+update applyHomeTopInset
+update applyHomeWallpaperInPlace
+update applyInAppKeyboardHostMaterial
+update applyInAppKeyboardSurfaceClip
+update applyInAppKeyboardSurfaceState
+update applyInAppKeyboardTypingClaim
+update applyKeyboardGeometry
+update applyKeyboardMargin
+update applyKeyboardMove
+update applyKeyboardTranslation
+update applyMemorySignal
+update applyPaddingFillPolicyToVisiblePanes
+update applyPageRooms
+update applyPaneLook
+update applyPendingRootBottomMargin
+update applyPlaceKeyboard
+update applyPlaceSizes
+update applyPlaceSystemImeOwner
+update applySeamlessStatusBackgroundModeIfNeeded
+update applySearchPrefix
+update applySideStackDockInsets
+update applySideStackFrameInset
+update applySizedSurfaces
+update applyStackAxis
+update applyTerminalBodySurface
+update applyTerminalFrameInsets
+update applyTerminalOverlayInsets
+update applyTerminalStatusBarSurfaceColor
+update applyTerminalSurfaceAppearance
+update applyTrailStyleAndRetroEffect
+update applyUnifiedBackgroundDim
+update applyUseAs
+update applyWallpaperOffsetFixIfNeeded
+update applyWallpaperRenderZoomIfChanged
+update applyWidgetGridPreference
+update rebuildDrawerSessions
+update rebuildForNewScale
+update redressChromeAfterFirstLayout
+update redressChromeFromState
+update redressKeyboardForStyle
+update redressKeysBesideDock
+update refreshAppsFromPackageState
+update refreshAppsIfLauncherCatalogChanged
+update refreshCalendarIconsIfDayChanged
+update refreshCatalogueData
+update refreshDisplayEmptyStateReadiness
+update refreshDockWeather
+update refreshFrequentApps
+update refreshLauncherIconsIfPreferencesChanged
+update refreshLinuxApps
+update refreshPaneSizesOnReturn
+update refreshPrivilegedBackendIfNeeded
+update refreshShownPageIds
+update refreshSurfaces
+update refreshSurfacesOnFocus
+update refreshTrmxMarks
+update refreshVoiceWarmUp
+update refreshWallpaperPicture
+update refreshWallpaperPictureOnArrival
+update refreshWallpaperSourceFacts
+update reloadActivityStyling
+update reloadProperties
+update restyleChromeForHalfIfChanged
+update settleHomePress
+update settleKeyboardMove
+update settleKeyboardSwipeTravelNow
+update settlePlaceChrome
+update settleStartIn
+update settleVoiceDictation
+update syncAzBarHosts
+update syncAzJoinedRowInk
+update syncAzScrubLettersAndTint
+update syncCameraKeepOut
+update syncControlBarPlacement
+update syncDisplayEnvironment
+update syncDockGlassInks
+update syncDrawnIconSize
+update syncFancierGlassLook
+update syncHomeFloatObstructions
+update syncHomeFloor
+update syncKeyTarget
+update syncKeyboardColours
+update syncKeyboardGrip
+update syncKeyboardHandleApplies
+update syncKeyboardSheetFrame
+update syncLegibilityCrossing
+update syncNavigationIcons
+update syncPanesFullScreenTop
+update syncPlaceLayout
+update syncPlaceState
+update syncRecentsVisibilityPolicy
+update syncStatsConsumer
+update syncStatusIcons
+update syncSystemWallpaperBehindWindow
+update syncTerminalWallpaperRenderingMode
+update syncTopRowShowsHistory
+update syncTrackpadSheet
+update syncTrmxKeyboardForRestoredFront
+update syncWallKeyboard
+update syncWallKeyboardForRestoredPlace
+update updateBandEvenOutPolicies
+update updateEvenOutPolicy
+update updateKeyboardHostBottomMargin
+update updateKeyboardHostHeight
+update updateTerminalGlassFrost
+update updateTermuxActivityStyling
+update updateViewPadding
+update updateWallpaperBackdrop
+update updateWindowBackgroundForCurrentSession
