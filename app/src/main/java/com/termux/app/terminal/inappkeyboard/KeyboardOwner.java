@@ -62,11 +62,11 @@ public final class KeyboardOwner {
 
     /** Who raised the keyboard now up. */
     public enum Raiser {
-        /** You: a pull-up, a terminal tap, the keyboard key, a tool or chord you used. */
+        /** You: a pull-up, a terminal tap, a terminal you floated, the keyboard key, a tool or chord you used. */
         USER,
         /** A text field took focus: a Linux app's, a page's (the assistant's composer), the Display's. */
         FIELD,
-        /** Something opened for typing: the command palette, a rename, a find strip, a new float. */
+        /** Something opened for typing: the command palette, a rename, a find strip. */
         ENTRY,
         /** The app drawer's search. */
         DRAWER_SEARCH,

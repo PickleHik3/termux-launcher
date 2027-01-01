@@ -153,19 +153,6 @@ public final class TerminalActionDispatcher {
         }
     }
 
-    /**
-     * Re-dresses the attached host's chrome from the stored Look, on the main thread, after a
-     * Look write from outside the editor ({@code launcherctl look}). Does not wait for it; with no
-     * live host there is nothing on screen to re-dress and the next start reads the Look anyway.
-     */
-    public void redressChrome() {
-        if (currentHost() == null) return;
-        new Handler(Looper.getMainLooper()).post(() -> {
-            TerminalHost host = currentHost();
-            if (host != null) host.redressChrome();
-        });
-    }
-
     /** Whether a live host is attached, regardless of whether it is currently visible. */
     public boolean isAttached() {
         return currentHost() != null;
@@ -247,6 +234,7 @@ public final class TerminalActionDispatcher {
             case TOOL_PANE_FOCUS_DOWN:
             case TOOL_PANE_RENAME:
             case TOOL_PANE_RENAME_PROMPT:
+            case TOOL_PANE_SEPARATE:
             case TOOL_PANE_TEXT_FIELD:
             case TOOL_AGENT_STATUS:
             case TOOL_AGENT_SESSION:
@@ -845,6 +833,16 @@ public final class TerminalActionDispatcher {
                     // session.rename_prompt's job, and conflating them is what made Ctrl+Alt+R and
                     // Ctrl+Alt+Shift+R open the same editor.
                     if (!promptClient.promptCurrentPaneRename()) return noSession(toolName);
+                    return ok();
+                }
+
+                case TOOL_PANE_SEPARATE: {
+                    TermuxTerminalSessionActivityClient paneClient = host.sessionClient();
+                    TerminalSession shell = host.typingShell();
+                    // A scratchpad's or a widget's shell has no pane to leave, and an ended one nothing to show.
+                    if (paneClient == null || shell == null || !shell.isRunning() || paneClient.paneNameOf(shell) == null)
+                        return noSession(toolName);
+                    SeparateTerminals.open(host.context(), shell.mHandle);
                     return ok();
                 }
 

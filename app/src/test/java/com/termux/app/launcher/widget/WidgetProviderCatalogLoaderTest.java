@@ -59,6 +59,41 @@ public class WidgetProviderCatalogLoaderTest {
         assertEquals(1, boundary.iconCalls);
     }
 
+    /** The app has one row: its own widgets, then the ones it gives to every launcher. */
+    @Test public void theAppsOwnAndroidWidgetsStandWithItsBuiltinOnes() {
+        FakeBoundary boundary = new FakeBoundary() {
+            @Override public long serial(UserHandle profile) { return profile.equals(Process.myUserHandle()) ? 0L : 10L; }
+            @Override public List<UserHandle> profiles() { return Arrays.asList(Process.myUserHandle(), UserHandle.getUserHandleForUid(1_010_000)); }
+            @Override public String providerDescription(AppWidgetProviderInfo info) { return "What it is for"; }
+        };
+        boundary.providers = Arrays.asList(info("a.pkg", "Clock", true), info("own.pkg", "Terminals", true));
+        WidgetProviderCatalogLoader loader = loader(boundary);
+        loader.setBuiltinSource(new WidgetProviderCatalogLoader.BuiltinSource() {
+            @Override public WidgetAppGroup group(WidgetGridMetrics metrics) {
+                return new WidgetAppGroup(0L, "own.pkg", "Launcher", null, Collections.singletonList(
+                    WidgetProviderItem.builtin(0L, "clock", "Own clock", 2, 1, 1, 1, true)));
+            }
+            @Override public WidgetPreviewArtwork preview(WidgetProviderItem item, int extentPx) { return null; }
+        });
+        final List<WidgetAppGroup>[] result = new List[2];
+        loader.load(metrics(400, 600), new WidgetProviderCatalogLoader.Callback() {
+            @Override public void onCatalogSections(long generation, List<WidgetAppGroup> groups) { result[0] = groups; }
+            @Override public void onCatalog(long generation, List<WidgetAppGroup> groups) { result[1] = groups; }
+        });
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        for (List<WidgetAppGroup> groups : result) {
+            WidgetAppGroup own = groups.get(0);
+            assertEquals("Launcher", own.label);
+            assertEquals(2, own.providerCount);
+            long rows = groups.stream().filter(group -> group.packageName.equals("own.pkg")).count();
+            assertEquals("the work profile's copy keeps its own row", 2, rows);
+        }
+        assertEquals("Own clock", result[1].get(0).providers.get(0).label);
+        assertEquals(2, result[1].get(0).providers.size());
+        assertEquals("What it is for", result[1].get(0).providers.get(1).description);
+    }
+
     /**
      * Maximum sizes arrived in API 31. Reading them on an older release threw NoSuchFieldError on
      * the catalog worker (#62); there the catalog builds with no maximum.
@@ -282,7 +317,7 @@ public class WidgetProviderCatalogLoaderTest {
         info.minWidth = 40; info.minHeight = 40; info.minResizeWidth = 20; info.minResizeHeight = 20;
         return info;
     }
-    private static final class FakeBoundary implements WidgetProviderCatalogLoader.Boundary {
+    private static class FakeBoundary implements WidgetProviderCatalogLoader.Boundary {
         List<AppWidgetProviderInfo> providers = Collections.emptyList(); boolean throwPreview;
         boolean throwIcon;
         int serial; int previewCalls; int iconCalls; int labelCalls; int previewBitmapPx;

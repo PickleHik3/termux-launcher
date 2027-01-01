@@ -8338,7 +8338,7 @@ public class TilingDesktopTest {
         assertEquals(1f, view.position(), 0f);
         TerminalPaneController.Window front = host.panes.hostedFloatFor(HostedOwner.workspacePane(2));
         assertSame(front, host.panes.focusedHomeFloat());
-        assertTrue(shown(view, host.panes.windowActiveSession(front)));
+        assertTrue(shown(view, front.shell()));
         View page = (View) view.frameOf(2).getParent().getParent().getParent();
         assertEquals("the front window's page is on screen", View.VISIBLE, page.getVisibility());
         assertEquals(0f, page.getTranslationY(), 0f);
@@ -8703,7 +8703,7 @@ public class TilingDesktopTest {
         int released = paneHost.focusReleased;
         int closed = paneHost.focusClosed;
 
-        host.panes.onSessionFinished(host.panes.windowActiveSession(two));
+        host.panes.onSessionFinished(two.shell());
         desktop.onHostedShellEnded(2);
         idle();
 
@@ -8780,7 +8780,7 @@ public class TilingDesktopTest {
         assertEquals(1, second.stack().focusedPaneId());
         TerminalPaneController.Window focused = host.panes.focusedHomeFloat();
         assertNotNull(focused);
-        assertSame(focusedShell, host.panes.windowActiveSession(focused));
+        assertSame(focusedShell, focused.shell());
     }
 
     /** Round 4: full screen came back after a force-stop, and with it no bar; a fresh start leaves it. */
@@ -13597,6 +13597,31 @@ public class TilingDesktopTest {
         return desktop.assistantStandsBy() == 0 ? "A" : "A" + desktop.assistantStandsBy();
     }
 
+    /** Seen on a phone on 2027-01-01: from the Assistant beside Workspace 2 on, Home came in without its Floats. */
+    @Test public void homesFloatsAreThereWhenTheAssistantBesideAnyWorkspaceTurnsToHome() throws Exception {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        TilingDesktop desktop = besideTheAssistant(4, 3);
+        long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        for (int by = 1; by <= 4; by++) {
+            assertTrue(desktop.goToLevel(by));
+            idle();
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(5));
+            desktop.onRoomChanged();
+            assertTrue(desktop.goToAssistant());
+            idle();
+            assertEquals("A" + by, inFront(desktop));
+            host.turnToHome(true);
+            TilingDesktopView.FloatFrame shown = ((TilingDesktopView) desktop.view()).floatFrameOf(id);
+            assertNotNull("as Home comes in, from beside Workspace " + by, shown);
+            assertSame(host.homeLayer, shown.getParent());
+            idle();
+            assertEquals("H", inFront(desktop));
+            assertNotNull("and stays", ((TilingDesktopView) desktop.view()).floatFrameOf(id));
+        }
+    }
+
     @Test public void theAssistantComesInFromTheLeftOfAWorkspaceAndGoesBackThere() throws Exception {
         TilingDesktop desktop = besideTheAssistant(4, 3);
         TilingDesktopView view = (TilingDesktopView) desktop.view();
@@ -13780,6 +13805,51 @@ public class TilingDesktopTest {
         if (direction == Windows.DOWN) return number == 4 ? at : "W" + (number + 1);
         if (number > 1) return "W" + (number - 1);
         return beside ? at : "H";
+    }
+
+    /** Workspace 1 of a desktop in a wide room, four windows with the third in focus: the second and third are in view. */
+    private TilingDesktop wideOnTheThirdWindow() {
+        TilingDesktop desktop = start();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(2000, 1000));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        for (int i = 1; i < 4; i++) desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        for (int i = 1; i < 4; i++) { desktop.run(TilingInput.Command.LEFT); idle(); }
+        for (int i = 1; i < 3; i++) { desktop.run(TilingInput.Command.RIGHT); idle(); }
+        assertEquals(1f, desktop.columnAt(1), 0f);
+        return desktop;
+    }
+
+    @Test public void aWideDeviceTurnedAndTurnedBackShowsTheSameWindows() {
+        TilingDesktop desktop = wideOnTheThirdWindow();
+        long focused = desktop.stack().focusedPaneId();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(700, 2000));
+        idle();
+        assertEquals("upright, the one in focus alone", 2f, desktop.columnAt(1), 0f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(2000, 1000));
+        idle();
+        assertEquals("the second and the third again", 1f, desktop.columnAt(1), 0f);
+        assertEquals(focused, desktop.stack().focusedPaneId());
+    }
+
+    @Test public void aWideDeviceShowsTheSameWindowsAfterARestart() {
+        TilingDesktop desktop = wideOnTheThirdWindow();
+        desktop.onDestroy();
+        started.remove(desktop);
+        root.removeAllViews();
+        TilingDesktop.forgetProcessCopy();
+        host.ready = false;
+        TilingDesktop again = new TilingDesktop(activity, host, store, true, Runnable::run);
+        started.add(again);
+        root.addView(again.view(), new FrameLayout.LayoutParams(2000, 1000));
+        host.ready = true;
+        again.onServiceConnected();
+        again.onShellsReady();
+        idle();
+        if (again.stack().current().isHome()) again.run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(1f, again.columnAt(1), 0f);
     }
 
     /** What the wallpaper is told as the windows move: "slides", or "stands" for one that has another number at once. */

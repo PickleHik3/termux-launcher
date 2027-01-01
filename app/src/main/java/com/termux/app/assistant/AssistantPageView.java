@@ -724,6 +724,21 @@ public class AssistantPageView extends PaneContentFrame
     }
 
     /**
+     * A character typed while nothing on the page has the focus, and Ctrl+V: it goes into the message field, which has the
+     * focus from then on. False where that field is out of sight, as in a call, and for every other chord.
+     */
+    public boolean typesUnfocused(int codePoint, boolean ctrlDown) {
+        android.widget.EditText field = chat.composer().field();
+        boolean paste = ctrlDown && Character.toLowerCase(codePoint) == 'v';
+        if (!paste && (ctrlDown || !Character.isValidCodePoint(codePoint) || Character.isISOControl(codePoint))) return false;
+        if (controller.cardField() != null || !field.isShown() || !field.requestFocus()) return false;
+        AssistantFieldKeys keys = (AssistantFieldKeys) typingKeys();
+        if (paste) keys.paste();
+        else keys.insert(new String(Character.toChars(codePoint)));
+        return true;
+    }
+
+    /**
      * The in-app keyboard's interceptor for this page: its keys edit whichever field has focus.
      * Enter sends from the composer and does nothing in the search.
      */

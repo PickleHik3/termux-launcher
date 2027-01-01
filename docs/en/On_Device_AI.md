@@ -673,7 +673,8 @@ browser as well, in [their chats](#chat-with-claude-code-codex-opencode-or-pi).
 
 Write while an answer is on its way and tap **Send**: with an online model that runs commands, your message goes
 into that answer after the step it is at. Until then it stands under the answer with **Goes in after this step**,
-and **×** puts it back into the text field.
+and **×** puts it back into the text field. When that answer fails before it gets to your message, the message is
+asked next by itself, once.
 
 **Stop** is on the same button while the text field is empty. What had not gone in comes back into the field.
 

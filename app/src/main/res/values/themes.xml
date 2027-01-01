@@ -19,6 +19,19 @@
         <item name="windowNoTitle">true</item>
     </style>
 
+    <!-- A terminal on its own (SeparateTerminalActivity). Its colours are the terminal's, set as it opens. -->
+    <style name="Theme.TermuxApp.SeparateTerminal" parent="Theme.TermuxApp.DayNight.NoActionBar">
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">?attr/termuxColorSurfaceBase</item>
+        <item name="android:navigationBarColor">?attr/termuxColorSurfaceBase</item>
+        <item name="android:statusBarColor">?attr/termuxColorSurfaceBase</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="q">false</item>
+    </style>
+
+    <!-- What a home screen widget takes from a theme: how a touch shows. Its colours are resources. -->
+    <style name="Theme.TermuxApp.Widget" parent="android:Theme.DeviceDefault.DayNight" />
+
     <!-- The confirm card for an app asking to pin a shortcut or widget: a small card over a dimmed
          window, with Home still visible behind it. -->
     <style name="Theme.TermuxApp.PinCard" parent="Theme.TermuxApp.DayNight.NoActionBar">

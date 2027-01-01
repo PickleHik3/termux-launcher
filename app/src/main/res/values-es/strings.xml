@@ -2392,6 +2392,15 @@
     </plurals>
     <string name="tool_desc_app_open_app_drawer">Abre el cajón de apps.</string>
     <string name="tool_desc_pane_rename_prompt">Pone nombre a la shell del panel activo.</string>
+    <string name="separate_terminal">Terminal aparte</string>
+    <string name="separate_terminal_closed">Ese terminal se ha cerrado</string>
+    <string name="tool_pane_separate">Abrir como terminal aparte</string>
+    <string name="tool_desc_pane_separate">Con su propia tarjeta en Recientes, para la pantalla dividida junto a una app.</string>
+    <string name="open_terminals">Terminales abiertos</string>
+    <string name="open_terminals_description">Los terminales abiertos. Al tocar uno se abre aparte, para la pantalla dividida junto a una app.</string>
+    <string name="open_terminals_title">Terminales</string>
+    <string name="open_terminals_new">Terminal nuevo</string>
+    <string name="open_terminals_none">No hay terminales abiertos</string>
     <string name="tool_terminal_share_selected">Compartir el texto seleccionado</string>
     <string name="tool_clipboard_copy_selected">Copiar el texto seleccionado</string>
     <string name="tool_desc_terminal_share_selected">Comparte el texto seleccionado de la terminal con otra app.</string>

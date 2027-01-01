@@ -338,22 +338,45 @@ public final class Windows {
          * windows' visit order, by identity of a pane rather than a window's place. Not saved.
          */
         @NonNull final long[] trail;
+        /** How many windows the view showed when {@link #first} was settled ({@link #withFirst}), 0 before that. */
+        private final int shown;
+        /**
+         * By how many windows a view showed, a pane of the one that came first when the view last showed that many: a
+         * device turned and turned back shows the same windows. Not saved.
+         */
+        @NonNull private final Map<Integer, Long> leads;
 
         State(@NonNull List<Window> windows, long focused, int first) {
-            this(windows, focused, first, new long[0]);
+            this(windows, focused, first, new long[0], 0, Collections.<Integer, Long>emptyMap());
         }
 
-        State(@NonNull List<Window> windows, long focused, int first, @NonNull long[] trail) {
+        private State(@NonNull List<Window> windows, long focused, int first, @NonNull long[] trail, int shown,
+                      @NonNull Map<Integer, Long> leads) {
             this.windows = Collections.unmodifiableList(new ArrayList<>(windows));
             this.focused = focused;
             this.first = Math.max(0, first);
             this.trail = trail;
+            this.shown = shown;
+            this.leads = leads;
         }
 
-        /** This state with other windows, focus and first window, the visit trail carried over. */
+        /** This state with other windows, focus and first window; what it knows of the windows before is carried over. */
         @NonNull
         State derive(@NonNull List<Window> windows, long focused, int first) {
-            return new State(windows, focused, first, trail);
+            return new State(windows, focused, first, trail, shown, leads);
+        }
+
+        /** {@link #derive} where panes went or changed places: each remembered one is now the one {@code now} says, {@link #NONE} for none. */
+        @NonNull
+        private State derive(@NonNull List<Window> windows, long focused, @NonNull java.util.function.LongUnaryOperator now) {
+            List<Long> visited = new ArrayList<>();
+            for (long id : trail) {
+                long stands = now.applyAsLong(id);
+                if (stands != NONE && !visited.contains(stands)) visited.add(stands);
+            }
+            Map<Integer, Long> led = new HashMap<>();
+            for (Map.Entry<Integer, Long> lead : leads.entrySet()) led.put(lead.getKey(), now.applyAsLong(lead.getValue()));
+            return new State(windows, focused, first, toArray(visited), shown, led);
         }
 
         /**
@@ -363,13 +386,19 @@ public final class Windows {
          */
         public long front(@NonNull Metrics metrics) {
             if (focused != NONE) return focused;
-            int shown = metrics.shown();
             // The trail names the window alone: which of its panes was used last is the window's to say.
+            int window = usedLast(metrics.shown());
+            if (window < 0) window = first;
+            return window < windows.size() ? paneOf(windows.get(window)) : NONE;
+        }
+
+        /** The window used last among the {@code shown} in view from {@link #first} on; -1 when none of them was. */
+        private int usedLast(int shown) {
             for (long id : trail) {
                 int window = windowOf(id);
-                if (window >= first && window < first + shown) return paneOf(windows.get(window));
+                if (window >= first && window < first + shown) return window;
             }
-            return first < windows.size() ? paneOf(windows.get(first)) : NONE;
+            return -1;
         }
 
         /** The window holding {@code id}, or -1. */
@@ -733,30 +762,26 @@ public final class Windows {
             splitting = id;
         }
         Long shownFocus = shownOf.get(focused);
-        List<Long> trail = new ArrayList<>();
-        for (long t : before.trail) {
+        State state = before.derive(windows, NONE, t -> {
             Long now = shownOf.get(t);
             int own = before.windowOf(t);
             if (own >= 0 && (now == null || !find(before.windows.get(own).root, now))) {
                 // Its pane went, or joined a tab group shown in another window: the window it left, if it
-                // stands, is kept in the trail by a pane that stayed in it.
+                // stands, is remembered by a pane that stayed in it.
                 for (long w : before.windows.get(own).panes()) {
                     Long there = shownOf.get(w);
-                    if (there != null && (now == null || find(before.windows.get(own).root, there))) {
-                        now = there;
-                        break;
-                    }
+                    if (there != null && (now == null || find(before.windows.get(own).root, there))) return there;
                 }
             }
-            if (now != null && !trail.contains(now)) trail.add(now);
-        }
-        State state = new State(windows, NONE, before.first, toArray(trail));
+            return now == null ? NONE : now;
+        });
         if (shownFocus != null) {
             // Focus that moved brings its pane into view; focus that stayed leaves pushes as they are. Either is the
             // one used last: a pane that traded places or joined tabs may stand behind another in the visits.
             state = used(state, shownFocus, shownFocus != previousFocus);
         }
-        return withFirst(state, metrics.shown());
+        // Before the view is laid out nothing shows: the saved first window waits for it.
+        return metrics.width > 0f ? withFirst(state, metrics.shown()) : state;
     }
 
     /**
@@ -853,17 +878,34 @@ public final class Windows {
         return ((Leaf) node).id;
     }
 
-    /** {@code state} with its first shown window moved only as far as needed to show the focused one. */
+    /**
+     * {@code state} with its first shown window moved only as far as needed to show the focused one. A view that shows
+     * more windows than it did, or fewer (the device turned), goes back to the ones it showed at that size, as far as
+     * it can with those in view now.
+     */
     @NonNull
     private static State withFirst(@NonNull State state, int shown) {
         int n = state.windows.size();
-        int first = Math.max(0, Math.min(state.first, Math.max(0, n - shown)));
+        int first = state.first;
+        Map<Integer, Long> leads = state.leads;
         int window = state.focused == NONE ? -1 : state.windowOf(state.focused);
+        if (state.shown != 0 && state.shown != shown) {
+            // Under a Float the window used last stays in view.
+            if (window < 0) window = state.usedLast(state.shown);
+            int lead = leads.containsKey(shown) ? state.windowOf(leads.get(shown)) : -1;
+            leads = new HashMap<>(leads);
+            leads.put(state.shown, first < n ? paneOf(state.windows.get(first)) : NONE);
+            // From here to there the wider view holds the narrower one.
+            int other = first + state.shown - shown;
+            if (lead >= 0) first = Math.max(Math.min(first, other), Math.min(lead, Math.max(first, other)));
+        }
+        first = Math.max(0, Math.min(first, Math.max(0, n - shown)));
         if (window >= 0) {
             if (window < first) first = window;
             if (window >= first + shown) first = window - shown + 1;
         }
-        return first == state.first ? state : state.derive(state.windows, state.focused, first);
+        return first == state.first && shown == state.shown ? state
+            : new State(state.windows, state.focused, first, state.trail, shown, leads);
     }
 
     // ---- focus, splits and new windows ------------------------------------------------------------------
@@ -900,7 +942,7 @@ public final class Windows {
             seen.add(at);
             trail.add(t);
         }
-        return new State(windows, id, state.first, toArray(trail));
+        return new State(windows, id, state.first, toArray(trail), state.shown, state.leads);
     }
 
     @NonNull
@@ -1172,16 +1214,11 @@ public final class Windows {
             for (long r : window.recent) if (r != id) recent.add(r);
             windows.add(window.derive(root, toArray(recent)));
         }
-        // A pane of the window it stood in keeps that window's place in the trail.
-        int own = state.windowOf(id);
-        long stand = NONE;
-        if (own >= 0) for (long w : state.windows.get(own).panes()) if (w != id) { stand = w; break; }
-        List<Long> trail = new ArrayList<>();
-        for (long t : state.trail) {
-            long kept = t == id ? stand : t;
-            if (kept != NONE && !trail.contains(kept)) trail.add(kept);
-        }
-        return new State(windows, state.focused == id ? NONE : state.focused, state.first, toArray(trail));
+        // A pane of the window it stood in is remembered in its place.
+        long other = NONE;
+        for (long w : state.windows.get(state.windowOf(id)).panes()) if (w != id) { other = w; break; }
+        long stand = other;
+        return state.derive(windows, state.focused == id ? NONE : state.focused, t -> t == id ? stand : t);
     }
 
     /**
@@ -1226,10 +1263,8 @@ public final class Windows {
             for (int i = 0; i < recent.length; i++) recent[i] = recent[i] == a ? b : recent[i] == b ? a : recent[i];
             windows.add(window.derive(swapLeaves(window.root, a, b), recent));
         }
-        // The visit trail moves with the panes.
-        long[] trail = state.trail.clone();
-        for (int i = 0; i < trail.length; i++) trail[i] = trail[i] == a ? b : trail[i] == b ? a : trail[i];
-        return new State(windows, state.focused, state.first, trail);
+        // What is remembered of the windows moves with the panes.
+        return state.derive(windows, state.focused, t -> t == a ? b : t == b ? a : t);
     }
 
     @NonNull

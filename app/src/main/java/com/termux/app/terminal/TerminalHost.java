@@ -293,13 +293,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     boolean isVisible();
 
     /**
-     * Re-dresses every glass surface (status bar, dock, keyboard, terminal, Home's widgets, sheets)
-     * from the stored Look, as edit mode does on Done. Main thread only.
-     */
-    default void redressChrome() {
-    }
-
-    /**
      * The shell the user is looking at: the focused pane of the Workspace or Home page in front,
      * while the launcher is on screen. Null when that pane is no terminal, or there is none. The
      * default is the current session, for a host that does not model places.
@@ -416,7 +409,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Tells the sessions browser its rows changed. */
     void notifySessionListUpdated();
 
-    /** Shows the session's tab and focuses the pane displaying it. */
+    /** Opens a shell no window shows yet as a tile and goes to it; true when the focused one is another now. */
     boolean activateSessionInPanes(TerminalSession session);
 
     /** Go to the pane showing {@code session}, on whichever place it is; false when none shows it. */
@@ -424,6 +417,19 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** A shell a plug-in or script started opens as a tile without taking the focus ("keep current session"). */
     default void adoptShellQuietly(TerminalSession session) {}
+
+    /** The same for a shell that has a name of its own; null for none. */
+    default void adoptShellQuietly(@NonNull TerminalSession session, @Nullable String name) {}
+
+    /** Takes {@code session} out of its pane and leaves it running; the pane's own name, or null. */
+    @Nullable default String letGoOfShell(@NonNull TerminalSession session) {
+        return null;
+    }
+
+    /** What the user or its program calls the pane of {@code session}, empty for neither; null when it has none. */
+    @Nullable default String paneNameOf(@NonNull TerminalSession session) {
+        return null;
+    }
 
     /** Starts one of {@code shells} in the pane of {@code ended}; false when it is in no tile. */
     default boolean restartPane(@NonNull TerminalSession ended,

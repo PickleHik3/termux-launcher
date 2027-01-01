@@ -95,6 +95,7 @@ final class CommandPaletteSynonyms {
         put(synonyms, context, LauncherToolRegistry.TOOL_ASSISTANT_MODEL, R.string.palette_words_assistant_model);
         put(synonyms, context, LauncherToolRegistry.TOOL_PANE_RENAME_PROMPT,
             R.string.palette_words_pane_rename_prompt);
+        put(synonyms, context, LauncherToolRegistry.TOOL_PANE_SEPARATE, R.string.palette_words_pane_separate);
         put(synonyms, context, LauncherToolRegistry.TOOL_EXTRA_KEYS_EDIT,
             R.string.palette_words_extra_keys_edit);
         put(synonyms, context, LauncherToolRegistry.TOOL_APP_KEY_INSPECTOR,

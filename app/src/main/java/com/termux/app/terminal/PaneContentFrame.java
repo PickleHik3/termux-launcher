@@ -399,14 +399,6 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         mRetroEffect.setComposite(composite);
     }
 
-    /**
-     * Draws the CRT picture dimmed (an unfocused pane of a window with more than one, spec
-     * decision 8): one uniform, snapped, no frames.
-     */
-    public void setDimmed(boolean dimmed) {
-        mRetroEffect.setDim(dimmed ? 1f : 0f);
-    }
-
     /** The window's glass recording rule, while attached: a recording never draws a SurfaceView. */
     @androidx.annotation.Nullable private com.termux.app.glass.BackdropRecording mRecording;
 

@@ -78,7 +78,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     /**
      * This service is only bound from inside the same process and never uses IPC.
      */
-    class LocalBinder extends Binder {
+    public class LocalBinder extends Binder {
 
         public final TermuxService service = TermuxService.this;
     }
@@ -290,7 +290,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private static boolean sActivityReturns;
 
     /** The activity goes for a configuration change: its unbinding leaves an empty service running. */
-    static void expectActivityBack() {
+    public static void expectActivityBack() {
         sActivityReturns = true;
     }
 
@@ -332,8 +332,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         return useAs == com.termux.app.wall.UseAs.TERMINAL || wakeLock || worksOutOfSight;
     }
 
-    /** Starts the service for a launcher window, which binds to it next. */
-    static void start(@NonNull Context context) {
+    /** Starts the service for an activity that shows shells, which binds to it next. */
+    public static void start(@NonNull Context context) {
         Intent intent = new Intent(context, TermuxService.class);
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
             || !showsNotification(com.termux.app.settings.UseAsSetting.read(context), false, false)) {
@@ -650,7 +650,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     }
 
     private void tellWakeLock() {
-        TermuxTerminalSessionActivityClient client = mReports.launcher();
+        TermuxTerminalSessionActivityClient client = launcher();
         if (client != null) client.onWakeLockChanged();
     }
 
@@ -1061,7 +1061,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      */
     private void handleSessionAction(int sessionAction, TerminalSession newTerminalSession) {
         Logger.logDebug(LOG_TAG, "Processing sessionAction \"" + sessionAction + "\" for session \"" + newTerminalSession.mSessionName + "\"");
-        TermuxTerminalSessionActivityClient launcher = mReports.launcher();
+        TermuxTerminalSessionActivityClient launcher = launcher();
         switch(sessionAction) {
             case TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY:
                 setCurrentStoredTerminalSession(newTerminalSession);
@@ -1119,8 +1119,23 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     /** Tells the launcher the list of shells changed. */
     private void tellSessionList() {
-        TermuxTerminalSessionActivityClient launcher = mReports.launcher();
+        TermuxTerminalSessionActivityClient launcher = launcher();
         if (launcher != null) launcher.termuxSessionListNotifyUpdated();
+        com.termux.app.terminal.OpenTerminalsWidget.changed(this);
+    }
+
+    /** A card swiped out of Recents may have been that of a separate terminal; Android tells only the service. */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        // Later: the task may still be listed, and an activity that is alive closes its terminal itself.
+        mHandler.postDelayed(() -> com.termux.app.terminal.SeparateTerminals.shared().closeThoseGone(this), 500L);
+    }
+
+    /** The launcher opened last, or null while none is. */
+    @Nullable
+    public TermuxTerminalSessionActivityClient launcher() {
+        return mReports.launcher();
     }
 
     /** {@code screen} opened: from now on it hears the shells it shows. */
@@ -1219,7 +1234,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * Terminal, and the activity finishes when this service stops. False with no activity attached.
      */
     private boolean activityKeepsServiceWhenEmpty() {
-        TermuxTerminalSessionActivityClient client = mReports.launcher();
+        TermuxTerminalSessionActivityClient client = launcher();
         return client != null && client.keepsServiceWhenEmpty();
     }
 
@@ -1276,6 +1291,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 return i;
         }
         return -1;
+    }
+
+    /** Whether the Assistant works in {@code shell}, which no list of the user's terminals shows. */
+    public boolean isAssistantShell(@NonNull TerminalSession shell) {
+        return com.termux.app.assistant.AssistantShells.shared().owns(shell);
     }
 
     public synchronized TerminalSession getTerminalSessionForHandle(String sessionHandle) {

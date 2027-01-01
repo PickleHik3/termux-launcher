@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.graphics.PointF;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
@@ -44,9 +43,6 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalLinks;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.UrlDetector;
-import com.termux.app.ReducedMotion;
-import com.termux.shared.termux.settings.registry.SettingDeclarations;
-import com.termux.view.CursorAnimation;
 import com.termux.view.TerminalView;
 import com.termux.app.terminal.inappkeyboard.EditKeyPolicy;
 import com.termux.app.terminal.inappkeyboard.FieldKeys;
@@ -152,50 +148,17 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         }
     }
 
-    /**
-     * Decide whether a terminal view animates its cursor. The view itself has no opinion: the
-     * preference and the device's power state are policy, and both are re-read on resume because the
-     * user can change either while the activity is stopped.
-     */
+    /** See {@link TerminalViewLook}. */
     public void applyCursorTrailPolicy(TerminalView view) {
-        if (view == null)
-            return;
-        boolean enabled = mHost.preferences().isTerminalCursorTrailEnabled();
-        if (enabled) {
-            PowerManager powerManager = (PowerManager) mContext.getSystemService(Context.POWER_SERVICE);
-            if (powerManager != null && powerManager.isPowerSaveMode())
-                enabled = false;
-        }
-        view.setCursorTrailEnabled(enabled);
+        if (view != null) TerminalViewLook.trail(mContext, mHost.preferences(), view);
     }
 
-    /**
-     * Whether a pane paints the empty band around its text grid with the background colour of the
-     * nearest edge cell (Ghostty's {@code window-padding-color = extend}). It follows the Wallpaper
-     * colors switch and nothing else, unlike the cursor trail: nothing about the device's power
-     * state should turn this back off.
-     */
     public void applyPaddingFillPolicy(TerminalView view) {
-        if (view == null)
-            return;
-        view.setPaddingFillEnabled(mHost.preferences().isTerminalDynamicColorsEnabled());
+        if (view != null) TerminalViewLook.paddingFill(mHost.preferences(), view);
     }
 
-    /**
-     * Mark the URLs a tap would open. Touch has no hover, so the mark is the tap target's only
-     * affordance; it follows the same preference as the tap, and takes the theme's accent so it
-     * reads as interactive against any text colour.
-     */
     public void applyUrlUnderlinePolicy(TerminalView view) {
-        if (view == null)
-            return;
-        int color = 0;
-        if (mHost.properties().shouldOpenTerminalTranscriptURLOnClick()) {
-            color = com.google.android.material.color.MaterialColors.getColor(mContext,
-                androidx.appcompat.R.attr.colorPrimary, 0);
-        }
-        view.setUrlUnderlineColor(color);
-        view.setUrlTapEnabled(color != 0);
+        if (view != null) TerminalViewLook.links(mContext, mHost.properties(), view);
     }
 
     /**
@@ -1440,23 +1403,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (mBlinkingPane != null && mBlinkingPane != pane) mBlinkingPane.setTerminalCursorBlinkerState(false);
         // Out of sight nothing blinks, whoever asks; onResume() starts it.
         mBlinkingPane = start && mHost.isVisible() && pane.mEmulator != null ? pane : null;
-        if (mBlinkingPane == null) {
-            pane.setTerminalCursorBlinkerState(false);
-            return;
-        }
-        CursorAnimation animation = CursorAnimation.fromId(mHost.properties().getTerminalCursorAnimation());
-        int rate = mHost.properties().getTerminalCursorBlinkRate();
-        // An animation moves with the blink off too; over a character it then blinks at the usual rate.
-        // With the phone's animations turned down it stands still, and says nothing of commands.
-        boolean still = ReducedMotion.isEnabled(mContext);
-        if (animation != null) rate = still ? 0 : rate > 0 ? rate : SettingDeclarations.CURSOR_BLINK_ON_RATE;
-        pane.setCursorAnimation(animation);
-        pane.setCursorShowsCommands(!still && mHost.properties().isTerminalCursorShowingCommands());
-        // If set/update the cursor blinking rate is successful, then enable cursor blinker
-        if (pane.setTerminalCursorBlinkerRate(rate))
-            pane.setTerminalCursorBlinkerState(true);
-        else
-            Logger.logError(LOG_TAG, "Failed to start cursor blinker");
+        TerminalViewLook.blink(mContext, mHost.properties(), pane, mBlinkingPane != null);
     }
 
     public void shareSessionTranscript() {
@@ -1484,7 +1431,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * particular {@code file:}, which either leaks an app private path or throws
      * {@code FileUriExposedException} - can only be copied to the clipboard.
      */
-    private static final Set<String> OPENABLE_HYPERLINK_SCHEMES = new HashSet<>(Arrays.asList(
+    static final Set<String> OPENABLE_HYPERLINK_SCHEMES = new HashSet<>(Arrays.asList(
         "http", "https", "mailto", "tel", "sms", "geo", "ftp", "ftps"));
 
     /**

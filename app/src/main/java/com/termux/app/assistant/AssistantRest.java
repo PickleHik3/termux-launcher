@@ -11,7 +11,7 @@ public final class AssistantRest {
     private AssistantRest() {}
 
     /**
-     * The keyboard is as the page was left. With the launcher's keyboard off the phone's is the
+     * The keyboard is as in the place the page was come to from, and then as you have it there. With the launcher's keyboard off the phone's is the
      * only one. The bar shows its own set and the chips show; the page wears the Terminal's look.
      */
     @NonNull

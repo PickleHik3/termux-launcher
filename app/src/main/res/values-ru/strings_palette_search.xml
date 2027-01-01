@@ -38,6 +38,7 @@
     <string name="palette_words_assistant_share_terminal">добавить файл, изображение или документ, показать терминал ИИ</string>
     <string name="palette_words_assistant_model">выбрать ИИ|сменить модель|LLM</string>
     <string name="palette_words_pane_rename_prompt">назвать терминал|изменить название</string>
+    <string name="palette_words_pane_separate">вынести|отделить|разделение экрана|недавние|отдельное окно|рядом</string>
     <string name="palette_words_extra_keys_edit">настроить клавиши|кнопки быстрого доступа</string>
     <string name="palette_words_app_key_inspector">проверить клавиши|какая клавиша нажата</string>
     <string name="palette_hint_settings">Настройки</string>

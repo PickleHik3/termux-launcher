@@ -25,7 +25,7 @@ import java.util.List;
  * own value of each surface that may hold one ({@code look.control-bar.opacity}, {@code
  * look.keyboard.blur}, {@code look.windows.*}), which can {@code follow} Global. A write lands in the store, whose
  * listeners the screen and an edit mode session already watch, so it shows at once and an open
- * session sees it as written from outside; the edge width is kept outside it and asks for the redraw.
+ * session sees it as written from outside.
  *
  * <p>It stands in front of the older look grid's adapter ({@link LookSettingsAdapter}), whose
  * {@code look.corners} this id shadows.
@@ -33,12 +33,9 @@ import java.util.List;
 public final class TrmxLookSettingsAdapter implements SettingAdapter {
 
     @NonNull private final TrmxLookStore mStore;
-    @NonNull private final Runnable mRedress;
 
-    /** @param redress draws the surfaces again, for the one value kept where no look store watches */
-    public TrmxLookSettingsAdapter(@NonNull TrmxLookStore store, @NonNull Runnable redress) {
+    public TrmxLookSettingsAdapter(@NonNull TrmxLookStore store) {
         mStore = store;
-        mRedress = redress;
     }
 
     /** Whether {@code id} is one this adapter answers for (a shape check, no I/O). */
@@ -279,7 +276,6 @@ public final class TrmxLookSettingsAdapter implements SettingAdapter {
             mStore.setGrainStop(Integer.parseInt(text));
         } else if (TrmxLookIds.EDGE_WIDTH.equals(id)) {
             mStore.setEdgeWidth(Integer.parseInt(text));
-            mRedress.run();
         } else {
             TrmxProperty custom = TrmxLookIds.parseCustom(id);
             if (custom != null) {

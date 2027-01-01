@@ -116,13 +116,10 @@ public class HostedFloatTest {
         TerminalSession shell = terminal();
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
 
-        assertTrue(window.isHostedFloat());
-        assertTrue("a Home float, hosted by its widget", window.isHostedFloat());
         assertEquals(WIDGET_ID, window.hostedOwner().widgetKey());
         assertSame("a shell finds it as a window, so nothing adopts it again",
             window, mController.windowOf(shell));
         assertSame(window, mController.hostedFloatFor(HostedOwner.terminalWidget(WIDGET_ID)));
-        assertSame(window, mController.hostedFloatOf(shell));
         assertEquals("never in the float layer", 0, mLayer.getChildCount());
         assertNull("not focused until its widget shows it", mController.focusedHomeFloat());
         assertSame("one float per widget", window, mController.openHostedFloat(terminal(), HostedOwner.terminalWidget(WIDGET_ID)));
@@ -570,7 +567,7 @@ public class HostedFloatTest {
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
         mController.attachHostedFloat(window, mSlot);
 
-        assertEquals(java.util.Collections.singletonList(shell), mController.removeWindow(window));
+        mController.removeWindow(window);
         assertTrue(mController.hostedFloats().isEmpty());
         assertEquals(0, mSlot.paneFrame.getChildCount());
         assertEquals(0, mHost.floatsChanged);

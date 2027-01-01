@@ -2616,6 +2616,17 @@
     </plurals>
     <string name="tool_desc_app_open_app_drawer">Open the app drawer.</string>
     <string name="tool_desc_pane_rename_prompt">Name the focused pane\'s shell.</string>
+    <!-- A separate terminal: one shell in an Android activity of its own, beside the launcher. -->
+    <string name="separate_terminal">Separate terminal</string>
+    <string name="separate_terminal_closed">That terminal has closed</string>
+    <string name="tool_pane_separate">Open as separate terminal</string>
+    <string name="tool_desc_pane_separate">Its own card in Recents, for split screen beside an app.</string>
+    <!-- The home screen widget that lists them. -->
+    <string name="open_terminals">Open terminals</string>
+    <string name="open_terminals_description">The terminals that are open. A tap opens one on its own, for split screen beside an app.</string>
+    <string name="open_terminals_title">Terminals</string>
+    <string name="open_terminals_new">New terminal</string>
+    <string name="open_terminals_none">No terminals open</string>
     <string name="tool_terminal_share_selected">Share selected text</string>
     <string name="tool_clipboard_copy_selected">Copy selected text</string>
     <string name="tool_desc_terminal_share_selected">Share the selected terminal text with another app.</string>

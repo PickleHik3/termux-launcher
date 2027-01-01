@@ -461,7 +461,11 @@ class FakeTerminalHost implements TerminalHost {
     /** The characters offered to what stands over the terminals; on Home the last of it opens Search. */
     final StringBuilder offered = new StringBuilder();
 
+    /** What stands over the terminals takes a paste whole, as the Assistant's message field does. */
+    boolean takesPastes;
+
     @Override public boolean overlaysConsumeCodePoint(int codePoint, boolean ctrlDown) {
+        if (ctrlDown && codePoint == 'v') return overlaysConsume || takesPastes;
         offered.appendCodePoint(codePoint);
         return overlaysConsume;
     }
@@ -557,6 +561,13 @@ class FakeTerminalHost implements TerminalHost {
     @Override public boolean goToShell(@NonNull TerminalSession session) {
         record("goToShell");
         return true;
+    }
+
+    /** What the pane of every shell is called; null where none has a pane. */
+    @Nullable String paneName;
+
+    @Override @Nullable public String paneNameOf(@NonNull TerminalSession session) {
+        return paneName;
     }
 
     @Override public boolean activateSessionInPanes(TerminalSession session) {

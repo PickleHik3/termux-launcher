@@ -295,6 +295,11 @@ final class LiveAnswer {
         return said.length();
     }
 
+    /** How long all its words are. */
+    synchronized int wordsLength() {
+        return said.length() + (text.toString().trim().isEmpty() ? 0 : text.length());
+    }
+
     /** Has the round at hand say {@code words}, whatever it said. */
     synchronized void replace(@NonNull String words) {
         text.setLength(0);
