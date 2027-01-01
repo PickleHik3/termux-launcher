@@ -1,7 +1,6 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.place.KeyboardScene;
@@ -16,24 +15,22 @@ public class KeyboardMoveTest {
     @Test
     public void aRunFollowsTheCurveAndLandsOnTime() {
         KeyboardMove.Run run = new KeyboardMove.Run(0f);
-        run.start(true, 1000L, false);
+        run.start(true, false);
         assertEquals(300L, run.durationMs());
-        assertEquals(0f, run.revealAt(1000L), EPS);
-        assertEquals(CubicCurve.EMPHASIZED.at(0.5f), run.revealAt(1150L), EPS);
-        assertFalse(run.doneAt(1299L));
-        assertTrue(run.doneAt(1300L));
-        assertEquals(1f, run.revealAt(1300L), EPS);
+        assertEquals(0f, run.revealAt(0L), EPS);
+        assertEquals(CubicCurve.EMPHASIZED.at(0.5f), run.revealAt(150L), EPS);
+        assertEquals(1f, run.revealAt(300L), EPS);
 
-        run.start(false, 2000L, false);
+        run.start(false, false);
         assertEquals(250L, run.durationMs());
-        assertEquals(1f - CubicCurve.EMPHASIZED.at(0.4f), run.revealAt(2100L), EPS);
-        assertEquals(0f, run.revealAt(2250L), EPS);
+        assertEquals(1f - CubicCurve.EMPHASIZED.at(0.4f), run.revealAt(100L), EPS);
+        assertEquals(0f, run.revealAt(250L), EPS);
     }
 
     @Test
     public void theRevealNeverGoesBackwardsWhileOpening() {
         KeyboardMove.Run run = new KeyboardMove.Run(0f);
-        run.start(true, 0L, false);
+        run.start(true, false);
         float last = -1f;
         for (long t = 0; t <= 300; t += 4) {
             float reveal = run.revealAt(t);
@@ -45,10 +42,11 @@ public class KeyboardMoveTest {
     @Test
     public void turningRoundMidwayStartsFromWhereItIsDrawn() {
         KeyboardMove.Run run = new KeyboardMove.Run(0f);
-        run.start(true, 0L, false);
+        run.start(true, false);
         float drawn = run.revealAt(120L);
-        run.start(false, 120L, false);
-        assertEquals(drawn, run.revealAt(120L), EPS);
+        // Its time counts from its own start, as the ticker's does.
+        run.start(false, false);
+        assertEquals(drawn, run.revealAt(0L), EPS);
         // Closing from there takes the closing time for the share of the way left.
         assertEquals(Math.round(250L * drawn), run.durationMs());
     }
@@ -64,8 +62,8 @@ public class KeyboardMoveTest {
     @Test
     public void aJumpLandsAtOnce() {
         KeyboardMove.Run run = new KeyboardMove.Run(0f);
-        run.start(true, 0L, true);
-        assertTrue(run.doneAt(0L));
+        run.start(true, true);
+        assertEquals(0L, run.durationMs());
         assertEquals(1f, run.revealAt(0L), EPS);
     }
 

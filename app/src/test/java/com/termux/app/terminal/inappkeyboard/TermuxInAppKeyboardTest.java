@@ -546,7 +546,7 @@ public class TermuxInAppKeyboardTest {
         assertTrue(mController.isVisible());
     }
 
-    /** A mover whose rise, turned round, has no way left to go: it takes its preview off inside the ask, as a page's. */
+    /** A mover whose rise, turned round, has no way left to go: it lands inside the ask, as the hide asked for. */
     private final class AtOnceMover implements TermuxInAppKeyboard.Mover {
         private boolean mMoving;
         private boolean mLanding;
@@ -560,7 +560,7 @@ public class TermuxInAppKeyboardTest {
             if (!mMoving) return false;
             mLanding = true;
             mMoving = false;
-            mController.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
+            mController.hide((TermuxInAppKeyboard.HideReason) reason);
             mLanding = false;
             return true;
         }
