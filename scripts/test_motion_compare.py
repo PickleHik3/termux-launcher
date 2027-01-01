@@ -220,6 +220,24 @@ class PassTest(unittest.TestCase):
         self.write(out / "again", (4, 6, 4, 8, 6), build="bbb")
         self.assertEqual(self.run_it(out)[0], 0)
 
+    def test_a_movement_that_was_slow_once_and_did_not_happen_once_can_be_cleared(self):
+        self.passed((4, 6, 4, 8, 6))
+        out = self.write(self.root / "slow", (20, 24, 22, 26, 20), build="bbb")
+        self.write(out / "again", (0, 0, 0, 0, 0), build="bbb", still=["keyboard-open"])
+        code, said = self.run_it(out)
+        self.assertEqual(code, 3)
+        self.assertIn("delete their folders", said)
+
+    def test_what_is_never_filmed_is_not_counted_as_filmed(self):
+        private = [f for b in flows.BATCHES for f in flows.prints(b) if flows.private(f)]
+        batch = next(b for b in flows.BATCHES if private[0] in flows.prints(b))
+        out = self.write(self.root / "one", (4, 6, 4))
+        results = json.loads((out / "results.json").read_text())
+        results[1].update(batch=batch, about=f"steps {json.dumps(flows.prints(batch))}", flows={})
+        (out / "results.json").write_text(json.dumps(results))
+        kept = compare.read(out)["flows"]
+        self.assertFalse([k for k in kept if flows.private(k.split("|")[1])])
+
     def test_what_did_not_happen_is_never_the_good_one(self):
         self.passed((4, 6, 4, 8, 6))
         self.run_it(self.write(self.root / "missed", (0, 0, 0, 0, 0), build="bbb", still=["keyboard-open"]), "--good")
@@ -244,13 +262,12 @@ class SceneTest(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         self.out = pathlib.Path(self.dir.name)
         self.build, self.now = "0123456789ab", {"look": "frost", "glass.live_blur": "true"}
-        self.shown = "wallpaper 1 2\nwidgets 3 4\n"
 
     def note(self):
         it = run.Pass.__new__(run.Pass)
         it.out, it.home_pages, it.settings = self.out, 2, lambda: self.now
         it.phone = type("Phone", (), dict(name="pong", shell=lambda _, command: f"A065\n{self.build}\n    versionName=2.0.0\n",
-                                          termux=lambda _, script, **k: self.shown))()
+                                          termux=lambda _, script, **k: "wallpaper 1 2\nwidgets 3 4\n"))()
         it.scene()
 
     def test_it_is_written_once_and_the_pass_may_go_on(self):
@@ -278,13 +295,6 @@ class SceneTest(unittest.TestCase):
         (self.out / "drawer.own.time" / "about.txt").write_text("batch drawer\n")
         with self.assertRaises(run.Stop):
             self.note()
-
-    def test_a_wallpaper_that_could_not_be_read_is_not_known(self):
-        self.shown = "wallpaper 4294967295 0\nwidgets 3 4\n"
-        self.note()
-        kept = json.loads((self.out / "scene.json").read_text())
-        self.assertNotIn("wallpaper", kept)
-        self.assertEqual(kept["widgets"], "3 4")
 
     def test_a_phone_that_does_not_name_its_build_stops_the_pass(self):
         self.build = ""

@@ -146,6 +146,8 @@ def read(out, phone="", build=""):
         steps = json.loads(about["steps"]) if "steps" in about else flows.prints(r["batch"])
         looks.setdefault(r["look"], {**scene["settings"], **flows.LOOKS.get(r["look"], {})})
         for flow in steps.keys() | r["flows"].keys():
+            if r["kind"] == "film" and flows.private(flow):
+                continue  # never filmed, so there is nothing to hold against anything
             it = found.setdefault("|".join((r["batch"], flow, r["look"], r["state"], r["kind"])),
                                   dict(steps=steps.get(flow), period=r["period"], still=False, rounds=[], faults=[]))
             it["still"] |= flow in r["still"] or r["kind"] == "time" and flow not in r["flows"]
@@ -287,6 +289,8 @@ def say(it, again, found, out):
     if again and again["hot"]:
         print("played again on a hot phone, which says nothing. Delete these and play them once more: "
               + ", ".join(str(out / "again" / x) for x in again["hot"]))
+    if again and any(row["key"] in again["flows"] for row in found["suspects"]):
+        print(f"some happened in only one of the two plays: delete their folders in {out / 'again'} before you play them once more")
     for why in sorted(set(again["unlike"])) if again else ():
         print(f"played again under other conditions, which says nothing ({why}). Delete {out / 'again'} and play it once more")
     if found["suspects"]:
