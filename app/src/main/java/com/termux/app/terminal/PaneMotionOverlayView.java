@@ -217,10 +217,14 @@ public final class PaneMotionOverlayView extends View {
     }
 
     /**
-     * Stops on the frame showing now and keeps it: a still picture of a trail in flight, for a
-     * sample of one. The next {@link #requestCursorTrailFrame} goes on from it.
+     * Steps the trail to {@code atMs}, in uptime as its target's move is, and stops there:
+     * a still picture of a trail in flight, for a sample of one, which is stepped at even times so that
+     * it comes out the same whatever frames the phone drew. The next {@link #requestCursorTrailFrame}
+     * goes on from it.
      */
-    public void holdCursorTrailFrame() {
+    public void holdCursorTrailFrame(long atMs) {
+        stopCursorTrailFrames();
+        onFrame(atMs * 1_000_000L);
         stopCursorTrailFrames();
     }
 
