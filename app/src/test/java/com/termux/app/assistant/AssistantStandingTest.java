@@ -347,7 +347,7 @@ public class AssistantStandingTest {
                 dock.asked() == null ? "" : dock.asked().messageId + " " + dock.asked().step);
             assertEquals(how + " the card", card != 0L, dock.isCardOpen());
             long of = shows(asks, works) == null ? 0L : shows(asks, works).id;
-            assertEquals(how + " where a tap leads", asks != null ? asks.id : of, dock.chat());
+            assertEquals(how + " where a tap leads", asks != null && state == State.REST ? asks.id : of, dock.chat());
             assertEquals(how + " what it does", of, dock.doing().chatId);
             Chat does = of == 0L ? null : chat(of);
             assertEquals(how + " its step", does == null || !does.runs || does.steps == 0 || does.refused() ? "" : "step " + does.steps,
@@ -664,14 +664,15 @@ public class AssistantStandingTest {
         assertEquals(State.WORKS, dockSays());
         assertEquals("step 2", dock.doing().step.command);
         assertEquals(two.id, dock.doing().chatId);
-        assertEquals("a tap leads to the question", one.id, dock.chat());
-        dock.stop(false);
-        dock.stop(true);
-        assertEquals("what is shown is stopped", Arrays.asList("stop " + two.id, "stop " + one.id), engine.calls);
+        assertEquals("a tap leads to what is shown", two.id, dock.chat());
+        dock.stop();
+        assertEquals("what is shown is stopped", Arrays.asList("stop " + two.id), engine.calls);
         ends(two, AssistantMessage.STATE_COMPLETE);
         assertEquals(State.DONE, dockSays());
         assertEquals("How 50 ended.", dock.doing().ended);
-        assertEquals(one.id, dock.chat());
+        assertEquals(two.id, dock.chat());
+        dock.forgetEnd();
+        assertEquals("at rest a tap leads to the question", one.id, dock.chat());
     }
 
     @Test

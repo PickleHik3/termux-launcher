@@ -119,7 +119,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
                 answers.choose(message, step, choice);
             }
         }, new AssistantDockLine.Host() {
-            @Override public void onStop() { statuses.stop(statuses.asked() != null); }
+            @Override public void onStop() { statuses.stop(); }
 
             @Override public void onLine() { look(statuses.chat()); }
         });
@@ -247,7 +247,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         AssistantAnswers.Asked asked = statuses.asked();
         // One put off is only marked.
         boolean asking = asked != null && !status.waits;
-        facts.show(asking || shown == DockAssistant.State.REST ? statuses.chat() : doing.chatId, shown);
+        facts.show(statuses.chat(), shown);
         DockAssistant next = status.next(nextFolder(), model());
         if (shown == DockAssistant.State.WORKS) {
             boolean planned = planned(doing), runs = doing.step != null && doing.step.isCommand();
@@ -372,7 +372,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
             case CHATS: call(page -> page.showChat(AssistantEntry.CHATS)); break;
             case FOLDER: call(AssistantPageView::openFolder); break;
             case MODEL: call(page -> page.dockAction(com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_MODEL)); break;
-            case STOP: statuses.stop(now.ask != null); break;
+            case STOP: statuses.stop(); break;
             case REFUSE: answer(now, AssistantApprovals.Answer.REFUSE); break;
             case RUN: answer(now, AssistantApprovals.Answer.RUN); break;
             case ALWAYS: answer(now, AssistantApprovals.Answer.ALLOW_CHAT); break;

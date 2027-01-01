@@ -142,15 +142,14 @@ public final class AssistantStatus implements AssistantAnswers.Listener {
         return asked;
     }
 
-    /** The chat to go to: the one that asks, also where that was put off, else the one the state is of. 0 for none. */
+    /** The chat to go to: the one the state is of, and at rest the one whose question was put off. 0 for none. */
     long chat() {
-        return asked != null ? asked.chatId : doing.chatId;
+        return now.state == DockAssistant.State.REST && asked != null ? asked.chatId : doing.chatId;
     }
 
-    /** Ends the answer that is shown: of the chat that asks, with {@code asks}, else the one the state is of. */
-    void stop(boolean asks) {
-        long chat = asks ? chat() : doing.chatId;
-        if (chat > 0L) answers.stop(chat);
+    /** Ends the answer that is shown: of the chat the state is of. */
+    void stop() {
+        if (doing.chatId > 0L) answers.stop(doing.chatId);
     }
 
     /** The question's card opened over the widget, or closed; {@code later}: with no answer. */
