@@ -186,7 +186,10 @@ public final class AgentLink {
     @NonNull
     public AgentEnd turn(@NonNull String text, @NonNull AgentHost host) {
         try {
-            return interruptedMs > 0L ? AgentEnd.STOPPED : asked(text, host);
+            AgentEnd end = interruptedMs > 0L ? AgentEnd.STOPPED : asked(text, host);
+            // Any other message would wait in vain: the next one starts a new program.
+            if (wire.unopened != null) close();
+            return end;
         } finally {
             interruptedMs = 0L;
         }
@@ -202,6 +205,7 @@ public final class AgentLink {
                 if (line.equals(OVER)) return over();
                 read(line, nobody);
             }
+            if (wire.unopened != null) return wire.unopened;
             if (nobody.session != null) host.session(nobody.session);
             wire.turnBegins();
             wire.ask(text);
