@@ -197,7 +197,7 @@ public class SurfaceInheritanceTest {
         assertFalse(store.contains(TERMUX_APP.KEY_IN_APP_KEYBOARD_HORIZONTAL_INSET));
         assertEquals(preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP),
             preferences.getInAppKeyboardHorizontalInset());
-        assertEquals("every surface reads the one Margin (spec one-bar-geometry-2026-12-13)",
+        assertEquals("every surface reads the one Margin",
             TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, preferences.getDockHorizontalInset());
     }
 

@@ -1137,7 +1137,7 @@ public final class ChromeInk {
     }
 
     /**
-     * The even-out a chrome band draws with (ADR 0014, wave 2c; decided 2026-10-28), or null for
+     * The even-out a chrome band draws with (ADR 0014), or null for
      * none. {@code terminal} is the terminal pane's stage as the Developer switch and the Contrast
      * level make it, at the terminal Opacity's strength — null while the switch is off, which
      * turns every band off. By default a band copies it: the terminal palette's ceilings and the
@@ -2429,7 +2429,7 @@ public final class ChromeInk {
      * only there to drop the veils recorded against the old one.</p>
      */
     /**
-     * The ground under {@code rootRect} (page-chrome spec C): the wallpaper dim of whichever page,
+     * The ground under {@code rootRect}: the wallpaper dim of whichever page,
      * or both with a seam between, the rect stands on. {@link ChromeRenderer.Surfaces#groundUnder}
      * answers it; {@link #mDimColor} stays the wall-wide dim for answers that have no rect.
      */

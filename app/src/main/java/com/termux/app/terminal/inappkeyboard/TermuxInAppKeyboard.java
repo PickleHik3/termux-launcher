@@ -668,7 +668,7 @@ public final class TermuxInAppKeyboard {
         recheckLayout();
     }
 
-    /** Who raised the keyboard, and so who lowers it (the keyboard model, 2026-12-03). */
+    /** Who raised the keyboard, and so who lowers it (the keyboard model). */
     @NonNull private final KeyboardOwner mOwner = new KeyboardOwner();
     /** Where who raised it is kept across a restart; null keeps it in this instance only. */
     @Nullable private KeyboardOwner.Store mOwnerStore;

@@ -225,7 +225,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @Nullable private HomeFolderPopup folderPopup;
     /** Which of Home's pages is shown: read it here each time, turn Home through it. */
     @NonNull private final com.termux.app.launcher.home.HomePageInFront inFront;
-    /** Home's records as the one writer's items (spec step 3b); made on first use. */
+    /** Home's records as the one writer's items; made on first use. */
     @Nullable private HomeItemBackend homeItems;
     private boolean editorFocusActive;
 
@@ -542,7 +542,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 config.screenHeightDp, statusBarDp(), appIcons.style().iconDp, gridEdgeDp,
                 columns, rows, density);
         }
-        // The orientation on screen as laid out; the other as its grid will be drawn (§13).
+        // The orientation on screen as laid out; the other as its grid will be drawn.
         boolean landscape = isLandscape();
         WidgetGridCaps portraitCaps = portraitGridCaps(), landscapeCaps = landscapeGridCaps();
         int otherColumns = grids.drawnColumns(!landscape, portraitCaps, landscapeCaps);

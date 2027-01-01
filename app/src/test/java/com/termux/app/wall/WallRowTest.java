@@ -68,7 +68,7 @@ public class WallRowTest {
 
     /**
      * The last window or float closing with nothing else open: Home shows, and the service (and
-     * the activity bound to it) stays, unless there is no Home at all (slice 4 pass, finding A).
+     * the activity bound to it) stays, unless there is no Home at all.
      */
     @Test
     public void theLastShellClosingShowsHomeWheneverThereIsAHome() {

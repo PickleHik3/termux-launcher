@@ -1964,7 +1964,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
 
 
-    /** Leader+O (K7): the focused tile floats and pins to every Workspace, as the pane menu's Float and pin. */
+    /** Leader+O: the focused tile floats and pins to every Workspace, as the pane menu's Float and pin. */
     private void popOutFront() {
         long id = mStack.focusedPaneId();
         TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
@@ -3677,7 +3677,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 moveFocus(Windows.DOWN);
                 return true;
             case WORKSPACE_UP:
-                // Leader+PageUp / PageDown (K6): the place above or below, Home at the top.
+                // Leader+PageUp / PageDown: the place above or below, Home at the top.
                 stepPlaceAsked(-1);
                 return true;
             case WORKSPACE_DOWN:
@@ -4513,7 +4513,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return;
         mPanning = false;
         if (mView.isResizingGap()) endDragOnChange();
-        // dropFromHeader leaves the focus where the spec puts it.
+        // dropFromHeader sets the focus too.
         dropFromHeader(paneId, wholeGroup, level, drop, slot);
         placeChanged();
     }
@@ -5231,7 +5231,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * {@link #closePane(long)}, letting go of the pane's shell float {@code hosted} once the
      * stack has closed it: a shell that takes focus takes the float's focus first. Whatever comes
      * next (a shell, a Linux or Display pane, nothing), the float leaving is a close, never
-     * focus let go: the keyboard stays as it was (the keyboard model, 2026-12-03).
+     * focus let go: the keyboard stays as it was (the keyboard model).
      */
     private void closePane(long id, @Nullable TerminalPaneController.Window hosted) {
         mShells.remove(id);

@@ -104,7 +104,7 @@ public class TaiSettingsParameterTest {
         assertEquals(1.0d, gemma.defaultTemperature, 0.0d);
         assertEquals("gpu", gemma.compatibleAccelerators.get(0));
 
-        // FunctionGemma, DeepSeek and Qwen left the built-in catalogue (D1) but their profiles are
+        // FunctionGemma, DeepSeek and Qwen left the built-in catalogue but their profiles are
         // keyed on the model id, so a model added by link with the same id still gets them.
         TaiModelProfile mobileActions = TaiModelProfile.forModel(liteRt(TaiModelRegistry.MODEL_MOBILE_ACTIONS_270M));
         assertEquals(1024, mobileActions.defaultMaxTokens);

@@ -804,7 +804,7 @@ public final class TilingStack {
 
     // ---- focus -----------------------------------------------------------------------------------
 
-    /** Leader+Home and leader+End (K9): the first or last shown tile of the Workspace in front takes the focus. */
+    /** Leader+Home and leader+End: the first or last shown tile of the Workspace in front takes the focus. */
     public boolean focusEnd(boolean last) {
         if (current < 0) return false;
         TilingWorkspace workspace = workspaces.get(current);

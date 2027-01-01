@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The long-press popup on the keyboard and Home's side letters (editor-redesign §3). -->
+<!-- The long-press popup on the keyboard and Home's side letters. -->
 <resources>
     <string name="surface_popup_edit">Edit</string>
     <string name="surface_popup_hide">Hide</string>

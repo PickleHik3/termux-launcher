@@ -760,7 +760,7 @@ public class ControlBarFullScreenTest {
     }
 
     /**
-     * The palette in the bar's glass (control bar refinement, wave 3): the bar's bounds grow over
+     * The palette in the bar's glass: the bar's bounds grow over
      * the palette's height and the panes keep their size; they follow the bar's room once it
      * shuts. Opening search sends the shell no size change.
      */

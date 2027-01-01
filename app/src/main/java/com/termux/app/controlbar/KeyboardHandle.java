@@ -19,7 +19,7 @@ import androidx.core.view.WindowInsetsCompat;
  *
  * <p>A hide by the person (a tap, or a swipe down) puts the keyboard away for now: a tap on a
  * terminal or a field taking focus brings it back. Who raised the keyboard, and so who lowers it,
- * is {@code terminal/inappkeyboard/KeyboardOwner} (the keyboard model, 2026-12-03); nothing keeps
+ * is {@code terminal/inappkeyboard/KeyboardOwner} (the keyboard model); nothing keeps
  * it down.
  */
 public final class KeyboardHandle {

@@ -460,7 +460,7 @@ public final class TerminalPalette {
     /**
      * Push an exported palette into every live session with no activity in sight.
      *
-     * <p>The background day/night refresh (D2) has no session client and no service binding of its
+     * <p>The background day/night refresh has no session client and no service binding of its
      * own — it is the application object reacting to a configuration change while the activity is
      * merely stopped. The sessions are still there though, in the shell manager the service keeps
      * them in, and a shell whose colours moved has to be told: without this the terminal kept the

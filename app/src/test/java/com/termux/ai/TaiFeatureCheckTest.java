@@ -20,7 +20,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The feature check's pure decisions (tai-feature-load-plan spec, step 2): which runs a feature gets,
+ * The feature check's pure decisions: which runs a feature gets,
  * how a speed reads, what counts as a sane answer, when a result is stale, what the runs say about the
  * GPU, and the stored record read back as evidence.
  */

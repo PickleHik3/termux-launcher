@@ -26,7 +26,7 @@ import com.termux.app.launcher.icon.AppDeckGeometry;
 import com.termux.app.launcher.notifications.NotificationDots;
 
 /**
- * Draws Home's App deck (control bar refinement, "Home bar"): the deck's plane and the tools
+ * Draws Home's App deck: the deck's plane and the tools
  * pill's, the pinned apps' masked icons with their contact shadow, reflections and notification
  * beads, and the page line on the deck's bottom border. It draws what {@link AppDeckLayout.Geometry} placed; it never lays
  * out.

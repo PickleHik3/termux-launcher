@@ -462,7 +462,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private void actionStopService() {
         LifecycleTrail.service("stop-action", "Exit");
         mWantsToStop = true;
-        // Exit is itself the arrangement (wall rework slice 9): the next cold start shows exactly
+        // Exit is itself the arrangement: the next cold start shows exactly
         // what Exit leaves, an empty Terminal. Written before the shells die; the activity's
         // autosave stands down once mWantsToStop is set.
         try {

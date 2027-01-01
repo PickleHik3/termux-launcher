@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * What a whole desktop does that an app does not: only one has the display at a time and a second
- * asks before taking it (D2), the window manager comes back when one ends (D1), and a desktop is
+ * asks before taking it, the window manager comes back when one ends, and a desktop is
  * never retried with {@code --no-sandbox}.
  *
  * <p>Drives {@link X11LinuxAppRunner#runAndWatch} and {@link X11LinuxAppRunner#run} directly,
@@ -48,7 +48,7 @@ public class X11LinuxAppRunnerSessionTest {
 
     private static final String DISPLAY = ":1";
     private static final List<String> ENV = Collections.emptyList();
-    /** What D1 runs when a desktop has finished with the display. */
+    /** What starts the window manager again when a desktop has finished with the display. */
     private static final String RESTART_WM = "export DISPLAY=:1\nexec openbox\n";
 
     private Context context;
@@ -76,7 +76,7 @@ public class X11LinuxAppRunnerSessionTest {
 
     @Test public void aDesktopIsNeverRetriedWithTheSandboxFlag() {
         // A desktop refused because something already holds the display exits non-zero at once —
-        // D7's exact shape, and --no-sandbox is a flag no desktop has ever heard of.
+        // just as a sandbox crash does, and --no-sandbox is a flag no desktop has ever heard of.
         LinuxAppCatalog.LinuxApp xfce = session("xfce", "Xfce Session", "startxfce4");
         runner.runAndWatch(xfce, "exec startxfce4\n", false, DISPLAY, ENV);
         host.listeners.get(0).onExit(1);

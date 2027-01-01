@@ -26,7 +26,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The feature load plan (tai-feature-load-plan spec, step 1) from tables: the user's pick, then what
+ * The feature load plan from tables: the user's pick, then what
  * this phone measured for the feature, then the tier and GPU verdict; the windows, residency, groups
  * and remote routing; and what a request that names the feature loads with.
  */

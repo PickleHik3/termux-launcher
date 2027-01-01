@@ -127,7 +127,7 @@ public class ChromeRendererTest {
         assertFalse(chrome.isRenderSyncPending());
     }
 
-    /** The commit applies the whole spec, so the render asked for in the same frame is run by it (l5-F1). */
+    /** The commit applies the whole spec, so the render asked for in the same frame is run by it. */
     @Test
     public void anApplyAndARenderInOneFrameCostOnePass() {
         chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_ACCESSORY_RENDER);

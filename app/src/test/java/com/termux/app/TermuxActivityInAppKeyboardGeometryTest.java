@@ -1268,7 +1268,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         return preferences;
     }
 
-    /** The keyboard's measurement memo, which phase 4c moved onto the choreographer. */
+    /** The keyboard's measurement memo, on the choreographer. */
     private int desiredKeyboardHeightPx() {
         return choreographer().desiredHeightPx();
     }

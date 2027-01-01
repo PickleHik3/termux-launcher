@@ -422,7 +422,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     /**
      * The page kinds of the cells as the slide shows them, for the chrome's travel: {@link
-     * #cellKinds}, but during a far jump (W3) the cell the wall left stands beside the arriving
+     * #cellKinds}, but during a far jump the cell the wall left stands beside the arriving
      * one, so every cell on that side reads as the left page's kind. Without this a jump from
      * the AI page to Home 2 over Home 1 reads Home beside Home, and the chrome never travels
      * toward the arriving place.
@@ -815,7 +815,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * Go to a page by name ({@code wall.go}, the extra keys): {@code left}/{@code right} the
      * neighbouring page; {@code home} and {@code widgets} alike the page the home press lands on.
      * The target arrives as it stands, live or as its still, and its view is bound when the wall
-     * lands; a far one arrives one width from a stand-off (W3). False when the wall has no such page.
+     * lands; a far one arrives one width from a stand-off. False when the wall has no such page.
      */
     public boolean goTo(@Nullable String name) {
         if (name == null) return false;
@@ -841,7 +841,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     /**
      * The Android home press: the page set as home, wherever the wall is. A far one slides one
-     * width from a stand-off and the pages between are never shown or started (W3, W9).
+     * width from a stand-off and the pages between are never shown or started.
      */
     public void goHome(boolean animate) {
         PageKind home = homeKind();

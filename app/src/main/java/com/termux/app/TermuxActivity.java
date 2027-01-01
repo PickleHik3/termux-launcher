@@ -551,7 +551,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.x11.X11LinuxAppRunner.Host mLinuxAppsHost;
     /** What this instance installed in {@code LauncherAppLauncher}; taken out again on destroy. */
     @Nullable private com.termux.app.launcher.LauncherAppLauncher.LinuxAppRunner mLinuxAppRunnerHook;
-    /** Same, for {@code Terminal=true} Linux apps (D5) — taken out again on destroy. */
+    /** Same, for {@code Terminal=true} Linux apps — taken out again on destroy. */
     @Nullable private com.termux.app.launcher.LauncherAppLauncher.TerminalAppRunner mTerminalAppRunnerHook;
     /** Same, for the launcher's own Terminal and Display entries — taken out again on destroy. */
     @Nullable private com.termux.app.launcher.LauncherAppLauncher.EntryRunner mEntryRunnerHook;
@@ -1320,7 +1320,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static volatile boolean sPendingStyleReloadRecreateActivity = true;
     /**
      * This process has started its first shell, or settled that its cold start keeps the
-     * Terminal empty (slice 9). The Terminal may be empty after that: an empty
+     * Terminal empty. The Terminal may be empty after that: an empty
      * session list then means the user closed everything, and an activity coming back
      * (recreation, a second launch) starts nothing behind Home. A fresh process is a cold start:
      * it keeps an autosaved empty Workspace, or gets its shell as always — the bootstrap, the
@@ -3599,7 +3599,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // at whatever opacity the Wallpaper control asks for. Without it the tint is folded
             // into the dim.
             // Settled before the panes are dressed: they read this colour for their corner arcs.
-            // Page-chrome C: each page paints its own ground on the ground strip (Home its dim
+            // Each page paints its own ground on the ground strip (Home its dim
             // alone, the Terminal page this fold), so the root carries none and the backdrop
             // frame wears none of its own.
             Trace.beginSection("Surface.dim");
@@ -11376,7 +11376,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (MotionLog.enabled) {
             com.termux.app.chrome.KeyboardLog.log("created", "restored=" + (savedInstanceState != null));
         }
-        // Up or down, and whose, outlives a restart (the keyboard model, 2026-12-03).
+        // Up or down, and whose, outlives a restart (the keyboard model).
         mInAppKeyboard.setOwnerStore(new com.termux.app.terminal.inappkeyboard.KeyboardOwnerPrefs(this));
         // A field, an entry or the drawer's search raises the keyboard for the page in front; one
         // raised while the wall moves belongs to where it comes to rest (syncPlaceState).
@@ -13873,7 +13873,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.wall.PageRef endpointPageOf(
             @NonNull com.termux.app.page.PageKind page) {
-        // While a Home crossing holds, the end it began on (C6).
+        // While a Home crossing holds, the end it began on.
         com.termux.app.wall.PageRef held = mPageSlide.heldPage(page);
         return held != null ? held : shownEndpointPageOf(page);
     }
@@ -18688,7 +18688,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull private final int[] mBandEvenOutOpacity = {-1, -1};
 
     /**
-     * Tells the chrome bands their even-out (ADR 0014, wave 2c; ChromeInk.bandEvenOutPolicy): by
+     * Tells the chrome bands their even-out (ADR 0014; ChromeInk.bandEvenOutPolicy): by
      * default the terminal's stage, the same policy the panes draw with; a band whose Opacity no
      * longer follows Global evens out to its own text target at its own Opacity's strength. The
      * keyboard and the dock have a frost to compose into; the nav strip always takes the default.
@@ -26906,7 +26906,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home arrives without the keyboard, put down once Home is committed,
         // so a drag toward Home that is let go back leaves the Workspace's keyboard (pong, 11-28).
         // It slides down as the one move and is only away for Home: the Workspace coming back
-        // in front brings it back as you left it (the keyboard model, 2026-12-03).
+        // in front brings it back as you left it (the keyboard model).
         boolean home = front.isHome();
         // Home's widget picker belongs to Home: a Workspace in front puts it away, so nothing hidden
         // spends that Workspace's Back.

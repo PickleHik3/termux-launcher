@@ -10,7 +10,7 @@ import com.termux.app.wall.WallRow;
 
 import org.junit.Test;
 
-/** What a start does with the arrangement after a background kill (wall rework slice 9). */
+/** What a start does with the arrangement after a background kill. */
 public class ArrangementRecoveryTest {
 
     private static final String HOME = WallRow.START_IN_HOME;

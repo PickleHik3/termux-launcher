@@ -272,8 +272,8 @@ public final class EditOutlines {
     }
 
     /**
-     * The selection ring alone (edit-mode-miniature spec): the lit outlines, with no labels; the
-     * dashed outlines and names of the rest go, the strip names them.
+     * The selection ring alone: the lit outlines, with no labels. The strip
+     * names the rest.
      */
     @NonNull
     public static List<Outline> ringsOnly(@NonNull List<Outline> outlines) {

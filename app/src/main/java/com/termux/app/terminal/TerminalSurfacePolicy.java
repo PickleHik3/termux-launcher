@@ -47,7 +47,7 @@ public final class TerminalSurfacePolicy {
     }
 
     /**
-     * One wall page's own ground (page-chrome spec C): its wallpaper dim, and on the Terminal page
+     * One wall page's own ground: its wallpaper dim, and on the Terminal page
      * only, {@link #wallGround}'s rule for the canvas tint (folded in without glass, left on the
      * slab with it). Any other page is its dim alone, so the terminal's tint never shows on Home.
      *

@@ -28,7 +28,7 @@ import java.util.List;
  *       installed or not, which is what lets the flow offer to install the tool itself.
  *   <li><b>No ordinary user.</b> Free: {@link ProotDistro.Container#user} is already the lowest
  *       non-root uid in the container's {@code /etc/passwd}, and it reads {@code "root"} exactly
- *       when there is none. D3 logs apps in as that user, so a root-only container is a container
+ *       when there is none. Apps are logged in as that user, so a root-only container is a container
  *       whose Electron apps fail silently.
  *   <li><b>No X core fonts.</b> One {@code list()} of the directory {@code xfonts-base} fills:
  *       a fresh distro image has no X fonts at all, and the measured symptom was an app that
@@ -36,7 +36,7 @@ import java.util.List;
  * </ul>
  *
  * <p>Graphics drivers and the starter apps are deliberately <em>not</em> probed. There is no cheap
- * honest test for "the right Mesa is here", and the spec parks whether it helps at all; they are
+ * honest test for "the right Mesa is here", and whether it helps at all is open; they are
  * steps the flow performs, never a reason to tell the user something is wrong.
  *
  * <h3>Which containers it will read</h3>

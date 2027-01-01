@@ -61,7 +61,7 @@ final class PlaceLayoutUpgrade {
      * Set once {@link #dropStaleLandscapeGridOnce} has run. While one grid served both
      * orientations (ADR 0020 §3) a landscape count was never read; one left from before then,
      * or written by a reset or {@code launcherctl layout set} since, would change what landscape
-     * shows on the first start of a build that reads it again (§13), so it goes once.
+     * shows on the first start of a build that reads it again, so it goes once.
      */
     @VisibleForTesting static final String KEY_LANDSCAPE_GRID_RESET_DONE =
         "place_landscape_grid_reset_done";

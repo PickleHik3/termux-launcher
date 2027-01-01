@@ -1100,8 +1100,8 @@ public final class TaiManager {
             // Management can retain imported packages whose backend is not executable yet, but
             // generation discovery must publish only models with at least one runnable endpoint.
             if (stored.endpointCapabilities.isEmpty()) continue;
-            // Speech-to-text models aren't chat models: MultiBackendTaiRuntime doesn't route
-            // speech_to_text yet (phase 2), and they're never a valid /v1/chat/completions target.
+            // Speech-to-text models aren't chat models: they have a runtime of their own,
+            // and are never a valid /v1/chat/completions target.
             if (stored.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT)) continue;
             if (stored.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH)) continue;
             // Vision tool models are never a chat target.

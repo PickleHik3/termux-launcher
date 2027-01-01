@@ -338,7 +338,7 @@ public class EditModeStripTest {
     }
 
     /**
-     * The miniature screen (edit-mode-miniature spec, "The screen"): the bar stands at the top,
+     * The miniature screen: the bar stands at the top,
      * over the miniature, and every card stands in the sheet under the strip, never over the
      * miniature.
      */

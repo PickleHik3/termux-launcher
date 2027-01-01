@@ -29,9 +29,9 @@ import java.util.concurrent.Executors;
  *
  * <p>A whole desktop ({@link LinuxAppCatalog.LinuxApp#session}) is run the same way and differs in
  * four places, all of them because it takes the display rather than opening a window on it: it is
- * given the environment a session expects and, for the desktops known to start none, a session bus
- * (D6); the launcher's own window manager stands down for it and comes back when it ends (D1);
- * only one runs at a time, and a second asks first (D2); and it is never retried with
+ * given the environment a session expects and, for the desktops known to start none, a session bus;
+ * the launcher's own window manager stands down for it and comes back when it ends;
+ * only one runs at a time, and a second asks first; and it is never retried with
  * {@code --no-sandbox}, a flag no desktop has heard of.
  */
 public final class X11LinuxAppRunner {
@@ -54,7 +54,7 @@ public final class X11LinuxAppRunner {
     private static final long START_TIMEOUT_MS = 15_000L;
     /**
      * How long a plainly-started container app gets before an exit with no window is read as the
-     * Electron sandbox crash (D7) rather than a slow start. Reproduced on a phone, the crash is
+     * Electron sandbox crash rather than a slow start. Reproduced on a phone, the crash is
      * immediate — a fork failing inside the sandbox setup, not a toolkit taking its time — so this
      * only needs headroom for {@code proot-distro login} and a shell to fork the app at all, not
      * for the app itself to finish starting. A false "quick failure" here just costs one needless
@@ -450,7 +450,7 @@ public final class X11LinuxAppRunner {
             return;
         }
         offerPieces(app, LinuxDisplayBackend.X11);
-        // D2: a desktop takes the whole display, so a second one asks first. Two desktops on one
+        // A desktop takes the whole display, so a second one asks first. Two desktops on one
         // display is nothing X or the desktops themselves refuse — it just leaves two panels and
         // two settings daemons fighting over the same screen — so this is the only thing standing
         // between the user and that mess.
@@ -577,7 +577,7 @@ public final class X11LinuxAppRunner {
 
     /**
      * Runs the Start with command once. A command that fails within {@link #QUICK_FAIL_MS} is
-     * reported; nothing is retried, since the user's command is not D7's Electron crash.
+     * reported; nothing is retried, since the user's command is not an Electron sandbox crash.
      */
     private void runStartCommand(@NonNull String script, @Nullable GraphicsGuard.Use use) {
         com.termux.app.sound.LauncherSound.get(context).onNeed();
@@ -623,7 +623,7 @@ public final class X11LinuxAppRunner {
     }
 
     /**
-     * D2, after the user said yes: stop the desktop that has the display, and give it to
+     * After the user said yes to a second desktop: stop the desktop that has the display, and give it to
      * {@code app} once it is actually gone. The stop script does the waiting — it is the one that
      * can see the process — so this simply runs {@code app} when that script comes back.
      *
@@ -674,7 +674,7 @@ public final class X11LinuxAppRunner {
         // Killed by Android's process limit, most likely, unless a take-over's stop sent it.
         com.termux.app.processlimit.ProcessLimitNotice.get(context).onChildKilled(
             com.termux.app.processlimit.ProcessLimitPolicy.isKillExit(exitCode), takeOver != null);
-        // D1: the manager that stood down comes back — unless another desktop is on its way in,
+        // The manager that stood down comes back — unless another desktop is on its way in,
         // which would only have to stand it down again.
         if (windowManagerRestart == null || takeOver != null) return;
         runScript(windowManagerRestart, ignored -> { });
@@ -696,7 +696,7 @@ public final class X11LinuxAppRunner {
             // A distro reaches the server over loopback with the cookie, through a drop-in of its
             // own, written before the login that reads it.
             sound.prepareContainer(app.container);
-            // A desktop is never the Electron crash D7 remembers, and --no-sandbox is a flag no
+            // A desktop is never the Electron sandbox crash, and --no-sandbox is a flag no
             // desktop has ever heard of, so the whole retry stays out of a session's way.
             boolean noSandbox = !app.session && shouldStartWithNoSandbox(app);
             String display = X11DisplayHostController.displayName();
@@ -810,7 +810,7 @@ public final class X11LinuxAppRunner {
         // On every open, not only a start: a desktop that is already running (one that outlived
         // the launcher's process, too) is gone to without a launch.
         offerPieces(app, LinuxDisplayBackend.WAYLAND);
-        // D2 as on X11 Display: one desktop at a time, and a second one asks first. A tap on the
+        // As on X11 Display: one desktop at a time, and a second one asks first. A tap on the
         // running desktop goes on to the launch below, which shows its window.
         if (app.session && runningSession != null && !runningSession.id.equals(app.id)) {
             Host current = host;
@@ -865,7 +865,7 @@ public final class X11LinuxAppRunner {
 
     /**
      * {@link #launch} for Wayland Display, once its host runs: the same graphics, scale, sound and
-     * D7 watch as on the X11 Display, with {@code WAYLAND_DISPLAY} added and {@code DISPLAY} the
+     * sandbox-crash watch as on the X11 Display, with {@code WAYLAND_DISPLAY} added and {@code DISPLAY} the
      * host's Xwayland. No window manager is waited for: the launcher is the window manager.
      */
     private void launchOnWayland(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String waylandDisplay,
@@ -1391,14 +1391,14 @@ public final class X11LinuxAppRunner {
         return preferences == null ? "" : preferences.getX11WindowManager();
     }
 
-    /** Whether a first attempt at {@code app} should start with the flag already, from D7's memory. */
+    /** Whether a first attempt at {@code app} should start with --no-sandbox already, as remembered. */
     @VisibleForTesting
     boolean shouldStartWithNoSandbox(@NonNull LinuxAppCatalog.LinuxApp app) {
         return sandboxStore.needsNoSandbox(app.id);
     }
 
     /**
-     * Runs {@code script} and watches for D7's quick-fail window. Nothing here holds up the app
+     * Runs {@code script} and watches whether it fails at once, as an Electron sandbox crash does. Nothing here holds up the app
      * itself: {@link Host#runScript} starts the task asynchronously and returns immediately, the
      * same as it always did, and the script's own last line simply {@code exec}s into the app —
      * this only reacts, afterwards, to whichever of two things happens first, both on the main
@@ -1414,7 +1414,7 @@ public final class X11LinuxAppRunner {
 
     /**
      * {@link #runAndWatch(LinuxAppCatalog.LinuxApp, String, boolean, String, List)} carrying what
-     * starts the window manager again when a desktop ends (D1). It belongs to this one launch and
+     * starts the window manager again when a desktop ends. It belongs to this one launch and
      * to nothing else, so it rides along with the watch rather than sitting in a field that a
      * later launch would have to remember to clear.
      */
@@ -1473,10 +1473,10 @@ public final class X11LinuxAppRunner {
     }
 
     /**
-     * D1's floor (user, 2026-09-22): a desktop that brings no window manager of its own must not
+     * A desktop that brings no window manager of its own must not
      * leave the display with none at all. Standing ours down is unconditional, so a desktop whose
      * manager never starts — or crashes on the way up — would otherwise leave windows that cannot
-     * be raised, moved or closed. That is a worse display than the one D1 set out to fix.
+     * be raised, moved or closed. That is a worse display than a desktop under the launcher's manager.
      *
      * <p>Nothing has to detect whether a manager is there, because X already does: only one client
      * may hold the window-manager selection, so simply trying to start ours again is the test.
@@ -1649,7 +1649,7 @@ public final class X11LinuxAppRunner {
             }
             if (app.session) {
                 // A desktop that dies at once mostly died because something already holds the
-                // display — exactly D7's shape, and nothing D7's flag can help with. The user is
+                // display — just as a sandbox crash looks, but --no-sandbox cannot help. The user is
                 // told; nothing is retried and nothing is remembered.
                 Logger.logWarn(LOG_TAG, "Desktop " + app.id + " did not start");
                 notice(failureNotice(app));
@@ -1826,7 +1826,7 @@ public final class X11LinuxAppRunner {
 
     /**
      * {@link #script(LinuxAppCatalog.LinuxApp, String, List)} with {@code noSandbox} choosing
-     * between the app's own command and D7's retry, {@code app.commandWith("--no-sandbox")}.
+     * between the app's own command and the retry, {@code app.commandWith("--no-sandbox")}.
      */
     @NonNull
     static String script(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String display,
@@ -1955,7 +1955,7 @@ public final class X11LinuxAppRunner {
      * The shell line that runs a whole desktop. Everything an app's script does, and then what
      * only a desktop needs:
      * <ul>
-     *   <li>the window manager the launcher started stands down (D1), identified by the
+     *   <li>the window manager the launcher started stands down, identified by the
      *       configuration file the launcher gave it so that nothing else can be mistaken for it.
      *       {@code stopWindowManager} is null when there is none to stop, or none this launcher
      *       can tell from the user's own.</li>
@@ -2197,7 +2197,7 @@ public final class X11LinuxAppRunner {
 
     /**
      * The shell line that starts the window manager again on {@code display}, after a desktop has
-     * finished with it (D1). It needs the display named the same way everything else on it does;
+     * finished with it. It needs the display named the same way everything else on it does;
      * the server hands its own {@code -xstartup} that variable, and nothing hands it to this.
      *
      * <p>It writes down the pid the way the wrapper did — this shell {@code exec}s into the

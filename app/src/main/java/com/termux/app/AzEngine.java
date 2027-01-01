@@ -24,8 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The A-Z engine: the letters' scrub, the fan of apps beside the thumb and the layers that draw it
- * (az-engine spec). One per window. The letters themselves are a view the Dock stands over the A-Z
+ * The A-Z engine: the letters' scrub, the fan of apps beside the thumb and the layers that draw it.
+ * One per window. The letters themselves are a view the Dock stands over the A-Z
  * item's cells; this class owns what a finger on them does: it judges the gesture
  * ({@link AzScrubGesture}, pure), lays out and hit-tests the fan ({@link AzFloatingStripPolicy},
  * {@link com.termux.app.launcher.az.AzStripMatches}), drives the three effect layers and pages the

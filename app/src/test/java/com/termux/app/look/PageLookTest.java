@@ -248,5 +248,5 @@ public class PageLookTest {
         assertEquals(com.termux.shared.termux.settings.preferences.LookGrid.Property.GRAIN.shipped, look.of(HOME_B).dockGlassGrain());
     }
 
-    // ---- the editor's scope (B2)
+    // ---- the editor's scope
 }

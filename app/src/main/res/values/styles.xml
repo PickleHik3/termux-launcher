@@ -71,6 +71,6 @@
         <item name="checkedIconVisible">false</item>
     </style>
 
-    <!-- The appearance editor's controls (appearance-cards overhaul §4, Material 3 Expressive).
+    <!-- The appearance editor's controls (Material 3 Expressive).
          Editor only: Settings keep Widget.Termux.Button.Segment and Widget.Termux.SegmentGroup. -->
 </resources>

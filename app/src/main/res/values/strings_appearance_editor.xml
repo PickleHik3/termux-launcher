@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The Appearance editor (appearance-and-settings-rework §2-§3): the editor bar, the half line, the
+  The Appearance editor: the editor bar, the half line, the
   cards and their rows, and the doors that open it. Kept in their own file so the editor's copy
   travels together.
 -->
@@ -19,7 +19,7 @@
     <string name="appearance_card_status">Status bar</string>
     <string name="appearance_card_dock">Dock</string>
     <string name="appearance_card_keyboard">Keyboard</string>
-    <!-- Appearance cards overhaul §1: the header rows. -->
+    <!-- The header rows. -->
     <string name="appearance_card_customization">Global</string>
 
     <string name="appearance_row_keyboard_width">Width</string>

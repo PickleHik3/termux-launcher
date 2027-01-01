@@ -5,7 +5,7 @@ package com.termux.app.place;
  * it the content keeps clear and how much the keyboard's own surface takes.
  *
  * <p>The root does not pad its children by the navigation inset. With the system keyboard visible
- * it fits the window (nothing reaches under the keyboard, D8). With it away the root pads nothing
+ * it fits the window (nothing reaches under the keyboard). With it away the root pads nothing
  * at the bottom and the content container keeps the band clear for every child but the layout the
  * in-app keyboard stands in, which reaches the screen's bottom edge; there a Docked keyboard's
  * surface continues down into the band as its foot. Its keys stand at the same height either way.

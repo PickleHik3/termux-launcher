@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Where edit mode's screen stands (edit-mode-miniature spec, "The screen"), as pure arithmetic in
+ * Where edit mode's screen stands, as pure arithmetic in
  * the overlay's pixels: the bar at the top, the miniature under it (the live shell scaled about its
  * top centre), the preview buttons in a column at the pane's left edge (in a wide pane between the miniature and the sheet), the strip under it, the sheet's handle,
  * and the sheet down to the system bar. Views only apply the answer.

@@ -1252,7 +1252,7 @@ public class ControlBarViewTest {
         assertEquals(1L, order.get(2).id);
     }
 
-    /** Workspace navigation (2026-12-09): no map takes a mark carried up; it holds its slot. */
+    /** Workspace navigation: no map takes a mark carried up; it holds its slot. */
     @Test public void aHeldMarkCarriedUpOffTheBarMovesNothing() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.layout(0, 0, 388, room());
@@ -1365,7 +1365,7 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, x, y, 0));
     }
 
-    /** Home's badge has no menu: its tap asks for Overview (2026-12-09), and so does its hold, once. */
+    /** Home's badge has no menu: its tap asks for Overview, and so does its hold, once. */
     @Test public void homesBadgeOpensOverviewOnATapAndOnAHold() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setOverviewTapEnabled(true);

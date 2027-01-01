@@ -42,7 +42,7 @@ public class ChromeInkBandsTest {
     /** {@code termux_primary}, light and night: the chrome's two inks. */
     private static final int LIGHT_INK = 0xFF345CA8;
     private static final int NIGHT_INK = 0xFFB8C7FF;
-    /** A light-topped wallpaper, blurred: the case the spec was written for. */
+    /** A light-topped wallpaper, blurred. */
     private static final int LIGHT_WALLPAPER = 0xFFE8E4DA;
     /** A dark one. */
     private static final int DARK_WALLPAPER = 0xFF202226;

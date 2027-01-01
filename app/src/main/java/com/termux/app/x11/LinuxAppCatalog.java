@@ -96,7 +96,7 @@ public final class LinuxAppCatalog {
          */
         @NonNull public final String startupWmClass;
         /**
-         * {@code Terminal=true} (D5): a command-line program with a menu entry rather than a
+         * {@code Terminal=true}: a command-line program with a menu entry rather than a
          * window of its own — {@code htop}, {@code ranger}, a distro's package-manager front end.
          * Shown in the drawer like any other entry, but a tap opens it in a terminal pane instead
          * of on the display.
@@ -405,7 +405,7 @@ public final class LinuxAppCatalog {
         String command = stripFieldCodes(exec);
         if (!sessions) command = repairTemplateExec(container, desktopFile, file, command, tryExec);
         if (sessions) {
-            // D7, session roots only: the command itself has to be there, not only the TryExec
+            // Session roots only: the command itself has to be there, not only the TryExec
             // that may or may not be beside it.
             String binary = execBinary(command);
             if (binary.isEmpty() || !executableExists(container, binary, file)) return null;

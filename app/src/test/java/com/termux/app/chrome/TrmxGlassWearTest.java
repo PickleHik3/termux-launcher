@@ -182,7 +182,7 @@ public class TrmxGlassWearTest {
     }
 
     /**
-     * Review P3 (slice 2b): a keyboard that turns Floating is the same glass, worn another way. It
+     * A keyboard that turns Floating is the same glass, worn another way. It
      * keeps its place and its Live picture, so it never pops to the stored frame and back.
      */
     @Test
@@ -461,7 +461,7 @@ public class TrmxGlassWearTest {
         assertEquals("a plain picture keeps the material's rim, as v1's panels", spec.rim, plain.rim);
     }
 
-    // ---- Windows (live window residency, 2026-11-28) --------------------------------------------
+    // ---- Windows --------------------------------------------
 
     private static java.util.Map<String, com.termux.app.glass.GlassRegistry.Routing> route(
             String element, com.termux.app.glass.GlassRoute route) {

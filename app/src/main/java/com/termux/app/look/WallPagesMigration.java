@@ -38,7 +38,7 @@ public final class WallPagesMigration {
     /** Bumped when another set of old keys has to be folded in. */
     @VisibleForTesting static final int VERSION = 1;
     @VisibleForTesting static final String KEY_VERSION = "wall_pages_migration_version";
-    /** A copy of a stored value this build could not read, kept by the upgrade (W7). */
+    /** A copy of a stored value this build could not read, kept by the upgrade. */
     @VisibleForTesting static final String KEY_UNREADABLE_BACKUP = "wall_pages_unreadable_backup";
     private static final String LOG_TAG = "WallPagesMigration";
     /** {@code HomeSettings.KEY_DEFAULT_PAGE}. */

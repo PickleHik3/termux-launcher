@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Which motion a move between settings screens gets (F2), so the motion says where you went:
+ * Which motion a move between settings screens gets, so the motion says where you went:
  * deeper is a shared-axis slide, a row opening its editor grows out of the row, a jump across the
  * tree fades through. Pure: the host applies the answer ({@link SettingsTransitions}).
  */

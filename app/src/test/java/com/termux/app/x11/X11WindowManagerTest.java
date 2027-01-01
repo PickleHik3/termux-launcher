@@ -131,7 +131,7 @@ public class X11WindowManagerTest {
     }
 
     /**
-     * D1: a desktop stops the one pid the launcher's own wrapper wrote down, and nothing else.
+     * A desktop stops the one pid the launcher's own wrapper wrote down, and nothing else.
      * No pattern is matched against anything — the display server's own command line carries the
      * window manager's command as its {@code -xstartup} argument, and a manager the user started
      * for themselves is never in that file.
@@ -155,8 +155,8 @@ public class X11WindowManagerTest {
      * running starts one, and the launch follows the server coming up — which is before the
      * wrapper the server execs has started the manager and written its pid. Reading the file
      * straight away found nothing, so our openbox survived, xfwm4 found the screen taken and
-     * refused, and XFCE came up under the launcher's maximise-everything rule: exactly what D1
-     * exists to prevent. The stop now waits for the file rather than assuming it is there.
+     * refused, and XFCE came up under the launcher's maximise-everything rule: exactly what
+     * the stop has to prevent. The stop now waits for the file rather than assuming it is there.
      */
     /**
      * The race this cost two device runs to pin down (pong, 2026-09-22). Tapping a desktop with no

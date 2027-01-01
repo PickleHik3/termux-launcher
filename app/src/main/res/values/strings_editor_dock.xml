@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Dock card of the Appearance editor (editor-redesign §2 Dock). -->
+<!-- The Dock card of the Appearance editor. -->
 <resources>
     <string name="editor_dock_bar_az">A–Z</string>
 </resources>

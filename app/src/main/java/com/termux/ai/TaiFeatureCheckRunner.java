@@ -30,7 +30,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Runs the feature check in the app process (tai-feature-load-plan spec, step 2): for each feature in
+ * Runs the feature check in the app process: for each feature in
  * use, the real request its caller sends, named by its {@code function} so it loads by the feature's
  * plan, on each setup {@link TaiFeatureCheck#runs} asks for; the setup's accelerator and speculative
  * decoding are explicit fields of the request. Every run is stored ({@link TaiFeatureCheckStore}) and its

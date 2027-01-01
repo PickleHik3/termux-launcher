@@ -252,7 +252,7 @@ public class MaterialTerminalColorSchemeTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Both palettes per pass (D1). Dynamic colours are pure resource qualifiers, so forcing the
+    // Both palettes per pass. Dynamic colours are pure resource qualifiers, so forcing the
     // night bits on a configuration context resolves the other mode's roles with no activity in
     // sight — which is what lets a template carry both tables.
     // ---------------------------------------------------------------------------------------------
@@ -482,14 +482,14 @@ public class MaterialTerminalColorSchemeTest {
     public void neutralSlotsStayNeutral() {
         Properties palette = MaterialTerminalColorScheme.ansiSlots(220d, 48d, 25d, 300d, 90d, true);
         for (String key : new String[] {"color0", "color7", "color8", "color15"}) {
-            // The ceiling is 12 (D8 raised it from 6 with the warm nudge); a tone at the top of the
+            // The ceiling is 12; a tone at the top of the
             // ladder cannot always hold that much chroma in sRGB, so allow for the gamut mapping.
             assertTrue(key + " chroma", Hct.fromInt(color(palette, key)).getChroma() <= 13d);
         }
     }
 
     /**
-     * D8: the neutrals lean warm rather than sitting on the surface's own hue, which is what the
+     * The neutrals lean warm rather than sitting on the surface's own hue, which is what the
      * retired {@code material-terminal-white.fish} was doing by hand on the phone. Halfway to 75°,
      * never more than 20° of it, and never past it.
      */

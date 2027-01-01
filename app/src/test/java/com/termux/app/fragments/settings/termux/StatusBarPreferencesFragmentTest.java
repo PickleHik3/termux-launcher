@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
 /**
- * Phase 6: the Status bar page carries the clock, CPU/memory/weather cards and the notification
+ * The Status bar page carries the clock, CPU/memory/weather cards and the notification
  * rules — the status half of the old combined "Terminal & status" page. Its surface (blur,
  * opacity, grain, radius) is edited from the Layout page's "Look of this place" now, so this page
  * has no surface-editor entry of its own.

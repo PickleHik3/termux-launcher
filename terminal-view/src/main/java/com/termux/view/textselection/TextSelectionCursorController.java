@@ -122,7 +122,7 @@ public class TextSelectionCursorController implements CursorController {
     }
 
     /**
-     * D5: a text sizing block is one selection unit, so an end of the selection that lands inside
+     * A text sizing block is one selection unit, so an end of the selection that lands inside
      * one is pushed out to that block's corner. The highlight then covers the whole block on every
      * row it spans and the handles sit at its corners; copying yields its text once either way.
      */

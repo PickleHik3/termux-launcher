@@ -169,7 +169,7 @@ public class ControlBarGridPlacementTest {
     }
 
     /**
-     * The A-Z item is an item like any other (az-engine spec, item decision): in a row with buttons
+     * The A-Z item is an item like any other: in a row with buttons
      * it stands in its own cells, a line tall like them, and the letters' view is placed over those
      * cells and nowhere else.
      */

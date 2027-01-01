@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read the keyboard touch engine's pass bar from its learned file.
 
-The pass bar (project-docs/active/keyboard-touch-engine-2026-10-16.md): over a few days of normal
+The pass bar: over a few days of normal
 typing, take-backs into space drop by at least 30% from the warm-up's rate to the corrected
 rate, and no other key's take-back rate rises.
 

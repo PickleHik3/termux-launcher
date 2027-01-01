@@ -18,7 +18,7 @@ import java.util.Locale;
 import java.util.Properties;
 
 /**
- * The glass even-out stage, as arithmetic only (ADR 0014, wave 2). A bright or busy wallpaper
+ * The glass even-out stage, as arithmetic only (ADR 0014). A bright or busy wallpaper
  * behind a text pane leaves no ground on which every ink can reach its floor: over a mid-tone
  * wallpaper no accent reaches 3:1 in either ink. Rather than let the palette give up, the stage
  * squeezes the pane's lightness into a narrow band on the ink's own side of the limit, so the
@@ -150,7 +150,7 @@ public final class EvenOut {
     }
 
     /**
-     * The ground limit of a chrome band that keeps its own Opacity (ADR 0014, wave 2c): not the
+     * The ground limit of a chrome band that keeps its own Opacity (ADR 0014): not the
      * terminal palette's pairs but the one target the band's own content is held to (its body
      * text, {@code target} already at the Contrast level), for the most extreme ink the band can
      * wear on that side, white for pale ink and black for dark. The band's ink is re-toned or

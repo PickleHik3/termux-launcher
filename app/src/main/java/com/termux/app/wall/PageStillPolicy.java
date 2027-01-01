@@ -26,7 +26,7 @@ public final class PageStillPolicy {
     /**
      * The page whose picture a binding takes as it moves from {@code boundPageId} to
      * {@code nextPageId}: the page it leaves, which stops being live here; -1 when the binding
-     * stays where it is or was on no page. The picture is taken before the view turns (W5), so
+     * stays where it is or was on no page. The picture is taken before the view turns, so
      * it is the leaving page's and never the arriving one's.
      */
     public static int pictureOnRebind(int boundPageId, int nextPageId) {

@@ -348,7 +348,7 @@ public final class TaiTierPolicy {
         boolean eight = env.isEightGb();
         switch (modelId) {
             case E2B:
-                // Tier 3 ticks it too: it tidies dictation there, beside the E4B assistant (§5.3).
+                // Tier 3 ticks it too: it tidies dictation there, beside the E4B assistant.
                 return t1 ? Offer.LISTED : Offer.PRESELECTED;
             case E4B:
                 if (t1 || eight) return Offer.LISTED;

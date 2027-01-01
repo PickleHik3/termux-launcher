@@ -232,7 +232,7 @@ public class GuiAppsSetupTest {
     }
 
     @Test public void everyDistroInstallsItsOwnBusPackage() {
-        // D6: dbus-launch is split into dbus-x11 on Debian/Ubuntu but lives in dbus itself on
+        // dbus-launch is split into dbus-x11 on Debian/Ubuntu but lives in dbus itself on
         // Arch (verified against packages.debian.org, packages.ubuntu.com and archlinux.org).
         assertEquals("dbus-x11", Distro.DEBIAN.busPackage);
         assertEquals("dbus-x11", Distro.UBUNTU.busPackage);

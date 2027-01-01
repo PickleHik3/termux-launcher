@@ -9,7 +9,7 @@ import androidx.annotation.Nullable;
 import com.termux.shared.termux.TermuxConstants;
 
 /**
- * The Settings › Home rows added with the settings restructure's second wave, stored in the
+ * The Settings › Home rows, stored in the
  * app's default preferences and read through this one class. Every default is what Home did
  * before the row existed, so an install that never opens these rows sees no change and nothing
  * needs pinning for existing installs.

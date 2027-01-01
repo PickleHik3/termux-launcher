@@ -85,7 +85,7 @@ public final class MotionInvariants {
                 break;
             }
             case "pty-resize":
-                // A pane's first sizing gives it a size; it resizes nothing (D5).
+                // A pane's first sizing gives it a size; it resizes nothing.
                 if (com.termux.app.window.CrossingWindow.FIRST_SIZING.equals(value(kv, "from")))
                     break;
                 if (mOpen && !mResizeReported

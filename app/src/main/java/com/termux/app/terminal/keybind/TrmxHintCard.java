@@ -281,7 +281,7 @@ public final class TrmxHintCard {
         // The arrows in the prototype's order, whatever order the table holds them in.
         for (String token : new String[] {"left", "up", "down", "right"})
             if (arrows.contains(token)) caps.add(new Cap(capFace(token), prefix + token));
-        // 0 is Workspace 10: it sorts last (K7).
+        // 0 is Workspace 10: it sorts last.
         Collections.sort(digits, (a, b) -> Integer.compare(workspaceOf(a), workspaceOf(b)));
         if (digits.size() > 4 && contiguous(digits)) {
             // An unbroken run of Workspaces is its first and its last: 1 … 0.

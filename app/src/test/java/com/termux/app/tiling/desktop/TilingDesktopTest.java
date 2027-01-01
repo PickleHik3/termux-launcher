@@ -8620,7 +8620,7 @@ public class TilingDesktopTest {
     }
 
     /**
-     * A pill's close leaves the keyboard as it was (2026-12-01; the keyboard model, 2026-12-03):
+     * A pill's close leaves the keyboard as it was (the keyboard model):
      * closing a pane beside the focused one keeps focus where it is, closing the focused one
      * hands focus to its neighbour, and none lets focus go (the activity's cue to put the keyboard
      * down). The last pane's close is a close too, never focus let go.
@@ -8687,7 +8687,7 @@ public class TilingDesktopTest {
     }
 
     /**
-     * {@code exit} in the focused shell with a shell beside it (I-3): the pane goes before the
+     * {@code exit} in the focused shell with a shell beside it: the pane goes before the
      * desktop picks the neighbour, and that is a close, never focus let go; the neighbour takes
      * the float's focus and the keyboard types there.
      */

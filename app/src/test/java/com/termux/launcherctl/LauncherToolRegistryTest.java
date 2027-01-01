@@ -289,7 +289,7 @@ public class LauncherToolRegistryTest {
         assertTrue(registry.getTool("pane.close_focused").terminalOnly);
     }
 
-    /** Root shell is cut (the Dock editor polish, 2026-12-08): the id is unknown, as any unknown word is. */
+    /** Root shell is cut: the id is unknown, as any unknown word is. */
     @Test
     public void rootShell_isNoLongerAnAction() {
         assertNull(registry.getTool("pane.root_shell"));

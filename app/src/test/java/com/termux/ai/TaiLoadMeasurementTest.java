@@ -27,7 +27,7 @@ import android.app.Application;
 import org.robolectric.annotation.Config;
 
 /**
- * Memory manager phase 3 around the budget: what history keeps of a measured load, which residents
+ * The memory manager around the budget: what history keeps of a measured load, which residents
  * a load may evict and in what order, how the router carries an eviction out, and the window a
  * GPU->CPU fallback runs with.
  */
