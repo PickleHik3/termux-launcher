@@ -424,6 +424,38 @@ public class WidgetPaneFrameTapTest {
         assertFalse(page.isGridSizePopupShown());
     }
 
+    /** An edit of Home's widgets as the pane's controller holds it: the bar asks it through the pane. */
+    private static final class Edit implements WidgetPaneView.Listener {
+        final List<String> asked = new ArrayList<>();
+        private final WidgetPaneView pane;
+        private int widget = WidgetPaneView.NO_SELECTION;
+        private boolean settings;
+        private int changes;
+
+        Edit(WidgetPaneView pane) {
+            this.pane = pane;
+            pane.setListener(this, item -> { });
+        }
+
+        void selects(int id, boolean hasSettings) {
+            widget = id;
+            settings = hasSettings;
+            pane.widgetEditMoved();
+        }
+
+        void holds(int count) {
+            changes = count;
+            pane.widgetEditMoved();
+        }
+
+        @Override public void onPageChangeRequested(int page) { }
+        @Override public void onWidgetEditRemove() { asked.add("remove"); }
+        @Override public void onWidgetEditSettings() { asked.add("settings"); }
+        @Override public int editedWidget() { return widget; }
+        @Override public boolean editedWidgetHasSettings() { return settings; }
+        @Override public int widgetEditChanges() { return changes; }
+    }
+
     /** Undo and Revert wake with the session's first change, and Done counts them. */
     @Test
     public void theEditBarFollowsTheSessionsChanges() {
@@ -431,16 +463,17 @@ public class WidgetPaneFrameTapTest {
         WidgetPaneFrame page = page(activity);
         page.setHost(new Calls());
         WidgetPaneView pane = page.findViewById(R.id.widget_pane);
+        Edit edit = new Edit(pane);
         page.applyWidgetEditing(true);
         com.termux.app.editmode.WidgetEditBar bar = page.editBar();
         assertFalse(bar.canUndo());
         assertEquals("", bar.doneBadge().toString());
 
-        pane.setWidgetEditChanges(2);
+        edit.holds(2);
         assertTrue(bar.canUndo());
         assertEquals("2", bar.doneBadge().toString());
 
-        pane.setWidgetEditChanges(0);
+        edit.holds(0);
         assertFalse(bar.canUndo());
     }
     /** The bin and the gear stand on the bar only for a selected widget, the gear only with settings. */
@@ -449,30 +482,25 @@ public class WidgetPaneFrameTapTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetPaneFrame page = page(activity);
         page.setHost(new Calls());
-        List<String> asked = new ArrayList<>();
-        WidgetPaneView pane = page.findViewById(R.id.widget_pane);
-        pane.setListener(new WidgetPaneView.Listener() {
-            @Override public void onPageChangeRequested(int page) { }
-            @Override public void onWidgetEditRemove() { asked.add("remove"); }
-            @Override public void onWidgetEditSettings() { asked.add("settings"); }
-        }, item -> { });
+        Edit edit = new Edit(page.findViewById(R.id.widget_pane));
+        List<String> asked = edit.asked;
         page.applyWidgetEditing(true);
         com.termux.app.editmode.WidgetEditBar bar = page.editBar();
         assertEquals("no selection, no bin", View.GONE, bar.binButton().getVisibility());
         assertEquals(View.GONE, bar.settingsButton().getVisibility());
 
-        pane.setWidgetEditSelection(7, false);
+        edit.selects(7, false);
         assertEquals(View.VISIBLE, bar.binButton().getVisibility());
         assertEquals("no settings, no gear", View.GONE, bar.settingsButton().getVisibility());
         bar.binButton().performClick();
         assertEquals(Collections.singletonList("remove"), asked);
 
-        pane.setWidgetEditSelection(7, true);
+        edit.selects(7, true);
         assertEquals(View.VISIBLE, bar.settingsButton().getVisibility());
         bar.settingsButton().performClick();
         assertEquals(Arrays.asList("remove", "settings"), asked);
 
-        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
+        edit.selects(WidgetPaneView.NO_SELECTION, false);
         assertEquals(View.GONE, bar.binButton().getVisibility());
         assertEquals(View.GONE, bar.settingsButton().getVisibility());
     }
@@ -483,21 +511,17 @@ public class WidgetPaneFrameTapTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetPaneFrame page = attachedPage(activity);
         page.setHost(new Calls());
-        List<String> asked = new ArrayList<>();
-        WidgetPaneView pane = page.findViewById(R.id.widget_pane);
-        pane.setListener(new WidgetPaneView.Listener() {
-            @Override public void onPageChangeRequested(int page) { }
-            @Override public void onWidgetEditRemove() { asked.add("remove"); }
-        }, item -> { });
+        Edit edit = new Edit(page.findViewById(R.id.widget_pane));
+        List<String> asked = edit.asked;
         page.applyWidgetEditing(true);
-        pane.setWidgetEditSelection(7, false);
+        edit.selects(7, false);
         View bin = page.editBar().binButton();
         long now = android.os.SystemClock.uptimeMillis();
         MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 1f, 1f, 0);
         bin.onTouchEvent(down);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS);
 
-        pane.setWidgetEditSelection(8, false);
+        edit.selects(8, false);
         MotionEvent up = MotionEvent.obtain(now, now + 300, MotionEvent.ACTION_UP, 1f, 1f, 0);
         bin.onTouchEvent(up);
         Shadows.shadowOf(Looper.getMainLooper()).idle();

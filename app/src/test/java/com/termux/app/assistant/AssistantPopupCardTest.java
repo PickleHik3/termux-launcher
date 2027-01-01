@@ -32,36 +32,73 @@ public class AssistantPopupCardTest {
     @Nullable private RectF lies;
     private float corner;
 
-    @Test
-    public void thePageHearsWhereTheCardLiesUntilItIsGone() {
+    private FrameLayout page;
+    private View button;
+
+    private void stand() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
         FrameLayout root = new FrameLayout(activity);
         root.setId(R.id.window_layers_root);
-        FrameLayout sheets = new FrameLayout(activity), page = new FrameLayout(activity);
+        FrameLayout sheets = new FrameLayout(activity);
+        page = new FrameLayout(activity);
         sheets.setId(R.id.window_layer_sheets);
         page.setId(R.id.activity_termux_root_relative_layout);
         root.addView(page);
         root.addView(sheets);
-        View button = new View(activity);
+        button = new View(activity);
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(48, 48);
         at.topMargin = 700;
         at.leftMargin = 12;
         page.addView(button, at);
         activity.setContentView(root, new ViewGroup.LayoutParams(400, 800));
         ShadowLooper.idleMainLooper();
-        AssistantPopupCard card = new AssistantPopupCard(page, new AssistantPopupCard.Under() {
-            @NonNull @Override public AssistantGlass.Body body() { return AssistantGlass.Body.CARD; }
-            @Override public void onCard() { }
-            @Override public void cardLies(@Nullable RectF place, float cornerPx) {
-                lies = place == null ? null : new RectF(place);
-                corner = cornerPx;
-            }
-        });
-        View content = new View(activity);
+    }
+
+    private final AssistantPopupCard.Under under = new AssistantPopupCard.Under() {
+        @NonNull @Override public AssistantGlass.Body body() { return AssistantGlass.Body.CARD; }
+        @Override public void onCard() { }
+        @Override public void cardLies(@Nullable RectF place, float cornerPx) {
+            lies = place == null ? null : new RectF(place);
+            corner = cornerPx;
+        }
+    };
+
+    private void show(@NonNull AssistantPopupCard card, float widthDp) {
+        View content = new View(page.getContext());
         content.setMinimumHeight(200);
-        card.show(content, AssistantPopupCard.Anchor.of(button), 300f, "Models", AssistantUi.Palette.read(page), null);
+        card.show(content, AssistantPopupCard.Anchor.of(button), widthDp, "Models", AssistantUi.Palette.read(page), null);
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    /** The chats' "Later" let the rows under it through, and the page's words came back through the chats. */
+    @Test
+    public void aCardOverACardIsSolidAndThePageKeepsThePlaceOfTheOneBelow() {
+        stand();
+        AssistantPopupCard chats = new AssistantPopupCard(page, under);
+        AssistantPopupCard.Under over = chats.over(under);
+        AssistantPopupCard later = new AssistantPopupCard(page, over);
+        assertEquals("over the page it is the page's glass", AssistantGlass.Body.CARD, over.body());
+        show(chats, 300f);
+        assertEquals(AssistantGlass.Body.SOLID, over.body());
+        show(later, 200f);
+        assertNotNull(lies);
+        assertEquals("the chats' place", 300f, lies.width(), .5f);
+        later.dismiss();
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        assertNotNull("still there", lies);
+        chats.dismiss();
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        assertNull(lies);
+        show(later, 200f);
+        assertEquals("with no chats up, its own", 200f, lies.width(), .5f);
+    }
+
+    @Test
+    public void thePageHearsWhereTheCardLiesUntilItIsGone() {
+        stand();
+        AssistantPopupCard card = new AssistantPopupCard(page, under);
+        show(card, 300f);
         assertNotNull(lies);
         assertEquals("grown, it is as wide as it was asked for", 300f, lies.width(), .5f);
         assertTrue("over the button", lies.bottom <= 700f);

@@ -71,12 +71,24 @@ public class TrmxBackOrderSourceTest {
         assertTrue(display > 0 && displayAsked > display && displayBack > displayAsked);
     }
 
+    /** Under the terminal's menu and the wallpaper picker no keyboard is seen: Back closes what covers it. */
+    @Test
+    public void aCoveredKeyboardDoesNotTakeBack() throws IOException {
+        String text = activity();
+        int step = text.indexOf("private boolean closeKeyboardForBack() {");
+        int covered = text.indexOf("boolean covered = mPicker.isOpen()\n"
+            + "            || mSheets.terminalActionsSheetIfBuilt() != null && mSheets.terminalActionsSheetIfBuilt().isOpen();", step);
+        int passed = text.indexOf("if (covered ||", step);
+        assertTrue(step > 0 && covered > step && passed > covered
+            && text.indexOf("hideKeyboardByHand();", step) > passed);
+    }
+
     /** Edit mode draws the keyboard in its miniature: Back is the edit page's, not that keyboard's. */
     @Test
     public void inEditModeTheKeyboardDoesNotTakeBack() throws IOException {
         String text = activity();
         int step = text.indexOf("private boolean closeKeyboardForBack() {");
-        int passed = text.indexOf("if (mPicker.isOpen() || mEditMode.isOpen() && !settingHeight) return false;", step);
+        int passed = text.indexOf("if (covered || mEditMode.isOpen() && !settingHeight) return false;", step);
         int lowered = text.indexOf("hideKeyboardByHand();", step);
         assertTrue(step > 0 && passed > step && lowered > passed);
     }

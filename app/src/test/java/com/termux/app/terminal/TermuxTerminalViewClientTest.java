@@ -88,7 +88,9 @@ public class TermuxTerminalViewClientTest {
     @Test
     public void backButtonMappingFollowsTheBackKeyProperty() throws IOException {
         assertFalse(client(host("back-key=back")).shouldBackButtonBeMappedToEscape());
-        assertTrue(client(host("back-key=escape")).shouldBackButtonBeMappedToEscape());
+        FakeTerminalHost host = host("back-key=escape");
+        host.currentSession = new TerminalSession("/bin/sh", "/", new String[0], new String[0], null, null);
+        assertTrue(client(host).shouldBackButtonBeMappedToEscape());
     }
 
     @Test
@@ -279,6 +281,86 @@ public class TermuxTerminalViewClientTest {
         assertFalse(client.onKeyUp(KeyEvent.KEYCODE_BACK,
             new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)));
         assertFalse(host.calls.contains("finishActivityIfNotFinishing"));
+    }
+
+    // ---- No terminal in front: Home, a Linux window, the Assistant's page -----------------------
+
+    /** The shell used last, finished or not, with its view: out of sight, yet the way keys come by. */
+    private FakeTerminalHost outOfSight() throws Exception {
+        FakeTerminalHost host = host();
+        host.currentSession = shellWithEmulator();
+        host.focusedView = paneWithEmulator();
+        host.noneHasKeys = true;
+        return host;
+    }
+
+    private static boolean press(TermuxTerminalViewClient client, FakeTerminalHost host, int keyCode, int meta) {
+        boolean down = client.onKeyDown(keyCode,
+            new KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, meta), host.currentSession);
+        boolean up = client.onKeyUp(keyCode, new KeyEvent(0L, 0L, KeyEvent.ACTION_UP, keyCode, 0, meta));
+        assertEquals("both halves of " + KeyEvent.keyCodeToString(keyCode), down, up);
+        return down;
+    }
+
+    @Test
+    public void noKeyReachesATerminalOutOfSight() throws Exception {
+        FakeTerminalHost host = outOfSight();
+        TermuxTerminalViewClient client = client(host);
+        int ctrl = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON;
+        assertTrue(press(client, host, KeyEvent.KEYCODE_ENTER, 0));
+        assertTrue(press(client, host, KeyEvent.KEYCODE_DEL, 0));
+        assertTrue(press(client, host, KeyEvent.KEYCODE_DPAD_UP, 0));
+        assertTrue(press(client, host, KeyEvent.KEYCODE_C, ctrl));
+        assertTrue(client.onCodePoint('a', false, host.currentSession));
+        assertTrue(client.onCodePoint('c', true, host.currentSession));
+
+        host.noneHasKeys = false;
+        for (int key : new int[] {KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_DPAD_UP})
+            assertFalse("in front it is the terminal's", press(client, host, key, 0));
+        assertFalse(press(client, host, KeyEvent.KEYCODE_C, ctrl));
+        assertFalse(client.onCodePoint('a', false, host.currentSession));
+    }
+
+    @Test
+    public void aLetterTypedThereIsOfferedToSearchAndTheLastTerminalsTypingIsNot() throws Exception {
+        FakeTerminalHost host = outOfSight();
+        press(client(host), host, KeyEvent.KEYCODE_A, 0);
+        press(client(host), host, KeyEvent.KEYCODE_ENTER, 0);
+        press(client(host), host, KeyEvent.KEYCODE_B, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON);
+        assertEquals("a", host.offered.toString());
+    }
+
+    @Test
+    public void thePhonesOwnKeysGoOnFromThere() throws Exception {
+        FakeTerminalHost host = outOfSight();
+        TermuxTerminalViewClient client = client(host);
+        assertFalse(press(client, host, KeyEvent.KEYCODE_BACK, 0));
+        assertFalse(press(client, host, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0));
+        assertFalse(press(client, host, KeyEvent.KEYCODE_LANGUAGE_SWITCH, 0));
+    }
+
+    @Test
+    public void backIsEscapeOnlyForATerminalThatHasTheKeys() throws Exception {
+        FakeTerminalHost host = host("back-key=escape");
+        host.currentSession = shellWithEmulator();
+        assertTrue(client(host).shouldBackButtonBeMappedToEscape());
+        host.noneHasKeys = true;
+        assertFalse(client(host).shouldBackButtonBeMappedToEscape());
+    }
+
+    @Test
+    public void pasteThereTypesTheClipboardsFirstLineIntoSearch() throws Exception {
+        FakeTerminalHost host = outOfSight();
+        android.content.Context context = FakeTerminalHost.testContext();
+        ((android.content.ClipboardManager) context.getSystemService(android.content.Context.CLIPBOARD_SERVICE))
+            .setPrimaryClip(android.content.ClipData.newPlainText("", "  maps \uD83D\uDE00\nrm -rf x"));
+        new TermuxTerminalSessionActivityClient(context, host).pasteWhereTypingGoes();
+        assertEquals("maps \uD83D\uDE00", host.offered.toString());
+
+        host.offered.setLength(0);
+        host.noneHasKeys = false;
+        new TermuxTerminalSessionActivityClient(context, host).pasteWhereTypingGoes();
+        assertEquals("in front it is the terminal's", "", host.offered.toString());
     }
 
     // ---- The blinking cursor --------------------------------------------------------------------

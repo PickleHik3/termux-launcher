@@ -476,6 +476,17 @@ public class TerminalSheetControllerTest {
         assertEquals(0, ((ViewGroup.MarginLayoutParams) stack.getLayoutParams()).bottomMargin);
     }
 
+    /** The frost keeps the screen's height so it lines up with the wallpaper; its glass cuts it above the keyboard. */
+    @Test
+    public void theFrostEndsAboveTheKeyboard() {
+        TermuxActivity activity = laidOutActivity();
+        activity.getTerminalSheetController().show("Select URL", new TextView(activity));
+
+        View glass = activity.findViewById(R.id.terminal_sheet_glass);
+        assertTrue(glass.getClipToOutline());
+        assertSame(android.view.ViewOutlineProvider.BOUNDS, glass.getOutlineProvider());
+    }
+
     @Test
     public void aCardWearsTheHostsGlassAndFrost() {
         FakeSheetHost host = new FakeSheetHost();

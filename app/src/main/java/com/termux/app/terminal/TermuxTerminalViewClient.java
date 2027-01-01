@@ -363,7 +363,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public boolean shouldBackButtonBeMappedToEscape() {
-        return mHost.properties().isBackKeyTheEscapeKey();
+        return mHost.properties().isBackKeyTheEscapeKey() && mHost.typingShell() != null;
     }
 
     @Override
@@ -423,11 +423,23 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             return true;
         if (handleHardwareEditKey(keyCode, e))
             return true;
-        if (keyCode == KeyEvent.KEYCODE_ENTER && !currentSession.isRunning()) {
+        boolean seen = mHost.typingShell() != null;
+        if (seen && keyCode == KeyEvent.KEYCODE_ENTER && !currentSession.isRunning()) {
             mTermuxTerminalSessionActivityClient.removeFinishedSession(currentSession);
             return true;
         }
-        return handleRegistryKeybinds(e);
+        return handleRegistryKeybinds(e) || !seen && keepFromHiddenTerminal(keyCode, e);
+    }
+
+    /**
+     * No terminal has the keys (Home, a Linux window, the Assistant's page), yet they come by way of the one used
+     * last: a letter goes where typing goes there, and nothing reaches that terminal. The phone's own keys go on.
+     */
+    private boolean keepFromHiddenTerminal(int keyCode, @NonNull KeyEvent e) {
+        if (e.isSystem() || keyCode == KeyEvent.KEYCODE_LANGUAGE_SWITCH) return false;
+        int typed = e.isCtrlPressed() || e.isAltPressed() ? 0 : e.getUnicodeChar();
+        if (typed > 0 && !Character.isISOControl(typed)) mHost.overlaysConsumeCodePoint(typed, false);
+        return true;
     }
 
     /**
@@ -704,7 +716,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 continue;
             }
             if (action.type == TerminalBindingConfig.ActionType.SEND_TEXT) {
-                TerminalSession session = mHost.currentSession();
+                TerminalSession session = mHost.typingShell();
                 if (session == null) {
                     Logger.logWarn(LOG_TAG, "Binding " + match.stroke + " cannot send text: no session");
                 } else {
@@ -714,7 +726,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 continue;
             }
             if (action.type == TerminalBindingConfig.ActionType.SEND_KEY) {
-                TerminalSession session = mHost.currentSession();
+                TerminalSession session = mHost.typingShell();
                 // The Fast engine's library encoder writes the key itself; Standard goes on to the Java one.
                 if (session != null && TerminalBindingKeyEncoder.sendOnLibrary(action.value, session.getEmulator()) >= 0) {
                     handled = true;
@@ -840,7 +852,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // Back's release is never spent here, emulator or not: it goes on to the activity, whose
         // Back order closes what is open. Upstream finished the activity on a Back release with
         // no emulator; in a launcher that is a restart, and it ran ahead of the Back order.
-        return handleVirtualKeys(keyCode, e, false);
+        return handleVirtualKeys(keyCode, e, false)
+            || mHost.typingShell() == null && !e.isSystem() && keyCode != KeyEvent.KEYCODE_LANGUAGE_SWITCH;
     }
 
     /**
@@ -968,6 +981,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // only route by which typing reaches those surfaces from one.
         if (mHost.overlaysConsumeCodePoint(codePoint, ctrlDown))
             return true;
+        boolean seen = mHost.typingShell() != null;
         if (mVirtualFnKeyDown) {
             int resultingKeyCode = -1;
             int resultingCodePoint = -1;
@@ -1051,6 +1065,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                     audio.adjustSuggestedStreamVolume(AudioManager.ADJUST_SAME, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
                     break;
             }
+            if (!seen) return true;
             if (resultingKeyCode != -1) {
                 TerminalEmulator term = session.getEmulator();
                 // The Fast engine's library encoder takes the key; Standard writes the Java sequence.
@@ -1064,7 +1079,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             }
             return true;
         } else if (ctrlDown) {
-            if (codePoint == 106 && /* Ctrl+j or \n */
+            if (seen && codePoint == 106 && /* Ctrl+j or \n */
             !session.isRunning()) {
                 mTermuxTerminalSessionActivityClient.removeFinishedSession(session);
                 return true;
@@ -1095,6 +1110,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 }
             }
         }
+        // Not for the terminal used last, which is out of sight.
+        if (!seen) return true;
         if (mTypedSearchListener != null && mHost.typedSearchTakesCodePoint(codePoint, ctrlDown)) {
             char[] chars = Character.toChars(codePoint);
             if (chars.length == 1) {
@@ -1443,7 +1460,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     public void shareSessionTranscript() {
-        TerminalSession session = mHost.currentSession();
+        TerminalSession session = mHost.typingShell();
         if (session == null)
             return;
         String transcriptText = ShellUtils.getTerminalSessionTranscriptText(session, false, true);
@@ -1455,7 +1472,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     public void shareSelectedText() {
-        String selectedText = mHost.focusedView().getStoredSelectedText();
+        TerminalView view = mHost.typingView();
+        String selectedText = view == null ? null : view.getStoredSelectedText();
         if (DataUtils.isNullOrEmpty(selectedText))
             return;
         ShareUtils.shareText(mContext, mContext.getString(R.string.title_share_selected_text), selectedText, mContext.getString(R.string.title_share_selected_text_with));
@@ -1537,7 +1555,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     public void showUrlSelection() {
-        TerminalSession session = mHost.currentSession();
+        TerminalSession session = mHost.typingShell();
         if (session == null)
             return;
         TerminalEmulator emulator = session.getEmulator();
@@ -1583,7 +1601,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     /** Show the keyboard-addressable URL/path/hash/line-reference hint picker. */
     public void showHintsOverlay() {
-        TerminalSession session = mHost.currentSession();
+        TerminalSession session = mHost.typingShell();
         if (session == null || session.getEmulator() == null) return;
         mHost.showHintsOverlay(session.getEmulator().getContent());
     }
@@ -1599,7 +1617,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     /** The compact sheet search, for when no keyboard can be raised to type into the strip. */
     public void showScrollbackSearchFallback() {
-        TerminalView view = mHost.focusedView();
+        TerminalView view = mHost.typingView();
         if (view != null) mHost.showScrollbackSearchOverlay(view);
     }
 
@@ -1622,7 +1640,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             doPaste();
             return true;
         }
-        TerminalView view = mHost.focusedView();
+        TerminalView view = mHost.typingView();
         // The press ended the selection before it got here; the view kept what it held.
         String selected = view == null ? null : view.getSelectedTextAtKeyDown();
         if (selected == null || selected.isEmpty())
@@ -1637,16 +1655,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     /** The key whose press a hardware edit chord took, until its release is taken too; 0 for none. */
     private int mEditKeyUpPending;
 
-    /** Ctrl+Alt+V, the palette's and the local API's {@code clipboard.paste}: into the current pane. */
+    /** Ctrl+Shift+V, the palette's and the local API's {@code clipboard.paste}: where typing goes. */
     public void doPaste() {
-        TerminalSession session = mHost.currentSession();
-        if (session == null)
-            return;
-        if (!session.isRunning())
-            return;
-        TerminalEmulator emulator = session.getEmulator();
-        if (emulator != null)
-            mTermuxTerminalSessionActivityClient.pasteClipboard(emulator);
+        TerminalSession session = mHost.typingShell();
+        if (session == null || session.isRunning())
+            mTermuxTerminalSessionActivityClient.pasteWhereTypingGoes();
     }
 
     /** A middle click or the accessibility paste on {@code view}: into that pane. */

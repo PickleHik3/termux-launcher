@@ -642,7 +642,7 @@ public final class SettingDeclarations {
         "home.folders", SettingDeclaration.Store.APP_PREFERENCES, "app_launcher_home_folder_density",
         Arrays.asList("compact", "default", "comfortable"),
         Arrays.asList("compact", "default", "comfortable"), "default", true,
-        SettingRefresh.LISTENER).described("Folders", "How tightly a Home folder packs its apps.")
+        SettingRefresh.NONE).described("Folders", "How tightly a Home folder packs its apps.")
         .saidAs("folders are too crowded", "fit more apps in a folder");
 
     /** The face of the numbers on Home's clock and widgets. */

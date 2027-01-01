@@ -564,7 +564,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             if (isPluginExecutionCommandWithPendingResult)
                 Logger.logVerbose(LOG_TAG, "The \"" + finishedSession.mSessionName + "\" session will be force finished automatically since result in pending.");
         }
-        if (mHost.isVisible() && finishedSession != mHost.currentSession()) {
+        if (mHost.isVisible() && finishedSession != mHost.typingShell()) {
             // Show indicator for non-current sessions that exit.
             // Verify that session was not removed before we got told about it finishing:
             if (index >= 0)
@@ -605,12 +605,32 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      */
     @Override
     public void onPasteTextFromClipboard(@Nullable TerminalSession session) {
+        pasteWhereTypingGoes();
+    }
+
+    /**
+     * The clipboard into the terminal that has the keys. Where none has, its first line goes where typed letters go:
+     * on Home that is Search.
+     */
+    public void pasteWhereTypingGoes() {
         if (!mHost.isVisible())
             return;
-        com.termux.view.TerminalView view = mHost.focusedView();
-        if (view != null && view.mEmulator != null)
-            mClipboard.paste(view.mEmulator);
+        if (mHost.typingShell() != null) {
+            com.termux.view.TerminalView view = mHost.typingView();
+            if (view != null && view.mEmulator != null) mClipboard.paste(view.mEmulator);
+            return;
+        }
+        String text = ClipboardText.forContext(mContext).read();
+        if (text == null) return;
+        int[] typed = text.trim().codePoints().limit(TYPED_PASTE_LIMIT).toArray();
+        for (int codePoint : typed) {
+            if (Character.isISOControl(codePoint)) return;
+            mHost.overlaysConsumeCodePoint(codePoint, false);
+        }
     }
+
+    /** As much of a pasted line as Search takes. */
+    private static final int TYPED_PASTE_LIMIT = 200;
 
     /**
      * A picture the in-app keyboard's paste offers in place of the clipboard (a fresh screenshot),
@@ -619,7 +639,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void pasteContentIntoFocused(@NonNull Uri uri, @NonNull String mime) {
         if (!mHost.isVisible())
             return;
-        com.termux.view.TerminalView view = mHost.focusedView();
+        com.termux.view.TerminalView view = mHost.typingView();
         if (view != null && view.mEmulator != null)
             mClipboard.pasteContent(view.mEmulator, uri, mime, () -> {});
     }
@@ -880,7 +900,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * completion beep of whatever they are running.
      */
     private void raiseAttentionNotice(@NonNull TerminalSession session) {
-        if (session == mHost.currentSession())
+        if (session == mHost.typingShell())
             return;
         String title = toToastTitle(session);
         if (title == null || title.isEmpty())
@@ -942,9 +962,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         int size = tabs.count();
         if (size == 0)
             return;
-        TerminalSession reference = tabs.currentTabPrimary();
-        if (reference == null)
-            reference = mHost.currentSession();
+        TerminalSession reference = mHost.currentSession();
         int index = tabs.indexOf(reference);
         if (index < 0)
             index = 0;
@@ -974,7 +992,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * {@code pane.rename_prompt} means in both modes. Returns false when there is no focused pane.
      */
     public boolean promptCurrentPaneRename() {
-        if (mHost.currentSession() == null) return false;
+        if (mHost.typingShell() == null) return false;
         return mHost.beginTerminalRename(TerminalRenameTarget.PANE);
     }
 
@@ -984,7 +1002,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      */
     @SuppressLint("InflateParams")
     public void promptCurrentPaneRenameDialog() {
-        final TerminalSession session = mHost.currentSession();
+        final TerminalSession session = mHost.typingShell();
         if (session == null) return;
         mHost.showTextInputDialog(R.string.title_rename_pane, session.mSessionName,
             R.string.action_rename_session_confirm, text -> {

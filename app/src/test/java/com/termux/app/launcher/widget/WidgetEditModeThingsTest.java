@@ -368,7 +368,6 @@ public class WidgetEditModeThingsTest {
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
         fixture.renderAndLayout();
         com.termux.app.launcher.home.HomeSettings.setLayoutLocked(fixture.activity, true);
-        fixture.controller.setLayoutLocked(true);
         EditJournal journal = fixture.open();
         fixture.select(1);
         // A hold opens no menu in edit mode, so the notice names Settings there.
@@ -378,8 +377,7 @@ public class WidgetEditModeThingsTest {
         Rect from = fixture.screenBounds(new WidgetCellRect(0, 0, 1, 1));
         assertFalse("no move", fixture.provider().beginMove(thing, from.centerX(), from.centerY()));
         assertEquals("the lock says so", locked, fixture.noticeText());
-        fixture.controller.setLayoutLocked(true);
-        assertTrue("told again that it is locked, the widget stays selected", fixture.pane.widgetEditActive());
+        assertTrue("and the widget stays selected", fixture.pane.widgetEditActive());
         assertFalse("no size", fixture.provider().beginSize(
             new ThingProvider.Handle(thing.id, WidgetEditPolicy.Handle.RIGHT.name()), from.right, from.centerY()));
         View head = fixture.provider().card(thing).build(fixture.activity, thing);
@@ -393,6 +391,53 @@ public class WidgetEditModeThingsTest {
         assertTrue("unlocked, it moves", fixture.provider().beginMove(thing, from.centerX(), from.centerY()));
         assertFalse("and stays unlocked at the next start",
             com.termux.app.launcher.home.HomeSettings.isLayoutLocked(fixture.activity));
+    }
+
+    /** Edit mode's touch owner reads the gestures: the frame round the selected widget lets every press through to it. */
+    @Test public void theEditFrameTakesNoTouchWhileEditModeIsOpen() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
+        fixture.renderAndLayout();
+        fixture.open();
+        fixture.select(1);
+        Rect widget = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+        Rect bare = fixture.paneBounds(new WidgetCellRect(3, 4, 4, 5));
+        assertFalse("a press on the widget", pressesFrame(fixture, widget));
+        assertFalse("a press beside it", pressesFrame(fixture, bare));
+        assertFalse(fixture.pane.widgetEditOverlay().isClickable());
+        assertTrue("the widget stays selected", fixture.pane.widgetEditActive());
+
+        fixture.provider().attach(null);
+        long now = android.os.SystemClock.uptimeMillis();
+        fixture.paneEvent(MotionEvent.ACTION_DOWN, widget.centerX(), widget.centerY(), now, 0L);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            android.view.ViewConfiguration.getLongPressTimeout() + 100, TimeUnit.MILLISECONDS);
+        fixture.paneEvent(MotionEvent.ACTION_UP, widget.centerX(), widget.centerY(), now, 20L);
+        assertTrue("held, it is edited in place", fixture.pane.widgetEditActive());
+        assertTrue("outside edit mode the frame is the one that is pressed", fixture.pane.widgetEditOverlay().isClickable());
+        assertTrue(pressesFrame(fixture, bare));
+        assertFalse("and a press beside the widget ends its edit", fixture.pane.widgetEditActive());
+    }
+
+    private static boolean pressesFrame(Fixture fixture, Rect at) {
+        MotionEvent down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, at.centerX(), at.centerY(), 0);
+        boolean taken = fixture.pane.widgetEditOverlay().onTouchEvent(down);
+        down.recycle();
+        return taken;
+    }
+
+    /** Settings locks the layout while a widget is being edited behind it: the edit closes, its changes kept. */
+    @Test public void lockingTheLayoutClosesAnEditUnderWay() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
+        fixture.renderAndLayout();
+        fixture.open();
+        fixture.select(1);
+        fixture.controller.onLayoutLockChanged();
+        assertTrue("not locked, the edit stays", fixture.pane.widgetEditActive());
+        com.termux.app.launcher.home.HomeSettings.setLayoutLocked(fixture.activity, true);
+        fixture.controller.onLayoutLockChanged();
+        assertFalse(fixture.pane.widgetEditActive());
     }
 
     @Test public void aHoldOnAWidgetEditsItInPlace() {
