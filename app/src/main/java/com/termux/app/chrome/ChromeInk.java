@@ -412,6 +412,9 @@ public final class ChromeInk {
     /** Home's own votes, written only while Home is in front at rest. Kept by {@link #invalidate}. */
     @NonNull private final Map<GlassBackdropCache.Band, Integer> mHomeVotes =
         new EnumMap<>(GlassBackdropCache.Band.class);
+    /** Home's votes of bands whose glass is assumed, not read: they decide only while no band of Home's was read. */
+    @NonNull private final Map<GlassBackdropCache.Band, Integer> mHomeAssumed =
+        new EnumMap<>(GlassBackdropCache.Band.class);
     @Nullable private Polarity mHomePolarity;
     @Nullable private java.util.function.BooleanSupplier mFrontHome;
     @Nullable private Runnable mOnWidgetPolarityChanged;
@@ -1802,12 +1805,14 @@ public final class ChromeInk {
     /** {@code band}'s content left the chrome's glass: what it voted there no longer counts. */
     void withdrawVote(@NonNull GlassBackdropCache.Band band) {
         mVotes.remove(band);
-        if (mHomeVotes.remove(band) != null) decideHome();
+        boolean assumed = mHomeAssumed.remove(band) != null;
+        if (mHomeVotes.remove(band) != null || assumed) decideHome();
     }
 
     private void decideHome() {
-        if (mHomeVotes.isEmpty()) return;
-        Polarity home = decide(mHomePolarity, meanVote(mHomeVotes));
+        Map<GlassBackdropCache.Band, Integer> votes = mHomeVotes.isEmpty() ? mHomeAssumed : mHomeVotes;
+        if (votes.isEmpty()) return;
+        Polarity home = decide(mHomePolarity, meanVote(votes));
         if (home == mHomePolarity) return;
         mHomePolarity = home;
         if (mOnWidgetPolarityChanged != null) mOnWidgetPolarityChanged.run();
@@ -2401,6 +2406,7 @@ public final class ChromeInk {
         for (Contract contract : mContracts.values()) contract.tone = 0;
         mPolarity = null;
         mHomeVotes.clear();
+        mHomeAssumed.clear();
         mHomePolarity = null;
     }
 
@@ -2543,9 +2549,9 @@ public final class ChromeInk {
         if (mLegibility != null && mLegibility.crossing()) return;
         if (mFrontHome != null && mFrontHome.getAsBoolean()) {
             // Home's votes outlive the wallpaper they were read from, and nobody may ask for this band
-            // again once it can be read: an assumed colour would stay, and turn the cards to its side.
-            if (measured) mHomeVotes.put(band, flatGlass);
-            else mHomeVotes.remove(band);
+            // again once it can be read: an assumed colour among them would stay, and turn the cards to its side.
+            (measured ? mHomeAssumed : mHomeVotes).remove(band);
+            (measured ? mHomeVotes : mHomeAssumed).put(band, flatGlass);
             decideHome();
         }
         Integer previous = mVotes.put(band, flatGlass);

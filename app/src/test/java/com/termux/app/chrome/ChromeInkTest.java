@@ -707,6 +707,20 @@ public class ChromeInkTest {
         }
     }
 
+    /** Over a live wallpaper, which nobody can read, the assumed colour is all there is: the cards take its side, and are told. */
+    @Test
+    public void overAWallpaperNobodyCanReadTheAssumedColourDecides() {
+        ink.setOnWidgetPolarityChanged(() -> widgetNotices++);
+        ink.setFrontHome(() -> true);
+        surfaces.wallpaperHint = 0xFF0E1118;
+        wallpaper.az = GlassBackdropCache.UNREADABLE;
+        assertEquals(ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
+        askLetters();
+        askLetters();
+        assertEquals(ChromeInk.Polarity.PALE_INK, ink.widgetPolarity());
+        assertEquals(1, widgetNotices);
+    }
+
     /** While the only band of Home's has no reading, the cards keep the side they have: nothing would dress them again. */
     @Test
     public void homesAnswerOutlivesItsLastVote() {
