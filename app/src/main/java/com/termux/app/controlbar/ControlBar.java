@@ -1421,6 +1421,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mSearchShown && rail != form.isRail()) stepAside(wasAside, null, PALETTE_ASIDE_MS);
         // An item's room, and so the form it wears and the sources that form reads, turns with the rail.
         if (rail != form.isRail()) syncStatusItems();
+        // The editor's board is for a Dock that lies; at the side it shows the Dock in use.
+        if (rail != form.isRail()) syncStage();
         if (rail != form.isRail() && mFieldForm != null) mFieldForm.run();
         if (rail != form.isRail() && mPlaceLineForm != null) mPlaceLineForm.run();
         syncAzRow();
@@ -2806,7 +2808,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     private DockButtonRows stagedRows(@Nullable DockLayout layout, boolean typing,
                                       @NonNull ControlBarPlacement.Place place) {
-        return (mStageBoard || layout == null ? DockButtonRows.staged(layout, typing, place)
+        // At the side nothing is arranged, so the Dock has no top row, empty rows or new places there.
+        return (mStageBoard && !mView.form().isRail() || layout == null ? DockButtonRows.staged(layout, typing, place)
             : DockButtonRows.stagedInUse(layout, layout, typing, place)).withField(mStageKind != DockLayoutKind.ASSISTANT ? 0f : fieldDp(mStageKind, false));
     }
 
