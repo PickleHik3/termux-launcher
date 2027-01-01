@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
 public class AssistantStatusTest {
     private final ConversationFakes.Runner runner = new ConversationFakes.Runner();
     private final AssistantApprovals approvals = new AssistantApprovals();
-    private final AssistantAnswers answers = new AssistantAnswers(() -> runner, approvals);
+    private final AssistantAnswers answers = new AssistantAnswers(() -> runner, approvals, System::currentTimeMillis);
     private final AssistantStatus status = new AssistantStatus(answers);
     private final List<DockAssistant> told = new ArrayList<>();
     private final AssistantStatus.Listener listener = told::add;

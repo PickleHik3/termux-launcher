@@ -119,7 +119,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
                 answers.choose(message, step, choice);
             }
         }, new AssistantDockLine.Host() {
-            @Override public void onStop() { statuses.stop(statuses.asked() != null); }
+            @Override public void onStop() { statuses.stop(); }
 
             @Override public void onLine() { look(statuses.chat()); }
         });
@@ -245,9 +245,9 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     private void tell() {
         AssistantStatus.Doing doing = statuses.doing();
         AssistantAnswers.Asked asked = statuses.asked();
-        // Beside the place the question comes in its card, and one put off there is only marked.
-        boolean asking = asked != null && (stands || !status.waits);
-        facts.show(asking || shown == DockAssistant.State.REST ? statuses.chat() : doing.chatId, shown);
+        // One put off is only marked.
+        boolean asking = asked != null && !status.waits;
+        facts.show(statuses.chat(), shown);
         DockAssistant next = status.next(nextFolder(), model());
         if (shown == DockAssistant.State.WORKS) {
             boolean planned = planned(doing), runs = doing.step != null && doing.step.isCommand();
@@ -295,7 +295,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
     private void sayLine() {
         // What the line says stands in the chat itself.
         if (chat.isOpen()) return;
-        AssistantAnswers.Asked asks = statuses.asked();
+        AssistantAnswers.Asked asks = status.waits ? null : statuses.asked();
         if (shown == DockAssistant.State.REST && asks == null || !stands) {
             place.setLine(null, false);
             return;
@@ -372,7 +372,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
             case CHATS: call(page -> page.showChat(AssistantEntry.CHATS)); break;
             case FOLDER: call(AssistantPageView::openFolder); break;
             case MODEL: call(page -> page.dockAction(com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_MODEL)); break;
-            case STOP: statuses.stop(now.ask != null); break;
+            case STOP: statuses.stop(); break;
             case REFUSE: answer(now, AssistantApprovals.Answer.REFUSE); break;
             case RUN: answer(now, AssistantApprovals.Answer.RUN); break;
             case ALWAYS: answer(now, AssistantApprovals.Answer.ALLOW_CHAT); break;
@@ -425,7 +425,7 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
         int turned = context.getResources().getConfiguration().orientation;
         statuses.setCardOpen(true, false);
         card.show(new AssistantPopupCard.Card(new Fitted(context, view), at, WIDTH_DP, context.getString(R.string.dock_assistant_asks), palette).beside(beside).gone(() -> {
-            // Closed with no answer: it waits on. Closed because the phone was turned it was not put off.
+            // Closed with no answer it is put off, in the Chats list too. Closed because the phone was turned it was not.
             if (open != asks) return;
             open = null;
             statuses.setCardOpen(false, turned == context.getResources().getConfiguration().orientation);

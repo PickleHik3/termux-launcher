@@ -173,8 +173,13 @@ final class DockAssistantDrawer {
     @NonNull
     private Shows shows(@NonNull DockAssistant now, @NonNull DockItemForm.Form form, @NonNull RectF cell) {
         if (now.ask != null) return holds(now, form, cell) ? Shows.ASKS : Shows.WAITS;
-        if (now.state == State.ASKS || now.waits && now.state == State.REST) return Shows.WAITS;
+        // With a question put off a widget that has the field keeps it, and only its cursor is marked.
+        if (now.state == State.ASKS || now.waits && now.state == State.REST && !hasField(form)) return Shows.WAITS;
         return now.state == State.REST ? Shows.REST : now.state == State.WORKS ? Shows.WORKS : Shows.ENDED;
+    }
+
+    private static boolean hasField(@NonNull DockItemForm.Form form) {
+        return form != DockItemForm.Form.ASSISTANT_SIGN && form != DockItemForm.Form.ASSISTANT_TALL;
     }
 
     /** Whether a widget of {@code form} in {@code cell} asks {@code now}'s question itself: all of it is there to read, and its answers. */
@@ -254,8 +259,12 @@ final class DockAssistantDrawer {
     @NonNull
     Tap tapAt(@NonNull RectF cell, float widthDp, int lines, float x, float y) {
         if (isLow(cell)) return Tap.ELSEWHERE;
-        place(value, DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.ASSISTANT, widthDp, lines), cell);
-        return layout.tapAt(x, y);
+        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.ASSISTANT, widthDp, lines);
+        place(value, form, cell);
+        Tap tap = layout.tapAt(x, y);
+        if (!value.waits || value.ask != null || value.state != State.REST || !hasField(form) || tap != Tap.FIELD && tap != Tap.ELSEWHERE) return tap;
+        // The marked cursor leads to the question that was put off, the rest to the field it names.
+        return x <= layout.sign.right + kit.dp(5f) && Math.abs(y - layout.sign.centerY()) <= kit.dp(24f) ? Tap.ELSEWHERE : Tap.FIELD;
     }
 
     /** The buttons it has now, for who cannot see them; {@code out} takes where one stands. */

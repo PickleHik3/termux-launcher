@@ -420,6 +420,8 @@ Codex in your terminals.
 - **A row goes away** when you answer or look. Swipe it off to be rid of it sooner, or hold it for **Later**: in an
   hour, this evening or tomorrow. The chat or terminal itself stays, and a new question brings the row back. Holding a
   chat's row also offers **Delete chat**.
+- **A question you put off** is not asked on the Dock either until its time, and its chat says until when it waits. With
+  the Dock at the side, closing the question without an answer puts it off for an hour. Open the chat to answer sooner.
 
 **While you use another app** the Assistant uses notifications: one for each question, and a quiet one while it works
 that then says how it ended. Tap one to open the chat. They need the launcher's **App notifications** permission under

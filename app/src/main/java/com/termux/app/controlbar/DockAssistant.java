@@ -177,7 +177,7 @@ public final class DockAssistant {
     /** What it says on a line of its own, where the step or the answer has room. */
     @NonNull
     String line(@NonNull Context context) {
-        switch (saidState()) {
+        switch (state) {
             case REST: return context.getString(R.string.assistant_composer_hint);
             case ASKS: return context.getString(R.string.dock_assistant_needs);
             case FAILED: return step.isEmpty() ? context.getString(R.string.dock_assistant_broke_off) : step;

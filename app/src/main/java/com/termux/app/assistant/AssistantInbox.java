@@ -220,6 +220,7 @@ public final class AssistantInbox implements AssistantAnswers.Listener {
     public void setInFront(boolean inFront) {
         if (this.inFront == inFront) return;
         this.inFront = inFront;
+        if (inFront) answers.wake();
         endedAway.clear();
         seen();
         look();
@@ -245,7 +246,7 @@ public final class AssistantInbox implements AssistantAnswers.Listener {
         return n;
     }
 
-    /** The chats that ask, those put aside too. */
+    /** The chats that ask, those put off too. */
     @NonNull
     List<AssistantAnswers.Asked> asking() {
         List<AssistantAnswers.Asked> asking = new ArrayList<>();
@@ -293,8 +294,12 @@ public final class AssistantInbox implements AssistantAnswers.Listener {
         };
     }
 
-    /** Hides it until {@code untilMs}, by the clock. */
+    /** Hides it until {@code untilMs}, by the clock; the Dock does not ask it until then either. */
     void later(@NonNull Row row, long untilMs) {
+        if (row.asked != null) {
+            answers.putOff(row.asked, untilMs);
+            return;
+        }
         if (row.end == null) {
             putAside(row, untilMs);
             return;
@@ -347,6 +352,7 @@ public final class AssistantInbox implements AssistantAnswers.Listener {
             keys.add(row.key());
             news.add(id);
             since.putIfAbsent(id, at);
+            if (row.asked != null && row.asked.laterMs > 0L) continue;
             Aside put = aside.get(row.key());
             if (put != null && put.what.equals(row.what()) && put.untilMs > at) {
                 next = Math.min(next, put.untilMs);
@@ -362,6 +368,7 @@ public final class AssistantInbox implements AssistantAnswers.Listener {
         main.removeCallbacks(due);
         if (next != Long.MAX_VALUE) main.postDelayed(due, next - at);
         StringBuilder is = new StringBuilder().append(needs()).append(inFront).append(inFront ? onPage : 0L).append(working());
+        for (AssistantAnswers.Asked asked : asking()) is.append('\n').append(asked.messageId).append(' ').append(asked.laterMs);
         for (Row row : shown) is.append('\n').append(row.key()).append(' ').append(row.what());
         if (is.toString().equals(told)) return;
         told = is.toString();
