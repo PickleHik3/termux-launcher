@@ -24,7 +24,7 @@ public class AppDrawerKeyboardMoveParityTest {
         KeyboardMoveChannel channel = new KeyboardMoveChannel(from);
         channel.target = open ? 1f : 0f;
         KeyboardMove.Run run = new KeyboardMove.Run(from);
-        run.start(open, 0L, false);
+        run.start(open, false);
         long now = 0L;
         boolean moving = true;
         while (moving) {
@@ -107,12 +107,12 @@ public class AppDrawerKeyboardMoveParityTest {
             channel.target = open ? 1f : 0f;
             KeyboardMove.Run run = new KeyboardMove.Run(open ? 0f : 1f);
             long startMs = 5_000L;
-            run.start(open, startMs, false);
+            run.start(open, false);
             // Frames 100 ms apart, well past the spring loop's 33 ms cap.
             channel.tickAt(false, startMs * 1_000_000L);
             for (long t = startMs + 100L; t < startMs + 500L; t += 100L) {
                 channel.tickAt(false, t * 1_000_000L);
-                assertEquals(run.revealAt(t), channel.value, 1e-4f);
+                assertEquals(run.revealAt(t - startMs), channel.value, 1e-4f);
             }
         }
     }

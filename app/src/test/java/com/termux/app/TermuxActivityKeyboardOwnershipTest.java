@@ -332,6 +332,63 @@ public class TermuxActivityKeyboardOwnershipTest {
             ReflectionHelpers.ClassParameter.from(boolean.class, fromHome));
     }
 
+    // ---- A move turned round on its way --------------------------------------------------------
+
+    /** The keyboard rising for the person, {@code reveal} of the way up, as beginKeyboardMove leaves it. */
+    private void rising(float reveal) {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.setMover(mActivityMover);
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoving", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardSwipeTravel", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardSwipeFromOpen", false);
+        com.termux.app.controlbar.KeyboardMove.Run run = ReflectionHelpers.getField(mActivity, "mKeyboardMove");
+        run.set(0f);
+        run.start(true, false);
+        boolean inside = landing().enter();
+        ReflectionHelpers.callInstanceMethod(mActivity, "preRollTravelKeyboard",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.page.PageKind.class, com.termux.app.page.PageKind.TERMINAL));
+        landing().exit(inside);
+        mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        assertTrue("on its way up", mKeyboard.isHeadingUp());
+        long at = 0L;
+        while (run.revealAt(at) < reveal) at++;
+    }
+
+    private com.termux.app.terminal.inappkeyboard.KeyboardMoveLanding landing() {
+        return ReflectionHelpers.getField(mActivity, "mKeyboardLanding");
+    }
+
+    private float drawn() {
+        return ReflectionHelpers.<Float>getField(mActivity, "mKeyboardSwipeShown");
+    }
+
+    /** Turned round half way it slides down from there, where it used to be gone in one frame. */
+    @Test
+    public void aRiseTurnedRoundSlidesBackFromWhereItIs() {
+        rising(0.6f);
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        assertTrue("still on its way down", mKeyboard.isVisible());
+        assertFalse(mKeyboard.isHeadingUp());
+        // Its first frame is a step on from there already.
+        assertEquals("from where it was drawn", 0.5f, drawn(), 0.12f);
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
+        assertFalse(mKeyboard.isVisible());
+        assertNull(mKeyboard.owner().owner());
+    }
+
+    /** Home comes in front of a rise half way: it slides down, is away for Home, and the Workspace has it again. */
+    @Test
+    public void aRiseTurnedRoundByHomeIsAwayForHomeOnceItIsDown() {
+        frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
+        rising(0.6f);
+        frontCommitted(com.termux.app.tiling.Place.home(0), false);
+        assertTrue("still on its way down", mKeyboard.isVisible());
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
+        assertFalse(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Away.HOME, mKeyboard.owner().away());
+        assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+    }
+
     // ---- The page behind a Workspace ---------------------------------------------------------
 
     /**

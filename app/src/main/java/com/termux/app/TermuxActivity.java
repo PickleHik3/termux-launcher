@@ -19909,8 +19909,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             } else if (keyboardPreRolled && mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
                 mQuietKeyboardChange = true;
                 try {
-                    mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                        .HideReason.WALL_PAGE);
+                    // A hide that turned a rise round lands as itself; a swipe that came back was nobody's hide.
+                    mInAppKeyboard.hide(mKeyboardMoveReason
+                        instanceof com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason
+                        ? (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason) mKeyboardMoveReason
+                        : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.WALL_PAGE);
                 } finally {
                     mQuietKeyboardChange = false;
                 }
@@ -20088,7 +20091,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         stopKeyboardMoveTicker();
         mKeyboardMoveDragging = false;
         boolean jump = isReducedMotionEnabled() || !android.animation.ValueAnimator.areAnimatorsEnabled();
-        mKeyboardMove.start(open, 0L, jump);
+        mKeyboardMove.start(open, jump);
         long duration = mKeyboardMove.durationMs();
         if (duration <= 0L) {
             finishKeyboardMove(open);
@@ -20207,8 +20210,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.wall.KeyboardReveal.revealVelocity(vyPxPerSec, mKeyboardMoveTravelPx),
             com.termux.app.wall.KeyboardReveal.FLING_DP_PER_SEC * getResources().getDisplayMetrics().density
                 / mKeyboardMoveTravelPx);
-        // Landing as the handle's own show or hide (KEYBOARD_ACTION), whichever way it settles.
-        mKeyboardMoveReason = open
+        // Landing as the handle's own show or hide (KEYBOARD_ACTION); let go back where it was, as neither.
+        mKeyboardMoveReason = open == fromOpen ? null : open
             ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION
             : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION;
         if (MotionLog.enabled) {

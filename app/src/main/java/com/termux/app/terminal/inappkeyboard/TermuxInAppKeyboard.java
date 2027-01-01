@@ -122,7 +122,7 @@ public final class TermuxInAppKeyboard {
      * Runs a show or hide as the keyboard's one move (#490): asked before a show or hide whose
      * {@link KeyboardMoveRoute} way is a move; answering true takes it, and the mover calls
      * {@link #show}/{@link #hide} again with the same reason when the move lands (it answers
-     * false then). Null: every show and hide happens at once.
+     * false then), also a hide that turned a show round. Null: every show and hide happens at once.
      */
     public interface Mover {
         boolean move(boolean show, @NonNull Enum<?> reason);
@@ -964,8 +964,6 @@ public final class TermuxInAppKeyboard {
         if (!mEnabled || mDestroyed)
             return;
         Objects.requireNonNull(reason, "reason");
-        // A move with no way left to go lands inside the ask, as whatever takes its preview off: it is the ask's hide.
-        if (mHideAsked != null) reason = mHideAsked;
         // The height editor holds the keyboard up; only the feature switched off takes it down.
         if (mHeightAdjusting && reason != HideReason.PREFERENCE_DISABLED) {
             confirmHide(reason, KeyboardOwner.Outcome.SKIPPED);
@@ -978,7 +976,7 @@ public final class TermuxInAppKeyboard {
             return;
         }
         boolean wasUp = mVisible;
-        if (mMover != null && (isVisible() || mMover.moving()) && moverHides(reason)) {
+        if (mMover != null && (isVisible() || mMover.moving()) && mMover.move(false, reason)) {
             // Landed inside the ask: the owner has heard it, and a second time would end what it gave back to.
             if (wasUp && !mVisible) return;
             // A hide turns a pending show's move round: that show will not land.
@@ -1005,19 +1003,6 @@ public final class TermuxInAppKeyboard {
             if (wasVisible && reason != HideReason.FOCUS) notifyVisibilityChanged(false);
         } finally {
             Trace.endSection();
-        }
-    }
-
-    /** The hide the mover is being asked for now; null outside that ask. */
-    @Nullable private HideReason mHideAsked;
-
-    private boolean moverHides(@NonNull HideReason reason) {
-        HideReason before = mHideAsked;
-        mHideAsked = reason;
-        try {
-            return mMover.move(false, reason);
-        } finally {
-            mHideAsked = before;
         }
     }
 
