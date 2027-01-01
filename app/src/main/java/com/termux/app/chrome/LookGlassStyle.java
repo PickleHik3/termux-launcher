@@ -66,9 +66,18 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     @Nullable private final LookGlassStyle mPage;
     /** The widget's own Opacity percent; negative follows the Look. */
     private final int mOwnOpacity;
+    /** Whose numbers these are. */
+    @NonNull private final com.termux.app.look.Wearer mWearer;
 
     public LookGlassStyle(@NonNull Context context, @NonNull ChromeRenderer chrome,
                           @NonNull Host host) {
+        this(context, chrome, host, com.termux.app.look.Wearer.HOME_WIDGET);
+    }
+
+    /** The same glass with {@code wearer}'s numbers: a window's, for the Assistant's page (ADR 0099). */
+    public LookGlassStyle(@NonNull Context context, @NonNull ChromeRenderer chrome,
+                          @NonNull Host host, @NonNull com.termux.app.look.Wearer wearer) {
+        mWearer = wearer;
         mContext = context;
         mChrome = chrome;
         mHost = host;
@@ -77,6 +86,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     }
 
     private LookGlassStyle(@NonNull LookGlassStyle page, int ownOpacity) {
+        mWearer = page.mWearer;
         mContext = page.mContext;
         mChrome = page.mChrome;
         mHost = page.mHost;
@@ -114,7 +124,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         if (own != null) return own;
         // The Card-form widgets wear the Trmx look's Home widget glass.
         TermuxAppSharedPreferences preferences = mHost.preferences();
-        return SheetLook.widgets(SheetLook.trmxLook(preferences),
+        return SheetLook.spec(SheetLook.trmxLook(preferences), mWearer,
             preferences != null && preferences.isUseSystemWallpaperEnabled());
     }
 
@@ -306,7 +316,9 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         if (mPage != null) return mPage.paneGlassBlurFrame();
         LookGlassSpec spec = spec();
         View wallpaperFrame = mHost.wallpaperFrame();
-        if (!worn() || !spec.wantsBlurFrame() || wallpaperFrame == null || !mHost.wallpaperBlurs()) {
+        // A window without Blur wears clear glass, the sharp wallpaper in the glass's colours; a widget's shows it as it is.
+        boolean wanted = mWearer == com.termux.app.look.Wearer.TILED_WINDOW ? spec.slabShown() : spec.wantsBlurFrame();
+        if (!worn() || !wanted || wallpaperFrame == null || !mHost.wallpaperBlurs()) {
             mFrame = null;
             return null;
         }

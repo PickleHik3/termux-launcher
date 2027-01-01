@@ -99,7 +99,13 @@ public final class SheetLook {
      */
     @NonNull
     public static LookGlassSpec widgets(@NonNull TrmxLookStore trmx, boolean wallpaper) {
-        TrmxGlass.Worn worn = trmx.wear(Wearer.HOME_WIDGET);
+        return spec(trmx, Wearer.HOME_WIDGET, wallpaper);
+    }
+
+    /** What {@code wearer} wears, over the system wallpaper when {@code wallpaper}. */
+    @NonNull
+    static LookGlassSpec spec(@NonNull TrmxLookStore trmx, @NonNull Wearer wearer, boolean wallpaper) {
+        TrmxGlass.Worn worn = trmx.wear(wearer);
         return LookGlassSpec.of(wallpaper, worn.blurDp, worn.opacityPercent, worn.grainPercent,
             worn.tintAmountPercent, worn.cornersDp);
     }

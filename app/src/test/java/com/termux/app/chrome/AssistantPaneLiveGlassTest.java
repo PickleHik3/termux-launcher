@@ -1,6 +1,9 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -108,7 +111,6 @@ public class AssistantPaneLiveGlassTest {
     /** The card stands left of Home: it is read there also when it is dressed with Home in front. */
     @Test
     public void theCardIsReadOnTheAssistantsPartOfThePicture() {
-        theCardIsReadOnItsPart(PageHost.NONE);
         theCardIsReadOnItsPart(new PageHost() {
             @Override public void fieldFocusChanged(boolean focused) { }
             @NonNull @Override public PageEffect effect() { return new PageEffect(com.termux.app.terminal.PaneRetroStyle.CRT_AMBER, 1f, null, null); }
@@ -138,6 +140,85 @@ public class AssistantPaneLiveGlassTest {
             assertEquals(at[0] - 135, rect.left);
             assertEquals(at[1] + 240, rect.top);
         }
+    }
+
+    /** Without a frame the page is a Workspace's window: its ground is that one's, whatever lies on the screen, and no more. */
+    @Test
+    public void thePageLaysAWindowsGroundAndNothingMore() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
+        int[] laid = {0};
+        com.termux.app.tiling.desktop.WindowGround[] window = {ground(118, 0xFF7C7873)};
+        PageHost host = new PageHost() {
+            @Override public void fieldFocusChanged(boolean focused) { }
+            @Override public void ground(int colour) { laid[0] = colour; }
+            @Override public com.termux.app.tiling.desktop.WindowGround windowGround(@NonNull Rect onScreen, int surface, int onSurface) {
+                return window[0];
+            }
+        };
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root, new ViewGroup.LayoutParams(1080, 1800));
+        AssistantPageView view = new AssistantPageView(activity, host);
+        root.addView(view, new FrameLayout.LayoutParams(1080, 1800));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        ChromeRenderer chrome = new ChromeRenderer(new FakeChromeSurfaces(activity), null);
+        PaneSurfaceStyle style = style(look(activity, chrome));
+        view.applyStyle(style);
+        assertEquals("as see-through as a window", window[0].colour, laid[0]);
+        // No Blur here: the screen's own ground is seen through the glass, so the page lays none over it.
+        assertEquals(View.INVISIBLE, view.getChildAt(1).getVisibility());
+        view.groundMayHaveMoved();
+        assertEquals("asked again, the same", window[0].colour, laid[0]);
+
+        window[0] = ground(200, 0xFF504C48);
+        view.groundMayHaveMoved();
+        assertEquals("the windows' Opacity moved", window[0].colour, laid[0]);
+
+        window[0] = ground(255, 0xFF101418);
+        view.groundMayHaveMoved();
+        assertEquals("a window that hides the wallpaper hides it here too", View.VISIBLE, view.getChildAt(1).getVisibility());
+    }
+
+    /** A window without Blur stands on the sharp wallpaper in the glass's colours, and the page with it; a widget asks for none. */
+    @Test
+    public void withoutBlurAWindowsGlassIsClearAndAWidgetsIsBare() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        View wallpaper = new View(activity);
+        wallpaper.layout(0, 0, 100, 200);
+        ChromeRenderer chrome = new ChromeRenderer(new FakeChromeSurfaces(activity), null);
+        LookGlassStyle.Host host = new LookGlassStyle.Host() {
+            @Override public TermuxAppSharedPreferences preferences() { return null; }
+            @Override public View wallpaperFrame() { return wallpaper; }
+            @Override public boolean wallpaperBlurs() { return true; }
+            @Override public int glassBaseColor() { return 0xFF1C1B1F; }
+            @Override public GlassRefraction.Look refraction() { return null; }
+            @Override public WallpaperParallax parallax() { return null; }
+            @NonNull @Override public int[] assistantInPicture() { return new int[2]; }
+            @Override public LookGlassSpec spec() { return LookGlassSpec.of(true, 0, 40, 0, 20, 24); }
+        };
+        LookGlassStyle window = new LookGlassStyle(activity, chrome, host, com.termux.app.look.Wearer.TILED_WINDOW);
+        assertNull("nothing is held before it is worn", window.paneGlassBlurFrame());
+        window.setPaneWorn(true);
+        assertSame(chrome.blurCache().obtain(0, wallpaper), window.paneGlassBlurFrame());
+        assertNotNull(window.paneGlassBlurFrame());
+        LookGlassStyle widget = new LookGlassStyle(activity, chrome, host);
+        widget.setPaneWorn(true);
+        assertNull(widget.paneGlassBlurFrame());
+    }
+
+    private static com.termux.app.tiling.desktop.WindowGround ground(int alpha, int face) {
+        GlassService glass = new GlassService(new FramePipeline());
+        glass.setInkEngine(new GlassService.InkEngine() {
+            @Override public int ink(@NonNull Rect rect, float opacity, int tintRgb, boolean overGround, int themeInk) { return themeInk; }
+            @Override public int face(@NonNull Rect rect, float opacity, int tintRgb) { return 0; }
+            @Override public int paneGroundAlpha(@NonNull com.termux.app.glass.WindowSpot spot, int lookAlpha, int ground, int foreground) { return alpha; }
+            @Override public int behindPane(@NonNull com.termux.app.glass.WindowSpot spot, int foreground) { return face; }
+            @Override public int generation() { return 0; }
+        });
+        com.termux.app.look.TrmxGlass.Worn windows = SheetLook.trmxLook(null).wear(com.termux.app.look.Wearer.TILED_WINDOW);
+        return com.termux.app.tiling.desktop.WindowGround.at(new com.termux.app.glass.WindowSpot(new Rect(), com.termux.app.glass.WindowSpot.ASSISTANT, 0),
+            glass, new com.termux.app.tiling.desktop.PaneGroundTint(() -> null, (hue, amount, on) -> on), windows, 4.5d, true,
+            0xFF101418, 0xFFE3E2E6, 0xFF101418, 0xFFE3E2E6);
     }
 
     @NonNull private static LookGlassStyle look(@NonNull Activity activity) {

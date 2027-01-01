@@ -9,11 +9,11 @@ import androidx.annotation.NonNull;
  * Float stands over the content and so wears raised glass.
  */
 public enum Wearer {
-    /** A window tiled on a Workspace, the bare window and Display and Linux windows: the content. */
+    /** A window tiled on a Workspace, the bare window, Display and Linux windows, and the AI page: the content. */
     TILED_WINDOW(TrmxSurface.WINDOWS, TrmxGlass.Stand.BESIDE, Floors.AS_LOOK),
     /** A Float, a Workspace's or Home's: the windows' glass, raised over the tiles and widgets. */
     FLOAT(TrmxSurface.WINDOWS, TrmxGlass.Stand.OVER, Floors.AS_LOOK),
-    /** A Home widget's card and the AI page's: the content. */
+    /** A Home widget's card: the content. */
     HOME_WIDGET(TrmxSurface.HOME_WIDGETS, TrmxGlass.Stand.BESIDE, Floors.AS_LOOK),
     /**
      * The Dock and what wears its glass: the top bar, the strip behind Android's status bar, a

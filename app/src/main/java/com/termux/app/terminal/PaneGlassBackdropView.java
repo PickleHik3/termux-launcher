@@ -318,6 +318,28 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             && GlassRefraction.available();
     }
 
+    /** Whether its own picture hides what lies under the slab; with none, or a live one, that is seen through it. */
+    public boolean hidesGround() {
+        return mFrame != null && !mFrame.isRecycled() && !showsLive();
+    }
+
+    @Nullable private Runnable mOnHidesGroundChanged;
+    private boolean mHidesGroundTold;
+
+    /** Runs once {@link #hidesGround} has moved: a live picture is ready some frames after it was handed over. */
+    public void setOnHidesGroundChanged(@Nullable Runnable onChanged) {
+        mOnHidesGroundChanged = onChanged;
+        mHidesGroundTold = hidesGround();
+    }
+
+    private void tellHidesGround() {
+        if (mOnHidesGroundChanged == null) return;
+        boolean hides = hidesGround();
+        if (hides == mHidesGroundTold) return;
+        mHidesGroundTold = hides;
+        mOnHidesGroundChanged.run();
+    }
+
     /**
      * Which picture this slab shows: the live one once it is on the live route and the recorder
      * has recorded and blurred it whole ({@link LivePicture#ready}), else the stored frame. The
@@ -369,6 +391,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     @Override
     public void invalidateDrawable(@NonNull Drawable drawable) {
         if (mLiveDrawable != null && drawable == mLiveDrawable) {
+            tellHidesGround();
             invalidate();
             return;
         }
@@ -847,6 +870,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
 
     /** Tells the border once {@link #drawsEdge} has moved, so it redraws with or without its line. */
     private void tellEdge() {
+        tellHidesGround();
         boolean edge = drawsEdge();
         if (edge == mEdgeTold) return;
         mEdgeTold = edge;
@@ -1216,6 +1240,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         int width = getWidth();
         int height = getHeight();
         if (width <= 0 || height <= 0) return;
+        // A live picture its recorder let go is only seen here.
+        tellHidesGround();
         int save = canvas.save();
         if (mCornerMaskRadiusPx > 0f) {
             // Everything outside the rounded page, which is exactly the four arcs: the round
