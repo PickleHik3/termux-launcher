@@ -2,14 +2,17 @@ package com.termux.app.launcher.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Looper;
 import android.view.View;
 
 import com.termux.app.launcher.model.AppRef;
@@ -19,10 +22,13 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Predicate;
 
 /**
  * One finger over Home, and whatever can happen to Home meanwhile, in any order: {@link HomeDrag} is the one memory of what
@@ -33,6 +39,8 @@ import java.util.Random;
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
 public class HomeDragMixTest {
     private static final AppRef CAMERA = new AppRef("com.camera", "com.camera.Main");
+    private static final AppRef NOTES = new AppRef("com.notes", "com.notes.Main");
+    private static final AppRef MAIL = new AppRef("com.mail", "com.mail.Main");
 
     private static WidgetCellRect cell(int column, int row) { return WidgetDropSettleTest.cell(column, row); }
 
@@ -129,6 +137,59 @@ public class HomeDragMixTest {
         home.agrees("resized");
     }
 
+    /** An icon rests on another until the outline says "a folder": that stays so after a redraw, and the release merges. */
+    @Test public void anIconLetGoOnAnotherMakesAFolderAlsoAfterHomeDrewItself() {
+        World home = new World();
+        home.finger.editAndHold(home.finger.chromeId);
+        home.restOn(cell(1, 1));
+        Rect over = home.finger.pane.widgetEditOverlay().ghostBounds();
+        assertNotNull("the outline is on the other icon", over);
+        home.redraws();
+        assertEquals("and still is", over, home.finger.pane.widgetEditOverlay().ghostBounds());
+        home.letGo(false);
+        LauncherWidgetRecord folder = home.finger.repository.get(home.finger.mapsId);
+        assertTrue("one folder", folder.isFolder());
+        assertEquals(2, folder.folderApps().size());
+        assertNull(home.finger.repository.get(home.finger.chromeId));
+        home.agrees("merged");
+    }
+
+    /** An app carried out of its folder and let go on an icon: Undo puts it back into the folder it came from. */
+    @Test public void anAppOutOfAFolderLetGoOnAnIconMergesAndUndoesIntoItsFolder() {
+        World home = new World();
+        int folder = home.folder(cell(3, 3), CAMERA, NOTES, MAIL);
+        assertTrue(ReflectionHelpers.callInstanceMethod(home.finger.controller, "carryOutOfFolder",
+            ClassParameter.from(int.class, folder), ClassParameter.from(String.class, NOTES.stableId()),
+            ClassParameter.from(View.class, home.finger.pane),
+            ClassParameter.from(float.class, home.finger.screenCentreOf(cell(3, 3))[0]),
+            ClassParameter.from(float.class, home.finger.screenCentreOf(cell(3, 3))[1])));
+        home.restOn(cell(0, 0));
+        home.letGo(false);
+        assertTrue("it merged", home.finger.repository.get(home.finger.chromeId).isFolder());
+        assertEquals(2, home.finger.repository.get(folder).folderApps().size());
+        home.agrees("merged");
+
+        home.undoes();
+        assertFalse("the icon alone again", home.finger.repository.get(home.finger.chromeId).isFolder());
+        assertEquals("back in the folder it came from", 3, home.finger.repository.get(folder).folderApps().size());
+    }
+
+    /** One of its two apps goes from the phone while the folder is held: the Dock gets the app that is left. */
+    @Test public void aFolderThatLostAnAppInTheHandReachesTheDockAsItIsNow() {
+        World home = new World();
+        int folder = home.folder(cell(3, 3), CAMERA, NOTES);
+        home.finger.editAndHold(folder);
+        home.dock.under = true;
+        home.finger.dragTo(cell(2, 3));
+        assertTrue("over the Dock", home.dock.hovering);
+        ReflectionHelpers.callInstanceMethod(home.finger.controller, "dropApps", ClassParameter.from(Predicate.class,
+            (Predicate<AppRef>) ref -> ref.stableId().equals(NOTES.stableId())));
+        WidgetDropSettleTest.idle();
+        home.letGo(false);
+        assertEquals(java.util.Collections.singletonList(CAMERA.stableId()), home.dock.dropped);
+        assertNull("it left Home", home.finger.repository.get(folder));
+    }
+
     @Test public void anyOrderLeavesNothingBehind() {
         for (int seed = 0; seed < 60; seed++) {
             Random random = new Random(seed);
@@ -168,6 +229,30 @@ public class HomeDragMixTest {
         void goes(int id) {
             assertTrue(finger.repository.removeRecord(id));
             finger.controller.onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.REMOVED);
+            WidgetDropSettleTest.idle();
+        }
+
+        /** A folder of {@code apps} on the page in front. */
+        int folder(WidgetCellRect where, AppRef... apps) {
+            List<LauncherWidgetRecord.FolderApp> held = new ArrayList<>();
+            for (AppRef app : apps) held.add(new LauncherWidgetRecord.FolderApp(app, app.packageName));
+            LauncherWidgetRecord folder = finger.repository.addFolderAt("Folder", held, 1, where, new Bundle());
+            assertNotNull(folder);
+            redraws();
+            return folder.appWidgetId;
+        }
+
+        /** The finger rests on what stands at {@code where} for as long as making a folder takes. */
+        void restOn(WidgetCellRect where) {
+            finger.dragTo(where);
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(HomeFolderPolicy.MERGE_HOVER_MS + 50));
+        }
+
+        /** Undo, on the notice. */
+        void undoes() {
+            View notice = com.termux.app.notice.AppNotice.hostFor(finger.activity);
+            assertNotNull("Undo is offered", notice);
+            assertTrue(notice.performClick());
             WidgetDropSettleTest.idle();
         }
 
