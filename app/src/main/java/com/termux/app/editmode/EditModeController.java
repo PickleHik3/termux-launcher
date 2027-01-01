@@ -817,19 +817,23 @@ public final class EditModeController {
      * names a control (a Settings search hit), on the tab and at the row that hold it.
      */
     public void openAt(@Nullable String extra) {
+        boolean opens = !isOpen();
         open(extra == null ? null : EditModeDoor.cardOf(extra));
         EditModeControls.Control control = EditModeDoor.controlOf(extra);
-        if (control != null && isOpen()) showControl(control);
+        if (control != null && isOpen()) showControl(control, opens);
     }
 
-    /** Brings {@code control}'s row into view on its card, which is open: its tab, then the row itself. */
-    private void showControl(@NonNull EditModeControls.Control control) {
+    /**
+     * Brings {@code control}'s row into view on its card, which is open: its tab, then the row itself. {@code isTheDoor}:
+     * edit mode was opened for it.
+     */
+    private void showControl(@NonNull EditModeControls.Control control, boolean isTheDoor) {
         if (mOpenCard != control.card) return;
         View row = rowOf(control);
         if (row == null && control.card == Card.BAR) {
             // The app icons' rows are on the Pinned apps' own card, in Edit Dock.
             openDockLayout();
-            mBoardIsTheDoor = mArranging;
+            mBoardIsTheDoor = mArranging && isTheDoor;
             DockBoard board = board();
             String apps = board == null ? null : board.pinnedApps();
             if (apps != null) selectThing(apps, false, false);
@@ -5758,7 +5762,7 @@ public final class EditModeController {
     }
 
     /**
-     * Whether Edit Dock itself is what was opened, from Settings: Back leaves edit mode there. Opened on the edit page,
+     * Whether Edit Dock itself is what was opened, as from Settings: Back leaves edit mode there. Opened on the edit page,
      * by the card's row or a tap on the Dock in the miniature, Back goes to the Dock's card.
      */
     private boolean mBoardIsTheDoor;

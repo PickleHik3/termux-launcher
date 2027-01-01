@@ -65,12 +65,7 @@ public final class EditModeCarry {
         }
 
         public Header(@NonNull String card, int tab, int startPlace, int movedTo, boolean raised) {
-            this(card, tab, startPlace, movedTo, raised, false);
-        }
-
-        public Header(@NonNull String card, int tab, int startPlace, int movedTo, boolean raised,
-                      boolean arranging) {
-            this(card, tab, startPlace, movedTo, raised, arranging, false);
+            this(card, tab, startPlace, movedTo, raised, false, false);
         }
 
         public Header(@NonNull String card, int tab, int startPlace, int movedTo, boolean raised,

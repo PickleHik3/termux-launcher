@@ -1124,6 +1124,28 @@ public class MiniatureShellTest {
         assertFalse(controller.isOpen());
     }
 
+    /** A search hit in Settings on the app icons' rows stands Edit Dock: Back leaves only the edit page that it opened. */
+    @Test public void backFromASearchHitLeavesOnlyTheEditPageItOpened() {
+        controller.registerProvider(new FakeBoard());
+        String hit = EditModeController.Card.BAR.name() + "/" + EditSession.Setting.BAR_ICON_SIZE.encode();
+        controller.openAt(hit);
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        controller.onBack();
+        ShadowLooper.idleMainLooper();
+        assertFalse(controller.isOpen());
+
+        openAndLayOut();
+        controller.openAt(hit);
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        controller.onBack();
+        ShadowLooper.idleMainLooper();
+        assertFalse(controller.isArranging());
+        assertTrue("the edit page was there before", controller.isOpen());
+        controller.leave();
+    }
+
     /** The window is built anew, as on a rotation: edit mode is taken down and stands again as it was. */
     private void rebuild() {
         String carried = controller.carry();
