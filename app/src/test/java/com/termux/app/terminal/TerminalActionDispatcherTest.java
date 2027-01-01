@@ -870,11 +870,12 @@ public class TerminalActionDispatcherTest {
         host.currentSession = session();
         host.focusedView = new com.termux.view.TerminalView(FakeTerminalHost.testContext(), null);
         host.noneHasKeys = true;
+        host.paneName = "build";
         for (String tool : new String[] {
                 "terminal.font_size_increase", "terminal.font_size_decrease", "terminal.font_size_toggle_compact",
                 "terminal.select_url", "terminal.hints", "terminal.search_scrollback", "terminal.share_transcript",
                 "terminal.select_all", "terminal.select_at_cursor", "terminal.jump_previous_prompt",
-                "pane.rename_prompt"}) {
+                "pane.rename_prompt", "pane.separate"}) {
             JSONObject result = dispatcher.execute(tool, new JSONObject());
             assertFalse(tool, result.optBoolean("ok"));
             assertEquals(tool, "no_session", result.optString("error"));
@@ -885,6 +886,22 @@ public class TerminalActionDispatcherTest {
         assertTrue(dispatcher.execute("clipboard.paste", new JSONObject()).getBoolean("ok"));
         assertEquals("a paste is typed into Search", "maps", host.offered.toString());
         assertFalse("and none is offered", dispatcher.actionContext().hasCurrentSession());
+    }
+
+    @Test
+    public void thePaneInFrontOpensAsASeparateTerminal() throws Exception {
+        FakeTerminalHost host = attach();
+        host.currentSession = session();
+        host.sessionClient = new TermuxTerminalSessionActivityClient(FakeTerminalHost.testContext(), host);
+        assertEquals("a scratchpad has no pane to leave", "no_session",
+            dispatcher.execute("pane.separate", new JSONObject()).optString("error"));
+
+        host.paneName = "";
+        assertTrue(dispatcher.execute("pane.separate", new JSONObject()).optBoolean("ok"));
+        android.content.Intent opened = org.robolectric.Shadows
+            .shadowOf((Application) FakeTerminalHost.testContext()).getNextStartedActivity();
+        assertEquals(SeparateTerminalActivity.class.getName(), opened.getComponent().getClassName());
+        assertEquals(host.currentSession.mHandle, opened.getStringExtra(SeparateTerminalActivity.EXTRA_SHELL));
     }
 
     @Test

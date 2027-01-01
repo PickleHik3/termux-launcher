@@ -2443,6 +2443,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** The service is there: shells still running come back into their panes. */
     public void onServiceConnected() {
+        // One went to a separate terminal while no launcher was open to close its pane.
+        for (Map.Entry<Long, String> entry : new ArrayList<>(mShells.entrySet()))
+            if (com.termux.app.terminal.SeparateTerminals.shared().holds(entry.getValue())) closePane(entry.getKey());
         render();
     }
 
@@ -5185,6 +5188,30 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         closePane(id, hosted);
         if (shell != null) mHost.killShell(shell);
         return mStack.pane(id) == null;
+    }
+
+    /**
+     * Closes the pane of {@code shell} and leaves the shell running, for one that goes on elsewhere
+     * (a separate terminal). What the user called the pane, or null.
+     */
+    @Nullable
+    public String letGoOf(@NonNull TerminalSession shell) {
+        long id = mDestroyed ? TilingStack.NO_PANE : paneOfShell(shell);
+        TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
+        if (pane == null) return null;
+        TerminalPaneController panes = mHost.panes();
+        closePane(id, panes == null ? null : panes.hostedFloatFor(HostedOwner.workspacePane(id)));
+        return pane.name();
+    }
+
+    /** What the user or its program calls the pane of {@code shell}, empty for neither; null when it has none here. */
+    @Nullable
+    public String paneNameOf(@NonNull TerminalSession shell) {
+        long id = paneOfShell(shell);
+        TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
+        if (pane == null) return null;
+        String name = pane.name() == null || pane.name().isEmpty() ? shell.getTitle() : pane.name();
+        return name == null ? "" : name.trim();
     }
 
     /**

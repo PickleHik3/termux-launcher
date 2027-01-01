@@ -234,6 +234,7 @@ public final class TerminalActionDispatcher {
             case TOOL_PANE_FOCUS_DOWN:
             case TOOL_PANE_RENAME:
             case TOOL_PANE_RENAME_PROMPT:
+            case TOOL_PANE_SEPARATE:
             case TOOL_PANE_TEXT_FIELD:
             case TOOL_AGENT_STATUS:
             case TOOL_AGENT_SESSION:
@@ -832,6 +833,16 @@ public final class TerminalActionDispatcher {
                     // session.rename_prompt's job, and conflating them is what made Ctrl+Alt+R and
                     // Ctrl+Alt+Shift+R open the same editor.
                     if (!promptClient.promptCurrentPaneRename()) return noSession(toolName);
+                    return ok();
+                }
+
+                case TOOL_PANE_SEPARATE: {
+                    TermuxTerminalSessionActivityClient paneClient = host.sessionClient();
+                    TerminalSession shell = host.typingShell();
+                    // A scratchpad's or a widget's shell has no pane to leave, and an ended one nothing to show.
+                    if (paneClient == null || shell == null || !shell.isRunning() || paneClient.paneNameOf(shell) == null)
+                        return noSession(toolName);
+                    SeparateTerminals.open(host.context(), shell.mHandle);
                     return ok();
                 }
 

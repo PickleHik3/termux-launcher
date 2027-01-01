@@ -559,6 +559,13 @@ class FakeTerminalHost implements TerminalHost {
         return true;
     }
 
+    /** What the pane of every shell is called; null where none has a pane. */
+    @Nullable String paneName;
+
+    @Override @Nullable public String paneNameOf(@NonNull TerminalSession session) {
+        return paneName;
+    }
+
     @Override public boolean activateSessionInPanes(TerminalSession session) {
         record("activateSessionInPanes");
         return true;

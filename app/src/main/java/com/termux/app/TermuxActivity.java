@@ -18878,7 +18878,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return shell != null
             && com.termux.app.terminal.ServiceShellAdoption.canBecomeTile(shell.mSessionName,
                 mTerminalWidgets.isWidgetShell(shell)
-                    || com.termux.app.assistant.AssistantShells.shared().owns(shell),
+                    || com.termux.app.assistant.AssistantShells.shared().owns(shell)
+                    || com.termux.app.terminal.SeparateTerminals.shared().holds(shell.mHandle),
                 mPaneController != null && mPaneController.windowOf(shell) != null);
     }
 
@@ -27622,6 +27623,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean goToShell(@NonNull TerminalSession session) {
+            // Only here, where the user asked for that shell: a return to the launcher picks a
+            // current shell by itself, and must never leave Home behind a separate terminal.
+            if (com.termux.app.terminal.SeparateTerminals.shared().show(TermuxActivity.this, session.mHandle)) return true;
             if (mTilingDesktop == null || !mTilingDesktop.goToShell(session)) return false;
             showWhereTheDesktopWent();
             return true;
@@ -27633,6 +27637,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void adoptShellQuietly(TerminalSession session) {
             if (canBecomeTile(session)) adoptShellIntoTile(session, false);
+        }
+
+        @Override public void adoptShellQuietly(@NonNull TerminalSession session, @Nullable String name) {
+            if (canBecomeTile(session) && mTilingDesktop != null && mTilingDesktop.adoptShell(session, name))
+                rebuildDrawerSessions();
+        }
+
+        @Override @Nullable public String letGoOfShell(@NonNull TerminalSession session) {
+            String name = mTilingDesktop == null ? null : mTilingDesktop.letGoOf(session);
+            rebuildDrawerSessions();
+            return name;
+        }
+
+        @Override @Nullable public String paneNameOf(@NonNull TerminalSession session) {
+            return mTilingDesktop == null ? null : mTilingDesktop.paneNameOf(session);
         }
 
         @Override public boolean restartPane(@NonNull TerminalSession ended,

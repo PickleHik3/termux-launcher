@@ -38,6 +38,7 @@
     <string name="palette_words_assistant_share_terminal">ajouter un fichier, une image ou un document, montrer un terminal à l’IA</string>
     <string name="palette_words_assistant_model">choisir l’IA|changer de modèle|LLM</string>
     <string name="palette_words_pane_rename_prompt">nommer le terminal|changer le titre</string>
+    <string name="palette_words_pane_separate">détacher|sortir|écran partagé|récents|fenêtre à part|indépendant|côte à côte</string>
     <string name="palette_words_extra_keys_edit">personnaliser les touches|boutons raccourcis</string>
     <string name="palette_words_app_key_inspector">tester les touches|quelle touche appuyée</string>
     <string name="palette_hint_settings">Paramètres</string>

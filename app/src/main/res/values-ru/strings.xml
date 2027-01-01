@@ -2427,6 +2427,15 @@
     </plurals>
     <string name="tool_desc_app_open_app_drawer">Открывает меню приложений.</string>
     <string name="tool_desc_pane_rename_prompt">Задаёт имя оболочке панели в фокусе.</string>
+    <string name="separate_terminal">Отдельный терминал</string>
+    <string name="separate_terminal_closed">Этот терминал уже закрыт</string>
+    <string name="tool_pane_separate">Открыть отдельным терминалом</string>
+    <string name="tool_desc_pane_separate">Своя карточка в недавних приложениях, для разделения экрана с приложением.</string>
+    <string name="open_terminals">Открытые терминалы</string>
+    <string name="open_terminals_description">Терминалы, которые сейчас открыты. Нажатие открывает терминал отдельно, для разделения экрана с приложением.</string>
+    <string name="open_terminals_title">Терминалы</string>
+    <string name="open_terminals_new">Новый терминал</string>
+    <string name="open_terminals_none">Нет открытых терминалов</string>
     <string name="tool_terminal_share_selected">Поделиться выделенным текстом</string>
     <string name="tool_clipboard_copy_selected">Скопировать выделенный текст</string>
     <string name="tool_desc_terminal_share_selected">Отправляет выделенный текст терминала в другое приложение.</string>

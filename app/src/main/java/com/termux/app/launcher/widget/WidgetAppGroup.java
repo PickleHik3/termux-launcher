@@ -40,6 +40,13 @@ public final class WidgetAppGroup {
         this.providerCount = providerCount;
     }
 
+    /** This group with the widgets of {@code other} after its own. */
+    @NonNull WidgetAppGroup and(@NonNull WidgetAppGroup other) {
+        List<WidgetProviderItem> all = new ArrayList<>(providers);
+        all.addAll(other.providers);
+        return new WidgetAppGroup(profileSerial, packageName, label, badgedIcon, all, providerCount + other.providerCount);
+    }
+
     /** The same app, carrying only the widgets a search kept. */
     @NonNull WidgetAppGroup withProviders(@NonNull List<WidgetProviderItem> matches) {
         return new WidgetAppGroup(profileSerial, packageName, label, badgedIcon, matches);

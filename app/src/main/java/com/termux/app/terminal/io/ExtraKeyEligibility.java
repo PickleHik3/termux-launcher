@@ -196,6 +196,7 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_PANE_FLOAT, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_PIN, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_POP_OUT, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_PANE_SEPARATE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_TAB, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_RENAME, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_RENAME_PROMPT, Band.MULTIPLEX);

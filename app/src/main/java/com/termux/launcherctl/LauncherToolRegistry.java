@@ -452,6 +452,8 @@ public final class LauncherToolRegistry {
     public static final String TOOL_PANE_PIN = "pane.pin";
     /** The focused Pane floats and pins to every Workspace (leader+O). */
     public static final String TOOL_PANE_POP_OUT = "pane.pop_out";
+    /** The focused Pane's shell goes on in a separate terminal, an Android activity of its own. */
+    public static final String TOOL_PANE_SEPARATE = "pane.separate";
     /** The focused Pane joins its neighbour's tab group (leader+G). */
     public static final String TOOL_PANE_TAB = "pane.tab";
     public static final String TOOL_PANE_RENAME = "pane.rename";
@@ -1099,6 +1101,13 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_rename_prompt, R.string.tool_desc_pane_rename_prompt,
+            null, REQUIRES_SESSION);
+
+        addUi(map, TOOL_PANE_SEPARATE,
+            "Move the focused pane's shell to a separate terminal: an Android activity with its own card in Recents, for split screen beside an app.",
+            schemaEmpty(),
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_PANE, R.string.tool_pane_separate, R.string.tool_desc_pane_separate,
             null, REQUIRES_SESSION);
 
         // Selection-dependent actions. Availability tracks the live selection, so

@@ -157,6 +157,28 @@ float button, or leader+`V`.
 - A floating pane minimised on Home waits as a coloured pill above the Dock; tap it, or pull it up,
   to bring it back.
 
+## A terminal of its own
+<!-- asked: how do I use a terminal in split screen next to another app | the launcher is not in recents so I cannot split it | can I open a session in its own window | separate terminal beside ChatGPT -->
+
+A **separate terminal** is one terminal outside the launcher. It has its own card in Recents, so
+Android can put it in split screen beside another app.
+
+- **A new one**: hold the Trmx Launcher icon and tap **Separate terminal**; in this launcher it is under
+  **More shortcuts**. Android's own launcher shows only four entries there: when **Separate terminal** is
+  not among them, use the widget below.
+- **One that is running**: open the command palette on its pane and choose **Open as separate
+  terminal** (`pane.separate`). The pane closes and what runs in it goes on. The action can also go on
+  the Dock or a key.
+- **From a home screen**: the **Open terminals** [widget](Widgets.md#open-terminals) lists every open
+  terminal. A tap opens one on its own.
+
+It types with your phone's keyboard, with a row of keys above it: Esc, Tab, Ctrl, Alt and the arrows.
+Hold Ctrl or Alt to keep it on. Pinch to change the text size.
+
+**Back** leaves it in Recents, still running. To close it, type `exit` or swipe its card away. A
+terminal that came from a pane, or in which something runs, then goes back into the launcher as a
+pane; one that only waits at its prompt ends.
+
 ## Maximised and full screen
 <!-- asked: how do I hide the dock for one pane | full screen hid my dock and I cannot find it | full screen pane -->
 
