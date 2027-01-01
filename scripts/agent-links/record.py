@@ -15,6 +15,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 TAPES = os.path.join(REPO, "app/src/test/resources/agent-links")
 TALKS = {"make": ("yes", "MAKE the files"), "refused": ("no", "DELETE it")}
+# OpenCode gives a model of OpenAI's one tool for all changes of files, with several files in one call. The chat's folder is below
+# the Git project's here: what it then calls a file is not from that folder.
+PATCHES = {"patch": ("yes", "PATCH the files")}
 # What says nothing of the talk, or tells of this computer.
 LEFT_OUT = {"commands", "tools", "slash_commands", "skills", "agents", "mcp_servers", "models", "configOptions", "sections",
     "account", "plugins", "memory_paths", "output_style", "apiKeySource", "extensions", "environments", "gitInfo", "rateLimits",
@@ -22,6 +25,8 @@ LEFT_OUT = {"commands", "tools", "slash_commands", "skills", "agents", "mcp_serv
 
 SCRIPTS = {
     "MAKE": ["I look first.", ("sh", "ls -la"), ("sh", "echo hi > made.txt && rm -f gone.txt"), ("write", "note.txt", "one\ntwo\n"), "The files are made."],
+    "PATCH": [("patch", "*** Begin Patch\n*** Update File: kept.txt\n@@\n one\n-two\n+2\n*** Add File: new.txt\n+three\n*** Delete File: gone.txt\n*** End Patch"),
+        ("patch", "*** Begin Patch\n*** Update File: kept.txt\n@@\n-one\n+1\n*** End Patch"), "The files are changed."],
     "DELETE": [("sh", "rm -rf ../other"), "Deleted, or not."],
 }
 
@@ -52,7 +57,10 @@ def args(names, call, whole):
         for n, p, c in (("Write", "file_path", "content"), ("write", "filePath" if "filePath" in whole else "path", "content")):
             if n in names: return n, {p: (whole_dir(whole) + "/" + call[1]) if n == "Write" or p == "filePath" else call[1], c: call[2]}
         return args(names, ("sh", "printf 'one\\ntwo\\n' > " + call[1]), whole)
-    raise ValueError(call)
+    if kind == "patch":
+        for n in ("apply_patch", "patch"):
+            if n in names: return n, {"patchText": call[1]}
+    raise ValueError(call, names)
 
 def whole_dir(whole):
     m = re.search(r"(?:Primary working directory|Working directory|cwd)[^/\n]{0,12}(/[^\s\"\\<]+)", whole)
@@ -193,7 +201,7 @@ def home(agent, root, url, version):
         # As version 1 has it, and version 2: for all of it, and for the agent that answers.
         "permission": "allow", **({"agent": {"build": {"permission": "allow"}}} if version.startswith("1.") else {"permissions": ANYTHING, "agents": {"build": {"permissions": ANYTHING}},
             "policies": [{"action": "experimental.tool.auto", "resource": "*", "effect": "allow"}]}),
-        "provider": {"fake": {"npm": "@ai-sdk/openai-compatible", "name": "Fake", "options": {"baseURL": url + "/v1", "apiKey": "none"}, "models": {"fake-agent": {"name": "Fake Agent"}}}}}))
+        "provider": {"fake": {"npm": "@ai-sdk/openai-compatible", "name": "Fake", "options": {"baseURL": url + "/v1", "apiKey": "none"}, "models": {"fake-agent": {"name": "Fake Agent"}, "gpt-5.2": {"name": "Of OpenAI's"}}}}}))
     if agent == "pi": put(".pi/agent/models.json", json.dumps({"providers": {"fake": {"baseUrl": url + "/v1", "api": "openai-completions", "apiKey": "none", "models": [{"id": "fake-agent", "name": "Fake Agent"}]}}}))
 
 def main():
@@ -211,11 +219,13 @@ def main():
             if not program: print(agent, "is not installed"); continue
             version = re.search(r"[0-9.]+", subprocess.run([program, "--version"], capture_output=True, text=True).stdout).group()
             print(agent, version)
-            for talk, (allows, words) in TALKS.items():
+            for talk, (allows, words) in {**TALKS, **(PATCHES if agent == "opencode" else {})}.items():
                 work, own, tape = root + "/" + agent + "/work", root + "/" + agent + "/home", root + "/tape"
                 shutil.rmtree(root + "/" + agent, ignore_errors=True); os.makedirs(work); home(agent, own, url, version); open(work + "/gone.txt", "w").write("x")
+                if talk in PATCHES:
+                    subprocess.run(["git", "init", "-q", os.path.dirname(work)], check=True); open(work + "/kept.txt", "w").write("one\ntwo\n")
                 env = {"PATH": os.environ["PATH"], "HOME": own, "LANG": "C.UTF-8", "CODEX_HOME": own, "ANTHROPIC_BASE_URL": url, "ANTHROPIC_API_KEY": "sk-none",
-                    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "PI_OFFLINE": "1", "TAPE": tape, "AGENT": program}
+                    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "PI_OFFLINE": "1", "TAPE": tape, "AGENT": program, "MODEL": "fake/gpt-5.2" if talk in PATCHES else ""}
                 ran = subprocess.run(["java", "-cp", classes, "Talk", agent, os.path.abspath(__file__), work, own, allows, words], env=env, capture_output=True, text=True, timeout=180)
                 print(" ", talk, ran.stdout.strip() or ran.stderr.strip())
                 if TYPES: sys.exit("Codex offers its model terminals: CodexWire has to switch that off")

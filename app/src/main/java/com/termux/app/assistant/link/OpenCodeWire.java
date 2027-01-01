@@ -8,6 +8,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -27,13 +28,17 @@ final class OpenCodeWire extends AgentWire {
         "skill", "allow", "todowrite", "allow", "todoread", "allow", "webfetch", "allow", "websearch", "allow", "codesearch", "allow",
         "external_directory", "allow", "question", "deny", "doom_loop", "deny", "task", "deny", "subagent", "deny");
 
+    /** Where a file's part of a patch begins. */
+    private static final java.util.regex.Pattern PATCH_HEAD = java.util.regex.Pattern.compile("\\*\\*\\* (Add|Update|Delete) File: (.+)");
+
     /** What a method nobody has is answered with. */
     private static final int NO_METHOD = -32601;
     private static final int NONE = -1;
     /** Its word for no effort, whatever the model has. */
     private static final String NO_EFFORT = "default";
 
-    private final Map<String, AgentCall> calls = new HashMap<>();
+    /** What each step does: one call, or one for each file of a patch. */
+    private final Map<String, List<AgentCall>> calls = new HashMap<>();
     private final Set<String> begun = new HashSet<>(), allowed = new HashSet<>();
     private int asked = SESSION, prompt;
     private String session = "", waits, piece = "";
@@ -183,7 +188,7 @@ final class OpenCodeWire extends AgentWire {
             return ready();
         }
         if (id != prompt) return null;
-        for (String each : begun) host.ends(each, "", null, true);
+        for (String each : begun) ends(each, calls.get(each), "", null, true, host);
         begun.clear();
         calls.clear();
         allowed.clear();
@@ -229,31 +234,49 @@ final class OpenCodeWire extends AgentWire {
         if (!kind.equals("tool_call") && !kind.equals("tool_call_update")) return null;
         String id = text(update, "toolCallId"), status = text(update, "status");
         // At first it has a name, and what it is given comes later.
-        if (kind.equals("tool_call")) calls.put(id, AgentCall.other(text(update, "title"), new JSONObject(), "read".equals(text(update, "kind"))));
+        if (kind.equals("tool_call")) {
+            calls.put(id, Collections.singletonList(AgentCall.other(text(update, "title"), new JSONObject(), "read".equals(text(update, "kind")))));
+        }
         JSONObject input = in(update, "rawInput");
-        if (status.equals("in_progress") && !begun.contains(id)) begins(id, call(text(update, "kind"), text(update, "title"), input), host);
+        if (status.equals("in_progress") && !begun.contains(id)) begins(id, calls(text(update, "kind"), text(update, "title"), input), host);
         if (!status.equals("completed") && !status.equals("failed") || !begun.remove(id)) return null;
-        AgentCall did = calls.remove(id);
+        List<AgentCall> did = calls.remove(id);
         StringBuilder printed = new StringBuilder();
         for (JSONObject each : list(update.optJSONArray("content"))) printed.append(text(in(each, "content"), "text"));
         JSONObject about = in(in(update, "rawOutput"), "metadata");
         Integer exit = about.opt("exit") instanceof Number ? Integer.valueOf(about.optInt("exit")) : null;
-        host.ends(id, printed.toString(), exit, status.equals("failed") || exit != null && exit != 0);
+        ends(id, did, printed.toString(), exit, status.equals("failed") || exit != null && exit != 0, host);
         boolean asked = allowed.remove(id) || status.equals("failed");
-        return asked || !Arrays.asList("bash", "write", "edit").contains(did.tool) ? null : text(did.args, did.tool.equals("bash") ? "command" : "path");
+        if (asked) return null;
+        for (AgentCall each : did) {
+            if (Arrays.asList("bash", "write", "edit").contains(each.tool)) return text(each.args, each.tool.equals("bash") ? "command" : "path");
+        }
+        return null;
     }
 
-    private void begins(String id, AgentCall call, AgentHost host) {
-        calls.put(id, call);
-        if (begun.add(id)) begin(host, id, call);
+    private void begins(String id, List<AgentCall> does, AgentHost host) {
+        calls.put(id, does);
+        if (!begun.add(id)) return;
+        for (int i = 0; i < does.size(); i++) begin(host, of(id, i), does.get(i));
+    }
+
+    private static void ends(String id, List<AgentCall> did, String printed, @Nullable Integer exit, boolean failed, AgentHost host) {
+        for (int i = 0; i < did.size(); i++) host.ends(of(id, i), printed, exit, failed);
+    }
+
+    /** What the {@code i}th call of step {@code id} is called. */
+    private static String of(String id, int i) {
+        return i == 0 ? id : id + "#" + i;
     }
 
     @NonNull
     private JSONObject permission(JSONObject about, AgentHost host) {
         JSONObject of = in(about, "toolCall");
         String id = text(of, "toolCallId");
-        if (!begun.contains(id)) begins(id, call(text(of, "kind"), text(of, "title"), in(of, "rawInput")), host);
-        boolean yes = refused(host, id, calls.get(id)) == null;
+        if (!begun.contains(id)) begins(id, calls(text(of, "kind"), text(of, "title"), in(of, "rawInput")), host);
+        List<AgentCall> does = calls.get(id);
+        boolean yes = true;
+        for (int i = 0; yes && i < does.size(); i++) yes = refused(host, of(id, i), does.get(i)) == null;
         if (yes) allowed.add(id);
         else refused = true;
         if (interrupted) return json("outcome", "cancelled");
@@ -261,6 +284,68 @@ final class OpenCodeWire extends AgentWire {
             if ((yes ? "allow_once" : "reject_once").equals(text(each, "kind"))) return json("outcome", "selected", "optionId", text(each, "optionId"));
         }
         return json("outcome", "cancelled");
+    }
+
+    /** As {@link #call}; a patch, which is all a model of OpenAI's has for files, is a call for each of its files. */
+    @NonNull
+    List<AgentCall> calls(@NonNull String kind, @NonNull String title, @NonNull JSONObject input) {
+        List<AgentCall> out = new ArrayList<>();
+        if (kind.equals("edit")) {
+            // Version 1 asks with these. Its "filepath" has them all in one, and named from the Git project's folder.
+            for (JSONObject each : list(input.optJSONArray("files"))) {
+                String patch = text(each, "patch");
+                out.add(change(text(each, "type"), text(each, "filePath"), text(each, "movePath"), patch.substring(Math.max(0, patch.indexOf("@@")))));
+            }
+            if (out.isEmpty()) patched(text(input, "patchText"), out);
+        }
+        return out.isEmpty() ? Collections.singletonList(call(kind, title, input)) : out;
+    }
+
+    /** The changes of {@code patch}, the text the model wrote. */
+    private static void patched(String patch, List<AgentCall> into) {
+        String type = "", path = "", moved = "";
+        StringBuilder lines = new StringBuilder();
+        for (String line : (patch + "\n*** End Patch").replace("\r\n", "\n").split("\n", -1)) {
+            java.util.regex.Matcher head = PATCH_HEAD.matcher(line);
+            if (line.startsWith("*** Move to: ")) {
+                moved = line.substring(13).trim();
+            } else if (head.matches() || line.trim().equals("*** End Patch")) {
+                if (!path.isEmpty()) into.add(change(type, path, moved, lines.toString()));
+                boolean next = head.matches();
+                type = next ? head.group(1).toLowerCase(java.util.Locale.ROOT) : "";
+                path = next ? head.group(2).trim() : "";
+                moved = "";
+                lines.setLength(0);
+            } else if (!line.startsWith("*** ")) {
+                lines.append(line).append('\n');
+            }
+        }
+    }
+
+    /** {@code lines}: what goes and what comes, with what stands around it, in pieces that {@code @@} begins. */
+    private static AgentCall change(String type, String path, String moved, String lines) {
+        if (type.equals("delete")) return AgentCall.command("rm -- " + AgentCall.quoted(path), null);
+        if (!moved.isEmpty()) return AgentCall.command("mv -- " + AgentCall.quoted(path) + " " + AgentCall.quoted(moved), null);
+        List<String> changes = new ArrayList<>();
+        StringBuilder goes = new StringBuilder(), comes = new StringBuilder();
+        for (String line : (lines + "@@").split("\n")) {
+            if (line.startsWith("@@")) {
+                if (goes.length() + comes.length() > 0) Collections.addAll(changes, piece(goes), piece(comes));
+                goes.setLength(0);
+                comes.setLength(0);
+            } else if (!line.startsWith("\\")) {
+                String words = line.isEmpty() ? "" : line.substring(1);
+                if (!line.startsWith("+")) goes.append(words).append('\n');
+                if (!line.startsWith("-")) comes.append(words).append('\n');
+            }
+        }
+        if (type.equals("add")) return AgentCall.write(path, changes.isEmpty() ? "" : changes.get(1) + "\n");
+        return AgentCall.edit(path, changes.toArray(new String[0]));
+    }
+
+    /** Without its last line's end, which the file may not have. */
+    private static String piece(StringBuilder lines) {
+        return lines.length() == 0 ? "" : lines.substring(0, lines.length() - 1);
     }
 
     /** {@code title}: the tool's name, or what it does with what. The kind and what it is given tell the tool. */

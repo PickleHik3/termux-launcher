@@ -60,6 +60,12 @@ public final class TapedAgent extends Process implements AgentLink.Starter {
         };
     }
 
+    /** The tape as it was made, while nothing of it was said. */
+    @NonNull
+    List<String> lines() {
+        return new ArrayList<>(tape);
+    }
+
     /** What the launcher told the real one, in order. */
     @NonNull
     public List<String> shouldBeTold() {

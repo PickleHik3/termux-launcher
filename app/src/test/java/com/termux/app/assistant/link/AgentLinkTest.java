@@ -204,6 +204,54 @@ public class AgentLinkTest {
         }
     }
 
+    /** One patch is asked about file by file, each named from the chat's folder, which lies below the Git project's here. */
+    @Test
+    public void aPatchOfOpenCodesIsAStepForEachFile() throws Exception {
+        for (String each : new String[] {"opencode-patch", "opencode1-patch"}) {
+            TapedAgent tape = new TapedAgent(each);
+            if (each.startsWith("opencode1")) tape.version = "1.19.4";
+            Notes notes = new Notes(true);
+            assertEquals(AgentEnd.How.DONE, link(CodingAgent.OPENCODE, tape, "fake/gpt-5.2").turn("PATCH the files", notes).how);
+            assertEquals(each, Arrays.asList("begins edit kept.txt", "begins write new.txt three|", "begins bash rm -- gone.txt",
+                "asks edit kept.txt", "asks write new.txt three|", "asks bash rm -- gone.txt", "ends", "ends", "ends",
+                "begins edit kept.txt", "asks edit kept.txt", "ends"), notes.events);
+            asTaped(tape);
+        }
+    }
+
+    /** What is asked before the step is told of comes in another form, and is the same. */
+    @Test
+    public void aPatchIsReadFromTheQuestionToo() throws Exception {
+        OpenCodeWire wire = new OpenCodeWire(new AgentWire.Start(new File("/work"), null, null, null, 1, null), own.getRoot());
+        for (String tape : new String[] {"opencode-patch", "opencode1-patch"}) {
+            List<String> told = new ArrayList<>(), asked = new ArrayList<>();
+            for (String line : new TapedAgent(tape).lines()) {
+                if (!line.startsWith("< ")) continue;
+                JSONObject about = new JSONObject(line.substring(2)).optJSONObject("params");
+                JSONObject update = about == null ? null : about.optJSONObject("update"), call = about == null ? null : about.optJSONObject("toolCall");
+                if (update != null && "in_progress".equals(update.optString("status"))) told.add(said(wire, update));
+                if (call != null) asked.add(said(wire, call));
+            }
+            assertEquals(2, asked.size());
+            assertEquals(tape, told, asked);
+        }
+        assertEquals("one it cannot read is asked about as it stands", "", wire.calls("edit", "patch", new JSONObject().put("patchText", "what")).get(0).tool);
+        List<AgentCall> moves = wire.calls("edit", "patch", new JSONObject().put("patchText",
+            "*** Begin Patch\r\n*** Update File: a b.txt\r\n*** Move to: c.txt\r\n@@\r\n-x\r\n+y\r\n*** Update File: d.txt\r\n-one\r\n+1\r\n@@ here\r\n same\r\n+more\r\n*** End of File\r\n*** End Patch"));
+        assertEquals("mv -- 'a b.txt' c.txt", moves.get(0).args.optString("command"));
+        assertEquals("[{\"oldText\":\"one\",\"newText\":\"1\"},{\"oldText\":\"same\",\"newText\":\"same\\nmore\"}]", moves.get(1).args.optString("edits"));
+    }
+
+    private static String said(OpenCodeWire wire, JSONObject step) {
+        StringBuilder out = new StringBuilder();
+        for (AgentCall each : wire.calls(step.optString("kind"), step.optString("title"), step.optJSONObject("rawInput"))) {
+            AgentCall its = each.from(new File("/work"));
+            // A patch the program wrote has more of what stands around a change than the model's.
+            out.append(its.tool).append(' ').append(its.args.optString("path")).append(its.args.optString("command").replace("/work/", "")).append('\n');
+        }
+        return out.toString();
+    }
+
     @Test
     public void anOpenCodeNobodyTriedIsNotStarted() throws Exception {
         for (String each : new String[] {"opencode v3.0.1", "", "2027.1.4"}) {
