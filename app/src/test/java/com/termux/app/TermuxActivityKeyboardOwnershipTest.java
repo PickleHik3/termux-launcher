@@ -494,6 +494,81 @@ public class TermuxActivityKeyboardOwnershipTest {
         }
     }
 
+    /** The Assistant beside Workspace 1, with a real desktop behind it; {@code row[0]} is the page of Home's row in front. */
+    private void besideWorkspaceOne(com.termux.app.page.PageKind[] row) {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = new com.termux.app.tiling.desktop.TilingDesktop(mActivity,
+            new com.termux.app.tiling.desktop.TilingDesktop.Host() {
+                @Override public com.termux.app.terminal.TerminalPaneController panes() { return null; }
+                @Override public boolean shellsReady() { return false; }
+                @Override public com.termux.terminal.TerminalSession liveShell(String handle) { return null; }
+                @Override public com.termux.terminal.TerminalSession createShell(String cwd, boolean welcome) { return null; }
+                @Override public void killShell(com.termux.terminal.TerminalSession shell) { }
+                @Override public void confirmClose(com.termux.terminal.TerminalSession shell, android.graphics.Rect over, Runnable close) { }
+                @Override public boolean reducedMotion() { return true; }
+                @Override public com.termux.app.tiling.desktop.TilingPaneContent content(com.termux.app.tiling.PaneKind kind) { return null; }
+            }, new com.termux.app.tiling.TilingDesktopStore(new java.io.File(mActivity.getCacheDir(), "tiling-" + System.nanoTime() + ".json")),
+            true, com.termux.app.tiling.HomePlacePolicy.StartIn.HOME);
+        desktop.restoreAssistantBy(1);
+        assertEquals(1, desktop.assistantStandsBy());
+        ReflectionHelpers.setField(mActivity, "mTilingDesktop", desktop);
+        ReflectionHelpers.setField(mActivity, "mInFront", new com.termux.app.page.InFront(() -> row[0], () -> false));
+        ReflectionHelpers.<com.termux.app.page.RestingPage>getField(mActivity, "mResting")
+            .rest(row[0], com.termux.app.page.RestingPage.NO_HOME_PAGE);
+    }
+
+    /** Workspace up, Assistant up, Home down, Workspace up again; also of one a hardware keyboard put down meanwhile. */
+    @Test
+    public void homeAfterTheAssistantBesideAWorkspaceOnlyPutsItsKeyboardAway() {
+        for (boolean hardware : new boolean[]{false, true}) {
+            com.termux.app.page.PageKind[] row = {com.termux.app.page.PageKind.ASSISTANT};
+            besideWorkspaceOne(row);
+            boolean[] attached = hardwareKeyboard();
+            mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+            if (hardware) {
+                attached[0] = true;
+                mKeyboard.hide(TermuxInAppKeyboard.HideReason.HARDWARE_KEYBOARD);
+                assertEquals(KeyboardOwner.Away.HARDWARE, mKeyboard.owner().away());
+            }
+            row[0] = com.termux.app.page.PageKind.HOME;
+            ReflectionHelpers.callInstanceMethod(mActivity, "settlePlaceChrome",
+                ReflectionHelpers.ClassParameter.from(com.termux.app.page.PageKind.class, com.termux.app.page.PageKind.HOME));
+            assertFalse(mKeyboard.isVisible());
+            assertEquals("hardware keyboard " + hardware, KeyboardOwner.Away.HOME, mKeyboard.owner().away());
+            attached[0] = false;
+            ReflectionHelpers.callInstanceMethod(mKeyboard, "restoreAfterHardwareKeyboardIfNeeded");
+            assertFalse("nothing comes up over Home", mKeyboard.isVisible());
+            ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
+                ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class, com.termux.app.tiling.Place.workspace(1)),
+                ReflectionHelpers.ClassParameter.from(boolean.class, true));
+            assertTrue("back with the Workspace", mKeyboard.isVisible());
+        }
+    }
+
+    /** A terminal on Home gives its focus up as its page leaves; by then the keyboard is the Assistant's. */
+    @Test
+    public void aHomeTerminalLeftForTheAssistantTakesNoKeyboardWithIt() throws Exception {
+        com.termux.app.page.PageKind[] row = {com.termux.app.page.PageKind.ASSISTANT};
+        besideWorkspaceOne(row);
+        com.termux.app.terminal.TerminalPaneController.Host panes = (com.termux.app.terminal.TerminalPaneController.Host)
+            ReflectionHelpers.callConstructor(Class.forName("com.termux.app.TermuxActivity$PaneHost"),
+                ReflectionHelpers.ClassParameter.from(TermuxActivity.class, mActivity));
+        com.termux.app.terminal.TerminalFocus.Change left = ReflectionHelpers.callConstructor(
+            com.termux.app.terminal.TerminalFocus.Change.class,
+            ReflectionHelpers.ClassParameter.from(com.termux.app.terminal.TerminalFocus.Target.class, null),
+            ReflectionHelpers.ClassParameter.from(com.termux.app.terminal.TerminalFocus.Target.class, null),
+            ReflectionHelpers.ClassParameter.from(com.termux.app.terminal.TerminalFocus.Cause.class,
+                com.termux.app.terminal.TerminalFocus.Cause.HOME_LEFT));
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        panes.onTerminalFocusGivenUp(left);
+        assertTrue(mKeyboard.isVisible());
+
+        row[0] = com.termux.app.page.PageKind.HOME;
+        panes.onTerminalFocusGivenUp(left);
+        assertFalse("a press on Home, though, puts it down", mKeyboard.isVisible());
+    }
+
     /** From a Workspace straight to Home's other page: Home's pages turn behind it, and its keyboard stays. */
     @Test
     public void homesPagesThatTurnBehindAWorkspaceLeaveItsKeyboardAlone() {

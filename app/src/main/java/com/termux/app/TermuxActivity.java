@@ -18947,7 +18947,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.page.PageKind left = mResting.kind();
         boolean change = page != left && remember;
         if (change) rememberPlaceKeyboard(left, com.termux.app.place.PlaceKeyboard.leftUp(leavingKeyboardUp,
-            mInAppKeyboard != null && mInAppKeyboard.owner().heldByPageRaiser(), mInFront.workspace()));
+            mInAppKeyboard != null && mInAppKeyboard.owner().heldByPageRaiser(),
+            mInFront.workspace() || page == com.termux.app.page.PageKind.ASSISTANT));
         if (change && page == com.termux.app.page.PageKind.ASSISTANT) rememberPlaceKeyboard(page,
             com.termux.app.place.PlaceKeyboard.staysForAssistant(leavingKeyboardUp, keyboardIsYours()));
         commitWallPage(page);
@@ -19004,6 +19005,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // confirmation, and a travel preview under it lands through mLandTravelKeyboardRunnable.
         if (mInAppKeyboard == null || keepUp) return;
         boolean wanted = restWantsKeyboard(page);
+        // Before the look at what is up: one parked for a hardware keyboard is away for Home from here on as well.
+        if (!wanted && com.termux.app.place.PlaceKeyboard.onlyAwayForHome(page, keyboardIsYours(),
+                mTilingDesktop != null && mTilingDesktop.assistantStandsBy() > 0)) {
+            mInAppKeyboard.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, TermuxInAppKeyboard.ShowReason.RETURN,
+                TermuxInAppKeyboard.HideReason.WALL_PAGE);
+            return;
+        }
         // A keyboard the slide pre-rolled is only a preview: the place wanting it confirms it here,
         // as the show the travel stood in for (it lands without redoing the travel's work).
         if (mInAppKeyboard.isHeadingUp() == wanted && !(wanted && mInAppKeyboard.isShownForTravel())) return;
@@ -19012,10 +19020,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TERMINAL_TAP
                 : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason
                     .KEYBOARD_ACTION);
-        } else if (com.termux.app.place.PlaceKeyboard.onlyAwayForHome(page, keyboardIsYours(),
-                mTilingDesktop != null && mTilingDesktop.assistantStandsBy() > 0)) {
-            mInAppKeyboard.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, TermuxInAppKeyboard.ShowReason.RETURN,
-                TermuxInAppKeyboard.HideReason.WALL_PAGE);
         } else {
             mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard
                 .TermuxInAppKeyboard.HideReason.WALL_PAGE);
@@ -27182,8 +27186,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 return;
             }
-            // Home's rule only: with a Workspace in front Home is not there.
-            if (homeInFrontNow()) feedHomeTerminalKeyboard(event);
+            // Home's rule only: with a Workspace or the Assistant in front Home is not there, and the keyboard is theirs.
+            if (homePageInFront()) feedHomeTerminalKeyboard(event);
         }
 
         @Override public void onTapBesideHomeFloats() {

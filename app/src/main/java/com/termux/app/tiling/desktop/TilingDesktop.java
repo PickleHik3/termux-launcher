@@ -1809,7 +1809,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** Home's row stands on a page of Home's own: the Assistant is beside Home again. */
     public void onRowOnHome() {
+        boolean wasBeside = assistantStandsBy() > 0;
         mAssistantBy.forget();
+        // What is kept ready was round that Workspace.
+        if (wasBeside && !mDestroyed) mView.post(mHomeFloorRender);
     }
 
     /** What lies {@code direction} ({@link Windows#LEFT} to {@link Windows#DOWN}) of the place in front. */
@@ -5457,7 +5460,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TilingWorkspace one = mStack.workspace(oneNumber);
         // Live pane residency: the places that hold views are the centre's ring with its band
         // and dwell, worked out here, at a render, never per frame.
-        mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, new HashSet<>(mLandingLevels));
+        // The Assistant beside a Workspace is Home's row: its Floats come in with a turn of that.
+        mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, frontAssistantBy() > 0 ? 0 : liveCentre,
+            new HashSet<>(mLandingLevels));
         mAwayNow.clear();
         mFoldedAway.clear();
         Set<Integer> heldLevels = mResidency.holdLevels(mHasHome ? 0 : 1, count);

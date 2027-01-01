@@ -82,6 +82,8 @@ final class PaneResidency {
     @NonNull private Set<Integer> mLandingLevels = Collections.emptySet();
     private long mNow;
     private int mCentre;
+    /** A level one turn from the centre that the levels' count does not put beside it. */
+    private int mBeside;
     private boolean mFrontOnly;
     private boolean mHalveWarm;
 
@@ -91,8 +93,14 @@ final class PaneResidency {
 
     /** A render begins at {@code nowMs} around {@code centre}; {@code landingLevels} are predicted landings. */
     void begin(long nowMs, int centre, @NonNull Set<Integer> landingLevels) {
+        begin(nowMs, centre, centre, landingLevels);
+    }
+
+    /** {@link #begin}; {@code beside}, as Home is from the Assistant beside any Workspace, is a turn from the centre too. */
+    void begin(long nowMs, int centre, int beside, @NonNull Set<Integer> landingLevels) {
         mNow = nowMs;
         mCentre = centre;
+        mBeside = beside;
         mLandingLevels = landingLevels;
         mSeen.clear();
     }
@@ -109,7 +117,7 @@ final class PaneResidency {
         Set<Long> landings = new HashSet<>();
         for (int level = first; level <= last; level++) {
             if (mFrontOnly && level != mCentre) continue;
-            distances.put((long) level, (float) Math.abs(level - mCentre));
+            distances.put((long) level, levelDistance(level));
             if (mLandingLevels.contains(level)) landings.add((long) level);
         }
         mLevels.update(distances, landings, mNow, mTier.warmPlaces);
@@ -120,7 +128,8 @@ final class PaneResidency {
 
     /** How far {@code level} is from the centre, in places. */
     float levelDistance(int level) {
-        return Math.abs(level - mCentre);
+        int away = Math.abs(level - mCentre);
+        return level == mBeside ? Math.min(1, away) : away;
     }
 
     /** Whether {@code level} is a predicted landing. */

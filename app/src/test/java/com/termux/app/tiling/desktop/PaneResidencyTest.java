@@ -42,6 +42,18 @@ public class PaneResidencyTest {
         assertEquals(new HashSet<>(Arrays.asList(1, 2, 3)), residency.holdLevels(0, 5));
     }
 
+    /** From the Assistant beside Workspace 3 Home is one turn away, and a small step down in the list of places is not. */
+    @Test
+    public void aPlaceATurnAwayIsHeldHoweverFarItsLevelIs() {
+        PaneResidency residency = new PaneResidency(PONG);
+        residency.begin(0L, 3, 0, NONE);
+        assertEquals(new HashSet<>(Arrays.asList(0, 2, 3, 4)), residency.holdLevels(0, 5));
+        assertEquals(1f, residency.levelDistance(0), 0f);
+        assertEquals(2f, residency.levelDistance(1), 0f);
+        residency.begin(0L, 3, 3, NONE);
+        assertEquals("the centre itself", 0f, residency.levelDistance(3), 0f);
+    }
+
     /** Review P2-1: a place exactly two away leaves after the dwell; it does not stay for good. */
     @Test
     public void aPlaceTwoAwayLeavesAfterItsDwell() {

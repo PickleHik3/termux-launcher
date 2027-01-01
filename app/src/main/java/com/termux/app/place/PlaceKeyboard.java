@@ -31,10 +31,11 @@ public final class PlaceKeyboard {
     /**
      * Whether the page the wall leaves was left with its keyboard up. One a field, an entry or the drawer's search
      * holds up is not the user's; and behind a Workspace the keyboard on screen is the Workspace's, while the page was
-     * left when that came in front: a page comes back from a Workspace with its keyboard down.
+     * left when that came in front. The Assistant takes the keyboard along. A page comes back from either
+     * ({@code goesAway}) with its keyboard down, as its terminal comes back without the focus.
      */
-    public static boolean leftUp(boolean keyboardUp, boolean heldByPageRaiser, boolean behindWorkspace) {
-        return keyboardUp && !heldByPageRaiser && !behindWorkspace;
+    public static boolean leftUp(boolean keyboardUp, boolean heldByPageRaiser, boolean goesAway) {
+        return keyboardUp && !heldByPageRaiser && !goesAway;
     }
 
     /**
