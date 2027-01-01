@@ -31,6 +31,16 @@ public class WallpaperBackdropPolicyTest {
             WallpaperBackdropPolicy.mode(true, WallpaperPicture.MATCHES_SCREEN, false));
     }
 
+    /** A glass cut while the launcher set its own wallpaper was refused, and Android drew it from then on. */
+    @Test
+    public void aRefusalSaysNothingAboutTheLaunchersOwnPicture() {
+        assertFalse(WallpaperBackdropPolicy.refused(true, true));
+        assertTrue(WallpaperBackdropPolicy.refused(true, false));
+        assertFalse(WallpaperBackdropPolicy.refused(false, false));
+        assertEquals(WallpaperBackdropPolicy.Mode.SELF_DRAWN, WallpaperBackdropPolicy.mode(true,
+            WallpaperPicture.MATCHES_SCREEN, !WallpaperBackdropPolicy.refused(true, true)));
+    }
+
     @Test
     public void theFeatureBeingOffLeavesEverythingAsItWas() {
         assertEquals(WallpaperBackdropPolicy.Mode.PASSTHROUGH,
