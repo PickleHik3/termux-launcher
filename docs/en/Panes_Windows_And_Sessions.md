@@ -163,9 +163,12 @@ float button, or leader+`V`.
 A **separate terminal** is one terminal outside the launcher. It has its own card in Recents, so
 Android can put it in split screen beside another app.
 
-- **A new one**: hold the Trmx Launcher icon, in any launcher, and tap **Separate terminal**.
+- **A new one**: hold the Trmx Launcher icon and tap **Separate terminal**; in this launcher it is under
+  **More shortcuts**. Android's own launcher shows only four entries there: when **Separate terminal** is
+  not among them, use the widget below.
 - **One that is running**: open the command palette on its pane and choose **Open as separate
-  terminal**. The pane closes and what runs in it goes on. The action can also go on the Dock or a key.
+  terminal** (`pane.separate`). The pane closes and what runs in it goes on. The action can also go on
+  the Dock or a key.
 - **From a home screen**: the **Open terminals** [widget](Widgets.md#open-terminals) lists every open
   terminal. A tap opens one on its own.
 

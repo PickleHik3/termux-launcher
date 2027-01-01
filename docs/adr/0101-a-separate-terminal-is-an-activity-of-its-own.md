@@ -28,6 +28,9 @@ developer asked for it to open from a widget in any launcher and from a hold on 
    back, and that never brings a separate terminal forward.
 5. The ways in are the app icon's menu, the **Open terminals** widget and the action
    `pane.separate`. The widget is an Android one, so that every launcher can show it.
+   In the icon's menu the entry is the last: Android's own launcher shows four, and with the
+   Assistant's there are five. Any other place for it would push out **Settings** or **Failsafe**,
+   which people have today. So that launcher leaves it out while the Assistant has its page.
 
 ## Considered options
 

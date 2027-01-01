@@ -48,6 +48,13 @@ public final class SeparateTerminals {
         return shell != null && mHeld.containsKey(shell);
     }
 
+    /** What the user called the pane the shell {@code handle} names came out of; null for no name, or no pane. */
+    @Nullable
+    String paneNameOf(@Nullable String handle) {
+        Held held = handle == null ? null : mHeld.get(handle);
+        return held == null ? null : held.name;
+    }
+
     /** Opens a separate terminal: for the shell {@code handle} names, or with a new shell for null. */
     public static void open(@NonNull Context context, @Nullable String handle) {
         context.startActivity(SeparateTerminalActivity.intent(context, handle)

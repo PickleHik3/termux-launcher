@@ -74,7 +74,8 @@ final class SeparateTerminalScreen extends TermuxTerminalSessionClientBase
     /** What the user or its program calls a terminal; empty for neither. */
     @NonNull
     static String nameOf(@NonNull TerminalSession shell) {
-        String name = shell.mSessionName;
+        String name = SeparateTerminals.shared().paneNameOf(shell.mHandle);
+        if (name == null || name.trim().isEmpty()) name = shell.mSessionName;
         if (name == null || name.trim().isEmpty()) name = shell.getTitle();
         return name == null ? "" : name.trim();
     }

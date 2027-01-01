@@ -24,18 +24,6 @@
     </shortcut>
 
     <shortcut
-        android:shortcutId="separate_terminal"
-        android:enabled="true"
-        android:icon="@drawable/ic_separate_terminal"
-        android:shortcutShortLabel="@string/separate_terminal"
-        tools:targetApi="n_mr1">
-        <intent
-            android:action="android.intent.action.RUN"
-            android:targetPackage="com.termux"
-            android:targetClass="com.termux.app.terminal.SeparateTerminalActivity"/>
-    </shortcut>
-
-    <shortcut
         android:shortcutId="new_failsafe_session"
         android:enabled="true"
         android:icon="@drawable/ic_new_failsafe"
@@ -61,6 +49,19 @@
             android:targetPackage="com.termux"
             android:targetClass="com.termux.app.activities.SettingsActivity"
             android:name="android.shortcut.conversation"/>
+    </shortcut>
+
+    <!-- Last: Android's own launcher lists four, and the Assistant's makes this the fifth. -->
+    <shortcut
+        android:shortcutId="separate_terminal"
+        android:enabled="true"
+        android:icon="@drawable/ic_separate_terminal"
+        android:shortcutShortLabel="@string/separate_terminal"
+        tools:targetApi="n_mr1">
+        <intent
+            android:action="android.intent.action.RUN"
+            android:targetPackage="com.termux"
+            android:targetClass="com.termux.app.terminal.SeparateTerminalActivity"/>
     </shortcut>
 
     <!-- The Assistant in the share sheet's row of suggestions: its shortcut is made in AssistantShareActivity. -->

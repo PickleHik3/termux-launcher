@@ -210,6 +210,20 @@ public class SeparateTerminalTest {
     }
 
     @Test
+    public void thePanesNameGoesWithTheShellAndEndsWithItsSeparateTerminal() {
+        TerminalSession shell = shell("session");
+        terminals.hold(shell.mHandle, 7);
+        terminals.cameFromPane(shell.mHandle, "build");
+
+        ActivityController<SeparateTerminalActivity> opened = open(shell);
+
+        assertEquals("build", opened.get().getTitle().toString());
+        assertEquals("build", SeparateTerminalScreen.nameOf(shell));
+        terminals.forget(shell.mHandle);
+        assertEquals("session", SeparateTerminalScreen.nameOf(shell));
+    }
+
+    @Test
     public void theWidgetListsTheTerminalsAUserKnows() throws Exception {
         TerminalSession build = shell("build");
         TerminalSession notes = shell("notes");
