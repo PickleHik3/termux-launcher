@@ -4,12 +4,13 @@
     boundaries.py                  the modules, and what each has out of bounds
     boundaries.py --check          fails on a reference that boundaries.txt does not list, and on a line there
                                    that is no longer in the tree; scripts/contract-tests.sh runs it
-    boundaries.py --write [--raise]  writes boundaries.txt again; the total may only rise with --raise,
-                                   which is for what a merge of v2-redesign brings
+    boundaries.py --write          takes the lines that are gone out of boundaries.txt
+                  --write --moved  and lets new ones in while the total does not rise: a class changed its module
+                  --write --raise  and lets the total rise: only on the developer's word
 
-It reads text, in every source folder but the tests': a name in a comment counts, a wildcard import does not,
-nor does a name used inside its own package. In app/ the package says which module a file is for; outside it the
-folder does (core/platform is core:platform), and a folder of no layer is a vendor's.
+It reads text, in every source folder but the tests': a name in a comment counts, a name used inside its own
+package does not, and a wildcard import of the app's packages is refused, for it hides what it names. In app/ the
+package says which module a file is for; outside it the folder does (core/platform is core:platform).
 """
 import collections,os,re,subprocess,sys
 HERE=os.path.dirname(os.path.abspath(__file__))
@@ -42,18 +43,20 @@ HUB={'ReducedMotion':'core:platform','AnimationSpeed':'core:platform','Spring':'
 AIW=re.compile(r'^(Layered|TaiLayered)')
 LAYERS={'vendor':-1,'core':0,'service':1,'ui':1,'feature':2,'surface':3,'shell':4}
 rank=lambda m:LAYERS[m.split(':')[0]]
-SOURCE=re.compile(r'(.+?)/src/(?!test|androidTest)[^/]+/java/(.+)\.(?:java|kt)$')
+SOURCE=re.compile(r'(.+?)/src/(?!test|androidTest)[^/]+/(?:java|aidl)/(.+)\.(?:java|kt|aidl)$')
+VENDORS=('terminal-emulator','terminal-view','termux-shared','termux-am-library','inapp-keyboard','x11-server','wayland-host','phonon-host','repath')
 def mod(path):
-    """The module a source file is for, or None for a package of app/ that the map does not know."""
+    """The module a source file is for, or None for a folder or a package of app/ that is not known here."""
     root,name=SOURCE.match(path).groups()
     if root!='app':
         m=root.replace('/',':')
-        return m if m.split(':')[0] in LAYERS else 'vendor:'+m
+        return m if m.split(':')[0] in LAYERS else 'vendor:'+m if m.split(':')[0] in VENDORS else None
     d,n=os.path.split(name.removeprefix('com/termux/'))
     if d=='app': return HUB.get(n,'shell')   # a package under it that has no line in R is not the shell's
     if d=='ai' and AIW.match(n): return 'feature:wallpaper'
     return next((m for p,m in R if p!='app' and (d==p or d.startswith(p+'/'))),None)
 pat=re.compile(r'com\.termux\.(?:app|ai|launcherctl|privileged|filepicker)(?:\.[a-z0-9_]+)*\.[A-Z]\w+')
+wildcard=re.compile(r'^import (?:static )?com\.termux\.(?:app|ai|launcherctl|privileged|filepicker)(?:\.[a-z0-9_]+)*\.\*;',re.M)
 coreok={("ui:glass","ui:look"),('core:settings','core:model'),('core:settings','core:platform'),('core:model','core:platform'),('core:notice','core:platform'),('core:notice','core:model')}
 def bad(a,b,target):
     """Whether module a may not name the class target of module b: it sees the layers under it, nothing beside it."""
@@ -69,10 +72,12 @@ def references(files):
             b=at.get(fq)
             if b and a!=b: yield a,me,b,fq.split('.')[-1],bad(a,b,fq)
 def read(root):
-    ls=subprocess.run(['git','-C',root,'ls-files','-co','--exclude-standard','--','*.java','*.kt'],capture_output=True,text=True,check=True).stdout
+    ls=subprocess.run(['git','-C',root,'ls-files','-co','--exclude-standard','--','*.java','*.kt','*.aidl'],capture_output=True,text=True,check=True).stdout
     files={p:open(os.path.join(root,p),errors='ignore').read() for p in ls.splitlines() if SOURCE.match(p) and os.path.exists(os.path.join(root,p))}
     lost=sorted({os.path.dirname(p) for p in files if mod(p) is None})
-    if lost: sys.exit('boundaries: no module for these packages; give each a line in R of boundaries.py:\n  '+'\n  '.join(lost))
+    if lost: sys.exit('boundaries: no module for these packages; give each a line in R (or VENDORS) of boundaries.py:\n  '+'\n  '.join(lost))
+    wild=sorted(p for p in files if wildcard.search(files[p]))
+    if wild: sys.exit('boundaries: a wildcard import hides what it names; name the classes:\n  '+'\n  '.join(wild))
     return files
 def report(files,refs):
     loc=collections.Counter(); nf=collections.Counter()
@@ -91,11 +96,12 @@ def main(args):
     if not args: return report(files,refs)
     now=sorted(f'{a} {s} -> {b} {t}' for a,s,b,t,out in refs if out)
     held=open(listed).read().splitlines() if os.path.exists(listed) else []
-    if '--write' in args:
-        if len(now)>len(held) and '--raise' not in args: sys.exit(f'boundaries: {len(now)} references are out of bounds, {len(held)} are listed; the total does not go up')
-        open(listed,'w').write(''.join(l+'\n' for l in now)); return print(f'boundaries: {len(held)} to {len(now)}')
     new=collections.Counter(now)-collections.Counter(held); gone=collections.Counter(held)-collections.Counter(now)
     for l in new.elements(): print('NEW  ',l)
+    if '--write' in args:
+        if new and '--raise' not in args and ('--moved' not in args or len(now)>len(held)):
+            sys.exit(f'boundaries: {len(now)} out of bounds, {len(held)} listed: nothing written, for NEW is not let in (--moved, --raise: see the top of this file)')
+        open(listed,'w').write(''.join(l+'\n' for l in now)); return print(f'boundaries: {len(held)} to {len(now)}')
     for l in gone.elements(): print('GONE ',l)
     if new: print('boundaries: NEW breaks the layering of plan.md: reach the class another way')
     if gone: print('boundaries: GONE is no longer in the tree: run boundaries.py --write and commit boundaries.txt')

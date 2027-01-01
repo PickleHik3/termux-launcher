@@ -39,6 +39,8 @@ class Layering(unittest.TestCase):
                 (APP + "app/brandnew/Thing.java", None),
                 ("app/src/trmx/java/com/termux/app/dock/Dock.java", "feature:dock"),
                 ("core/platform/src/main/java/com/termux/app/dock/Dock.java", "core:platform"),
+                ("dockparts/src/main/java/com/termux/app/dock/Dock.java", None),
+                ("app/src/main/aidl/com/termux/app/wayland/ILinuxWindows.aidl", "feature:linux"),
                 ("x11-server/stub/src/main/java/com/termux/x11/Stub.java", "vendor:x11-server:stub")):
             self.assertEqual(module, boundaries.mod(path), path)
         self.assertIsNone(boundaries.SOURCE.match("app/src/testDebug/java/com/termux/app/ATest.java"))
@@ -72,13 +74,19 @@ class Check(unittest.TestCase):
         code, said = self.run_it("--check")
         self.assertEqual(1, code)
         self.assertIn("NEW   core:notice Notice -> feature:dock Dock", said)
-        self.assertNotEqual(0, self.run_it("--write")[0])
+        self.assertEqual(1, self.run_it("--write")[0])
+        self.assertEqual(1, self.run_it("--write", "--moved")[0])
         self.assertEqual(1, self.run_it("--check")[0])
 
     def test_one_in_for_one_out_fails_too(self):
         self.java("app/src/main", "app/page/Page", "")
         self.java("app/src/main", "app/page/Book", "import com.termux.app.dock.Dock;")
         self.assertEqual(1, self.run_it("--check")[0])
+        self.assertEqual(1, self.run_it("--write")[0])
+        code, said = self.run_it("--write", "--moved")
+        self.assertEqual(0, code)
+        self.assertIn("NEW   core:model Book -> feature:dock Dock", said)
+        self.assertEqual(0, self.run_it("--check")[0])
 
     def test_a_reference_that_went_wants_its_line_gone(self):
         self.java("app/src/main", "app/page/Page", "")
@@ -91,6 +99,12 @@ class Check(unittest.TestCase):
         code, said = self.run_it("--check")
         self.assertEqual(1, code)
         self.assertIn("app/brandnew", said)
+
+    def test_a_wildcard_import_fails(self):
+        self.java("app/src/main", "app/page/Book", "import com.termux.app.dock.*;")
+        code, said = self.run_it("--check")
+        self.assertEqual(1, code)
+        self.assertIn("app/page/Book.java", said)
 
 
 if __name__ == "__main__":

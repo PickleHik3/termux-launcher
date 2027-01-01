@@ -39,7 +39,8 @@ elsewhere. If the clone is made again, set it again.
 - `v2-redesign` is merged into `restructure` at least every second day, and always before a step that
   moves files starts, by the agent about to start that step. Git follows the moved files; a conflict
   is resolved towards `v2-redesign`'s behaviour in the file's new place, and reviewed like any branch.
-  What it brings out of bounds goes into the list with `boundaries.py --write --raise`, in that merge only.
+  What it brings out of bounds makes the count rise, so it is asked first ("Stop and ask"); then
+  `boundaries.py --write --raise` takes it into the list.
 - Nothing flows the other way until the developer says so. `restructure` reaches `v2-redesign` in one
   reviewed merge, after `v2.0.0` is tagged and after an audit and the full suite on its head.
 - CI does not run the full suite on `restructure` by itself. Run `scripts/full-suite.sh` in
