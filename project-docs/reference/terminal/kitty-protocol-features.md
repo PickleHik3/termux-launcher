@@ -7,7 +7,7 @@ Continues the Kitty feasibility study past the command palette and binding work 
 Status: delivered through graphics Tier 2 core — stored images, placements, crop, z-index, and the
 full delete forms (slice 14), animation with terminal-driven playback (slice 16), and Unicode
 placeholders (slice 17); file/shm media remain excluded. User setup and compatibility guidance are in
-[`docs/en/Terminal_Modernization.md`](../../../docs/en/Terminal_Modernization.md); the cross-project
+[`docs/en/Terminal_Kitty_Protocols.md`](../../../docs/en/Terminal_Kitty_Protocols.md); the cross-project
 status map is `terminal-modernization-status.md`.
 
 ## Decision

@@ -91,8 +91,8 @@ The Nix and VAJ editions retire with version 2.0: see [Moving to the Trmx editio
 - [Nix: beginner's guide](Nix_Getting_Started.md), [Nix package management](Nix_Package_Management.md), [Nix fork differences](Nix_Fork_Differences.md).
 
 ## Project
-<!-- asked: how do I find the source code repository | changelog link is broken on my device | developer documentation -->
+<!-- asked: how do I find the source code repository | changelog link is broken on my device | release notes -->
 
-- [Developer docs](Developer_Docs.md), [Releases and changelog](https://github.com/PickleHik3/termux-launcher/releases), [Source repository](https://github.com/PickleHik3/termux-launcher).
+- [Releases and changelog](https://github.com/PickleHik3/termux-launcher/releases), [Source repository](https://github.com/PickleHik3/termux-launcher).
 
 This guide covers the launcher's own behaviour. General shell commands, Linux packages and programming-language setup are covered by the upstream [Termux wiki](https://github.com/termux/termux-app/wiki).

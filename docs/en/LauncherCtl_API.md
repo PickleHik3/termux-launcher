@@ -998,6 +998,10 @@ These routes are used by the `tai` CLI and the Settings UI. They share the same 
 
 A load that Android closes the runtime for (a `tai_runtime_crashed` error with `exitReason: "low_memory"`) is not held against the accelerator for good: automatic loads try it again once at the full window after a few minutes, and the load plan's `memoryBudget` reports that as `retriedAfterLowMemory: true`. A load that names its accelerator is tried right away at the smallest window.
 
+`POST /v1/ai/models/import` takes the `path` of a package the app can read and, for a name of your own, a `modelId`. It uses
+the package where it is and copies nothing. An optional `runtimeProfile` object sets what the model starts with: `compatibleAccelerators`,
+`defaultMaxTokens`, `defaultTopK`, `defaultTopP`, `defaultTemperature` and `minDeviceMemoryInGb`.
+
 `POST /v1/ai/runtime/preflight` checks ABI, API level, bundled native libraries, model package readability/format, memory, accelerator policy, and known backend history without touching native LiteRT-LM/MNN runtime code.
 
 `POST /v1/ai/benchmarks/run` takes:

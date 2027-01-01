@@ -51,7 +51,7 @@ Each fact has one home:
 | Where | What belongs there |
 |---|---|
 | [`docs/en/`](docs/en/index.md) | How to use the launcher. Ships in the app; change it with the behaviour |
-| [`docs/architecture/`](docs/architecture/dock.md) | How a part works now: its rules, owners and past slowdowns. The Dock's is the first; change it with the code |
+| [`docs/architecture/`](docs/architecture/overview.md) | How a part works now: its rules, owners and past slowdowns. Change it with the code |
 | [`docs/adr/`](docs/adr/README.md) | Why something was decided, about a page each |
 | [`docs/glossary/`](GLOSSARY-MAP.md) | What a word means, in one to three sentences |
 | [`project-docs/active/`](project-docs/README.md) | Specs for open work. Delete one when its work is merged |
