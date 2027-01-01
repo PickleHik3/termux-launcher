@@ -133,7 +133,8 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         hostViewsNight = NightMode.isNight(activity);
         if (activity instanceof SavedStateRegistryOwner) {
             SavedStateRegistry kept = ((SavedStateRegistryOwner) activity).getSavedStateRegistry();
-            Bundle before = kept.consumeRestoredStateForKey(OWED);
+            // A window that is not created yet has nothing to give back.
+            Bundle before = kept.isRestored() ? kept.consumeRestoredStateForKey(OWED) : null;
             if (before != null) owed = before.getString(OWED);
             kept.registerSavedStateProvider(OWED, () -> {
                 Bundle out = new Bundle();
