@@ -239,6 +239,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                          @NonNull LauncherWidgetHostController widgets,
                          @NonNull Host host, @NonNull WidgetProviderCatalogLoader catalog) {
         this.pane = pane; this.widgets = widgets; this.host = host; this.catalog = catalog;
+        // Before Android is asked which widgets it has: the visit that comes back may still undo these.
+        if (parkedHistory != null) widgets.holdForUndo(parkedHistory.edits.held);
         LauncherWidgetRepository pages = widgets.repository();
         inFront = new com.termux.app.launcher.home.HomePageInFront(
             new com.termux.app.launcher.home.HomePageInFront.Pages() {
@@ -3109,8 +3111,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * Puts every widget still here back where {@code snapshot} had it, pages and all, and draws the
-     * page again (which brings an open session's chrome back at its widget's new bounds). A widget
-     * dropped in the bin does not come back with it: its own notice offers that.
+     * page again (which brings an open session's chrome back at its widget's new bounds). What the edit
+     * bar's bin took, outside edit mode, does not come back with it: its own notice offers that.
      */
     private boolean restoreLayout(@NonNull EditSnapshot snapshot, boolean hold) {
         return restoreLayout(snapshot, snapshot, false, hold);
@@ -3158,8 +3160,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             remove.add(id);
         }
         java.util.Set<Integer> waiting = repository.releasing();
-        // A built-in a replacement took off comes back, and what a Revert holds; anything binned
-        // does not.
+        // A built-in a replacement took off comes back, and what the visit's bin or a Revert holds.
         java.util.function.Predicate<LauncherWidgetRecord> comesBack = was ->
             edits.replaced.containsKey(was.appWidgetId) || (edits.held.contains(was.appWidgetId)
                 && (!was.hasPlatformId() || waiting.contains(was.appWidgetId)));
@@ -3218,8 +3219,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
             widgets.releasePending(edits.held);
         }
-        // A widget binned during the session does not come back, so the page it was the last thing
-        // on does not either: the restored count is trimmed to what the layout now holds.
+        // What went for good does not come back, so the page it was the last thing on does not either:
+        // the restored count is trimmed to what the layout now holds.
         trimPages();
         releaseLoneWaitingPage();
         render();
@@ -4453,6 +4454,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRepository repository = widgets.repository();
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null) return;
+        if (offerUndo && inEditMode()) {
+            if (!takeOffInVisit(appWidgetId) && hidden != null) hidden.setVisibility(View.VISIBLE);
+            return;
+        }
         if (dockBack != null && !record.hasPlatformId()) {
             if (moveOffHomeToDock(Collections.singletonList(appWidgetId), dockBack,
                     carriedFrom)) {
@@ -4504,6 +4509,20 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         android.content.Context context = pane.getContext();
         ItemUndo.shared().offer(new ItemUndoNotices(context),
             context.getString(R.string.home_item_removed), true, () -> restoreRemoved(snapshot));
+    }
+
+    /**
+     * {@link #takeOffHome} in an edit mode visit: one step like any other change, so Undo, Revert and Discard put the
+     * item back and Done lets it go. False when the store refused.
+     */
+    private boolean takeOffInVisit(int appWidgetId) {
+        EditSnapshot before = layoutNow();
+        if (widgets.removeForVisit(appWidgetId) != LauncherWidgetHostController.AddResult.REMOVED) return false;
+        edits.held.add(appWidgetId);
+        recordStep(before);
+        tellEditBar();
+        thingsChanged();
+        return true;
     }
 
     /**
@@ -5436,8 +5455,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (thingEditRefused() || !selectForThing(appWidgetId)) return;
         host.confirmWidgetRemoval(appWidgetId, () -> {
             if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
-            widgets.removeWidget(appWidgetId);
-            thingsChanged();
+            takeOffHome(appWidgetId, null, true);
         });
     }
 
@@ -5461,6 +5479,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     @Nullable private static ParkedHistory parkedHistory;
+    /** What this window parked last. */
+    @Nullable private ParkedHistory parkedHere;
+
+    /**
+     * The window was not rebuilt: what {@link #widgetThings}' park kept is its own visit's again, or nobody's
+     * when that has ended.
+     */
+    public void unparkEdits() {
+        if (parkedHistory == null || parkedHistory != parkedHere) return;
+        parkedHistory = null;
+        if (!inEditMode()) widgets.releasePending();
+    }
 
     /** Each widget's card, made the first time it shows in a visit. */
     private final java.util.Map<Integer, WidgetThingCard> widgetCards = new java.util.HashMap<>();
@@ -5616,6 +5646,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                     tellEditBar();
                 }
                 edits.pagesOpened = pagesOpened;
+                // What a visit that did not come back held goes to Android.
+                widgets.releasePending(edits.held);
                 attachEditJournal(journal);
                 // An add that was on Android's screen when the window was rebuilt: its step is
                 // this visit's, whether it landed before this pane attached or lands later.
@@ -5626,8 +5658,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
             attachEditJournal(null);
             thingHandle = null;
-            // Asked first: closing the session below ends these edits already.
-            boolean held = !edits.held.isEmpty();
+            // Asked first: closing the session below ends these edits already. Parked, they go on in
+            // the window that is rebuilt.
+            boolean held = !edits.held.isEmpty() && parkedHistory == null;
             if (edit != null) exitEditMode();
             edits = edits.next();
             if (held) widgets.releasePending();
@@ -5643,7 +5676,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             if (!inEditMode()) return;
             HomeEdits parked = edits.copy();
             if (parked.opening == null && pendingAdd != null) parked.opening = pendingAdd.mark;
-            parkedHistory = new ParkedHistory(parked, widgets.repository().lowestKey(), pendingAdd);
+            parkedHere = parkedHistory = new ParkedHistory(parked, widgets.repository().lowestKey(), pendingAdd);
         }
 
         @Override public void listen(@Nullable Runnable changed) {

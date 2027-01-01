@@ -32,7 +32,7 @@ final class HomeEdits {
      * Revert can put them back where they stood.
      */
     final Map<Integer, LauncherWidgetRecord> replaced = new HashMap<>();
-    /** Widgets a Revert took off, by id, held for its Undo until edit mode closes. */
+    /** What the bin or a Revert took off, by id, held for its Undo until edit mode closes. */
     final Set<Integer> held = new HashSet<>();
 
     /** One change is done: {@code before} is the layout it started from. Returns the step's token. */

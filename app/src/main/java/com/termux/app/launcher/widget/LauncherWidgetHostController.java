@@ -269,6 +269,26 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         return result;
     }
 
+    /**
+     * {@link #removeWidget} during a visit to edit mode: a host ID waits until the visit gives it back
+     * ({@link #releasePending(Set)}), so Undo can bring the widget back.
+     */
+    @NonNull
+    AddResult removeForVisit(int appWidgetId) {
+        LauncherWidgetRecord record = repository.get(appWidgetId);
+        if (record == null) return AddResult.IGNORED;
+        boolean removed = record.hasPlatformId() ? repository.removeReleasing(appWidgetId)
+            : repository.removeRecord(appWidgetId);
+        if (removed) {
+            Set<Integer> held = new HashSet<>(heldForUndo);
+            held.add(appWidgetId);
+            holdForUndo(held);
+        }
+        AddResult result = removed ? AddResult.REMOVED : AddResult.REMOVE_FAILED;
+        notifyChanged(result);
+        return result;
+    }
+
     /** The Undo of {@link #removeForUndo} is over: an ID nothing took back goes to Android. */
     public void giveBackRemoved() {
         Integer id = removedForUndo;
@@ -326,8 +346,13 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
 
     /** As {@link #releasePending()}, but the IDs in {@code held} go on waiting: Undo may bring them back. */
     void releasePending(@NonNull java.util.Set<Integer> held) {
-        heldForUndo = new HashSet<>(held);
+        holdForUndo(held);
         for (int id : repository.releasing()) if (!waitsForUndo(id)) release(id);
+    }
+
+    /** The IDs Undo may bring back are {@code held}: none of them goes to Android until told so. */
+    void holdForUndo(@NonNull java.util.Set<Integer> held) {
+        heldForUndo = new HashSet<>(held);
     }
 
     private void release(int appWidgetId) {
