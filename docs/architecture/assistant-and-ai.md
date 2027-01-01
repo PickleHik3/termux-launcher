@@ -68,12 +68,13 @@ Comments in `TaiFeaturePlan` cite these rules by number.
 1. Every feature has a plan, also those that only run on the processor.
 2. It holds where the feature runs, the model, the processor, speculative decoding, the window and how long it stays, each with its reason.
 3. The user's pick comes first, then what was measured for this feature here, then the default. Only a pick is sent as one, so a past failure can steer the rest.
-4. Without a measurement a feature follows the GPU verdict, and speculative decoding is on where the model can.
+4. Without a measurement a feature follows the GPU verdict, and speculative decoding is on where the model can, but for app sorting, whose
+   answers are too short for it until a check measures it faster.
 5. Cleanup has a window of 2048 and app sorting 1024. The others have the automatic one. A loaded model is used again if its window is large enough.
 6. A request names its feature. What an outside program sends by hand counts as a pick for that request.
 7. Cleanup stays loaded until it is idle. App sorting goes when its run is done, and puts nothing back.
 8. Features in a group stay loaded together while in use. Where they do not fit, the chat's window shrinks first, then read aloud loads for each answer. Voice typing is never closed while
-   somebody speaks. Only Android's own low-memory signal breaks a group.
+   somebody speaks. Only `RELEASE_ALL` breaks a group: Android's low-memory signal, or free memory under the launcher's own last limit (`TaiPressureWatch`).
 9. The plan also decides between the phone and the online service.
 10. Each feature's row shows its plan in one line.
 11. Measured means this feature's own work. The general benchmark counts for chat only, and a failed load always counts.
@@ -83,9 +84,9 @@ Comments in `TaiFeaturePlan` cite these rules by number.
 Comments in `TaiFeatureCheck` cite these.
 
 1. It is part of the benchmark's first page.
-2. It runs each feature's real request.
+2. It runs each feature's real request, for all but voice typing.
 3. It compares the plan's own set-up with the other processor and with speculative decoding switched, so at most 3 runs.
-4. Speculative decoding counts only if it really ran, and is judged by the speed of the answer.
+4. Speculative decoding counts only if it really ran, and is judged by the speed of the answer. Where it was asked for and did not run, the plan stops asking.
 5. It runs when the user asks, and is offered once after a model is installed.
 6. Each feature gets one plain figure.
 7. A result belongs to one model file and one version of the engine. An older one is shown greyed and not used.

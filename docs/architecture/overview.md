@@ -37,17 +37,17 @@ Packages are under `app/src/main/java/com/termux/`.
 | Area | Package | Start at | Decisions |
 |---|---|---|---|
 | [The Dock](dock.md) | `app/controlbar` | `ControlBar` | [0051](../adr/0051-the-dock-is-three-layouts-of-buttons.md) |
-| Home's pages and the Assistant's page beside them | `app/wall`, `app/page` | `PaneWallController` | [0015](../adr/0015-the-wall-is-a-list-of-pages.md), [0097](../adr/0097-a-place-is-a-column-and-a-row.md) |
-| Workspaces, windows and panes | `app/tiling` | `TilingStack` (the model), `desktop/TilingDesktopView` (the screen) | [0037](../adr/0037-every-shell-is-a-window.md), [0048](../adr/0048-a-workspace-is-a-row-of-bays.md) |
-| Apps, folders, widgets and the drawer | `app/launcher` | `items/ItemWriter`, `drawer/AppDrawerController` | [0049](../adr/0049-one-item-model.md) |
-| Glass and looks | `app/glass`, `app/chrome`, `app/look` | `GlassService`, `TrmxLookStore` | [0029](../adr/0029-each-glass-surface-keeps-one-picture.md), [0063](../adr/0063-glass-is-resolved-per-wearer-and-handed-out-by-the-service.md) |
-| Wallpaper | `app/chrome/wallpaper`, `app/chrome/scene` | `SceneController` for what moves | [0066](../adr/0066-a-shader-wallpaper-rests-until-something-wakes-it.md), [0102](../adr/0102-the-launcher-can-wear-a-wallpaper-of-its-own.md) |
+| [Home's pages and the Assistant's page beside them](wall-and-workspaces.md) | `app/wall`, `app/page` | `PaneWallController` | [0015](../adr/0015-the-wall-is-a-list-of-pages.md), [0097](../adr/0097-a-place-is-a-column-and-a-row.md) |
+| [Workspaces, windows and panes](wall-and-workspaces.md) | `app/tiling` | `TilingStack` (the model), `desktop/TilingDesktopView` (the screen) | [0037](../adr/0037-every-shell-is-a-window.md), [0048](../adr/0048-a-workspace-is-a-row-of-bays.md) |
+| [Apps, folders, widgets and the drawer](home-and-drawer.md) | `app/launcher` | `items/ItemWriter`, `drawer/AppDrawerController` | [0049](../adr/0049-one-item-model.md) |
+| [Glass, looks and screen effects](glass-and-effects.md) | `app/glass`, `app/chrome`, `app/look` | `GlassService`, `TrmxLookStore` | [0029](../adr/0029-each-glass-surface-keeps-one-picture.md), [0063](../adr/0063-glass-is-resolved-per-wearer-and-handed-out-by-the-service.md) |
+| [Wallpaper](wallpaper.md) | `app/chrome/wallpaper`, `app/chrome/scene` | `SceneController` for what moves | [0066](../adr/0066-a-shader-wallpaper-rests-until-something-wakes-it.md), [0102](../adr/0102-the-launcher-can-wear-a-wallpaper-of-its-own.md) |
 | Edit mode | `app/editmode`, `app/things` | `EditModeController` | [0052](../adr/0052-one-edit-mode.md), [0053](../adr/0053-edit-mode-shows-a-miniature.md) |
-| Terminal | `app/terminal` | `TerminalPaneController`, and `TerminalContent` in `terminal-emulator` | [0026](../adr/0026-both-terminal-cores-serve-rows-through-one-interface.md) |
+| [Terminal](terminal.md) | `app/terminal` | `TerminalPaneController`, and `TerminalContent` in `terminal-emulator` | [0026](../adr/0026-both-terminal-cores-serve-rows-through-one-interface.md) |
 | Keyboard | `app/terminal/inappkeyboard`, `app/place` | `TermuxInAppKeyboard` | [0028](../adr/0028-one-frame-pipeline-a-view-property-has-one-writer.md) |
-| Linux apps | `app/wayland`, `app/x11` | `LinuxWindowsController`, `DisplayServer` | [0059](../adr/0059-linux-apps-draw-into-buffers-the-host-owns.md) |
-| The Assistant | `app/assistant` | `AssistantEngine`, `agent/AgentLoop` | [0078](../adr/0078-a-capable-model-gets-plain-tools.md), [0099](../adr/0099-the-assistant-is-one-piece-of-glass-and-a-cursor.md) |
-| On-device models and speech | `ai` | `TaiManager`, `MultiBackendTaiRuntime` | [0027](../adr/0027-ai-requests-go-through-one-feature-request.md) |
+| [Linux apps and sound](linux-apps.md) | `app/wayland`, `app/x11`, `app/sound` | `LinuxWindowsController`, `DisplayServer` | [0059](../adr/0059-linux-apps-draw-into-buffers-the-host-owns.md) |
+| [The Assistant](assistant-and-ai.md) | `app/assistant` | `AssistantEngine`, `agent/AgentLoop` | [0078](../adr/0078-a-capable-model-gets-plain-tools.md), [0099](../adr/0099-the-assistant-is-one-piece-of-glass-and-a-cursor.md) |
+| [On-device models and speech](assistant-and-ai.md) | `ai` | `TaiManager`, `MultiBackendTaiRuntime` | [0027](../adr/0027-ai-requests-go-through-one-feature-request.md) |
 | The local API, `launcherctl` and `tai` | `launcherctl` | `LauncherCtlApiServer`. It holds a copy of `resources/bin/tai`, which a test keeps equal | [0083](../adr/0083-launcherctl-speaks-of-workspaces-windows-and-panes.md) |
 | Notifications and what is playing | `launcherctl` | `LauncherCtlNotificationListener` | |
 | Shizuku and root | `privileged` | `PrivilegedBackendManager` | |

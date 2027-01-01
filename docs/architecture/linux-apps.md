@@ -12,8 +12,8 @@ each app's window is a pane. With **X11** (on screen: Single screen) an X server
 - **The compositor is in another process** (`:linuxwindows`), and every call to it is `oneway`. Nothing may wait for it: results come back as calls.
   Its crash ends the Linux apps and not the home screen.
 - **Binding does not start it.** Only the launch of an app creates the host (`WaylandAppRunner`), so a phone without Linux apps never pays for the process.
-- **A graphics driver can freeze the whole phone.** Automatic uses one only after it passed the test on this phone, and software until then
-  (`GraphicsEvidence`). `GraphicsGuard` writes down which driver is at work before it is used. Never pick one by the chip's name.
+- **A graphics driver can freeze the whole phone.** Automatic uses one that passed the test on this phone, or the one this phone already used before there was a test, else
+  software (`GraphicsEvidence`). `GraphicsGuard` writes down which driver is at work before it is used. Never pick one by the chip's name.
 - **Lend only the one public colour format.** Another one on a layer crashed Android's own display service, and the whole screen with it.
 - **A lent buffer goes back only after the screen has let go of it** (`LentHolds`), or the app draws into what is being shown.
 - **A refusal is normal.** Every fast way falls back to a copy, on the phone at hand, without a word.
@@ -38,7 +38,7 @@ each app's window is a pane. With **X11** (on screen: Single screen) an X server
 
 ## A frame's way to the screen
 
-1. **At rest, a layer.** A window that stands still, whole and opaque gets a surface of its own that the compositor fills. The launcher then draws nothing for its frames.
+1. **At rest, a layer.** A window that stands still, whole and opaque, and keeps drawing, gets a surface of its own that the compositor fills. The launcher then draws nothing for its frames.
 2. **With lent buffers, no copy.** The app draws into a buffer the host owns, which the layer shows as it is.
 3. **In motion, a view.** Whatever moves or covers the window puts it back on its `TextureView` first. The layer keeps its last frame until the view has a new one.
 
@@ -47,7 +47,7 @@ Layers and lent buffers share one budget, 1/64 of the phone's memory, 32 to 128 
 ## The keyboard, the clipboard and the finger
 
 - A text field in front raises the keyboard through `LinuxTextFieldPolicy`, and [`KeyboardOwner`](wall-and-workspaces.md#the-keyboard) lowers it.
-- The clipboard is joined only while a Linux window has the focus.
+- Linux apps get what was copied in Android only while a Linux window has the focus. What a Linux app copies goes to Android at any time (`LinuxClipboardBridge`).
 - Touches go to the window as they come, not at the next frame (`c7656d5eaf`).
 
 ## Sound
@@ -65,7 +65,7 @@ The launcher runs one PulseAudio server for its shells, Linux apps and distros. 
 9. One session bus runs beside it, for media players.
 10. A shell helper tells of players as they come, change and go. Nothing polls.
 11. The player that began to play last is shown as Android media. Its picture comes from a local file only.
-12. Audio focus is held while anything plays. For the first 3 s it only asks others to be quieter, so a short alert pauses nobody's music. What the launcher paused, it resumes.
+12. Audio focus is held while anything plays. For the first 3 s it only asks others to be quieter, so a short alert pauses nobody's music. After a short loss of focus it resumes what it paused; after a lasting one, nothing.
 13. There are two switches, Sound and Media controls. Sound off takes everything down and removes what was written.
 14. The server lives on when the terminal service stops: its folder is not the one that service empties.
 

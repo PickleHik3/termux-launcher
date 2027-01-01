@@ -15,8 +15,8 @@ How photos, videos, shaders and Depth effects work now, for someone changing the
 - **What the user framed is never written over.** The view shown is worked out from it each time (`HomeViewPolicy.shown`), so Parallax and an
   update need not rewrite it.
 - **One class moves it.** `WallpaperPan` is the only writer of where the wallpaper stands, from `WallMap`'s spot for the place in front.
-- **A user's shader runs inside the home screen's process.** Keep it behind `ShaderSafety`: a slow one loses quality, and one that was running
-  when the process died is not started again.
+- **A user's shader runs inside the home screen's process.** Keep it behind `ShaderSafety`: a slow one loses quality, and one that has
+  not yet drawn for 3 s when the process dies is put back to a photo. After those 3 s it is trusted, and starts again even after a crash.
 - **A shader's helper may not be called `hash` or `noise`.** Some drivers refuse them. `ShaderExamplesTest` checks the shipped ones; try each on an emulator as well.
 
 ## Kinds
@@ -26,8 +26,9 @@ How photos, videos, shaders and Depth effects work now, for someone changing the
 | Photo | `WallpaperBackdropView` | With the places, when Parallax is on |
 | Photo with Depth effects | The same view, as background, widget, subject | The subject further than its background, and with a tilt of the phone if the user wants |
 | Shader | `SceneLayerView`, on a surface and a thread of its own | For about 4 s after a wake, then it stops and freezes |
-| Video or GIF | The same layer, through `VideoChannel` | Always |
+| Video or GIF | The same layer, through `VideoChannel` | While it is in sight |
 
+**Shaders and videos play only with Live blur on** (Android 13 and later); otherwise their still shows. Battery saver, heat, Reduce idle activity and Remove animations stop them.
 `SceneController` owns the moving layer and feeds it. With a photo chosen there is no such view at all.
 
 ## Shaders
@@ -57,7 +58,7 @@ preview a dead process left is put back at the next start. A picture can also be
 - **At rest a shader draws nothing**, and a scene's frame never redraws the launcher's window.
 - **Time a video by the clock, not by the last frame.** Sleeping from the frame's own time turned 30 frames a second into 22 (`5b4a0c7494`). The
   decoder has a thread of its own (`d4e4126fd2`), and the next frame waits before it is due (`2d9e9cedb8`).
-- **Draw a Depth photo's layers straight into the blur.** A full copy for each page was 230 MB of short-lived pictures in 22 s of swiping
+- **Draw a Depth photo's layers straight into the blur.** Full copies for each page were about 530 MB of short-lived pictures in 22 s of swiping
   (`bb800b8ae1`, `b3710de531`).
 
 ## Decisions

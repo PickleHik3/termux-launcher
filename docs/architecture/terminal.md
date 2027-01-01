@@ -14,7 +14,7 @@ How a shell's output gets on the screen now, for someone changing that code. Wha
 - **A shell outlives the activity.** It belongs to `TermuxService`, and reports to `SessionReports` for its whole life. What needs a screen goes on to the
   `ShellScreen` that shows it. Don't keep an activity in anything a shell holds.
 - **A shell stands in one place**: a pane, a widget or a separate terminal, never two. It has one `TerminalView`.
-- **A new size reaches the program only through `TerminalView.updateSize`.** Anything that moves a pane must leave it alone until the pane stands.
+- **After its first size, a new one reaches the program only through `TerminalView.updateSize`.** (A shell that starts out of sight gets its first from `TilingDesktop`.) Anything that moves a pane must leave it alone until the pane stands.
 - **Never distort a character.** `GlyphFit` scales both ways at once or not at all.
 - **Text a program sends is not to be trusted.** A file it names, a picture's size, a link and the clipboard each have a limit. Keep one on anything new.
 
