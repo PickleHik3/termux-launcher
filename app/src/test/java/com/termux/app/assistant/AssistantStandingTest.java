@@ -389,6 +389,7 @@ public class AssistantStandingTest {
             Chat open = page.openChatId() > 0L ? chat(page.openChatId()) : null;
             assertEquals(how + " the page writes", open != null && open.runs, shown.generatingHere);
             assertEquals(how + " the page's answer", open != null && open.runs ? open.message : 0L, shown.generatingId);
+            assertEquals(how + " the page has heard the no", open != null && open.runs && open.refused(), shown.refused);
             assertEquals(how + " the page asks", open != null && open.runs && open.waits() ? open.message + " " + open.steps : "",
                 shown.asked == null ? "" : shown.asked.messageId + " " + shown.asked.step);
         }

@@ -2,6 +2,8 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertEquals;
+
 import android.app.Application;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -146,6 +148,15 @@ public class DockAssistantRenderTest {
             assertEquals(where + " has its field", field, all.contains(DockAssistant.Tap.FIELD));
             assertEquals(where + " can be talked to", field, all.contains(DockAssistant.Tap.TALK));
         }
+    }
+
+    @Test
+    public void aScreenReaderSaysOnceThatItWorks() {
+        RuntimeEnvironment.setQualifiers("en-");
+        Context context = RuntimeEnvironment.getApplication();
+        DockAssistant works = new DockAssistant(State.WORKS, false);
+        assertEquals("Assistant Working", works.at("Working", false, "", "").spoken(context));
+        assertEquals("Assistant Working. npm test", works.at("npm test", true, "", "").spoken(context));
     }
 
     @Test

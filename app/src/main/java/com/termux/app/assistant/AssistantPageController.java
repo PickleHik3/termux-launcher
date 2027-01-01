@@ -1041,7 +1041,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (snap.asked != null) return new AssistantComposer.Work("", "", false, plan, 0L, "");
         String count = at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]);
         String named = plan == null ? "" : AssistantPlanView.name(plan), status = named.isEmpty() ? answerStatus(snap) : named;
-        AssistantJob.Step last = snap.job == null ? null : snap.job.last();
+        // As the Dock says it: what the user said no to is not done.
+        AssistantJob.Step last = snap.job == null || snap.refused ? null : snap.job.last();
         String prints = last == null || last.state != AssistantJob.State.RUNNING ? "" : lastLine(last.output);
         return status.isEmpty() ? new AssistantComposer.Work(count, AssistantDock.does(context, last), last != null && last.isCommand(), plan, snap.startedMs, prints)
             : new AssistantComposer.Work(count, status, false, plan, snap.startedMs, prints);

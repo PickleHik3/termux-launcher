@@ -335,6 +335,8 @@ final class Conversation {
         @Nullable AssistantJob job;
         /** What that answer asks the user; null while it does not. */
         @Nullable AssistantAnswers.Asked asked;
+        /** As {@link AssistantAnswers.Running#refused}. */
+        boolean refused;
         /** The summary the running answer of this chat is; null for any other answer. */
         @Nullable AssistantMissed missed;
         /** What it thought so far; "" for nothing, and when none runs. */
@@ -563,6 +565,7 @@ final class Conversation {
             wroteId = writing;
             now.job = live.job;
             now.asked = answer.asked;
+            now.refused = answer.refused;
             now.missed = live.missed;
             now.startedMs = live.startedMs;
             now.liveThinking = live.thinking;
