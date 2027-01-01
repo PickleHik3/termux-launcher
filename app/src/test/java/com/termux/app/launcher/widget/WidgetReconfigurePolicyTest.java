@@ -68,11 +68,13 @@ public class WidgetReconfigurePolicyTest {
         LauncherWidgetHostController controller = new LauncherWidgetHostController(activity,
             repository, platform);
         controller.reconfigureWidget(31);
+        assertTrue("another app's screen is open", controller.awaitsAnswer());
 
         assertTrue(controller.handleActivityResult(
             LauncherWidgetHostController.REQUEST_RECONFIGURE_APPWIDGET, Activity.RESULT_CANCELED,
             null));
 
+        assertFalse("and closed again", controller.awaitsAnswer());
         assertTrue("the record survives a cancelled settings screen", platform.deleted.isEmpty());
         assertEquals(LauncherWidgetRecord.State.ACTIVE, repository.get(31).state);
     }

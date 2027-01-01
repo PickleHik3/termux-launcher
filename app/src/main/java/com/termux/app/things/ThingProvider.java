@@ -61,7 +61,8 @@ public interface ThingProvider {
 
     /**
      * The selection changed ({@code selection}, the newest last): the provider shows its ring,
-     * handles and size chip on its own things in it, and takes them off the rest.
+     * handles and size chip on its own things in it, and takes them off the rest. While it is
+     * {@link Selection#covered} nothing is drawn on it, and what the provider knows of it stays.
      */
     default void selectionChanged(@NonNull Selection selection) {
     }
