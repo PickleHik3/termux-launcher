@@ -6,10 +6,11 @@
                                     docs/glossary/*.md, and docs/adr/README.md from the ADRs
 
 What is checked:
-- a link in a Markdown file leads to a file that is there, and its #anchor to a heading in it;
+- an inline link in a Markdown file, [text](path), leads to a file that is there, and its #anchor to a heading in it;
 - a docs/ or project-docs/ .md path named in the code or in a living doc is there. Records (RECORDS)
   may name a deleted document: they keep the words of their day, and git history has the file;
 - every ADR has a number of its own, a status and a date, and every ADR named by its number is there;
+- a term is defined in one glossary file;
 - the two lists are up to date.
 """
 import re
@@ -35,7 +36,7 @@ END = "<!-- end of the made table -->"
 LINK = re.compile(r"\]\(<?([^()\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 DOC_PATH = re.compile(r"docs/([\w./-]+)\.md\b")
 DOCS_FOLDER = re.compile(r"(?:(?:en|adr|glossary|research|agents)/)?[\w.-]+$")
-ADR_NUMBER = re.compile(r"\bADRs?[ -](\d{4})\b")
+ADR_NUMBERS = re.compile(r"\bADRs?[ -](\d{4}\b(?:(?:,? and |,? or | to |, )\d{4}\b(?!-\d))*)")
 TERM = re.compile(r"\*\*(.+?)\*\*(?:(?:,? or |, | / )(?=\*\*))?")
 
 
@@ -48,13 +49,14 @@ def without_fences(text):
     """The text with fenced code blanked, line for line."""
     lines, fence = [], None
     for line in text.split("\n"):
-        mark = line.strip()[:3]
-        if fence is None and mark in ("```", "~~~"):
-            fence = mark
-            line = ""
-        elif fence is not None:
-            if mark == fence:
+        mark = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
+        if fence is not None:
+            # Closed by its own mark alone on a line, at least as long: a longer one can show a shorter one.
+            if mark and mark[1].startswith(fence) and not mark[2].strip():
                 fence = None
+            line = ""
+        elif mark:
+            fence = mark[1]
             line = ""
         lines.append(line)
     return "\n".join(lines)
@@ -68,6 +70,7 @@ def anchors(path, cache={}):
         seen = {}
         for heading in re.findall(r"^#{1,6}\s+(.*?)(?:\s+#+)?\s*$", text, re.M):
             heading = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
+            heading = re.sub(r"(?<!\w)_([^_]+)_(?!\w)", r"\1", heading)
             slug = re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
             count = seen.get(slug, 0)
             seen[slug] = count + 1
@@ -129,28 +132,47 @@ def adrs(problems):
     return found
 
 
-def adr_index(found):
-    numbers = {number for number, *_ in found}
-    files = {number: path.name for number, path, *_ in found}
+def named(text):
+    """The ADRs a front matter line is about: not the ones in the brackets that say what of them."""
+    while (outer := re.sub(r"\([^()]*\)", "", text)) != text:
+        text = outer
+    return re.findall(r"(?<![\w-])0\d{3}\b", text)
 
-    def named(text):
-        return ", ".join(f"[{n}]({files[n]})" for n in dict.fromkeys(re.findall(r"\b\d{4}\b", text)) if n in numbers)
+
+def adr_index(found, problems):
+    """An amendment counts from either side: the newer record's amends and supersedes, or the older one's amended-by."""
+    files = {number: path.name for number, path, *_ in found}
+    amended = {number: set() for number in files}
+    for number, path, _, meta in found:
+        for field in ("status", "amended-by", "amends", "supersedes"):
+            for other in named(meta.get(field, "")):
+                if other not in files:
+                    problems.append(f"{path.relative_to(ROOT)}: its {field} names {other}, and there is no such ADR")
+                elif field in ("amends", "supersedes"):
+                    amended[other].add(number)
+                else:
+                    amended[number].add(other)
+
+    def links(numbers):
+        return ", ".join(f"[{n}]({files[n]})" for n in numbers)
 
     rows = []
     for number, path, title, meta in found:
         status = meta.get("status", "")
         word = status.split(" ")[0].strip(";,")
-        if word == "superseded" and named(status):
-            word += " by " + named(status)
-        if named(meta.get("amended-by", "")):
-            word += ", amended by " + named(meta["amended-by"])
+        by = [n for n in named(status) if n in files]
+        if word == "superseded":
+            word += " by " + links(by) if by else ""
+        elif amended[number]:
+            word += ", changed by " + links(sorted(amended[number]))
         rows.append(f"| [{number}]({path.name}) | {title.replace('|', chr(92) + '|')} | {word} |")
     return """# Decisions
 
 <!-- made by scripts/check-docs.py --write: change the ADRs, not this page -->
 
 Why the launcher is the way it is, one decision per record. A superseded record no longer holds: read
-the one that replaced it. Some records name specs and research that are deleted since; find one with
+the one that replaced it. One that says "changed by" holds but for what the newer records say; the newest
+wins. Some records name specs and research that are deleted since; find one with
 `git log --all -- <path>`. How to add a record is in [CONTRIBUTING.md](../../CONTRIBUTING.md#docs).
 
 | ADR | Decision | Status |
@@ -195,7 +217,7 @@ def main():
     write = bool(sys.argv[1:])
     problems = []
     found = adrs(problems)
-    for path, text in ((ADR_INDEX, adr_index(found)), (MAP, glossary_map(problems))):
+    for path, text in ((ADR_INDEX, adr_index(found, problems)), (MAP, glossary_map(problems))):
         if path.exists() and path.read_text() == text:
             continue
         if write:
@@ -212,9 +234,10 @@ def main():
         text = (ROOT / name).read_text(errors="ignore")
         if markdown:
             check_links(name, text, problems)
-        for m in ADR_NUMBER.finditer(text):
-            if m[1] not in numbers:
-                problems.append(f"{name}:{text.count(chr(10), 0, m.start()) + 1}: there is no ADR {m[1]}")
+        for m in ADR_NUMBERS.finditer(text):
+            for number in re.findall(r"\d{4}", m[1]):
+                if number not in numbers:
+                    problems.append(f"{name}:{text.count(chr(10), 0, m.start()) + 1}: there is no ADR {number}")
         if name.startswith(RECORDS) or name in MADE_UP_PATHS or "/src/test/" in name:
             continue
         for at, path in doc_paths(text):

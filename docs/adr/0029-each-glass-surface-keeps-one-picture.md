@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-11-17
 amends: 0021 §1 (a fourth kind, Compositor; kinds change only on a policy event) and §2b (rest and layers switch removed; "See through: One layer" removed), 0014 (legibility correction measured at rest, kept per page)
-accepts: 0018 §1 for glass (no twins; the foot is the slab's own bottom). 0018 itself stays proposed.
+accepts: 0018 §1 for glass (no twins; the foot is the slab's own bottom).
 amended-by: 0063 (an entry names its wearer; the handle carries the picture; Compositor has no fallback picture)
 ---
 

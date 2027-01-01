@@ -1,11 +1,10 @@
 ---
 status: accepted
 date: 2026-12-25
+amends: 0038 (point 3), 0046 (point 3), 0050 (point 5)
 ---
 
 # The Dock is how you move; the edge hold retires
-
-Amends ADR 0038 point 3, ADR 0046 point 3 and ADR 0050 point 5.
 
 Navigation had two answers that worked over any content: the Dock, and a finger held (or swiped inward)
 on a pane's edge or on the gap between two panes. The hold came first, from before the Dock could be

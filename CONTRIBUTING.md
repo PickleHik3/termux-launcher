@@ -22,7 +22,7 @@ shows the setup. `-Pghostty=true` adds the Fast terminal engine and needs Zig 0.
 ```sh
 ./gradlew :app:testDebugUnitTest -Pwayland=false --tests 'com.termux.app.place.*'   # what you touched
 scripts/touched-tests.sh v2-redesign                                                 # prints those filters
-scripts/contract-tests.sh                                                            # before handing over
+ORG_GRADLE_PROJECT_wayland=false scripts/contract-tests.sh                           # before handing over
 scripts/check-docs.py                                                                # docs only, a few seconds
 ```
 
@@ -57,7 +57,8 @@ Each fact has one home:
 | `docs/research/` | Dated measurements. Not updated later |
 
 - **New ADR:** take the next free number and start with `status` and `date`, as the others do. To change a
-  decision, write a new ADR and add `amended-by:` to the old one, or set its status to `superseded by 1234`.
+  decision, write a new ADR with `amends:` and the old one's number; the index then says so beside the old one.
+  When nothing of the old one holds, set its status to `superseded by` and the new number.
 - **New term:** add it to the glossary file for its area.
 - **After either:** run `scripts/check-docs.py --write`. It rewrites the ADR index and the glossary map; don't edit those by hand.
 - **Deleting a document:** the same script names the links that still lead to it.

@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-10-23
+amended-by: 0030 (§3: the dock's rows travel with their side and do not morph)
 amends: 0003's amendment (the dock and keyboard travel as transforms of the wall's live offset), by naming who owns that travel; 0011's "a slide is an input", by making the slide's dress a morph
 ---
 

@@ -99,7 +99,7 @@ combination of style, design, keyboard form and orientation.
   entry per element drawn by its own view, no wallpaper twin, the foot is the slab's own bottom with the
   decor strip deleted. §4's "a crossing lays out nothing" is enforced by
   [ADR 0028](0028-one-frame-pipeline-a-view-property-has-one-writer.md)'s guards and source-scan test.
-  The rest stays proposed.
+  The rest was still a proposal then; what holds of it now is in the status above.
 - **2026-11-21, on Home the keyboard covers the dock ([#309](https://github.com/PickleHik3/termux-launcher/issues/309)):**
   §4's "the dock over the keyboard on a Home page" changes. Whenever a keyboard is up on Home (the
   in-app keyboard in any form, the system keyboard, the command palette, a terminal widget, a Home
