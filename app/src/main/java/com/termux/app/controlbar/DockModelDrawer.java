@@ -86,11 +86,11 @@ final class DockModelDrawer {
     }
 
     /** Its mark, around ({@code x}, {@code y}). */
-    void drawMark(@NonNull Canvas canvas, float x, float y) {
+    private void drawMark(@NonNull Canvas canvas, float x, float y) {
         ModelMark.draw(canvas, paint, x, y, kit.dp(1f), model.state, model.percent, kit.ink, kit.accent);
     }
 
-    /** Its state alone, at the corner of a glyph, where a ring has no room. */
+    /** Its state alone: at the corner of a glyph, where a ring has no room, and where no chat is meant. */
     void drawDot(@NonNull Canvas canvas, float x, float y) {
         ModelMark.draw(canvas, paint, x, y, kit.dp(1f), model.state, ModelMark.NO_RING, kit.ink, kit.accent);
     }

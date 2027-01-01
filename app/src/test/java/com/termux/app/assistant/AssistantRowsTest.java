@@ -2,7 +2,6 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -83,7 +82,7 @@ public class AssistantRowsTest {
         assertEquals(2, rows.size());
     }
 
-    /** The bubbles and cards of one answer stand close together, and before its first word it has none: the field says what it is at. */
+    /** Before its first word an answer has no row: the field says what it is at. */
     @Test
     public void anAnswerIsOneGroupFromItsFirstWordOn() {
         AssistantRows.Context context = new AssistantRows.Context();
@@ -94,8 +93,6 @@ public class AssistantRowsTest {
         AssistantJob job = step(AssistantJob.NONE, "ls", 7);
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "look"), worked("I look. Done.", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
         assertEquals("~[I look., ls] | Done.", told(rows));
-        assertTrue(rows.get(1).starts && !rows.get(1).ends);
-        assertTrue(!rows.get(2).starts && rows.get(2).ends);
     }
 
     /** It stands under what the answer ran last, and is one with that. */
@@ -107,7 +104,7 @@ public class AssistantRowsTest {
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "look"), worked("I look. Done.", AssistantMessage.STATE_COMPLETE, job)), -1, context);
         assertEquals(AssistantRows.Type.JOB, rows.get(1).type);
         assertEquals(AssistantRows.Type.TERMINAL, rows.get(2).type);
-        assertTrue(!rows.get(1).ends && !rows.get(2).starts && !rows.get(2).ends);
+        assertTrue(rows.get(1).opensUnder);
         assertEquals("Done.", rows.get(3).text);
         context.terminalAt = 9L;
         List<AssistantRows.Row> closed = build(Arrays.asList(user(1, "look"), worked("I look. Done.", AssistantMessage.STATE_COMPLETE, job)), -1, context);
@@ -171,9 +168,9 @@ public class AssistantRowsTest {
         context.generatingId = 2L;
         Object[][] moments = {
             {"I look.", null, "I look."},
-            {"I look.", step(AssistantJob.NONE, "ls", 7), "*[I look., ls]"},
-            {"I look.\n\nI bui", step(AssistantJob.NONE, "ls", 7), "*[I look., ls] | I bui"},
-            {"I look.\n\nI build.", step(step(AssistantJob.NONE, "ls", 7), "make", 17), "*[I look., ls, I build., make]"},
+            {"I look.", step(AssistantJob.NONE, "ls", 7), "*~[I look., ls]"},
+            {"I look.\n\nI bui", step(AssistantJob.NONE, "ls", 7), "*~[I look., ls] | I bui"},
+            {"I look.\n\nI build.", step(step(AssistantJob.NONE, "ls", 7), "make", 17), "*~[I look., ls, I build., make]"},
         };
         for (Object[] moment : moments) {
             context.liveText = (String) moment[0];
@@ -186,7 +183,7 @@ public class AssistantRowsTest {
     }
 
     @Test
-    public void aCardShowsItsNewestStepsWhileItWorksAndItsTitleOnceThereAreWordsUnderIt() {
+    public void aCardIsItsTitleUntilTheUserOpensIt() {
         String text = "a\n\nb\n\nc\n\nDone.";
         AssistantJob job = step(step(step(step(AssistantJob.NONE, "one", 1), "two", 4), "three", 7), "four", 7);
         AssistantRows.Context context = new AssistantRows.Context();
@@ -194,10 +191,7 @@ public class AssistantRowsTest {
         assertEquals("~[a, one, b, two, c, three, four] | Done.", told(build(ended, -1, context)));
         // Without last words the work is what there is to see.
         List<AssistantMessage> wordless = Arrays.asList(user(1, "fix it"), worked("a\n\nb\n\nc", AssistantMessage.STATE_COMPLETE, job));
-        assertEquals("[(a), (one), (b), two, c, three, four] | ", told(build(wordless, -1, context)));
-        // The user was reading above as it ended: nothing folds under their eyes.
-        context.unfolded = Collections.singleton(2L);
-        assertEquals("[(a), (one), (b), two, c, three, four] | Done.", told(build(ended, -1, context)));
+        assertEquals("~[a, one, b, two, c, three, four] | ", told(build(wordless, -1, context)));
         // What they opened or folded stays so, and is theirs to change back.
         context.opened = Collections.singletonMap("j2", true);
         assertEquals("[a, one, b, two, c, three, four] | Done.", told(build(ended, -1, context)));
@@ -208,7 +202,7 @@ public class AssistantRowsTest {
         context.liveText = text;
         context.job = job;
         List<AssistantMessage> live = Arrays.asList(user(1, "fix it"), answer(2, "", AssistantMessage.STATE_STREAMING, null));
-        assertEquals("*[(a), (one), (b), two, c, three, four] | Done.", told(build(live, -1, context)));
+        assertEquals("*~[a, one, b, two, c, three, four] | Done.", told(build(live, -1, context)));
         context.opened = Collections.singletonMap("j2", false);
         assertEquals("*~[a, one, b, two, c, three, four] | Done.", told(build(live, -1, context)));
     }
@@ -297,9 +291,6 @@ public class AssistantRowsTest {
         // Cut in between two steps, with no words of its own before it.
         context.steered = sent(new AssistantEngine.Steered("links too", 7, 3, Collections.emptyList()));
         assertEquals("~[a, one, b, two, c, three] | > links too | ~[Done., four] | More.", asked(build(ended, -1, context)));
-        context.unfolded = Collections.singleton(2L);
-        assertEquals("[a, one, b, two, c, three] | > links too | [Done., four] | More.",
-            asked(build(ended, -1, context)));
     }
 
     @Test
@@ -311,12 +302,12 @@ public class AssistantRowsTest {
         context.queued = Arrays.asList(waits("links too"), waits("and docs"));
         List<AssistantMessage> live = Arrays.asList(user(1, "fix it"), answer(2, "", AssistantMessage.STATE_STREAMING, null));
         List<AssistantRows.Row> before = build(live, -1, context);
-        assertEquals("*[I look., ls] | ? links too | ? and docs", asked(before));
+        assertEquals("*~[I look., ls] | ? links too | ? and docs", asked(before));
         context.queued = Collections.singletonList(waits("and docs"));
         context.steered = sent(new AssistantEngine.Steered("links too", 7, 1, Collections.emptyList()));
         context.liveText = "I look.\n\nI do.";
         List<AssistantRows.Row> after = build(live, -1, context);
-        assertEquals("*[I look., ls] | > links too | I do. | ? and docs", asked(after));
+        assertEquals("*~[I look., ls] | > links too | I do. | ? and docs", asked(after));
         for (int i = 0; i < 2; i++) assertEquals(before.get(i).key, after.get(i).key);
     }
 
@@ -327,7 +318,7 @@ public class AssistantRowsTest {
     /** The process ended before the newest words were kept, or before any were said. */
     @Test
     public void stepsAreAllThereWhenTheirWordsAreNot() {
-        assertEquals("[I lo, ls, cat a, make] | ", told(build(Arrays.asList(user(1, "fix it"),
+        assertEquals("~[I lo, ls, cat a, make] | ", told(build(Arrays.asList(user(1, "fix it"),
             worked("I lo", AssistantMessage.STATE_STOPPED, threeSteps())), -1, new AssistantRows.Context())));
         assertEquals("[ls]", told(build(Arrays.asList(user(1, "fix it"),
             worked("", AssistantMessage.STATE_COMPLETE, step(AssistantJob.NONE, "ls", 0))), -1, new AssistantRows.Context())));
@@ -653,11 +644,11 @@ public class AssistantRowsTest {
         // The work went on after other words.
         context.liveText = "I look.\n\nI build.";
         context.job = plan(step(context.job, "make", 17), "2/2 Build", 17);
-        assertEquals("*[I look., I build., make]", told(build(live, -1, context)));
+        assertEquals("*~[I look., I build., make]", told(build(live, -1, context)));
 
         List<AssistantRows.Row> ended = build(Arrays.asList(user(1, "fix it"),
             worked("I look.\n\nI build.", AssistantMessage.STATE_COMPLETE, context.job)), -1, new AssistantRows.Context());
-        assertEquals("[I look., I build., make, 2/2 Build] | ", told(ended));
+        assertEquals("~[I look., I build., make, 2/2 Build] | ", told(ended));
     }
 
     /** One line for each step about an agent; what it does now stands at the last that gave it work. */
@@ -755,12 +746,14 @@ public class AssistantRowsTest {
         AssistantJob job = AssistantJob.NONE.with("write a.md", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.FILE, 0, false)
             .lastIn("/h/a.md").lastCounts(3, 0).lastBecame(AssistantJob.State.DONE, 0, "");
         List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "go"), worked("Done.", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
-        assertEquals("{/h/a.md=3}", rows.get(rows.size() - 1).files.toString());
+        List<AssistantJob.Change> changes = rows.get(rows.size() - 1).changes;
+        assertEquals(1, changes.size());
+        assertEquals("/h/a.md +3", changes.get(0).path + " +" + changes.get(0).plus);
         AssistantRows.Context context = new AssistantRows.Context();
         context.generatingId = 2L;
         context.liveText = "Done.";
         context.job = job;
         rows = build(Arrays.asList(user(1, "go"), answer(2, "", AssistantMessage.STATE_STREAMING, null)), -1, context);
-        for (AssistantRows.Row row : rows) assertTrue(row.files.isEmpty());
+        for (AssistantRows.Row row : rows) assertTrue(row.changes.isEmpty());
     }
 }

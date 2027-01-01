@@ -28,7 +28,7 @@ final class MarkDrawer {
     @NonNull private final Map<PaneKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
     /**
-     * Home's pips as the pill labels them: the Assistant's sparkle for the AI page, else the
+     * Home's pips as the pill labels them: the Assistant's cursor for the AI page, else the
      * page's number. Before a draw sets the rows, pip {@code i} is number {@code i} + 1.
      */
     @NonNull private final PagePill.Labels mPillLabels = new PagePill.Labels() {

@@ -2,83 +2,38 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.assistant.AssistantScreen.BackStep;
-import com.termux.app.assistant.AssistantScreen.Screen;
 
 import org.junit.Test;
 
-/** The AI page's screen and Back, from facts alone. */
+/** What Back does on the Assistant's page, from facts alone. */
 public class AssistantScreenTest {
 
-    private static Screen derive(boolean threadEmpty, boolean focused, boolean dictating) {
+    @Test public void backLowersTheKeyboardThenLeavesTheChangesThenGoesHome() {
         AssistantScreen s = new AssistantScreen();
-        s.setThreadEmpty(threadEmpty);
-        s.setFieldFocused(focused);
-        s.setDictating(dictating);
-        return s.state().screen;
-    }
-
-    @Test public void theScreenFollowsTheThreadTheFocusAndDictation() {
-        assertEquals(Screen.IDLE, derive(true, false, false));
-        assertEquals(Screen.COMPOSING, derive(true, true, false));
-        assertEquals(Screen.COMPOSING, derive(true, false, true));
-        assertEquals(Screen.COMPOSING, derive(true, true, true));
-        for (boolean focused : new boolean[] {false, true}) {
-            for (boolean dictating : new boolean[] {false, true}) {
-                assertEquals(Screen.CONVERSATION, derive(false, focused, dictating));
-            }
-        }
-    }
-
-    @Test public void theStateCarriesWhatTheViewsDerive() {
-        AssistantScreen s = new AssistantScreen();
-        assertFalse(s.state().composing);
-        s.setFieldFocused(true);
-        assertTrue(s.state().composing);
         s.setThreadEmpty(false);
-        assertFalse(s.state().composing);
-        assertSame("a repeat is the same value, for the views' compare", s.state(), s.state());
-    }
-
-    @Test public void reverseStatesReturnTheEarlierScreen() {
-        AssistantScreen s = new AssistantScreen();
-        s.setFieldFocused(true);
-        s.setFieldFocused(false);
-        assertEquals(Screen.IDLE, s.state().screen);
-        s.setDictating(true);
-        s.setDictating(false);
-        assertEquals(Screen.IDLE, s.state().screen);
-        s.setThreadEmpty(false);
-        s.setThreadEmpty(true);
-        assertEquals(Screen.IDLE, s.state().screen);
-    }
-
-    @Test
-    public void backLetsGoOfTheSelectedChatsThenLeavesHistoryThenTheList() {
-        AssistantScreen s = new AssistantScreen();
-        s.setChatsOpen(true);
-        s.setHistoryOpen(true);
-        s.setSelecting(true);
-        assertEquals(BackStep.STOP_SELECTING, s.nextBack());
-        s.setSelecting(false);
-        assertEquals(BackStep.CLOSE_HISTORY, s.nextBack());
-        s.setHistoryOpen(false);
-        assertEquals(BackStep.CLOSE_CHATS, s.nextBack());
-    }
-
-    @Test public void backClosesChatsFirstThenLowersTheKeyboardThenGoesHome() {
-        AssistantScreen s = new AssistantScreen();
-        s.setChatsOpen(true);
+        s.setReviewing(true);
         s.setFieldFocused(true);
         s.setKeyboardUp(true);
-        assertEquals(BackStep.CLOSE_CHATS, s.nextBack());
-        s.setChatsOpen(false);
         assertEquals(BackStep.LOWER_KEYBOARD, s.nextBack());
+        s.setKeyboardUp(false);
+        assertEquals("the focus alone is nothing to lower there", BackStep.TO_CHAT, s.nextBack());
         s.setFieldFocused(false);
+        assertEquals(BackStep.TO_CHAT, s.nextBack());
+        s.setReviewing(false);
         assertEquals(BackStep.GO_HOME, s.nextBack());
+    }
+
+    @Test public void inAChatAFocusWithNoKeyboardHasNothingToLower() {
+        AssistantScreen s = new AssistantScreen();
+        s.setThreadEmpty(false);
+        s.setFieldFocused(true);
+        s.setKeyboardUp(false);
+        assertEquals(BackStep.GO_HOME, s.nextBack());
+        s.setKeyboardUp(true);
+        assertEquals(BackStep.LOWER_KEYBOARD, s.nextBack());
     }
 
     @Test public void backWhileComposingWithoutAKeyboardStillSpendsAPressOnTheFocus() {

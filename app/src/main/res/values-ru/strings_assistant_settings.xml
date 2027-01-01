@@ -11,9 +11,6 @@
     <string name="assistant_set_ask_deleting">Только удалением и переносом ваших файлов</string>
     <string name="assistant_set_instructions_title">Инструкции</string>
     <string name="assistant_set_instructions_line">Что Ассистент узнаёт в начале каждого чата.</string>
-    <string name="assistant_set_moods_title">Настроение на лице</string>
-    <string name="assistant_set_moods_line">Лицо показывает, каким модель ощущает чат. Добавляет несколько строк к инструкциям.</string>
-    <string name="assistant_set_moods_adds">«Настроение на лице» добавляет:</string>
     <string name="assistant_set_temperature_title">Температура</string>
     <string name="assistant_set_temperature_line">Низкая — ответы ровнее, высокая — разнообразнее.</string>
     <string name="assistant_set_thinking_title">Размышление</string>

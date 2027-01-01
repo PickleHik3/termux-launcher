@@ -362,7 +362,8 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
         called = callId;
         runs.put(callId, risk);
         String said = tool.summary(args, context.get());
-        int[] lines = tool.linesChanged(args, context.get());
+        com.termux.app.assistant.agent.tools.LineDiff lines = tool.linesChanged(args, context.get());
+        String whole = lines == null ? null : lines.numbered(AssistantJob.WHOLE_CHARS);
         java.io.File file = tool.changes(args, context.get());
         keepEarlier(callId, tool, args);
         become(job -> {
@@ -370,7 +371,7 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
             AssistantJob next = job.with(said, AssistantJob.State.RUNNING, place == null ? null : place.workspace,
                 place == null ? 0 : place.pane, place != null && place.usersOwn, kind, risk, saidChars, args.optBoolean(BashTool.SHOW));
             if (file != null) next = next.lastIn(file.getPath());
-            return lines == null ? next : next.lastCounts(lines[0], lines[1]);
+            return lines == null ? next : next.lastCounts(lines.plus, lines.minus, whole);
         });
     }
 

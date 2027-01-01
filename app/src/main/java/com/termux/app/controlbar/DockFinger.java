@@ -234,6 +234,11 @@ final class DockFinger {
         return has(On.TOOL) || has(On.SEARCH) || has(On.NAVIGATION);
     }
 
+    /** The same of a status item. */
+    boolean hasItem() {
+        return has(On.READING);
+    }
+
     @NonNull
     Owner owner() {
         return mOwner;

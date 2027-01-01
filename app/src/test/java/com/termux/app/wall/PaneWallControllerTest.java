@@ -422,9 +422,8 @@ public class PaneWallControllerTest {
     }
 
     @Test public void aHomePageTurnTheWallDidNotAskForNeverCarriesTheWallOffIt() {
-        // Resting on Home 1, the frame's page index moves to Home 2 behind the wall's back (a
-        // render, a restored index), and the ground strip reads the current cell (TLHomeCard,
-        // 11-04: groundStop <- onWidgetPageRendered).
+        // Resting on Home 1, the frame's page is Home 2 and the wall has not heard it yet, and the ground
+        // strip reads the current cell (TLHomeCard, 11-04: groundStop <- onWidgetPageRendered).
         aiPageAndHomes(2);
         controller.goHome(false);
         assertEquals(1, controller.wall().currentPageId());
@@ -433,8 +432,8 @@ public class PaneWallControllerTest {
         assertEquals(1, controller.wall().currentPageId());
         assertEquals(PageKind.HOME, controller.kindAt(0));
         assertEquals(1, wall.boundPageId(PageKind.HOME));
-        // Only the user's own swipe moves the wall with the frame.
-        controller.onHomePageTurned();
+        // Told which page came in front, the wall goes with the frame.
+        controller.onHomePageInFront(2);
         assertEquals(2, controller.wall().currentPageId());
         assertEquals(2, controller.currentCellIndex());
     }
@@ -445,7 +444,7 @@ public class PaneWallControllerTest {
         aiPageAndHomes(2);
         controller.goHome(false);
         host.homePage = 1;
-        controller.onHomePageTurned();
+        controller.onHomePageInFront(2);
         controller.goToAssistantPage(false);
         assertEquals(2, wall.boundPageId(PageKind.HOME));
         moving();
@@ -506,6 +505,79 @@ public class PaneWallControllerTest {
             page.view());
         registry.landed(added.page.id, PageKind.ASSISTANT);
         assertSame(page, registry.front());
+    }
+
+    @Test public void theDockHasThePagesOneViewUntilThePageIsGoneTo() {
+        aiPageAndHomes(2);
+        controller.goTo(PageKind.HOME, false);
+        View page = controller.assistantView();
+        assertSame(wall, page.getParent());
+        FrameLayout dock = new FrameLayout(activity);
+        int[] asked = {0};
+        View lent = controller.lendAssistant(() -> {
+            asked[0]++;
+            dock.removeAllViews();
+            controller.takeBackAssistant();
+        });
+        assertSame(page, lent);
+        assertNull("it is off the wall", page.getParent());
+        assertEquals(View.VISIBLE, page.getVisibility());
+        dock.addView(page);
+        assertTrue(controller.isAssistantLent());
+
+        controller.goToAssistantPage(false);
+        assertEquals("the wall asked for it once", 1, asked[0]);
+        assertFalse(controller.isAssistantLent());
+        assertSame(wall, page.getParent());
+        assertEquals(PageKind.ASSISTANT, controller.currentPage());
+    }
+
+    /** Every way onto the page: a swipe on Home, one from the Dock or the top row, the page keys, by name. */
+    @Test public void whateverLeadsToThePageBringsItsViewBack() {
+        java.util.List<Runnable> ways = java.util.Arrays.asList(
+            () -> {
+                controller.homeSeam().begin();
+                assertFalse("it is there as the wall starts to move", controller.isAssistantLent());
+                controller.homeSeam().drag(432f);
+                controller.homeSeam().end(3000f);
+            },
+            () -> {
+                PagesDrag drag = controller.homePagesDrag(() -> null);
+                assertTrue(drag.begin(-1));
+                assertFalse("it is there as the wall starts to move", controller.isAssistantLent());
+                drag.follow(432f);
+                drag.end(-1, 432f, 3000f);
+            },
+            () -> assertTrue(controller.goTo("left")),
+            () -> assertTrue(controller.goTo(PageKind.ASSISTANT, false)));
+        aiPageAndHomes(2);
+        FrameLayout dock = new FrameLayout(activity);
+        for (int i = 0; i < ways.size(); i++) {
+            controller.goTo(PageKind.HOME, false);
+            dock.addView(controller.lendAssistant(() -> {
+                dock.removeAllViews();
+                controller.takeBackAssistant();
+            }));
+            ways.get(i).run();
+            assertEquals("way " + i, PageKind.ASSISTANT, controller.currentPage());
+            assertFalse("way " + i, controller.isAssistantLent());
+            assertSame("way " + i, wall, controller.assistantView().getParent());
+        }
+    }
+
+    @Test public void aPageTurnedOffWhileItIsLentIsLetGoOf() {
+        aiPageAndHomes(2);
+        controller.goTo(PageKind.HOME, false);
+        FrameLayout dock = new FrameLayout(activity);
+        dock.addView(controller.lendAssistant(() -> {
+            dock.removeAllViews();
+            controller.takeBackAssistant();
+        }));
+        host.aiPage = false;
+        controller.refreshPages();
+        assertEquals(0, dock.getChildCount());
+        assertFalse(controller.isAssistantLent());
+        assertNull(controller.lendAssistant(() -> { }));
     }
 
     @Test public void theHomePressAndAColdStartLandOnTheAiPageWhereItIsHome() {
@@ -573,6 +645,24 @@ public class PaneWallControllerTest {
         registry.applyFront();
         controller.onWallCellChanged(appliedId, PageKind.HOME);
         assertEquals("HOME home=true terminal=false off=1", seen.get(1));
+    }
+
+    /** The Dock's pages follow the wall by this alone (#564): before a commit, before a rest, and as the pages are read. */
+    @Test public void theWallSaysThatItsFrontMayHaveChangedBeforeItCommitsAndLands() {
+        java.util.List<String> told = new java.util.ArrayList<>();
+        controller.setLanding(new WallLanding() {
+            @Override public void frontChanged() { told.add("front"); }
+            @Override public void committed(PageKind page) { told.add("committed"); }
+            @Override public void landed(PageKind page) { told.add("landed"); }
+        });
+
+        controller.onWallCellChanged(wall.currentPageId(), PageKind.HOME);
+        controller.onWallCellSettled(wall.currentPageId(), PageKind.HOME);
+        assertEquals(java.util.Arrays.asList("front", "committed", "front", "landed"), told);
+
+        told.clear();
+        controller.refreshPages();
+        assertEquals("the Assistant's page may have come or gone", java.util.Collections.singletonList("front"), told);
     }
 
     // ---- The display's frame lent to a tiling window (#419) ------------------------------------

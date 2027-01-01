@@ -3,15 +3,19 @@ package com.termux.app.assistant;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -21,7 +25,9 @@ import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
+import com.termux.app.assistant.cursor.CursorView;
 import com.termux.app.assistant.phone.PhoneControl;
+import com.termux.app.controlbar.DockAssistant;
 
 /**
  * What stands over the apps while the Assistant uses the phone: Stop, and what it asks the user, with the page's own
@@ -42,13 +48,16 @@ final class AssistantPhoneView extends LinearLayout {
         void redress();
     }
 
-    private static final int RADIUS_DP = 26, ASK_RADIUS_DP = 28, STOP_DP = 48;
+    private static final int RADIUS_DP = 26, ASK_RADIUS_DP = 28, STOP_DP = 48, ALONE_DP = 64;
 
     private final Actions actions;
     private final TextView says;
     private final LinearLayout head;
     private final MaterialButton other;
     private final ImageButton stop;
+    private final CursorView sign;
+    private final AssistantUi.Palette palette;
+    private final Ring ring;
     private final GradientDrawable round;
     private final int quiet;
     private final AssistantAskView ask;
@@ -60,6 +69,7 @@ final class AssistantPhoneView extends LinearLayout {
         this.actions = actions;
         setOrientation(VERTICAL);
         AssistantUi.Palette p = AssistantUi.Palette.read(this);
+        palette = p;
         ground = AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(context, RADIUS_DP));
         ground.setStroke(AssistantUi.dp(context, 1), p.outlineVariant);
         setBackground(ground);
@@ -69,12 +79,8 @@ final class AssistantPhoneView extends LinearLayout {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPaddingRelative(AssistantUi.dp(context, 10), 0, AssistantUi.dp(context, 10), 0);
         head.setMinimumHeight(AssistantUi.dp(context, 44));
-        ImageView icon = new ImageView(context);
-        icon.setImageResource(R.drawable.ic_symbol_smart_toy);
-        icon.setColorFilter(p.primary);
-        icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int size = AssistantUi.dp(context, 20);
-        head.addView(icon, new LayoutParams(size, size));
+        sign = new CursorView(context, 20f);
+        head.addView(sign, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         says = AssistantUi.text(context);
         AssistantUi.type(says, 15f, 20f, true, p.onSurface);
         LayoutParams sp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -97,8 +103,8 @@ final class AssistantPhoneView extends LinearLayout {
         stop.setBackground(new RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(p.onSurface, 51)), round,
             AssistantUi.fill(Color.WHITE, AssistantUi.dp(context, STOP_DP) / 2f)));
         stop.setPadding(0, 0, 0, 0);
-        stop.setMinimumWidth(AssistantUi.dp(context, STOP_DP));
-        stop.setMinimumHeight(AssistantUi.dp(context, STOP_DP));
+        ring = new Ring(p.primary, getResources().getDisplayMetrics().density);
+        stop.setForeground(ring);
         line.addView(stop);
         addView(line, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         ask = new AssistantAskView(context, actions);
@@ -117,6 +123,7 @@ final class AssistantPhoneView extends LinearLayout {
         boolean done = state == PhoneControl.State.DONE;
         AssistantUi.setText(says, getContext().getString(done ? R.string.assistant_inbox_failed : R.string.assistant_title));
         AssistantUi.setVisible(head, question != null || done && failed);
+        sign.show(done && failed ? DockAssistant.State.FAILED : DockAssistant.State.REST, done && failed ? palette.error : palette.primary);
         // It goes on by itself once the question is answered.
         AssistantUi.setVisible(other, done || state == PhoneControl.State.PAUSED && question == null);
         other.setText(done ? R.string.assistant_phone_open_chat : R.string.assistant_phone_go_on);
@@ -127,12 +134,81 @@ final class AssistantPhoneView extends LinearLayout {
         AssistantUi.setVisible(stop, !done);
         boolean alone = stop.getVisibility() == VISIBLE && other.getVisibility() != VISIBLE && question == null;
         round.setColor(alone ? Color.TRANSPARENT : quiet);
-        int around = AssistantUi.dp(this, alone ? 1 : 4);
+        int around = AssistantUi.dp(this, alone ? 0 : 4), size = AssistantUi.dp(this, alone ? ALONE_DP : STOP_DP);
+        stop.setMinimumWidth(size);
+        stop.setMinimumHeight(size);
+        ring.show(alone);
         // Stop ends where the card's own buttons do.
         line.setPaddingRelative(around, around, question != null ? AssistantUi.dp(this, AssistantAskView.SIDE_DP) : around, around);
         ask.ask(question);
         AssistantUi.setVisible(ask, question != null);
-        ground.setCornerRadius(AssistantUi.dp(this, question != null ? ASK_RADIUS_DP : RADIUS_DP));
+        ground.setCornerRadius(AssistantUi.dp(this, question != null ? ASK_RADIUS_DP : alone ? ALONE_DP / 2f : RADIUS_DP));
+    }
+
+    /** How much of its work is done, 0 to 1: the line round Stop goes there. It never goes back. */
+    void fill(float share) {
+        ring.go(Math.max(ring.to, Math.min(1f, share)), !CursorView.isMotionOff(getContext()) && isLaidOut());
+    }
+
+    @androidx.annotation.VisibleForTesting
+    float filled() { return ring.to; }
+
+    /** The line round Stop. */
+    private static final class Ring extends Drawable {
+        private static final float WIDE_DP = 3.6f, IN_DP = 3.5f;
+        private static final long MS = 320L;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF at = new RectF();
+        private final int colour;
+        private final float in;
+        /** Its own word: a view tells its foreground of its own visibility. */
+        private boolean shown;
+        private float from, to;
+        private long since;
+
+        Ring(int colour, float density) {
+            this.colour = colour;
+            in = (IN_DP + WIDE_DP / 2f) * density;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(WIDE_DP * density);
+        }
+
+        void show(boolean shown) {
+            if (this.shown == shown) return;
+            this.shown = shown;
+            invalidateSelf();
+        }
+
+        void go(float share, boolean moves) {
+            if (share == to) return;
+            from = moves ? now() : share;
+            to = share;
+            since = SystemClock.uptimeMillis();
+            invalidateSelf();
+        }
+
+        private float now() {
+            float t = Math.min(1f, (SystemClock.uptimeMillis() - since) / (float) MS);
+            return from + (to - from) * (1f - (1f - t) * (1f - t) * (1f - t));
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            if (!shown) return;
+            at.set(getBounds());
+            at.inset(in, in);
+            paint.setColor(ColorUtils.setAlphaComponent(colour, 51));
+            canvas.drawOval(at, paint);
+            float now = now();
+            paint.setColor(colour);
+            if (now > 0f) canvas.drawArc(at, -90f, 360f * now, false, paint);
+            if (now != to) invalidateSelf();
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter filter) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /** The most it may be high: a long question scrolls within it. */

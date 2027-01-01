@@ -2099,6 +2099,7 @@
     <string name="tool_wall_terminal">Zum Terminal</string>
     <string name="tool_wall_display">Zum Display</string>
     <string name="tool_wall_assistant">Zum Assistenten</string>
+    <string name="tool_assistant_call">Assistenten rufen</string>
     <string name="tool_assistant_chats">Chats mit dem Assistenten</string>
     <string name="tool_assistant_new_chat">Neuer Chat mit dem Assistenten</string>
     <string name="tool_assistant_share_terminal">An den Chat des Assistenten anhängen</string>
@@ -2284,6 +2285,7 @@
     <string name="tool_desc_wall_terminal">Zeigt das Terminal.</string>
     <string name="tool_desc_wall_display">Zeigt das Linux-Display.</string>
     <string name="tool_desc_wall_assistant">Zeigt die Assistent-Seite und fügt sie hinzu, wenn sie fehlt.</string>
+    <string name="tool_desc_assistant_call">Fragt den Assistenten nach dem, was auf dem Bildschirm ist, ohne es zu verlassen.</string>
     <string name="tool_desc_assistant_chats">Zeigt deine Chats mit dem Assistenten.</string>
     <string name="tool_desc_assistant_new_chat">Zeigt die Assistent-Seite mit einem leeren Chat.</string>
     <string name="tool_desc_assistant_share_terminal">Gib dem Assistenten eine Datei oder ein Terminal.</string>

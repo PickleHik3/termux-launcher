@@ -158,8 +158,7 @@ public class AssistantHelpLoopTest {
         assertTrue(first, first.contains(AssistantHelpTurn.LOCAL_EXCERPTS_LEAD));
         JSONArray again = transport.bodies.get(1).getJSONArray("messages");
         assertEquals(first, again.getJSONObject(again.length() - 3).getString("content"));
-        assertEquals("Pick a photo.", again.getJSONObject(again.length() - 2).getString("content")
-            .replaceAll("\\s*\\[\\[mood:.*$", ""));
+        assertEquals("Pick a photo.", again.getJSONObject(again.length() - 2).getString("content"));
     }
 
     @Test

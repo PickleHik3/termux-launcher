@@ -2349,6 +2349,7 @@
     <string name="tool_wall_terminal">Go to Terminal</string>
     <string name="tool_wall_display">Go to Display</string>
     <string name="tool_wall_assistant">Go to Assistant</string>
+    <string name="tool_assistant_call">Call the Assistant</string>
     <string name="tool_assistant_chats">Assistant chats</string>
     <string name="tool_assistant_new_chat">New chat with the Assistant</string>
     <string name="tool_assistant_share_terminal">Attach to the Assistant’s chat</string>
@@ -2541,6 +2542,7 @@
     <string name="tool_desc_wall_terminal">Show the terminal.</string>
     <string name="tool_desc_wall_display">Show the Linux display.</string>
     <string name="tool_desc_wall_assistant">Show the Assistant page, adding it when the wall has none.</string>
+    <string name="tool_desc_assistant_call">Ask the Assistant about what is on the screen, without leaving it.</string>
     <string name="tool_desc_assistant_chats">Show your chats with the Assistant.</string>
     <string name="tool_desc_assistant_new_chat">Show the Assistant’s page with an empty chat.</string>
     <string name="tool_desc_assistant_share_terminal">Give the Assistant a file or a terminal.</string>

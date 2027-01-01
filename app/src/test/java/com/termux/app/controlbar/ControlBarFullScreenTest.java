@@ -826,6 +826,56 @@ public class ControlBarFullScreenTest {
         assertEquals("Home's pages follow the bar again", pageInset, layout.pageTopInsetPx(0, false));
     }
 
+    /** The chat opening in the Dock cut the panes to their new height at once, over a card that had yet to grow. */
+    @Test public void thePanesGiveUpTheFieldsRoomOnceTheCardHasCoveredIt() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        DockFieldHolder line = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
+        bar.setPlaceLine(line, () -> { });
+        bar.onFrontChanged();
+        lay(host);
+        layout.sync();
+        lay(host);
+        int[] told = {0};
+        bar.setMorphListener(() -> told[0]++);
+        int whole = workspaces.getHeight();
+
+        line.addView(new View(activity));
+        line.layout(0, 0, 400, 200);
+        bar.fieldSized();
+        layout.sync();
+        lay(host);
+        assertTrue("the card is on its way", bar.barView().fieldSets());
+        assertEquals("the panes keep their room", whole, workspaces.getHeight());
+        assertEquals(0, layout.assistantTakesPx(false));
+        int asked = told[0];
+
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        assertFalse(bar.barView().fieldSets());
+        assertTrue("the layout is asked for the room then", told[0] > asked);
+        layout.sync();
+        lay(host);
+        int over = workspaces.getHeight();
+        assertTrue("and end on it once it stands: " + over, over <= whole - 150);
+        assertEquals("and are told whose room it is", whole - over, layout.assistantTakesPx(false));
+
+        line.layout(0, 0, 400, 60);
+        bar.fieldSized();
+        layout.sync();
+        lay(host);
+        assertTrue("it shrinks", bar.barView().fieldSets());
+        assertTrue("and they take that room at once", workspaces.getHeight() > over + 100);
+    }
+
     @Test public void theWorkspacesReachOverTheBarsRoomInFullScreenAndBackAgain() {
         RelativeLayout host = new RelativeLayout(activity);
         View stack = new View(activity);

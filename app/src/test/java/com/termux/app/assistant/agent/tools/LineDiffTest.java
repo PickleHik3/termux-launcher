@@ -23,6 +23,49 @@ public class LineDiffTest {
         assertEquals("one that moved goes and comes", "1 1: - a, + a", diff("a\nb\nc", "b\nc\na"));
     }
 
+    @Test
+    public void theLinesAreNumberedWithTheOneBeforeAndAfter() {
+        assertEquals("@ 1 1\n+ a\n+ b", LineDiff.of("", "a\nb\n").numbered(1000));
+        assertEquals("@ 1 1\n  a\n- b\n+ x\n  c", LineDiff.of("a\nb\nc\nd\n", "a\nx\nc\nd\n").numbered(1000));
+        assertEquals("one line between them stands once", "@ 1 1\n- a\n  b\n- c", LineDiff.of("a\nb\nc", "b").numbered(1000));
+        assertEquals("@ 1 1\n+ x\n  1\n@ 8 9\n  8\n- 9\n+ y", LineDiff.of("1\n2\n3\n4\n5\n6\n7\n8\n9\n", "x\n1\n2\n3\n4\n5\n6\n7\n8\ny\n").numbered(1000));
+        assertEquals("", LineDiff.of("a", "a").numbered(1000));
+        assertEquals("@ 1 1\n+ a\n+ b\n@\n  … 2 more lines", LineDiff.of("", "a\nb\nc\nd").numbered(12));
+    }
+
+    /** Every number is its line's: read off the texts themselves. */
+    @Test
+    public void theNumbersAreRight() {
+        Random random = new Random(11);
+        for (int n = 0; n < 2000; n++) {
+            StringBuilder[] texts = {new StringBuilder(), new StringBuilder()};
+            LineDiff diff = LineDiff.of("", "");
+            for (int part = random.nextInt(3); part >= 0; part--) {
+                StringBuilder[] parts = {new StringBuilder(), new StringBuilder()};
+                for (StringBuilder text : parts) for (int i = random.nextInt(9); i > 0; i--) text.append((char) ('a' + random.nextInt(3))).append('\n');
+                diff.goesOn(parts[0].toString(), parts[1].toString());
+                for (int i = 0; i < 2; i++) texts[i].append(parts[i]);
+            }
+            String[] old = LineDiff.lines(texts[0].toString()), now = LineDiff.lines(texts[1].toString());
+            int a = 0, b = 0, plus = 0, minus = 0;
+            for (String line : diff.numbered(100_000).split("\n")) {
+                if (line.isEmpty()) continue;
+                String what = texts[0] + "to\n" + texts[1] + diff.numbered(100_000);
+                if (line.startsWith("@")) {
+                    a = Integer.parseInt(line.split(" ")[1]);
+                    b = Integer.parseInt(line.split(" ")[2]);
+                    continue;
+                }
+                if (line.charAt(0) != '+') assertEquals(what, old[a++ - 1], line.substring(2));
+                if (line.charAt(0) != '-') assertEquals(what, now[b++ - 1], line.substring(2));
+                if (line.charAt(0) == '+') plus++;
+                if (line.charAt(0) == '-') minus++;
+            }
+            assertEquals(diff.plus, plus);
+            assertEquals(diff.minus, minus);
+        }
+    }
+
     /** What it takes and gives, done to the old text, is the new one; and no more than is needed is told. */
     @Test
     public void theLinesAreTheWholeChange() {

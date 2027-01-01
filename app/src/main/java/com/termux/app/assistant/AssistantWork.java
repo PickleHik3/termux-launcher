@@ -27,8 +27,6 @@ final class AssistantWork {
     enum Shows {
         /** Its title, and what lost something or still needs the user. */
         TITLE,
-        /** The newest too, enough to follow it by. */
-        NEWEST,
         ALL
     }
 
@@ -53,8 +51,6 @@ final class AssistantWork {
         }
     }
 
-    /** As many of the newest steps show. */
-    private static final int NEWEST_STEPS = 3;
     /** Longer than this it is no remark on the work, but something to read. */
     private static final int REMARK_CHARS = 280;
     /** What a list, a heading, a quote, a table or code begins with. */
@@ -115,25 +111,12 @@ final class AssistantWork {
     @NonNull
     boolean[] standing(@NonNull Shows shows, @NonNull Map<Integer, Conversation.Work> work) {
         boolean[] stands = new boolean[lines.size()];
-        int from = shows == Shows.ALL || !hasTitle() ? 0 : shows == Shows.TITLE ? lines.size() : newestFrom(work);
+        boolean all = shows == Shows.ALL || !hasTitle();
         for (int i = 0; i < stands.length; i++) {
             Line line = lines.get(i);
-            stands[i] = i >= from || line.isStep() && (work.containsKey(line.step) || lost(job.steps.get(line.step)));
+            stands[i] = all || line.isStep() && (work.containsKey(line.step) || lost(job.steps.get(line.step)));
         }
         return stands;
-    }
-
-    /** The first line of the newest steps; 0 where that leaves nothing but words out. */
-    private int newestFrom(@NonNull Map<Integer, Conversation.Work> work) {
-        int from = lines.size();
-        for (int i = lines.size() - 1, steps = 0; i >= 0; i--) {
-            Line line = lines.get(i);
-            // An agent that is not done stands beside them.
-            if (!line.isStep() || work.containsKey(line.step)) continue;
-            if (steps++ == NEWEST_STEPS) return from;
-            from = i;
-        }
-        return 0;
     }
 
     /** Whether {@code step} lost something: one that did not run lost nothing. */
