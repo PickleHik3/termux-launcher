@@ -46,6 +46,8 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
          * surface (the page bar's popup) answers the sheets' glass here.
          */
         @Nullable default LookGlassSpec spec() { return null; }
+        /** Where the picture stands with the Assistant's page at rest in front, px across and down it. */
+        @NonNull default int[] assistantInPicture() { return new int[2]; }
     }
 
     @NonNull private final Context mContext;
@@ -191,6 +193,58 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     }
 
     // ----- WidgetInkSource ---------------------------------------------------------------------
+
+    @Override @NonNull public WidgetInkSource across(int acrossPx) {
+        // Home is the picture's first row.
+        return new OnPage(acrossPx, 0);
+    }
+
+    /** This Look for the Assistant's page, in front or not. */
+    @NonNull public WidgetInkSource onAssistant() {
+        int[] at = mHost.assistantInPicture();
+        return new OnPage(at[0], at[1]);
+    }
+
+    /** This Look for one page, in front or not ({@link #across}). */
+    private final class OnPage implements WidgetInkSource {
+        private final int mAcrossPx;
+        private final int mDownPx;
+
+        OnPage(int acrossPx, int downPx) {
+            mAcrossPx = acrossPx;
+            mDownPx = downPx;
+        }
+
+        @Override public int acrossPx() { return mAcrossPx; }
+        @Override @NonNull public ChromeInk.Polarity widgetPolarity() { return LookGlassStyle.this.widgetPolarity(); }
+        @Override public boolean widgetFrameReady() { return LookGlassStyle.this.widgetFrameReady(); }
+        @Override public int floorShare() { return LookGlassStyle.this.floorShare(); }
+        @Override public int tinted(int ground) { return LookGlassStyle.this.tinted(ground); }
+        @Override public int wallpaperFallback() { return LookGlassStyle.this.wallpaperFallback(); }
+        @Override public int wallpaperGeneration() { return LookGlassStyle.this.wallpaperGeneration(); }
+
+        @Override @NonNull public OnGlass.Resolution widgetInk(@NonNull Rect rootRect, int body, int veilColor,
+                                                               int textInk, int graphicInk) {
+            return mChrome.ink().widget(rootRect, mAcrossPx, mDownPx, body, veilColor, textInk, graphicInk,
+                spec().opacityPercent);
+        }
+
+        @Override @Nullable public android.graphics.ColorMatrix widgetEvenOut(@NonNull Rect rootRect) {
+            return mChrome.ink().widgetEvenOutMatrix(rootRect, mAcrossPx, mDownPx);
+        }
+
+        @Override public int widgetWallpaper(@NonNull Rect rootRect) {
+            return mChrome.ink().widgetWallpaper(rootRect, mAcrossPx, mDownPx);
+        }
+
+        @Override public int widgetTextWallpaper(@NonNull Rect rootRect, int foreground) {
+            return mChrome.ink().widgetTextWallpaper(rootRect, mAcrossPx, mDownPx, foreground);
+        }
+
+        @Override public int wallpaperSample(@NonNull Rect rootRect) {
+            return mChrome.ink().wallpaperSample(rootRect, mAcrossPx, mDownPx);
+        }
+    }
 
     @Override @NonNull public ChromeInk.Polarity widgetPolarity() {
         return mChrome.ink().widgetPolarity();

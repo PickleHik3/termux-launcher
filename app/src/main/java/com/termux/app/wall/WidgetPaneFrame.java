@@ -61,6 +61,11 @@ public final class WidgetPaneFrame extends PaneContentFrame
         return com.termux.app.chrome.HomeCardSkin.look(mStyle);
     }
 
+    @Override public int acrossPx(@NonNull View view) {
+        return mHost == null || !(mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView) ? 0
+            : mHost.acrossPx(((com.termux.app.launcher.widget.WidgetPaneView) mGrid).pageOf(view));
+    }
+
     /**
      * The Look's "Widgets on glass". Read once while the page is attached and kept in step by the
      * store's listener, since a dress pass runs on every slider tick; read on each pass while
@@ -230,6 +235,8 @@ public final class WidgetPaneFrame extends PaneContentFrame
         @NonNull default com.termux.app.launcher.widget.WidgetGridCaps widgetGridCaps() {
             return com.termux.app.launcher.widget.WidgetGridCaps.unbounded();
         }
+        /** How far into the picture Home page {@code page} rests, px. */
+        default int acrossPx(int page) { return 0; }
         /** A wheel moved: keep the grid this size, and reflow the page onto it. */
         void setWidgetGrid(int columns, int rows);
     }
@@ -882,9 +889,13 @@ public final class WidgetPaneFrame extends PaneContentFrame
     /**
      * What this page writes straight on the wallpaper reads it again, through the Look its widgets wear: the labels,
      * the hint, and Home's grabber, which stands over the dock where the dock shows no dashes. A new wallpaper, dim or
-     * mode reaches them on the pass that reaches the widgets; Contrast and "Keep text readable" dress no page.
+     * mode reaches them on the pass that reaches the widgets; Contrast and "Keep text readable" dress no page. The
+     * widgets look too, for a page that stands elsewhere in the row now that one before it went.
      */
     public void inkOnWallpaper() {
+        for (com.termux.app.launcher.widget.builtin.BuiltinWidgetView widget
+                : new java.util.ArrayList<>(mGlassWidgets))
+            widget.remeasureIfMoved();
         if (mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView)
             ((com.termux.app.launcher.widget.WidgetPaneView) mGrid).refreshWallpaperInk();
         PaneSurfaceStyle look = widgetGlassStyle();
@@ -892,7 +903,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
             for (android.view.ViewParent p = getParent(); p != null; p = p.getParent()) {
                 if (p instanceof PaneWallLayout) {
                     ((PaneWallLayout) p).refreshHomeGrabberGround(
-                        (com.termux.app.chrome.WidgetInkSource) look);
+                        ((com.termux.app.chrome.WidgetInkSource) look).across(acrossPx(mGrid)));
                     break;
                 }
             }

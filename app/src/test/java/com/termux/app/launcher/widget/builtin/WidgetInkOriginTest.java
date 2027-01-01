@@ -49,6 +49,8 @@ public class WidgetInkOriginTest {
 
     private static final class Page extends FrameLayout implements BuiltinWidgetView.GlassSource {
         @Nullable PaneSurfaceStyle glass;
+        int across;
+        @Override public int acrossPx(@NonNull android.view.View view) { return across; }
         Page(@NonNull Context context) { super(context); }
         @Nullable @Override public PaneSurfaceStyle widgetGlassStyle() { return glass; }
         @Override public boolean widgetsOnGlass() { return true; }
@@ -58,6 +60,11 @@ public class WidgetInkOriginTest {
 
     private static final class InkLook implements PaneSurfaceStyle, WidgetInkSource {
         final List<Rect> asked = new ArrayList<>();
+        int across;
+        @NonNull @Override public WidgetInkSource across(int acrossPx) {
+            across = acrossPx;
+            return this;
+        }
         @NonNull private final Bitmap frame = Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888);
         @NonNull @Override public ChromeInk.Polarity widgetPolarity() {
             return ChromeInk.Polarity.PALE_INK;
@@ -128,5 +135,20 @@ public class WidgetInkOriginTest {
         cell.setTranslationX(90f);
         cell.layout(cell.getLeft(), cell.getTop(), cell.getRight(), cell.getBottom());
         assertEquals("a translation is not a new rect", count, look.asked.size());
+
+        // A page before this one was removed: the same rect, on another part of the picture.
+        page.across = 135;
+        clock.remeasureIfMoved();
+        assertTrue("asked again where its page rests now", look.asked.size() > count);
+        assertEquals(135, look.across);
+        count = look.asked.size();
+        clock.remeasureIfMoved();
+        assertEquals("once", count, look.asked.size());
+        // The page's own pass over what stands on the wallpaper reaches the widgets too.
+        com.termux.app.wall.WidgetPaneFrame frame = new com.termux.app.wall.WidgetPaneFrame(activity);
+        frame.addGlassWidget(clock);
+        page.across = 0;
+        frame.inkOnWallpaper();
+        assertTrue("with the names", look.asked.size() > count);
     }
 }
