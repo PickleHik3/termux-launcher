@@ -21477,7 +21477,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * 2026-12-03: a close is not focus let go).
      */
     private void raiseKeyboardForNewFloat() {
-        if (mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isVisible()) {
+        if (mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isHeadingUp()) {
             mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
                 .ShowReason.TEXT_ENTRY);
         }

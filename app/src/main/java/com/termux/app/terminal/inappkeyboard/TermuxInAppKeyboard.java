@@ -392,8 +392,11 @@ public final class TermuxInAppKeyboard {
      * never going down here, whichever way the finger moves, until its settle lands.
      */
     public boolean isGoingDown() {
-        return isVisible() && mMover != null && mMover.moving() && !mMover.held()
-            && !mMover.opening();
+        return isVisible() && closes();
+    }
+
+    private boolean closes() {
+        return mMover != null && mMover.moving() && !mMover.held() && !mMover.opening();
     }
 
     public boolean isSystemImeSuppressed() {
@@ -909,10 +912,10 @@ public final class TermuxInAppKeyboard {
 
     /**
      * Whether the keyboard is up only as a travel's preview, which the owner has not been told of. One a hide turned
-     * round on its way is none: the owner has it down already.
+     * round on its way is none, also while a field has the phone's keyboard: the owner has it down already.
      */
     public boolean isShownForTravel() {
-        return mVisible && mShownForTravel && !isGoingDown();
+        return mVisible && mShownForTravel && !closes();
     }
 
     /**

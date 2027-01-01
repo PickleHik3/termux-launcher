@@ -406,6 +406,29 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertFalse(mKeyboard.isVisible());
     }
 
+    /** Home in front during the rise, a field of Home's during the fall, then a tap beside the Floats: the park stays. */
+    @Test
+    public void aFieldAndATapDuringHomesFallKeepThePark() {
+        rising(0.6f);
+        frontCommitted(com.termux.app.tiling.Place.home(0), false);
+        mKeyboard.beginExternalTextInput();
+        ReflectionHelpers.callInstanceMethod(mActivity, "feedHomeTerminalKeyboard",
+            ReflectionHelpers.ClassParameter.from(KeyboardOwner.Event.class, KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY));
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
+        mKeyboard.endExternalTextInput();
+        assertFalse(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Away.HOME, mKeyboard.owner().away());
+    }
+
+    /** A Float opened while the keyboard goes down is there to type into: it comes back up. */
+    @Test
+    public void aFloatOpenedDuringTheFallBringsTheKeyboardBack() {
+        rising(0.6f);
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        ReflectionHelpers.callInstanceMethod(mActivity, "raiseKeyboardForNewFloat");
+        assertTrue(mKeyboard.isHeadingUp());
+    }
+
     /** The Keyboard button of a Linux window or the Display, pressed again while the keyboard goes down. */
     @Test
     public void aToggleDuringTheFallTurnsItRound() {
