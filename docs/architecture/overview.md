@@ -12,7 +12,7 @@ alive, and a crash leaves the phone without a home screen.
 |---|---|---|
 | The launcher's own | Home, the Workspaces, the terminals' screens, the Assistant, the local API | `TermuxActivity`; `TermuxService` holds the shells and outlives it |
 | `:linuxwindows` | The Wayland compositor (Rust, `wayland-host/`), so its crash is not the launcher's | `app/wayland/LinuxWindowsService` |
-| The X server | Started by the `termux-x11` command, and outlives the activity | `x11-server/`, `app/x11/X11DisplayHostController` |
+| The X server | The older display. The `termux-x11` command starts it, and the launcher does when the user wants it up from the start. It outlives the activity | `x11-server/loader`, `app/x11/X11Autostart`; `X11DisplayHostController` has the link to it |
 | `:tai_runtime` | The on-device models, for the same reason | `ai/TaiRuntimeService` |
 | Node | pi's extensions, only while a chat needs one | `app/assistant/extensions`, [0081](../adr/0081-pi-extensions-run-in-a-node-process-of-their-own.md) |
 
@@ -48,15 +48,18 @@ Packages are under `app/src/main/java/com/termux/`.
 | Linux apps | `app/wayland`, `app/x11` | `LinuxWindowsController`, `DisplayServer` | [0059](../adr/0059-linux-apps-draw-into-buffers-the-host-owns.md) |
 | The Assistant | `app/assistant` | `AssistantEngine`, `agent/AgentLoop` | [0078](../adr/0078-a-capable-model-gets-plain-tools.md), [0099](../adr/0099-the-assistant-is-one-piece-of-glass-and-a-cursor.md) |
 | On-device models and speech | `ai` | `TaiManager`, `MultiBackendTaiRuntime` | [0027](../adr/0027-ai-requests-go-through-one-feature-request.md) |
-| The local API, `launcherctl` and `tai` | `launcherctl` | `LauncherCtlApiServer` | [0083](../adr/0083-launcherctl-speaks-of-workspaces-windows-and-panes.md) |
+| The local API, `launcherctl` and `tai` | `launcherctl` | `LauncherCtlApiServer`. It holds a copy of `resources/bin/tai`, which a test keeps equal | [0083](../adr/0083-launcherctl-speaks-of-workspaces-windows-and-panes.md) |
+| Notifications and what is playing | `launcherctl` | `LauncherCtlNotificationListener` | |
 | Shizuku and root | `privileged` | `PrivilegedBackendManager` | |
+| Settings | `app/settings`, `app/fragments/settings` | `trmx/TrmxSettingsTree` (the pages), `SettingDeclarations` (the settings) | [0040](../adr/0040-looks-are-edited-where-they-are.md), [0041](../adr/0041-the-settings-store-is-the-truth.md) |
+| The first launch | `app/setup` | `SetupWizardController` | |
 
 ## Rules that hold everywhere
 
 - **`TermuxActivity` is 29,000 lines and only joins things.** It hands each controller what that one cannot work out
   itself. New behaviour goes in a class of its own, pure where it can be, so that it is tested without a phone.
-- **One frame order, one writer.** Code that moves a view joins `app/window/FramePipeline` as a `FrameStep`, and only the
-  property's owner writes it ([0028](../adr/0028-one-frame-pipeline-a-view-property-has-one-writer.md)).
+- **One frame order, one writer.** Places, pages, the keyboard and glass move in one table of steps, `app/window/FrameStep`. Code that
+  touches a view one of those owns joins as a step there, and only the property's owner writes it ([0028](../adr/0028-one-frame-pipeline-a-view-property-has-one-writer.md)).
 - **Nothing draws at rest.** What moves by itself must stop when nobody can see it.
 - **A setting is declared once**, in `SettingDeclarations` ([0041](../adr/0041-the-settings-store-is-the-truth.md)), and
   the contract tests' `--regenerate` rewrites what is made from it.

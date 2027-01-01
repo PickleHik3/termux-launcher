@@ -218,7 +218,8 @@ undo_hook = undo.sh
 <!-- asked: how do I use the launcher colours in my shell script | tmux status line in wallpaper colours | material colors variables -->
 
 The launcher also writes its palette to `~/.termux/material-colors.sh` and `.properties`. A wallpaper palette adds
-`material-colors-dark.*` and `material-colors-light.*`. To have the colours in every shell, add this to its startup file:
+`material-colors-dark.*` and `material-colors-light.*`. The store's fish setup
+reads the colours already. For bash or zsh, add this to the shell's startup file:
 
 ```sh
 if [ -r "$HOME/.termux/material-colors.sh" ]; then
