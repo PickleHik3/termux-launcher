@@ -18,7 +18,8 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
       done: 8c83966ea2 · `python3 -I test_boundaries.py` 8 pass · boundaries 1740: the plan's 1733, 5 in the library modules, 2 in `app/src/debug` · an import of `IconSizeCap` planted in `Page`: contract-tests exit 1 and name it; a line taken out of the list: exit 1 by this check alone · contract-tests pass as committed · no device, no build
 - [x] 0.2 #564's structure counts committed and held · needs none
       done: d75275a17e · `structure.py` gives the ticket's figures on dac047d874 (137 update methods, 422 calls, 653 states, 885 questions, 82 pairs) and the old script's on `restructure` (132, 384, 650, 915, 82), which are now held · `python3 -I test_structure.py` 4 pass, each count raised by one among them · a line taken out of the list: contract-tests exit 1 and name it · contract-tests pass as committed · no device, no build
-- [ ] 0.3 Check that a move commit is a pure move · needs none
+- [x] 0.3 Check that a move commit is a pure move · needs none
+      done: 05ed690ca2 · `python3 -I test_moves.py` 8 pass · over the 127 commits of the history that rename a Java file: 6 pass, d7ea770d47 with 9 files among them, and 1a01f2d4c3, a rename with one line edited, fails and shows the line · a commit marked as a move that edits a line: contract-tests exit 1 and name it · contract-tests pass as committed · no device, no build
 - [ ] 0.4 ADRs renumbered and corrected · needs none
 - [ ] 0.5 `scripts/` grouped, with stubs · needs none
 
