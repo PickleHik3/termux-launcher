@@ -482,6 +482,18 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertTrue(assistantKeyboardRemembered());
     }
 
+    /** From Home to the Assistant: the keyboard stays as it stands, whatever the page had the last time. */
+    @Test
+    public void theAssistantComesWithTheKeyboardAsItStands() {
+        for (boolean up : new boolean[]{true, false}) {
+            com.termux.app.place.PlaceLayoutStore store = ReflectionHelpers.callInstanceMethod(mActivity, "placeLayoutStore");
+            store.setKeyboardOpen(com.termux.app.page.PageKind.ASSISTANT, !up);
+            turns(com.termux.app.page.PageKind.HOME, com.termux.app.page.PageKind.ASSISTANT, up, false);
+            assertEquals(up, mKeyboard.isVisible());
+            assertEquals(up, assistantKeyboardRemembered());
+        }
+    }
+
     /** From a Workspace straight to Home's other page: Home's pages turn behind it, and its keyboard stays. */
     @Test
     public void homesPagesThatTurnBehindAWorkspaceLeaveItsKeyboardAlone() {
@@ -499,16 +511,19 @@ public class TermuxActivityKeyboardOwnershipTest {
     }
 
     private void turnsFromTheAssistantToHome(boolean behindAWorkspace) {
-        ReflectionHelpers.setField(mActivity, "mInFront", new com.termux.app.page.InFront(
-            () -> com.termux.app.page.PageKind.HOME, () -> behindAWorkspace));
+        turns(com.termux.app.page.PageKind.ASSISTANT, com.termux.app.page.PageKind.HOME, true, behindAWorkspace);
+    }
+
+    private void turns(com.termux.app.page.PageKind from, com.termux.app.page.PageKind to, boolean keyboardUp, boolean behindAWorkspace) {
+        ReflectionHelpers.setField(mActivity, "mInFront", new com.termux.app.page.InFront(() -> to, () -> behindAWorkspace));
         ReflectionHelpers.<com.termux.app.page.RestingPage>getField(mActivity, "mResting")
-            .rest(com.termux.app.page.PageKind.ASSISTANT, com.termux.app.page.RestingPage.NO_HOME_PAGE);
+            .rest(from, com.termux.app.page.RestingPage.NO_HOME_PAGE);
         mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
-        mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
-        assertTrue(mKeyboard.isVisible());
+        if (keyboardUp) mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        assertEquals(keyboardUp, mKeyboard.isVisible());
         ReflectionHelpers.callInstanceMethod(mActivity, "syncWallKeyboard",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.page.PageKind.class, com.termux.app.page.PageKind.HOME),
-            ReflectionHelpers.ClassParameter.from(boolean.class, true),
+            ReflectionHelpers.ClassParameter.from(com.termux.app.page.PageKind.class, to),
+            ReflectionHelpers.ClassParameter.from(boolean.class, keyboardUp),
             ReflectionHelpers.ClassParameter.from(boolean.class, true));
     }
 

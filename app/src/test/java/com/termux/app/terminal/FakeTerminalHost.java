@@ -461,7 +461,11 @@ class FakeTerminalHost implements TerminalHost {
     /** The characters offered to what stands over the terminals; on Home the last of it opens Search. */
     final StringBuilder offered = new StringBuilder();
 
+    /** What stands over the terminals takes a paste whole, as the Assistant's message field does. */
+    boolean takesPastes;
+
     @Override public boolean overlaysConsumeCodePoint(int codePoint, boolean ctrlDown) {
+        if (ctrlDown && codePoint == 'v') return overlaysConsume || takesPastes;
         offered.appendCodePoint(codePoint);
         return overlaysConsume;
     }

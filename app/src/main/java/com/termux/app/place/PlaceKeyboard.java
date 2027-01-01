@@ -7,7 +7,8 @@ import com.termux.app.page.PageKind;
 /**
  * Whether the keyboard comes up on a page of the wall, each half by its own
  * rule. A window remembers whether its keyboard was up.
- * Home remembers too.
+ * Home remembers too. The Assistant's page stands beside every one of them and keeps the
+ * keyboard as the place left for it has it (decided 1 January).
  *
  * <p>Pure, so the answers are read and tested without a window.
  */
@@ -34,6 +35,22 @@ public final class PlaceKeyboard {
      */
     public static boolean leftUp(boolean keyboardUp, boolean heldByPageRaiser, boolean behindWorkspace) {
         return keyboardUp && !heldByPageRaiser && !behindWorkspace;
+    }
+
+    /**
+     * Whether the Assistant's page comes with its keyboard up: as it stands in the place left for it, a Workspace or a
+     * page of Home, so it does not move on the way. One a field, an entry or a mode holds up goes with that.
+     */
+    public static boolean staysForAssistant(boolean keyboardUp, boolean yours) {
+        return keyboardUp && yours;
+    }
+
+    /**
+     * Whether {@code arriving} puts a keyboard it does not want away for now, to come back with the Workspace, and not
+     * for good: Home's page does, come to from the Assistant beside a Workspace, whose keyboard it is too.
+     */
+    public static boolean onlyAwayForHome(@NonNull PageKind arriving, boolean yours, boolean assistantStoodByWorkspace) {
+        return arriving == PageKind.HOME && yours && assistantStoodByWorkspace;
     }
 
     /**

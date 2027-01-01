@@ -75,6 +75,27 @@ public class AssistantPageBackTest {
         assertEquals(1, lowered);
     }
 
+    /** The keyboard can be up with nothing focused, as it comes along from the place before: what is typed goes into the message field. */
+    @Test public void aLetterAndAPasteGoIntoTheMessageFieldThatHadNoFocus() {
+        AssistantPageView view = page();
+        EditText field = firstField(view);
+        field.setFocusableInTouchMode(true);
+        ((android.content.ClipboardManager) view.getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE))
+            .setPrimaryClip(android.content.ClipData.newPlainText("", "one\ntwo"));
+        assertFalse("another chord", view.typesUnfocused('c', true));
+        assertFalse("no character", view.typesUnfocused('\n', false));
+        assertFalse(view.isTyping());
+
+        assertTrue(view.typesUnfocused('h', false));
+        assertTrue("the field has the focus from then on", view.isTyping());
+        assertTrue(view.typesUnfocused('v', true));
+        assertEquals("hone\ntwo", field.getText().toString());
+
+        field.clearFocus();
+        field.setVisibility(View.GONE);
+        assertFalse("out of sight, as in a call", view.typesUnfocused('h', false));
+    }
+
     /** Seen on an emulator on 2026-12-30: a page that is built with an agent picked before drew itself too early, and the launcher did not start. */
     @Test public void aPageIsBuiltAndShownWithTheAgentThatWasPicked() {
         OtherAgentSettings agents = new OtherAgentSettings(androidx.test.core.app.ApplicationProvider.getApplicationContext());

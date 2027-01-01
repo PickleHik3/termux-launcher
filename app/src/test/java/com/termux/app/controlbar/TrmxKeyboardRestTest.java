@@ -17,9 +17,10 @@ public class TrmxKeyboardRestTest {
 
     @Test
     public void homeCommittedPutsTheKeyboardDown() {
-        assertTrue("Home committed from a Workspace", TrmxKeyboardRest.downOnHomeCommitted(false, true, true));
-        assertFalse("already down", TrmxKeyboardRest.downOnHomeCommitted(false, true, false));
-        assertFalse("Home again: nothing arrived", TrmxKeyboardRest.downOnHomeCommitted(true, true, true));
-        assertFalse("a Workspace committed keeps it", TrmxKeyboardRest.downOnHomeCommitted(true, false, true));
+        assertTrue("Home committed from a Workspace", TrmxKeyboardRest.downOnHomeCommitted(false, true, true, false));
+        assertFalse("already down", TrmxKeyboardRest.downOnHomeCommitted(false, true, false, false));
+        assertFalse("Home again: nothing arrived", TrmxKeyboardRest.downOnHomeCommitted(true, true, true, false));
+        assertFalse("a Workspace committed keeps it", TrmxKeyboardRest.downOnHomeCommitted(true, false, true, false));
+        assertFalse("the Assistant beside it keeps it", TrmxKeyboardRest.downOnHomeCommitted(false, true, true, true));
     }
 }

@@ -358,6 +358,10 @@ public class TermuxTerminalViewClientTest {
         assertEquals("maps \uD83D\uDE00", host.offered.toString());
 
         host.offered.setLength(0);
+        host.takesPastes = true;
+        new TermuxTerminalSessionActivityClient(context, host).pasteWhereTypingGoes();
+        assertEquals("a field that takes the whole clipboard gets no letters", "", host.offered.toString());
+
         host.noneHasKeys = false;
         new TermuxTerminalSessionActivityClient(context, host).pasteWhereTypingGoes();
         assertEquals("in front it is the terminal's", "", host.offered.toString());

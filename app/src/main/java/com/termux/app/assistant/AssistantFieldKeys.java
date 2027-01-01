@@ -178,7 +178,7 @@ public final class AssistantFieldKeys implements TerminalKeyEventHandler.KeyValu
             Math.max(0, Selection.getSelectionEnd(e)));
     }
 
-    private void insert(@NonNull String text) {
+    void insert(@NonNull String text) {
         if (text.isEmpty()) return;
         Editable e = editable();
         int start = low(e);
@@ -210,7 +210,7 @@ public final class AssistantFieldKeys implements TerminalKeyEventHandler.KeyValu
         Selection.setSelection(e, start);
     }
 
-    private void paste() {
+    void paste() {
         String text = clipboard.read();
         if (text == null || text.isEmpty()) return;
         insert(text.replace("\r", ""));

@@ -609,8 +609,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     /**
-     * The clipboard into the terminal that has the keys. Where none has, its first line goes where typed letters go:
-     * on Home that is Search.
+     * The clipboard into the terminal that has the keys. Where none has, a surface that takes Ctrl+V has all of it (the
+     * Assistant's message field); else its first line goes where typed letters go: on Home that is Search.
      */
     public void pasteWhereTypingGoes() {
         if (!mHost.isVisible())
@@ -620,6 +620,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             if (view != null && view.mEmulator != null) mClipboard.paste(view.mEmulator);
             return;
         }
+        if (mHost.overlaysConsumeCodePoint('v', true)) return;
         String text = ClipboardText.forContext(mContext).read();
         if (text == null) return;
         int[] typed = text.trim().codePoints().limit(TYPED_PASTE_LIMIT).toArray();
