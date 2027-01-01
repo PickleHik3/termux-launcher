@@ -96,7 +96,7 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         Bitmap frame = paneGlassBlurFrame();
         return Arrays.asList(mWanted, isPaneGlassActive(), mHost.cardBlurDp(), paneGlassTintColor(),
             identity(frame), identity(paneGlassClearFrame()), new Rect(paneGlassBlurFrameRect()),
-            paneGlassGrainStrength(), paneGlassRefraction());
+            paneGlassGrainStrength(), paneGlassRefraction(), textTarget());
     }
 
     /** Bitmaps compare by identity: a new blur frame is a new bitmap. */
@@ -240,8 +240,12 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
     }
 
     private int inkOn(int face, @NonNull AppShelf shelf) {
-        return GlassInk.faceInk(face, shelf.getLauncherTextColor(),
-            mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
+        return GlassInk.faceInk(face, shelf.getLauncherTextColor(), textTarget());
+    }
+
+    /** The contrast the drawer's text is held to, at the user's legibility level. */
+    public double textTarget() {
+        return mChrome.ink().target(OnGlass.TARGET_BODY_TEXT);
     }
 
     @Override @Nullable public Drawable paneGlassGrainLayer() {

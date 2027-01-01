@@ -93,8 +93,8 @@ On the Global card:
 - **Reading**: **Contrast**, **Keep text readable** and **Thicker glass behind text**.
 
 **Contrast** (**Softer**, **Default** or **Harder**) sets how strongly the terminal's text stands
-out: Harder gives brighter text, a deeper background and richer colours. It changes the terminal's
-colours only, never the glass. On a see-through terminal it is judged against the wallpaper you can
+out: Harder gives brighter text, a deeper background and richer colours. The launcher's own words on
+glass follow it too, as on the keyboard and in the app drawer. On a see-through terminal it is judged against the wallpaper you can
 see; over a wallpaper too bright for light text, the terminal switches to dark text and tells your
 programs it is in light mode.
 

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.TextPaint;
@@ -14,11 +15,13 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
+import com.termux.app.chrome.OnGlass;
 
 /**
  * The Default drawer's section switch: a glass capsule holding the labels "Apps" and "Categories",
@@ -52,6 +55,13 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
         int ink();
     }
 
+    /** What the switch stands on in Trmx's capsule, and how well its words read there; read at draw time. */
+    public interface Ground {
+        int color();
+
+        double target();
+    }
+
     /** The body's wash and hairline, as the search bar's: a veil of the ink, not a second surface. */
     private static final int BODY_FILL_ALPHA = 15;
     private static final int BODY_STROKE_ALPHA = 33;
@@ -60,7 +70,7 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     /** In Trmx's capsule: the body a faint wash (no hairline), the lit segment the accent's tint. */
     private static final int CAPSULE_BODY_ALPHA = 20;
     private static final int CAPSULE_SELECTED_ALPHA = 66;
-    /** The label that is not selected: the ink at 65%. */
+    /** The label that is not selected: the ink at 65%, or in the capsule as much more as it takes to read. */
     private static final int OTHER_LABEL_ALPHA = 0xA6;
     private static final int OPAQUE = 255;
     /** The launcher's disabled alpha, of 255. */
@@ -70,6 +80,7 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF mRect = new RectF();
+    private final Path mSegment = new Path();
     private final AppDrawerSectionSwitchGeometry.Layout mLayout =
         new AppDrawerSectionSwitchGeometry.Layout();
     private final String[] mLabels = new String[2];
@@ -81,6 +92,9 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     @Nullable private Callbacks mCallbacks;
     @Nullable private InkSource mInkSource;
     @Nullable private InkSource mAccentSource;
+    @Nullable private Ground mGround;
+    private final AppDrawerQuietInk mOther = new AppDrawerQuietInk(OTHER_LABEL_ALPHA);
+    private final AppDrawerQuietInk mChosen = new AppDrawerQuietInk(OPAQUE);
     /** Inside Trmx's one capsule: its sizes and the accent-lit segment. */
     private boolean mCapsule;
     private float mSheetCornerPx = -1f;
@@ -139,6 +153,12 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     /** The scheme accent the capsule's lit segment is tinted with; read at draw time. */
     public void setAccentSource(@Nullable InkSource source) {
         mAccentSource = source;
+        invalidate();
+    }
+
+    /** The capsule the switch stands in, which the label that is not selected has to read on. */
+    public void setGround(@Nullable Ground ground) {
+        mGround = ground;
         invalidate();
     }
 
@@ -297,22 +317,60 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
             capsuleRadius = AppDrawerCapsuleLayout.segmentRadiusPx(radius,
                 layout.capsuleTop, layout.capsuleBottom - layout.capsuleTop, mDensity);
         }
-        int accent = mAccentSource != null ? mAccentSource.ink() : Color.TRANSPARENT;
-        if (mCapsule && Color.alpha(accent) != 0) {
-            mFill.setColor(ColorUtils.setAlphaComponent(accent, CAPSULE_SELECTED_ALPHA));
-        } else {
-            mFill.setColor(withAlpha(ink, SELECTED_FILL_ALPHA));
-        }
+        mFill.setColor(segmentFill(ink));
         canvas.drawRoundRect(mRect, capsuleRadius, capsuleRadius, mFill);
 
         mText.setTextSize(AppDrawerSectionSwitchGeometry.TEXT_SP * mScaledDensity);
-        for (int i = 0; i < 2; i++) {
-            float weight = AppDrawerSectionSwitchGeometry.labelWeight(i, mPosition);
-            int alpha = Math.round(OTHER_LABEL_ALPHA + (OPAQUE - OTHER_LABEL_ALPHA) * weight);
-            mText.setColor(withAlpha(ink, alpha));
-            float x = layout.segmentLeft[i] + layout.padding;
-            canvas.drawText(mShown[i], x, mBaseline, mText);
+        int other = otherInk();
+        int chosen = chosenInk();
+        if (mPosition <= 0f || mPosition >= 1f) {
+            int at = mPosition <= 0f ? 0 : 1;
+            drawLabel(canvas, at, chosen);
+            drawLabel(canvas, 1 - at, other);
+            return;
         }
+        // On its way the segment lies under parts of both words: each part is in the ink that reads there.
+        mSegment.rewind();
+        mSegment.addRoundRect(mRect, capsuleRadius, capsuleRadius, Path.Direction.CW);
+        int save = canvas.save();
+        canvas.clipOutPath(mSegment);
+        for (int i = 0; i < 2; i++) drawLabel(canvas, i, other);
+        canvas.restoreToCount(save);
+        save = canvas.save();
+        canvas.clipPath(mSegment);
+        for (int i = 0; i < 2; i++) drawLabel(canvas, i, chosen);
+        canvas.restoreToCount(save);
+    }
+
+    private void drawLabel(@NonNull Canvas canvas, int index, @ColorInt int ink) {
+        mText.setColor(ink);
+        canvas.drawText(mShown[index], mLayout.segmentLeft[index] + mLayout.padding, mBaseline, mText);
+    }
+
+    /** The ink of the label that is not selected. */
+    public int otherInk() {
+        int ink = mInkSource != null ? mInkSource.ink() : Color.WHITE;
+        if (!mCapsule || mGround == null) return withAlpha(ink, OTHER_LABEL_ALPHA);
+        return mOther.on(body(ink), ink, mGround.target());
+    }
+
+    /** The ink of the label that is selected, on the lit segment. */
+    public int chosenInk() {
+        int ink = mInkSource != null ? mInkSource.ink() : Color.WHITE;
+        if (!mCapsule || mGround == null) return ink;
+        return mChosen.on(OnGlass.composite(segmentFill(ink), body(ink)), ink, mGround.target());
+    }
+
+    /** What the labels stand on in the capsule: its ground under the switch's faint wash. */
+    private int body(int ink) {
+        return OnGlass.composite(withAlpha(ink, CAPSULE_BODY_ALPHA), mGround.color());
+    }
+
+    /** What lights the selected segment. */
+    private int segmentFill(int ink) {
+        int accent = mAccentSource != null ? mAccentSource.ink() : Color.TRANSPARENT;
+        return mCapsule && Color.alpha(accent) != 0 ? ColorUtils.setAlphaComponent(accent, CAPSULE_SELECTED_ALPHA)
+            : withAlpha(ink, SELECTED_FILL_ALPHA);
     }
 
     /** {@code ink} at {@code alpha} of its own alpha. */
