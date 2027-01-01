@@ -49,6 +49,8 @@ final class PiWire extends AgentWire {
     @Nullable private final File home;
     private final Set<String> begun = new HashSet<>();
     private volatile boolean interrupted;
+    /** What it takes in next is the question of the turn. */
+    private boolean asks;
     private String trouble = "";
     private int asked;
 
@@ -94,6 +96,7 @@ final class PiWire extends AgentWire {
     @Override void ask(@NonNull String text) throws IOException {
         interrupted = false;
         trouble = "";
+        asks = true;
         out.send(json("id", "ask-" + ++asked, "type", "prompt", "message", text));
     }
 
@@ -119,11 +122,25 @@ final class PiWire extends AgentWire {
                 return null;
             case "message_start":
                 block();
+                JSONObject begins = in(message, "message");
+                if (!"user".equals(text(begins, "role"))) return null;
+                host.taken(asks ? "" : words(begins.opt("content")));
+                asks = false;
+                // What was sent in meanwhile comes even after a reply that failed: that it did is told where it was.
+                if (!trouble.isEmpty()) {
+                    say(host, trouble);
+                    trouble = "";
+                    block();
+                }
                 return null;
             case "message_end":
                 JSONObject whole = in(message, "message");
                 // A reply of one piece may come with no update for it.
                 if ("assistant".equals(whole.optString("role"))) trouble = "error".equals(whole.optString("stopReason")) ? text(whole, "errorMessage") : "";
+                return null;
+            case "auto_retry_start":
+                // It asks again by itself: no failure yet. The last try tells it anew.
+                trouble = "";
                 return null;
             case "tool_execution_start":
                 // Steps that a step takes are asked about, and not told one by one.

@@ -206,6 +206,25 @@ public class SentQuestionsTest {
         assertNull(sent.takeBack("never sent"));
     }
 
+    /** The answer failed before a word to the second: it is asked before the one that was still waiting, and is in the chat once. */
+    @Test
+    public void whatAFailedAnswerSaidNothingToIsAskedNext() throws Exception {
+        for (String text : new String[] {"first", "second"}) {
+            assertTrue(sent.add(text, NONE));
+            keep(sent.next().get(0));
+        }
+        assertTrue(sent.add("third", NONE));
+        List<String> kept = store.agentSteps(id).get(answer);
+        sent.askNext(answer, kept.subList(1, 2));
+        assertEquals(List.of("second", "third"), texts(sent.waiting()));
+        sent.askNext(answer, kept.subList(1, 2));
+        assertEquals("once", List.of("second", "third"), texts(sent.waiting()));
+        assertEquals("their waiting answers", 2, sent.end().size());
+        work();
+        assertEquals(kept.subList(0, 1), store.agentSteps(id).get(answer));
+        assertEquals(List.of("second", "third"), heldAfterARestart());
+    }
+
     @Test
     public void whatAnAnswerMadeAnewWasAskedIsAskedAgainAndShownToNoExtension() throws Exception {
         chat.extensions = true;
@@ -262,6 +281,14 @@ public class SentQuestionsTest {
             // The loop keeps what it was given before it asks for more, or the process ends with it.
             boolean dies = random.nextBoolean();
             if (!dies) while (!given.isEmpty()) keep(given.remove());
+            // It fails, before a word to the last few it kept.
+            List<String> kept = store.agentSteps(id).get(answer);
+            if (!dies && kept != null && random.nextBoolean()) {
+                List<String> unanswered = new ArrayList<>(kept.subList(random.nextInt(kept.size() + 1), kept.size()));
+                for (String step : unanswered) assertTrue(chat.given.remove(new JSONObject(step).getString("content")));
+                sent.askNext(answer, unanswered);
+                assertEquals(kept.size() - unanswered.size(), store.agentSteps(id).getOrDefault(answer, List.of()).size());
+            }
             sent.end();
             work();
             List<String> ends = new ArrayList<>(back);

@@ -19,7 +19,7 @@ import java.util.function.Predicate;
 
 /**
  * What the user sends into one answer while it is made. Each question is here from {@link #add} until exactly one of
- * these has it: the answer's model ({@link #next}, then {@link #kept}), the user again ({@link #takeBack}, or handed
+ * these has it: the answer's model ({@link #next}, then {@link #kept}, unless it failed before a word to it: {@link #askNext}), the user again ({@link #takeBack}, or handed
  * back when a picture of it cannot be read), an extension that dealt with it, or the chat as a held question
  * ({@link #end}). It stands in the store all that time, so that a process that ends loses none.
  *
@@ -294,10 +294,7 @@ final class SentQuestions {
         List<Question> again = new ArrayList<>();
         synchronized (disk) {
             for (JSONObject step : among(store.agentSteps(chatId).get(messageId))) {
-                Question question = new Question(step.optString("content"), new ArrayList<>());
-                question.images = AgentImage.read(step.optJSONArray("_tai_images"));
-                // The extensions have seen it.
-                question.heard = true;
+                Question question = kept(step);
                 store(question);
                 again.add(question);
             }
@@ -308,23 +305,60 @@ final class SentQuestions {
         }
     }
 
-    /** The answer takes nothing more: what its model did not get becomes held questions, in order. */
-    void end() {
+    /**
+     * The answer {@code messageId} failed, and said nothing to {@code steps}, questions it kept: they leave it and wait
+     * again, so that its {@link #end} has them asked next. Each only once: a held question is no part of the next answer.
+     */
+    void askNext(long messageId, @NonNull List<String> steps) {
+        List<Question> again = new ArrayList<>();
+        synchronized (disk) {
+            for (String json : steps) {
+                try {
+                    Question question = kept(new JSONObject(json));
+                    question.row = store.takeSteerBack(chatId, messageId, json, question.text, question.imagesJson(), clock.getAsLong());
+                    if (question.row > 0) again.add(question);
+                } catch (JSONException e) {
+                    // A step that cannot be read stays where it is.
+                }
+            }
+            synchronized (waiting) {
+                waiting.addAll(0, again);
+            }
+        }
+    }
+
+    /** The question an answer kept as {@code step}. */
+    @NonNull
+    private static Question kept(@NonNull JSONObject step) {
+        Question question = new Question(step.optString("content"), new ArrayList<>());
+        question.images = AgentImage.read(step.optJSONArray("_tai_images"));
+        // The extensions have seen it.
+        question.heard = true;
+        return question;
+    }
+
+    /** The answer takes nothing more: what its model did not get becomes held questions, in order. Their waiting answers. */
+    @NonNull
+    List<Long> end() {
+        List<Long> out = new ArrayList<>();
         List<Question> left;
         synchronized (waiting) {
             open = false;
             left = new ArrayList<>(waiting);
             waiting.clear();
         }
-        if (left.isEmpty()) return;
+        if (left.isEmpty()) return out;
         synchronized (disk) {
             for (Question each : left) {
                 if (!copied(each)) continue;
                 long held = store.holdSteer(each.row, chatId, each.text, each.imagesJson(), each.heard, clock.getAsLong());
-                if (held >= 0) chat.held(held);
+                if (held < 0) continue;
+                out.add(held);
+                chat.held(held);
             }
         }
         chat.changed();
+        return out;
     }
 
     /** Writes it down; under {@link #disk}. */

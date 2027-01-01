@@ -7,6 +7,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -72,11 +73,32 @@ final class Generation {
         }
         try {
             message.put("_tai_at", live.saidLength());
-            AssistantJob job = live.job();
-            message.put("_tai_step", job == null ? 0 : job.steps.size());
+            message.put("_tai_step", stepsDone());
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
         sent.kept(live.messageId(), message);
+    }
+
+    int stepsDone() {
+        AssistantJob job = live.job();
+        return job == null ? 0 : job.steps.size();
+    }
+
+    /** The questions sent into it after which it said and did nothing, as they were kept. */
+    @NonNull
+    List<String> unanswered() {
+        List<String> out = new ArrayList<>();
+        List<String> kept = store.agentSteps(chatId).get(live.messageId());
+        if (kept == null) return out;
+        for (String json : kept) {
+            try {
+                JSONObject step = new JSONObject(json);
+                if (SentQuestions.isOne(step) && step.optInt("_tai_at") == live.wordsLength() && step.optInt("_tai_step") == stepsDone()) out.add(json);
+            } catch (JSONException e) {
+                // A step that cannot be read is none.
+            }
+        }
+        return out;
     }
 }
