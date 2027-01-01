@@ -290,6 +290,12 @@ public final class WidgetEditOverlayView extends View {
         invalidate();
     }
 
+    /** The same for a handle under the finger: its moves and its release go on sizing the widget. */
+    public void resumeResize(@NonNull WidgetEditPolicy.Handle handle) {
+        mode = Mode.RESIZE;
+        activeHandle = handle;
+    }
+
     public void setFrameBounds(@NonNull Rect bounds) {
         frame.set(bounds);
         placeChrome();

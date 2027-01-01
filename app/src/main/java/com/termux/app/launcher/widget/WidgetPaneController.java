@@ -301,7 +301,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             @Override public void onWidgetEditDragMove(int appWidgetId, float rawX, float rawY) {
                 if (hold != null && hold.appWidgetId == appWidgetId) {
                     holdMoved(rawX, rawY);
-                } else if (edit != null && edit.appWidgetId == appWidgetId) {
+                } else if (carries(appWidgetId)) {
                     moveDrag(rawX, rawY);
                 }
             }
@@ -812,13 +812,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     public boolean onBackPressed() {
         // Back during an app carried in from the dock, a shortcut or the drawer gives it up: the
         // carrier ends the carry at its source, so its next move does not hand it to Home again.
-        AppDropState carried = appDrop;
+        HomeDrag.NewApp carried = newApp();
         if (!destroyed && carried != null && carried.drop.requestCancel()) return true;
         // Back during a carry is a cancelled carry: every carried item goes back to where it came
         // from (an app out of a folder flies back into it), as a lift that ended in a cancel does.
-        if (!destroyed && edit != null && edit.dragStartBounds != null) {
-            endMoveDrag(true);
-            settleGesture();
+        if (!destroyed && heldItem() != null) {
+            putBack();
             return true;
         }
         // Back keeps the edit, like Done; the cross is the only discard.
@@ -831,7 +830,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * is left out: edit mode takes Back itself.
      */
     public boolean inPlaceEditOpen() {
-        return !destroyed && !editModeVisit && (appDrop != null || pane.widgetEditActive());
+        return !destroyed && !editModeVisit && (newApp() != null || pane.widgetEditActive());
     }
 
     /**
@@ -840,11 +839,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     public void closeInPlaceEditNow() {
         if (!inPlaceEditOpen()) return;
-        if (appDrop != null) abortAppDrop(true);
-        if (edit != null && edit.dragStartBounds != null) {
-            endMoveDrag(true);
-            settleGesture();
-        }
+        if (newApp() != null || heldItem() != null) putBack();
         if (pane.widgetEditActive()) commitEditSession();
     }
 
@@ -1302,17 +1297,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 return carryOutOfFolder(folderId, stableId, cell, rawX, rawY);
             }
             @Override public void onDragOutMove(float rawX, float rawY) {
-                if (folderCarryId != 0 && edit != null && edit.appWidgetId == folderCarryId) {
-                    moveDrag(rawX, rawY);
-                }
+                HomeDrag.Item held = heldItem();
+                if (held != null && held.outOf != null) moveDrag(rawX, rawY);
             }
             @Override public void onDragOutEnd(boolean canceled) {
-                int carried = folderCarryId;
-                folderCarryId = 0;
-                folderCarrySource = null;
-                if (carried != 0 && edit != null && edit.appWidgetId == carried) {
-                    endMoveDrag(canceled);
-                }
+                HomeDrag.Item held = heldItem();
+                if (held != null && held.outOf != null) endMoveDrag(canceled);
             }
             @Override public boolean reducedMotion() { return host.reducedMotion(); }
         });
@@ -1409,9 +1399,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private boolean carryOutOfFolder(int folderId, @NonNull String stableId,
                                      @NonNull View source, float rawX, float rawY) {
-        if (layoutLocked || edit != null || carry != null || appDrop != null || hold != null) {
-            return false;
-        }
+        if (layoutLocked || !handFree() || hold != null) return false;
         TakenOut out = takeOutOfFolder(folderId, stableId, false);
         LauncherWidgetRecord record = out == null ? null
             : widgets.repository().get(out.placed.appWidgetId);
@@ -1434,59 +1422,52 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         overlay.resumeMoveDrag();
         syncEditSession();
         beginMoveDrag(rawX, rawY);
-        if (edit == null) return true;
+        HomeDrag.Item held = heldItem();
+        if (held == null) return true;
         // The drag is measured from the icon's cell as placed, so its picture sits under the
         // finger; the page it is over is the one in front, wherever the icon was placed.
         Rect home = paneBounds(record.cell);
         pane.getLocationOnScreen(paneLocation);
-        edit.dragStartRawX = paneLocation[0] + home.centerX();
-        edit.dragStartRawY = paneLocation[1] + home.centerY();
-        folderCarryId = record.appWidgetId;
-        folderCarrySource = source;
-        folderReturn = new FolderReturn(out, folderId, record.appWidgetId);
+        held.startRawX = paneLocation[0] + home.centerX();
+        held.startRawY = paneLocation[1] + home.centerY();
+        held.outOf = source;
+        held.back = new FolderReturn(out, folderId);
         Rect carried = new Rect(home);
-        carried.offset(Math.round(rawX - edit.dragStartRawX), Math.round(rawY - edit.dragStartRawY));
+        carried.offset(Math.round(rawX - held.startRawX), Math.round(rawY - held.startRawY));
         pane.widgetDragLayer().lift(source, carried);
         WidgetCellView cell = pane.grid().cellForId(record.appWidgetId);
         if (cell != null) cell.setVisibility(View.INVISIBLE);
         pane.grid().setDragPinned(record.appWidgetId);
-        edit.lifted = true;
+        held.lifted = true;
         overlay.setDragging(true);
         moveDrag(rawX, rawY);
         return true;
     }
 
     /** An app carried out of a folder, with the way back into it. */
-    private static final class FolderReturn {
+    static final class FolderReturn {
         @NonNull final TakenOut out;
         /** The folder's key on Home, the cell the picture flies back onto. */
         final int folderKey;
-        final int placedId;
 
-        FolderReturn(@NonNull TakenOut out, int folderKey, int placedId) {
+        FolderReturn(@NonNull TakenOut out, int folderKey) {
             this.out = out;
             this.folderKey = folderKey;
-            this.placedId = placedId;
         }
     }
-
-    /** Set while an app carried out of a folder is held; cleared when the session ends. */
-    @Nullable private FolderReturn folderReturn;
 
     /**
      * The carried app goes back into its folder at its old place, and the folder comes back if
      * taking the app out dissolved it; the picture flies onto the folder's cell. False, with
      * nothing done, when the folder has changed since and cannot be put back.
      */
-    private boolean flyBackIntoFolder(@NonNull FolderReturn back, boolean lifted) {
+    private boolean flyBackIntoFolder(@NonNull FolderReturn back, int placedId, boolean lifted) {
         // The writer's Undo check: refused when the folder or the icon has changed since.
         if (!homeWriter().commitQuiet(back.out.inverse).done()) return false;
-        folderReturn = null;
         onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
         pane.widgetEditOverlay().clearRefusal();
-        if (lifted) returnDraggedCell(back.placedId);
+        if (lifted) returnDraggedCell(placedId);
         clearDisplacementPreview(false);
-        edit.turn.createdPage = -1;
         trimPages();
         LauncherWidgetRecord folder = widgets.repository().get(back.folderKey);
         if (folder != null) inFront.turnTo(folder.page);
@@ -1504,9 +1485,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * it back into the folder (the folder back too if taking it out dissolved it), in place of
      * the put-down's own Undo.
      */
-    private void offerFolderCarryUndo(@NonNull FolderReturn back) {
+    private void offerFolderCarryUndo(@NonNull FolderReturn back, int placedId) {
         android.content.Context context = pane.getContext();
-        LauncherWidgetRecord placed = widgets.repository().get(back.placedId);
+        LauncherWidgetRecord placed = widgets.repository().get(placedId);
         int page = placed != null ? placed.page : inFront.index();
         offerCarriedBack(back.out.before, context.getString(R.string.home_app_added, page + 1),
             false, null);
@@ -1518,8 +1499,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     @Nullable
     private com.termux.app.launcher.items.ItemSnapshot carriedFrom(int appWidgetId) {
-        FolderReturn back = folderReturn;
-        return back != null && back.placedId == appWidgetId ? back.out.before : null;
+        HomeDrag.Item held = heldItem();
+        return held != null && held.id == appWidgetId && held.back != null ? held.back.out.before : null;
     }
 
     /**
@@ -1553,8 +1534,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     // ---- Multi-pick: a carry of several items (HomeMultiPick) ----------------------------------
 
-    /** The held stack while a carry has picked more items; null for an ordinary carry. */
-    @Nullable private HomeMultiPick stack;
     /** Pictures of the two items fanned behind the carried one, by id; nothing else is kept. */
     private final Map<Integer, android.graphics.Bitmap> stackPictures = new HashMap<>();
     /** Cells given the "Add to moving items" action while a carry is held, with its action id. */
@@ -1631,11 +1610,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return true;
         }
         if (pick == null || !canPickFromDock()) return false;
-        LauncherWidgetRecord carried = widgets.repository().get(edit.appWidgetId);
-        if (carried == null) return false;
-        if (!edit.lifted && !liftDraggedWidget(carried)) return false;
-        if (stack == null) stack = new HomeMultiPick(carried);
-        if (!stack.addFromDock(dockKey, app)) return false;
+        HomeDrag.Item held = heldItem();
+        LauncherWidgetRecord carried = held == null ? null : widgets.repository().get(held.id);
+        if (carried == null || !liftDraggedWidget(held, carried)) return false;
+        if (held.stack == null) held.stack = new HomeMultiPick(carried);
+        if (!held.stack.addFromDock(dockKey, app)) return false;
         dockPicks.put(dockKey, pick);
         clearMergeTarget();
         clearDisplacementPreview(false);
@@ -1649,7 +1628,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** The dock pin keyed {@code dockKey} leaves the held stack and shows on the deck again. */
     private void unpickFromDock(@NonNull String dockKey) {
         DockPick pick = dockPicks.remove(dockKey);
-        HomeMultiPick held = stack;
+        HomeMultiPick held = heldStack();
         HomeMultiPick.Item item = held == null ? null : held.dockItem(dockKey);
         if (item != null) held.remove(item.id());
         if (pick != null) pick.show();
@@ -1662,8 +1641,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** Whether a carry is held that more items may join. */
     private boolean stackOpen() {
-        return !destroyed && host.multiPickOn() && !layoutLocked && edit != null
-            && edit.dragStartBounds != null && carry == null && appDrop == null;
+        return !destroyed && host.multiPickOn() && !layoutLocked && heldItem() != null;
     }
 
     /**
@@ -1671,7 +1649,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * the empty place a picked item left sends that item back.
      */
     void tapDuringDrag(float rawX, float rawY) {
-        if (!stackOpen()) return;
+        HomeDrag.Item held = heldItem();
+        if (held == null || !stackOpen()) return;
+        HomeMultiPick stack = held.stack;
         pane.getLocationOnScreen(paneLocation);
         int x = Math.round(rawX - paneLocation[0]);
         int y = Math.round(rawY - paneLocation[1]);
@@ -1686,7 +1666,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
         }
         for (LauncherWidgetRecord other : widgets.repository().recordsOnPage(page)) {
-            if (other.appWidgetId == edit.appWidgetId) continue;
+            if (other.appWidgetId == held.id) continue;
             if (stack != null && stack.contains(other.appWidgetId)) continue;
             if (paneBounds(other.cell).contains(x, y)) {
                 pickIntoStack(other.appWidgetId);
@@ -1700,14 +1680,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * picture counts it. The carried item rides the drag layer from here on, as across pages.
      */
     boolean pickIntoStack(int appWidgetId) {
-        if (!stackOpen() || appWidgetId == edit.appWidgetId) return false;
+        HomeDrag.Item held = heldItem();
+        if (held == null || !stackOpen() || appWidgetId == held.id) return false;
         LauncherWidgetRepository repository = widgets.repository();
         LauncherWidgetRecord record = repository.get(appWidgetId);
-        LauncherWidgetRecord carried = repository.get(edit.appWidgetId);
+        LauncherWidgetRecord carried = repository.get(held.id);
         if (record == null || carried == null) return false;
+        HomeMultiPick stack = held.stack;
         if (stack != null && stack.contains(appWidgetId)) return false;
-        if (!edit.lifted && !liftDraggedWidget(carried)) return false;
-        if (stack == null) stack = new HomeMultiPick(carried);
+        if (!liftDraggedWidget(held, carried)) return false;
+        if (stack == null) held.stack = stack = new HomeMultiPick(carried);
         if (!stack.add(record)) return false;
         clearMergeTarget();
         clearDisplacementPreview(false);
@@ -1730,6 +1712,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** The picked item {@code appWidgetId} goes back to its place and leaves the stack. */
     private void unpickFromStack(int appWidgetId) {
+        HomeMultiPick stack = heldStack();
         if (stack == null || stack.remove(appWidgetId) == null) return;
         stackPictures.remove(appWidgetId);
         WidgetCellView cell = pane.grid().cellForId(appWidgetId);
@@ -1741,7 +1724,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** The drag layer's fan and badge for the stack as it now stands. */
     private void syncStackPicture(@Nullable Rect arriving) {
-        HomeMultiPick held = stack;
+        HomeMultiPick held = heldStack();
         if (held == null) return;
         List<HomeMultiPick.Item> items = held.items();
         android.graphics.Bitmap[] behind = new android.graphics.Bitmap[2];
@@ -1775,20 +1758,21 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * gives every other item on it the "Add to moving items" action.
      */
     private void syncStackedCells() {
-        HomeMultiPick held = stack;
+        HomeDrag.Item item = heldItem();
+        HomeMultiPick held = heldStack();
         if (held != null) {
-            for (HomeMultiPick.Item item : held.items()) {
-                if (item == held.first()) continue;
-                WidgetCellView cell = pane.grid().cellForId(item.id());
+            for (HomeMultiPick.Item picked : held.items()) {
+                if (picked == held.first()) continue;
+                WidgetCellView cell = pane.grid().cellForId(picked.id());
                 if (cell != null) cell.setVisibility(View.INVISIBLE);
             }
         }
         clearStackActions();
-        if (!stackOpen()) return;
+        if (item == null || !stackOpen()) return;
         String label = pane.getContext().getString(R.string.home_multi_pick_add);
         for (LauncherWidgetRecord other : widgets.repository().recordsOnPage(inFront.index())) {
             int id = other.appWidgetId;
-            if (id == edit.appWidgetId || (held != null && held.contains(id))) continue;
+            if (id == item.id || (held != null && held.contains(id))) continue;
             WidgetCellView cell = pane.grid().cellForId(id);
             if (cell == null) continue;
             int action = androidx.core.view.ViewCompat.addAccessibilityAction(cell, label,
@@ -1801,9 +1785,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * Lets the stack go without moving anything: every picked item's place shows again, the fan
      * and the badge go, and the pictures are let go.
      */
-    private void endStack() {
-        HomeMultiPick held = stack;
-        stack = null;
+    private void endStack(@NonNull HomeDrag.Item carried) {
+        HomeMultiPick held = carried.stack;
+        carried.stack = null;
         stackPictures.clear();
         if (!dockPicks.isEmpty()) {
             // Whatever was not moved off the dock shows in its place again.
@@ -1882,7 +1866,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** Runs {@code action} on item {@code appWidgetId}; false when it was refused. */
     boolean performMoveAction(int appWidgetId, @NonNull HomeMoveActions.Action action) {
-        if (destroyed || (edit != null && edit.lifted)) return false;
+        if (destroyed || (heldItem() != null && heldItem().lifted)) return false;
         switch (action) {
             case PREVIOUS_PAGE: return moveByAction(appWidgetId, -1);
             case NEXT_PAGE: return moveByAction(appWidgetId, 1);
@@ -1990,38 +1974,35 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * are laid out from there; anywhere else (a cancel, the Remove or Uninstall target, off the
      * grid) every item flies back. One write, and a Home drop offers one Undo for all of it.
      */
-    private void endStackDrop(boolean canceled) {
-        HomeMultiPick held = stack;
+    private void endStackDrop(@NonNull HomeDrag.Item drag, boolean canceled) {
+        HomeMultiPick held = drag.stack;
         LauncherWidgetRepository repository = widgets.repository();
         syncNewPageCue(null);
         setOverBin(false, false);
-        boolean overTarget = edit.dropTarget >= 0;
+        boolean overTarget = drag.overTarget >= 0;
         hideDropTargets();
-        pane.removeCallbacks(edgeFlip);
-        edit.turn.edgeDirection = 0;
-        int appWidgetId = edit.appWidgetId;
-        boolean lifted = edit.lifted;
+        stopPageTurn(drag);
+        int appWidgetId = drag.id;
+        boolean lifted = drag.lifted;
         SafeLauncherAppWidgetHostView hostView = safeHostViewFor(appWidgetId);
         if (hostView != null) hostView.endDeferringUpdates();
-        boolean overDock = edit.overDock;
-        edit.overDock = false;
+        boolean overDock = drag.overDock;
+        drag.overDock = false;
         ItemTarget dock = host.dockTarget();
-        LauncherWidgetRecord mergeTarget = edit.mergeTargetId == 0 ? null
-            : repository.get(edit.mergeTargetId);
+        LauncherWidgetRecord mergeTarget = drag.mergeTargetId == 0 ? null
+            : repository.get(drag.mergeTargetId);
         boolean mergeArmed = mergeTarget != null
-            && SystemClock.uptimeMillis() - edit.mergeSince >= HomeFolderPolicy.MERGE_HOVER_MS;
+            && SystemClock.uptimeMillis() - drag.mergeSince >= HomeFolderPolicy.MERGE_HOVER_MS;
         clearMergeTarget();
-        WidgetEditPolicy.Candidate candidate = edit.moveCandidate;
+        WidgetEditPolicy.Candidate candidate = drag.candidate;
         int page = inFront.index();
-        edit.moveCandidate = null;
-        edit.dragStartBounds = null;
-        edit.turn.createdPage = -1;
+        inHand = null;
         clearDisplacementPreview(false);
         pane.widgetEditOverlay().clearRefusal();
         boolean moved = false;
         boolean undoable = false;
         if (!canceled && overDock && dock != null) {
-            moved = dropStackOnDock(held, dock);
+            moved = dropStackOnDock(held, dock, drag.lastRawX, drag.lastRawY);
         } else {
             if (overDock && dock != null) dock.leave();
             if (!canceled && mergeArmed && held.canMergeInto(mergeTarget, HomeFolderPolicy.MAX_APPS)) {
@@ -2031,11 +2012,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 HomeMultiPick.Layout layout = held.layout(repository.gridDefinition(),
                     repository.pageCount(), page, candidate.rect.left, candidate.rect.top,
                     repository::recordsOnPage);
-                moved = moveStack(layout, held.items().size());
+                moved = moveStack(held, layout);
                 undoable = moved;
             }
         }
-        endStack();
+        endStack(drag);
         if (lifted) returnDraggedCell(appWidgetId);
         trimPages();
         LauncherWidgetRecord landed = repository.get(appWidgetId);
@@ -2061,7 +2042,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * A multi-pick drop's moves as one command of the one writer, its new pages added first: one
      * write and, from a lifted stack, one Undo. Pages left empty are the caller's to trim.
      */
-    private boolean moveStack(@NonNull HomeMultiPick.Layout layout, int count) {
+    private boolean moveStack(@NonNull HomeMultiPick held, @NonNull HomeMultiPick.Layout layout) {
         LauncherWidgetRepository repository = widgets.repository();
         while (repository.pageCount() < layout.pageCount) {
             if (repository.addPage() < 0) return false;
@@ -2071,7 +2052,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         List<ItemCommand.Move> moves = new ArrayList<>();
         List<ItemCommand> parts = new ArrayList<>();
         List<DockPick> offDock = new ArrayList<>();
-        HomeMultiPick held = stack;
         for (HomeMultiPick.Placement placement : layout.placements) {
             HomeMultiPick.Item fromDock = dockItemOf(held, placement.id);
             DockPick pick = fromDock == null ? null : dockPicks.get(fromDock.dockKey);
@@ -2102,7 +2082,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         };
         boolean done = (iconLiftSession
             ? writer.commit(command, pane.getContext().getString(R.string.home_multi_pick_moved,
-                count), undone)
+                held.items().size()), undone)
             : writer.commitQuiet(command)).done();
         if (done && !offDock.isEmpty()) {
             for (java.util.Iterator<DockPick> it = dockPicks.values().iterator(); it.hasNext(); ) {
@@ -2157,12 +2137,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * order, and those leave Home as one write; widgets, shortcuts and apps the dock has already
      * fly back. One Undo puts them back on Home and has the dock give its pins back.
      */
-    private boolean dropStackOnDock(@NonNull HomeMultiPick held, @NonNull ItemTarget dock) {
+    private boolean dropStackOnDock(@NonNull HomeMultiPick held, @NonNull ItemTarget dock,
+                                    float rawX, float rawY) {
         List<HomeMultiPick.Item> picked = held.items();
         List<Payload> parts = new ArrayList<>(picked.size());
         for (HomeMultiPick.Item item : picked) parts.add(payloadOf(item.origin));
         Payload.Stack payload = new Payload.Stack(parts);
-        ItemTarget.Landing landing = dock.landing(payload, edit.lastRawX, edit.lastRawY);
+        ItemTarget.Landing landing = dock.landing(payload, rawX, rawY);
         ItemTarget.Dropped dropped = landing == null ? ItemTarget.Dropped.REFUSED
             : dock.drop(payload, landing);
         dock.leave();
@@ -2255,24 +2236,19 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * so hovering makes nothing per frame.
      */
     @NonNull
-    private Payload dragPayload(@NonNull LauncherWidgetRecord record) {
+    private Payload dragPayload(@NonNull HomeDrag.Item drag, @NonNull LauncherWidgetRecord record) {
+        HomeMultiPick stack = drag.stack;
         int size = stack == null ? 0 : stack.items().size();
-        Payload held = edit.payload;
-        if (held != null && edit.payloadId == record.appWidgetId && edit.payloadStack == size) {
-            return held;
-        }
-        Payload made;
+        if (drag.payload != null && drag.payloadStack == size) return drag.payload;
         if (stack != null) {
             List<Payload> parts = new ArrayList<>(size);
             for (HomeMultiPick.Item item : stack.items()) parts.add(payloadOf(item.origin));
-            made = new Payload.Stack(parts);
+            drag.payload = new Payload.Stack(parts);
         } else {
-            made = payloadOf(record);
+            drag.payload = payloadOf(record);
         }
-        edit.payload = made;
-        edit.payloadId = record.appWidgetId;
-        edit.payloadStack = size;
-        return made;
+        drag.payloadStack = size;
+        return drag.payload;
     }
 
     /**
@@ -2383,7 +2359,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** Whether the drag under way made a page for what it carries, empty until it lands. */
     private boolean dragMadePage() {
-        PageTurn turn = dragTurn();
+        HomeDrag.Turn turn = dragTurn();
         return turn != null && turn.createdPage >= 0;
     }
 
@@ -2639,6 +2615,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         else pane.showNotice(messageFor(result));
     }
 
+    /** An edge of the selected item under a finger: which handle, where the finger has it, and the size that gives. */
+    private static final class Resize {
+        @NonNull final WidgetEditPolicy.Handle handle;
+        final int edgePx;
+        @NonNull final WidgetEditPolicy.Candidate candidate;
+        Resize(@NonNull WidgetEditPolicy.Handle handle, int edgePx, @NonNull WidgetEditPolicy.Candidate candidate) {
+            this.handle = handle;
+            this.edgePx = edgePx;
+            this.candidate = candidate;
+        }
+    }
+
     /** Live widget-edit session; non-null only while the edit chrome owns the pane. */
     private static final class EditState {
         final int appWidgetId;
@@ -2646,41 +2634,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         /** The provider's own ceiling on a span, or 0 where it names none. */
         final int maxColumnSpan, maxRowSpan;
         final boolean horizontalResizable, verticalResizable;
-        float dragStartRawX, dragStartRawY;
-        Rect dragStartBounds;
-        WidgetEditPolicy.Candidate moveCandidate;
-        WidgetEditPolicy.Candidate resizeCandidate;
-        /** The page the move is over, and the turns at the pane's edge that brought it there. */
-        final PageTurn turn = new PageTurn();
-        /** True once the widget has been taken out of the grid to cross pages. */
-        boolean lifted;
-        float lastRawX, lastRawY;
-        /**
-         * The icon or folder the dragged app icon rests over, or 0 for none ({@link
-         * HomeFolderPolicy}): released there after the hover, the two merge. No real key is 0.
-         */
-        int mergeTargetId;
-        /** When the rest over {@link #mergeTargetId} began, in uptime milliseconds. */
-        long mergeSince;
-        /**
-         * Whether this drag has put up the Remove and Uninstall targets (an icon or a folder that
-         * has travelled), and which of them the finger is over, -1 for none.
-         */
-        boolean targetsShown;
-        int dropTarget = -1;
-        /** The dragged item is over the edit bar's bin, which takes it off Home when let go. */
-        boolean overBin;
-        /**
-         * The drag has been clear of the bin, and of the targets: until then one that came up under
-         * the finger is not on offer, or picking an item up there would take it off Home.
-         */
-        boolean clearOfBin, clearOfTargets;
-        /** The dragged app icon is over the dock, which has opened a gap for it. */
-        boolean overDock;
-        /** What the dock is shown while this drag hovers it ({@link #dragPayload}), and for what. */
-        @Nullable Payload payload;
-        int payloadId;
-        int payloadStack = -1;
+        /** The handle a finger pulls, or null. */
+        @Nullable Resize resize;
         EditState(int appWidgetId, int minColumnSpan, int minRowSpan,
                   int maxColumnSpan, int maxRowSpan,
                   boolean horizontalResizable, boolean verticalResizable) {
@@ -2696,27 +2651,47 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     private EditState edit;
 
-    /**
-     * A drag that can turn the page by resting in the pane's edge band: a widget being moved in
-     * edit mode, or one carried out of the picker. Both turn pages the same way, so both keep this.
-     */
-    private static final class PageTurn {
-        /** Which edge band the finger is resting in: -1 the leading one, +1 the trailing one. */
-        int edgeDirection;
-        /** The page this drag made past the end of the run, or -1: one drag makes at most one. */
-        int createdPage = -1;
-        /**
-         * Whether the edge bands count yet. A drag that starts inside a band (a picker card held
-         * near the pane's edge, a widget sitting at the grid's edge) arms them only once the
-         * finger has been outside a band or has travelled a band's width from where the hold
-         * began; otherwise the page turns 350 ms after the hold with the finger never having moved.
-         */
-        boolean armed;
-        float startRawX;
+    /** What a finger carries over Home, or null: the one memory of it ({@link HomeDrag}). */
+    @Nullable private HomeDrag inHand;
 
-        void start(float rawX) {
-            edgeDirection = 0; createdPage = -1; armed = false; startRawX = rawX;
-        }
+    /** The item of Home a finger carries, or null. */
+    @Nullable private HomeDrag.Item heldItem() {
+        return inHand instanceof HomeDrag.Item ? (HomeDrag.Item) inHand : null;
+    }
+
+    /** The widget on its way out of the picker, or null. */
+    @Nullable private HomeDrag.NewWidget newWidget() {
+        return inHand instanceof HomeDrag.NewWidget ? (HomeDrag.NewWidget) inHand : null;
+    }
+
+    /** The app carried in from the drawer or the Dock, or null. */
+    @Nullable private HomeDrag.NewApp newApp() {
+        return inHand instanceof HomeDrag.NewApp ? (HomeDrag.NewApp) inHand : null;
+    }
+
+    /** The items picked up together, or null while at most one is. */
+    @Nullable private HomeMultiPick heldStack() {
+        HomeDrag.Item held = heldItem();
+        return held == null ? null : held.stack;
+    }
+
+    private boolean carries(int appWidgetId) {
+        HomeDrag.Item held = heldItem();
+        return held != null && held.id == appWidgetId;
+    }
+
+    /** Whether something new can be picked up: nothing is carried, and no item of Home is open for editing. */
+    private boolean handFree() {
+        return inHand == null && edit == null;
+    }
+
+    /** What is carried goes back where it came from, as when the drag is cancelled. */
+    private void putBack() {
+        if (newWidget() != null) abortCarry(true);
+        if (newApp() != null) abortAppDrop(true);
+        if (heldItem() == null) return;
+        endMoveDrag(true);
+        settleGesture();
     }
 
     /**
@@ -2907,7 +2882,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /** The layout before a drag's item lands: the page the drag made is not of it, and goes with the item. */
-    @NonNull private EditSnapshot layoutBefore(@NonNull PageTurn turn) {
+    @NonNull private EditSnapshot layoutBefore(@NonNull HomeDrag.Turn turn) {
         EditSnapshot now = layoutNow();
         int made = turn.createdPage;
         if (made < 0 || made >= now.pageIds.size()) return now;
@@ -2965,10 +2940,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 pane.widgetEditOverlay().setDragging(true);
             }
             @Override public void onMoveDragMove(float rawX, float rawY) {
-                if (edit != null) moveDrag(rawX, rawY);
+                moveDrag(rawX, rawY);
             }
             @Override public void onMoveDragEnd(boolean canceled) {
-                if (edit != null) endMoveDrag(canceled);
+                endMoveDrag(canceled);
                 settleGesture();
             }
             @Override public void onResizeDrag(@NonNull WidgetEditPolicy.Handle handle,
@@ -2996,6 +2971,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * edit mode's, as before.
      */
     private void enterEditMode(int appWidgetId, float rawX, float rawY) {
+        putBack();
         dismissFolderPopup();
         // Anything the outgoing selection was previewing belongs to a plan that is now over.
         clearDisplacementPreview(false);
@@ -3129,18 +3105,27 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         exitEditMode(true);
     }
 
+    /** The drag of an item ends here with nothing put down: all it showed goes, and the cell is the grid's again. */
+    private void forgetDrag() {
+        HomeDrag.Item drag = heldItem();
+        if (drag == null) return;
+        stopPageTurn(drag);
+        clearMergeTarget();
+        setOverBin(false, false);
+        hideDropTargets();
+        leaveDock(drag);
+        endStack(drag);
+        returnDraggedCell(drag.id);
+        inHand = null;
+    }
+
     /**
      * Closes the session. {@code releaseDragLayer} false keeps the picture a drop is about to
      * settle into its cell: an icon's lift ends with its drop, and the settle still has to play.
      */
     private void exitEditMode(boolean releaseDragLayer) {
         pane.removeCallbacks(edgeFlip);
-        clearMergeTarget();
-        setOverBin(false, false);
-        hideDropTargets();
-        leaveDock();
-        endStack();
-        if (edit != null && edit.lifted) returnDraggedCell(edit.appWidgetId);
+        forgetDrag();
         if (releaseDragLayer) pane.releaseWidgetDragLayer();
         clearDisplacementPreview(false);
         edit = null;
@@ -3153,9 +3138,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         publishEditChanges();
         iconLiftSession = false;
         syncNewPageCue(null);
-        folderCarryId = 0;
-        folderCarrySource = null;
-        folderReturn = null;
         pane.hideWidgetEditOverlay();
         pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
         syncEditSession();
@@ -3386,24 +3368,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRecord record = widgets.repository().get(edit.appWidgetId);
         if (record == null) { exitEditMode(); return; }
         markGesture();
-        edit.dragStartRawX = rawX;
-        edit.dragStartRawY = rawY;
-        edit.dragStartBounds = pane.grid().metrics().boundsFor(record.cell);
-        edit.moveCandidate = null;
-        edit.targetsShown = false;
-        edit.dropTarget = -1;
-        setOverBin(false, false);
-        edit.clearOfBin = false;
-        edit.clearOfTargets = false;
-        edit.turn.start(rawX);
-        edit.lastRawX = rawX;
-        edit.lastRawY = rawY;
+        inHand = new HomeDrag.Item(record.appWidgetId, rawX, rawY, pane.grid().metrics().boundsFor(record.cell));
         pane.removeCallbacks(edgeFlip);
         clearDisplacementPreview(false);
         // Hold the live view still for the drag's duration: a provider push mid-move would
         // re-inflate its content under the finger. endMoveDrag releases it; a dropped gesture is
         // covered by SafeLauncherAppWidgetHostView's own 1 s timeout.
-        SafeLauncherAppWidgetHostView hostView = safeHostViewFor(edit.appWidgetId);
+        SafeLauncherAppWidgetHostView hostView = safeHostViewFor(record.appWidgetId);
         if (hostView != null) hostView.beginDeferringUpdates();
         syncStackedCells();
     }
@@ -3416,36 +3387,30 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     private void moveDrag(float rawX, float rawY) {
-        LauncherWidgetRecord record = widgets.repository().get(edit.appWidgetId);
-        if (record == null || edit.dragStartBounds == null) return;
-        edit.lastRawX = rawX;
-        edit.lastRawY = rawY;
-        float translationX = rawX - edit.dragStartRawX;
-        float translationY = rawY - edit.dragStartRawY;
-        if (edit.lifted) {
+        HomeDrag.Item drag = heldItem();
+        LauncherWidgetRecord record = drag == null ? null : widgets.repository().get(drag.id);
+        if (record == null) return;
+        drag.at(rawX, rawY);
+        if (drag.lifted) {
             Rect carried = paneBounds(record.cell);
-            carried.offset(Math.round(translationX), Math.round(translationY));
+            carried.offset(Math.round(drag.travelX()), Math.round(drag.travelY()));
             pane.widgetDragLayer().moveTo(carried);
         } else {
-            WidgetCellView cell = pane.grid().cellForId(edit.appWidgetId);
+            WidgetCellView cell = pane.grid().cellForId(drag.id);
             if (cell == null) return;
-            cell.setTranslationX(translationX);
-            cell.setTranslationY(translationY);
+            cell.setTranslationX(drag.travelX());
+            cell.setTranslationY(drag.travelY());
             // The carried cell draws over its neighbours by child order; the 8 dp lift is its shadow.
             com.termux.app.window.WindowLayers.raiseWithin(cell);
             cell.setTranslationZ(dp(8));
         }
         placeCarried(rawX, rawY);
-        if (overBin(rawX, rawY)) {
-            leaveDock();
+        if (overBin(drag) || overDropTarget(drag, record)) {
+            leaveDock(drag);
             return;
         }
-        if (overDropTarget(record, rawX, rawY)) {
-            leaveDock();
-            return;
-        }
-        if (overDock(record, rawX, rawY)) return;
-        watchPageEdge(edit.turn, rawX);
+        if (overDock(drag, record)) return;
+        watchPageEdge(drag.turn, rawX);
         updateDragCandidate(record);
     }
 
@@ -3454,32 +3419,50 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * dock opens a gap at the finger and turns its pages at its ends, and the page offers nothing
      * meanwhile, as over a drop target.
      */
-    private boolean overDock(@NonNull LauncherWidgetRecord record, float rawX, float rawY) {
+    private boolean overDock(@NonNull HomeDrag.Item drag, @NonNull LauncherWidgetRecord record) {
         boolean folder = record.isFolder();
-        ItemTarget dock = (record.isApp() || folder || stack != null)
+        boolean takes = (record.isApp() || folder || drag.stack != null)
             && LiftDropPolicy.accepts(folder ? LiftDropPolicy.Item.HOME_FOLDER
-                : LiftDropPolicy.Item.HOME_APP, LiftDropPolicy.Place.DOCK)
-            ? host.dockTarget() : null;
+                : LiftDropPolicy.Item.HOME_APP, LiftDropPolicy.Place.DOCK);
         // What the dock takes is its own (ItemTargets): a folder parts only Trmx's App deck, a
         // stack lands as its apps and folders; v1's row takes apps only.
-        boolean over = dock != null && dock.hover(dragPayload(record), rawX, rawY);
-        if (over == edit.overDock) return over;
-        edit.overDock = over;
-        if (over) stopPageOffers();
-        return over;
+        return hoverDock(drag, takes ? dragPayload(drag, record) : null);
     }
 
-    /** The dragged icon left the dock (for a drop target): its gap closes. */
-    private void leaveDock() {
-        if (edit == null || !edit.overDock) return;
-        edit.overDock = false;
+    /**
+     * Shows the Dock what is carried ({@code payload}, null for something it never takes) where the finger is. Over it the Dock
+     * opens a gap and the page offers nothing; the first move elsewhere closes the gap.
+     */
+    private boolean hoverDock(@NonNull HomeDrag drag, @Nullable Payload payload) {
+        ItemTarget dock = payload == null ? null : host.dockTarget();
+        boolean over = dock != null && dock.hover(payload, drag.lastRawX, drag.lastRawY);
+        if (over == drag.overDock) return over;
+        if (!over) {
+            leaveDock(drag);
+            return false;
+        }
+        drag.overDock = true;
+        stopPageOffers(drag);
+        return true;
+    }
+
+    /** What is carried left the Dock for something else, or the drag ended: the gap closes. */
+    private void leaveDock(@NonNull HomeDrag drag) {
+        if (!drag.overDock) return;
+        drag.overDock = false;
         ItemTarget dock = host.dockTarget();
         if (dock != null) dock.leave();
     }
 
+    /** The page under the finger is not about to turn any more. */
+    private void stopPageTurn(@NonNull HomeDrag drag) {
+        pane.removeCallbacks(edgeFlip);
+        drag.turn.edgeDirection = 0;
+    }
+
     /**
      * Where the widget would land on the page it is over, and what that page would have to shuffle
-     * to take it. The page is {@link PageTurn#page}, which is the widget's own until a turn
+     * to take it. The page is the one in front, which is the widget's own until a turn
      * at the edge moves it on, so the same ghost and the same neighbour preview serve both.
      */
     /** An icon, folder or shortcut: carried, it never pushes a widget aside. */
@@ -3488,23 +3471,22 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     private void updateDragCandidate(@NonNull LauncherWidgetRecord record) {
-        if (edit.dragStartBounds == null) return;
-        Rect dragged = new Rect(edit.dragStartBounds);
-        dragged.offset(Math.round(edit.lastRawX - edit.dragStartRawX),
-            Math.round(edit.lastRawY - edit.dragStartRawY));
+        HomeDrag.Item drag = heldItem();
+        if (drag == null) return;
+        Rect dragged = drag.box();
         WidgetGridMetrics metrics = pane.grid().metrics();
-        edit.moveCandidate = WidgetEditPolicy.snapMove(metrics,
-            widgets.repository().recordsOnPage(inFront.index()), edit.appWidgetId, record.cell,
+        drag.candidate = WidgetEditPolicy.snapMove(metrics,
+            widgets.repository().recordsOnPage(inFront.index()), drag.id, record.cell,
             dragged, !isIconRecord(record));
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         LauncherWidgetRecord over = mergeTargetUnder(record, dragged.centerX(), dragged.centerY());
         if (over != null) {
             // Resting over an icon or a folder: the page holds still under it, so the target does
             // not slide out from under the finger. The ghost marks it once a release would merge.
-            if (edit.mergeTargetId != over.appWidgetId) {
+            if (drag.mergeTargetId != over.appWidgetId) {
                 clearMergeTarget();
-                edit.mergeTargetId = over.appWidgetId;
-                edit.mergeSince = SystemClock.uptimeMillis();
+                drag.mergeTargetId = over.appWidgetId;
+                drag.mergeSince = SystemClock.uptimeMillis();
                 pane.postDelayed(mergeArm, HomeFolderPolicy.MERGE_HOVER_MS);
                 overlay.setGhostBounds(null);
             }
@@ -3513,27 +3495,27 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return;
         }
         clearMergeTarget();
-        if (stack != null && stack.size() > 1) {
+        if (drag.stack != null && drag.stack.size() > 1) {
             // A stack lays out from the cell under it and pushes nothing aside: the ghost marks
             // where the first item goes.
             previewDisplacement(Collections.emptyMap());
             overlay.clearRefusal();
-            overlay.setGhostBounds(paneBounds(edit.moveCandidate.rect), true);
+            overlay.setGhostBounds(paneBounds(drag.candidate.rect), true);
             return;
         }
-        showRefusal(edit.moveCandidate.refusedBy, inFront.index());
-        if (edit.moveCandidate.valid) {
-            overlay.setGhostBounds(paneBounds(edit.moveCandidate.rect), true);
+        showRefusal(drag.candidate.refusedBy, inFront.index());
+        if (drag.candidate.valid) {
+            overlay.setGhostBounds(paneBounds(drag.candidate.rect), true);
         } else if (inFront.index() != record.page) {
             // Nowhere on this page to put it: the ghost stays under the finger and says so in red.
             WidgetEditPolicy.Candidate nearest = WidgetEditPolicy.snapMove(metrics,
-                Collections.emptyList(), edit.appWidgetId, record.cell, dragged);
+                Collections.emptyList(), drag.id, record.cell, dragged);
             overlay.setGhostBounds(paneBounds(nearest.rect), false);
         } else {
             overlay.setGhostBounds(null);
         }
-        previewDisplacement(edit.moveCandidate.valid
-            ? edit.moveCandidate.displaced : Collections.emptyMap());
+        previewDisplacement(drag.candidate.valid
+            ? drag.candidate.displaced : Collections.emptyMap());
     }
 
     /**
@@ -3542,7 +3524,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * page going back. Past the last page there is one more turn: a page is made for the widget,
      * and it is the drop that keeps it.
      */
-    private void watchPageEdge(@NonNull PageTurn turn, float rawX) {
+    private void watchPageEdge(@NonNull HomeDrag.Turn turn, float rawX) {
         watchEdgeBand(turn, rawX);
         syncNewPageCue(turn);
     }
@@ -3552,7 +3534,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * the drag is over the last page and may still make one past it, filled while the finger rests
      * in that band. Only past the last page: the leading edge never makes a page.
      */
-    private void syncNewPageCue(@Nullable PageTurn turn) {
+    private void syncNewPageCue(@Nullable HomeDrag.Turn turn) {
         int pages = widgets.repository().pageCount();
         boolean offered = turn != null && !layoutLocked && inFront.index() == pages - 1
             && canTurnTo(turn, pages, 1);
@@ -3565,7 +3547,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** The drag layer is showing the new-page cue. */
     private boolean newPageCueShown;
 
-    private void watchEdgeBand(@NonNull PageTurn turn, float rawX) {
+    private void watchEdgeBand(@NonNull HomeDrag.Turn turn, float rawX) {
         pane.getLocationOnScreen(paneLocation);
         float x = rawX - paneLocation[0];
         float band = dp(EDGE_BAND_DP);
@@ -3589,7 +3571,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * Whether the drag can turn onto that page: one that is there, or the one page past the end
      * this drag is allowed to make. Never past the first page, and never a second new one.
      */
-    private boolean canTurnTo(@NonNull PageTurn turn, int target, int direction) {
+    private boolean canTurnTo(@NonNull HomeDrag.Turn turn, int target, int direction) {
         if (target < 0) return false;
         int pages = widgets.repository().pageCount();
         if (target < pages) return true;
@@ -3608,23 +3590,21 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * the drawer. Whether the page turned.
      */
     private boolean turnDragPage() {
-        if (carry != null) return flipCarryPage(carry);
-        if (appDrop != null) return flipAppDropPage(appDrop);
-        if (edit == null || edit.dragStartBounds == null || !mayTurn(edit.turn)) return false;
-        LauncherWidgetRecord record = widgets.repository().get(edit.appWidgetId);
+        if (newWidget() != null) return flipCarryPage(newWidget());
+        if (newApp() != null) return flipAppDropPage(newApp());
+        HomeDrag.Item drag = heldItem();
+        if (drag == null || !mayTurn(drag.turn)) return false;
+        LauncherWidgetRecord record = widgets.repository().get(drag.id);
         if (record == null) return false;
-        if (!liftDraggedWidget(record)) { edit.turn.edgeDirection = 0; return false; }
-        if (!turnPage(edit.turn)) return false;
+        if (!liftDraggedWidget(drag, record)) { drag.turn.edgeDirection = 0; return false; }
+        if (!turnPage(drag.turn)) return false;
         updateDragCandidate(record);
         return true;
     }
 
     /** The turn of the drag under way that can carry its item to another page, or null. */
-    @Nullable private PageTurn dragTurn() {
-        if (carry != null) return carry.turn;
-        if (appDrop != null) return appDrop.turn;
-        if (edit != null && edit.dragStartBounds != null) return edit.turn;
-        return null;
+    @Nullable private HomeDrag.Turn dragTurn() {
+        return inHand == null ? null : inHand.turn;
     }
 
     /** Whether something is being dragged that a second finger's swipe can turn the page under. */
@@ -3637,7 +3617,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * started afresh by the first finger's next move. Whether the page turned.
      */
     boolean swipeDragPage(int direction) {
-        PageTurn turn = dragTurn();
+        HomeDrag.Turn turn = dragTurn();
         if (turn == null || direction == 0) return false;
         pane.removeCallbacks(edgeFlip);
         turn.edgeDirection = direction > 0 ? 1 : -1;
@@ -3647,7 +3627,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /** Whether the band the finger rests in still leads somewhere; it stops watching if not. */
-    private boolean mayTurn(@NonNull PageTurn turn) {
+    private boolean mayTurn(@NonNull HomeDrag.Turn turn) {
         int direction = turn.edgeDirection;
         if (direction != 0 && canTurnTo(turn, inFront.index() + direction, direction)) return true;
         turn.edgeDirection = 0;
@@ -3659,7 +3639,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * Past the last page the page being turned onto is made here. It is an ordinary empty page,
      * so the trim at the end of the drag takes it away again unless the widget is dropped on it.
      */
-    private boolean turnPage(@NonNull PageTurn turn) {
+    private boolean turnPage(@NonNull HomeDrag.Turn turn) {
         int direction = turn.edgeDirection;
         int target = inFront.index() + direction;
         if (target >= widgets.repository().pageCount()) {
@@ -3681,11 +3661,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * off the page, because the gesture is being delivered through it and removing it with the page
      * it left would cancel the drag in mid-air.
      */
-    private boolean liftDraggedWidget(@NonNull LauncherWidgetRecord record) {
-        if (edit.lifted) return true;
+    private boolean liftDraggedWidget(@NonNull HomeDrag.Item drag, @NonNull LauncherWidgetRecord record) {
+        if (drag.lifted) return true;
         // Its picture is taken as it stands on the page, not on its way into the bin.
         setOverBin(false, false);
-        WidgetCellView cell = pane.grid().cellForId(edit.appWidgetId);
+        WidgetCellView cell = pane.grid().cellForId(drag.id);
         if (cell == null) return false;
         Rect carried = paneBounds(record.cell);
         carried.offset(Math.round(cell.getTranslationX()), Math.round(cell.getTranslationY()));
@@ -3693,14 +3673,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (liftOverlay != null && liftOverlay.isCarrying()) {
             // The overlay already carries the icon over the page's edge: one picture, not two.
             pane.widgetDragLayer().setPictureHidden(true);
-            dragLayerHidden = true;
+            drag.inOverlay = true;
         }
         cell.setTranslationX(0f);
         cell.setTranslationY(0f);
         cell.setTranslationZ(0f);
         cell.setVisibility(View.INVISIBLE);
-        pane.grid().setDragPinned(edit.appWidgetId);
-        edit.lifted = true;
+        pane.grid().setDragPinned(drag.id);
+        drag.lifted = true;
         return true;
     }
 
@@ -3714,7 +3694,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             cell.setVisibility(View.VISIBLE);
         }
         pane.grid().setDragPinned(0);
-        if (edit != null) edit.lifted = false;
+        HomeDrag.Item held = heldItem();
+        if (held != null) held.lifted = false;
     }
 
     /**
@@ -3772,68 +3753,65 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     private void endMoveDrag(boolean canceled) {
         // Back already ended this drag while the finger was down; its lift must not settle twice.
-        if (!WidgetEditPolicy.moveDragLive(edit.dragStartBounds != null)) return;
-        if (stack != null && stack.size() > 1) {
-            endStackDrop(canceled);
+        HomeDrag.Item drag = heldItem();
+        if (drag == null) return;
+        if (drag.stack != null && drag.stack.size() > 1) {
+            endStackDrop(drag, canceled);
             return;
         }
-        endStack();
+        endStack(drag);
         syncNewPageCue(null);
-        int over = edit.dropTarget;
-        List<HomeDropTargets.Target> targets = dropKinds;
-        boolean binned = edit.overBin && !canceled;
+        int over = drag.overTarget;
+        List<HomeDropTargets.Target> targets = drag.targets;
+        boolean binned = drag.overBin && !canceled;
         setOverBin(false, !binned);
         hideDropTargets();
         if (binned) {
-            dropInBin();
+            dropInBin(drag.id);
             return;
         }
         if (!canceled && targets != null && over >= 0 && over < targets.size()) {
-            dropOnTarget(targets.get(over));
+            dropOnTarget(drag.id, targets.get(over));
             return;
         }
-        if (edit.overDock) {
-            edit.overDock = false;
+        if (drag.overDock) {
+            drag.overDock = false;
             ItemTarget dock = host.dockTarget();
             if (!canceled && dock != null) {
-                dropOnDock(dock);
+                dropOnDock(drag, dock);
                 return;
             }
             if (dock != null) dock.leave();
         }
-        pane.removeCallbacks(edgeFlip);
-        edit.turn.edgeDirection = 0;
-        int appWidgetId = edit.appWidgetId;
-        boolean lifted = edit.lifted;
+        stopPageTurn(drag);
+        int appWidgetId = drag.id;
+        boolean lifted = drag.lifted;
         SafeLauncherAppWidgetHostView hostView = safeHostViewFor(appWidgetId);
         if (hostView != null) hostView.endDeferringUpdates();
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
-        if (!canceled && record != null && edit.mergeTargetId != 0) {
-            LauncherWidgetRecord target = widgets.repository().get(edit.mergeTargetId);
+        if (!canceled && record != null && drag.mergeTargetId != 0) {
+            LauncherWidgetRecord target = widgets.repository().get(drag.mergeTargetId);
             HomeFolderPolicy.Drop drop = HomeFolderPolicy.dropAction(record, target,
-                SystemClock.uptimeMillis() - edit.mergeSince, HomeFolderPolicy.MAX_APPS);
-            if (drop != HomeFolderPolicy.Drop.MOVE && finishMerge(record, target)) return;
+                SystemClock.uptimeMillis() - drag.mergeSince, HomeFolderPolicy.MAX_APPS);
+            if (drop != HomeFolderPolicy.Drop.MOVE && finishMerge(drag, record, target)) return;
         }
         clearMergeTarget();
-        WidgetEditPolicy.Candidate candidate = edit.moveCandidate;
+        WidgetEditPolicy.Candidate candidate = drag.candidate;
         int target = inFront.index();
-        edit.moveCandidate = null;
-        edit.dragStartBounds = null;
         boolean crossed = record != null && target != record.page;
         boolean committed = false;
         if (!canceled && record != null && candidate != null && candidate.valid
             && (crossed || !candidate.rect.equals(record.cell))) {
             committed = commitMove(record, candidate, target);
         }
+        // Let go. What follows settles the page, and a page that draws itself from here on draws it at rest.
+        inHand = null;
         // An app carried out of a folder that lands nowhere flies back into it (ADR 0015 §5).
         boolean settledHere = committed || (!canceled && record != null && candidate != null
             && candidate.valid && !crossed && candidate.rect.equals(record.cell));
-        FolderReturn back = folderReturn;
-        if (!settledHere && back != null && back.placedId == appWidgetId
-            && flyBackIntoFolder(back, lifted)) {
-            return;
-        }
-        if (settledHere && back != null && back.placedId == appWidgetId) offerFolderCarryUndo(back);
+        FolderReturn back = drag.back;
+        if (!settledHere && back != null && flyBackIntoFolder(back, appWidgetId, lifted)) return;
+        if (settledHere && back != null) offerFolderCarryUndo(back, appWidgetId);
         // Dropped over a page with no room for it: the widget goes home, and so does the page.
         boolean blocked = crossed && !committed && !canceled;
         // A widget that would not step aside says so as the drop springs back. A drop sent home
@@ -3855,8 +3833,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         int backwards = 0;
         if (crossed && !committed) backwards = record.page > target ? 1 : -1;
-        boolean created = edit.turn.createdPage >= 0;
-        edit.turn.createdPage = -1;
+        boolean created = drag.turn.createdPage >= 0;
         // The drag is over: a page it made and did not land on goes again, and so does a page the
         // widget it carried away was the last thing on.
         if (committed || created) trimPages();
@@ -3908,11 +3885,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** The hover lasted: the target swells and the ghost sits on it, so a release reads as a merge. */
     private void armMergeTarget() {
-        if (edit == null || edit.mergeTargetId == 0) return;
-        LauncherWidgetRecord dragged = widgets.repository().get(edit.appWidgetId);
-        LauncherWidgetRecord target = widgets.repository().get(edit.mergeTargetId);
+        HomeDrag.Item drag = heldItem();
+        if (drag == null || drag.mergeTargetId == 0) return;
+        LauncherWidgetRecord dragged = widgets.repository().get(drag.id);
+        LauncherWidgetRecord target = widgets.repository().get(drag.mergeTargetId);
         if (dragged == null || HomeFolderPolicy.dropAction(dragged, target,
-            SystemClock.uptimeMillis() - edit.mergeSince, HomeFolderPolicy.MAX_APPS)
+            SystemClock.uptimeMillis() - drag.mergeSince, HomeFolderPolicy.MAX_APPS)
             == HomeFolderPolicy.Drop.MOVE) return;
         pane.widgetEditOverlay().setGhostBounds(paneBounds(target.cell), true);
         WidgetCellView cell = pane.grid().cellForId(target.appWidgetId);
@@ -3928,14 +3906,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** Forgets the merge target, if any, and lets it settle back to its size. */
     private void clearMergeTarget() {
         pane.removeCallbacks(mergeArm);
-        if (edit == null || edit.mergeTargetId == 0) return;
-        WidgetCellView cell = pane.grid().cellForId(edit.mergeTargetId);
+        HomeDrag.Item drag = heldItem();
+        if (drag == null || drag.mergeTargetId == 0) return;
+        WidgetCellView cell = pane.grid().cellForId(drag.mergeTargetId);
         if (cell != null) {
             cell.animate().scaleX(1f).scaleY(1f).setDuration(host.reducedMotion() ? 0 : 120)
                 .start();
         }
-        edit.mergeTargetId = 0;
-        edit.mergeSince = 0L;
+        drag.mergeTargetId = 0;
+        drag.mergeSince = 0L;
     }
 
     /**
@@ -3944,17 +3923,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * carries on with the folder selected; the dragged icon is gone, so the cross on the border
      * tab does not bring it back, as it does not bring back a widget dropped in the bin.
      */
-    private boolean finishMerge(@NonNull LauncherWidgetRecord record,
+    private boolean finishMerge(@NonNull HomeDrag.Item drag, @NonNull LauncherWidgetRecord record,
                                 @NonNull LauncherWidgetRecord target) {
         int appWidgetId = record.appWidgetId;
-        boolean lifted = edit.lifted;
+        boolean lifted = drag.lifted;
         clearMergeTarget();
         // Straight to the store, as a move commits: the session settles the page itself below.
         LauncherWidgetRecord folder = mergeOnHome(record, target);
         if (folder == null) return false;
-        edit.moveCandidate = null;
-        edit.dragStartBounds = null;
-        edit.turn.createdPage = -1;
+        inHand = null;
         if (lifted) returnDraggedCell(appWidgetId);
         clearDisplacementPreview(false);
         WidgetCellView cell = pane.grid().cellForId(target.appWidgetId);
@@ -4057,10 +4034,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @Nullable private IconHold hold;
     /** The edit session open now was opened by lifting an icon, and closes with its drop. */
     private boolean iconLiftSession;
-    /** The icon carried out of an open folder, 0 for none; its finger is on the popup's cell. */
-    private int folderCarryId;
-    /** That popup cell, the picture the carried icon is drawn from. */
-    @Nullable private View folderCarrySource;
     private boolean destroyed;
 
     /**
@@ -4068,14 +4041,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * icon is dragged; made on the first drag.
      */
     @Nullable private LiftOverlay liftOverlay;
-    /** Where the targets are, on screen, and which they are; null while none are up. */
-    @Nullable private HomeDropTargets.Layout dropLayout;
-    @Nullable private List<HomeDropTargets.Target> dropKinds;
-    /** The cell the overlay's picture of the dragged icon stands in for, hidden meanwhile. */
-    @Nullable private View carriedCell;
     private final int[] carriedLocation = new int[2];
-    /** The drag layer was faded out for the picture: a page turn lifted the icon into it. */
-    private boolean dragLayerHidden;
 
     /**
      * A long press on anything on the page ({@link HomeIconLift#onLongPress}): an app icon opens
@@ -4156,6 +4122,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * the finger went down, so the icon is where the finger is, not a lift distance behind it.
      */
     private void liftIcon(int appWidgetId, float fromRawX, float fromRawY, float rawX, float rawY) {
+        putBack();
         dismissFolderPopup();
         clearDisplacementPreview(false);
         iconLiftSession = true;
@@ -4164,7 +4131,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return;
         }
         beginMoveDrag(fromRawX, fromRawY);
-        if (edit == null) return;
+        if (heldItem() == null) return;
         pane.widgetEditOverlay().setDragging(true);
         keepFinger(pane.grid().cellForId(appWidgetId));
         if (fromRawX != rawX || fromRawY != rawY) moveDrag(rawX, rawY);
@@ -4184,31 +4151,30 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * shortcut has travelled, and while the finger is over one nothing on the page is on offer and the
      * page holds still. The pill under the finger lights, with a tick as it does.
      */
-    private boolean overDropTarget(@NonNull LauncherWidgetRecord record, float rawX, float rawY) {
+    private boolean overDropTarget(@NonNull HomeDrag.Item drag, @NonNull LauncherWidgetRecord record) {
         if (!isIconRecord(record)) return false;
-        if (!edit.targetsShown) {
+        if (!drag.targetsAsked) {
             int slop = ViewConfiguration.get(pane.getContext()).getScaledTouchSlop();
-            if (!HomeIconLift.pastLiftDistance(rawX - edit.dragStartRawX,
-                    rawY - edit.dragStartRawY, slop)) return false;
+            if (!HomeIconLift.pastLiftDistance(drag.travelX(), drag.travelY(), slop)) return false;
             // Asked once per drag: a window with no room for them does not ask on every move.
-            edit.targetsShown = true;
-            showDropTargets(record, rawX, rawY);
+            drag.targetsAsked = true;
+            showDropTargets(drag, record);
         }
-        HomeDropTargets.Layout layout = dropLayout;
+        HomeDropTargets.Layout layout = drag.targetsAt;
         if (layout == null) return false;
-        int over = HomeDropTargets.hit(layout, rawX, rawY);
-        if (!edit.clearOfTargets) {
-            edit.clearOfTargets = over < 0
-                || HomeDropTargets.hit(layout, edit.dragStartRawX, edit.dragStartRawY) < 0;
-            if (!edit.clearOfTargets) over = -1;
+        int over = HomeDropTargets.hit(layout, drag.lastRawX, drag.lastRawY);
+        if (!drag.clearOfTargets) {
+            drag.clearOfTargets = over < 0
+                || HomeDropTargets.hit(layout, drag.startRawX, drag.startRawY) < 0;
+            if (!drag.clearOfTargets) over = -1;
         }
-        if (over == edit.dropTarget) return over >= 0;
-        edit.dropTarget = over;
+        if (over == drag.overTarget) return over >= 0;
+        drag.overTarget = over;
         if (liftOverlay != null) liftOverlay.highlight(over);
         if (over < 0) return false;
         Haptics.tick(pane, HapticFeedbackConstants.CLOCK_TICK);
         // Onto a target: what the page was offering goes, once, until the finger comes back.
-        stopPageOffers();
+        stopPageOffers(drag);
         return true;
     }
 
@@ -4216,11 +4182,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * The finger is over somewhere the page does not take the icon from (a drop target, the
      * dock): the page's edge turn, merge ring, ghost and neighbour preview go, until it comes back.
      */
-    private void stopPageOffers() {
-        pane.removeCallbacks(edgeFlip);
-        edit.turn.edgeDirection = 0;
+    private void stopPageOffers(@NonNull HomeDrag drag) {
+        stopPageTurn(drag);
+        if (drag instanceof HomeDrag.NewApp) clearAppDropTarget((HomeDrag.NewApp) drag);
+        if (!(drag instanceof HomeDrag.Item)) return;
         clearMergeTarget();
-        edit.moveCandidate = null;
+        ((HomeDrag.Item) drag).candidate = null;
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setGhostBounds(null);
         overlay.clearRefusal();
@@ -4232,7 +4199,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * Uninstall for an app that can be uninstalled. Measured and placed once here; the drag only
      * hit-tests them.
      */
-    private void showDropTargets(@NonNull LauncherWidgetRecord record, float rawX, float rawY) {
+    private void showDropTargets(@NonNull HomeDrag.Item drag, @NonNull LauncherWidgetRecord record) {
         LiftOverlay overlay = liftOverlay;
         if (overlay == null) {
             overlay = new LiftOverlay(pane);
@@ -4243,9 +4210,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         HomeDropTargets.Layout layout = overlay.showTargets(kinds,
             host.homeDropTargetDress(), targetPlace, !host.reducedMotion());
         if (layout == null) return;
-        dropLayout = layout;
-        dropKinds = kinds;
-        carryInOverlay(overlay, rawX, rawY);
+        drag.targetsAt = layout;
+        drag.targets = kinds;
+        carryInOverlay(overlay, drag);
     }
 
     /**
@@ -4254,13 +4221,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * drawn over the page), so the icon in the grid is hidden for as long as the picture stands in
      * for it. One cell's pixels, let go with the targets.
      */
-    private void carryInOverlay(@NonNull LiftOverlay overlay, float rawX, float rawY) {
-        if (edit == null) return;
-        if (edit.lifted) {
-            carryFolderMemberInOverlay(overlay, rawX, rawY);
+    private void carryInOverlay(@NonNull LiftOverlay overlay, @NonNull HomeDrag.Item drag) {
+        if (drag.lifted) {
+            carryFolderMemberInOverlay(overlay, drag);
             return;
         }
-        WidgetCellView cell = pane.grid().cellForId(edit.appWidgetId);
+        WidgetCellView cell = pane.grid().cellForId(drag.id);
         if (cell == null || cell.getWidth() <= 0 || cell.getHeight() <= 0) return;
         android.graphics.Bitmap bitmap;
         try {
@@ -4274,8 +4240,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         android.graphics.drawable.BitmapDrawable picture =
             new android.graphics.drawable.BitmapDrawable(pane.getResources(), bitmap);
         if (!overlay.carry(picture, bitmap.getWidth(), bitmap.getHeight(),
-                carriedLocation[0] - rawX, carriedLocation[1] - rawY, rawX, rawY)) return;
-        carriedCell = cell;
+                carriedLocation[0] - drag.lastRawX, carriedLocation[1] - drag.lastRawY,
+                drag.lastRawX, drag.lastRawY)) return;
+        drag.inOverlay = true;
         // An icon lifted while it is still growing in stands at rest, hidden, under the finger.
         cell.animate().cancel();
         cell.setScaleX(1f);
@@ -4287,10 +4254,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * {@link #carryInOverlay} for an icon carried out of a folder: its picture is the popup's cell,
      * centred under the finger, and the page's drag layer, which drew it until now, steps aside.
      */
-    private void carryFolderMemberInOverlay(@NonNull LiftOverlay overlay, float rawX, float rawY) {
-        View source = folderCarrySource;
-        if (source == null || edit.appWidgetId != folderCarryId
-            || source.getWidth() <= 0 || source.getHeight() <= 0) return;
+    private void carryFolderMemberInOverlay(@NonNull LiftOverlay overlay, @NonNull HomeDrag.Item drag) {
+        View source = drag.outOf;
+        if (source == null || source.getWidth() <= 0 || source.getHeight() <= 0) return;
         android.graphics.Bitmap bitmap;
         try {
             bitmap = android.graphics.Bitmap.createBitmap(source.getWidth(), source.getHeight(),
@@ -4302,9 +4268,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         android.graphics.drawable.BitmapDrawable picture =
             new android.graphics.drawable.BitmapDrawable(pane.getResources(), bitmap);
         if (!overlay.carry(picture, bitmap.getWidth(), bitmap.getHeight(),
-                -bitmap.getWidth() / 2f, -bitmap.getHeight() / 2f, rawX, rawY)) return;
+                -bitmap.getWidth() / 2f, -bitmap.getHeight() / 2f, drag.lastRawX, drag.lastRawY)) return;
         pane.widgetDragLayer().setPictureHidden(true);
-        dragLayerHidden = true;
+        drag.inOverlay = true;
     }
 
     /** Puts the overlay's picture of the dragged icon under the finger. */
@@ -4314,14 +4280,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** Takes the targets down, if they are up, and lets the picture of the icon go. */
     private void hideDropTargets() {
-        if (edit != null) edit.dropTarget = -1;
-        dropLayout = null;
-        dropKinds = null;
         if (liftOverlay != null) liftOverlay.release();
-        if (carriedCell != null) carriedCell.setAlpha(1f);
-        carriedCell = null;
-        if (dragLayerHidden) pane.widgetDragLayer().setPictureHidden(false);
-        dragLayerHidden = false;
+        HomeDrag.Item drag = heldItem();
+        if (drag == null) return;
+        drag.overTarget = -1;
+        drag.targetsAt = null;
+        drag.targets = null;
+        if (!drag.inOverlay) return;
+        drag.inOverlay = false;
+        // Its cell or the drag layer draws it again, whichever it is in.
+        WidgetCellView cell = pane.grid().cellForId(drag.id);
+        if (cell != null) cell.setAlpha(1f);
+        if (drag.lifted) pane.widgetDragLayer().setPictureHidden(false);
     }
 
     /**
@@ -4358,25 +4328,24 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * offer and the item goes into the bin (it shrinks and fades, so the lit bin shows), to come
      * back when the finger leaves. Edit mode's own visit has no such bar.
      */
-    private boolean overBin(float rawX, float rawY) {
-        WidgetPaneView.WidgetBin bin = editModeVisit || iconLiftSession || stack != null ? null
+    private boolean overBin(@NonNull HomeDrag.Item drag) {
+        WidgetPaneView.WidgetBin bin = editModeVisit || iconLiftSession || drag.stack != null ? null
             : pane.widgetBin();
-        boolean over = bin != null && bin.isOver(rawX, rawY);
-        if (over && !edit.clearOfBin) {
-            over = edit.clearOfBin = !bin.isOver(edit.dragStartRawX, edit.dragStartRawY);
-        } else if (bin != null && !over && HomeIconLift.pastLiftDistance(
-                rawX - edit.dragStartRawX, rawY - edit.dragStartRawY,
+        boolean over = bin != null && bin.isOver(drag.lastRawX, drag.lastRawY);
+        if (over && !drag.clearOfBin) {
+            over = drag.clearOfBin = !bin.isOver(drag.startRawX, drag.startRawY);
+        } else if (bin != null && !over && HomeIconLift.pastLiftDistance(drag.travelX(), drag.travelY(),
                 ViewConfiguration.get(pane.getContext()).getScaledTouchSlop())) {
             // Not from a finger still where it held: the bar may only be laid out after that move.
-            edit.clearOfBin = true;
+            drag.clearOfBin = true;
         }
-        if (over == edit.overBin) return over;
+        if (over == drag.overBin) return over;
         setOverBin(over, true);
         if (!over) return false;
         Haptics.tick(pane, HapticFeedbackConstants.CLOCK_TICK);
-        edit.dropTarget = -1;
+        drag.overTarget = -1;
         if (liftOverlay != null) liftOverlay.highlight(-1);
-        stopPageOffers();
+        stopPageOffers(drag);
         return true;
     }
 
@@ -4385,20 +4354,21 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private static final long IN_BIN_MS = 120L;
 
     private void setOverBin(boolean over, boolean animate) {
-        if (edit == null || edit.overBin == over) return;
-        edit.overBin = over;
+        HomeDrag.Item drag = heldItem();
+        if (drag == null || drag.overBin == over) return;
+        drag.overBin = over;
         boolean moves = animate && !host.reducedMotion();
         WidgetPaneView.WidgetBin bin = pane.widgetBin();
         if (bin != null) bin.light(over, moves);
-        if (edit.lifted) {
+        if (drag.lifted) {
             // Off its page the widget is the drag layer's picture, which the window's overlay may
             // be drawing instead.
-            pane.widgetDragLayer().setPictureHidden(over || dragLayerHidden);
+            pane.widgetDragLayer().setPictureHidden(over || drag.inOverlay);
             return;
         }
-        WidgetCellView cell = pane.grid().cellForId(edit.appWidgetId);
+        WidgetCellView cell = pane.grid().cellForId(drag.id);
         if (cell == null) return;
-        if (cell == carriedCell) {
+        if (drag.inOverlay) {
             // An icon's picture is the overlay's while its targets are up, and its cell stays hidden.
             if (liftOverlay != null) liftOverlay.setPictureHidden(over);
             return;
@@ -4418,8 +4388,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * The item was let go on the edit bar's bin: it leaves Home from there, with an Undo. A Terminal
      * widget with something running asks first, back in its cell meanwhile.
      */
-    private void dropInBin() {
-        int appWidgetId = edit.appWidgetId;
+    private void dropInBin(int appWidgetId) {
         boolean[] dropping = {true};
         boolean[] gone = {false};
         host.confirmWidgetRemoval(appWidgetId, () -> {
@@ -4441,8 +4410,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * leaves from where it is in the air (nothing flies back to its cell first), and the page says
      * so with an Undo.
      */
-    private void dropOnTarget(@NonNull HomeDropTargets.Target target) {
-        int appWidgetId = edit.appWidgetId;
+    private void dropOnTarget(int appWidgetId, @NonNull HomeDropTargets.Target target) {
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
         if (target == HomeDropTargets.Target.UNINSTALL || record == null) {
             endMoveDrag(true);
@@ -4457,14 +4425,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * icon is moved, not copied, so no Undo follows); refused, it goes back to its cell, as a
      * cancelled drag does, and the dock has said why.
      */
-    private void dropOnDock(@NonNull ItemTarget dock) {
-        int appWidgetId = edit.appWidgetId;
+    private void dropOnDock(@NonNull HomeDrag.Item drag, @NonNull ItemTarget dock) {
+        int appWidgetId = drag.id;
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
         // A folder goes onto the deck as the same folder (FolderTransfer), with an Undo that brings
         // it back; over a pin it parts the row, as a folder never goes into a folder.
-        Payload payload = record == null ? null : dragPayload(record);
+        Payload payload = record == null ? null : dragPayload(drag, record);
         ItemTarget.Landing landing = payload == null ? null
-            : dock.landing(payload, edit.lastRawX, edit.lastRawY);
+            : dock.landing(payload, drag.lastRawX, drag.lastRawY);
         ItemTarget.Dropped dropped = landing == null ? ItemTarget.Dropped.REFUSED
             : dock.drop(payload, landing);
         dock.leave();
@@ -4498,8 +4466,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private void leaveHome(int appWidgetId, boolean offerUndo,
                            @Nullable ItemTarget.Dropped.TakeBack dockBack) {
-        boolean created = edit.turn.createdPage >= 0;
-        edit.turn.createdPage = -1;
+        boolean created = dragMadePage();
         // The session's end forgets the carry out of a folder: what it goes back to is kept here.
         com.termux.app.launcher.items.ItemSnapshot carriedFrom = carriedFrom(appWidgetId);
         WidgetCellView cell = pane.grid().cellForId(appWidgetId);
@@ -4735,30 +4702,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private static final int CARRIED_APP_WIDGET_ID = Integer.MIN_VALUE;
 
-    /** A widget on its way from a picker card to the cell the finger is choosing for it. */
-    private static final class CarryState {
-        @NonNull final WidgetProviderItem item;
-        /**
-         * The page under the finger: the one on screen when the card was held, until a rest in
-         * the pane's edge band turns it, making one past the last page if it has to.
-         */
-        final PageTurn turn = new PageTurn();
-        @NonNull final WidgetCellRect span;
-        /** The picture's size in grid pixels — the cell the widget will occupy, not the card. */
-        final int width, height;
-        @Nullable WidgetEditPolicy.Candidate candidate;
-        /** Where the finger last was, so a page turn can measure the new page under it. */
-        float lastRawX, lastRawY;
-        CarryState(@NonNull WidgetProviderItem item, @NonNull WidgetCellRect span,
-                   int width, int height, float rawX) {
-            this.item = item; this.span = span;
-            this.width = width; this.height = height;
-            turn.start(rawX);
-        }
-    }
-
-    @Nullable private CarryState carry;
-
     private final WidgetPaneView.CarryListener carryListener = new WidgetPaneView.CarryListener() {
         @Override public void onCarryMove(float rawX, float rawY) { carryTo(rawX, rawY); }
         @Override public void onCarryEnd(float rawX, float rawY, boolean canceled) {
@@ -4776,7 +4719,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * refuses the tap, so the one rule about space is stated in one place.
      */
     void beginCarry(@NonNull WidgetProviderItem item, @NonNull View card, float rawX, float rawY) {
-        if (carry != null || edit != null || widgets.awaitsAnswer()) return;
+        if (!handFree() || widgets.awaitsAnswer()) return;
         if (!fitsGrid(item)) return;
         WidgetCellRect span = new WidgetCellRect(0, 0, item.columnSpan, item.rowSpan);
         Rect cell = pane.grid().metrics().boundsFor(span);
@@ -4784,9 +4727,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // The slot is the card's picture of the widget; the card around it is a list row.
         View picture = card.findViewWithTag("slot");
         if (picture == null) picture = card;
-        CarryState state = new CarryState(item, span, cell.width(), cell.height(), rawX);
+        HomeDrag.NewWidget state = new HomeDrag.NewWidget(item, span, cell.width(), cell.height(), rawX, rawY);
         if (!pane.widgetDragLayer().lift(picture, carriedBounds(state, rawX, rawY))) return;
-        carry = state;
+        inHand = state;
         pane.beginCarry(carryListener);
         // The sheet has done its job; the page under it is what the rest of this gesture is about.
         pane.picker().close();
@@ -4794,7 +4737,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /** Where the carried picture sits for a finger at {@code rawX, rawY}, in pane coordinates. */
-    @NonNull private Rect carriedBounds(@NonNull CarryState state, float rawX, float rawY) {
+    @NonNull private Rect carriedBounds(@NonNull HomeDrag.NewWidget state, float rawX, float rawY) {
         pane.getLocationOnScreen(paneLocation);
         int centerX = Math.round(rawX - paneLocation[0]);
         int centerY = Math.round(rawY - paneLocation[1]);
@@ -4808,10 +4751,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * widget is simply one the page has never seen, so nothing is left out of the measurement.
      */
     private void carryTo(float rawX, float rawY) {
-        CarryState state = carry;
+        HomeDrag.NewWidget state = newWidget();
         if (state == null) return;
-        state.lastRawX = rawX;
-        state.lastRawY = rawY;
+        state.at(rawX, rawY);
         pane.widgetDragLayer().moveTo(carriedBounds(state, rawX, rawY));
         watchPageEdge(state.turn, rawX);
         updateCarryCandidate(state);
@@ -4821,7 +4763,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * The cell the carried widget would take on the page under it, and what that page would have
      * to shuffle to give it; red where the page has no room, as an edit-mode move shows it.
      */
-    private void updateCarryCandidate(@NonNull CarryState state) {
+    private void updateCarryCandidate(@NonNull HomeDrag.NewWidget state) {
         Rect picture = carriedBounds(state, state.lastRawX, state.lastRawY);
         if (!overGrid(picture.centerX(), picture.centerY())) {
             // Off the page: nothing is being offered a cell, so nothing is outlined or pushed.
@@ -4846,7 +4788,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * does for a widget moved in edit mode. The picture is already in the drag layer, so nothing
      * has to be lifted first.
      */
-    private boolean flipCarryPage(@NonNull CarryState state) {
+    private boolean flipCarryPage(@NonNull HomeDrag.NewWidget state) {
         if (!mayTurn(state.turn) || !turnPage(state.turn)) return false;
         updateCarryCandidate(state);
         return true;
@@ -4866,12 +4808,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * gesture, not the end of this one.
      */
     private void endCarry(float rawX, float rawY, boolean canceled) {
-        CarryState state = carry;
-        carry = null;
-        syncNewPageCue(null);
+        HomeDrag.NewWidget state = newWidget();
         if (state == null) return;
-        pane.removeCallbacks(edgeFlip);
-        state.turn.edgeDirection = 0;
+        inHand = null;
+        syncNewPageCue(null);
+        stopPageTurn(state);
         Rect picture = carriedBounds(state, rawX, rawY);
         WidgetEditPolicy.Candidate candidate = state.candidate;
         boolean over = !canceled && overGrid(picture.centerX(), picture.centerY());
@@ -4883,20 +4824,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clearDisplacementPreview(!placed);
         pane.widgetDragLayer().drop(placed ? paneBounds(candidate.rect) : null,
             !host.reducedMotion());
-        trimCarryPage(state, true);
+        trimDragPage(state.turn, true);
         if (refused) pane.showNotice(pane.getContext().getString(R.string.widget_no_room_on_page));
     }
 
     /**
-     * The carry is over: a page it made and left empty goes again, as it does after an edit-mode
-     * move. A page the widget landed on, or is waiting on a bind for, is kept by the trim itself.
+     * The drag is over: a page it made and left empty goes again. A page something landed on, or a widget is waiting on a
+     * bind for, is kept by the trim itself.
      */
-    private void trimCarryPage(@NonNull CarryState state, boolean redraw) {
-        trimDragPage(state.turn, redraw);
-    }
-
-    /** {@link #trimCarryPage} for any drag that turns pages: the page it made goes if left empty. */
-    private void trimDragPage(@NonNull PageTurn turn, boolean redraw) {
+    private void trimDragPage(@NonNull HomeDrag.Turn turn, boolean redraw) {
         if (turn.createdPage < 0) return;
         turn.createdPage = -1;
         int before = inFront.index();
@@ -4911,7 +4847,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * Commits the drop: the neighbours the target pushes aside move first, because the cell has to
      * be free before the add can reserve it, and they go back if the add is refused.
      */
-    private boolean placeCarried(@NonNull CarryState state,
+    private boolean placeCarried(@NonNull HomeDrag.NewWidget state,
                                  @NonNull WidgetEditPolicy.Candidate candidate) {
         LauncherWidgetRepository repository = widgets.repository();
         // Under edit mode the add (the neighbours it pushed aside with it) is one Undo step.
@@ -4955,39 +4891,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     // ---- An app carried in from the drawer ----------------------------------------------------
 
     /**
-     * An app icon on its way from the drawer to the cell the finger is choosing for it. The drawer
-     * started the platform drag and went; from here the pane follows it exactly as it follows a
-     * widget carried out of the picker: the same drag layer, edge bands, page turns and ghost.
-     */
-    private static final class AppDropState {
-        @NonNull final HomeAppDrop drop;
-        final PageTurn turn = new PageTurn();
-        /** The free cell nearest the finger on the page under it; null off the grid or when full. */
-        @Nullable WidgetCellRect cell;
-        float lastRawX, lastRawY;
-        /** The dock's row took the finger last time (its gap is open): the page offers nothing. */
-        boolean overDock;
-        /** What the dock is shown while the app hovers it, made once. */
-        @Nullable Payload payload;
-        /** The cell the finger was over when the target was last worked out, to skip repeats. */
-        int lastColumn = -1, lastRow = -1, lastPage = -1;
-        AppDropState(@NonNull HomeAppDrop drop, float rawX, float rawY) {
-            this.drop = drop;
-            lastRawX = rawX;
-            lastRawY = rawY;
-            turn.start(rawX);
-        }
-    }
-
-    @Nullable private AppDropState appDrop;
-
-    /**
      * Whether an app dragged in from the drawer can be taken now: not while the layout is
      * locked, and not while another drag, edit session or widget add is already in flight.
      */
     public boolean canTakeAppDrop() {
         return HomeAppDropPolicy.handsOverToHome(true, layoutLocked,
-            carry != null || edit != null || appDrop != null || widgets.awaitsAnswer());
+            !handFree() || widgets.awaitsAnswer());
     }
 
     /**
@@ -5000,8 +4909,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     public void onAppDropStarted(@NonNull HomeAppDrop drop, float rawX, float rawY) {
         if (!canTakeAppDrop()) return;
         dismissFolderPopup();
-        AppDropState state = new AppDropState(drop, rawX, rawY);
-        appDrop = state;
+        HomeDrag.NewApp state = new HomeDrag.NewApp(drop, rawX, rawY);
+        inHand = state;
         if (drop.isCarriedOutside()) {
             // Its carrier draws the icon above the window; the page, which clips its layer, only
             // outlines the cell it would take.
@@ -5012,22 +4921,19 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         drop.follow(new HomeAppDrop.Follower() {
             @Override public void moveTo(float x, float y) {
-                if (appDrop == state) appDropTo(state, x, y);
+                if (inHand == state) appDropTo(state, x, y);
             }
 
             @Override public boolean releaseAt(float x, float y) {
-                return appDrop == state && endAppDrop(x, y, false);
+                return inHand == state && endAppDrop(x, y, false);
             }
 
             @Override public void leave() {
-                if (appDrop != state) return;
-                pane.removeCallbacks(edgeFlip);
-                state.turn.edgeDirection = 0;
-                clearAppDropTarget(state);
+                if (inHand == state) stopPageOffers(state);
             }
 
             @Override public void cancel() {
-                if (appDrop == state) endAppDrop(state.lastRawX, state.lastRawY, true);
+                if (inHand == state) endAppDrop(state.lastRawX, state.lastRawY, true);
             }
         });
         appDropTo(state, rawX, rawY);
@@ -5056,7 +4962,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private final View.OnDragListener appDropListener = (view, event) -> {
         Object local = event.getLocalState();
         if (!(local instanceof HomeAppDrop)) return false;
-        AppDropState state = appDrop;
+        HomeDrag.NewApp state = newApp();
         boolean ours = state != null && state.drop == local;
         switch (event.getAction()) {
             case DragEvent.ACTION_DRAG_STARTED:
@@ -5087,11 +4993,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     };
 
     /** The carried icon follows the finger, and the page outlines the cell it would take. */
-    private void appDropTo(@NonNull AppDropState state, float rawX, float rawY) {
-        state.lastRawX = rawX;
-        state.lastRawY = rawY;
+    private void appDropTo(@NonNull HomeDrag.NewApp state, float rawX, float rawY) {
+        state.at(rawX, rawY);
         pane.widgetDragLayer().moveTo(appDropBounds(rawX, rawY));
-        if (appDropOverDock(state, rawX, rawY)) return;
+        if (appDropOverDock(state)) return;
         watchPageEdge(state.turn, rawX);
         updateAppDropTarget(state, false);
     }
@@ -5101,20 +5006,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * offers nothing meanwhile. Only an app of its own takes the row; a shortcut, or an icon its
      * carrier has already shown to the dock, does not.
      */
-    private boolean appDropOverDock(@NonNull AppDropState state, float rawX, float rawY) {
-        ItemTarget dock = dockTakesAppDrop(state.drop) ? host.dockTarget() : null;
-        if (dock != null && state.payload == null) state.payload = new Payload.App(state.drop.app);
-        boolean over = dock != null && dock.hover(state.payload, rawX, rawY);
-        if (over == state.overDock) return over;
-        state.overDock = over;
-        if (over) {
-            pane.removeCallbacks(edgeFlip);
-            state.turn.edgeDirection = 0;
-            clearAppDropTarget(state);
-        } else if (dock != null) {
-            dock.leave();
-        }
-        return over;
+    private boolean appDropOverDock(@NonNull HomeDrag.NewApp state) {
+        if (!dockTakesAppDrop(state.drop)) return hoverDock(state, null);
+        if (state.payload == null) state.payload = new Payload.App(state.drop.app);
+        return hoverDock(state, state.payload);
     }
 
     private static boolean dockTakesAppDrop(@NonNull HomeAppDrop drop) {
@@ -5122,20 +5017,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             && LiftDropPolicy.accepts(LiftDropPolicy.Item.DRAWER_APP, LiftDropPolicy.Place.DOCK);
     }
 
-    /** The drag ended with the row's gap open: it closes. */
-    private void leaveAppDropDock(@NonNull AppDropState state) {
-        if (!state.overDock) return;
-        state.overDock = false;
-        ItemTarget dock = host.dockTarget();
-        if (dock != null) dock.leave();
-    }
-
     /**
      * The free cell nearest the finger on the page under it, outlined; red under the finger when
      * the page has none. Worked out again only when the finger crosses into another cell or the
      * page turns, so a finger resting in one cell costs nothing.
      */
-    private void updateAppDropTarget(@NonNull AppDropState state, boolean force) {
+    private void updateAppDropTarget(@NonNull HomeDrag.NewApp state, boolean force) {
         Rect picture = appDropBounds(state.lastRawX, state.lastRawY);
         WidgetGridView grid = pane.grid();
         if (!overGrid(picture.centerX(), picture.centerY())
@@ -5173,7 +5060,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /** Nothing on offer: off the grid, over the dock, or over something else that takes drags. */
-    private void clearAppDropTarget(@NonNull AppDropState state) {
+    private void clearAppDropTarget(@NonNull HomeDrag.NewApp state) {
         state.cell = null;
         state.lastColumn = -1;
         state.lastRow = -1;
@@ -5182,7 +5069,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /** The finger rested in the edge band: the next page comes in under the icon. */
-    private boolean flipAppDropPage(@NonNull AppDropState state) {
+    private boolean flipAppDropPage(@NonNull HomeDrag.NewApp state) {
         if (!mayTurn(state.turn) || !turnPage(state.turn)) return false;
         updateAppDropTarget(state, true);
         return true;
@@ -5196,16 +5083,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * @return whether the icon was put down, on Home or in the dock's row
      */
     private boolean endAppDrop(float rawX, float rawY, boolean canceled) {
-        AppDropState state = appDrop;
-        appDrop = null;
-        syncNewPageCue(null);
+        HomeDrag.NewApp state = newApp();
         if (state == null) return false;
+        inHand = null;
+        syncNewPageCue(null);
         state.drop.follow(null);
-        pane.removeCallbacks(edgeFlip);
-        state.turn.edgeDirection = 0;
+        stopPageTurn(state);
         if (!canceled && !state.overDock) {
-            state.lastRawX = rawX;
-            state.lastRawY = rawY;
+            state.at(rawX, rawY);
             updateAppDropTarget(state, true);
         }
         ItemTarget dock = !canceled && state.overDock ? host.dockTarget() : null;
@@ -5213,7 +5098,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             Payload payload = state.payload != null ? state.payload : new Payload.App(state.drop.app);
             ItemTarget.Landing landing = dock.landing(payload, rawX, rawY);
             boolean taken = landing != null && dock.drop(payload, landing).taken;
-            leaveAppDropDock(state);
+            leaveDock(state);
             if (taken) {
                 // The row shows the pin; the picture simply goes, with no cell to settle onto.
                 pane.widgetDragLayer().setGhost(null, true);
@@ -5224,7 +5109,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             // Refused: the row has said why, and it goes as a cancel does.
             canceled = true;
         }
-        leaveAppDropDock(state);
+        leaveDock(state);
         Rect picture = appDropBounds(rawX, rawY);
         HomeAppDropPolicy.Outcome outcome = HomeAppDropPolicy.resolve(canceled,
             host.isOverDock(rawX, rawY), overGrid(picture.centerX(), picture.centerY()),
@@ -5277,12 +5162,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** Lets go of an app drag the pane can no longer finish; nothing is put down. */
     private void abortAppDrop(boolean redraw) {
-        AppDropState state = appDrop;
+        HomeDrag.NewApp state = newApp();
         if (state == null) return;
-        appDrop = null;
+        inHand = null;
         syncNewPageCue(null);
         state.drop.follow(null);
-        leaveAppDropDock(state);
+        leaveDock(state);
         pane.removeCallbacks(edgeFlip);
         pane.widgetDragLayer().setGhost(null, true);
         pane.releaseWidgetDragLayer();
@@ -5294,16 +5179,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * a page the carry made goes again; {@code redraw} is false once the pane is being torn down.
      */
     private void abortCarry(boolean redraw) {
-        CarryState state = carry;
+        HomeDrag.NewWidget state = newWidget();
         if (state == null) return;
-        carry = null;
+        inHand = null;
         syncNewPageCue(null);
         pane.removeCallbacks(edgeFlip);
         pane.endCarry();
         pane.widgetDragLayer().setGhost(null, true);
         clearDisplacementPreview(false);
         pane.releaseWidgetDragLayer();
-        trimCarryPage(state, redraw);
+        trimDragPage(state.turn, redraw);
     }
 
     /**
@@ -5323,15 +5208,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         int gridEdgePx = horizontal ? desiredEdgePx - pane.grid().getLeft()
             : desiredEdgePx - pane.grid().getTop();
         markGesture();
-        edit.resizeCandidate = WidgetEditPolicy.resize(pane.grid().metrics(),
+        WidgetEditPolicy.Candidate candidate = WidgetEditPolicy.resize(pane.grid().metrics(),
             widgets.repository().recordsOnPage(record.page), edit.appWidgetId, record.cell,
             handle, gridEdgePx, edit.minColumnSpan, edit.minRowSpan,
             edit.maxColumnSpan, edit.maxRowSpan);
-        pane.widgetEditOverlay().setFrameBounds(paneBounds(edit.resizeCandidate.rect));
-        pane.widgetEditOverlay().setSpan(edit.resizeCandidate.rect.columnSpan(),
-            edit.resizeCandidate.rect.rowSpan());
-        previewDisplacement(edit.resizeCandidate.displaced);
-        showRefusal(edit.resizeCandidate.refusedBy, record.page);
+        edit.resize = new Resize(handle, desiredEdgePx, candidate);
+        pane.widgetEditOverlay().setFrameBounds(paneBounds(candidate.rect));
+        pane.widgetEditOverlay().setSpan(candidate.rect.columnSpan(), candidate.rect.rowSpan());
+        previewDisplacement(candidate.displaced);
+        showRefusal(candidate.refusedBy, record.page);
     }
 
     /**
@@ -5354,8 +5239,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         SafeLauncherAppWidgetHostView resized = safeHostViewFor(edit.appWidgetId);
         if (resized != null) resized.endDeferringUpdates();
         LauncherWidgetRecord record = widgets.repository().get(edit.appWidgetId);
-        WidgetEditPolicy.Candidate candidate = edit.resizeCandidate;
-        edit.resizeCandidate = null;
+        WidgetEditPolicy.Candidate candidate = edit.resize == null ? null : edit.resize.candidate;
+        edit.resize = null;
         pane.widgetEditOverlay().flashRefusal();
         // The new span and every neighbour it pushed aside go in together: the same atomic batch
         // the move path commits, so a refused write leaves the page exactly as it was.
@@ -5380,7 +5265,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         SafeLauncherAppWidgetHostView resized = safeHostViewFor(edit.appWidgetId);
         if (resized != null) resized.endDeferringUpdates();
         LauncherWidgetRecord record = widgets.repository().get(edit.appWidgetId);
-        edit.resizeCandidate = null;
+        edit.resize = null;
         pane.widgetEditOverlay().clearRefusal();
         clearDisplacementPreview(true);
         if (record != null) {
@@ -5428,8 +5313,37 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** The open session again, sized for the grid the render just laid out. */
     private void restoreEditChrome() {
         if (edit == null) return;
-        if (edit.lifted) { restoreCrossingChrome(); return; }
-        if (!beginEditSession(edit.appWidgetId)) edit = null;
+        HomeDrag.Item held = heldItem();
+        if (held != null && held.lifted) { restoreCrossingChrome(); return; }
+        Resize pulled = edit.resize;
+        if (beginEditSession(edit.appWidgetId)) {
+            if (held != null) carryOn(held);
+            else if (pulled != null) pullOn(pulled);
+            return;
+        }
+        // What the finger carried is gone from Home: so is the drag, and with it the session an icon's lift opened.
+        if (held != null && iconLiftSession) { exitEditMode(); return; }
+        forgetDrag();
+        edit = null;
+    }
+
+    /** Home drew itself while the finger carries {@code drag}: the finger goes on with it, over the page as it is now. */
+    private void carryOn(@NonNull HomeDrag.Item drag) {
+        LauncherWidgetRecord record = widgets.repository().get(drag.id);
+        if (record == null) return;
+        drag.standsAt(pane.grid().metrics().boundsFor(record.cell));
+        // What the Dock was shown may have changed too: a folder can have lost an app.
+        drag.payload = null;
+        pane.widgetEditOverlay().resumeMoveDrag();
+        if (drag.travelled()) moveDrag(drag.lastRawX, drag.lastRawY);
+        // The fresh chrome does not say any more that letting go here makes a folder.
+        armMergeTarget();
+    }
+
+    /** The same for a handle under the finger: the size it asks for is worked out anew, on the page as it is now. */
+    private void pullOn(@NonNull Resize pulled) {
+        pane.widgetEditOverlay().resumeResize(pulled.handle);
+        resizeDrag(pulled.handle, pulled.edgePx);
     }
 
     /**
@@ -5584,6 +5498,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             if (!pane.isShown()) host.showHome();
             setCurrentPage(target.page);
         }
+        putBack();
         dismissFolderPopup();
         clearDisplacementPreview(false);
         return beginEditSession(appWidgetId);
@@ -5732,17 +5647,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             int id = thingWidgetId(thing.id);
             if (id == NO_THING_WIDGET || thingEditRefused() || !selectForThing(id) || edit == null) return false;
             beginMoveDrag(x, y);
-            if (edit == null) return false;
+            if (heldItem() == null) return false;
             pane.widgetEditOverlay().setDragging(true);
             return true;
         }
 
         @Override public void move(float x, float y) {
-            if (edit != null) moveDrag(x, y);
+            moveDrag(x, y);
         }
 
         @Override public void endMove(boolean canceled) {
-            if (edit != null) endMoveDrag(canceled);
+            endMoveDrag(canceled);
             settleGesture();
             thingsChanged();
         }
@@ -5920,7 +5835,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             drop = new HomeAppDrop(app.appRef, app.label, icon, 0);
             sheetDrop = drop;
             onAppDropStarted(drop, rawX, rawY);
-            if (appDrop == null) {
+            if (newApp() == null) {
                 sheetDrop = null;
                 return false;
             }
@@ -5937,7 +5852,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         sheetDrop = null;
         HomeAppDrop.Follower follower = drop == null ? null : drop.follower();
         if (follower == null) return null;
-        EditSnapshot mark = appDrop == null ? layoutNow() : layoutBefore(appDrop.turn);
+        EditSnapshot mark = newApp() == null ? layoutNow() : layoutBefore(newApp().turn);
         if (!follower.releaseAt(rawX, rawY)) return null;
         int added = addedSince(mark);
         if (added == NO_THING_WIDGET) return com.termux.app.things.ThingIds.HOME;
@@ -6163,7 +6078,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
 
         @Override public boolean canCarry() {
-            return pane.isShown() && pane.getWidth() > 0 && carry == null && !widgets.awaitsAnswer();
+            return pane.isShown() && pane.getWidth() > 0 && newWidget() == null && !widgets.awaitsAnswer();
         }
 
         @Override public boolean beginCarry(@NonNull WidgetProviderItem item, @NonNull View card,
@@ -6171,7 +6086,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             // A selected widget's session ends first: a carry is its own gesture.
             if (edit != null) exitEditMode();
             WidgetPaneController.this.beginCarry(item, card, rawX, rawY);
-            return carry != null;
+            return newWidget() != null;
         }
 
         @NonNull @Override public View carryTarget() {
