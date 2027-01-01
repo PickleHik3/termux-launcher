@@ -19,12 +19,13 @@ import java.util.WeakHashMap;
 
 /**
  * Says where every view and the wallpaper stand in each drawn frame, as counters in a system trace, so that a
- * measuring run ({@code scripts/motion-pass.sh}) finds the frame in which something hopped, and which view it was.
+ * measuring run ({@code scripts/motion/run.py}) finds the frame in which something hopped, and which view it was.
  * {@code launcherctl motion-log probe on} turns it on; it writes only while a trace records, and is never on by itself.
  *
  * <p>A view's counters are named {@code M:<name>@<id>^<parent>@<id>:<what>}, with the place on the screen in tenths
  * of a pixel ({@code x}, {@code y}, and {@code w}, {@code h} as drawn), the opacity in thousandths ({@code a}) and
- * whether it is shown ({@code v}). One is written only when it changed. What a view draws inside itself (a picture
+ * whether it is shown ({@code v}). One is written only when it changed. {@code M:clock} is the time the frame was meant
+ * for, in microseconds: what moves evenly has gone as far as that time says, also in a frame drawn late. What a view draws inside itself (a picture
  * that moves on a canvas) is not seen here: a film shows that.
  *
  * <p>The walk costs time in every frame, so frame times are measured in a run without it. Main thread only.
@@ -67,6 +68,8 @@ public final class MotionProbe {
     private Seen mWallpaper = new Seen("M:wallpaper@0^-@0");
     private boolean mTracing;
     private int mRead;
+    private long mFrameNanos;
+    private long mClock;
 
     MotionProbe(@NonNull Sink sink) {
         mSink = sink;
@@ -100,7 +103,10 @@ public final class MotionProbe {
             // After the last pre-draw listener, so it reads what this frame draws.
             if (observer.isAlive()) observer.addOnDrawListener(new WeakListener(this, root));
         }
-        Choreographer.getInstance().postFrameCallback(nanos -> findWindows());
+        Choreographer.getInstance().postFrameCallback(nanos -> {
+            mFrameNanos = nanos;
+            findWindows();
+        });
     }
 
     /** Lets the window go: its observer outlives no window, and the probe holds none. */
@@ -128,6 +134,7 @@ public final class MotionProbe {
         if (!tracing) return;
         Trace.beginSection("MotionProbe");
         try {
+            if (mClock != mFrameNanos) mSink.count("M:clock", (mClock = mFrameNanos) / 1000);
             read(root);
         } finally {
             Trace.endSection();
@@ -137,6 +144,7 @@ public final class MotionProbe {
     private void forget() {
         for (Map<View, Seen> views : mWindows.values()) views.clear();
         mWallpaper = new Seen("M:wallpaper@0^-@0");
+        mClock = 0;
     }
 
     /** Writes what moved in {@code root}'s window since it was last read. */
