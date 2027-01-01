@@ -31,7 +31,9 @@ can switch panes with the keyboard down; the next tap, on the pane now focused, 
 - **Workspace → Home → Workspace**: the keyboard slides down with the page change (no snap) and comes back when you
   return, as you left it. What raises it on Home meanwhile (the drawer's search, the palette, a field, your tap on a
   terminal there) only borrows it: it goes down on Home when that closes, when you tap beside the terminal or turn to
-  a page without one, and the Workspace still gets it back. The keyboard key on Home puts it away for the Workspace too.
+  a page without one, and the Workspace still gets it back. One that the Assistant beside a
+  Workspace puts down (Send, Back, its chats) comes back with the Workspace as well. The keyboard key and the keyboard's
+  handle put it away for good, there and on Home.
 - **Drawer**: scrolling the list puts the keyboard down; closing the drawer brings back a keyboard you had raised.
 - **Restart**: up or down is remembered across a launcher restart (today a cold start is always up).
 - **Screen off, leaving and returning**: exactly as it was, no flash.

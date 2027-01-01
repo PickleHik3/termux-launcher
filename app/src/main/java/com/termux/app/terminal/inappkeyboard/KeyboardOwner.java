@@ -29,8 +29,8 @@ import androidx.annotation.Nullable;
  * back as its raiser left it; that raiser ending meanwhile drops the park. Yours away for Home is
  * only lent to what raises it there (the drawer's search, the palette, a field, you with a tap on a
  * terminal of Home's): it is theirs while it is up and goes back to its park when that ends or Home
- * turns its page. Leave Home with it up, and it is the Workspace's; the keyboard key takes it away
- * for good.</p>
+ * turns its page. Leave Home with it up, and it is the Workspace's; the keyboard key and the
+ * keyboard's handle take it away for good.</p>
  *
  * <p><b>The one record.</b> This owner is the only record of up or down, parked where, and whose;
  * the keyboard keeps none of its own. It works in two phases: the keyboard asks what an
@@ -527,8 +527,9 @@ public final class KeyboardOwner {
                          @NonNull Outcome outcome) {
         if (outcome != Outcome.APPLIED && outcome != Outcome.DEFERRED) return;
         if (!mUp) {
-            if (reason == mGivingBack) {
-                mGivingBack = null;
+            if (mGivingBack != null && handsBack(reason)) {
+                // Its landing, or asked for once more on the way down (Back twice).
+                mGivingBack = outcome == Outcome.DEFERRED ? reason : null;
                 return;
             }
             // Down already: nothing changes, unless a person puts a parked keyboard away.

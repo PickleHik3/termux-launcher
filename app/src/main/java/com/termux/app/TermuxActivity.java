@@ -1465,6 +1465,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public boolean lowerKeyboard() {
             if (mInAppKeyboard == null || !mInAppKeyboard.isVisible()) return false;
+            if (aiPagePlace().besideWorkspace() && keyboardIsYours()) {
+                // It came along from the Workspace: away as Home's arrival puts it away, so the Workspace gets it back.
+                mInAppKeyboard.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
+                return true;
+            }
             mInAppKeyboard.hide(
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
             return true;

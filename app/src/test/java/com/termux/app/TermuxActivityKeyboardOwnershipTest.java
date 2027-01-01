@@ -557,6 +557,37 @@ public class TermuxActivityKeyboardOwnershipTest {
         }
     }
 
+    /** The Assistant beside a Workspace puts the keyboard down (Send, Back, its chats), also one its field took since: it comes back with the Workspace. */
+    @Test
+    public void aWorkspaceKeepsAKeyboardTheAssistantBesideItPutsDown() {
+        com.termux.app.page.PageHost page = ReflectionHelpers.getField(mActivity, "mPageHost");
+        ReflectionHelpers.setField(mActivity, "mAiPagePlace", new com.termux.app.wall.AiPagePlace(new com.termux.app.wall.AiPagePlace.Host() {
+            @Override public boolean settingOn() { return true; }
+            @Override public void turnSettingOn() { }
+            @Override public boolean laidOut() { return true; }
+            @Override public boolean inFront() { return true; }
+            @Override public boolean behind() { return true; }
+            @Override public boolean besideWorkspace() { return true; }
+            @Override public boolean goToPage(boolean animate) { return true; }
+            @Override public void offerToTurnOn(Runnable turnOn) { }
+        }));
+        for (boolean field : new boolean[]{false, true}) {
+            mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+            frontCommitted(com.termux.app.tiling.Place.home(0), false);
+            assertTrue("it comes along", mKeyboard.isVisible());
+            assertTrue(page.lowerKeyboard());
+            assertFalse(mKeyboard.isVisible());
+            if (field) {
+                mKeyboard.show(TermuxInAppKeyboard.ShowReason.FOCUS);
+                assertTrue(page.lowerKeyboard());
+                assertFalse(mKeyboard.isVisible());
+            }
+            frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
+            assertTrue("back with the Workspace, field " + field, mKeyboard.isVisible());
+        }
+    }
+
     /** A terminal on Home gives its focus up as its page leaves; by then the keyboard is the Assistant's. */
     @Test
     public void aHomeTerminalLeftForTheAssistantTakesNoKeyboardWithIt() throws Exception {

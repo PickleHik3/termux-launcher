@@ -326,6 +326,16 @@ public class KeyboardOwnerTest {
         twice.on(Event.TERMINAL_TAP);
         twice.hide(HideReason.WALL_PAGE);
         assertEquals(Do.SHOW, twice.on(Event.HOME_LEFT));
+        // Put down again before the first move landed (Back twice): still the Workspace's.
+        for (HideReason again : new HideReason[] {HideReason.USER_EVENT, HideReason.TOOL}) {
+            Board quick = raisedByYou();
+            quick.on(Event.HOME_ARRIVED);
+            quick.on(Event.TERMINAL_TAP);
+            quick.hide(HideReason.USER_EVENT, Away.NONE, Outcome.DEFERRED);
+            quick.hide(again, Away.NONE, Outcome.DEFERRED);
+            quick.hide(again);
+            assertEquals(again.name(), Do.SHOW, quick.on(Event.HOME_LEFT));
+        }
         // Home left with it up: the Workspace's from then on, and down for good when it goes down there.
         Board left = raisedByYou();
         left.on(Event.HOME_ARRIVED);
