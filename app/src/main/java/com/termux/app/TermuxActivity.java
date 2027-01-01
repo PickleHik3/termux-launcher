@@ -23821,8 +23821,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Show the window that owns {@code session} and focus that pane. A brand-new shell (not in any
-     * window yet) becomes its own new session with a single window.
+     * Opens a shell that is in no window yet as a tile and goes to it. One that has its window keeps it, focused or not.
      * @return true if the focused session changed.
      */
     boolean activateSessionInPanes(TerminalSession session) {
@@ -23835,41 +23834,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 + (previousFocused == null ? -1 : previousFocused.getPid()),
                 new Throwable("activateSessionInPanes"));
         }
-        com.termux.app.terminal.TerminalPaneController.Window w = mPaneController.windowOf(session);
-        if (w != null && (w.isTerminalWidgetFloat() || w.isAssistantFloat())) {
-            // A Terminal widget's shell, or the Assistant's, takes focus by a tap on it and no other way: a
-            // return to the launcher (whose fallback is the newest shell, often a widget's) never
-            // hands the keyboard to a widget, least of all one off the page in view.
-            return false;
-        }
-        if (w != null && w.isWorkspacePaneFloat()) {
-            // A Workspace pane's shell is focused by its Workspace (TilingDesktop.applyFocus),
-            // never through here. Refused as it always was; unknown whether any caller relies on
-            // the refusal, so it is kept.
-            return false;
-        }
-        if (w == null) {
-            // A shell nobody drew yet (a plug-in's, a script's, a notification's): it opens as a
-            // tile after the focused pane and is gone to. A scratchpad's or a Terminal widget's
-            // shell is no window of this kind.
-            if (!canBecomeTile(session)) return false;
-            if (!adoptShellIntoTile(session, true)) return false;
-            if (getTermuxTerminalSessionClient() != null) {
-                getTermuxTerminalSessionClient().checkForFontAndColors();
-                getTermuxTerminalSessionClient().applyClipboardCleanupPreference();
-            }
-            rebuildDrawerSessions();
-            return previousFocused != session;
-        }
-        mPaneController.showWindow(w);
-        mPaneController.focusSession(session);
-        // Apply font/colours (nerd-font typeface) to every populated pane.
+        // A shell that has its place is focused there: a Terminal widget's or the Assistant's by a tap on it and no
+        // other way, so a return to the launcher (whose fallback is the newest shell, often a widget's) never hands
+        // the keyboard to a widget, least of all one off the page in view; a Workspace pane's by its Workspace
+        // (TilingDesktop.applyFocus).
+        if (mPaneController.windowOf(session) != null) return false;
+        // A shell nobody drew yet (a plug-in's, a script's, a notification's): it opens as a
+        // tile after the focused pane and is gone to. A scratchpad's or a Terminal widget's
+        // shell is no window of this kind.
+        if (!canBecomeTile(session)) return false;
+        if (!adoptShellIntoTile(session, true)) return false;
         if (getTermuxTerminalSessionClient() != null) {
             getTermuxTerminalSessionClient().checkForFontAndColors();
             getTermuxTerminalSessionClient().applyClipboardCleanupPreference();
         }
-        for (TerminalView v : getTerminalPaneViews())
-            if (v.getCurrentSession() != null) v.onScreenUpdated();
         rebuildDrawerSessions();
         return previousFocused != session;
     }
@@ -27304,9 +27282,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean isHomeTerminalWidgetFocused() {
             com.termux.app.terminal.TerminalPaneController.Window w = mPaneController == null
                 ? null : mPaneController.focusedHomeFloat();
-            // Any hosted terminal: a widget's, and a Float on a Home page, which is a Workspace
+            // A widget's, and a Float on a Home page, which is a Workspace
             // pane's (PlaceKeyboard.tapReclaimsFromExternalInput, #178).
-            return w != null && w.isHostedFloat();
+            return w != null;
         }
 
         @Override public boolean touchMovedFocus(long downTime) {

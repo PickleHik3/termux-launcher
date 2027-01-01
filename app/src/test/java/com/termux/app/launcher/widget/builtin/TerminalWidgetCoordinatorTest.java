@@ -89,8 +89,8 @@ public class TerminalWidgetCoordinatorTest {
         TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(ID));
         assertNotNull(window);
         assertTrue(panes.isHostedFloatInSlot(window));
-        assertTrue("its terminal is in the card", holds(widget, panes.windowActiveSession(window)));
-        assertEquals("its handle is the record's now", panes.windowActiveSession(window).mHandle,
+        assertTrue("its terminal is in the card", holds(widget, window.shell()));
+        assertEquals("its handle is the record's now", window.shell().mHandle,
             host.widgets.get(ID).getString(TerminalWidgetPolicy.KEY_SHELL));
         assertFalse(widget.isShowingEnded());
     }
@@ -105,7 +105,7 @@ public class TerminalWidgetCoordinatorTest {
         assertTrue("no new shell", host.created.isEmpty());
         TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(ID));
         assertNotNull(window);
-        assertSame(running, panes.windowActiveSession(window));
+        assertSame(running, window.shell());
         assertTrue(holds(widget, running));
     }
 
@@ -122,7 +122,7 @@ public class TerminalWidgetCoordinatorTest {
         place();
         TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(ID));
         assertNotNull(window);
-        TerminalSession shell = panes.windowActiveSession(window);
+        TerminalSession shell = window.shell();
 
         coordinator.reconcile();
         assertTrue("still on Home: nothing ends", host.killed.isEmpty());
@@ -201,7 +201,7 @@ public class TerminalWidgetCoordinatorTest {
     @Test public void anEndedShellWaitsOnTheCardForATap() {
         host.ready = true;
         TerminalWidgetView widget = place();
-        TerminalSession first = panes.windowActiveSession(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)));
+        TerminalSession first = panes.hostedFloatFor(HostedOwner.terminalWidget(ID)).shell();
 
         assertEquals(TerminalPaneController.FINISHED_PANE, panes.onSessionFinished(first));
         coordinator.onShellEnded(ID);
@@ -246,7 +246,7 @@ public class TerminalWidgetCoordinatorTest {
         host.ready = true;
         TerminalWidgetView widget = place();
         FrameLayout frame = widget.paneFrame();
-        TerminalSession shell = panes.windowActiveSession(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)));
+        TerminalSession shell = panes.hostedFloatFor(HostedOwner.terminalWidget(ID)).shell();
 
         // A 1x1 to a 4x2: another bucket, the same card.
         cell.setLayoutParams(new FrameLayout.LayoutParams(180, 180));
@@ -298,7 +298,7 @@ public class TerminalWidgetCoordinatorTest {
         host.ready = true;
         place();
         TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(ID));
-        panes.focusSession(panes.windowActiveSession(window));
+        panes.focusSession(window.shell());
         assertSame(window, panes.focusedHomeFloat());
         coordinator.onWidgetEditing(false);
         assertSame(window, panes.focusedHomeFloat());
