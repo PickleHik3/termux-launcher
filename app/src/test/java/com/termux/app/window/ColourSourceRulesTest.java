@@ -86,7 +86,7 @@ public class ColourSourceRulesTest {
         "app/tiling/desktop/TitleBarJoin.java");
 
     /** Calls by hand in TermuxActivity that pass a change of colour on. Something new listens: ScreenRefresh, the Look store. */
-    private static final int PASSED_ON_BY_HAND = 31;
+    private static final int PASSED_ON_BY_HAND = 33;
 
     private static Map<String, String> sSources;
 
@@ -129,7 +129,7 @@ public class ColourSourceRulesTest {
     @Test
     public void nothingNewIsToldByHand() {
         holds("passes a change of colour on by hand",
-            "(?<!void )\\b((redress|restyle)\\w*|refreshMaterialTerminalColorsIfNeeded|floorMoved|syncAzJoinedRowInk|syncStatusIcons|inkOnPicture|inkHomeOnWallpaper)\\s*\\(",
+            "(?<!void )\\b((redress|restyle)\\w*|refreshMaterialTerminalColorsIfNeeded|floorMoved|syncAzJoinedRowInk|syncStatusIcons|inkOnPicture|inkHomeOnWallpaper|inkHomeWhereItStands)\\s*\\(",
             Arrays.asList("app/TermuxActivity.java:" + PASSED_ON_BY_HAND), "app/TermuxActivity.java");
     }
 
