@@ -460,8 +460,9 @@ public class DesktopMixTest {
             }
         }
 
-        /** Pane {@code id} carried to a point of the Workspace in front and let go, in Navigation or by its header. */
+        /** Pane {@code id} carried to a point of a pane in sight and let go, in Navigation or by its header. */
         private void drop(long id) {
+            if (desktop.stack().current().isHome()) { did("go to 1"); desktop.goTo(Place.workspace(1)); settle(); }
             Place front = desktop.stack().current();
             if (front.isHome() || !view().hasPage(front.workspaceNumber())) return;
             TreeMap<Float, Integer> columns = new TreeMap<>();
@@ -482,9 +483,10 @@ public class DesktopMixTest {
                 tiles.add(new NavigationDrop.Tile(panes.get(i), columns.get((float) frame.getLeft()), frame.getLeft(), frame.getTop(),
                     frame.getRight(), frame.getBottom()));
             }
-            int width = view().getWidth(), height = view().getHeight();
-            NavigationDrop.Drop drop = NavigationDrop.at(tiles, id, random.nextFloat() * width, random.nextFloat() * height, 56f,
-                new float[] {0f, 0f, width, height});
+            if (tiles.isEmpty()) return;
+            NavigationDrop.Tile over = tiles.get(random.nextInt(tiles.size()));
+            NavigationDrop.Drop drop = NavigationDrop.at(tiles, id, over.left + random.nextFloat() * (over.right - over.left),
+                over.top + random.nextFloat() * (over.bottom - over.top), 56f, new float[] {over.left, 0f, over.left + view().getWidth(), view().getHeight()});
             if (drop.type != NavigationDrop.Type.NONE) drops++;
             boolean header = random.nextBoolean(), whole = random.nextBoolean();
             did("drop " + id + (header ? whole ? " by its header" : " by its tab" : "") + ", " + drop.type + " " + drop.targetId + " " + drop.side);
@@ -505,6 +507,7 @@ public class DesktopMixTest {
             did("tap beside");
             host.panes.releaseHomeFloatFocus(TerminalFocus.Cause.TAPPED_BESIDE);
             desktop.onTapBesideHomeFloats();
+            assertEquals("a Float on Home kept the focus after " + done, TilingStack.NO_PANE, desktop.stack().focusedPaneId());
         }
 
         /** Home left behind takes the keys from its widget, as {@link com.termux.app.launcher.home.HomePage#offFront} does. */
