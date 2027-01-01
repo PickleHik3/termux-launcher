@@ -23,7 +23,7 @@ import androidx.annotation.NonNull;
  */
 public final class StarfieldSky {
 
-    /** One row of the layer table (spec "The layer table"). */
+    /** One row of the layer table. */
     public static final class Layer {
         /** Cells per screen height. */
         public final float cells;

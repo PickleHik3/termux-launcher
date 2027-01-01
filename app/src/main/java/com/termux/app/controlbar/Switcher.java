@@ -17,7 +17,7 @@ import com.termux.app.tiling.TilingStack;
 import java.util.List;
 
 /**
- * The bar's four-arrow button worked as a thumb switcher (Trmx spec B): a quick flick steps at
+ * The bar's four-arrow button worked as a thumb switcher: a quick flick steps at
  * once ({@link #flick}: the focus one pane any way, by the keys' rule; on Home, sideways its pages),
  * with a tick and a short hint that fades on its own. The button's hold is its hint, and Overview is a
  * tap on the place badge: there is no map of its own (workspace-navigation 2026-12-09). It also says what

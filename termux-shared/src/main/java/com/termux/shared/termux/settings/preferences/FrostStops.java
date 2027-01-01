@@ -1,7 +1,7 @@
 package com.termux.shared.termux.settings.preferences;
 
 /**
- * Frost's eight stops (ADR 0017 §4) and the glass curve they sit on, the one place either lives.
+ * Frost's eight stops (ADR 0031) and the glass curve they sit on, the one place either lives.
  *
  * <p>The curve runs over the old 0 to 100 Glass scale: {@code blur = R(4 + 32 t^1.5)} dp and
  * {@code grain = R(2 + 6 t)} percent with {@code t = position / 100} and {@code R} rounding half

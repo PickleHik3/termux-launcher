@@ -40,6 +40,7 @@ How photos, videos, shaders and Depth effects work now, for someone changing the
   `.tlscene` file, and an import checks names and sizes before anything is saved.
 - Hosted scenes are in another repository, `PickleHik3/PickleHik3.github.io` under `scenes/`, and come in by pull request.
 - A shipped scene needs a licence the GPL takes, and a line in `THIRD_PARTY_NOTICES.md` when it is not original. Shadertoy's default licence does not do.
+- A scene names no function of its own `hash`, `noise` or `noise1` to `noise4`: an emulator's GL refuses them (`ShaderExamplesTest`).
 
 ## Depth effects
 

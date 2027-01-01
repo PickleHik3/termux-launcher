@@ -6448,7 +6448,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTopInsetPx;
     }
 
-    /** Whether a bare window's title line is joined under the top spot's left and right ends (spec bare-single-window 2026-12-16). */
+    /** Whether a bare window's title line is joined under the top spot's left and right ends. */
     private boolean mLineBelowLeft;
     private boolean mLineBelowRight;
     /** How much of that line shows, px, as far as the corner: past it the two meet square. */
@@ -9136,7 +9136,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * The fingers while a lifted pin is carried (ADR 0015 §5's carry rule, as v1's dock had it): a
+     * The fingers while a lifted pin is carried (ADR 0015 §5's carry rule): a
      * second finger's swipe turns the deck's page when it lifts, by the plain swipe's rule
      * ({@link AppDeckLayout#settlePage}), and the carry goes on over the new page; the carrying
      * finger lifting first lets the pin go there. True when the event was this, and is done.

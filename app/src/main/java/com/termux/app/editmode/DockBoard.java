@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The Dock as Arrange's board (spec "Arrange: the Dock as a board"): what edit mode needs from the
+ * The Dock as Arrange's board: what edit mode needs from the
  * Dock's things to stand the live Dock under the bar at full size and draw the board over it. The
  * Dock's provider implements it; edit mode finds it among its providers.
  */

@@ -242,8 +242,7 @@ public final class IconCarry {
 
     /**
      * Nothing took it: the source hears so first (a dock pin let go nowhere comes off the dock),
-     * then the picture flies back to the place the source still keeps for it, if it does
-     * (spec 5.3); reduced motion lets it go at once. True while it flies.
+     * then the picture flies back to the place the source still keeps for it, if it does; reduced motion lets it go at once. True while it flies.
      */
     private boolean returned() {
         try {

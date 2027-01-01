@@ -34,13 +34,12 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The terminal prompts that used to be dialog windows, now that they run on
- * {@link TerminalSheetController}.
+ * The terminal prompts that run on {@link TerminalSheetController}.
  *
  * <p>Scrollback search is the one that mattered: it carried a focused {@code EditText}, so searching
  * a transcript swapped the system IME in over the terminal. It must now be typed entirely through
- * the key channel and hold nothing focusable. The hint picker's letter jump used to be a dialog key
- * listener that only ever saw hardware strokes, and has to keep selecting through the same channel.
+ * the key channel and hold nothing focusable. The hint picker's letter jump has to keep selecting
+ * through the same channel as every other key.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)

@@ -8,7 +8,7 @@ import com.termux.app.window.Hold;
 import java.util.function.LongSupplier;
 
 /**
- * The system keyboard's two answers (ADR 0030 section 5), with no view in them.
+ * The system keyboard's two answers (ADR 0030 section 3), with no view in them.
  *
  * <p>Ownership: the system keyboard's insets are this activity's to act on only after a flow here
  * asked for it ({@link #request}) and the keyboard showed ({@link #onInsets}), or once an IME

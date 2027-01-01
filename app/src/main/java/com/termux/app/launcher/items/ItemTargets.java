@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What each {@link ItemTarget} takes (spec section 4.3), as one table. A stack goes to the dock
+ * What each {@link ItemTarget} takes, as one table. A stack goes to the dock
  * as its apps and folders in pick order; its widgets and shortcuts fly back.
  */
 public final class ItemTargets {

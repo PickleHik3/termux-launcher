@@ -292,7 +292,7 @@ public class ControlBarEditorStageTest {
     }
 
     /**
-     * Before Android 13 a clip of two shapes does not cut (review P2): a top row holding something
+     * Before Android 13 a clip of two shapes does not cut: a top row holding something
      * stands under one card that runs over the room between, so nothing of it is cut away.
      */
     @Config(sdk = Build.VERSION_CODES.S)

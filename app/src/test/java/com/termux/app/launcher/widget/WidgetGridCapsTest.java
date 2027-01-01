@@ -161,7 +161,7 @@ public class WidgetGridCapsTest {
             WidgetGridCaps.forWall(411f - 2f * 48f, 760f, 48f).maxColumns);
     }
 
-    /** ADR 0020 §13: landscape's own grid is capped by the turned walls, from the same screen. */
+    /** ADR 0020 §4: landscape's own grid is capped by the turned walls, from the same screen. */
     @Test
     public void landscapeCapsAreTheTurnedPhonesWallsWithTheSideBarAtTheLargestStep() {
         float w = 411f, h = 860f, status = 24f;

@@ -81,8 +81,8 @@ public final class LauncherSoundRows {
     }
 
     /**
-     * The line under the sound switches: the user's own setup in use (decision 7), or the server
-     * left down after it kept stopping (decision 3). Hidden when there is nothing to say.
+     * The line under the sound switches: the user's own setup in use, or the server
+     * left down after it kept stopping. Hidden when there is nothing to say.
      */
     public static void updateStatus(@NonNull PreferenceFragmentCompat page) {
         Preference row = page.findPreference(KEY_STATUS);

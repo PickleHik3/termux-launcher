@@ -41,7 +41,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>Nothing runs until something may want sound — the first terminal session or the first Linux
  * app ({@link #onNeed}) — and nothing runs at all while the Sound switch is off, while
- * {@code pulseaudio} is not installed, or while the user has a setup of their own (decision 7).
+ * {@code pulseaudio} is not installed, or while the user has a setup of their own.
  * A need that found no {@code pulseaudio} is met when one is installed ({@link ServerArrival}):
  * the terminal it was installed from would otherwise autospawn Termux's own server. A server
  * without the fixed AAudio sink is brought it ({@link SoundAddOn}).
@@ -70,9 +70,9 @@ public final class LauncherSound {
         /** Nothing has needed sound yet. */
         IDLE,
         RUNNING,
-        /** The user's own setup is in place, so the launcher runs and writes nothing (decision 7). */
+        /** The user's own setup is in place, so the launcher runs and writes nothing. */
         USER_SETUP,
-        /** The server kept stopping and was left down until the next need (decision 3). */
+        /** The server kept stopping and was left down until the next need. */
         GAVE_UP
     }
 
@@ -118,7 +118,7 @@ public final class LauncherSound {
      * trust for it.
      */
     private volatile boolean userServerAside;
-    /** Which sink the next server start loads (decision 2). */
+    /** Which sink the next server start loads. */
     @NonNull private volatile SoundFiles.Sink sink = SoundFiles.Sink.AAUDIO;
     /** Whether tlstore's fixed AAudio module would not load in this process; it is not tried again. */
     private volatile boolean fixedRefused;
@@ -228,7 +228,7 @@ public final class LauncherSound {
 
     /**
      * {@code container} is about to be entered by the launcher: write or refresh its client
-     * drop-in and the cookie's copy (decision 4). Blocking file work; call it off the main thread.
+     * drop-in and the cookie's copy. Blocking file work; call it off the main thread.
      */
     public void prepareContainer(@NonNull ProotDistro.Container container) {
         if (container.kind != ProotDistro.Container.Kind.DISTRO) return;
@@ -462,7 +462,7 @@ public final class LauncherSound {
     }
 
     /**
-     * Decisions 7 and 8. With a setup of the user's own — their files in {@code ~/.config/pulse},
+     * With a setup of the user's own — their files in {@code ~/.config/pulse},
      * or a server started with options of their choosing — the launcher takes its own drop-ins
      * back out and stops there. Otherwise a stock server is stopped, and anything left of the
      * launcher's own from an earlier life of this process is killed, since nothing waits on it.
@@ -649,7 +649,7 @@ public final class LauncherSound {
         return spared;
     }
 
-    /** Everything down, the launcher's drop-ins taken back out (Sound off, decision 13). */
+    /** Everything down, the launcher's drop-ins taken back out (Sound off). */
     private void shutDown() {
         stopPieces();
         server.stop();
@@ -874,7 +874,7 @@ public final class LauncherSound {
     }
 
     /**
-     * The user's own files in {@code ~/.config/pulse} as they are now (decision 7), the
+     * The user's own files in {@code ~/.config/pulse} as they are now, the
      * {@code client.conf} there read to see whether it sets anything. One listing, and one small
      * read only when that file exists.
      */

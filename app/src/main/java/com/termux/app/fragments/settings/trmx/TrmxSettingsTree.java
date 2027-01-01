@@ -25,17 +25,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Trmx's Settings as plain data (spec "Edit mode and Settings", ADR 0040; decided again
- * 2026-11-28, round 3): Home, Workspace, AI, Keyboard &amp; input and System, each one page holding
+ * Trmx's Settings as plain data (ADR 0040): Home, Workspace, AI, Keyboard &amp; input and System, each one page holding
  * everything about its place. A group's page holds setting rows, each a registry id whose
- * declaration gives its title, summary, kind and choices; links to v1 pages kept as they are (the
- * On-device AI pages among them); and card rows, which open edit mode on the card where a look is
- * changed. Nothing is deeper than two levels: the root lists the groups, a group's page lists its
- * rows and links.
+ * declaration gives its title, summary, kind and choices; links to pages with more about one thing
+ * (the On-device AI pages among them); and card rows, which open edit mode on the card where a look
+ * is changed. Nothing is deeper than two levels: the root lists the groups, a group's page lists
+ * its rows and links.
  *
- * <p>Settings holds behaviour only; looks are changed in edit mode. Rows that retire with v1's
- * surfaces (page transition, dock styles, status bar rows, pinned notifications, the floating and
- * split keyboard, Autocorrect) are not here.
+ * <p>Settings holds behaviour only; looks are changed in edit mode.
  */
 public final class TrmxSettingsTree {
 
@@ -96,23 +93,22 @@ public final class TrmxSettingsTree {
             HEADING,
             /** A setting: a registry id. */
             SETTING,
-            /** A v1 page (or one of Trmx's own), opened as it is. */
+            /** A page of its own, opened from the group. */
             LINK,
             /** Edit mode, opened on a card: a look is changed where it is (ADR 0040). */
             CARD,
             /** A one-off action that is no setting (Reset usage ranking), run from its row. */
             ACTION,
             /**
-             * One of v1's Home rows ({@code home_preferences.xml}), built here as it is there: its
-             * key, title and store are v1's, and the gestures' choices are filled in code
-             * ({@code HomeGesturesRows}).
+             * One of the rows of {@code home_preferences.xml}, with the key, title and store it has
+             * there; the gestures' choices are filled in code ({@code HomeGesturesRows}).
              */
             HOME_ROW
         }
 
         @NonNull public final Kind kind;
         @NonNull public final Group group;
-        /** A setting's registry id, or a Home row's v1 key; null otherwise. */
+        /** A setting's registry id, or a Home row's key; null otherwise. */
         @Nullable public final String id;
         /**
          * A link's page, by class name, a card row's card ({@code EditModeController.Card}) or an
@@ -181,17 +177,17 @@ public final class TrmxSettingsTree {
         return "terl_heading_" + R.string.trmx_settings_heading_linux_apps;
     }
 
-    /** The page v1 already has for a group, opened as the group's own page: Settings › AI, for AI. */
+    /** A page that is a whole group, opened as the group's own page: Settings › AI, for AI. */
     @Nullable
     public static String hostedPage(@NonNull Group group) {
         return group == Group.AI ? PAGES + "TaiPreferencesFragment" : null;
     }
 
-    /** Trmx's own page under Keyboard &amp; input (not one of v1's): each action's key after the leader. */
+    /** Trmx's own page under Keyboard &amp; input: each action's key after the leader. */
     public static final String BINDINGS_PAGE =
         "com.termux.app.fragments.settings.trmx.TrmxKeyBindingsFragment";
 
-    /** Trmx's own pages, linked from a group as v1's are, each with its title. */
+    /** Pages linked from a group, each with its title. */
     public static boolean isTrmxPage(@Nullable String page) {
         return BINDINGS_PAGE.equals(page) || TrmxChangedFragment.class.getName().equals(page);
     }
@@ -251,7 +247,7 @@ public final class TrmxSettingsTree {
         return null;
     }
 
-    /** A link titled as v1 titles the page. */
+    /** A link titled as the page is. */
     private static void link(@NonNull String page, @StringRes int summaryRes) {
         SettingsTree.Screen screen = SettingsTree.find(page);
         if (screen == null) throw new IllegalStateException("not a v1 page: " + page);
@@ -269,12 +265,12 @@ public final class TrmxSettingsTree {
             need(Need.NOTHING)));
     }
 
-    /** One of v1's Home rows, by its key in {@code home_preferences.xml}. */
+    /** One of Home's rows, by its key in {@code home_preferences.xml}. */
     private static void homeRow(@NonNull String key) {
         sGroup.add(new Item(Item.Kind.HOME_ROW, sCurrent, key, null, 0, 0, 0, need(Need.NOTHING)));
     }
 
-    /** The group holding v1's Home row {@code key}, or null when no group builds it. */
+    /** The group holding the Home row {@code key}, or null when no group builds it. */
     @Nullable
     public static Group groupHoldingHomeRow(@Nullable String key) {
         if (key == null) return null;
@@ -327,10 +323,8 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.WALLPAPER_PARALLAX.id);
 
         // Gestures: how a swipe on the Dock moves, what a swipe or tap on Home's free space does,
-        // and the swipe across a terminal. The Home and terminal rows are v1's, built here (their
-        // choices are filled in code, with an app picker). v1's Quick reply switch is not here:
-        // under Trmx the Dock's apps row always has its swipe-up, and the A-Z lock gesture is the
-        // old bar's.
+        // and the swipe across a terminal. The Home and terminal rows are built here:
+        // their choices are filled in code, with an app picker.
         group(Group.GESTURES);
         heading(R.string.trmx_settings_heading_gestures_dock);
         row(SettingDeclarations.DOCK_HINTS.id);
@@ -469,8 +463,8 @@ public final class TrmxSettingsTree {
     }
 
     /**
-     * A group's page, top to bottom. A group v1 hosts ({@link #hostedPage}) has no page of rows: it
-     * holds only the settings whose rows stand on its older pages ({@link Item#page}).
+     * A group's page, top to bottom. A group with a page of its own ({@link #hostedPage}) has no
+     * page of rows: it holds only the settings whose rows stand on its pages ({@link Item#page}).
      */
     @NonNull
     public static List<Item> items(@NonNull Group group) {
@@ -523,7 +517,7 @@ public final class TrmxSettingsTree {
         return null;
     }
 
-    /** The group page's fragment class for {@code group}: v1's page for a hosted group. */
+    /** The group page's fragment class for {@code group}: the hosted page for a hosted group. */
     @NonNull
     public static String pageOf(@NonNull Group group) {
         String hosted = hostedPage(group);
@@ -531,9 +525,9 @@ public final class TrmxSettingsTree {
     }
 
     /**
-     * How to reach v1's page {@code screen} from the root: the group, then the v1 pages from the
-     * one the group links (or hosts) down to {@code screen}. Null for a page Trmx's Settings does
-     * not reach.
+     * How to reach the page {@code screen} from the root: the group, then the pages from the one
+     * the group links (or hosts) down to {@code screen}. Null for a page Trmx's Settings does not
+     * reach.
      */
     @Nullable
     public static Route routeTo(@NonNull String screen) {
@@ -551,7 +545,7 @@ public final class TrmxSettingsTree {
         return page != null && page.endsWith(".KeyboardLayoutEditorFragment");
     }
 
-    /** A way down to a v1 page: its group, then the v1 pages to open in order. */
+    /** A way down to a page: its group, then the pages to open in order. */
     public static final class Route {
         @NonNull public final Group group;
         /** Starts with the page the group links, or with its hosted page. */

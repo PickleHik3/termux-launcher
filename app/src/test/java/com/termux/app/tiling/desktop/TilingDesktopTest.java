@@ -932,7 +932,7 @@ public class TilingDesktopTest {
     }
 
     /**
-     * A bare window's first split moves as one motion (spec bare-single-window "Motion"): the
+     * A bare window's first split moves as one motion: the
      * window keeps its bare look while its frame slides to its half, and wears its frame once it
      * lands; the way back lands bare.
      */
@@ -5991,7 +5991,7 @@ public class TilingDesktopTest {
     }
 
     @Test public void aPushMovesTheFramesWithoutALayoutAndLaysOutOnlyTheAnchoredPaneOnRelease() {
-        // Spec "The tiling wall", Resizing: the top pane grows, the bottom one slides at its own size.
+        // Resizing: the top pane grows, the bottom one slides at its own size.
         TilingDesktop desktop = pushingRows();
         TilingDesktopView.PaneFrame top = frame(desktop, 1);
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
@@ -8597,7 +8597,7 @@ public class TilingDesktopTest {
         assertEquals(Place.workspace(1), desktop.stack().current());
     }
 
-    /** Close asks first while the shell runs a program, as v1's pane close does; idle closes at once. */
+    /** Close asks first while the shell runs a program; idle closes at once. */
     @Test public void closeAsksWhileAProgramRunsAndClosesAnIdleShellAtOnce() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -12902,7 +12902,7 @@ public class TilingDesktopTest {
         desktop.onPanePressed(id, TilingDesktop.NO_TOUCH);
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
 
-        // A page turned away and back gives the focus back, as v1's floats have it.
+        // A page turned away and back gives the focus back.
         host.homePage = 1;
         desktop.onHomePagesChanged(false);
         host.homePage = 0;
@@ -12911,7 +12911,8 @@ public class TilingDesktopTest {
         assertNotNull(host.panes.focusedHomeFloat());
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
 
-        // A tap beside the Floats lets it go (v1 releases, then tells the desktop): it stays gone.
+        // A tap beside the Floats lets it go (the float layer releases, then tells the desktop): it
+        // stays gone.
         host.panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
         desktop.onTapBesideHomeFloats();
         host.homePage = 1;

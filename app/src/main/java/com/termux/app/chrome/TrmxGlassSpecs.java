@@ -7,10 +7,10 @@ import com.termux.app.look.TrmxGlass;
 import com.termux.app.look.TrmxLookStore;
 
 /**
- * The specs Trmx's glass wears, built from {@link TrmxGlass.Worn} (never from v1's look grid for a
- * number the Trmx look owns): the one place the activity's three Trmx glass paths (a sheet, the
- * bar's palette, a window on either route) take their tint from. The Tint colour's hue is the
- * factory's, {@link #hueName}.
+ * The specs Trmx's glass wears, built from {@link TrmxGlass.Worn} (never from the look grid for a
+ * number the Look owns): the one place the activity's three Trmx glass paths (a sheet, the bar's
+ * palette, a window on either route) take their tint from. The Tint colour's hue is the factory's,
+ * {@link #hueName}.
  */
 public final class TrmxGlassSpecs {
 

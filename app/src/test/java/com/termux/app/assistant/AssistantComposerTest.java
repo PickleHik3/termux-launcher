@@ -599,7 +599,7 @@ public class AssistantComposerTest {
         assertTrue(cut, cut.length() < 300 && cut.endsWith("word\u2026\n\n"));
     }
 
-    /** ADR 0092 §9: why it failed is a tap away, not a row. */
+    /** Why it failed is a tap away, not a row. */
     @Test
     public void whatFailedIsOneLineUntilItIsTapped() {
         AssistantComposer c = composer();

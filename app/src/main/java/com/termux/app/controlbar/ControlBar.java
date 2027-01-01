@@ -733,7 +733,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull private final MinimisedPillsView mPills;
     /** Runs when the pills came or went: the row takes its place over the bar. */
     @Nullable private Runnable mPillsListener;
-    /** The keyboard's peek card (spec "The tiling wall"): on a Workspace with the keyboard down. */
+    /** The keyboard's peek card: on a Workspace with the keyboard down. */
     @NonNull private final KeyboardPeekView mKeyboardPeek;
     /** Whether the keyboard's handle stands here: a Workspace under a bar that rides the keyboard. */
     private boolean mKeyboardHandleShown;
@@ -1435,7 +1435,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.form();
     }
 
-    // ---- Home's A–Z as a row of the card (Trmx decisions 2026-11-28) ----------------------------
+    // ---- Home's A–Z as a row of the card ----------------------------
 
     /** The letters' row the activity lends the bar, laid out over its bottom band; null for none. */
     @Nullable private View mAzRow;
@@ -4200,7 +4200,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 if (!mDesktop.toggleFrontKeyboard() && mKeyboardToggle != null) mKeyboardToggle.run();
                 break;
             case MOUSE_MODE:
-                // Workspace Trackpad mode, for every Workspace: v1's Display page is not touched.
+                // Workspace Trackpad mode, for every Workspace: the Display's own touchpad is not
+                // touched.
                 mDesktop.toggleFrontMouseMode();
                 break;
             case SEARCH:
@@ -4485,7 +4486,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             params.width, params.height, params.gravity);
         farParams.leftMargin = params.leftMargin;
         farParams.rightMargin = params.rightMargin;
-        // Behind both, a bare window's title line, joined under the bar (spec bare-single-window 2026-12-16).
+        // Behind both, a bare window's title line, joined under the bar.
         TitleLineView line = new TitleLineView(mView.getContext());
         chromeLayer.addView(line, new android.widget.FrameLayout.LayoutParams(0, 0,
             android.view.Gravity.TOP | android.view.Gravity.LEFT));
@@ -4541,7 +4542,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncStatusOnScreen();
     }
 
-    // ---- a bare window's title line (spec bare-single-window 2026-12-16) ----------------------------
+    // ---- a bare window's title line ----------------------------
 
     /** Hears where a title line would stand: the desktop lays the window's own bar right under it. */
     public interface TitleLineListener {
@@ -5032,7 +5033,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mTopBarDocked;
 
     /**
-     * Shapes the top bar as Global's Form says (spec one-bar-geometry-2026-12-13): Docked runs it
+     * Shapes the top bar as Global's Form says: Docked runs it
      * from the screen's top, full width, square there; Floating stands it {@code sidePx} (Margin)
      * in from each side under Android's status bar. Compares first: a layout only on a change.
      */
@@ -5308,7 +5309,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         sheetOpened();
     }
 
-    // ---- the Switcher (Trmx spec B) ----------------------------------------------------------------
+    // ---- the Switcher ----------------------------------------------------------------
 
     /**
      * Gives the bar its Switcher ({@link Switcher}): a flick on the four-arrow button steps at

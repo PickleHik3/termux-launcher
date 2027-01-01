@@ -12,7 +12,7 @@ import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
-/** The edit session's history over an in-memory store (spec "Edit mode and Settings", History). */
+/** The edit session's history over an in-memory store. */
 public class EditSessionTest {
 
     private static final TrmxSurface KEYBOARD = TrmxSurface.KEYBOARD;

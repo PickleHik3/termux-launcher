@@ -22,7 +22,7 @@ import java.util.function.Supplier;
 
 /**
  * What a Home card wears over its glass slab, held in one place for both views that wear it:
- * a built-in widget's card and the AI page's chat pane (ADR 0025, amended 2026-12-06). The view
+ * a built-in widget's card and the AI page's chat pane. The view
  * owns its slab, its veil and its paint; this module owns the order the dress is made in and
  * the state between passes: the blur frame held only while shown, the glass entry held only
  * while the slab wears glass and is present, and the card solved against the page's inks (lift,

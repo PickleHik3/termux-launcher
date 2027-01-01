@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 
 /**
  * Typing on Home: a character no binding and no layer took opens the palette with it as the
- * query (spec §5.2). The activity's last overlay offers each typed code point here, from a
+ * query. The activity's last overlay offers each typed code point here, from a
  * hardware key and from the launcher's keyboard alike (both reach the overlays' code point
  * channel). Home has nothing else that types, so any key opens it
  * ({@link CommandPalettePlaceRows#typingOpens}).

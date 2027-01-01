@@ -52,15 +52,14 @@ public interface PaneSurfaceStyle {
      */
     @Nullable default android.graphics.drawable.Drawable paneRimDrawable(float radiusPx) { return null; }
     /**
-     * Retired with the rounded insert (SPEC 3.7, 2026-10-01): a Docked pane is its own rounded
+     * Retired with the rounded insert: a Docked pane is its own rounded
      * insert with a gutter between panes and no divider line, so the live activity always answers
      * false and the panes draw their own rim under both Styles. Kept for {@link PaneDividerEdges}'
      * tests.
      */
     default boolean paneDocked() { return false; }
     /**
-     * Whether the pane is the Docked insert, whose edge is the opening's line (SPEC 3.7, amended
-     * 2026-10-10): the outline role at the divider's strength, 1dp, round the insert's corners,
+     * Whether the pane is the Docked insert, whose edge is the opening's line: the outline role at the divider's strength, 1dp, round the insert's corners,
      * where the glass's gradient rim was near invisible over a bright wallpaper. False under
      * Floating, whose cards keep the rim every other surface wears.
      */

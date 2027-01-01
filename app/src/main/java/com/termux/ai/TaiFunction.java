@@ -8,8 +8,7 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 import java.util.Locale;
 
 /**
- * The things the on-device AI does for the user, each with one model pick (tai-device-tiers spec
- * §4.5). {@link TaiFunctionModels} owns every pick and resolves it; {@link TaiTierPolicy} says what
+ * The things the on-device AI does for the user, each with one model pick. {@link TaiFunctionModels} owns every pick and resolves it; {@link TaiTierPolicy} says what
  * Automatic means for each on a given phone; {@link TaiFeaturePlan} says how each one loads.
  *
  * <p>Existing preference keys are kept, so picks made before the tiers survive; the rest follow

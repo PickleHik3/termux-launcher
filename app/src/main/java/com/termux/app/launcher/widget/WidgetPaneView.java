@@ -130,7 +130,7 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     /**
-     * The seam out of Home into the rest of the wall's row (ADR 0008): a plain swipe forward on
+     * The seam out of Home into the rest of the wall's row: a plain swipe forward on
      * the last Home page carries on into the first window instead of resisting. The pane asks
      * whether the row goes on, then hands the drag over to the wall, in screen coordinates, since
      * this view slides with the wall while the finger drives it.
@@ -537,7 +537,7 @@ public final class WidgetPaneView extends FrameLayout
 
     /**
      * What the page writes straight on the wallpaper takes light or dark ink from the wallpaper
-     * under it, not from the theme (editor-redesign §8): every icon's and folder's label, the
+     * under it, not from the theme: every icon's and folder's label, the
      * empty page's hint. Called on the page's dress pass (a new Look, frame or
      * wallpaper) and after a layout; cheap when nothing moved, each piece keeping its own sample.
      */

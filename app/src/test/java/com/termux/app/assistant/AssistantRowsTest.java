@@ -674,7 +674,7 @@ public class AssistantRowsTest {
             .about(job.steps.size(), chat).lastBecame(AssistantJob.State.DONE, 0, "");
     }
 
-    /** ADR 0092 §11: the day stands over its first question, also over one that is on its way; a chat of today has none. */
+    /** The day stands over its first question, also over one that is on its way; a chat of today has none. */
     @Test
     public void aDaySaysItsNameOnce() {
         AssistantRows.Context context = new AssistantRows.Context();

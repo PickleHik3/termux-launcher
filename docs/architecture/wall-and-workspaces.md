@@ -5,7 +5,7 @@ How places, windows and panes work now, for someone changing their code. What th
 [the glossary](../glossary/desktop.md). Change this page in the commit that changes what it says.
 
 Sideways is always **windows** (on Home, pages), up and down is always **Workspaces**, and inside a window are its
-**panes**. One exception: with the Workspaces set beside Home, Workspace 1 stands right of Home's last page (`StackAxis`). Older specs and decisions say bay for a window, and window or tile for a pane.
+**panes**. One exception: with the Workspaces set beside Home, Workspace 1 stands right of Home's last page (`StackAxis`).
 
 ## Before you change it
 
@@ -93,8 +93,8 @@ Assistant's page.
 
 | For | Read |
 |---|---|
-| Every shell is a pane in one stack of places | [0037](../adr/0037-every-shell-is-a-window.md) |
-| A Workspace is a row of windows, and where new ones go | [0048](../adr/0048-a-workspace-is-a-row-of-bays.md), [0050](../adr/0050-new-windows-split-where-you-are.md) |
+| Every shell is a pane in one stack of places | [0037](../adr/0037-every-shell-and-app-is-a-pane.md) |
+| A Workspace is a row of windows, and where new ones go | [0048](../adr/0048-a-workspace-is-a-row-of-windows.md), [0050](../adr/0050-new-windows-split-where-you-are.md) |
 | Trade or push | [0069](../adr/0069-a-resize-trades-space-and-pushing-is-a-switch.md) |
 | Resize on pause, not live | [0019](../adr/0019-a-pane-resizes-on-pause-not-live.md) |
 | The words and the actions' ids | [0054](../adr/0054-three-words-one-action-set.md) |

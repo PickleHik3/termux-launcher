@@ -8,8 +8,9 @@
 What is checked:
 - an inline link in a Markdown file, [text](path), leads to a file that is there, and its #anchor to a heading in it;
 - a docs/ or project-docs/ .md path named in the code or in a living doc is there. Records (RECORDS)
-  may name a deleted document: they keep the words of their day, and git history has the file;
-- every ADR has a number of its own, a status and a date, and every ADR named by its number is there;
+  may name a deleted document, which git history has;
+- every ADR has a number of its own, a status and a date and nothing else before its title: it says what
+  holds now, so none amends another. Every ADR named by its number is there;
 - a term is defined in one glossary file;
 - the two lists are up to date.
 """
@@ -24,12 +25,14 @@ ADR_INDEX = ADR / "README.md"
 GLOSSARY = ROOT / "docs/glossary"
 MAP = ROOT / "GLOSSARY-MAP.md"
 RECORDS = ("docs/adr/", "docs/research/", "project-docs/")
+# What each release brought, in the words of its day: these may name a deleted ADR too.
+CHANGELOGS = ("project-docs/release-notes.md", "project-docs/prerelease-notes.md")
 # Not ours to check: other projects' files, and recorded output the tests read.
 SKIP = (".agents/", ".claude/", "app/src/test/resources/", "LICENSES/")
 # These name made-up pages, in a repository they build for themselves; so do the unit tests.
 MADE_UP_PATHS = ("scripts/test_cut_prerelease.sh", "scripts/test_merge_gated.sh")
 CODE = (".java", ".kt", ".rs", ".gradle", ".sh", ".py", ".yml", ".xml", ".steps")
-STATUSES = ("proposed", "accepted", "superseded", "retired")
+STATUSES = ("proposed", "accepted")
 BEGIN = "<!-- made by scripts/check-docs.py --write: change docs/glossary/, not this table -->"
 END = "<!-- end of the made table -->"
 
@@ -118,66 +121,38 @@ def adrs(problems):
         text = path.read_text()
         head = re.match(r"---\n(.*?)\n---\n", text, re.S)
         meta = dict(re.findall(r"^([\w-]+):[ \t]*(.*)$", head[1], re.M)) if head else {}
-        if not re.match(rf"(?:{'|'.join(STATUSES)})\b", meta.get("status", "")):
+        if meta.get("status", "") not in STATUSES:
             problems.append(f"{name}: its front matter needs a status: {', '.join(STATUSES)}")
         if not re.fullmatch(r"\d{4}-\d\d-\d\d", meta.get("date", "")):
             problems.append(f"{name}: its front matter needs a date: YYYY-MM-DD")
+        for field in meta.keys() - {"status", "date"}:
+            problems.append(f"{name}: a record says what holds now and has no {field}: change the one it is about instead")
         title = re.search(r"^# (?:\d{4}[.:] )?(.+)$", text, re.M)
         if not title:
             problems.append(f"{name}: no title")
         found.append((number[1], path, title[1] if title else path.stem, meta))
     for (one, a, *_), (two, b, *_) in zip(found, found[1:]):
         if one == two:
-            problems.append(f"docs/adr: {a.name} and {b.name} share a number; the newer one takes the next free")
+            problems.append(f"docs/adr: {a.name} and {b.name} share a number; the newer one takes the next after the highest")
     return found
 
 
-def named(text):
-    """The ADRs a front matter line is about: not the ones in the brackets that say what of them."""
-    while (outer := re.sub(r"\([^()]*\)", "", text)) != text:
-        text = outer
-    return re.findall(r"(?<![\w-])0\d{3}\b", text)
-
-
-def adr_index(found, problems):
-    """An amendment counts from either side: the newer record's amends and supersedes, or the older one's amended-by."""
-    files = {number: path.name for number, path, *_ in found}
-    amended = {number: set() for number in files}
-    gone = {number for number, _, _, meta in found if meta.get("status", "").startswith("superseded")}
-    for number, path, _, meta in found:
-        for field in ("status", "amended-by", "amends", "supersedes"):
-            for other in named(meta.get(field, "")):
-                if other not in files:
-                    problems.append(f"{path.relative_to(ROOT)}: its {field} names {other}, and there is no such ADR")
-                elif field in ("amends", "supersedes"):
-                    amended[other].add(number)
-                else:
-                    amended[number].add(other)
-
-    def links(numbers):
-        return ", ".join(f"[{n}]({files[n]})" + (" (superseded)" if n in gone else "") for n in numbers)
-
+def adr_index(found):
     rows = []
     for number, path, title, meta in found:
         status = meta.get("status", "")
-        word = status.split(" ")[0].strip(";,")
-        by = [n for n in named(status) if n in files]
-        if word == "superseded":
-            word += " by " + links(by) if by else ""
-        elif amended[number]:
-            word += ", changed by " + links(sorted(amended[number]))
-        rows.append(f"| [{number}]({path.name}) | {title.replace('|', chr(92) + '|')} | {word} |")
+        remark = "" if status == "accepted" else f" ({status})"
+        rows.append(f"| [{number}]({path.name}) | {title.replace('|', chr(92) + '|')}{remark} |")
     return """# Decisions
 
 <!-- made by scripts/check-docs.py --write: change the ADRs, not this page -->
 
-Why the launcher is the way it is, one decision per record. A superseded record no longer holds: read
-the one that replaced it. One that says "changed by" holds but for what the newer records say; the newest
-wins. Some records name specs and research that are deleted since; find one with
-`git log --all -- <path>`. How to add a record is in [CONTRIBUTING.md](../../CONTRIBUTING.md#docs).
+Why the launcher is the way it is, one decision per record. Each says what holds now: when a decision
+changes, its record is rewritten, and one of which nothing holds is deleted, so a number can be missing.
+What was decided before is in git history. How to add a record is in [CONTRIBUTING.md](../../CONTRIBUTING.md#docs).
 
-| ADR | Decision | Status |
-|---|---|---|
+| ADR | Decision |
+|---|---|
 """ + "\n".join(rows) + "\n"
 
 
@@ -218,7 +193,7 @@ def main():
     write = bool(sys.argv[1:])
     problems = []
     found = adrs(problems)
-    for path, text in ((ADR_INDEX, adr_index(found, problems)), (MAP, glossary_map(problems))):
+    for path, text in ((ADR_INDEX, adr_index(found)), (MAP, glossary_map(problems))):
         if path.exists() and path.read_text() == text:
             continue
         if write:
@@ -235,7 +210,7 @@ def main():
         text = (ROOT / name).read_text(errors="ignore")
         if markdown:
             check_links(name, text, problems)
-        for m in ADR_NUMBERS.finditer(text):
+        for m in () if name in CHANGELOGS else ADR_NUMBERS.finditer(text):
             for number in re.findall(r"\d{4}", m[1]):
                 if number not in numbers:
                     problems.append(f"{name}:{text.count(chr(10), 0, m.start()) + 1}: there is no ADR {number}")

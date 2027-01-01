@@ -186,7 +186,7 @@ public final class ControlBarMorph {
         return Math.max(0f, Math.min(radiusPx, Math.max(0f, heightPx) / 2f));
     }
 
-    /** Below this many dp a Docked top row's corners are square (spec bare-single-window 2026-12-16). */
+    /** Below this many dp a Docked top row's corners are square. */
     public static final float DOCKED_ROW_SQUARE_BELOW_DP = 5f;
 
     /**

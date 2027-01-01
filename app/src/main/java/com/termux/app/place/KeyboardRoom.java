@@ -6,7 +6,7 @@ import com.termux.app.chrome.ChromePolicy;
 import com.termux.app.page.PageKind;
 
 /**
- * The keyboard's container as a pure function of one snapshot (ADR 0011): how tall it is, the
+ * The keyboard's container as a pure function of one snapshot: how tall it is, the
  * margin under it, how far the content reaches under it, what a slide holds, and what Home's
  * floats are told. The activity gathers the {@link Input}, calls {@link #layout} once per geometry
  * pass and writes the {@link Result}; it does no arithmetic of its own.

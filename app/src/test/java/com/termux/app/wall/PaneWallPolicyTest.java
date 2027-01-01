@@ -42,7 +42,7 @@ public class PaneWallPolicyTest {
 
     /**
      * The row is Home, then the Terminal while its row has a window — the display window counts
-     * as one (ADR 0008, amended 2026-10-19). There is no Display page any more.
+     * as one. There is no Display page any more.
      */
     @Test
     public void theRowIsHomeThenTheTerminalAndNeverADisplayPage() {

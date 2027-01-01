@@ -99,7 +99,7 @@ public final class PaneMarkLook {
     }
 
     /**
-     * The badge on a bare window's title line (spec bare-single-window 2026-12-16): just before the
+     * The badge on a bare window's title line: just before the
      * pill ({@code pillLeft}), {@link #TAB_GAP_DP} short of it, centred on the line ({@code lineTop},
      * {@code lineHeight} tall) and shrunk as on a short tab. Written into {@code out} as left, top,
      * right, bottom.

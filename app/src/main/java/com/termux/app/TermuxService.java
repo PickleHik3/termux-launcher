@@ -555,7 +555,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * kill is guarded separately instead of aborting the whole sweep on the first foreign pid.
      *
      * The launcher's sound processes, and the helper's own children, are spared: the sound server
-     * outlives every shell, and Sound off is what stops it (decision 1 of the sound spec).
+     * outlives every shell, and Sound off is what stops it.
      */
     private void reapOrphanedProcesses() {
         RunningPrograms processes = RunningPrograms.read();

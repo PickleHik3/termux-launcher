@@ -331,7 +331,7 @@ public class ControlBarDeckTest {
         assertTrue(heard.isEmpty());
     }
 
-    /** Developer decision 11-29: a slide up raises nothing (the Switcher lives on the four-arrow button), nor flips pages. */
+    /** A slide up raises nothing (the Switcher lives on the four-arrow button), nor flips pages. */
     @Test public void aSlideUpFromTheDeckRaisesNothing() {
         float y = deck().iconCentreY;
         touch(MotionEvent.ACTION_DOWN, iconX(1), y, 0);

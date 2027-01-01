@@ -329,8 +329,7 @@ public final class DockButtonRows {
     /**
      * {@code layout} staged as edit mode's miniature shows the Dock, not as the editor's board:
      * only the rows in which the Dock draws something, with no page line under them. {@code drawn}
-     * is {@code layout} as the Dock draws it outside the editor, row for row ({@code
-     * StatusRow.forDock}: a row holding only status items is empty while status stands elsewhere).
+     * is {@code layout} as the Dock draws it outside the editor, row for row.
      */
     @NonNull
     public static DockButtonRows stagedInUse(@Nullable DockLayout layout, @NonNull DockLayout drawn,

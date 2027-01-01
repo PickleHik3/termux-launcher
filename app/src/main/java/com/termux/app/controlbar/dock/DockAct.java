@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * What one gesture of a {@link DockButton} does (spec "Buttons and blocks"). Immutable. A key or
+ * What one gesture of a {@link DockButton} does. Immutable. A key or
  * modifier name is an extra-keys name in lower case; an action id is a launcher action, a tool's
  * {@link ControlBarToolOrder#id} where one exists, and any other id is kept as text for the
  * command palette's actions to answer.

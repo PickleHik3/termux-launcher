@@ -1,5 +1,5 @@
 ---
-status: accepted (the developer, plan approved 2026-12-17)
+status: accepted
 date: 2026-12-17
 ---
 

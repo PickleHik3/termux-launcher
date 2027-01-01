@@ -265,7 +265,7 @@ public class TaiResidencyTest {
     }
 
     /**
-     * Feature groups (decision 8): another feature's load does not close a group member used in the
+     * Feature groups: another feature's load does not close a group member used in the
      * last two minutes; the feature's own load, an older member and a non-member are candidates as before.
      */
     @Test

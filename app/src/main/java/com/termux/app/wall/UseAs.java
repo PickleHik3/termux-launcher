@@ -10,7 +10,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Use as (editor-redesign §1): the launcher is the phone's Home screen, the Home screen opening on
+ * Use as: the launcher is the phone's Home screen, the Home screen opening on
  * a Workspace (Terminal first), or the terminal only. The
  * one place every surface asks what Terminal only takes away: the Home page from the wall, Home's
  * settings, Home from Start in, the Home card and both Match rows. Everything else (the

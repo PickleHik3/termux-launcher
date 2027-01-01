@@ -11,8 +11,7 @@ package com.termux.app.controlbar;
 public final class WindowPips {
 
     /**
-     * Which of a Workspace's window marks show in a Dock item {@code roomPx} long (spec
-     * dock-items-by-size-2026-12-09, "Window marks"): as many as fit at their own width; past that
+     * Which of a Workspace's window marks show in a Dock item {@code roomPx} long: as many as fit at their own width; past that
      * the rest fold into a "+n" that takes the last slot, the window in front always among those
      * shown. A wider item shows more before they fold.
      */
@@ -53,7 +52,7 @@ public final class WindowPips {
         return roomPx - lead >= 2f * cellPx + gapPx ? lead : 0f;
     }
 
-    /** How the Open windows item shows a window, by the room it has (spec dock-item-sizes-and-forms-2026-12-12). */
+    /** How the Open windows item shows a window, by the room it has. */
     public enum Form {
         /** A round pip: the split picture or the app glyph alone. */
         PIP,

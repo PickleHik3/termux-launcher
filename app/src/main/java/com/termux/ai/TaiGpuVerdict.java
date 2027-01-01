@@ -13,8 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * Whether the GPU gives right answers on this phone, settled by running it (tai-device-tiers spec
- * §2.3). The automatic part: the first GPU load of a Gemma 4 file on a phone whose GPU path is
+ * Whether the GPU gives right answers on this phone, settled by running it. The automatic part: the first GPU load of a Gemma 4 file on a phone whose GPU path is
  * {@code UNKNOWN} runs a fixed canary before the caller's request (see {@code TaiManager}); a reply
  * that passes {@link #canaryPasses} stores {@link State#VERIFIED}, a wrong reply or a crash stores
  * {@link State#FAILED}. {@link TaiPlatformCaps} reads the verdict: Verified counts as {@code YES},

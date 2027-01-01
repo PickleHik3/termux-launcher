@@ -1,16 +1,12 @@
 ---
 status: accepted
 date: 2026-12-30
-amends: 0078 (a capable model gets plain tools), on what is kept of a chat
 ---
 
 # The Assistant keeps what the user said and made, and lets the rest go
 
-Decided with the developer on 2026-12-30, from measurements on their phone and a picture of the page.
-
-On that phone six chats took 0.8 MB of database, of which 475 KB were what the tools had printed and 35 KB the words.
-The files made in the chats took 28 MB. Nothing listed those, and nothing ever deleted them: a chat's folder stays when
-the chat goes, unless it is empty. The whole of a long output could grow to about 640 MB for one chat.
+On the developer's phone six chats took 0.8 MB of database, of which 475 KB were what the tools had printed and 35 KB the words.
+The files made in the chats took 28 MB.
 
 ## Decision
 
@@ -21,7 +17,7 @@ the chat goes, unless it is empty. The whole of a long output could grow to abou
 3. **What the tools printed is let go**: once a chat was not used for 30 days (or 7, as the user picks) each long result
    keeps its first and last lines. The calls stay, so the chat still says what was done and to which files.
 4. **Long outputs go after 7 days, and the oldest past 100 MB** for all chats together, never one that is still written
-   or belongs to a chat at work. The older limit of 20 for one chat holds with every choice, and the page says so.
+   or belongs to a chat at work. One chat keeps at most 20, with every choice, and the page says so.
 5. **An update deletes nothing.** The time is stored with the chats, as 30 days in a database that is made new. One that
    was there before has none, which means everything is kept until its user picks a time.
 6. **It happens once a day**, as an Android job that waits for the charger and a phone nobody uses, and not with Battery

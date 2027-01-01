@@ -14,13 +14,13 @@ import com.termux.app.statusbar.WeatherController;
 
 /**
  * The reading slot's brain (#428): what each reading the bar shows reads now, and which sources have
- * to run for that. It builds on v1's sources and starts none of its own: CPU and
+ * to run for that. It builds on the sources that are there and starts none of its own: CPU and
  * memory come from the activity's one {@link SystemStatsController} (through {@link #onStats}), the
  * battery from {@link BatteryChipController}'s sticky broadcast, the weather from the activity's
  * {@link WeatherController} (through {@link #onWeather}) and media from {@link TopPaneFeed}'s
- * observers. A source runs only while the slot is on, the launcher is in front, and the reading
- * (or the open card) is one that needs it; nothing here repaints on a timer, and the view is told
- * only when what it draws changes.
+ * observers. A source runs only while the slot is on, the launcher is in front, and the reading (or
+ * the open card) is one that needs it; nothing here repaints on a timer, and the view is told only
+ * when what it draws changes.
  */
 public final class ReadingSlot implements TopPaneFeed.Observer {
 

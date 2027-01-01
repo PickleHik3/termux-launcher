@@ -1,34 +1,14 @@
 ---
-status: accepted (the developer, 2026-12-10)
+status: accepted
 date: 2026-12-10
-amends: 0037 (§1)
 ---
 
-# 0055. The Display can have a place of its own
-
-## Context
-
-ADR 0037 made the X11 Display a window like any other and retired the Display page kind: one
-display window at most, opened beside the focused window. Under Wayland each app is its own Linux
-window. The developer wants a dedicated spot for Linux apps' screen, put where they choose, without
-taking today's behaviour from anyone who does not ask for it.
+# The Display can have a place of its own
 
 ## Decision
 
-1. A **Display place** may stand in the stack as a place of its own, with its own card in Overview,
-   reached like Home and the Workspaces. The user adds it from Overview at the spot they choose; no
-   install has one by default.
-2. With X11 Display, the X11 display shows in the Display place instead of a display window.
-   Without the place, the one display window stays as ADR 0037 has it.
-3. With Wayland Display, the Display place holds the first Linux app opened, full size; later apps
-   are ordinary Linux windows tiled by the Workspace's layout. When the place's app closes, the
-   place takes the next app opened.
-4. The Display place cannot be home: home is a Home page or Workspace 1.
-
-## Consequences
-
-- The glossary's "no Display page" and "avoid: Display place" give way to **Display place** as the
-  name of this opt-in place; the display window keeps its meaning for X11 without one.
-- `PageKind.DISPLAY` is not revived for the wall: the place is the tiling stack's.
-- The open points (how it is added, where it may stand, how it leaves, the empty place, one at most)
-  are listed in `project-docs/active/display-place-2026-12-10.md`.
+1. **A Display place may stand among the Workspaces**, without a number, reached like any other. The user adds it in Overview where they want it. No install has one by itself, and there is one at most.
+2. **With X11 the Display shows there** in place of a pane of a Workspace. Without the place it opens as a pane beside the one in focus.
+3. **With Wayland it holds the first Linux app opened**, full size. Later ones are ordinary panes, and an emptied place takes the next app.
+4. **It holds one pane, full size**, which is not split or floated, and nothing can be dropped on it. Empty, it shows the installed apps.
+5. **Removing it closes nothing**: its pane goes to the Workspace in front.

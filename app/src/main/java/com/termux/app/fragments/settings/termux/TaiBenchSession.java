@@ -44,7 +44,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The benchmark run, app-scoped: a run outlives the screen that started it. One worker thread
- * downloads the models that need downloading (spec decision 2), then calls
+ * downloads the models that need downloading, then calls
  * {@link TaiBenchHost#benchRun}, which blocks while the runtime streams; every event is posted to
  * the main thread, folded into the one {@link TaiBenchRunState}, and the attached listeners
  * (the Run screen, while it is open) are told. Re-opening the benchmark while a run is going

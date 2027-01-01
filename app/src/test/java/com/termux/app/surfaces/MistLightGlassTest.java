@@ -38,7 +38,7 @@ import java.util.Map;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class MistLightGlassTest {
 
-    /** A Look names Global's opacity by its grid key (ADR 0017, W4b), not the preference key. */
+    /** A Look names Global's opacity by its grid key (ADR 0031), not the preference key. */
     private static final String OPACITY_KEY =
         SurfacePresets.cellKey(null, SurfaceProperty.OPACITY);
 

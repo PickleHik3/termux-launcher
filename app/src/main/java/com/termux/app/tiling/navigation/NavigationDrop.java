@@ -7,8 +7,7 @@ import java.util.List;
 import java.util.TreeMap;
 
 /**
- * Where a pane carried in navigation mode lands (#433; spec "Moving around", ADR 0045 §2 with
- * ADR 0048's windows): dropped on another pane's left, right, top or bottom half it takes that side
+ * Where a pane carried in navigation mode lands (ADR 0048 §2): dropped on another pane's left, right, top or bottom half it takes that side
  * (that window's pane splits); in its centre it joins it as a tab; in a gap between windows it becomes
  * a window of its own there. A place with no panes takes it as its first.
  *

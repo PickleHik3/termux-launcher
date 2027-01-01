@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * Turns a pasted fragment shader into source the GL compiler takes, under the Shadertoy contract
- * with ShaderEditor's names as aliases (spec shader-video-wallpapers-2026-11-09, decision 3). Pure.
+ * with ShaderEditor's names as aliases (ADR 0024). Pure.
  *
  * <p>Which dialect: a {@code #version} line decides when there is one (300 and up is GLSL ES 3.00,
  * anything lower is ES 1.00); without one a {@code void main()} is a ShaderEditor-style ES 1.00

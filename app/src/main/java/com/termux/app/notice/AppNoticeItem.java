@@ -21,10 +21,9 @@ public final class AppNoticeItem {
      * How long the pill keeps a notice, chosen by what the notice <em>is</em> rather than by how
      * severe it is.
      *
-     * <p>The app used to have three separate notice surfaces with three unrelated sets of timings —
-     * a terminal chip at 1400ms, a chord label at 950 and 2400, and this pill at 2600 and 3800 — so
-     * how long a message stayed depended on which corner it had been written for. One surface needs
-     * one scale, and the scale is the reading: a read-out is glanced at, a refusal is read.
+     * <p>One set of timings for every notice, so how long a message stays never depends on who
+     * wrote it. The scale is the reading: a read-out is glanced
+     * at, a refusal is read.
      */
     public enum Hold {
         /** What a key or a tool just did. Gone by the time the eye is back on the shell. */

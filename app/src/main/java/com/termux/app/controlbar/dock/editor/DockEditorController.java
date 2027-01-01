@@ -1836,7 +1836,7 @@ public final class DockEditorController {
     }
 
     /**
-     * When the Rows stepper's new bottom row shows (spec "Rows × columns and tall items"): always
+     * When the Rows stepper's new bottom row shows: always
      * when both keyboard states have room for it, else in the keyboard state in front.
      */
     @NonNull

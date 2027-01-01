@@ -47,8 +47,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The A-Z letters riding the Dock's Pinned apps row (the row's A-Z switch on): a finger on a letter
- * fills the row itself with the letter's apps, as v1 did, and lifting on one of them opens it. No
- * floating strip of its own; that is for letters standing alone.
+ * fills the row itself with the letter's apps, and lifting on one of them opens it. No floating
+ * strip of its own; that is for letters standing alone.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class,

@@ -56,7 +56,7 @@ public final class WidgetGridCaps {
 
     /**
      * The caps for the screen in its portrait form, {@code widthDp} by {@code heightDp} either
-     * way round, with a rim of {@code edgeDp}: one grid for both orientations (ADR 0020 §12), so
+     * way round, with a rim of {@code edgeDp}: one grid for both orientations (ADR 0020 §3), so
      * a turn of the screen, a keyboard or a sheet never changes the caps and never reflows.
      */
     @NonNull public static WidgetGridCaps forPortraitScreen(float widthDp, float heightDp,
@@ -87,7 +87,7 @@ public final class WidgetGridCaps {
     }
 
     /**
-     * The caps of the one grid (ADR 0020 §12), worked out once from the portrait wall: the
+     * The caps of the one grid (ADR 0020 §3), worked out once from the portrait wall: the
      * screen's long side less the portrait status bar and the dock at the largest icon step
      * ({@link #portraitDockChromeDp} of {@link #largestIconStepDp}), its short side across. The
      * same in both orientations and at every icon step: it never follows the wall last seen or
@@ -155,7 +155,7 @@ public final class WidgetGridCaps {
     }
 
     /**
-     * The caps of landscape's own grid (ADR 0020 §13), from the same screen the portrait caps
+     * The caps of landscape's own grid (ADR 0020 §4), from the same screen the portrait caps
      * read, turned: on a phone the long side less the side-bar dock at the largest icon step
      * across, the short side less the status bar tall; a tablet keeps its dock along the bottom.
      * The walls are {@link WidgetOrientationCells#wallsDp}'s, so a count this allows really does

@@ -53,7 +53,7 @@ public class WidgetSizeOptionsPolicyTest {
                 AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH));
     }
 
-    /** One grid for both orientations (ADR 0020 §12): both sizes at once, pushed on change. */
+    /** One grid for both orientations (ADR 0020 §3): both sizes at once, pushed on change. */
     @Test
     public void bothOrientationsGiveTheUnionAndBothSizesAndOnlyAChangeIsPushed() {
         WidgetSizeOptionsPolicy.Result first = WidgetSizeOptionsPolicy.calculateBoth(null,

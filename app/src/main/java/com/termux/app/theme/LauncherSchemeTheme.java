@@ -72,11 +72,9 @@ public final class LauncherSchemeTheme {
     /**
      * Whether the chrome is on the terminal's own scheme, and there is a scheme to drive it.
      *
-     * <p>Derived rather than chosen. There used to be a second control naming the chrome's colour
-     * source, which could disagree with the switch above it — chrome on the scheme while the
-     * terminal was on the wallpaper, or the reverse — and every combination but "both from the
-     * same place" is a launcher wearing two palettes at once. Turning wallpaper colours off is
-     * choosing the scheme, for the terminal and for the chrome together.
+     * <p>Derived rather than chosen. There is one control for the chrome's and the terminal's
+     * colours, so the two never wear different palettes. Turning wallpaper colours off is choosing
+     * the scheme, for the terminal and for the chrome together.
      */
     public static boolean isEnabled(@Nullable TermuxAppSharedPreferences preferences) {
         return preferences != null

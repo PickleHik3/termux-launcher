@@ -38,7 +38,7 @@ final class SoundPaths {
     static final String PID_FILE = RUNTIME_DIR + "/pid";
     /** What every prefix client is handed as {@code PULSE_SERVER}. */
     static final String PULSE_SERVER = "unix:" + SOCKET;
-    /** PulseAudio's own port, on loopback, for the proot distros (decision 5). */
+    /** PulseAudio's own port, on loopback, for the proot distros. */
     static final int TCP_PORT = 4713;
     /** What a distro's drop-in names as its {@code default-server}. */
     static final String PULSE_SERVER_TCP = "tcp:127.0.0.1:" + TCP_PORT;
@@ -47,7 +47,7 @@ final class SoundPaths {
     static final String STATE_DIR = PREFIX + "/var/lib/termux-launcher/sound";
     /** The server's cookie; a distro client proves it may connect over TCP with a copy of it. */
     static final String COOKIE = STATE_DIR + "/cookie";
-    /** The server's startup script, in place of Termux's {@code default.pa} (decision 2). */
+    /** The server's startup script, in place of Termux's {@code default.pa}. */
     static final String STARTUP_FILE = STATE_DIR + "/startup.pa";
     /** Where the server keeps its stream and device volumes. */
     static final String VOLUMES_DIR = STATE_DIR + "/state";
@@ -82,7 +82,7 @@ final class SoundPaths {
     /** The cookie's copy inside a distro, absolute there. */
     static final String DISTRO_COOKIE = "/etc/pulse/termux-launcher.cookie";
 
-    /** The user's own PulseAudio configuration (decision 7). */
+    /** The user's own PulseAudio configuration. */
     static final String USER_CONFIG_DIR = HOME + "/.config/pulse";
 
     /** Every file the launcher writes for sound carries this line, so "is it ours?" is a read. */

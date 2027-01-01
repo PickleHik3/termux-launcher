@@ -110,7 +110,7 @@ Each commit here fixed a slowdown. Don't bring one back:
   move what is already placed (`ControlBarLayout.ride`, `PlaceMorph`, `DockRoomMove`). Measure each place's Dock for that
   place, never from the one in front: Home's widgets were laid out again on every trip (`ab062e9ebb`).
 - **Keep measured words.** A redraw for an ink step or a press should measure none again (`cb9ad56140`). `DockModelDrawer` still does.
-- **Redraw only for what the bar shows.** Both bars used to redraw for readings neither had, at rest too (`d13c7e05b3`).
+- **Redraw only for what the bar shows.** A redraw for a reading the bar does not have costs power at rest too (`d13c7e05b3`).
 - **What keeps moving by itself needs an `ItemNode`** (Android 10 and later), as the song's title and the Assistant's sign have.
   Without one the whole bar was drawn again at each step (`95c8a0ba26`). Without its clipping box the glass beside it
   was made again: 42 ms a picture against 22 on the HTC test phone (`20c652e7e1`). A short motion should invalidate only
@@ -128,8 +128,8 @@ They are in `app/src/test/java/com/termux/app/controlbar/`. Start with `DockLimi
 
 | For | Read |
 |---|---|
-| One bar in place of dock, status row and extra keys | [0038](../adr/0038-one-control-bar.md) |
-| The layouts are the user's. Its amendments are the history of this page | [0051](../adr/0051-the-dock-is-three-layouts-of-buttons.md) |
+| One bar in place of dock, status row and extra keys | [0038](../adr/0038-one-dock.md) |
+| The layouts are the user's | [0051](../adr/0051-the-dock-is-layouts-of-buttons.md) |
 | Edit mode, and the Dock's place in it | [0052](../adr/0052-one-edit-mode.md), [0053](../adr/0053-edit-mode-shows-a-miniature.md) |
 | One design for the pinned apps | [0057](../adr/0057-the-pinned-apps-have-one-design.md) |
 | The Dock is how you move | [0073](../adr/0073-the-dock-is-how-you-move.md) |

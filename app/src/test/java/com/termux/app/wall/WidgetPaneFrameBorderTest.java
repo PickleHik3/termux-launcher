@@ -25,7 +25,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 /**
- * The Home page's frame. A Home page wears no borders (ADR 0008): whatever the glass and the
+ * The Home page's frame. A Home page wears no borders: whatever the glass and the
  * border preference say for the windows, the page draws no slab and no line, and the widgets
  * stand on the wallpaper as on any launcher.
  */

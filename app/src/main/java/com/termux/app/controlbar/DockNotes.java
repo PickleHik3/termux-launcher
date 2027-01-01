@@ -15,8 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What the Dock's Notifications item shows beyond the bell (spec dock-items-by-size-2026-12-09,
- * "Notifications"): the notifications in the shade newest first, the apps they come from in that
+ * What the Dock's Notifications item shows beyond the bell: the notifications in the shade newest first, the apps they come from in that
  * order, and those apps' icons. Immutable; made off the main thread by {@link DockNotesFeed}.
  */
 final class DockNotes {

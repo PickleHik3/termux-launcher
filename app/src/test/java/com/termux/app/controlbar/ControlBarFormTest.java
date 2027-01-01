@@ -49,7 +49,7 @@ public class ControlBarFormTest {
 
     @Test
     public void aWorkspacesBarIsOneRowARailOnALandscapePhoneAndARowOnAWideView() {
-        // Spec "The tiling wall", The Workspace bar.
+        // A Workspace's bar.
         assertEquals(ControlBarForm.ONE_ROW, ControlBarForm.of(false, false, false, true, false));
         assertEquals(ControlBarForm.RAIL, ControlBarForm.of(true, false, false, true, false));
         assertEquals(ControlBarForm.ONE_ROW, ControlBarForm.of(true, false, false, true, true));

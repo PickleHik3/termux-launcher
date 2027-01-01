@@ -32,7 +32,7 @@ public final class HomeGestureActions {
         /** The palette with the keyboard, as the swipe up opens it. */
         void openPalette();
         void openDrawer();
-        /** Goes to the Workspace (the old wall's Terminal page). */
+        /** Goes to the Workspace. */
         void goToTerminal();
         /** A terminal as a Float on the Home page in view, focused, the keyboard up. */
         void openFloatingTerminal();

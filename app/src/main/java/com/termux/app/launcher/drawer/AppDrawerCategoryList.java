@@ -16,8 +16,7 @@ import java.util.function.Function;
 
 /**
  * The categories one phone has, in their default order, under their current names: the built-ins
- * it kept (renamed or not) and the ones the user made. Immutable; every change returns a new list,
- * which {@code AppDrawerCategoryListStore} keeps.
+ * it kept (renamed or not) and the ones the user made. Immutable; every change returns a new list.
  *
  * <p>Also holds the built-ins this phone was never given ({@link #pending()}): a default shipped
  * after the phone first sorted its drawer is offered as a suggestion, not slipped into the list,

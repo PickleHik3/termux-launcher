@@ -6,7 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.List;
 
 /**
- * What a terminal tab says (spec section 04, decisions of 2026-11-29): the running program's short
+ * What a terminal tab says: the running program's short
  * name while a program runs ({@link #program}), else its folder, home-relative ({@code ~}); unknown is the fallback name.
  * Fitted to a tab, the folder loses its leading ancestors first ({@code …/src}), then its last
  * component is cut in the middle. Two tabs whose short labels would read the same each keep the

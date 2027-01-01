@@ -238,7 +238,7 @@ public final class TerminalActionDispatcher {
             case TOOL_PANE_TEXT_FIELD:
             case TOOL_AGENT_STATUS:
             case TOOL_AGENT_SESSION:
-            // Classic plumbing (the classic palette's rows, scripts).
+            // Commands for scripts.
             case TOOL_WINDOW_SELECT:
             case TOOL_WINDOW_RENAME:
             case TOOL_SESSION_RENAME:
@@ -786,8 +786,6 @@ public final class TerminalActionDispatcher {
                 }
                 case TOOL_APP_KEY_INSPECTOR:
                     return ok().put("keyInspectorOpen", host.toggleKeyInspector());
-                // The drawer these two bindings name is the sessions drawer: one panel out of the
-                // terminal's leading edge, which is what the pair always meant.
                 case TOOL_APP_OPEN_APP_DRAWER:
                     host.openAppDrawer();
                     return ok();

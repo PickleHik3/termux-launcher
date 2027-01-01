@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Decision 12: Android's audio focus for everything that plays through the launcher's server.
+ * Android's audio focus for everything that plays through the launcher's server.
  * <ul>
  *   <li>Focus is asked for while anything plays — a stream through the server, MPRIS or not, or
  *       a player that says it is playing — and given back when nothing does.</li>

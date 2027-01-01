@@ -6,7 +6,7 @@ import com.termux.app.place.layout.IconSize;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 /**
- * The cap the pinned-app count puts on the one icon size (ADR 0020 §3, developer 2026-11-01).
+ * The cap the pinned-app count puts on the one icon size (ADR 0020 §2, developer 2026-11-01).
  * Icons are one size everywhere, so a step is offered only where the dock's pinned apps fit at
  * it, with the least gap between them ({@link DockLayoutPolicy#MIN_ICON_GAP_DP}), in the style the dock wears (Docked or
  * Floating; developer, 2026-11-02): no dock has to shrink or clip an icon and the step drawn is

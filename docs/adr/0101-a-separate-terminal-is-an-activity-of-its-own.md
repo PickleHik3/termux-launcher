@@ -5,12 +5,9 @@ date: 2026-12-31
 
 # A separate terminal is an activity of its own
 
-Glossary: **Separate terminal**, **Open terminals**, **Shell reports**. Amends ADR 0037 §1.
-
-Every terminal stood in the launcher, and the launcher is one activity: on Android one card in
-Recents, or none when it is the home screen, and never half of a split screen beside another app.
-Discussion #509 asks for that half, on a foldable, for a session that is already running. The
-developer asked for it to open from a widget in any launcher and from a hold on the app's icon.
+The launcher is one activity: on Android one card in Recents, or none when it is the home screen, and
+never half of a split screen beside another app. Discussion #509 asks for that half, on a foldable, for
+a session that is already running.
 
 ## Decision
 

@@ -283,7 +283,7 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark 1", "mark 2"), heard);
     }
 
-    /** Developer decision 11-29: the bar-wide slide up no longer opens the Switcher; the tool is not tapped either. */
+    /** A slide up along the bar does not open the Switcher; the tool is not tapped either. */
     @Test public void aSlideUpFromAToolRaisesNothingAndTheToolIsNotTapped() {
         view.setOverviewTapEnabled(true);
         long t = SystemClock.uptimeMillis();
@@ -297,7 +297,7 @@ public class ControlBarViewTest {
      * Developer decision, pong round 4: a sideways swipe on the marks' row goes one pane along
      * from the focused one (window 1 here), through the bar's real touch path, and a slide up from
      * it raises nothing (the Switcher lives on the four-arrow button). The windows' tabs take the
-     * item's spare width (spec dock-item-sizes-and-forms-2026-12-12), so the swipe is one that
+     * item's spare width, so the swipe is one that
      * stays inside a tab: it reaches no other window's, and still steps one along.
      */
     @Test public void aSidewaysSwipeOnTheMarksRowGoesOnePaneAlong() {
@@ -1443,7 +1443,7 @@ public class ControlBarViewTest {
         return new android.graphics.PointF(cell.centerX(), cell.centerY());
     }
 
-    /** Developer decision 11-29: a tap on the four-arrow button still toggles navigation mode. */
+    /** A tap on the four-arrow button toggles navigation mode. */
     @Test public void aTapOnTheFourArrowButtonTogglesNavigation() {
         android.graphics.PointF nav = nav();
         tap(nav.x, nav.y);

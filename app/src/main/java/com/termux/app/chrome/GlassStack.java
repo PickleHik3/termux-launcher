@@ -262,7 +262,7 @@ public final class GlassStack {
             cornerRadiusPx, fancierLook);
     }
 
-    /** The keyboard's glass on one half of the wall, which may hold its own values (ADR 0013). */
+    /** The keyboard's glass on one half of the wall, which may hold its own values. */
     @NonNull
     public static Spec keyboard(@NonNull TermuxAppSharedPreferences preferences,
                                 int pageId, float dockAlpha,

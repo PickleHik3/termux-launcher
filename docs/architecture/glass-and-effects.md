@@ -60,7 +60,7 @@ Packages are under `app/src/main/java/com/termux/app/`.
 - The Dock, the bars and the keyboard wear a **case** (`RetroCase`), painted by `RetroCaseSkin` alone. Ask it for a slab, a well, a key or a display;
   never draw plastic in a view. Null is the whole off-switch.
 - `RetroStage` fades the case and the lines together with the slide, from Home to a Workspace.
-- An effect never resizes a terminal.
+- An effect never resizes a pane's terminal. A Terminal widget in a case is resized once where the Look's corners are under 18 dp.
 - A new effect answers to something that happened and ends. One that runs by itself is off until chosen, and stops out of sight.
 - A new glass, battery or motion setting gets a line in `EffectsPreset`, or a reason in `EffectsPresetTest` why not.
 
@@ -85,10 +85,10 @@ Packages are under `app/src/main/java/com/termux/app/`.
 | One stored frame, and its bend | [0004](../adr/0004-every-glass-surface-samples-the-shared-frame.md), [0005](../adr/0005-fancier-glass-refracts-the-shared-frame.md) |
 | One picture for life, and the kinds | [0029](../adr/0029-each-glass-surface-keeps-one-picture.md) |
 | Glass as a physical slab, and its numbers | [0033](../adr/0033-glass-is-a-physical-material.md) |
-| One look, and the tiers | [0031](../adr/0031-the-chrome-wears-one-look-a-page-carries-what-differs.md) |
+| One look, and the tiers | [0031](../adr/0031-one-look-and-what-may-differ.md) |
 | Wearers, and one way in | [0063](../adr/0063-glass-is-resolved-per-wearer-and-handed-out-by-the-service.md) |
 | Live only where it shows something | [0067](../adr/0067-glass-goes-live-only-where-something-is-beneath-it.md) |
 | Words that stay readable | [0014](../adr/0014-legibility-is-one-contract.md) |
 | Memory | [0065](../adr/0065-the-launcher-judges-memory-pressure-itself.md) |
-| Screen effects and their case | [0070](../adr/0070-a-screen-effect-is-one-layer-over-the-screen.md), [0074](../adr/0074-a-crt-makes-the-chrome-a-television-set.md), [0077](../adr/0077-every-screen-effect-dresses-the-controls.md), [0100](../adr/0100-a-screen-effects-controls-are-as-see-through-as-their-glass.md) |
+| Screen effects and their case | [0070](../adr/0070-each-pane-is-a-screen-of-its-own.md), [0074](../adr/0074-a-crt-makes-the-chrome-a-television-set.md), [0077](../adr/0077-every-screen-effect-dresses-the-controls.md), [0100](../adr/0100-a-screen-effects-controls-are-as-see-through-as-their-glass.md) |
 | Presets | [0071](../adr/0071-an-effects-preset-names-the-switches.md) |

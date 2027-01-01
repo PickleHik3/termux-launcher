@@ -340,7 +340,7 @@ final class DeviceControlRoutes {
     // ----------------------------------------------------------------------------------- layout
 
     /**
-     * {@code launcherctl layout get|set <kind>} (ADR 0020 §10): {@code {"op":"get","kind":k}}
+     * {@code launcherctl layout get|set <kind>} (ADR 0020 §6): {@code {"op":"get","kind":k}}
      * answers {@code {"ok":true,"kind":k,"layout":{...}}}; {@code {"op":"set","kind":k,
      * "layout":{...}}} validates the document (400 naming the field), writes it whole on the main
      * thread through {@link LayoutCommand}; the screen hears the write.

@@ -166,7 +166,7 @@ public class SettingsSearchIndexTest {
     }
 
     /**
-     * The old Look page's rows live in the Appearance editor now (spec §4). Each is still found by
+     * The old Look page's rows live in the Appearance editor now. Each is still found by
      * its title, and the hit names the Appearance door, which opens the editor.
      */
     @Test

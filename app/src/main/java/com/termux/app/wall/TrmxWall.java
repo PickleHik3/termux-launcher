@@ -21,8 +21,8 @@ public final class TrmxWall {
 
     /**
      * The id the AI page's cell goes by: the wall's own Assistant page when it has one (its chats
-     * are the Assistant's either way, ADR 0022), else a kind id of the wall's. Nothing is written
-     * into the wall's pages for it: v1's order stays the user's (ADR 0043 §6).
+     * are the Assistant's either way), else a kind id of the wall's. Nothing is written
+     * into the wall's pages for it: their order is the user's.
      */
     public static int aiPageId(@Nullable WallPages pages) {
         WallPages.Page assistant = pages == null ? null : pages.assistant();

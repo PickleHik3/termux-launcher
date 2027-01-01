@@ -8,8 +8,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * The pure rules the feature callers share when they talk to {@link TaiManager} (tai-device-tiers
- * spec §4.5): which requests go to the remote provider, the private flag that keeps the user's
+ * The pure rules the feature callers share when they talk to {@link TaiManager}: which requests go to the remote provider, the private flag that keeps the user's
  * system prompt out of a request, the field that names a request's feature, the body the
  * app-category sort sends, and what a sort leaves loaded. How anything loads is the feature's
  * {@link TaiFeaturePlan}. Kept apart from {@code TaiManager} so each rule is a plain function to test.
@@ -124,7 +123,7 @@ public final class TaiCallerRequests {
     }
 
     /**
-     * What a sort does with the runtime once done (the feature load plan's residency, decision 7):
+     * What a sort does with the runtime once done (the feature load plan's residency):
      * {@code UNLOAD} the model it loaded, {@code KEEP} when it loaded none. The model that was resident
      * before is never reloaded; the next feature loads what it needs.
      */

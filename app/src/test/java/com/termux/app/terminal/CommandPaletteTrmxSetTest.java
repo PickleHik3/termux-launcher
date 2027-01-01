@@ -32,9 +32,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The rows the palette leads with from the Trmx control bar's search (#435, Trmx decisions
- * 2026-11-28): the sections, their order and the filter (moved from the retired bar search), the
- * words at a row's end, and the rows the Trmx host runs.
+ * The rows the palette leads with from the Trmx control bar's search (#435): the sections, their
+ * order and the filter, the words at a row's end, and the rows the Trmx host runs.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
@@ -240,7 +239,7 @@ public class CommandPaletteTrmxSetTest {
             row(CommandPaletteTrmxSet.Section.ALL_APPS, null), "", Collections.emptyMap()), host, apps));
         assertTrue(CommandPaletteTrmxSet.runHostRow(CommandPaletteTrmxSet.entryFor(context,
             row(CommandPaletteTrmxSet.Section.LINUX, firefox), "", Collections.emptyMap()), host, apps));
-        // The strip's app chips are v1 app rows; they open the same way.
+        // The strip's app chips open as the app rows do.
         assertTrue(CommandPaletteTrmxSet.runHostRow(
             TerminalCommandPalette.appEntry(context, firefox, Collections.emptyMap()), host, apps));
         assertEquals(Arrays.asList("edit", "drawer", "open Firefox", "open Firefox"), host.calls);

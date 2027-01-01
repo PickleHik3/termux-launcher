@@ -125,9 +125,9 @@ public final class DockLayoutPolicy {
         return Math.max(minPx, Math.min(Math.max(minPx, usablePx), candidate));
     }
 
-    /** The least gap between two pinned icons of the one icon size (spec §8a). */
+    /** The least gap between two pinned icons of the one icon size. */
     public static final float MIN_ICON_GAP_DP = 4f;
-    /** The least side inset of a Docked (full-width) dock, from the screen edge (spec §8a). */
+    /** The least side inset of a Docked (full-width) dock, from the screen edge. */
     public static final float DOCKED_MIN_SIDE_INSET_DP = 16f;
 
     /**

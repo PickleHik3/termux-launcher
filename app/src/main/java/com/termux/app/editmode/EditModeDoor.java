@@ -8,8 +8,7 @@ import com.termux.app.things.ThingIds;
 
 /**
  * The doors into edit mode from outside the launcher's screen: Settings search
- * ({@code EditModeSearch}), whose hit on a look opens edit mode on that look's card (spec "Edit
- * mode and Settings"), through the Intent {@code SettingsEditorDoors.editModeIntent} builds.
+ * ({@code EditModeSearch}), whose hit on a look opens edit mode on that look's card, through the Intent {@code SettingsEditorDoors.editModeIntent} builds.
  * Offered only while the Trmx desktop is switched on.
  */
 public final class EditModeDoor {

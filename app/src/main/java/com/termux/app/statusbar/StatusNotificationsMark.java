@@ -3,7 +3,7 @@ package com.termux.app.statusbar;
 import androidx.annotation.NonNull;
 
 /**
- * The status bar's notifications mark (editor-redesign §2, Status bar > Indicators): a bell and
+ * The status bar's notifications mark: a bell and
  * the count of the notifications waiting, the same ones the dock badges its icons with
  * ({@code LauncherNotificationBadgeStore}). Pure, so a JVM test holds it.
  */

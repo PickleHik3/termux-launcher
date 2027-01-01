@@ -466,7 +466,7 @@ public final class LauncherToolRegistry {
     public static final String TOOL_PANE_WRITE = "pane.write";
     public static final String TOOL_PANE_READ = "pane.read";
 
-    // Classic plumbing: no title, offered nowhere; the classic palette's rows and scripts run them.
+    // Commands for scripts: no title, offered nowhere.
     public static final String TOOL_WINDOW_SELECT = "window.select";
     public static final String TOOL_WINDOW_RENAME = "window.rename";
     public static final String TOOL_SESSION_RENAME = "session.rename";
@@ -595,7 +595,7 @@ public final class LauncherToolRegistry {
             "Delete a durable terminal workspace file.",
             schemaObject().withString("name", "Workspace file name without .json", true).build(),
             ToolRisk.HIGH, true, ToolExecutor.TERMINAL);
-        // Classic's chords: the vertical arrows and N/P step sessions there, its Workspace's own.
+        // The chords step among Workspaces.
         addUi(map, TOOL_WORKSPACE_NEXT,
             "Go to the next Workspace.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
@@ -1007,8 +1007,7 @@ public final class LauncherToolRegistry {
             // On Home it goes into Search, where typing goes.
             ON_EVERY_PLACE);
 
-        // Classic plumbing, offered nowhere: the classic palette's jump and rename rows and
-        // scripts still run them. They go with the classic panes (ADR 0054).
+        // Commands for scripts, offered nowhere (ADR 0054).
         add(map, TOOL_WINDOW_SELECT,
             "Switch to a window by its zero-based index in the current session.",
             schemaObject()

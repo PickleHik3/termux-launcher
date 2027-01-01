@@ -30,7 +30,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * What the platform allows, apart from RAM (tai-device-tiers spec §2): the ABI, the Android version
+ * What the platform allows, apart from RAM: the ABI, the Android version
  * and the GPU path. {@link TaiTierPolicy} intersects its table with this; the platform can only
  * take things away.
  *
@@ -208,7 +208,7 @@ public final class TaiPlatformCaps {
         return abis.contains("arm64-v8a") && sdkInt >= TaiDeviceCapabilities.MNN_SDK_MINIMUM;
     }
 
-    // ---------------------------------------------------------------- classification (spec §2.2)
+    // ---------------------------------------------------------------- classification
 
     /**
      * The GPU verdict for the raw facts. Order: the Pixel 10 rule, then a missing OpenCL driver (both
@@ -333,7 +333,7 @@ public final class TaiPlatformCaps {
     /**
      * The labels for the CPU features in a {@code /proc/cpuinfo} {@code Features} line:
      * {@code dotprod} (asimddp), {@code i8mm}, {@code sme2}. Labels only: XNNPACK and MNN pick their
-     * kernels at run time, so nothing here gates anything (spec §2.3).
+     * kernels at run time, so nothing here gates anything.
      */
     @NonNull
     static Set<String> parseCpuFeatures(@Nullable String featuresLine) {

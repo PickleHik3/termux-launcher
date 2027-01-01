@@ -270,7 +270,7 @@ final class CategorySortDialogs {
             : plan.remote ? context.getString(R.string.settings_app_drawer_category_sort_paste_warning)
             : context.getResources().getQuantityString(R.plurals.settings_app_drawer_category_sort_on_device_warning,
                 plan.estimatedMinutes(preview.pending), plan.estimatedMinutes(preview.pending));
-        // A large model may make Android close cached background apps (tai-device-tiers spec section 4.4).
+        // A large model may make Android close cached background apps.
         if (onDeviceNote != null && plan.warnBackground) {
             onDeviceNote += "\n" + context.getString(R.string.tai_warn_background_apps);
         }

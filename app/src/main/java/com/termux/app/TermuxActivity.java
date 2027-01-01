@@ -243,8 +243,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     TerminalView mTerminalView;
 
     // ---- Split-pane model ----
-    // A "tab" = one primary session, the unit the sessions drawer lists. Each tab owns a recursive
-    // binary pane tree (tmux-style, unlimited splits) managed by mPaneController. Non-primary pane
+    // A "tab" = one primary session. Each tab owns a recursive binary
+    // pane tree (tmux-style, unlimited splits) managed by mPaneController. Non-primary pane
     // sessions are not listed.
     /** Recursive pane-tree engine; source of truth for panes/windows. */
     private com.termux.app.terminal.TerminalPaneController mPaneController;
@@ -478,7 +478,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What every desktop shell tells: its mark and its foreground. Null without the desktop. */
     @Nullable private com.termux.app.terminal.shellwatch.ShellWatch mShellWatch;
-    /** Built once; read live by the notice pill and the sessions drawer. */
+    /** Built once; read live by the notice pill and the sheets. */
     @Nullable private TerminalDress.Source mTerminalDressSource;
     /** Runs a bare Super tap's search toggle after the key event is done (#435). */
     private final Handler mSuperTapHandler = new Handler(Looper.getMainLooper());
@@ -580,7 +580,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The room each page of the wall leaves under its content at rest. */
     private final com.termux.app.place.RestRoom mRestRoom =
         new com.termux.app.place.RestRoom(new RestRoomHost());
-    /** The sheets' own code (chrome.sheets.SheetsController; ADR 0018 wave H, D17). */
+    /** The sheets' own code ({@link com.termux.app.chrome.sheets.SheetsController}). */
     private final com.termux.app.chrome.sheets.SheetsController mSheets =
         new com.termux.app.chrome.sheets.SheetsController(new SheetsControllerHost());
     /** Something was moved or faded during this slide, so settle has transforms to put back. */
@@ -951,7 +951,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** The long-press popup on the dock, the status bar and the keyboard (editor-redesign §3). */
+    /** The long-press popup on the dock, the status bar and the keyboard. */
     private final com.termux.app.surfaces.SurfaceLongPress mSurfaceLongPress =
         new com.termux.app.surfaces.SurfaceLongPress(new SurfaceLongPressHost());
 
@@ -1010,8 +1010,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The bar's own view in its host away from the dock, built the first time it is needed. */
     @Nullable private AzScrubRowView mAzBarHostRowView;
     /**
-     * Home's A–Z letters as a row of the control bar's card, when they stand at the bottom
-     * (Trmx decisions 2026-11-28): laid out over the bar's bottom band, shown and moved by
+     * Home's A–Z letters as a row of the control bar's card, when they stand at the bottom: laid out over the bar's bottom band, shown and moved by
      * the bar.
      */
     @Nullable private AzScrubRowView mAzJoinedRowView;
@@ -1321,7 +1320,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static volatile boolean sPendingStyleReloadRecreateActivity = true;
     /**
      * This process has started its first shell, or settled that its cold start keeps the
-     * Terminal empty (slice 9). The Terminal may be empty after that (ADR 0008): an empty
+     * Terminal empty (slice 9). The Terminal may be empty after that: an empty
      * session list then means the user closed everything, and an activity coming back
      * (recreation, a second launch) starts nothing behind Home. A fresh process is a cold start:
      * it keeps an autosaved empty Workspace, or gets its shell as always — the bootstrap, the
@@ -1409,7 +1408,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The system keyboard's bottom inset as last dispatched, 0 while it is down. */
     private int mLastDispatchedImeBottomPx;
     /**
-     * The bottom stack the last geometry pass applied, as Stack layout answered it (ADR 0011):
+     * The bottom stack the last geometry pass applied, as Stack layout answered it:
      * the one record every reader of the stack's numbers reads, instead of a cache apiece. Null
      * until the first pass, so that pass always counts as a change.
      */
@@ -2429,8 +2428,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * What the terminal is wearing, for everything the launcher draws on top of it: the notice pill
-     * and the sessions drawer read the same numbers, so the two can never disagree about the radius
-     * or the fill.
+     * and the sheets read the same numbers, so they never disagree about the radius or the fill.
      */
     @NonNull
     private TerminalDress.Source terminalDressSource() {
@@ -3269,7 +3267,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The upgrade nudge (appearance overhaul §6), once it is due: only on a Home page, after the
+     * The upgrade nudge, once it is due: only on a Home page, after the
      * setup wizard and its cards, never over a terminal; else it waits for the next resume.
      */
     private void showGlassResetNudgeIfDue() {
@@ -5075,7 +5073,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The self-drawn backdrop covers that background, so it carries the same dim over its own
         // frame — set here, with the root's, so the two can never read differently.
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.setDimColor(color);
-        // Soft wallpaper's blur half rides on the same view (SPEC §3.4); its dim is in color.
+        // Soft wallpaper's blur half rides on the same view; its dim is in color.
         com.termux.app.surfaces.SoftWallpaper.apply(mWallpaperBackdropView, mPreferences);
     }
 
@@ -5159,7 +5157,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @androidx.annotation.ColorInt private int mSystemWallpaperHint = Color.TRANSPARENT;
 
     /**
-     * What the chrome's ink assumes the wallpaper is until it has read one (editor-redesign §8):
+     * What the chrome's ink assumes the wallpaper is until it has read one:
      * the system's description while the launcher shows the system wallpaper, which is the case
      * where the launcher may not be able to read it; transparent otherwise, so the launcher's own
      * picture is never described by someone else's colours.
@@ -5458,7 +5456,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mLookIdOverride = NO_LOOK;
 
     /**
-     * The id the chrome's look values are read under now (ADR 0015 §6): the page's it stands on.
+     * The id the chrome's look values are read under now: the page's it stands on.
      * Unlike the shape, which Home wears only with a Home layout of its own, look values are always
      * held per half; until a half is edited both answer the same numbers.
      */
@@ -5755,7 +5753,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Whether a settle from {@code from} onto {@code to} crosses between halves of the wall whose
-     * look values differ (ADR 0013), which the chrome must be dressed again for.
+     * look values differ, which the chrome must be dressed again for.
      */
     private boolean looksDifferAcross(@NonNull com.termux.app.page.PageKind from,
                                       @NonNull com.termux.app.page.PageKind to) {
@@ -6136,7 +6134,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The Blur the keyboard's frame is taken at: its own, or the bare window's in front where that
-     * is blurrier, as the keyboard sees through it (spec bare-window-glass). A frame that bends
+     * is blurrier, as the keyboard sees through it. A frame that bends
      * then bends the window's frost under its edge and rim, as the Dock's does, rather than
      * having the window's glass laid over it.
      */
@@ -7367,7 +7365,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Asks the keyboard band (appearance-layout-editor SPEC §2) what the host's glass has to become
+     * Asks the keyboard band what the host's glass has to become
      * for a letter key's and a function key's label to read on their caps, and names the band for
      * the surface to draw that veil. Measured at the host's laid-out rect, which ignores the
      * stack's travel and the editor's scale alike; null, and no veil, before the host is laid out
@@ -9397,7 +9395,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mWallpaperFactsFile != null && !mWallpaperFactsFile.equals(getManagedWallpaperExactFile()))
             refreshWallpaperSourceFacts();
         mChrome.onConfigurationChanged();
-        // The Home card edits the orientation in hand (ADR 0020 §13): its steppers turn with it.
+        // The Home card edits the orientation in hand (ADR 0020 §4): its steppers turn with it.
         mEditMode.refreshFromOutside();
         scheduleOrientationGeometryPass();
     }
@@ -10178,7 +10176,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * home screen. The host, the page and the controller all follow this one answer.
      */
     private boolean isWidgetsPageWanted() {
-        // Home's grid is always built (ADR 0008): neither the widget pane switch nor Use as takes
+        // Home's grid is always built: neither the widget pane switch nor Use as takes
         // it off, so switching Use as back to Home screen finds it ready. Use as only takes the
         // page off the wall's row (homePagesShown).
         return mPreferences != null;
@@ -10197,7 +10195,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The page kinds the arranged page list holds, in the order of their first page: the key
-     * row's wall keys are on the row iff their kind is here (ADR 0016 section 7), whatever page
+     * row's wall keys are on the row iff their kind is here (ADR 0015), whatever page
      * the wall is on and whether or not the display has ever run.
      */
     @NonNull
@@ -10305,7 +10303,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return changed;
     }
 
-    /** The Dock card's A–Z Show (editor-redesign §4). */
+    /** The Dock card's A–Z Show. */
     @NonNull
     private com.termux.app.launcher.az.AzShowMode azShowMode() {
         return com.termux.app.launcher.az.AzShowMode.of(
@@ -10370,7 +10368,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int gravity = params.gravity;
         if (column && mControlBar != null) {
             // Under Trmx a side column's letters are grouped toward the bottom of the screen, a
-            // compact column ending above the control bar (Trmx decisions 2026-11-28).
+            // compact column ending above the control bar.
             int[] grouped = trmxGroupedAzColumn(host);
             if (grouped != null) {
                 height = grouped[0];
@@ -10475,10 +10473,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The bar settled somewhere new (a form or rest changed: back on Home), or what held it let
-     * go (the drawer, the Surface editor, the Dock editor, which may hand back a bar of the same
-     * layout and so move nothing): a grouped side column ends above it again. Compares before
-     * it sets.
+     * The bar settled somewhere new (a form or rest changed: back on Home), or what held it let go
+     * (the drawer, the Dock editor, which may hand back a bar of the same layout and so move
+     * nothing): a grouped side column ends above it again. Compares before it sets.
      */
     void placeAzColumnOverBar() {
         FrameLayout host = findViewById(R.id.place_az_bar_host);
@@ -12792,7 +12789,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             // Columns and Rows are portrait's; landscape's own are the landscape ones below
-            // (ADR 0020 §13), and the card edits the orientation the screen stands in.
+            // (ADR 0020 §4), and the card edits the orientation the screen stands in.
             @Override public int columns() {
                 PlaceLayoutStore store = placeLayoutStore();
                 return store == null ? MIN_COLUMNS : store.widgetColumns(PlaceOrientation.PORTRAIT);
@@ -12853,7 +12850,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyGridChangeRestorably();
             }
 
-            // What the orientation in hand can show: its own caps (ADR 0020 §13).
+            // What the orientation in hand can show: its own caps (ADR 0020 §4).
             @Override public int maxColumns() {
                 if (mWidgetPaneController == null) return MAX_COLUMNS;
                 com.termux.app.launcher.widget.WidgetGridCaps caps = landscape()
@@ -12899,7 +12896,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPreferences != null) mPreferences.setAppLauncherBuiltinWidgetStyle(face);
             }
 
-            // Where the strip stands is the Dock layout's to say (spec az-engine-2026-12-10).
+            // Where the strip stands is the Dock layout's to say.
             @NonNull @Override public String azEdge() {
                 return azPlace();
             }
@@ -13744,8 +13741,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The launcher's preferences, with the three sizes reading through the layout.
      *
      * <p>The only thing these preferences resolve differently from the file is the dock's height,
-     * the keyboard's height and its chin: those are layout values of the orientation on screen
-     * (ADR 0001), and the same getters answer for it. The store is built here, before anything
+     * the keyboard's height and its chin: those are layout values of the orientation on screen,
+     * and the same getters answer for it. The store is built here, before anything
      * reads a look, because building it brings an older install's looks and layouts up to date.
      */
     @Nullable
@@ -13772,7 +13769,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A Home whose keyboard was always on (1.x) gets back the rows that keyboard took.
         boolean rowsReturned = mWidgetHostController.repository().hasGridRowSnapshot();
         if (rowsReturned) mWidgetHostController.repository().restoreGridRows();
-        // Each orientation its own grid, one widget layout (ADR 0020 §13): landscape's count
+        // Each orientation its own grid, one widget layout (ADR 0020 §4): landscape's count
         // where it holds one, portrait's where it follows. While both draw the same grid,
         // landscape wears portrait's layout as it is, under portrait's name, so a turn moves no
         // widget and an edit made turned sticks. When they differ, landscape is portrait's
@@ -14220,7 +14217,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * on the sizes, and the crops re-cut against their recorded radius. Clearing them here once made
      * every page change decode and blur the wallpaper again for each radius in use (measured on
      * Pong, 2026-09-07); page changes no longer come through here at all, since every place has the
-     * same sizes (ADR 0003).
+     * same sizes.
      */
     private void applySizedSurfaces() {
         Trace.beginSection("Place.applySizes");
@@ -14279,7 +14276,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // resizing the window the way it does on every other place.
         // Read off the place the chrome is committed to — the one the wall last settled on — not
         // the page the wall committed to at release: the geometry of the place being arrived at is
-        // applied once, at settle (ADR 0003), and a pass mid-slide must not apply it early. While
+        // applied once, at settle, and a pass mid-slide must not apply it early. While
         // the slide holds the content, whatever the stack lays out floats over it.
         boolean keyboardOverlays = mKeyboardTravel.holds()
             || KeyboardOverlayPolicy.overlays(mResting.kind(), pageLayout());
@@ -14715,7 +14712,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mDrawnIconDp = -1;
 
     /**
-     * The one icon size as it draws (ADR 0020 §3, developer 2026-11-01): the stored choice,
+     * The one icon size as it draws (ADR 0020 §2, developer 2026-11-01): the stored choice,
      * capped by the largest step the pinned apps fit at in the style the Dock
      * wears ({@link com.termux.app.dock.IconSizeCap}). The stored choice is kept, so
      * unpinning brings it back. Measured at the screen's smallest width, so a turn keeps it. A
@@ -15407,7 +15404,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Whether a finger on glass may light it ({@link com.termux.app.chrome.GlassTouchLight}): a
      * Fancier Glass motion, so only while the look is on, and stopped by lazy mode and battery
-     * saver as every other one is (SPEC §3). Reduced motion and the system's animator setting are
+     * saver as every other one is. Reduced motion and the system's animator setting are
      * the light's own to ask.
      */
     private boolean isGlassTouchLightAllowed() {
@@ -16005,7 +16002,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // terl-back: SEARCH
         // The search sits next: it owns typing and its keyboard.
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
-            // The command palette, the control bar's search (Trmx decisions 2026-11-28): it takes
+            // The command palette, the control bar's search: it takes
             // Back, keys and typing first, and closes on Home and pause.
             @Override public boolean onBack() {
                 com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
@@ -16398,7 +16395,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         // Last, so every surface above has had the stroke: on Home with the keyboard up, a typed
-        // character no binding took opens the palette with it (spec §5.2), and on the Assistant it goes into the
+        // character no binding took opens the palette with it, and on the Assistant it goes into the
         // message field. Code points only — a key event reaches here as one after the bindings have passed it by.
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
             @Override public boolean onBack() { return false; }
@@ -19720,7 +19717,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The keyboard swipe on a Home page (spec §5.1). Up is the palette gesture: the palette opens
+     * The keyboard swipe on a Home page. Up is the palette gesture: the palette opens
      * with its keyboard, and its close takes the keyboard it raised down again
      * ({@code TerminalCommandPaletteController.open}). Down closes an open palette, and with it its
      * keyboard.
@@ -20549,7 +20546,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (isWidgetsPageWanted()) {
             attachWidgetsPage();
         }
-        // The display window opens on demand (ADR 0008); a display already up — announced to the
+        // The display window opens on demand; a display already up — announced to the
         // activity this one replaces — is taken at once.
         if (com.termux.app.x11.X11DisplayReceiver.hasKeptAnnouncement()) buildDisplayWindow();
         // Refresh tlstore and the login greeting even if no X11 display ever opens.
@@ -20604,7 +20601,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // has stopped: the layout and the look are every place's, so the slide never
         // has anything to re-lay, and what is left — the keyboard, the touchpad, who
         // owns the phone's keyboard, which keys can act — lands in one pass at rest
-        // rather than in the release frame (ADR 0003). The dock and the keyboard have
+        // rather than in the release frame. The dock and the keyboard have
         // already travelled there with the slide; this is where what they showed
         // becomes the layout.
         settlePlaceChrome(page);
@@ -20739,14 +20736,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The build carries the embedded Linux display. Nothing switches it on (ADR 0008): a display
+     * The build carries the embedded Linux display. Nothing switches it on: a display
      * comes up on demand, in a window of the desktop.
      */
     public boolean isX11DisplayEnabled() {
         return com.termux.app.x11.X11ServerSupport.isAvailable(TermuxActivity.this) && mPreferences != null;
     }
 
-    // ---- The display window in the Terminal's row (ADR 0008, amended 2026-10-19) -----------
+    // ---- The display window in the Terminal's row -----------
 
     /**
      * Whether the window in front is the Display's: what mouse mode's touchpad, the keyboard's
@@ -21495,7 +21492,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The launcher's own drawer entries (ADR 0008): Terminal goes to the Terminal, Display opens
+     * The launcher's own drawer entries: Terminal goes to the Terminal, Display opens
      * the bare display.
      */
     private void installLauncherEntryRunner() {
@@ -22028,7 +22025,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Linux apps tapped in the drawer run on the display; this is what runs them. */
     private void installLinuxAppRunner() {
         if (!com.termux.app.x11.X11ServerSupport.isAvailable(TermuxActivity.this)) return;
-        // A display that announces itself with no window open opens one (ADR 0008).
+        // A display that announces itself with no window open opens one.
         mUnclaimedDisplayListener = this::claimKeptDisplay;
         com.termux.app.x11.X11DisplayReceiver.setUnclaimedListener(mUnclaimedDisplayListener);
         // The display's commands go in the prefix on every start, so a display can be started
@@ -22119,7 +22116,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return false;
                 }
                 // A terminal app is a terminal window, not the display: no display window, no
-                // X11LinuxAppRunner. It opens right after the current window (ADR 0008), and the
+                // X11LinuxAppRunner. It opens right after the current window, and the
                 // wall follows it to the Terminal — after the run, since with no window yet
                 // there is no Terminal on the row to go to before it.
                 closeAppDrawerForLinuxLaunch();
@@ -23335,7 +23332,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mode == com.termux.app.chrome.CameraHoleGeometry.Mode.CUSTOM, cutoutPx, room);
     }
 
-    /** The Switcher's seams (Trmx spec B): the tiling desktop's stack and focus, for a flick. */
+    /** The Switcher's seams: the tiling desktop's stack and focus, for a flick. */
     private final class SwitcherHost implements com.termux.app.controlbar.Switcher.Host {
         @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
 
@@ -24395,7 +24392,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!(pages instanceof android.widget.RelativeLayout) || bottomStack == null
             || bottomStack.getParent() != pages) return;
         android.widget.RelativeLayout host = (android.widget.RelativeLayout) pages;
-        // The Start in chosen under v1 lives in the wall's pages: Trmx takes it over once.
+        // The Start in that the wall's pages hold is taken over once.
         com.termux.app.upgrade.TrmxUpgrade.carryStartInOnce(this, mPreferences);
         mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
@@ -25674,7 +25671,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * A bare Workspace window's scrolled-away lines show under the top row through its Live glass
      * while that really runs, and in a Docked row's round corners; Floating on stored glass keeps
-     * plain ground there (spec bare-single-window 2026-12-16).
+     * plain ground there.
      */
     private void syncTopRowShowsHistory() {
         if (mTilingDesktop != null) mTilingDesktop.setTopRowShowsHistory(isDockedForm() || mLiveBlur);
@@ -25860,8 +25857,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The command palette, as the control bar's search and every other door opens it (#435; Trmx
-     * decisions 2026-11-28): its place host installed, so it lists the apps and opens them as the
+     * The command palette, as the control bar's search and every other door opens it (#435): its place host installed, so it lists the apps and opens them as the
      * desktop does.
      */
     @NonNull
@@ -26660,7 +26656,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openDrawer() {
-            // The sheet: v1's Default drawer over the place in front, ending above the bar.
+            // The sheet: the drawer over the place in front, ending above the bar.
             mSheets.openAppDrawerFromHome();
         }
 
@@ -27022,9 +27018,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Home's row as the tiling desktop asks about it and moves it. */
     private final com.termux.app.tiling.desktop.HomeRow mHomeRow = new com.termux.app.tiling.desktop.HomeRow() {
         @Override public void moveHome(float travel, @NonNull com.termux.app.tiling.StackStep step) {
-            // Home is v1's content column: it goes up by its own height (its bottom reaches under
-            // the control bar), so nothing of it jumps at the end of the slide. A translation each
-            // step; away, it is INVISIBLE too (no focus into a Home off the screen), set on change.
+            // Home's content column goes up by its own height (its bottom reaches under the control
+            // bar), so nothing of it jumps at the end of the slide. A translation each step; away,
+            // it is INVISIBLE too (no focus into a Home off the screen), set on change.
             View column = findViewById(R.id.terminal_content_column);
             if (column == null) return;
             // Sideways as far as the window is wide, where the Assistant's sheet reaches: the Workspaces' pages
@@ -27054,12 +27050,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mPaneWallController != null) mPaneWallController.goToHomePageAt(mHomeSeam.index(), slide && isVisible());
         }
 
-        // Home pages' Floats (#421) stand in v1's own float layer, carried with Home's pages.
+        // Home pages' Floats (#421) stand in Home's own float layer, carried with Home's pages.
         @Override @Nullable public ViewGroup homeFloatLayer() {
             return mPaneController == null ? null : mPaneController.homeFloatLayer();
         }
 
-        // By id, as v1's floats keep their page (homePageId): a page removed or moved keeps its Floats.
+        // By id (homePageId): a page removed or moved keeps its Floats.
         @Override @NonNull public java.util.List<Integer> homePageIds() {
             return wallPages().homePageIdsForRepository();
         }

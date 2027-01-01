@@ -29,7 +29,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** Where the bar's tools go (#424): the pane in front's own content first, never v1's pages. */
+/** Where the bar's tools go (#424): the pane in front's own content first. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class ControlBarTest {

@@ -81,8 +81,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * AI › Models: gets, downloads and manages every model on this phone (tai-device-tiers
- * spec §4), as one of three pages. <b>Add a model</b>: the device line, the live Downloads with pause,
+ * AI › Models: gets, downloads and manages every model on this phone, as one of three pages. <b>Add a model</b>: the device line, the live Downloads with pause,
  * resume, "start now", retry and cancel, the online model while none is set up, what the catalogue
  * offers, and the link bar for any other model. <b>One model's page</b>, opened from its row on
  * Settings › AI: the model with the functions that use it and its controls, and Stop or Unload while it
@@ -898,7 +897,7 @@ public class TaiModelCentreFragment extends Fragment
 
     /**
      * Add a model's list: the catalogue as "Suggested for this phone" and "Also available", minus what
-     * is installed or downloading. Image generation has no group (spec §3.6). Each entry says its size, how it fits this phone and what
+     * is installed or downloading. Image generation has no group. Each entry says its size, how it fits this phone and what
      * it can serve.
      */
     private void addGetModels(@NonNull Context context, @NonNull List<TaiModelCentreAdapter.Item> items,
@@ -1883,7 +1882,7 @@ public class TaiModelCentreFragment extends Fragment
 
     /**
      * The confirmation text, with the functions that use the model and what each falls back to
-     * appended when the model is in use (spec §4.2).
+     * appended when the model is in use.
      */
     @NonNull
     private String deleteMessage(@NonNull Context context, @NonNull String plain, @NonNull String modelId) {

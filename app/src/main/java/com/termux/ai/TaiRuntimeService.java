@@ -63,7 +63,7 @@ public final class TaiRuntimeService extends Service {
 
     /**
      * The serial lane for native work: chat and completion generations with their ids and
-     * priorities (ADR 0027 §4), and loads, keep warm, embeddings, tokenize, preflight and the
+     * priorities (ADR 0027 §3), and loads, keep warm, embeddings, tokenize, preflight and the
      * benchmarks as plain jobs at normal priority, all one at a time in the order they came. It is
      * the runtime-process TaiManager's own queue ({@link TaiManager#runtimeQueue}), so a direct
      * in-process generation is ordered against it too; it lives with the process, not the service.

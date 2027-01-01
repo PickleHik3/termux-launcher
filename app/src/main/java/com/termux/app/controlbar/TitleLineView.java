@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A bare window's title line (spec bare-single-window 2026-12-16) in the chrome layer, behind the
+ * A bare window's title line in the chrome layer, behind the
  * top row: it wears the row's glass, cut as {@link TitleLine} places it, and draws what the
  * window's own title bar holds (its name or tabs and the pane pill) where the window stands. It
  * takes no touch: a press falls through to the pane, whose bar stands right under it.

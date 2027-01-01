@@ -3,7 +3,7 @@ package com.termux.app.tiling.navigation;
 import androidx.annotation.NonNull;
 
 /**
- * Navigation mode's one finger (#433; spec "Moving around"): what a touch on the stack is while
+ * Navigation mode's one finger (#433): what a touch on the stack is while
  * the mode is on. A finger that moves past the slop pans the stack and settles when it lifts; one
  * that lifts where it landed is a tap; one held still on a pane for the long-press time picks
  * that pane up, and its lift drops it.

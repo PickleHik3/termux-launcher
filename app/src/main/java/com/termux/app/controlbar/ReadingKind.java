@@ -1,6 +1,6 @@
 package com.termux.app.controlbar;
 
-/** The readings the bar's reading slot can show (#428, spec "The control bar"). */
+/** The readings the bar's reading slot can show (#428). */
 public enum ReadingKind {
     CPU,
     RAM,

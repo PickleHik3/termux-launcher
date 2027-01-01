@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A carried pane let go (#433, ADR 0045 §2 with ADR 0048's windows): what the drop does to a stack
+ * A carried pane let go (ADR 0048 §2): what the drop does to a stack
  * and to the windows each of its Workspaces was last laid out with ({@code book}). The desktop runs it
  * on its own stack; {@link LandingPlan} runs it on a copy to show where the pane will land, so
  * the preview and the drop cannot disagree.

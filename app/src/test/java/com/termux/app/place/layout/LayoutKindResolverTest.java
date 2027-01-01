@@ -13,7 +13,7 @@ import org.junit.Test;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Which layout a page wears (ADR 0020 §1, spec §9 point 3; ADR 0025). */
+/** Which layout a page wears (ADR 0020 §1). */
 public class LayoutKindResolverTest {
 
     @Test
@@ -47,7 +47,7 @@ public class LayoutKindResolverTest {
     }
 
     /**
-     * The migration (ADR 0025): an install that holds its own Display and Assistant documents
+     * The migration: an install that holds its own Display and Assistant documents
      * wears the Terminal's on every Terminal page; the old documents read without harm and are
      * left in the file as they were, for a downgrade.
      */

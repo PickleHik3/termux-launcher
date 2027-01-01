@@ -26,7 +26,7 @@ import java.util.Arrays;
 
 /**
  * What the wallpaper's own view needs to draw a Layered photo beyond the photo frame it already
- * has (ADR 0047 point 9): a patch of the filled background over the subject's bounds, and the
+ * has (ADR 0047 point 8): a patch of the filled background over the subject's bounds, and the
  * subject mask over the same bounds as an alpha-only picture. The filled background differs from
  * the photo only where the subject was, so nothing else is held, and memory follows the subject's
  * size. The subject itself is not held either: it is the photo frame drawn through the mask.

@@ -64,9 +64,8 @@ public final class ThemeTemplates {
     /**
      * Every palette write and every template pass, on one thread, in the order they were scheduled.
      *
-     * <p>They used to be split — an executor in the activity's session client, another in
-     * {@code TermuxApplication}, and a third here for settings — so two refreshes could write the
-     * same two files at once and leave the stale one on disk, and a settings toggle could read those
+     * <p>Everything is written by this one executor: with more, two refreshes could write the same
+     * two files at once and leave the stale one on disk, and a settings toggle could read those
      * files while they were being rewritten. The applier orders the passes themselves, but nothing
      * ordered the writes underneath them. One thread does both.
      */

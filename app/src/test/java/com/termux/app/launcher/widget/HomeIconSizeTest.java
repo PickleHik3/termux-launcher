@@ -5,7 +5,7 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 /**
- * Home's icon size presets (editor-redesign §6): Small 48, Default 54 and Large 60 dp on the key
+ * Home's icon size presets: Small 48, Default 54 and Large 60 dp on the key
  * Settings › Home always used, an old percentage of the dock's 48 dp read as the preset nearest
  * the size it drew, and an unset key read as the 48 dp the old default drew.
  */

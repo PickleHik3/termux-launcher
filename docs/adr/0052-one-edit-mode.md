@@ -1,106 +1,21 @@
 ---
 status: accepted
 date: 2026-12-05
-amends: 0051 (the one door to the Dock editor), 0044 (the name and the place a Layered photo is made)
-amended-by: 0053 (the miniature, the strip of surfaces, the Dock arranged on a board); 2026-12-09 (rule 8: each status item stands in one place)
 ---
 
 # One edit mode
 
-Spec: `project-docs/active/one-edit-mode-2026-12-04.md` (design approved by the developer on
-2026-12-04), with its drawn design beside it. Builds on ADR 0031, ADR 0041 and ADR 0051. Applies
-under Terl; the non-Terl Appearance editor is left as it is.
-
-Four places changed things on the screen, each with its own touch handling, its own bar, its own
-Undo and its own picker: edit mode (the surfaces' cards), widget editing on Home, the Dock editor
-(a full screen of its own, ADR 0051 §7) and the wallpaper picker. A user holding empty space could
-not know which of them they would get, and a change made in one could not be undone from another.
+Looks, widgets, the Dock and the wallpaper each had an editor, with its own touch, bar and Undo. Who held empty space could not know which would open, and one could not undo what another did.
 
 ## Decision
 
-Spec sections "The rule: tap the thing" and "Decided (developer, 2026-12-04)".
+1. **One edit mode, where you tap the thing.** The wallpaper, a widget, the Dock, the keyboard and a page are all **things**. A tap picks one and raises its **card** low on the screen, with everything about it. One owner of touch hands each touch to what is under it.
+2. **One bar and one list of steps.** Back, what is picked, Undo, Revert, Done. Every change applies at once and is a step, up to 50, that goes back to the part it came from. The name of what is picked opens a list of everything, with a search.
+3. **The wallpaper alone is set on Done.** It shows in the launcher at once, and Back puts the old one back.
+4. **The Dock has a page of its own**, Edit Dock, in the same mode with the same steps: the real Dock at the bottom, and over it a list of what it can hold.
+5. **One Add sheet** for widgets, apps and pages. What replaces a thing takes its place and size.
+6. **Edit mode's own surfaces are solid**: bar, cards and list have to read over every wallpaper and every Look being tried. They take their look from one helper (`surfaces/EditSurfaceLook`), and a test fails on a background set elsewhere.
+7. **Pages and Workspaces are added, moved, renamed and removed in Overview**, and those are no steps of this Undo.
+8. **The Workspaces stand below Home or beside it**, as the user sets it.
 
-1. **One edit mode where you tap the thing.** Everything on the screen is a **thing**: the
-   wallpaper, the status bar, a widget, the Dock, a row of it, a button in it, the keyboard, a page,
-   the wallpaper clock. A tap selects the smallest thing under the finger and raises its **card**
-   low on the screen; a drag moves it; its handles size it; a hold on a second thing adds it to the
-   selection. A tap on empty space clears the selection. One touch owner in the editor layer
-   dispatches each touch to the thing under it.
-2. **A thing gets a card.** Widgets, the Dock, a Dock row and a Dock button are edited the same
-   way: tap, drag, handles, replace, bin. The Dock is edited the way widgets are, so ADR 0051's one
-   door to a full-screen Dock editor is now edit mode on the Dock (amended there). The Dock layout
-   edited is the one of the page in front; the layout pills go.
-3. **One bar and one journal.** The bar is always Add, the selection, Undo, Revert, Done. Every
-   change applies at once and goes into one journal of 50 steps that remembers which domain each
-   step belongs to and hands Undo back to it. Revert asks each domain to revert. Edit mode's six
-   chips go; the selection in the bar names the path (`Dock › Esc`) and opens a searchable list of
-   everything that has no place on screen.
-4. **The wallpaper is set on Done.** The picker lives in the Wallpaper card and the live screen is
-   the preview. A picked picture shows in the launcher at once, goes into Undo, and is set on the
-   phone once, on Done. Back leaves without setting it. This ends "no Done-only commit" for the
-   wallpaper picture; every other change still applies at once. "Layered photo" is called **Depth
-   effects** in the UI, switched on in the Wallpaper card on any managed photo.
-5. **One Add sheet** serves the widget picker, the Dock's picker and the pages' add. It opens on
-   what fits the selection, and a replace keeps the place, size and row.
-6. **Pinch in shows the pages**: the stack over its one wallpaper, where a page is dragged to
-   reorder, added, entered, or held for kind, name and delete.
-7. **Doors** open edit mode on a thing: holding empty Home (Edit, Add widget, Wallpaper | Float terminal,
-   Settings), a widget long press, Settings › Dock layout, Overview's Edit and search.
-8. **Where things sit are settings:** the status row stands in the Dock or at the top, never both;
-   Workspaces are Below Home (the default) or Beside it.
-
-## Consequences
-
-- **No bare surfaces.** Every edit surface takes its look from one helper
-  (`surfaces/EditSurfaceLook`): glass from the sheets' kind for the bar, cards, Add sheet, list,
-  pages view and Wallpaper card, registered once each with the glass service (ADR 0029); the
-  physical surface for chips, pills and notes; accent or ink strokes for rings and handles. A
-  source-rule test fails on a background set outside it (spec, "Looks").
-- **The status row is one row**, in the Dock or at the top, drawn at the top with the Dock's
-  glass kind; its items are offered only to the bar that holds it. `StatusPlacement` is its one
-  model.
-- **Workspaces are Below Home or Beside it**: one axis rule read by tiling, the pages view and the
-  wallpaper. Workspaces can be reordered; the waiting one stays last.
-- The Dock gets refusals as translated strings shown at the drop point, and a block's width and
-  readings live on its card.
-- Edit mode's overlays, `EditModeWallpaperPicker` and the Dock editor's own screen and touch
-  policy are removed; new activity-facing behaviour goes through a `ThingProvider` and a
-  `ThingCard`, not `TermuxActivity`.
-- A Workspace removed from the pages view is not an Undo step, and a Home page holding an app
-  widget cannot be put back by Undo (the widget id goes back to Android on removal).
-- Open, to measure on pong: Depth effects memory, glass under the cards, and Beside against the
-  Workspaces capsule swipe, edge swipes and keyboard transitions.
-
-## Amended 2026-12-08: the editor's surfaces are solid
-
-Spec: `project-docs/active/dock-editor-polish-2026-12-08.md`. Edit mode's bar, cards, list and the
-Dock's picking sheet wear the solid edit sheet, not the sheets' glass: their controls have to read
-over any wallpaper and any Look being tried, and the miniature is where the Look shows.
-`EditSurfaceLook` stays the one helper. A card's rows are set apart by even spacing, with no line
-between them, and the sheet's fill runs under the system navigation bar. In the miniature the Dock
-stands as it does outside the editor (the rows that hold something); every row and the page line
-belong to the board.
-
-## Amended 2026-12-09: each status item stands in one place
-
-Rule 8's first half is replaced. Status is no longer one row that stands in the Dock or at the
-top: each status item (Place chip, Window marks, CPU, Memory, GPU, Battery, Weather,
-Notifications, Text size, Clock, Now playing) is an item of Home's Dock layout and stands once,
-in a cell of the Dock or of the top row. The top row is a row of that layout which holds status
-items only and shows at the top of the screen while it holds anything. The status bar's card, its
-strip entry, its Position, Calm | Expressive, Glyphs | Values and readings switches are gone; one
-choice, Status look (Classic or Minimal), stands in the Layout tab's Grid row (amended
-2026-12-12: the choice is gone, the status items draw Classic only). `StatusPlacement`
-is read once more, to bring a saved layout forward: Top moves the row's items to the top row,
-Hidden leaves them on the table. Workspaces Below or Beside Home is unchanged
-(`project-docs/active/dock-editor-polish-2026-12-08.md`, "Status").
-
-## Amended 2026-12-24: no pages view
-
-Rule 6 is gone, with its pinch: Overview had taken over most of the pages view's work, and two places
-for the same pages were one too many (developer: "i think it was a left over from old code"). What only
-the pages view did moved to Overview: a held Home page or Workspace is dragged to its place in the
-order, a Workspace is renamed or closed whole from its row's menu, and a + after Home's last page adds
-one. In edit mode the buttons beside the miniature step through the Home pages and the Workspaces.
-Overview's changes are no steps of edit mode's Undo. The Add sheet's Pages still are: `PageAdds` and
-`PagesJournal` keep that part.
+New behaviour comes in through a `ThingProvider` and a `ThingCard`, not through `TermuxActivity`.

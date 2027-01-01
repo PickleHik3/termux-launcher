@@ -3,7 +3,7 @@ package com.termux.app.chrome;
 import androidx.annotation.NonNull;
 
 /**
- * The keyboard's shape in the Style on screen (ADR 0007): its corners, and the edges that carry
+ * The keyboard's shape in the Style on screen: its corners, and the edges that carry
  * rim light. A card (Floating, or the floating keyboard under either Style) is round at every
  * corner. Under Docked the keyboard stands flush with the screen, which rounds its own corners, so
  * only the top two are the keyboard's; beside a column of letters it is square there too.

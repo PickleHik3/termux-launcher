@@ -1,5 +1,5 @@
 ---
-status: accepted (built and merged 2026-12-17; no phone check is on record)
+status: accepted
 date: 2026-12-17
 ---
 

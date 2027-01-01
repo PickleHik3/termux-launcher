@@ -45,7 +45,7 @@ _Avoid_: dotfiles, config, bundle (the catalog kind that happens to hold it)
 
 **Standfirst**:
 The one line we write about an item: what it is for, in plain words, under its name.
-_Avoid_: tagline, summary (the catalog's `summary` column is the old one-line description)
+_Avoid_: tagline, summary (the catalog's column of that name is another text)
 
 **tlstore**:
 A simple store where prebuilt binaries for termux-launcher are distributed: the tools and configs

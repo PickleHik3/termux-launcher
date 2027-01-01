@@ -33,7 +33,7 @@ import java.util.Scanner;
 import java.util.TreeMap;
 
 /**
- * The upgrade matrix of ADR 0020 §7: each fixture under {@code layout-upgrade/} is a launcher
+ * The upgrade matrix of ADR 0020 §5: each fixture under {@code layout-upgrade/} is a launcher
  * store as a release left it (stable 1.2.2 at version 8, 1.3.0-pre.4 at 14, the v2 pre-releases
  * at 16). It goes through the whole migration chain, steps 1-16 then step 17, and the five
  * documents are compared field by field with {@code <fixture>-expected.json}: every field the
@@ -79,13 +79,13 @@ public class LayoutUpgradeMatrixTest {
      * choice; the seven pinned apps cap only what draws (developer, 2026-11-02). */
     @Test public void v2PhoneIconSize() throws Exception { check("v16-phone-icon-size"); }
 
-    /** Home's own icon size wins over the dock's at the fold (spec §8a). */
+    /** Home's own icon size wins over the dock's at the fold. */
     @Test public void v2HomeIconWins() throws Exception { check("v16-home-icon-wins"); }
 
     /** Five pinned apps: the phone's L is stored as folded. */
     @Test public void v2FivePinsKeepL() throws Exception { check("v16-five-pins-icon-size"); }
 
-    /** One grid for both orientations (ADR 0020 §12): the portrait count wins, landscape goes. */
+    /** One grid for both orientations (ADR 0020 §3): the portrait count wins, landscape goes. */
     @Test public void v2LandscapeGridDropped() throws Exception { check("v16-landscape-grid-dropped"); }
 
     /** 1.3.0-pre.4 with the shared dock on and Home's own layout's dock off: Home keeps it off. */
@@ -105,7 +105,7 @@ public class LayoutUpgradeMatrixTest {
         check("v16-no-minimal");
     }
 
-    /** Step 17 reads the flat keys and leaves every one of them as it was (ADR 0020 §8). */
+    /** Step 17 reads the flat keys and leaves every one of them as it was (ADR 0020 §5). */
     @Test
     public void theFlatKeysAreLeftAlone() throws Exception {
         JSONObject fixture = load("v16-home1-own-dock.json");
@@ -140,7 +140,7 @@ public class LayoutUpgradeMatrixTest {
         Layouts layouts = layouts();
         JSONObject expected = load(name + "-expected.json");
         for (LayoutKind kind : LayoutKind.values()) {
-            // A retired document (ADR 0025) is never written or read: the Terminal's is worn.
+            // A retired document is never written or read: the Terminal's is worn.
             if (kind.retired()) continue;
             JSONObject doc = expected.optJSONObject(kind.key);
             if (doc != null) compare(name + " " + kind.key, layouts.kind(kind), doc);
@@ -217,7 +217,7 @@ public class LayoutUpgradeMatrixTest {
     }
 
     /**
-     * Step 17 alone: the shared-chrome fold (ADR 0023 §1) has its own test, so it is marked done
+     * Step 17 alone: the shared-chrome fold has its own test, so it is marked done
      * here and the fixtures keep showing what step 17 wrote.
      */
     private void migrate() {

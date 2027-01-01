@@ -4,12 +4,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The layouts a page can wear (ADR 0020 §1, ADR 0025): Home's, the Terminal's, and
+ * The layouts a page can wear (ADR 0020 §1): Home's, the Terminal's, and
  * Terminal-minimal, which minimal mode wore until 2.0. The Terminal is every
  * page that is not Home: Terminal pages, Display pages and the Assistant page wear one layout
  * between them.
  *
- * <p>{@link #TERMINAL_MINIMAL} (#513), {@link #DISPLAY} and {@link #ASSISTANT} (ADR 0025) are
+ * <p>{@link #TERMINAL_MINIMAL} (#513), {@link #DISPLAY} and {@link #ASSISTANT} are
  * retired documents: no page wears them
  * and nothing writes them. They stay so the {@code layouts} file's old keys still parse and a
  * downgrade finds what it left.
@@ -18,9 +18,9 @@ public enum LayoutKind {
     HOME("home", "Home layout"),
     TERMINAL("terminal", "Terminal layout"),
     TERMINAL_MINIMAL("terminal_minimal", "Terminal minimal layout"),
-    /** Retired (ADR 0025): Display pages wear {@link #TERMINAL}. */
+    /** Retired: Display pages wear {@link #TERMINAL}. */
     DISPLAY("display", "Display layout"),
-    /** Retired (ADR 0025): the Assistant page wears {@link #TERMINAL}. */
+    /** Retired: the Assistant page wears {@link #TERMINAL}. */
     ASSISTANT("assistant", "Assistant layout");
 
     /** The document's key in the {@code layouts} file, and its name on the command line. */

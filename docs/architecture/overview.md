@@ -36,9 +36,9 @@ Packages are under `app/src/main/java/com/termux/`.
 
 | Area | Package | Start at | Decisions |
 |---|---|---|---|
-| [The Dock](dock.md) | `app/controlbar` | `ControlBar` | [0051](../adr/0051-the-dock-is-three-layouts-of-buttons.md) |
-| [Home's pages and the Assistant's page beside them](wall-and-workspaces.md) | `app/wall`, `app/page` | `PaneWallController` | [0015](../adr/0015-the-wall-is-a-list-of-pages.md), [0097](../adr/0097-a-place-is-a-column-and-a-row.md) |
-| [Workspaces, windows and panes](wall-and-workspaces.md) | `app/tiling` | `TilingStack` (the model), `desktop/TilingDesktopView` (the screen) | [0037](../adr/0037-every-shell-is-a-window.md), [0048](../adr/0048-a-workspace-is-a-row-of-bays.md) |
+| [The Dock](dock.md) | `app/controlbar` | `ControlBar` | [0051](../adr/0051-the-dock-is-layouts-of-buttons.md) |
+| [Home's pages and the Assistant's page beside them](wall-and-workspaces.md) | `app/wall`, `app/page` | `PaneWallController` | [0015](../adr/0015-home-is-a-list-of-pages.md), [0097](../adr/0097-a-place-is-a-column-and-a-row.md) |
+| [Workspaces, windows and panes](wall-and-workspaces.md) | `app/tiling` | `TilingStack` (the model), `desktop/TilingDesktopView` (the screen) | [0037](../adr/0037-every-shell-and-app-is-a-pane.md), [0048](../adr/0048-a-workspace-is-a-row-of-windows.md) |
 | [Apps, folders, widgets and the drawer](home-and-drawer.md) | `app/launcher` | `items/ItemWriter`, `drawer/AppDrawerController` | [0049](../adr/0049-one-item-model.md) |
 | [Glass, looks and screen effects](glass-and-effects.md) | `app/glass`, `app/chrome`, `app/look` | `GlassService`, `TrmxLookStore` | [0029](../adr/0029-each-glass-surface-keeps-one-picture.md), [0063](../adr/0063-glass-is-resolved-per-wearer-and-handed-out-by-the-service.md) |
 | [Wallpaper](wallpaper.md) | `app/chrome/wallpaper`, `app/chrome/scene` | `SceneController` for what moves | [0066](../adr/0066-a-shader-wallpaper-rests-until-something-wakes-it.md), [0102](../adr/0102-the-launcher-can-wear-a-wallpaper-of-its-own.md) |

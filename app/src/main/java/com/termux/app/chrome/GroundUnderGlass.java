@@ -186,7 +186,7 @@ public final class GroundUnderGlass extends Drawable {
 
     /**
      * The Blur of the glass's own frost, dp: a bare window's glass no less blurred is drawn under
-     * the ground in its place, so the glass sees through the window (spec bare-window-glass).
+     * the ground in its place, so the glass sees through the window.
      */
     public void setOwnBlurDp(int blurDp) {
         if (blurDp == mOwnBlurDp) return;

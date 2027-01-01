@@ -348,8 +348,7 @@ public class ControlBarGridBlocksTest {
 
     /** A Home whose first row is the place chip and five status items, over the shipped apps row. */
     /**
-     * CPU, memory and weather grouped one cell each: the plate's pad comes first (spec
-     * one-bar-geometry-2026-12-13), so the line shrinks or drops its % to fit, never grows, and
+     * CPU, memory and weather grouped one cell each: the plate's pad comes first, so the line shrinks or drops its % to fit, never grows, and
      * its items still share one size; the items at the plate's ends draw clear of its curve.
      */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)

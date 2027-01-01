@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The scenes bundled in {@code assets/shaders/scenes} (ADR 0066, spec §5): an {@code index.json}
+ * The scenes bundled in {@code assets/shaders/scenes} (ADR 0066): an {@code index.json}
  * giving their order as a list of slugs, and per slug a folder holding {@code image.glsl} and
  * {@code scene.json}, read by {@link ScenePackage}. Read-only: picking or applying one saves a
  * copy as the user's own, so a scene that leaves the set later keeps working for whoever has it.

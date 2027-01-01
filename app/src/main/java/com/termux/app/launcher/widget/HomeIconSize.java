@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Home's icon size (editor-redesign §6, §8): three presets on the key Settings › Home has always
+ * Home's icon size: three presets on the key Settings › Home has always
  * used ({@code app_launcher_home_icon_scale}), the sizes of AOSP Launcher3's phone and tablet grid
  * profiles. The Home card and Settings › Home offer the same three; the dock sizes its own icons.
  *

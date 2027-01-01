@@ -6,7 +6,7 @@ import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.MediaLook;
 
 /**
- * Which drawing a sized Dock item wears at its size (spec dock-item-sizes-and-forms-2026-12-12):
+ * Which drawing a sized Dock item wears at its size:
  * each item ships a few named sizes, and an item wears the richest one whose least width it has.
  * Widths are dp, not shares of the line: the same drawing needs the same room on every screen.
  * Heights are lines, since the Dock's rows snap. Pure; the drawer only draws the answer, and the

@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A shader's own knobs, as its text declares them (ADR 0066, spec §4):
+ * A shader's own knobs, as its text declares them (ADR 0066):
  * {@code uniform float uName; // @param "Label" min max default}. At most {@link #MAX} are honoured,
  * in the order they appear, outside comments; one with a range that is not a range, or a name the prelude owns, is
  * skipped and stays an ordinary uniform the launcher never sets. Pure.

@@ -194,7 +194,7 @@ public class LookGridMigrationTest {
 
     @Test
     public void anOldCornerNeverCarriesOverTheOneCorners() {
-        // Corners are one number, kept as the Dock shows them (spec one-bar-geometry-2026-12-13).
+        // Corners are one number, kept as the Dock shows them.
         LookGrid.MemoryStore store = store();
         store.putInt(TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_CORNER_RADIUS, 16);
         store.putInt("surface_base_corner_radius", 30);

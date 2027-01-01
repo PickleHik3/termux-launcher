@@ -16,7 +16,7 @@ import java.util.List;
  */
 public final class PrefixSearchModel {
 
-    /** The longest word the search takes, as v1's did. */
+    /** The longest word the search takes. */
     public static final int MAX_QUERY_CHARS = 10;
 
     /** What a new query did to the bar. */
@@ -27,8 +27,8 @@ public final class PrefixSearchModel {
     private int mFocus = -1;
 
     /**
-     * The search word for the text typed after the prefix: empty for no search (a blank, a space,
-     * a path or option character, or more than {@link #MAX_QUERY_CHARS}), as v1 read it.
+     * The search word for the text typed after the prefix: empty for no search (a blank, a space, a
+     * path or option character, or more than {@link #MAX_QUERY_CHARS}).
      */
     @NonNull
     public static String normalize(@Nullable String raw) {

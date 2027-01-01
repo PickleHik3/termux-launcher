@@ -38,7 +38,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The sized Dock items at each step of the size table (spec dock-items-by-size-2026-12-09): each
+ * The sized Dock items at each step of the size table: each
  * stands in its own cells and lines, and a contact sheet of them is written for a look
  * (build/reports/dock-sized-items, with -Dreports.renders=true).
  */
@@ -483,7 +483,7 @@ public class DockSizedItemsRenderTest {
 
     /**
      * A redraw for a new ink (a page crossing's step, a glide, a press) measures no word again:
-     * every status item keeps its fit with what it was fitted from (spec redraw-work, 2026-12-12).
+     * every status item keeps its fit with what it was fitted from.
      */
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test public void aRedrawForANewInkMeasuresNoWordAgain() {

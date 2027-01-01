@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The versions a legacy backend's items carry between reads (spec section 3.3). The old stores keep
+ * The versions a legacy backend's items carry between reads. The old stores keep
  * no version, so a backend remembers each item as it last wrote it: read back unchanged it keeps
  * the version the writer gave it, so its Undo applies; changed by any other path since, it reads one
  * version on, so an Undo that expects the written version is refused ("it has moved since").

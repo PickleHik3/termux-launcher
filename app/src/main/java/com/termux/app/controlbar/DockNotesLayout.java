@@ -8,8 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Where a Notifications item's parts stand in its cells (spec dock-items-by-size-2026-12-09,
- * "Notifications", and dock-item-sizes-and-forms-2026-12-12): the waiting apps' icons in a row
+ * Where a Notifications item's parts stand in its cells: the waiting apps' icons in a row
  * from the item's start, the last slot a "+n" when they do not all fit, or the newest
  * notifications in tight rows, as many as the item is tall. Pure: the drawer draws these rectangles and a
  * tap reads them. Lengths are px; {@code density} is px per dp.

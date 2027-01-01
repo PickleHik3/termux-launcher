@@ -10,7 +10,7 @@ How what stands on Home, in the Dock and in the drawer works now, for someone ch
 - **Not every change goes that way yet.** The pinned apps' editor, `AppShelf.persistPins`, the first launch (`FlowPins`), adding and removing widgets, renaming a folder and edit mode's `restoreLayout`
   write the stores themselves. A hook in `ItemWriter` misses them.
 - **There are still two stores behind it.** Home's records are in `LauncherWidgetRepository`, the pins in `LauncherConfigRepository`, each read as items through a backend
-  (`HomeItemBackend`, `LegacyItemBackend`). The one store is planned and not built: `project-docs/active/one-item-model-2026-12-02.md`, from step 7.
+  (`HomeItemBackend`, `LegacyItemBackend`). The one store is planned and not built: `project-docs/active/one-item-store.md`.
 - **The Dock stores a rank, not a page.** Pages are worked out for the shape in front, so turning the phone reorders nothing.
 - **The drawer's folders are a world of their own.** A folder on Home or in the Dock never shows in the drawer.
 - **A carry is one state machine**, `items/carry/Carry`, whichever surface the finger began on. The surface measures and draws.
@@ -49,5 +49,5 @@ first, and nothing moves until the user says so. A move the rules are sure is wr
 |---|---|
 | One item model | [0049](../adr/0049-one-item-model.md) |
 | The launcher's own widgets | [0010](../adr/0010-home-widgets-one-clock-measured-ink-smaller-set.md) |
-| Home's pages | [0015](../adr/0015-the-wall-is-a-list-of-pages.md), [0020](../adr/0020-one-layout-per-page-kind.md) |
+| Home's pages | [0015](../adr/0015-home-is-a-list-of-pages.md), [0020](../adr/0020-what-the-launcher-keeps-about-its-layout.md) |
 | A home press | [0034](../adr/0034-a-home-press-clears-then-goes-home.md), [0056](../adr/0056-one-owner-for-a-home-press-motion.md) |

@@ -20,17 +20,16 @@ import java.util.Locale;
 
 /**
  * The saved Workspaces on disk (#431): one file each, {@code <name>.json}, in a folder of their own
- * under v1's saved sessions ({@code ~/.termux/workspaces/terl}). v1's sessions are the user's
- * files and stay where they are: v1 lists every {@code .json} in {@code workspaces} itself, so a
- * Trmx file beside them would show there as a session it cannot open. Names follow v1's rule: a
- * letter or digit first, then letters, digits, spaces, {@code _ - .}, at most
- * {@link #MAX_NAME_CODE_POINTS}.
+ * under the saved sessions of 1.x ({@code ~/.termux/workspaces/terl}). Those sessions are the
+ * user's files and stay where they are: 1.x lists every {@code .json} in {@code workspaces}, so a
+ * Trmx file beside them would show there as a session it cannot open. A name has a letter or digit
+ * first, then letters, digits, spaces, {@code _ -.}, at most {@link #MAX_NAME_CODE_POINTS}.
  *
  * <p>No Android views; blocking file work, so the caller keeps it off the main thread.
  */
 public final class SavedWorkspaceStore {
 
-    /** The folder's name, inside v1's {@code ~/.termux/workspaces}. */
+    /** The folder's name, inside {@code ~/.termux/workspaces}. */
     public static final String DIRECTORY = "terl";
     public static final int MAX_NAME_CODE_POINTS = 64;
     /** The largest file read back. */

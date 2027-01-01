@@ -6,7 +6,7 @@ import static org.junit.Assert.assertNotEquals;
 
 import org.junit.Test;
 
-/** The pane-to-sky map of the Starfield pane look (spec decisions 8 and 9). */
+/** The pane-to-sky map of the Starfield pane look. */
 public class StarfieldSkyTest {
 
     private static final float W = 1080f;

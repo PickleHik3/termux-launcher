@@ -30,7 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The upgrade nudge (appearance-cards overhaul §6), in the setup cards' sheet style: the line,
+ * The upgrade nudge, in the setup cards' sheet style: the line,
  * four Look tiles (Clear preselected), Decline · Accept. Decided once at start-up ({@link
  * #decideAtStart}); shown by the launcher on a Home page ({@link #showIfDue}).
  */

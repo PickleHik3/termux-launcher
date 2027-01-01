@@ -3,7 +3,7 @@ package com.termux.app.launcher.items.carry;
 import androidx.annotation.NonNull;
 
 /**
- * The one carry (project-docs/active/one-item-model-2026-12-02.md section 5): what a finger on an
+ * The one carry (ADR 0049): what a finger on an
  * item is doing, from the press to the drop or the fly back, and what the surface must do about
  * each event. Pure: it holds the state and the fingers' ids and decides; the surface that feeds
  * it (the deck, Home's pane, a folder popup) measures, draws and writes.

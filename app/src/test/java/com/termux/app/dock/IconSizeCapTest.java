@@ -7,7 +7,7 @@ import com.termux.app.place.layout.IconSize;
 import org.junit.Test;
 
 /**
- * The pinned-app count caps the one icon size (ADR 0020 §3, developer 2026-11-01): a step is
+ * The pinned-app count caps the one icon size (ADR 0020 §2, developer 2026-11-01): a step is
  * offered only where the pinned apps fit at it on the designs shown, both styles; the drawn step
  * is the largest no bigger than the choice that fits, and the choice comes back on unpinning.
  */

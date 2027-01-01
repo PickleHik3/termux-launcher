@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Decision 11's choice of the one player the media session mirrors:
+ * The choice of the one player the media session mirrors:
  * <ul>
  *   <li>among the players that are playing, the one that most recently changed to playing;</li>
  *   <li>with none playing, the one shown so far if it is paused, else the paused one that played

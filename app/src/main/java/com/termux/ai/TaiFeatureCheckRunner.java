@@ -702,7 +702,7 @@ public final class TaiFeatureCheckRunner {
 
     // --------------------------------------------------------------------------------- verdict
 
-    /** The feature's GPU outcome, written as the phone-wide verdict when it says something (decision 8). */
+    /** The feature's GPU outcome, written as the phone-wide verdict when it says something. */
     private void settleGpuVerdict(@NonNull List<TaiFeatureCheck.Outcome> outcomes) {
         TaiGpuVerdict.State outcome = TaiFeatureCheck.gpuOutcome(outcomes);
         try {

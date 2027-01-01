@@ -9,8 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * The program's text stays well formed: a shader that fails to compile drops every glass surface
- * to plain on the phone, and the JVM cannot compile AGSL. (Moved from GlassMotionLightTest when
- * the speed spring went, #318.)
+ * to plain on the phone, and the JVM cannot compile AGSL.
  */
 public class GlassProgramTextTest {
 

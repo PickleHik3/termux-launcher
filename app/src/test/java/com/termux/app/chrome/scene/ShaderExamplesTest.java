@@ -15,7 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** The bundled scenes (spec §5): their order, what each says of itself, and that each builds. */
+/** The bundled scenes (ADR 0066): their order, what each says of itself, and that each builds. */
 public class ShaderExamplesTest {
 
     private static final File DIR = new File("src/main/assets/" + ShaderExamples.DIR);

@@ -7,7 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Where a long-press opens the surface popup (editor-redesign §3, "Long-press: three targets"), as
+ * Where a long-press opens the surface popup, as
  * a pure answer: which target is under the press, and whether a child under the finger keeps a
  * long-press of its own.
  *

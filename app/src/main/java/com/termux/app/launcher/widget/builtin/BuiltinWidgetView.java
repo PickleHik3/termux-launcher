@@ -312,7 +312,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
     private boolean started;
 
     /**
-     * The most a layout is zoomed, however tall the card: none (ADR 0020 §12, spec §8b). A
+     * The most a layout is zoomed, however tall the card: none (ADR 0020 §3). A
      * widget relayouts by its size bucket and never draws larger than laid out, so a turn of the
      * screen never grows it past its cell.
      */

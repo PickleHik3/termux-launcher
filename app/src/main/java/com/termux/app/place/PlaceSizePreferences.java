@@ -12,7 +12,7 @@ import java.util.function.Supplier;
  * The sizes the layout owns, resolved for the orientation on screen.
  *
  * <p>The keyboard's height and its chin are laid out per orientation like every
- * bar around them, and shared by every place like the rest of the layout (ADR 0001, ADR 0003). The
+ * bar around them, and shared by every place like the rest of the layout. The
  * launcher installs this on the preferences it hands to the chrome, the dock policy, the keyboard
  * and the surface editor, so {@code getInAppKeyboardHeightScale()} and its neighbour keep
  * their signatures and answer for the orientation being drawn. A grip dragged in the editor writes
