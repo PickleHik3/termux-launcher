@@ -1,7 +1,6 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,62 +33,68 @@ public class AssistantChatGroupsTest {
 
     @Test
     public void groupsFollowTheCalendarDayNotTheHourCount() {
-        assertEquals(AssistantChatGroups.Group.TODAY, AssistantChatGroups.groupOf(at(2026, 11, 5, 0, 0), NOW, ZONE));
-        assertEquals(AssistantChatGroups.Group.YESTERDAY, AssistantChatGroups.groupOf(at(2026, 11, 4, 23, 59), NOW, ZONE));
-        assertEquals(AssistantChatGroups.Group.YESTERDAY, AssistantChatGroups.groupOf(at(2026, 11, 4, 0, 0), NOW, ZONE));
-        assertEquals(AssistantChatGroups.Group.WEEK, AssistantChatGroups.groupOf(at(2026, 11, 3, 23, 59), NOW, ZONE));
-        assertEquals(AssistantChatGroups.Group.WEEK, AssistantChatGroups.groupOf(at(2026, 10, 30, 8, 0), NOW, ZONE));
-        assertEquals(AssistantChatGroups.Group.EARLIER, AssistantChatGroups.groupOf(at(2026, 10, 29, 23, 59), NOW, ZONE));
-        assertEquals(AssistantChatGroups.Group.EARLIER, AssistantChatGroups.groupOf(at(2025, 12, 1, 8, 0), NOW, ZONE));
+        assertEquals(AssistantChatGroups.Day.TODAY, AssistantChatGroups.dayOf(at(2026, 11, 5, 0, 0), NOW, ZONE));
+        assertEquals(AssistantChatGroups.Day.YESTERDAY, AssistantChatGroups.dayOf(at(2026, 11, 4, 23, 59), NOW, ZONE));
+        assertEquals(AssistantChatGroups.Day.YESTERDAY, AssistantChatGroups.dayOf(at(2026, 11, 4, 0, 0), NOW, ZONE));
+        assertEquals(AssistantChatGroups.Day.WEEK, AssistantChatGroups.dayOf(at(2026, 11, 3, 23, 59), NOW, ZONE));
+        assertEquals(AssistantChatGroups.Day.WEEK, AssistantChatGroups.dayOf(at(2026, 10, 30, 8, 0), NOW, ZONE));
+        assertEquals(AssistantChatGroups.Day.EARLIER, AssistantChatGroups.dayOf(at(2026, 10, 29, 23, 59), NOW, ZONE));
+        assertEquals(AssistantChatGroups.Day.EARLIER, AssistantChatGroups.dayOf(at(2025, 12, 1, 8, 0), NOW, ZONE));
     }
 
     @Test
     public void aShortNightStillCountsAsYesterday() {
         long justAfterMidnight = at(2026, 11, 5, 0, 5);
-        assertEquals(AssistantChatGroups.Group.YESTERDAY,
-            AssistantChatGroups.groupOf(at(2026, 11, 4, 23, 50), justAfterMidnight, ZONE));
+        assertEquals(AssistantChatGroups.Day.YESTERDAY,
+            AssistantChatGroups.dayOf(at(2026, 11, 4, 23, 50), justAfterMidnight, ZONE));
+    }
+
+    /** The chats of the list by their ids, and "-" for a line. */
+    private static String said(List<AssistantChatGroups.Item> items) {
+        StringBuilder out = new StringBuilder();
+        for (AssistantChatGroups.Item each : items) {
+            if (each.isLine()) out.append("- ");
+            else if (each.older > 0) out.append(each.older).append(" older ");
+            else if (each.waits != null) out.append(each.waits.row.needs ? "asks" : "ended").append(each.waits.row.chatId).append(' ');
+            else out.append(each.does != null ? "works" : "").append(each.chat.id).append(' ');
+        }
+        return out.toString().trim();
     }
 
     @Test
-    public void headersAppearOnlyForGroupsThatHaveChats() {
-        List<AssistantChat> chats = new ArrayList<>();
-        chats.add(chat(1, at(2026, 11, 5, 8, 15)));
-        chats.add(chat(2, at(2026, 11, 5, 7, 0)));
-        chats.add(chat(3, at(2026, 11, 2, 9, 0)));
-        chats.add(chat(4, at(2026, 10, 1, 9, 0)));
-        List<AssistantChatGroups.Item> items = AssistantChatGroups.build(chats, NOW, ZONE);
-        assertEquals(7, items.size());
-        assertEquals(AssistantChatGroups.Group.TODAY, items.get(0).header);
-        assertNull(items.get(1).header);
-        assertEquals(AssistantChatGroups.Group.WEEK, items.get(3).header);
-        assertEquals(AssistantChatGroups.Group.EARLIER, items.get(5).header);
-        assertEquals(4, items.get(6).chat.id);
-    }
-
-    /** A chat that waits is on the list once: over the days, and its day is not there for it alone. */
-    @Test
-    public void whatWaitsStandsOverTheDaysAndNotInThemToo() {
+    public void whatAsksWorksAndEndedStandsOverALineAndNoChatTwice() {
         ConversationFakes.Runner runner = new ConversationFakes.Runner();
+        runner.answering(4, 40);
+        runner.job = AssistantJob.NONE.with("make", AssistantJob.State.ASKING, null, 0, false);
         AssistantInbox inbox = new AssistantInbox(() -> runner, () -> NOW);
+        inbox.panesChanged();
         List<AssistantInboxRow.Shown> waiting = new ArrayList<>();
-        for (AssistantInbox.Row row : inbox.rows(java.util.Arrays.asList(new AssistantChatStore.End(3, AssistantMessage.STATE_COMPLETE, NOW, 0),
-            new AssistantChatStore.End(1, AssistantMessage.STATE_ERROR, NOW - 1, 0)))) waiting.add(new AssistantInboxRow.Shown(row, "c", null, false));
-        List<AssistantChat> chats = java.util.Arrays.asList(chat(1, at(2026, 11, 5, 8, 15)), chat(2, at(2026, 11, 5, 7, 0)), chat(3, at(2026, 11, 2, 9, 0)));
-        List<AssistantChatGroups.Item> items = AssistantChatGroups.under(waiting, AssistantChatGroups.build(chats, NOW, ZONE));
-        assertEquals(5, items.size());
-        assertEquals(AssistantChatGroups.Group.FINISHED, items.get(0).header);
-        assertEquals(3, items.get(1).waits.row.chatId);
-        assertEquals(1, items.get(2).waits.row.chatId);
-        assertEquals(AssistantChatGroups.Group.TODAY, items.get(3).header);
-        assertEquals(2, items.get(4).chat.id);
+        for (AssistantInbox.Row row : inbox.rows(java.util.Arrays.asList(new AssistantChatStore.End(3, AssistantMessage.STATE_COMPLETE, NOW, 0))))
+            waiting.add(new AssistantInboxRow.Shown(row, "c", null));
+        List<AssistantChat> chats = java.util.Arrays.asList(chat(1, NOW), chat(2, NOW - 1), chat(3, NOW - 2), chat(4, NOW - 3), chat(5, NOW - 4));
+        java.util.Map<Long, AssistantChat> byId = new java.util.HashMap<>();
+        for (AssistantChat each : chats) byId.put(each.id, each);
+        java.util.Map<Long, String> does = new java.util.LinkedHashMap<>();
+        does.put(5L, "Runs the tests");
+        does.put(4L, "Waits");
+        does.put(77L, "one that is not read yet");
+        assertEquals("asks4 works5 ended3 - 1 2 6 older", said(AssistantChatGroups.list(waiting, does, byId, chats, 6)));
     }
 
     @Test
-    public void timeLabelsFollowTheirGroup() {
-        assertEquals("18:42", AssistantChatGroups.timeLabel(at(2026, 11, 5, 18, 42), NOW, ZONE, Locale.ENGLISH, true));
-        assertEquals("21:03", AssistantChatGroups.timeLabel(at(2026, 11, 4, 21, 3), NOW, ZONE, Locale.ENGLISH, true));
-        assertEquals("Mon", AssistantChatGroups.timeLabel(at(2026, 11, 2, 9, 0), NOW, ZONE, Locale.ENGLISH, true));
-        assertEquals("28 Oct", AssistantChatGroups.timeLabel(at(2026, 10, 28, 9, 0), NOW, ZONE, Locale.ENGLISH, true));
-        assertEquals("3 Dec 2025", AssistantChatGroups.timeLabel(at(2025, 12, 3, 9, 0), NOW, ZONE, Locale.ENGLISH, true));
+    public void withNothingGoingOnThereIsNoLine() {
+        List<AssistantChat> chats = java.util.Arrays.asList(chat(1, NOW), chat(2, NOW - 1));
+        java.util.Map<Long, AssistantChat> none = java.util.Collections.emptyMap();
+        assertEquals("1 2", said(AssistantChatGroups.list(new ArrayList<>(), java.util.Collections.emptyMap(), none, chats, 0)));
+        assertEquals("", said(AssistantChatGroups.list(new ArrayList<>(), java.util.Collections.emptyMap(), none, new ArrayList<>(), 0)));
+    }
+
+    @Test
+    public void timeLabelsFollowTheirDay() {
+        assertEquals("18:42", AssistantChatGroups.timeLabel(at(2026, 11, 5, 18, 42), NOW, ZONE, Locale.ENGLISH, true, "Yesterday"));
+        assertEquals("Yesterday", AssistantChatGroups.timeLabel(at(2026, 11, 4, 21, 3), NOW, ZONE, Locale.ENGLISH, true, "Yesterday"));
+        assertEquals("Mon", AssistantChatGroups.timeLabel(at(2026, 11, 2, 9, 0), NOW, ZONE, Locale.ENGLISH, true, "Yesterday"));
+        assertEquals("28 Oct", AssistantChatGroups.timeLabel(at(2026, 10, 28, 9, 0), NOW, ZONE, Locale.ENGLISH, true, "Yesterday"));
+        assertEquals("3 Dec 2025", AssistantChatGroups.timeLabel(at(2025, 12, 3, 9, 0), NOW, ZONE, Locale.ENGLISH, true, "Yesterday"));
     }
 }

@@ -52,7 +52,7 @@ final class HomePagesDrag implements PagesDrag {
     public boolean begin(int step) {
         mOnHome = homeWith(step) != null || !wallTurns(step);
         if (!mOnHome) {
-            mWall.beginPlainDrag();
+            mController.beginDrag();
             return mWall.isDragging();
         }
         WidgetPaneController home = mWall.currentPage() == PageKind.HOME ? mHome.get() : null;

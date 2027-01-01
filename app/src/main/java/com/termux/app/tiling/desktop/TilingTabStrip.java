@@ -1917,7 +1917,7 @@ final class TilingTabStrip {
         switch (kind) {
             case LINUX_APP: return R.drawable.ic_distro_linux;
             case DISPLAY: return R.drawable.ic_ms_desktop_windows;
-            case ASSISTANT: return R.drawable.ic_ms_auto_awesome;
+            case ASSISTANT: return R.drawable.ic_rl_assistant;
             case SHELL:
             default: return R.drawable.ic_ms_terminal;
         }

@@ -89,11 +89,17 @@
     <string name="dock_item_clock">Clock</string>
     <string name="dock_item_model">Model</string>
     <string name="dock_item_assistant">Assistant</string>
-    <!-- What the Assistant's widget says beside its face, and what is read out after its name (dock_assistant_asks is only read out). -->
+    <!-- What the Assistant's widget says beside its cursor, and what is read out after its name (dock_assistant_asks is only read out, dock_assistant_needs only shown). -->
     <string name="dock_assistant_works">Working</string>
     <string name="dock_assistant_asks">Waiting for you</string>
+    <string name="dock_assistant_needs">Needs you</string>
     <string name="dock_assistant_done">Done</string>
     <string name="dock_assistant_failed">Failed</string>
+    <!-- On the larger widgets: under its cursor at rest; an answer that broke off with no reason known; the question stands over the Dock's rows; how long it works. -->
+    <string name="dock_assistant_ask">Ask</string>
+    <string name="dock_assistant_broke_off">The answer broke off</string>
+    <string name="dock_assistant_above">The question is above</string>
+    <string name="dock_assistant_minutes">%1$d min</string>
     <string name="dock_item_media">Now playing</string>
 
     <!-- The New text and Combination cards. -->

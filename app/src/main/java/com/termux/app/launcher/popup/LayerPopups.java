@@ -75,7 +75,7 @@ public final class LayerPopups {
         for (int i = mShowing.size() - 1; i >= 0; i--) {
             LayerPopupWindow popup = mShowing.get(i);
             if (popup.isShowing()) {
-                popup.dismiss();
+                popup.back();
                 return true;
             }
         }

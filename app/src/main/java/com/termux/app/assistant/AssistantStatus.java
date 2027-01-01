@@ -24,7 +24,43 @@ public final class AssistantStatus implements AssistantEngine.Listener {
 
     interface Listener {
         void onStatus(@NonNull DockAssistant now);
+
+        /** Which chat that is of, or how far it is with its work, changed ({@link #doing}). */
+        default void onDoing() { }
     }
+
+    /** What the chat the state is of does now, or how it ended. A value: a new one says that something changed. */
+    static final class Doing {
+        /** 0 for none. */
+        final long chatId;
+        /** Its checklist, and the step it is at; null for none. */
+        @Nullable final String plan;
+        @Nullable final AssistantJob.Step step;
+        /** The model has not begun, or thinks and has said nothing yet. */
+        final boolean begins;
+        /** How an answer that ended begins, where it says something after its last step; else "". */
+        @NonNull final String ended;
+        /** What it said last on its way, and when it began; "" and 0 for neither. */
+        @NonNull final String said;
+        final long sinceMs;
+
+        private Doing(long chatId, @Nullable String plan, @Nullable AssistantJob.Step step, boolean begins, @NonNull String ended, @NonNull String said, long sinceMs) {
+            this.said = said;
+            this.sinceMs = sinceMs;
+            this.chatId = chatId;
+            this.plan = plan;
+            this.step = step;
+            this.begins = begins;
+            this.ended = ended;
+        }
+
+        private boolean same(@NonNull Doing o) {
+            return chatId == o.chatId && begins == o.begins && sinceMs == o.sinceMs && ended.equals(o.ended) && said.equals(o.said) && java.util.Objects.equals(plan, o.plan)
+                && (step == null ? o.step == null : o.step != null && step.state == o.step.state && step.command.equals(o.step.command));
+        }
+    }
+
+    private static final Doing NOTHING = new Doing(0L, null, null, false, "", "", 0L);
 
     /** A step that waits for the user's word. */
     static final class Asked {
@@ -67,6 +103,9 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     private final Runnable seen = this::forgetEnd;
     @Nullable private Listener listener;
     @NonNull private DockAssistant now = DockAssistant.REST;
+    @NonNull private Doing doing = NOTHING;
+    /** The first words of the answers of {@link #ends}, by chat. */
+    private final Map<Long, String> endWords = new HashMap<>();
 
     @Nullable private Asked asked;
     /** The question answered last, by message and step. */
@@ -80,8 +119,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     private final Map<Long, DockAssistant.State> ends = new LinkedHashMap<>();
     /** The chat that works, or the one that ended last; 0 for none. */
     private long chat;
-    private int cheers;
-    private boolean onPage, looks;
+    private boolean onPage, cardOpen;
 
     @VisibleForTesting
     AssistantStatus(@NonNull Supplier<? extends Conversation.Runner> engine, @NonNull AssistantApprovals approvals) {
@@ -108,13 +146,43 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     void setOnPage(boolean shown) {
         onPage = shown;
         if (shown) forgetEnd();
+        // They may have chosen another model there.
+        else if (listener != null) listener.onDoing();
     }
 
-    private void forgetEnd() {
+    /** The user has seen how the answers ended. */
+    void forgetEnd() {
         main.removeCallbacks(seen);
         if (ends.isEmpty()) return;
         ends.clear();
+        endWords.clear();
         read();
+    }
+
+    @NonNull
+    Doing doing() {
+        return doing;
+    }
+
+    /** The folder the user gave the chat to come, on the page; null for its own. */
+    @Nullable private String nextFolder;
+
+    void setNextFolder(@Nullable String path) {
+        if (java.util.Objects.equals(nextFolder, path)) return;
+        nextFolder = path;
+        if (listener != null) listener.onDoing();
+    }
+
+    @Nullable
+    String nextFolder() {
+        return nextFolder;
+    }
+
+    /** Ends the answer the state is of. */
+    void stop() {
+        Conversation.Runner runner = engine.get();
+        long of = chat();
+        if (runner != null && of > 0L) runner.stop(of);
     }
 
     /** The step that waits, also one put off; null for none. */
@@ -130,7 +198,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
 
     /** The question's card opened over the widget, or closed; {@code later}: with no answer. */
     void setCardOpen(boolean open, boolean later) {
-        looks = open;
+        cardOpen = open;
         if (later && asked != null) putOff.put(asked.messageId, asked.step);
         else if (open && asked != null) putOff.remove(asked.messageId);
         read();
@@ -151,7 +219,6 @@ public final class AssistantStatus implements AssistantEngine.Listener {
         answered = messageId;
         answeredStep = step;
         if (no) refused.put(messageId, step);
-        else cheers++;
         read();
         return true;
     }
@@ -167,7 +234,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     }
 
     @Override
-    public void onEnded(long chatId, long messageId, @NonNull String state) {
+    public void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
         boolean rests = refused.remove(messageId) != null;
         putOff.remove(messageId);
         // Tried again it is the same message, and its steps count from one.
@@ -175,7 +242,11 @@ public final class AssistantStatus implements AssistantEngine.Listener {
         DockAssistant.State end = AssistantMessage.STATE_ERROR.equals(state) ? DockAssistant.State.FAILED
             : AssistantMessage.STATE_COMPLETE.equals(state) && !rests ? DockAssistant.State.DONE : null;
         ends.remove(chatId);
-        if (end != null) ends.put(chatId, end);
+        endWords.remove(chatId);
+        if (end != null) {
+            ends.put(chatId, end);
+            if (end == DockAssistant.State.DONE) endWords.put(chatId, FirstWords.of(said));
+        }
         main.removeCallbacks(seen);
         if (onPage && !ends.isEmpty()) main.postDelayed(seen, SEEN_MS);
         read();
@@ -184,7 +255,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
     private void read() {
         Conversation.Runner runner = engine.get();
         // The question on the open card stays the one that is asked, whoever else asks meanwhile.
-        Asked shown = looks ? asked : null;
+        Asked shown = cardOpen ? asked : null;
         asked = null;
         boolean works = false;
         chat = 0L;
@@ -208,7 +279,7 @@ public final class AssistantStatus implements AssistantEngine.Listener {
             }
         }
         // Its question is gone, stopped or answered elsewhere: the card closes, whoever else asks.
-        if (shown != null && (asked == null || !asked.is(shown.messageId, shown.step))) looks = false;
+        if (shown != null && (asked == null || !asked.is(shown.messageId, shown.step))) cardOpen = false;
         DockAssistant.State end = null;
         for (Map.Entry<Long, DockAssistant.State> one : ends.entrySet()) {
             end = one.getValue();
@@ -217,10 +288,45 @@ public final class AssistantStatus implements AssistantEngine.Listener {
         boolean waits = asked != null && isPutOff(asked);
         DockAssistant.State state = asked != null && !waits ? DockAssistant.State.ASKS : works ? DockAssistant.State.WORKS
             : end != null ? end : DockAssistant.State.REST;
-        DockAssistant next = new DockAssistant(state, waits, looks && asked != null, cheers);
-        if (next.equals(now)) return;
+        DockAssistant next = new DockAssistant(state, waits);
+        Doing does = does(runner, state);
+        boolean same = next.equals(now), goesOn = !does.same(doing);
         now = next;
-        if (listener != null) listener.onStatus(next);
+        doing = does;
+        if (listener == null) return;
+        if (!same) listener.onStatus(next);
+        if (goesOn) listener.onDoing();
+    }
+
+    @VisibleForTesting
+    boolean isCardOpen() {
+        return cardOpen;
+    }
+
+    @NonNull
+    private Doing does(@Nullable Conversation.Runner runner, @NonNull DockAssistant.State state) {
+        return state == DockAssistant.State.REST ? NOTHING : does(runner, chat());
+    }
+
+    /** What the chat {@code of} does, or how it ended. */
+    @NonNull
+    private Doing does(@Nullable Conversation.Runner runner, long of) {
+        Conversation.Live live = runner == null ? null : runner.live(of);
+        if (live == null) {
+            String words = endWords.get(of);
+            return new Doing(of, null, null, false, words == null ? "" : words, "", 0L);
+        }
+        return does(of, live);
+    }
+
+    /** What a chat that is being answered does. */
+    @NonNull
+    static Doing does(long of, @NonNull Conversation.Live live) {
+        AssistantJob.Step plan = live.job == null ? null : live.job.plan();
+        String list = plan == null || plan.command.trim().isEmpty() ? null : plan.command.trim();
+        AssistantJob.Step last = live.job == null ? null : live.job.last();
+        return new Doing(of, list, last != null && last.kind == AssistantJob.Kind.PLAN ? null : last,
+            last == null && (live.text == null || live.text.trim().isEmpty()), "", live.text == null ? "" : FirstWords.last(live.text), live.startedMs);
     }
 
     private boolean isPutOff(@NonNull Asked question) {

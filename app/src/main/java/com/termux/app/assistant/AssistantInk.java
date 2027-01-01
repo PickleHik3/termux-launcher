@@ -210,7 +210,7 @@ final class AssistantInk {
             && a.onSecondaryContainer == b.onSecondaryContainer && a.outline == b.outline
             && a.outlineVariant == b.outlineVariant && a.error == b.error
             && a.errorContainer == b.errorContainer && a.onErrorContainer == b.onErrorContainer
-            && a.success == b.success;
+            && a.success == b.success && a.plain == b.plain;
     }
 
     /**
@@ -233,6 +233,42 @@ final class AssistantInk {
 
     /** How far a role steps toward the ink to leave the card (a tenth of the way). */
     private static final float STEP = 0.1f;
+
+    /** What the page lays over the blurred wallpaper: deeper than its cards on the dark side, near white on the light one. */
+    private static final double SCRIM_DARK = 4d, SCRIM_LIGHT = 97d;
+    /** The least of it, of 255, at the top, a little under the middle and at the foot. */
+    private static final int[] SCRIM_DARK_ALPHAS = {158, 128, 168}, SCRIM_LIGHT_ALPHAS = {214, 204, 209};
+
+    @ColorInt
+    static int scrim(@NonNull AssistantUi.Palette palette) {
+        return BuiltinWidgetStyle.atTone(palette.surface, AssistantGlass.isDark(palette) ? SCRIM_DARK : SCRIM_LIGHT);
+    }
+
+    /** What darkens the page under a card, on both sides: the page's hue, near black. */
+    @ColorInt
+    static int shade(@NonNull AssistantUi.Palette palette) {
+        boolean dark = AssistantGlass.isDark(palette);
+        return ColorUtils.setAlphaComponent(BuiltinWidgetStyle.atTone(palette.surface, dark ? 1d : 13d), dark ? 140 : 72);
+    }
+
+    /** What stands on it reads this much of it: its least. */
+    static int scrimAlpha(boolean dark) {
+        return dark ? SCRIM_DARK_ALPHAS[1] : SCRIM_LIGHT_ALPHAS[1];
+    }
+
+    /** {@code colour} from the screen's top to its foot, never less than {@code least} of 255 of it. */
+    @NonNull
+    static android.graphics.drawable.Drawable scrim(@ColorInt int colour, boolean dark, int least) {
+        int[] alphas = dark ? SCRIM_DARK_ALPHAS : SCRIM_LIGHT_ALPHAS;
+        int top = Math.max(least, alphas[0]), middle = Math.max(least, alphas[1]), foot = Math.max(least, alphas[2]);
+        // The middle stands three fifths down. Android 9 has no way to say where a colour stands, so there is one at each fifth.
+        int[] colours = {top, (2 * top + middle) / 3, (top + 2 * middle) / 3, middle, (middle + foot) / 2, foot};
+        for (int i = 0; i < colours.length; i++) colours[i] = ColorUtils.setAlphaComponent(colour, colours[i]);
+        android.graphics.drawable.GradientDrawable ground = new android.graphics.drawable.GradientDrawable();
+        ground.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
+        ground.setColors(colours);
+        return ground;
+    }
 
     /** No veil: what a pane with no glass, or nothing to measure, lays. */
     static final int NO_VEIL = Color.TRANSPARENT;

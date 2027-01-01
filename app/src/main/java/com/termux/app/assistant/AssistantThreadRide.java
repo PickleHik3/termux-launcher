@@ -33,6 +33,14 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
     /** The chat's own pace; what goes away is gone sooner. */
     static final long MS = 250L;
     private static final long FADE_OUT_MS = 130L;
+    /** Everything in the chat that goes somewhere goes like this: at once, and slowly to its end. */
+    static final android.view.animation.Interpolator CURVE = new android.view.animation.PathInterpolator(.2f, 0f, 0f, 1f);
+
+    /** How slow the phone is asked to move: what a time here is multiplied by. */
+    static float pace() {
+        return android.os.Build.VERSION.SDK_INT >= 33 ? Math.max(.01f, android.animation.ValueAnimator.getDurationScale()) : 1f;
+    }
+
     /** What is new is seen from when this much of the way is gone, and wholly from there on: what it would stand on has left by then. */
     private static final float FADES_FROM = .6f, FADES_TO = .97f, RISES_FROM = .4f, RISES_TO = .85f;
 
@@ -82,12 +90,12 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         }
 
         float alpha(long time) {
-            float gone = AssistantChatFace.CURVE.getInterpolation(Math.min(1f, (time - born) / (MS * AssistantChatFace.pace())));
+            float gone = CURVE.getInterpolation(Math.min(1f, (time - born) / (MS * pace())));
             return fades ? between(gone, FADES_FROM, FADES_TO) : rises ? between(gone, RISES_FROM, RISES_TO) : 1f;
         }
 
         private float ran(long time) {
-            return (time - since) / AssistantChatFace.pace();
+            return (time - since) / pace();
         }
 
         private static float at(float from, float speed, float t) {
@@ -270,7 +278,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
         }
         rides.values().removeIf(ride -> ride.done(time));
         if (picture != null) {
-            float alpha = 1f - (time - ghostsSince) / (FADE_OUT_MS * AssistantChatFace.pace());
+            float alpha = 1f - (time - ghostsSince) / (FADE_OUT_MS * pace());
             if (alpha <= 0f) {
                 forgetPicture();
             } else {
@@ -326,7 +334,7 @@ final class AssistantThreadRide extends RecyclerView.ItemDecoration {
                 over = false;
                 off = was.top - moved - top;
                 cut = was.top + piece.getHeight() - was.bottom;
-                if (cut < 0f && !(piece instanceof AssistantWorkView && ((AssistantWorkView) piece).rolls())) {
+                if (cut < 0f) {
                     // It closed: what stood at its lower end goes as a piece does that is gone.
                     if (picture != null && cut <= -1f) leftOver.add(new Seen(was.bottom + cut, was.bottom));
                     cut = 0f;

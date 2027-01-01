@@ -307,9 +307,7 @@ public class TermuxActivityKeyboardOwnershipTest {
     @Test
     public void aHardwareParkBecomesAwayForHomeAndUnpluggingOnHomeKeepsItDown() {
         boolean[] attached = hardwareKeyboard();
-        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
-                com.termux.app.tiling.Place.workspace(1)));
+        frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
         mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
         attached[0] = true;
@@ -317,19 +315,21 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertFalse(mKeyboard.isVisible());
         assertEquals(KeyboardOwner.Away.HARDWARE, mKeyboard.owner().away());
 
-        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
-                com.termux.app.tiling.Place.home(0)));
+        frontCommitted(com.termux.app.tiling.Place.home(0), false);
         assertEquals(KeyboardOwner.Away.HOME, mKeyboard.owner().away());
         attached[0] = false;
         ReflectionHelpers.callInstanceMethod(mKeyboard, "restoreAfterHardwareKeyboardIfNeeded");
         assertFalse("unplugged on Home: stays down", mKeyboard.isVisible());
 
-        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
-                com.termux.app.tiling.Place.workspace(1)));
+        frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
         assertTrue("the Workspace's return brings it back", mKeyboard.isVisible());
         assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+    }
+
+    private void frontCommitted(com.termux.app.tiling.Place place, boolean fromHome) {
+        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class, place),
+            ReflectionHelpers.ClassParameter.from(boolean.class, fromHome));
     }
 
     // ---- The page behind a Workspace ---------------------------------------------------------
@@ -358,9 +358,9 @@ public class TermuxActivityKeyboardOwnershipTest {
     public void homesPagesThatTurnBehindAWorkspaceLeaveItsKeyboardAlone() {
         ReflectionHelpers.setField(mActivity, "mInFront", new com.termux.app.page.InFront(
             () -> com.termux.app.page.PageKind.HOME, () -> true));
-        ReflectionHelpers.setField(mActivity, "mLastWallPage", com.termux.app.page.PageKind.HOME);
         // Home turned from page 7 to page 8.
-        ReflectionHelpers.setField(mActivity, "mHomeKeyboardPageId", 7);
+        ReflectionHelpers.<com.termux.app.page.RestingPage>getField(mActivity, "mResting")
+            .rest(com.termux.app.page.PageKind.HOME, 7);
         ReflectionHelpers.setField(mActivity, "mHomeSeam", new com.termux.app.launcher.home.HomeWallSeam(
             () -> null, () -> com.termux.app.wall.WallPagesStore.open(mActivity).current(), () -> java.util.Collections.singletonList(8)));
         mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
@@ -372,7 +372,8 @@ public class TermuxActivityKeyboardOwnershipTest {
     private void turnsFromTheAssistantToHome(boolean behindAWorkspace) {
         ReflectionHelpers.setField(mActivity, "mInFront", new com.termux.app.page.InFront(
             () -> com.termux.app.page.PageKind.HOME, () -> behindAWorkspace));
-        ReflectionHelpers.setField(mActivity, "mLastWallPage", com.termux.app.page.PageKind.ASSISTANT);
+        ReflectionHelpers.<com.termux.app.page.RestingPage>getField(mActivity, "mResting")
+            .rest(com.termux.app.page.PageKind.ASSISTANT, com.termux.app.page.RestingPage.NO_HOME_PAGE);
         mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
         assertTrue(mKeyboard.isVisible());
@@ -453,21 +454,15 @@ public class TermuxActivityKeyboardOwnershipTest {
     @Test
     public void workspaceReturnWhileDisabledDoesNotLeaveAHomePark() {
         TermuxAppSharedPreferences preferences = ReflectionHelpers.getField(mActivity, "mPreferences");
-        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
-                com.termux.app.tiling.Place.workspace(1)));
+        frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
         mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
-        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
-                com.termux.app.tiling.Place.home(0)));
+        frontCommitted(com.termux.app.tiling.Place.home(0), false);
         assertEquals(KeyboardOwner.Away.HOME, mKeyboard.owner().away());
 
         preferences.setInAppKeyboardEnabled(false);
         mKeyboard.onPreferencesReloaded();
-        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
-                com.termux.app.tiling.Place.workspace(1)));
+        frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
         assertEquals("no park for a Home not in front", KeyboardOwner.Away.NONE, mKeyboard.owner().away());
 
         preferences.setInAppKeyboardEnabled(true);

@@ -9,6 +9,8 @@ import static org.junit.Assert.assertTrue;
 import com.termux.app.controlbar.DockAssistant;
 import com.termux.app.controlbar.DockAssistant.State;
 
+import androidx.annotation.NonNull;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -59,7 +61,7 @@ public class AssistantStatusTest {
         status.onMessageChanged(3L, 30L);
         status.onMessageChanged(3L, 30L);
         runner.ends();
-        status.onEnded(3L, 30L, AssistantMessage.STATE_COMPLETE);
+        status.onEnded(3L, 30L, AssistantMessage.STATE_COMPLETE, "");
         status.onChatsChanged();
         assertEquals(3, told.size());
         assertEquals(State.WORKS, told.get(1).state);
@@ -72,12 +74,36 @@ public class AssistantStatusTest {
     }
 
     @Test
+    public void itSaysTheStepItIsAtAndHowItEnded() {
+        List<String> steps = new ArrayList<>();
+        status.setListener(new AssistantStatus.Listener() {
+            @Override public void onStatus(@NonNull DockAssistant now) { }
+
+            @Override public void onDoing() {
+                AssistantStatus.Doing doing = status.doing();
+                steps.add(doing.begins ? "begins" : doing.step != null ? doing.step.command : doing.ended);
+            }
+        });
+        runner.answering(3L, 30L);
+        status.onChatsChanged();
+        runner.job = job(AssistantJob.State.RUNNING);
+        status.onMessageChanged(3L, 30L);
+        status.onMessageChanged(3L, 30L);
+        runner.ends();
+        status.onEnded(3L, 30L, AssistantMessage.STATE_COMPLETE, "**Two files**, both yours.\n\nMore of it.");
+        assertEquals("each once", java.util.Arrays.asList("begins", "ls", "Two files, both yours."), steps);
+        assertEquals(3L, status.doing().chatId);
+        status.forgetEnd();
+        assertEquals("looked at, it says nothing", 0L, status.doing().chatId);
+    }
+
+    @Test
     public void anEndWatchedOnThePageGoesByItself() {
         status.setOnPage(true);
         runner.answering(3L, 30L);
         status.onChatsChanged();
         runner.ends();
-        status.onEnded(3L, 30L, AssistantMessage.STATE_COMPLETE);
+        status.onEnded(3L, 30L, AssistantMessage.STATE_COMPLETE, "");
         assertEquals(State.DONE, now().state);
         ShadowLooper.idleMainLooper(AssistantStatus.SEEN_MS + 1, TimeUnit.MILLISECONDS);
         assertEquals(State.REST, now().state);
@@ -88,30 +114,28 @@ public class AssistantStatusTest {
         runner.answering(3L, 30L);
         status.onChatsChanged();
         runner.ends();
-        status.onEnded(3L, 30L, AssistantMessage.STATE_ERROR);
+        status.onEnded(3L, 30L, AssistantMessage.STATE_ERROR, "");
         assertEquals(State.FAILED, now().state);
         runner.answering(3L, 31L);
         status.onChatsChanged();
         assertEquals(State.WORKS, now().state);
         runner.ends();
-        status.onEnded(3L, 31L, AssistantMessage.STATE_STOPPED);
+        status.onEnded(3L, 31L, AssistantMessage.STATE_STOPPED, "");
         assertEquals(State.REST, now().state);
     }
 
     @Test
-    public void aYesIsCheeredAndTheWorkGoesOn() {
+    public void aYesIsTakenOnceAndTheWorkGoesOn() {
         asks();
         assertEquals(State.ASKS, now().state);
         assertNotNull(status.asked());
         status.setCardOpen(true, false);
-        assertTrue(now().looks);
+        assertTrue(status.isCardOpen());
         assertTrue(status.answer(30L, 1, AssistantApprovals.Answer.RUN));
         status.setCardOpen(false, false);
         assertEquals("before the engine says so", State.WORKS, now().state);
-        assertEquals(1, now().cheers);
-        assertFalse(now().looks);
+        assertFalse(status.isCardOpen());
         assertFalse("answered once", status.answer(30L, 1, AssistantApprovals.Answer.RUN));
-        assertEquals(1, now().cheers);
     }
 
     @Test
@@ -119,7 +143,6 @@ public class AssistantStatusTest {
         asks();
         assertTrue(status.answer(30L, 1, AssistantApprovals.Answer.REFUSE));
         assertEquals(State.REST, now().state);
-        assertEquals(0, now().cheers);
         runner.job = job(AssistantJob.State.REFUSED);
         status.onMessageChanged(3L, 30L);
         assertEquals("it only says that it did not", State.REST, now().state);
@@ -127,7 +150,7 @@ public class AssistantStatusTest {
         status.onMessageChanged(3L, 30L);
         assertEquals(State.WORKS, now().state);
         runner.ends();
-        status.onEnded(3L, 30L, AssistantMessage.STATE_COMPLETE);
+        status.onEnded(3L, 30L, AssistantMessage.STATE_COMPLETE, "");
         assertEquals(State.DONE, now().state);
 
         runner.answering(3L, 31L);
@@ -136,7 +159,7 @@ public class AssistantStatusTest {
         status.onChatsChanged();
         assertTrue(status.answer(31L, 1, AssistantApprovals.Answer.REFUSE));
         runner.ends();
-        status.onEnded(3L, 31L, AssistantMessage.STATE_COMPLETE);
+        status.onEnded(3L, 31L, AssistantMessage.STATE_COMPLETE, "");
         assertEquals("a no is no work done", State.REST, now().state);
     }
 
@@ -189,7 +212,7 @@ public class AssistantStatusTest {
         asks();
         assertTrue(status.answer(30L, 1, AssistantApprovals.Answer.RUN));
         runner.ends();
-        status.onEnded(3L, 30L, AssistantMessage.STATE_ERROR);
+        status.onEnded(3L, 30L, AssistantMessage.STATE_ERROR, "");
         assertEquals(State.FAILED, now().state);
         asks();
         assertEquals("the same message, from its first step", State.ASKS, now().state);
@@ -208,7 +231,7 @@ public class AssistantStatusTest {
         approvals.open(30L, 1);
         status.onChatsChanged();
         assertEquals(5L, status.chat());
-        assertTrue(now().looks);
+        assertTrue(status.isCardOpen());
         assertTrue(status.answer(50L, 1, AssistantApprovals.Answer.RUN));
         status.setCardOpen(false, false);
         assertEquals("then the other", 3L, status.chat());
@@ -222,10 +245,10 @@ public class AssistantStatusTest {
         approvals.open(50L, 1);
         status.onChatsChanged();
         status.setCardOpen(true, false);
-        assertTrue(now().looks);
+        assertTrue(status.isCardOpen());
         runner.ends();
-        status.onEnded(3L, 30L, AssistantMessage.STATE_STOPPED);
-        assertFalse("it looks at no card", now().looks);
+        status.onEnded(3L, 30L, AssistantMessage.STATE_STOPPED, "");
+        assertFalse("its card is gone", status.isCardOpen());
         assertEquals("the other one asks", State.ASKS, now().state);
         assertEquals(5L, status.chat());
     }
@@ -236,10 +259,10 @@ public class AssistantStatusTest {
         runner.alsoAnswering(5L, 50L, job(AssistantJob.State.RUNNING));
         status.onChatsChanged();
         runner.ends();
-        status.onEnded(3L, 30L, AssistantMessage.STATE_ERROR);
+        status.onEnded(3L, 30L, AssistantMessage.STATE_ERROR, "");
         assertEquals("work goes first", State.WORKS, now().state);
         runner.alsoAnswering(-1L, 0L, null);
-        status.onEnded(5L, 50L, AssistantMessage.STATE_STOPPED);
+        status.onEnded(5L, 50L, AssistantMessage.STATE_STOPPED, "");
         assertEquals(State.FAILED, now().state);
         assertEquals(3L, status.chat());
         status.setOnPage(true);
@@ -268,7 +291,6 @@ public class AssistantStatusTest {
             told.setListener(heard::add);
             Random random = new Random(seed);
             long next = 100L;
-            int yes = 0;
             Told one = new Told(3L, 0L), two = new Told(5L, 0L);
             // The chats whose answer broke off, the latest last.
             List<Long> broke = new ArrayList<>();
@@ -305,7 +327,6 @@ public class AssistantStatusTest {
                         told.setCardOpen(false, false);
                         of.asks = of.later = false;
                         of.rests = !run;
-                        if (run) yes++;
                         how.append(run ? " yes " : " no ").append(of.chat);
                         break;
                     case 4:
@@ -330,7 +351,7 @@ public class AssistantStatusTest {
                 else engine.ends();
                 engine.job = jobOf(one);
                 engine.alsoAnswering(two.runs ? two.chat : -1L, two.message, jobOf(two));
-                if (ran && !it.runs) told.onEnded(it.chat, it.message, fails ? AssistantMessage.STATE_ERROR : AssistantMessage.STATE_STOPPED);
+                if (ran && !it.runs) told.onEnded(it.chat, it.message, fails ? AssistantMessage.STATE_ERROR : AssistantMessage.STATE_STOPPED, "");
                 told.onChatsChanged();
 
                 DockAssistant now = heard.get(heard.size() - 1);
@@ -343,8 +364,6 @@ public class AssistantStatusTest {
                 }
                 assertEquals(how.toString(), !asked && (one.asks || two.asks), now.waits);
                 assertEquals(how.toString(), one.asks || two.asks, told.asked() != null);
-                assertEquals(how.toString(), yes, now.cheers);
-                assertFalse(how.toString(), now.looks);
             }
             for (int i = 1; i < heard.size(); i++) assertFalse("said twice", heard.get(i).equals(heard.get(i - 1)));
             told.dropListener(heard::add);

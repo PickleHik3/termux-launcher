@@ -12,19 +12,15 @@ import com.termux.ai.TaiModelNames;
 import com.termux.app.assistant.link.AgentModel;
 import com.termux.app.assistant.link.AgentModels;
 import com.termux.app.assistant.link.CodingAgent;
+import com.termux.app.assistant.link.ProgramAnswer;
 import com.termux.shared.termux.TermuxConstants;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -219,8 +215,7 @@ final class AgentModelLists {
 
     /** {@link Phone}: programs run as the Assistant's do. */
     private static final class OnPhone implements Phone {
-        private static final long ANSWERS_WITHIN_S = 60L;
-        private static final int MOST_CHARS = 16 * 1024 * 1024;
+        private static final long ANSWERS_WITHIN_MS = 60_000L;
         private final AssistantBash bash;
         private final SharedPreferences store;
         private final File home = new File(TermuxConstants.TERMUX_HOME_DIR_PATH);
@@ -242,57 +237,8 @@ final class AgentModelLists {
         public List<String> ask(@NonNull CodingAgent agent, @NonNull File program) throws IOException {
             List<String> argv = new ArrayList<>(AgentModels.words(agent));
             argv.set(0, program.getPath());
-            Process process = bash.converse(argv, home, Collections.emptyMap(), 0L);
-            thread("agent-models-err", () -> drain(process.getErrorStream()));
-            // Its end closes what is read here.
-            thread("agent-models-end", () -> {
-                try {
-                    if (!process.waitFor(ANSWERS_WITHIN_S, TimeUnit.SECONDS)) bash.end(process);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            });
-            List<String> said = new ArrayList<>();
-            boolean ended = false;
-            // It stays open until the answer is there: some end with it at once.
-            try (OutputStream in = process.getOutputStream();
-                 BufferedReader out = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                for (String line : AgentModels.says(agent)) in.write((line + "\n").getBytes(StandardCharsets.UTF_8));
-                in.flush();
-                int chars = 0;
-                while (chars < MOST_CHARS) {
-                    String line = out.readLine();
-                    ended = line == null;
-                    if (ended) break;
-                    chars += line.length();
-                    said.add(line);
-                    if (AgentModels.answers(agent, line)) return said;
-                }
-                // All it said is the answer, where it came to its end.
-                if (!ended || process.waitFor() != 0) throw new IOException("It did not say all of them");
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IOException(e);
-            } finally {
-                if (process.isAlive()) bash.end(process);
-            }
-            return said;
-        }
-
-        private static void drain(@NonNull InputStream from) {
-            byte[] some = new byte[4096];
-            try (InputStream in = from) {
-                //noinspection StatementWithEmptyBody
-                while (in.read(some) >= 0) { }
-            } catch (IOException e) {
-                // Its end.
-            }
-        }
-
-        private static void thread(@NonNull String name, @NonNull Runnable run) {
-            Thread thread = new Thread(run, name);
-            thread.setDaemon(true);
-            thread.start();
+            return ProgramAnswer.of(bash.converse(argv, home, Collections.emptyMap(), 0L), AgentModels.says(agent),
+                line -> AgentModels.answers(agent, line), ANSWERS_WITHIN_MS, bash::end);
         }
 
         @Nullable

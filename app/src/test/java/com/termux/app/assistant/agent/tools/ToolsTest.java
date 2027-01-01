@@ -136,6 +136,8 @@ public class ToolsTest {
     public void anEditThatCouldMeanTwoPlacesOrNoneChangesNothing() throws Exception {
         File file = file(work, "code.txt", "one two one\n");
         EditTool edit = new EditTool();
+        org.junit.Assert.assertNull("what cannot be made changes no line", edit.linesChanged(args("path", "code.txt", "edits",
+            new JSONArray().put(args("oldText", "one", "newText", "1"))), context));
         assertTrue(run(edit, "path", "code.txt", "edits", new JSONArray().put(args("oldText", "one", "newText", "1")))
             .text.contains("more than once"));
         assertTrue(run(edit, "path", "code.txt", "edits", new JSONArray().put(args("oldText", "three", "newText", "3")))
@@ -450,5 +452,20 @@ public class ToolsTest {
         synchronized (progress) {
             assertEquals("now\n", progress.toString());
         }
+    }
+
+    /** Two edits far apart in a long file are two changes, not everything between them. */
+    @Test
+    public void editsFarApartAreToldEachForItself() throws Exception {
+        StringBuilder text = new StringBuilder();
+        for (int i = 1; i <= 5000; i++) text.append("line ").append(i).append('\n');
+        file(work, "long.txt", text.toString());
+        LineDiff lines = new EditTool().linesChanged(args("path", "long.txt", "edits", new JSONArray()
+            .put(args("oldText", "line 4000\n", "newText", "")).put(args("oldText", "ne 2\n", "newText", "ne two\nand more\n"))), context);
+        assertEquals("@ 1 1\n  line 1\n- line 2\n+ line two\n+ and more\n  line 3\n@ 3999 4000\n  line 3999\n- line 4000\n  line 4001", lines.numbered(1000));
+        assertEquals(2, lines.plus);
+        assertEquals(2, lines.minus);
+        assertEquals("a line two edits share is told once", "@ 1 1\n- line 1\n+ LINE one\n  line 2", new EditTool().linesChanged(args("path", "long.txt", "edits",
+            new JSONArray().put(args("oldText", "line 1\nline 2\n", "newText", "LINE one\nline 2\n"))), context).numbered(1000));
     }
 }

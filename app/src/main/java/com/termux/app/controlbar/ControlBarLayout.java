@@ -1477,7 +1477,7 @@ public final class ControlBarLayout {
 
     /** As above for the page whose Dock is {@code dock}'s: Home's, or the Assistant's. */
     public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp, @NonNull com.termux.app.controlbar.dock.DockLayoutKind dock) {
-        if (mBar.dockKind() != dock) {
+        if (mBar.dockKind() != dock || mBar.isOver(dock)) {
             boolean typing = typingFor(keyboardUp);
             return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(), drawnOf(reservedStackPx), marginPx(),
                 px(mBar.restDp(dock, formFor(keyboardUp, false).isRail(), typing)));
@@ -1820,6 +1820,8 @@ public final class ControlBarLayout {
         // It draws nothing and takes no touch: only its place counts.
         room.setVisibility(View.INVISIBLE);
         room.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // It is laid out before the Workspaces, which ask as they get their size.
+        room.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> mAssistantLaidPx = mAssistantAskedPx);
         RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0);
         params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
@@ -1832,6 +1834,17 @@ public final class ControlBarLayout {
      * open, frozen as it opened. The room anchor holds a Workspace's while Home is in front.
      */
     private int mRestRoomPx;
+
+    /** What of the room anchor's height is the Assistant's line or chat, px: as asked for, and as laid out. */
+    private int mAssistantAskedPx, mAssistantLaidPx;
+
+    /**
+     * How much of the Workspaces' height what the Assistant does has now, or with {@code ahead} has after the
+     * pass under way, px. It comes and goes by itself: no terminal changes its place for it.
+     */
+    public int assistantTakesPx(boolean ahead) {
+        return mFullScreen ? 0 : ahead ? mAssistantAskedPx : mAssistantLaidPx;
+    }
 
     /** Lays the room anchor out as the bar at rest in {@code form}; only what changed. */
     private void syncRoomAnchor(@NonNull ControlBarForm form) {
@@ -1856,8 +1869,20 @@ public final class ControlBarLayout {
         // fall, under its keys, and are cut at its top while it falls (SlideFloor). Laid out at its
         // up rest they stood short over bare wallpaper until it landed (pong 12-19).
         int bottom = keyboardLeavesWorkspaces() ? downRestBottomPx(floor, side) : settledBottomPx(floor, side);
+        int takes = form.isRail() || mSearch != null ? 0 : Math.max(0, height - px(mBar.workspaceRestDp(typing)));
         if (params.height == height && params.bottomMargin == bottom && params.leftMargin == side
-            && params.rightMargin == side) return;
+            && params.rightMargin == side) {
+            mAssistantAskedPx = takes;
+            return;
+        }
+        // The card grows for its field by itself: the panes give up that room once it has covered it, or
+        // the wallpaper stood bare between the two on the way. What it gives back they take at once.
+        if (!ahead && mBar.barView().fieldSets() && params.height > 0 && height > params.height
+            && params.bottomMargin == bottom && params.leftMargin == side) {
+            mBar.barView().awaitSet();
+            return;
+        }
+        mAssistantAskedPx = takes;
         params.height = height;
         params.bottomMargin = bottom;
         params.leftMargin = side;

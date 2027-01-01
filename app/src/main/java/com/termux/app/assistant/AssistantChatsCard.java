@@ -1,136 +1,192 @@
 package com.termux.app.assistant;
 
 import android.content.Context;
+import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
-/** The card at the Dock's Chats button: what waits for the user's answer, the newest chats, the way to all of them, and a new one. */
-final class AssistantChatsCard {
-    private static final float WIDTH_DP = 304f;
-    /** As many chats have a row, and more only when they wait for an answer: the way to a new one stays in view under them. */
-    static final int MOST = 5;
+/**
+ * The card with every chat ({@link AssistantChatsView}). On a page whose field stands free it takes the place of that, from
+ * the search at the thumb up; over a Dock it stands on the field. It comes up with its chats in it, so it does not grow as
+ * they are read. Main thread.
+ */
+final class AssistantChatsCard implements AssistantChatsView.Listener {
+    private static final float WIDTH_DP = 480f, MOST_DP = 560f;
 
     interface Host {
-        /** The chat the page shows; 0 or below for a new one. */
-        long openChat();
+        /** Reads the chats for {@link #bind}; {@code history}: the older ones. */
+        void load(@NonNull String query, boolean history);
 
-        /** Nothing was asked in the open chat yet: it is the new one. */
-        boolean isNew();
-
-        /** The newest chats, the newest first. */
-        @NonNull List<AssistantChat> recent();
-
-        boolean isDeleted(long chatId);
-
-        /** Off the main thread. */
-        @Nullable AssistantChat chat(long id);
-
-        /** What the end of the chat's row says: when it was last written in, or what it does. */
-        @NonNull String says(@NonNull AssistantChat chat);
+        /** The card came, or it went; the chat under it is looked at again then. */
+        void onChatsCard(boolean open);
 
         void open(long chatId);
 
-        void goTo(@NonNull AssistantInbox.Pane pane);
-
-        void openAll();
-
         void openNew();
 
-        /** Runs {@code work} off the main thread, then {@code then} on it. */
-        void away(@NonNull Runnable work, @NonNull Runnable then);
+        void delete(@NonNull List<Long> chatIds, @NonNull String title);
+
+        @NonNull AssistantInboxRow.Actions inbox();
+
+        /** The search took or lost the focus: the launcher's keyboard follows. */
+        void searches(boolean focused);
+
+        /** The launcher's keyboard goes down; false when it is. */
+        boolean lowerKeyboard();
+
+        boolean onKeyboard(float rawX, float rawY);
     }
 
     @NonNull private final AssistantPopupCard card;
     @NonNull private final Host host;
+    /** Null while the card is not there. */
+    @Nullable private AssistantChatsView view;
+    /** It was asked for, and opens once its chats are read; null when it was not. */
+    @Nullable private Opening opening;
+    private boolean history;
+    /** The chats as they were last read, which it opens with while they are read again. */
+    @Nullable private AssistantChatsView.Data last;
+    private long openChat;
+
+    private static final class Opening {
+        final Context context;
+        final AssistantPopupCard.Anchor at;
+        final boolean covers;
+        final AssistantUi.Palette palette;
+
+        Opening(@NonNull Context context, @NonNull AssistantPopupCard.Anchor at, boolean covers, @NonNull AssistantUi.Palette palette) {
+            this.context = context;
+            this.at = at;
+            this.covers = covers;
+            this.palette = palette;
+        }
+    }
 
     AssistantChatsCard(@NonNull AssistantPopupCard card, @NonNull Host host) {
         this.card = card;
         this.host = host;
     }
 
-    void show(@NonNull Context c, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantUi.Palette p) {
-        List<AssistantInbox.Row> waits = waits(AssistantInbox.shared().rows(Collections.emptyList()));
-        Map<Long, AssistantChat> chats = new HashMap<>();
-        for (AssistantChat chat : host.recent()) chats.put(chat.id, chat);
-        Set<Long> unknown = new HashSet<>();
-        for (AssistantInbox.Row row : waits) if (row.pane == null && !chats.containsKey(row.chatId)) unknown.add(row.chatId);
-        if (unknown.isEmpty()) {
-            show(c, at, p, waits, chats);
+    /** {@code covers}: it takes the place of what it opens at. */
+    void open(@NonNull Context c, @NonNull AssistantPopupCard.Anchor at, boolean covers, @NonNull AssistantUi.Palette p) {
+        if (isOpen()) return;
+        history = false;
+        opening = new Opening(c, at, covers, p);
+        host.onChatsCard(true);
+        if (last != null) bind(last, openChat);
+        load();
+    }
+
+    /** Reads the chats before they are asked for. */
+    void prepare() {
+        if (!isOpen()) host.load("", false);
+    }
+
+    /** Whether it is there, or on its way. */
+    boolean isOpen() {
+        return view != null || opening != null;
+    }
+
+    void close() {
+        if (opening != null) {
+            opening = null;
+            host.onChatsCard(false);
+        }
+        card.dismiss();
+    }
+
+    /** The search while it is typed into; null else. */
+    @Nullable
+    EditText typing() {
+        return view != null && view.search().hasFocus() ? view.search() : null;
+    }
+
+    /** What is in it may have changed. */
+    void load() {
+        if (isOpen()) host.load(view == null ? "" : view.query(), history);
+    }
+
+    /** The chats that were asked for. A list asked for before the other page took its place comes too late. */
+    void bind(@NonNull AssistantChatsView.Data data, long openChat) {
+        this.openChat = openChat;
+        if (!data.history && data.query.isEmpty()) last = data;
+        if (!isOpen() || data.history != history) return;
+        if (data.history && data.query.isEmpty() && data.items.isEmpty()) {
+            turn(false);
             return;
         }
-        Map<Long, AssistantChat> found = new HashMap<>();
-        host.away(() -> {
-            for (long id : unknown) {
-                AssistantChat chat = host.chat(id);
-                if (chat != null) found.put(id, chat);
-            }
-        }, () -> {
-            chats.putAll(found);
-            show(c, at, p, waits, chats);
-        });
+        Opening first = opening;
+        if (first == null) {
+            view.bind(data, openChat);
+            return;
+        }
+        opening = null;
+        AssistantChatsView made = new AssistantChatsView(first.context, first.palette, this);
+        view = made;
+        made.bind(data, openChat);
+        AssistantPopupCard.Card next = new AssistantPopupCard.Card(made, first.at, WIDTH_DP, first.context.getString(R.string.assistant_chats_title), first.palette)
+            .types(host::onKeyboard).back(this::back).gone(() -> {
+                if (view != made) return;
+                view = null;
+                host.onChatsCard(false);
+            });
+        card.show(first.covers ? next.covers(MOST_DP) : next);
     }
 
-    /** Those of {@code rows} the Dock's button counts: what asks, but for the chat the user looks at. */
-    @VisibleForTesting
-    @NonNull
-    List<AssistantInbox.Row> waits(@NonNull List<AssistantInbox.Row> rows) {
-        List<AssistantInbox.Row> out = new ArrayList<>();
-        for (AssistantInbox.Row row : rows) {
-            if (row.needs && (row.pane != null || row.chatId != host.openChat() && !host.isDeleted(row.chatId))) out.add(row);
-        }
-        return out;
+    void stopSelecting() {
+        if (view != null) view.stopSelecting();
     }
 
-    /** The newest that have a row under {@code waits}: neither one of those, nor the one that is open. */
-    @VisibleForTesting
-    @NonNull
-    List<AssistantChat> newest(@NonNull List<AssistantInbox.Row> waits) {
-        Set<Long> above = new HashSet<>();
-        for (AssistantInbox.Row row : waits) above.add(row.chatId);
-        List<AssistantChat> out = new ArrayList<>();
-        for (AssistantChat chat : host.recent()) {
-            if (waits.size() + out.size() >= MOST) break;
-            if (chat.id != host.openChat() && !above.contains(chat.id) && !host.isDeleted(chat.id)) out.add(chat);
+    /** A step back in the card; false when there is none, and Back closes it. */
+    boolean back() {
+        if (view == null) return false;
+        if (typing() != null && host.lowerKeyboard()) return true;
+        if (view.isSelecting()) {
+            view.stopSelecting();
+        } else if (history) {
+            turn(false);
+        } else {
+            return false;
         }
-        return out;
+        return true;
     }
 
-    private void show(@NonNull Context c, @NonNull AssistantPopupCard.Anchor at, @NonNull AssistantUi.Palette p,
-                      @NonNull List<AssistantInbox.Row> waits, @NonNull Map<Long, AssistantChat> chats) {
-        AssistantCardList list = new AssistantCardList(c, p);
-        String asks = c.getString(R.string.assistant_chat_asks);
-        for (AssistantInbox.Row row : waits) {
-            AssistantChat chat = chats.get(row.chatId);
-            list.chat(AssistantInboxRow.name(c, new AssistantInboxRow.Shown(row, chat == null ? "" : chat.title, null, false)), asks, "", gone(() -> {
-                if (row.pane == null) host.open(row.chatId);
-                else host.goTo(row.pane);
-            }));
-        }
-        for (AssistantChat chat : newest(waits)) {
-            list.chat(chat.title.isEmpty() ? c.getString(R.string.assistant_chat_title_new) : chat.title, null, host.says(chat), gone(() -> host.open(chat.id)));
-        }
-        list.row(0, c.getString(R.string.assistant_all_chats), null, R.drawable.ic_assistant_arrow_end, gone(host::openAll));
-        if (!host.isNew()) list.rule().accented(R.drawable.ic_assistant_add, c.getString(R.string.assistant_new_chat), gone(host::openNew));
-        card.show(list.view, at, WIDTH_DP, c.getString(R.string.assistant_chats_title), p, null);
+    /** The older chats in the place of the newest, or these again. */
+    private void turn(boolean toHistory) {
+        history = toHistory;
+        // What was typed was looked for on the page that is left.
+        if (view != null) view.resetSearch();
+        load();
     }
 
-    @NonNull
-    private Runnable gone(@NonNull Runnable then) {
-        return () -> {
-            card.dismiss();
-            then.run();
-        };
+    @Override public void onBack() { if (!back()) close(); }
+
+    @Override public void onHistory() { turn(true); }
+
+    @Override public void onQuery(@NonNull String query) { load(); }
+
+    @Override public void onResized() { card.refit(); }
+
+    @Override public void onSearchFocused(boolean focused) { host.searches(focused); }
+
+    @Override public void onDelete(@NonNull List<Long> chatIds, @NonNull String title) { host.delete(chatIds, title); }
+
+    @NonNull @Override public AssistantInboxRow.Actions inbox() { return host.inbox(); }
+
+    @Override
+    public void onOpen(long chatId) {
+        close();
+        host.open(chatId);
+    }
+
+    @Override
+    public void onNewChat() {
+        close();
+        host.openNew();
     }
 }

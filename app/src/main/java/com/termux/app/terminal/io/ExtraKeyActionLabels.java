@@ -203,6 +203,7 @@ public final class ExtraKeyActionLabels {
             case LauncherToolRegistry.TOOL_WINDOW_NEW: return icon(ExtraKeyIcons.WINDOW_ADD);
             case LauncherToolRegistry.TOOL_APP_COMMAND_PALETTE: return icon(ExtraKeyIcons.COMMAND);
             case LauncherToolRegistry.TOOL_WALL_ASSISTANT: return ASSISTANT_ICON;
+            case LauncherToolRegistry.TOOL_ASSISTANT_CALL: return ASSISTANT_ICON;
             default: return null;
         }
     }

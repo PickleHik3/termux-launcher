@@ -91,7 +91,6 @@ public class AssistantAgentLoopTest {
         @Override public void beginChat(long id) { }
         @Override public void endAllChats() { }
     };
-    private boolean moods = true;
     private File home;
     private File db;
     private AssistantChatStore store;
@@ -136,7 +135,7 @@ public class AssistantAgentLoopTest {
         AssistantTerminalTools.addTo(tools, terminal);
         engine.setAgent(new AssistantAgent(tools, home, () -> ApprovalMode.AUTO, () -> null,
             (folder, model) -> new AgentPrompt.Place("Launcher", "Android", "sh", "/usr", home.getPath(), folder.getPath(), "today", model),
-            model -> 100_000).feeling(() -> moods));
+            model -> 100_000));
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
                 AssistantJob job = engine.liveJob(chatId);
@@ -169,53 +168,6 @@ public class AssistantAgentLoopTest {
 
     private static String text(File file) throws Exception {
         return new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-    }
-
-    /** Seen from Qwen: the page showed an answer with nothing in it. */
-    @Test
-    public void aMoodAloneIsNoAnswer() {
-        replies.add("[[mood: calm 0.2]]");
-        engine.send(chat, "are you there?");
-        List<AssistantMessage> all = store.messages(chat);
-        assertEquals(AssistantMessage.STATE_ERROR, all.get(all.size() - 1).state);
-        assertEquals(AssistantMessage.ERROR_EMPTY_ANSWER, all.get(all.size() - 1).errorCode);
-    }
-
-    @Test
-    public void theModelIsAskedForItsMoodWhileTheUserWantsItOnTheFace() throws Exception {
-        List<String> heard = new ArrayList<>();
-        engine.addListener(new AssistantEngine.Listener() {
-            @Override public void onMessageChanged(long chatId, long messageId) {
-                Conversation.Live live = engine.live(chatId);
-                if (live != null && live.text != null) heard.add(live.moodless ? "moodless" : "its own");
-            }
-            @Override public void onChatsChanged() { }
-            @Override public void onMoodTag(long chatId, long messageId, @NonNull com.termux.app.assistant.mood.MoodTag tag) {
-                heard.add("tag" + tag.count);
-            }
-        });
-        for (boolean wanted : new boolean[] {true, false}) {
-            moods = wanted;
-            heard.clear();
-            replies.add("Hello.\n[[mood: happiness 0.6]]");
-            assertTrue(engine.send(chat, "hi"));
-            assertEquals("Hello.", answer().text);
-            assertEquals(wanted ? 1 : 0, java.util.Collections.frequency(heard, "tag1"));
-            assertEquals(heard.toString(), !wanted, heard.contains("moodless"));
-            assertEquals(heard.toString(), wanted, heard.contains("its own"));
-            String system = bodies.get(bodies.size() - 1).getJSONArray("messages").getJSONObject(0).getString("content");
-            assertEquals(wanted, system.contains(com.termux.ai.AgentAnswers.MOODS));
-            assertEquals(wanted, system.contains("mood"));
-        }
-        moods = true;
-        heard.clear();
-        replies.add("Fine.\n[[mood: hap");
-        engine.send(chat, "cut short");
-        replies.add(new FeatureRequest.Event[] {FeatureRequest.Event.text("Half.\n[[mood: happiness 0.6]]"),
-            FeatureRequest.Event.error("unauthorized", "no")});
-        engine.send(chat, "and an error");
-        assertEquals(AssistantMessage.STATE_ERROR, answer().state);
-        assertFalse(heard.toString(), heard.contains("tag1"));
     }
 
     /** Written each time it printed, a build of an hour would write to the phone's storage all the while. */

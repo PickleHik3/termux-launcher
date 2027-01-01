@@ -1001,7 +1001,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** A Home widget is being edited: the Dock stays, dimmed, as the widgets are the subject. */
     public void setWidgetEditing(boolean editing) {
-        mView.setAlpha(editing ? com.termux.app.launcher.widget.WidgetEditChrome.DOCK_ALPHA : 1f);
+        mView.setAlpha(mFreed ? 0f : editing ? com.termux.app.launcher.widget.WidgetEditChrome.DOCK_ALPHA : 1f);
         if (mWidgetEditing == editing) return;
         mWidgetEditing = editing;
         if (mWatch != null) mWatch.onRoomAboveChanged();
@@ -1102,8 +1102,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     private void stepAside(boolean wasAside, @Nullable Runnable back, long fadeMs) {
-        boolean aside = asideAsked();
-        mComingBack = !aside && wasAside;
+        boolean aside = asideAsked(), gone = aside || mFreed;
+        mComingBack = !gone && wasAside;
         syncPillsHidden();
         if (mHiddenForSearch && !(aside && mSearchShown)) {
             mHiddenForSearch = false;
@@ -1113,13 +1113,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (!mSearchShown || !asideAsked() || mHiddenForSearch) return;
             mHiddenForSearch = true;
             showForState();
-        } : () -> {
+        } : gone ? back : () -> {
             mComingBack = false;
             if (back != null) back.run();
         };
-        fadeAside(mView, aside ? 0f : 1f, whole, fadeMs);
-        if (mAzRow != null) fadeAside(mAzRow, aside ? 0f : azRestingAlpha(mAzRow), null, fadeMs);
+        fadeAside(mView, gone ? 0f : 1f, whole, fadeMs);
+        if (mAzRow != null) fadeAside(mAzRow, gone ? 0f : azRestingAlpha(mAzRow), null, fadeMs);
         if (mField != null) mField.stepAside(aside, fadeMs);
+        if (mPlaceLine != null) mPlaceLine.stepAside(aside, fadeMs);
     }
 
     /**
@@ -1138,10 +1139,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /**
      * Whether the Dock stepped aside for the palette or a search: a row with one open, or fading back
      * in after it shut. It is still laid out, so the palette reads its place; what stood on it reads
-     * it as gone until it stands whole.
+     * it as gone until it stands whole. So it is on the Assistant's page while the field stands free ({@link FreeField}).
      */
     public boolean steppedAside() {
-        return asideAsked() || (mComingBack || mPassesKeyboard) && !mView.form().isRail();
+        return asideAsked() || (mFreed || mComingBack || mPassesKeyboard) && !mView.form().isRail();
     }
 
     /**
@@ -1421,6 +1422,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // An item's room, and so the form it wears and the sources that form reads, turns with the rail.
         if (rail != form.isRail()) syncStatusItems();
         if (rail != form.isRail() && mFieldForm != null) mFieldForm.run();
+        if (rail != form.isRail() && mPlaceLineForm != null) mPlaceLineForm.run();
         syncAzRow();
         // Whether the keyboard's handle stands follows the form (a rail does not ride it).
         showForState();
@@ -1695,7 +1697,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         followFolder();
         // Home's letters, a row of the card, move with it.
         syncAzRowPosition();
-        if (mField != null) mField.place();
+        placeFields();
         // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
         mView.invalidate();
     }
@@ -1707,7 +1709,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     void rideRows(float heightPx, int tallestPx) {
         mView.rideRows(heightPx, tallestPx);
         // The bar may be drawn where it was: its field hangs from the edge that moved.
-        if (mField != null) mField.place();
+        placeFields();
     }
 
     /** Stands the folded tabs' row {@code offPx} below where it is laid out over the bar. */
@@ -1989,6 +1991,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mDockLayouts = layouts;
         mPlayerPresence.setWanted(aPlayerGoesAway());
         syncButtonRows();
+        syncLargeAssistant();
+        syncSaidBelow();
     }
 
     private boolean mTyping;
@@ -2008,6 +2012,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (typing != mTyping) closeHint();
         mTyping = typing;
         mView.setTyping(typing);
+        syncLine();
         mFeed.litTools.refresh();
         syncStatusOnScreen();
         // A layout on its grid may hold the letters in one keyboard state only.
@@ -2060,6 +2065,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return restRows(DockLayoutKind.TERMINAL).layoutDp(typing);
     }
 
+    /** {@link #workspaceLayoutDp} with nothing of the Assistant's in it: the rows as the user left them. */
+    float workspaceRestDp(boolean typing) {
+        DockLayout layout = drawnLayout(DockLayoutKind.TERMINAL);
+        return DockButtonRows.of(layout == null ? null : layout.atRest(), ControlBarPlacement.Place.WORKSPACE).layoutDp(typing);
+    }
+
     /** {@link #workspaceLayoutDp}, beside the Workspaces in landscape: the side Dock's width at its size. */
     float workspaceRailDp(boolean typing) {
         return restRows(DockLayoutKind.TERMINAL).railDp(typing, mRailScale);
@@ -2069,6 +2080,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     float restDp(@NonNull DockLayoutKind kind, boolean rail, boolean typing) {
         DockButtonRows rows = restRows(kind);
         return rail ? rows.railDp(typing, mRailScale) : rows.layoutDp(typing);
+    }
+
+    /** Whether a chat is open in {@code kind}'s Dock and stands over that place, which keeps the room it had. */
+    boolean isOver(@NonNull DockLayoutKind kind) {
+        return kind.onHome() && kind != DockLayoutKind.ASSISTANT && foldsRows(kind);
     }
 
     /** The layout in front. */
@@ -2102,17 +2118,55 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFieldForm = form;
         mFieldAlone = null;
         mFieldAloneTold = alone;
+        giveFields();
+        syncField();
+    }
+
+    /** What the Assistant does, over the rows of every place but its own page ({@link com.termux.app.page.PlaceLine}). */
+    @Nullable private DockFieldHolder mPlaceLine;
+    @Nullable private Runnable mPlaceLineForm;
+
+    /** {@code form} runs when a side Dock came or went, which has no room for it. */
+    void setPlaceLine(@NonNull DockFieldHolder line, @NonNull Runnable form) {
+        mPlaceLine = line;
+        mPlaceLineForm = form;
+        giveFields();
+        syncField();
+    }
+
+    /** What stands over the rows of {@code kind}'s Dock: the page's field on its own page, else the line. */
+    @Nullable
+    private DockFieldHolder fieldOf(@NonNull DockLayoutKind kind) {
+        return kind == DockLayoutKind.ASSISTANT ? mField : mPlaceLine;
+    }
+
+    @NonNull
+    private DockLayoutKind shownKind() {
+        return mStageKind == null ? mDockKind : mStageKind;
+    }
+
+    private void placeFields() {
+        if (mField != null) mField.place();
+        if (mPlaceLine != null) mPlaceLine.place();
+    }
+
+    private void giveFields() {
         mView.setField(new ControlBarView.FieldOver() {
             @Override public void edgeMoved() {
-                field.edgeMoved();
+                if (mField != null) mField.edgeMoved();
+                if (mPlaceLine != null) mPlaceLine.edgeMoved();
                 // The page over the bar ends on that edge.
-                if (mEdgeMoved != null && mField != null && field.shown() > 0f) mEdgeMoved.run();
+                if (mEdgeMoved != null && mField != null && mField.shown() > 0f) mEdgeMoved.run();
             }
 
-            @Override public int heightPx() { return field.heightPx(); }
-            @Override public float shown() { return field.shown(); }
+            @Override public int heightPx() {
+                DockFieldHolder here = fieldOf(shownKind());
+                return here == null ? 0 : here.heightPx();
+            }
+
+            // The line stands on the Dock's own glass.
+            @Override public float plate() { return shownKind() != DockLayoutKind.ASSISTANT || mField == null ? 0f : mField.shown(); }
         });
-        syncField();
     }
 
     @NonNull
@@ -2126,6 +2180,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The field came, went or asks for another height. */
     void fieldSized() {
+        mLineTakesRows = mLineAsksRows;
         syncButtonRows();
         syncField();
     }
@@ -2149,24 +2204,160 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private boolean mFieldMoves;
 
-    private float fieldDp(@NonNull DockLayoutKind kind) {
-        return mField == null || kind != DockLayoutKind.ASSISTANT ? 0f : mField.roomDp();
+    /**
+     * The line has the rows' room too: a chat is open in the Dock ({@link com.termux.app.page.PlaceLine#setLine}). Asked
+     * for as the view changes, and so from when that is measured on: the card goes from one height to the next once.
+     */
+    private boolean mLineAsksRows, mLineTakesRows;
+
+    void lineTakesRows(boolean takes) {
+        if (takes && !mLineAsksRows) {
+            mOpenedFromDp[0] = fieldDp(DockLayoutKind.HOME, false);
+            mOpenedFromDp[1] = fieldDp(DockLayoutKind.HOME, true);
+        }
+        mLineAsksRows = takes;
+    }
+
+    /** The room Home gave the line as the chat opened out of it, dp, without and with the keyboard; 0 where there was none. */
+    @NonNull private final float[] mOpenedFromDp = new float[2];
+
+    private float fieldDp(@NonNull DockLayoutKind kind, boolean typing) {
+        DockFieldHolder field = fieldOf(kind);
+        return field == null || isSaidBelow(kind, typing) ? 0f : field.roomDp();
+    }
+
+    /** The Assistant's widget in {@code kind}'s Dock says itself what the line would say over it. */
+    private boolean isSaidBelow(@NonNull DockLayoutKind kind, boolean typing) {
+        DockAssistant now = mFeed.assistant.value();
+        DockLayout layout = now == null || kind == DockLayoutKind.ASSISTANT || foldsRows(kind) ? null : drawnLayout(kind);
+        if (layout == null) return false;
+        for (com.termux.app.controlbar.dock.DockRow row : layout.atRest().rows()) {
+            if (row.isTop() || !row.shows(typing)) continue;
+            for (DockItem item : row.itemsOf(0)) {
+                if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) return mView.assistantSays(row, item, now);
+            }
+        }
+        return false;
+    }
+
+    /** {@link #isSaidBelow} of every Dock and both ways of the keyboard, a bit each. */
+    private int mSaidBelow;
+
+    private int saidBelow() {
+        int said = 0;
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            if (isSaidBelow(kind, false)) said |= 1 << 2 * kind.ordinal();
+            if (isSaidBelow(kind, true)) said |= 2 << 2 * kind.ordinal();
+        }
+        return said;
+    }
+
+    /** The widget may say more or less by itself than it did: the line over the rows comes or goes with that. */
+    private void syncSaidBelow() {
+        int said = saidBelow();
+        if (said == mSaidBelow) return;
+        mSaidBelow = said;
+        if (mPlaceLine == null || !mPlaceLine.isLent()) return;
+        if (isSaidBelow(mDockKind, mTyping)) mPlaceLine.cut();
+        // Once the line is as tall as what it says now: the card goes from one height to the next once.
+        mView.post(this::fieldSized);
+    }
+
+    private void syncLine() {
+        // In the editor the board is the Dock as it is with nothing going on.
+        if (mPlaceLine != null) mPlaceLine.show(mStageKind == null && mDockKind != DockLayoutKind.ASSISTANT && takesField()
+            && !isSaidBelow(mDockKind, mTyping), mView.getVisibility(), asideAsked());
+    }
+
+    @Override
+    public void onDockWidth() {
+        syncSaidBelow();
+    }
+
+    @Override
+    public boolean assistantLineSays() {
+        return mPlaceLine != null && mPlaceLine.isLent() && !isSaidBelow(mDockKind, mTyping);
     }
 
     private boolean foldsRows(@NonNull DockLayoutKind kind) {
-        return mFieldFolds && kind == DockLayoutKind.ASSISTANT && mField != null && takesField() && !mTyping;
+        if (kind != DockLayoutKind.ASSISTANT) return mLineTakesRows && takesField();
+        return mField != null && takesField() && (mFieldFolds && !mTyping || standsFree());
+    }
+
+    /** The page's field stands free of the bar, which draws nothing and still hears every swipe. */
+    private boolean mFreed;
+    @Nullable private java.util.function.Consumer<com.termux.app.page.PageDock.Free> mFreeTold;
+    /** What the field was told it carries last. */
+    @Nullable private List<com.termux.app.controlbar.dock.DockButton> mFreeOwn;
+    private boolean mFreeChats;
+    private int mWaiting, mFreeWaiting;
+
+    /** {@code told} hears what the page's field carries of its Dock while it stands free; null on the bar's plate. */
+    void setFreeField(@NonNull java.util.function.Consumer<com.termux.app.page.PageDock.Free> told) {
+        mFreeTold = told;
+        mFreeOwn = null;
+        told.accept(null);
+        syncField();
+    }
+
+    private boolean standsFree() {
+        return mStageKind == null && mField != null && mField.isLent() && takesField() && FreeField.carries(drawnLayout(DockLayoutKind.ASSISTANT));
+    }
+
+    private void syncFree() {
+        boolean stands = mFreeTold != null && standsFree(), here = stands && mDockKind == DockLayoutKind.ASSISTANT;
+        DockLayout layout = stands ? drawnLayout(DockLayoutKind.ASSISTANT) : null;
+        List<com.termux.app.controlbar.dock.DockButton> own = stands ? FreeField.own(layout) : null;
+        boolean chats = stands && FreeField.leadsToChats(layout);
+        if (mFreeTold != null && (own == null ? mFreeOwn != null : !own.equals(mFreeOwn) || chats != mFreeChats || mWaiting != mFreeWaiting)) {
+            mFreeOwn = own;
+            mFreeChats = chats;
+            mFreeWaiting = mWaiting;
+            mFreeTold.accept(own == null ? null : new com.termux.app.page.PageDock.Free(chats, mWaiting, ownButtons(own)));
+        }
+        if (here == mFreed) return;
+        boolean wasAside = steppedAside();
+        mFreed = here;
+        stepAside(wasAside, mShownChanged, here ? PlaceMorph.OUT_MS : PlaceMorph.IN_MS);
+        if (here && mShownChanged != null) mShownChanged.run();
+    }
+
+    @NonNull
+    private List<com.termux.app.page.PageDock.Own> ownButtons(@NonNull List<com.termux.app.controlbar.dock.DockButton> own) {
+        List<com.termux.app.page.PageDock.Own> out = new java.util.ArrayList<>();
+        for (com.termux.app.controlbar.dock.DockButton button : own) out.add(new com.termux.app.page.PageDock.Own() {
+            @Nullable @Override public Drawable icon() {
+                return button.label() != null ? null : takesInk() ? toolGlyph(mView.getContext(), button.tap()) : mView.appIcon(button.tap(), () -> {
+                    // Told again, with its icon.
+                    mFreeOwn = null;
+                    syncFree();
+                });
+            }
+            @Override public boolean takesInk() { return button.tap().kind() != DockAct.Kind.APP; }
+            @NonNull @Override public CharSequence words() {
+                String legend = DockButtonLook.legend(mView.getContext(), button);
+                return legend.isEmpty() ? name() : legend;
+            }
+            @NonNull @Override public CharSequence name() { return mView.nameOf(button.tap()); }
+            @Override public void tap() { onDockAct(button.tap(), false); }
+            @Override public boolean hasUp() { return button.up() != null; }
+            @Override public void up() { if (button.up() != null) onDockAct(button.up(), false); }
+        });
+        return out;
     }
 
     private void syncField() {
+        syncLine();
         if (mField == null) return;
         boolean here = (mStageKind == null ? mDockKind : mStageKind) == DockLayoutKind.ASSISTANT;
         // In the editor it only shows its place: a finger there is the board's.
         mField.setStaged(mStageKind != null);
         mField.show(here && takesField(), mView.getVisibility(), asideAsked());
+        syncFree();
         // In another place's Dock it keeps the dress it left in, while it fades.
         if (!here || mFieldAloneTold == null) return;
         // Folded away the rows are a scroll off: the field says nothing for them.
-        boolean alone = mView.fieldAlone() && !foldsRows(mDockKind);
+        boolean alone = mFreed || mView.fieldAlone() && !foldsRows(mDockKind);
         if (mFieldAlone != null && mFieldAlone == alone) return;
         mFieldAlone = alone;
         mFieldAloneTold.accept(alone);
@@ -2179,38 +2370,75 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** So many chats and agents wait for the user's answer: the Chats button says so. */
     public void setChatsWait(int waiting) {
         mFeed.chatsWait.set(waiting);
+        mWaiting = waiting;
+        syncFree();
     }
 
-    /** Who gives the Assistant's widget its face, and answers a tap on it. */
+    /** Who gives the Assistant's widget its sign, and answers a tap on it. */
     public interface AssistantDoor {
-        /** A face for a screen of {@code density}. */
-        @NonNull DockAssistantFace face(float density);
+        /** A sign of its own for each place that draws one. */
+        @NonNull DockAssistantSign sign();
 
-        /** {@code at} says where the widget stands in the window now; {@code beside}: down the screen's side. */
-        void tapped(@NonNull java.util.function.Predicate<android.graphics.Rect> at, boolean beside);
+        /** What it writes a title in. */
+        @NonNull android.graphics.Typeface serif();
+
+        /** A widget with room for more than its state stands in some Dock, or none does. */
+        void large(boolean stands);
+
+        /**
+         * A tap on {@code tap} of the widget, which showed {@code shown}. {@code at} says where it stands in the window now;
+         * {@code beside}: down the screen's side.
+         */
+        void tapped(@NonNull DockAssistant.Tap tap, @NonNull DockAssistant shown, @NonNull java.util.function.Predicate<android.graphics.Rect> at, boolean beside);
     }
 
     @Nullable private AssistantDoor mAssistantDoor;
 
     public void setAssistantDoor(@Nullable AssistantDoor door) {
         mAssistantDoor = door;
+        if (door != null) door.large(mLargeAssistant);
+    }
+
+    @Override
+    @NonNull
+    public android.graphics.Typeface assistantSerif() {
+        return mAssistantDoor == null ? android.graphics.Typeface.SERIF : mAssistantDoor.serif();
+    }
+
+    /** Some Dock has a widget of the Assistant's more than a line tall. */
+    private boolean mLargeAssistant;
+
+    private void syncLargeAssistant() {
+        boolean large = false;
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            DockLayout layout = drawnLayout(kind);
+            if (layout == null) continue;
+            for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) {
+                if (row.isTop()) continue;
+                for (DockItem item : row.itemsOf(0)) large |= item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.ASSISTANT && item.height() > 1;
+            }
+        }
+        if (large == mLargeAssistant) return;
+        mLargeAssistant = large;
+        if (mAssistantDoor != null) mAssistantDoor.large(large);
     }
 
     /** What the Assistant's widget shows, on the Dock and in the top row. */
     public void setAssistant(@NonNull DockAssistant now) {
         mFeed.assistant.set(now);
+        syncSaidBelow();
     }
 
     @Override
     @Nullable
-    public DockAssistantFace assistantFace(float density) {
-        return mAssistantDoor == null ? null : mAssistantDoor.face(density);
+    public DockAssistantSign assistantSign() {
+        return mAssistantDoor == null ? null : mAssistantDoor.sign();
     }
 
     @Override
-    public void onAssistant(@NonNull ControlBarView from) {
+    public void onAssistant(@NonNull ControlBarView from, @NonNull DockAssistant.Tap tap, @NonNull DockAssistant shown) {
         if (mAssistantDoor == null) return;
-        mAssistantDoor.tapped(out -> from.isShown() && from.itemInWindow(com.termux.app.controlbar.dock.DockBlock.ASSISTANT, out),
+        mAssistantDoor.tapped(tap, shown, out -> from.isShown() && from.itemInWindow(com.termux.app.controlbar.dock.DockBlock.ASSISTANT, out),
             isRail(from));
     }
 
@@ -2224,8 +2452,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     private DockButtonRows restRows(@NonNull DockLayoutKind kind) {
         DockLayout layout = drawnLayout(kind);
-        return DockButtonRows.of(layout == null ? null : layout.atRest(),
-            ControlBarPlacement.Place.of(kind.onHome())).withField(fieldDp(kind));
+        boolean open = kind != DockLayoutKind.ASSISTANT && foldsRows(kind);
+        // A chat open in the Dock takes its room from the Workspaces. Over Home it stands: the widgets, which made room for
+        // the line, stay where they are as that opens.
+        boolean over = open && kind.onHome();
+        return DockButtonRows.of(layout == null || open && !over ? null : layout.atRest(), ControlBarPlacement.Place.of(kind.onHome()))
+            .withField(over ? mOpenedFromDp[0] : fieldDp(kind, false), over ? mOpenedFromDp[1] : fieldDp(kind, true));
     }
 
     /** Whether a Workspace's Dock in {@code form} has the keyboard's handle under it, Home in front or not. */
@@ -2275,7 +2507,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setFrequentKind(mDockKind);
         boolean folds = foldsRows(mDockKind);
         DockButtonRows rows = DockButtonRows.of(folds ? null : layout,
-            ControlBarPlacement.Place.of(mDockKind.onHome())).withField(fieldDp(mDockKind));
+            ControlBarPlacement.Place.of(mDockKind.onHome())).withField(fieldDp(mDockKind, false), fieldDp(mDockKind, true));
+        syncLine();
         if (mItemMove != null) {
             // Asked again with nothing changed (a window's mark, another front): the carry goes on.
             if (mDockKind == mMoveKind && mItemMove.before().equals(mDockLayouts) && rows.equals(mMoveRows)) return;
@@ -2574,7 +2807,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private DockButtonRows stagedRows(@Nullable DockLayout layout, boolean typing,
                                       @NonNull ControlBarPlacement.Place place) {
         return (mStageBoard || layout == null ? DockButtonRows.staged(layout, typing, place)
-            : DockButtonRows.stagedInUse(layout, layout, typing, place)).withField(mStageKind == null ? 0f : fieldDp(mStageKind));
+            : DockButtonRows.stagedInUse(layout, layout, typing, place)).withField(mStageKind != DockLayoutKind.ASSISTANT ? 0f : fieldDp(mStageKind, false));
     }
 
     /**
@@ -3280,7 +3513,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mDesktop.splitOutcome(false) != com.termux.app.tiling.SplitOutcome.BELOW;
     }
 
-    /** A Linux app's icon resolved or changed: the window marks wear what the desktop now answers. */
+    /** The window marks wear what the desktop now answers. */
+    @Override
     public void paneIconsChanged() {
         mFeed.each(ControlBarView::paneIconsChanged);
     }
@@ -3906,7 +4140,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         if (rows.home) {
             mHost.showHomePage((int) target);
-            onFrontChanged();
         } else {
             mDesktop.focusPane(target);
         }
@@ -3917,7 +4150,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onAssistantMark() {
         mAiPage.show();
-        onFrontChanged();
         used();
     }
 
@@ -5807,7 +6039,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mItemMove = DockItemMove.lift(layouts, mDockKind, shown.atRest(), drawn.atRest(), geometry, item, x);
         mMovedItem = item;
         mMoveKind = mDockKind;
-        mMoveRows = DockButtonRows.of(drawn.atRest(), ControlBarPlacement.Place.of(mDockKind.onHome())).withField(fieldDp(mDockKind));
+        mMoveRows = DockButtonRows.of(drawn.atRest(), ControlBarPlacement.Place.of(mDockKind.onHome())).withField(fieldDp(mDockKind, false), fieldDp(mDockKind, true));
         return mItemMove != null;
     }
 
