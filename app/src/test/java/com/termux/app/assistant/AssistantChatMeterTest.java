@@ -69,6 +69,29 @@ public class AssistantChatMeterTest {
         assertEquals(4, meter.reading().context.percent());
     }
 
+    /** The last count of an answer can come before its end is stored. */
+    @Test
+    public void anAnswerThatEndedIsCountedOnceMore() {
+        meter.show(1L, "remote:a");
+        meter.writes(1L, 5L);
+        meter.writes(1L, 5L);
+        settle();
+        assertEquals("while it is written the engine tells", 1, reads);
+        meter.writes(1L, 0L);
+        settle();
+        assertEquals(2, reads);
+        meter.writes(1L, 6L);
+        meter.writes(1L, 7L);
+        settle();
+        assertEquals("the next one began at once", 3, reads);
+        meter.show(2L, "remote:a");
+        settle();
+        assertEquals("the page went to another chat", 4, reads);
+        meter.writes(2L, 0L);
+        settle();
+        assertEquals("where nothing ended: the answer goes on in its own", 4, reads);
+    }
+
     @Test
     public void manyChangesAreReadOnceMoreAndTheSameChatNotAgain() {
         used.put(1L, 1_000);

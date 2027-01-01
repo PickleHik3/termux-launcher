@@ -125,6 +125,14 @@ final class AnswerTurns {
         }
     }
 
+    /** The chats {@link #works} is true of. */
+    @NonNull
+    Set<Long> working() {
+        synchronized (lock) {
+            return new HashSet<>(running.keySet());
+        }
+    }
+
     // ------------------------------------------------------------------------ beginning and ending
 
     /** Makes it the chat's answer, on its thread. False when the chat has one. Its place is found there ({@link #place}). */

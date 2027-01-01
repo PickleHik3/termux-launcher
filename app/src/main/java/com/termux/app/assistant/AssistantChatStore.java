@@ -695,20 +695,15 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return out;
     }
 
-    /** Those of them that are at no work and not done with it either: one waits for a place, was stopped or failed. */
+    /** How the last answer of each of them stands here ({@link AssistantMessage#state}), by its chat. */
     @NonNull
-    synchronized java.util.Map<Long, Conversation.Work> offWork(long parent) {
-        java.util.Map<Long, Conversation.Work> out = new java.util.HashMap<>();
+    synchronized java.util.Map<Long, String> agentStates(long parent) {
+        java.util.Map<Long, String> out = new java.util.HashMap<>();
         SQLiteDatabase database = getDb();
         if (database == null) return out;
         try (Cursor c = database.rawQuery("SELECT r.chat_id, m.state FROM agent_runs r JOIN messages m"
-            + " ON m.id = (SELECT MAX(id) FROM messages WHERE chat_id = r.chat_id) WHERE r.parent = ? AND m.state IN (?, ?, ?)",
-            new String[]{String.valueOf(parent), AssistantMessage.STATE_STOPPED, AssistantMessage.STATE_ERROR, AssistantMessage.STATE_WAITING})) {
-            while (c.moveToNext()) {
-                String state = c.getString(1);
-                out.put(c.getLong(0), AssistantMessage.STATE_ERROR.equals(state) ? Conversation.Work.FAILED
-                    : AssistantMessage.STATE_WAITING.equals(state) ? Conversation.Work.WAITS : Conversation.Work.STOPPED);
-            }
+            + " ON m.id = (SELECT MAX(id) FROM messages WHERE chat_id = r.chat_id) WHERE r.parent = ?", new String[]{String.valueOf(parent)})) {
+            while (c.moveToNext()) out.put(c.getLong(0), c.getString(1));
         }
         return out;
     }

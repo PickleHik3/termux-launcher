@@ -334,12 +334,10 @@ public final class AssistantDock implements ControlBar.AssistantDoor {
             : doing.begins ? context.getString(R.string.assistant_status_thinking) : does(context, doing.step);
     }
 
-    /** What the chat does, as its row on the Chats card says it: "4 of 5, Run the tests". */
+    /** What the answer does, as its chat's row on the Chats card says it: "4 of 5, Run the tests". */
     @NonNull
-    static String does(@NonNull Context context, @NonNull Conversation.Runner runner, long chat) {
-        Conversation.Live live = runner.live(chat);
-        if (live == null) return context.getString(R.string.dock_assistant_works);
-        AssistantStatus.Doing doing = AssistantStatus.does(chat, live);
+    static String does(@NonNull Context context, @NonNull AssistantAnswers.Running answer) {
+        AssistantStatus.Doing doing = AssistantStatus.does(answer.chatId, answer.live);
         String count = count(context, doing), does = does(context, doing);
         return count.isEmpty() ? does : count + ", " + does;
     }
