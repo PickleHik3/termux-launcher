@@ -15,6 +15,8 @@ A batch on a Workspace plays in a terminal the pass opened for itself, never in 
 Workspace that was empty, "workspace:1" the one next to Home, for the ways between the two. "keyboard" asks
 for the launcher's keyboard up before the first step, and "state" says what is in the terminal: a plain shell, "long text", "reader" (takes what is typed and shows nothing), "busy", "two panes".
 """
+import hashlib
+import json
 import pathlib
 import re
 import sys
@@ -692,6 +694,16 @@ def flows_of(batch):
             found.append((line[2:], []))
         elif line:
             found[-1][1].append(line)
+    return found
+
+
+def prints(batch):
+    """{flow: a short print of how it is played}: two passes can be compared in a flow only while this stays the same."""
+    about = {k: v for k, v in BATCHES[batch].items() if k in ("place", "state", "keyboard", "window", "stays")}
+    before, found = "", {}
+    for flow, steps in flows_of(batch):
+        found[flow] = hashlib.sha1(json.dumps([about, before, steps], sort_keys=True).encode()).hexdigest()[:10]
+        before = steps[-1]  # how long the phone had rested since the movement before
     return found
 
 

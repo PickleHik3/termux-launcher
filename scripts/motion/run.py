@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Plays the motion pass on a phone and brings back its traces and films. measure.py reads them, report.py shows them.
+"""Plays the motion pass on a phone and brings back its traces and films. measure.py reads them, report.py shows them,
+and compare.py says what has become worse since an earlier pass.
 
     run.py DEVICE OUTDIR [--quick] [--only REGEX] [--kind time,film] [--look NAMES] [--allow leave,screen,turn,letters,private]
     run.py DEVICE OUTDIR --check         only see whether the pass can run here, and print where things are on the screen
@@ -383,6 +384,32 @@ class Pass:
             kept.write_text("".join(f"{k}\t{v}\n" for k, v in rows))
         return dict(line.split("\t", 1) for line in kept.read_text().splitlines())
 
+    def scene(self):
+        """Notes in OUTDIR what the pass is played on and with, for compare.py. A pass that goes on with another build or
+        other settings would be no pass of either, so it stops."""
+        said = self.phone.shell(f"getprop ro.product.model; sha256sum $(pm path {PKG} | head -1 | cut -d: -f2) | cut -c1-12; "
+                                f"dumpsys package {PKG} | grep -m1 versionName").strip().split("\n")
+        if len(said) != 3 or not re.fullmatch(r"[0-9a-f]{12}", said[1].strip()):
+            raise Stop("the phone did not say which build it has")
+        # What is on Home by its kind and place alone: nothing the owner wrote goes into the note.
+        shown = self.phone.termux(
+            "cd $HOME; echo wallpaper $(cat $HOME/.termux/background/background.* 2>/dev/null | cksum); echo widgets $(grep -oE "
+            "'provider&quot;:&quot;[^&]*|cell&quot;:[^}]*' ../../shared_prefs/launcher_widget_repository.xml 2>/dev/null | cksum)", check=False)
+        now = dict(phone=self.phone.name, package=PKG, model=said[0].strip(), build=said[1].strip(), version=said[2].split("=")[-1].strip(),
+                   home_pages=self.home_pages, settings=self.settings(),
+                   **{k: v.strip() for k, v in re.findall(r"^(wallpaper|widgets) (.+)$", shown, re.M)})
+        kept = self.out / "scene.json"
+        if not kept.exists():
+            if any(self.out.glob("*/about.txt")):
+                raise Stop("this OUTDIR holds runs, and no note of the build they were played with: take a new one")
+            kept.write_text(json.dumps(dict(now, when=time.strftime("%Y-%m-%d %H:%M"))))
+            return
+        then = json.loads(kept.read_text())
+        other = [k for k in ("phone", "package", "build", "wallpaper", "widgets") if then.get(k) != now.get(k)]
+        other += [k for k in then["settings"].keys() & now["settings"].keys() if then["settings"][k] != now["settings"][k]]
+        if other:
+            raise Stop(f"this OUTDIR was begun with another {', '.join(sorted(other)[:4])}: take a new one")
+
     def listed(self):
         return dict(re.findall(r"^([a-z][\w.-]+) = (.*)$", self.phone.termux("launcherctl config list"), re.M))
 
@@ -676,7 +703,7 @@ class Pass:
             if "STILL RECORDING" in after:
                 raise Stop("the recording would not stop, and the next one would be spoilt by it")
             (target / "about.txt").write_text(f"batch {name}\nlook {look}\nstate {state}\nkind {kind}\npackage {PKG}\n"
-                                              f"size {self.width} {self.height}\n{after}")
+                                              f"size {self.width} {self.height}\nsteps {json.dumps(flows.prints(name))}\n{after}")
             if FRONT not in after:
                 raise Stop("the launcher was not in front at the end of the batch")
             (target / "on-phone.tsv").write_text(f"{trace}\ttrace.pftrace\n" + (f"{film}\tfilm.mp4\n" if kind == "film" else ""))
@@ -870,6 +897,8 @@ def main():
         it.home_key()
         it.settings()
         it.same_terminals(it.phone.termux("launcherctl motion-log places"))
+        if not o.rehearse:
+            it.scene()
         it.stay_awake()
         if o.rehearse:
             for name, state, look in dict.fromkeys((r[0], r[2], r[1]) for r in runs if o.look or r[1] == "own"):
