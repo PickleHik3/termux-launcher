@@ -414,7 +414,7 @@ tap_on() { # NAME X Y
 # at a page'"'"'s ends to move edit mode'"'"'s card. Then back to the first picture, or the next tab'"'"'s tap hits a setting.
 page() { # NAME "X Y of its tab, when it is not in force" "X Y on the page" NOTCHES of 64 dp
     [ -z "$2" ] || tap_on "$1" $2
-    snap "$1"; cp now first
+    noon; snap "$1"; cp now first
     p=2
     while :; do
         mv now before; input mouse scroll $3 --axis VSCROLL,-$4; snap "$1-$p"
