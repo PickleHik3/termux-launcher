@@ -41,6 +41,8 @@ public class TerminalSampleTileRestTest {
 
     private static final int WIDTH = 252;
     private static final int HEIGHT = 180;
+    /** Longer than a whole play. */
+    private static final long REST_AFTER_MS = 5 * TerminalSampleTile.JUMP_MS;
 
     @Test
     public void everyTrailRestsOnTheSamePictureWhateverTheFramesWere() {
@@ -54,8 +56,65 @@ public class TerminalSampleTileRestTest {
         }
     }
 
+    @Test
+    public void aTileStoppedHalfWayRestsOnItTheNextTime() {
+        for (CursorTrailStyle style : CursorTrailStyle.values()) {
+            TerminalSampleTile tile = tile(style, 16);
+            tile.play(false);
+            frames(1000, 16);
+            tile.play(false);
+            frames(REST_AFTER_MS, 16);
+            assertTrue(style + " played again", picture(tile).sameAs(rested(style, 16, false)));
+        }
+    }
+
+    /** Not stronger, nor elsewhere: nothing jumps as it comes to rest. The two are some 5 ms of flight apart. */
+    @Test
+    public void everyTrailRestsAsItLastFlew() {
+        for (CursorTrailStyle style : CursorTrailStyle.values()) {
+            for (boolean still : new boolean[] {false, true}) {
+                long rests = still ? 2 * TerminalSampleTile.REST_MS
+                    : TerminalSampleTile.JUMP_MS * 7 / 2 + TerminalSampleTile.REST_MS;
+                TerminalSampleTile tile = tile(style, 5);
+                Bitmap none = picture(tile);
+                tile.play(still);
+                frames(rests - 5, 5);
+                tile.getChildAt(tile.getChildCount() - 1).setAlpha(1f);
+                Bitmap flying = picture(tile);
+                frames(10, 5);
+                Bitmap rest = picture(tile);
+                String name = style + (still ? " with reduced motion" : "");
+                long flew = apart(flying, none);
+                assertTrue(name + " is as strong at rest", Math.abs(apart(rest, none) - flew) < flew / 3);
+                assertTrue(name + " is where it was", apart(rest, flying) < flew * 3 / 5);
+            }
+        }
+    }
+
+    /** How far two pictures are apart: the sum over their pixels' channels. */
+    private static long apart(@NonNull Bitmap a, @NonNull Bitmap b) {
+        long sum = 0;
+        for (int y = 0; y < HEIGHT; y++) {
+            for (int x = 0; x < WIDTH; x++) {
+                int p = a.getPixel(x, y), q = b.getPixel(x, y);
+                for (int shift = 0; shift < 24; shift += 8) {
+                    sum += Math.abs((p >> shift & 0xFF) - (q >> shift & 0xFF));
+                }
+            }
+        }
+        return sum;
+    }
+
     @NonNull
     private static Bitmap rested(@Nullable CursorTrailStyle style, long frameMs, boolean still) {
+        TerminalSampleTile tile = tile(style, frameMs);
+        tile.play(still);
+        frames(REST_AFTER_MS, frameMs);
+        return picture(tile);
+    }
+
+    @NonNull
+    private static TerminalSampleTile tile(@Nullable CursorTrailStyle style, long frameMs) {
         ShadowChoreographer.setPaused(true);
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(frameMs));
         ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
@@ -74,11 +133,17 @@ public class TerminalSampleTileRestTest {
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
         root.layout(0, 0, WIDTH, HEIGHT);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
-        tile.play(still);
-        // A frame at a time, until after the last jump.
-        for (long ms = 0; ms < 5 * TerminalSampleTile.JUMP_MS; ms += frameMs) {
+        return tile;
+    }
+
+    private static void frames(long forMs, long frameMs) {
+        for (long ms = 0; ms < forMs; ms += frameMs) {
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(frameMs));
         }
+    }
+
+    @NonNull
+    private static Bitmap picture(@NonNull TerminalSampleTile tile) {
         Bitmap out = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
         tile.draw(new Canvas(out));
         return out;

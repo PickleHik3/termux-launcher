@@ -63,7 +63,7 @@ public final class CursorTrailTorpedoShape {
     private float mRadius;
     private float mBodyLength;
     private int mWake;
-    /** Moves started so far; mixed into each seed so two identical runs still differ. */
+    /** Moves started since the last reset; mixed into each seed so two identical runs still differ. */
     private long mSequence;
     // Per ring: where it is born, its drift in px/s, and when it is born after the start.
     private final float[] mWakeX = new float[MAX_WAKE];
@@ -85,6 +85,7 @@ public final class CursorTrailTorpedoShape {
 
     public void reset() {
         mActive = false;
+        mSequence = 0;
     }
 
     /**

@@ -48,7 +48,7 @@ public final class CursorTrailRailgunShape {
     private float mFromX, mFromY, mToX, mToY;
     private float mCoreWidth;
     private int mSparks;
-    /** Moves started so far; mixed into each seed so two identical shots still differ. */
+    /** Moves started since the last reset; mixed into each seed so two identical shots still differ. */
     private long mSequence;
     // Per spark: start x, y, velocity x, y in px/s, and life in seconds.
     private final float[] mSparkX = new float[MAX_SPARKS];
@@ -71,6 +71,7 @@ public final class CursorTrailRailgunShape {
 
     public void reset() {
         mActive = false;
+        mSequence = 0;
     }
 
     /**

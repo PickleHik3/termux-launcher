@@ -82,8 +82,8 @@ public final class TerminalSampleTile extends FrameLayout {
     @Nullable private PaneMotionOverlayView mTrail;
     private int mJump;
     private long mJumpedAt;
-    /** How long the cursor stood before the last jump. */
-    private long mStoodMs;
+    /** The place the playing began at: with reduced motion the last but one. */
+    private int mFirst;
     private final Runnable mNextJump = this::jump;
     private final Runnable mRest = this::rest;
 
@@ -273,8 +273,7 @@ public final class TerminalSampleTile extends FrameLayout {
         stop();
         mTrail.setCursorTrailEnabled(true);
         mTrail.setAlpha(still ? 0f : 1f);
-        mJump = still ? JUMPS.length - 2 : 0;
-        mStoodMs = still ? REST_MS : JUMP_MS;
+        mFirst = mJump = still ? JUMPS.length - 2 : 0;
         place(JUMPS[mJump]);
         mTrail.clearMotion();
         mTrail.requestCursorTrailFrame();
@@ -303,15 +302,19 @@ public final class TerminalSampleTile extends FrameLayout {
 
     private void rest() {
         if (mTrail == null) return;
-        // The last jump once more, in even steps: the frames it was played in differ from one time to the next.
+        // The whole play once more, in even steps: its frames differ from one time to the next. Every jump of
+        // it, because a spark's pattern goes by how many jumps came before.
         mTrail.clearMotion();
-        place(JUMPS[JUMPS.length - 2]);
-        mTrail.holdCursorTrailFrame(mJumpedAt);
-        // As long as it stood there while it played: how strong the trail is depends on it.
-        mTrail.holdCursorTrailFrame(mJumpedAt + mStoodMs);
-        place(JUMPS[JUMPS.length - 1]);
-        mJumpedAt += mStoodMs;
-        for (long ms = 0; ms <= REST_MS; ms += REST_STEP_MS) mTrail.holdCursorTrailFrame(mJumpedAt + ms);
+        place(JUMPS[mFirst]);
+        // With reduced motion the cursor did not stand long enough for the trail to gain strength by it.
+        long stood = mFirst == 0 ? JUMP_MS : 0L;
+        for (int i = mFirst + 1; i < JUMPS.length; i++) {
+            long at = mJumpedAt + stood;
+            mTrail.holdCursorTrailFrame(at);
+            place(JUMPS[i]);
+            mJumpedAt = at;
+            for (long ms = 0; ms <= REST_MS; ms += REST_STEP_MS) mTrail.holdCursorTrailFrame(at + ms);
+        }
         mTrail.setAlpha(1f);
     }
 
