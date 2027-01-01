@@ -114,6 +114,10 @@ public class AssistantCardRenderTest {
     private void shoot(String mode, float fontScale, String name) {
         com.termux.app.testing.ReportRenders.assumeRequested();
         if (name.startsWith("dots")) dots(mode, fontScale);
+        else if (name.startsWith("held")) {
+            chat(mode, fontScale, "Save battery", item("battery.reduce_idle", "Reduce idle activity", true, false),
+                item("glass.refraction", "Glass refraction", false, true), item("glass.live_blur", "Live blur", false, true));
+        }
         else chat(mode, fontScale);
         RoborazziKt.captureRoboImage(activity.getWindow().getDecorView(), "build/reports/assistant-card/" + name + ".png", new RoborazziOptions());
     }
@@ -124,6 +128,8 @@ public class AssistantCardRenderTest {
         shoot("w411dp-h891dp-notnight-xxhdpi", 1f, "along-light");
         shoot("de-w360dp-h800dp-night-xxhdpi", 1.5f, "along-de-font150");
         shoot("ar-ldrtl-w411dp-h891dp-night-xxhdpi", 1f, "along-rtl");
+        shoot("w411dp-h891dp-night-xxhdpi", 1f, "held-dark");
+        shoot("w411dp-h891dp-notnight-xxhdpi", 1f, "held-light");
         shoot("w411dp-h891dp-night-xxhdpi", 1f, "dots-dark");
         shoot("w411dp-h891dp-notnight-xxhdpi", 1f, "dots-light");
         shoot("de-w360dp-h800dp-night-xxhdpi", 1.5f, "dots-de-font150");
