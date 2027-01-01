@@ -7,7 +7,7 @@
 # A steps file is one device shell command per line ('#' starts a comment), joined with '; '.
 # AD is the device-control wrapper that takes -s TARGET and passes "adb ..." through; it defaults
 # to 'ad' on PATH. Needs the device lease (ad -s pong lease acquire "...") and the launcher in front.
-# The guard scenarios for the live-glass backdrop service (project-docs/active/live-glass-2026-11-03.md)
+# The guard scenarios for the live-glass backdrop service (ADR 0021)
 # are the gfxbench-*.steps files next to this script; run each before and after a move.
 # Prints the summary (percentiles, janky, slow UI thread), then a per-frame phase split of the
 # last cycle, for frames over 20 ms. Phases:

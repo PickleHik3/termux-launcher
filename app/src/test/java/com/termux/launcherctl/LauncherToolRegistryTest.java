@@ -57,7 +57,7 @@ public class LauncherToolRegistryTest {
             assertNotNull(name, tool.category);
             assertTrue(name, tool.hasUiMetadata());
         }
-        // The action set of action-set-2026-12-08.md. No retired id is listed.
+        // The action set of ADR 0054. No retired id is listed.
         assertEquals(136, registry.getUiTools().size());
         // A retired id is in no list, yet it still resolves by name, to its successor.
         assertEquals(LauncherToolRegistry.TOOL_WINDOW_NEW, registry.getTool("window.new_left").name);

@@ -1,7 +1,7 @@
 package com.termux.app.tiling.desktop;
 
 /**
- * What a finger that moves on a title bar means, pure (spec dock-drag-navigation-2026-12-23): one that
+ * What a finger that moves on a title bar means, pure (docs/architecture/dock.md): one that
  * sets off at once swipes the screen, one that rests on the bar first picks up what it rests on, the
  * pane or its tab. A mouse points, so its drag picks up at once.
  */

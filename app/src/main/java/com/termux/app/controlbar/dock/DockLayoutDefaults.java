@@ -13,7 +13,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Docks that ship (spec project-docs/active/dock-defaults-2026-12-10.md): three sets, chosen
+ * The Docks that ship: three sets, chosen
  * by Use as. Home wears the developer's Dock of 2026-12-13 in every set: the pinned apps, then the
  * page marks with Search and the weather; the Home screen set gives each Workspace its pinned apps
  * too, the Terminal only set gives each Workspace its place and window marks, and the Terminal

@@ -6,7 +6,7 @@ amends: performance.md rule 3 (glass samples the shared frame), ADR 0002 and 000
 
 # Glass records what is beneath it
 
-Spec: [`project-docs/active/live-glass-2026-11-03.md`](../../project-docs/active/live-glass-2026-11-03.md).
+Spec: `project-docs/active/live-glass-2026-11-03.md`.
 
 Glass was a picture of the wallpaper alone, blurred once per radius and stored. A floating window over
 Home could not show the widgets under it, and a card sliding in showed only wallpaper. The panels that

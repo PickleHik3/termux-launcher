@@ -21,7 +21,7 @@ import java.nio.file.Files;
 /**
  * Debug experiment: tell the system at touch-down that CPU work is coming, so the first frame of a
  * typing burst does not meet cold clocks (see the "Buffer Stuffing analysis" in
- * project-docs/active/input-latency-study.md).
+ * docs/research/input-latency-study-2026-09-08.md).
  *
  * <p>{@code adb shell setprop debug.tl.touch_hint 1} turns it on; {@code 0} or unset does nothing.
  * Mode 1 holds one ADPF hint session for the main thread and the RenderThread, sends

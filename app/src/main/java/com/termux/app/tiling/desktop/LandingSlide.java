@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A carried pane let go on a landing place (spec landing-frame "Letting go"): on the page it
+ * A carried pane let go on a landing place: on the page it
  * lands on, its frame opens out of the pill at the finger into the landing frame and the other
  * panes slide to their new frames; on the page it left, the panes that close its old slot
  * slide there. Each frame keeps its laid-out bounds for the slide and is shown moved and cut (or

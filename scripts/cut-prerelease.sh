@@ -67,7 +67,7 @@
 # Every release starts as a draft on a commit of the branch cut/<tag>, so a build that fails costs no version
 # number: the tags are pushed when all of it passed, and a number whose tag is out is never used again.
 # Obtainium takes a repo's newest published release by date, whatever its edition, and skips drafts
-# (project-docs/active/obtainium-channels-research.md), so the plain tag is published last, a few seconds
+# (docs/research/obtainium-channels-2026-10-14.md), so the plain tag is published last, a few seconds
 # after the others: a user without an edition filter gets the Termux build. That publish also fires the
 # Discord post. Then the drop before is retired: its releases become drafts (kept with their APKs and tags,
 # for a bug report that names the build), and drafts beyond the newest KEEP_RETIRED drops are deleted, tag

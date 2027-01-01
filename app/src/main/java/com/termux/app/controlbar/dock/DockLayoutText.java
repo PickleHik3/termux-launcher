@@ -31,7 +31,7 @@ import java.util.TreeSet;
  * bar.button.gs           = type "git status" enter, up: type "git stash" enter, label "gs"
  * </pre>
  *
- * <p>A line is {@link DockLayout#UNITS} across (spec {@code dock-canvas-2026-12-11}). In a row line
+ * <p>A line is {@link DockLayout#UNITS} across ({@code docs/architecture/dock.md}). In a row line
  * {@code *w%} is a width as a percent of the line, at most two decimals ({@code *w%xh} also a
  * height of h lines), {@code .} empty room, parentheses a group around what they hold ({@code )xh}
  * when it is h lines tall, its lower lines written as they are), {@code divider} a divider before

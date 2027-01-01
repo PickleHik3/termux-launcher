@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The feature load plan: the one answer to "how does this feature run on this phone"
- * (project-docs/active/tai-feature-load-plan-2026-10-08.md, step 1). On-device or remote, the
+ * (docs/architecture/assistant-and-ai.md). On-device or remote, the
  * model, the accelerator, speculative decoding, the context window and how long the model stays
  * loaded, each with the {@link Reason} it was chosen. Requests name their feature and
  * {@code TaiManager} applies the plan ({@link #applyTo}); the Model Centre's picker shows it.

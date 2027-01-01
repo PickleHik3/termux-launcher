@@ -15896,7 +15896,7 @@ public class TilingDesktopTest {
         assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
         idle();
         assertTrue("a place is there to step to", desktop.canStepPlace(1));
-        // Workspace 2 stands below Workspace 1 (spec panes-and-workspaces-2026-12-12).
+        // Workspace 2 stands below Workspace 1.
         desktop.run(TilingInput.Command.DOWN);
         idle();
         assertEquals("the step canStepPlace promised is taken from a Float", Place.workspace(2),

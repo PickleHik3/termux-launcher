@@ -47,7 +47,7 @@ The Assistant
 ## Experimental
 <!-- What is on pre and not yet in a stable, one line each; name the pull request or branch it came from,
 and end the line with its status in an HTML comment: ready, stays: P2, P6 (the checks still failing)
-or drop: reason. The P numbers are in active/release-promotion-heuristics-research.md. -->
+or drop: reason. The P numbers are in docs/research/release-promotion-heuristics-2026-10-14.md. -->
 These may change or be dropped before they reach a stable release.
 
 - **New in v2.0.0-pre.17**:

@@ -10,8 +10,8 @@ import com.termux.app.controlbar.dock.DockRow;
 import java.util.List;
 
 /**
- * How tall the Dock's bands are (spec
- * {@code dock-canvas-2026-12-11}): the one policy the measure pass ({@link DockPlacement#gridDp},
+ * How tall the Dock's bands are
+ * ({@code docs/architecture/dock.md}): the one policy the measure pass ({@link DockPlacement#gridDp},
  * {@link DockButtonRows#layoutDp}), the placing pass ({@code ControlBarView.placeGrid}) and the
  * editor's stage all read, so the room a band is given is the room it is drawn in.
  *

@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds and draws the bar's Workspaces capsule (spec terl-tiling-rework, decision 6) as the view
+ * Holds and draws the bar's Workspaces capsule as the view
  * placed it ({@link WorkspaceCapsule}): the capsule in the bar's capsule glass, the front
  * Workspace's lit plate with its number and "+n", and every other Workspace's number in the idle
  * ink, a hairline between two plain numbers and a state mark (#488) on a number whose Workspace

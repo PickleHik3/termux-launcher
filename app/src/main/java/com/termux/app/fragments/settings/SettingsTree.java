@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The settings tree as plain data (project-docs/active/settings-restructure-2026-10-19.md): every
+ * The settings tree as plain data (ADR 0040): every
  * screen Settings can show, the section of the root it belongs to, the screen that opens it, its
  * title and the XML its rows come from. One table answers what the host would otherwise guess
  * several times over: the path to rebuild for a saved Back stack, the page an old deep link names

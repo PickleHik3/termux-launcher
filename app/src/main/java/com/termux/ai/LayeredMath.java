@@ -33,8 +33,8 @@ final class LayeredMath {
     /**
      * A region of the front smaller than this share of its largest goes behind: the main subject
      * keeps a peer of its size (two people, a rider and the horse apart), and the floating
-     * particles, sparks and bokeh round it stay with the background (spec
-     * {@code depth-redesign-2026-12-19}: they smeared the front of busy photos).
+     * particles, sparks and bokeh round it stay with the background: they
+     * smeared the front of busy photos.
      */
     static final float MAIN_SHARE = 0.25f;
     /**

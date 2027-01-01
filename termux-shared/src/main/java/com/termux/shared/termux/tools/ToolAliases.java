@@ -9,7 +9,7 @@ import java.util.Map;
 
 /**
  * The one table of retired action ids and the ids that replaced them
- * (project-docs/active/action-set-2026-12-08.md). A stored binding, extra key, Dock button or
+ * (ADR 0054). A stored binding, extra key, Dock button or
  * script naming an old id runs, draws and reads as the new one. Every place that takes an id
  * from storage or from a caller asks {@link #canonical} first; nothing else knows an old id.
  *

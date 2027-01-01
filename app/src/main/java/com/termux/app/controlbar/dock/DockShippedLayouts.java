@@ -71,8 +71,7 @@ public final class DockShippedLayouts {
         }
 
         /**
-         * Whether this install still owes the one-time step for the new default Docks (spec
-         * dock-defaults-2026-12-10): the store then drops every saved layout, so each Dock is the
+         * Whether this install still owes the one-time step for the new default Docks: the store then drops every saved layout, so each Dock is the
          * new set, and calls {@link #newSetsAdopted} once that held. The default owes none.
          */
         default boolean newSetsDue() {

@@ -35,7 +35,7 @@ public class TrmxDefaultBindingsTest {
 
     /** Key code, Shift held, the tool the Trmx table binds. */
     private static final Object[][] EXPECTED = {
-        // Round 3's table (K1-K10), named as action-set-2026-12-08.md names it.
+        // Round 3's table (K1-K10), named as ADR 0054 names it.
         {KeyEvent.KEYCODE_ENTER, false, "pane.new"},
         {KeyEvent.KEYCODE_ENTER, true, "window.new"},
         {KeyEvent.KEYCODE_W, false, "pane.close_focused"},

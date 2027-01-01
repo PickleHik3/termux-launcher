@@ -74,7 +74,7 @@ Consequences:
   taste check, and ends with emulator before/after shots and pong in a batch.
 - **Hosted app widgets** are clipped at the Look's Corners, capped at the system radius.
 
-The research is `project-docs/active/widget-redesign-research.md`.
+The research is `docs/research/widget-redesign-2026-10-21.md`.
 
 **Amended 2026-12-18.** Bare is offered on every widget with a Glass row, not only Clock and
 Weather: testers asked for cardless Device, Notes and other widgets, and a widget's ink already

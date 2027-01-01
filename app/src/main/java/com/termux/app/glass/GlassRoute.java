@@ -1,8 +1,8 @@
 package com.termux.app.glass;
 
 /**
- * How a Live surface draws its picture of what is beneath (live window residency, 2026-11-28,
- * section 4.3). The route is residency inside the Live kind, not a kind: both show what lies
+ * How a Live surface draws its picture of what is beneath (live window residency).
+ * The route is residency inside the Live kind, not a kind: both show what lies
  * beneath. It follows the arrangement, decided at rest, never motion.
  */
 public enum GlassRoute {

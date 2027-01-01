@@ -9,8 +9,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The landing frame drawn while a pane is carried (spec
- * {@code project-docs/active/landing-frame-2026-12-07.md}): one frame where the pane lands, a
+ * The landing frame drawn while a pane is carried
+ * ({@code docs/architecture/wall-and-workspaces.md}): one frame where the pane lands, a
  * thin outline round a tab join's target, and the new edges of the panes that give way. A change
  * of landing place glides every edge in a straight line from where it is drawn to the new place,
  * once ({@link StackMotion#MOVE_MS}, {@link StackMotion#EASE}); with reduced motion the new place

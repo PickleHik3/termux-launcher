@@ -24244,7 +24244,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         mTilingDesktop.setPaneLook(mPaneLook);
         assistantGroundMayHaveMoved();
-        // The folded tabs' capsules wear the panes' Corners (spec dock-folders-workspace-view-2026-12-16).
+        // The folded tabs' capsules wear the panes' Corners.
         if (mControlBar != null) mControlBar.setPaneCornerPx(windowsCornersDp() * getResources().getDisplayMetrics().density);
     }
 
@@ -25578,7 +25578,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void foldReserveChanged(@NonNull com.termux.app.tiling.KeyboardFold.Reserve reserve) {
-            // A folded Workspace's focused pane ends short of the capsules (spec dock-folders-workspace-view-2026-12-16).
+            // A folded Workspace's focused pane ends short of the capsules.
             if (mTilingDesktop != null) mTilingDesktop.setFoldReserve(reserve);
         }
 

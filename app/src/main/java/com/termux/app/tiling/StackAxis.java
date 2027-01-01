@@ -7,7 +7,7 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
 
 /**
  * Where Trmx's Workspaces stand against Home, the one owner of the axis the stack moves along.
- * One rule either way (the developer, 2026-12-12, spec panes-and-workspaces; {@link PlaceMap}):
+ * One rule either way (the developer, 2026-12-12; {@link PlaceMap}):
  * a Workspace's panes go across and Workspaces go down, one under another. {@link #BELOW} (the
  * default) puts Workspace 1 under Home, so the whole stack moves up and down. {@link #BESIDE} puts
  * Workspace 1 at the end of Home's line, right of its last page: the one step between Home and

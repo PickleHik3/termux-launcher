@@ -27,7 +27,7 @@ import com.termux.app.launcher.popup.PopupGlassPolicy;
 import com.termux.app.window.WindowLayers;
 
 /**
- * What floats off a pane's titlebar (spec {@code terl-title-bar-2026-12-02.md}, decisions 6 and 7):
+ * What floats off a pane's titlebar ({@code docs/architecture/wall-and-workspaces.md}):
  * the pill's buttons (settings for an app that has them, minimise, maximise, float, close) or a
  * tab's Close pill. Real popup glass held legible in every Look
  * ({@link PopupGlass#trmxLook}): Live in the {@link PopupGlassPolicy#LAYER} host of the launcher's window,

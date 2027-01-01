@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 
 /**
  * The folded panes' tabs as floating glass capsules in a row above a row-form control bar, pure
- * (spec dock-folders-workspace-view-2026-12-16): each capsule {@link #HEIGHT_FACTOR} of the height
+ * (docs/architecture/wall-and-workspaces.md): each capsule {@link #HEIGHT_FACTOR} of the height
  * a tab had in the bar, the row as wide as the Dock ({@link #sidePx}), every capsule an equal share
  * of it ({@link #fill}), so two fill the row on a first split and they shrink as panes come. Below
  * {@link FoldTabs#MIN_TAB_DP} each, the window of tabs around the focused pane stands with a "+n"
