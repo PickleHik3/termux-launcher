@@ -156,11 +156,11 @@ final class AgentAnswer {
                 String code = g.requests.errorCode();
                 return AnswerEnd.failed(code != null ? code : AssistantMessage.ERROR_OTHER).leaving(g.unanswered());
             case EMPTY:
-                if (g.live.saidLength() == 0) return AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER);
+                if (g.live.saidLength() == 0) return AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER).leaving(g.unanswered());
                 // What it said while it worked is the answer.
                 // fall through
             default:
-                if (!g.live.tidy()) return AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER);
+                if (!g.live.tidy()) return AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER).leaving(g.unanswered());
                 return AnswerEnd.complete(outcome.end == AgentLoop.End.CUT_OFF ? AssistantMessage.NOTE_CUT_OFF : null);
         }
     }

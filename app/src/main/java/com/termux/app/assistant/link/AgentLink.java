@@ -230,6 +230,7 @@ public final class AgentLink {
                 if (end.how != AgentEnd.How.DONE || later.isEmpty() || interruptedMs > 0L) return end;
                 wire.ask(String.join("\n\n", later));
                 host.given(new ArrayList<>(later));
+                for (String each : later) host.taken(each);
                 later.clear();
             }
         } catch (IOException e) {

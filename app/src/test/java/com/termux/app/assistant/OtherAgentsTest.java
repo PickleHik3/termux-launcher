@@ -534,6 +534,51 @@ public class OtherAgentsTest {
         assertEquals(2, rows(its).size());
     }
 
+    /** It fails at that one as well: it was asked, once. */
+    @Test
+    public void whatTheAgentWentOnWithItselfIsNotAskedAgain() throws Exception {
+        long its = begin("One", "break one").chatId;
+        puppet.awaitHeld("one");
+        assertTrue(engine.steer(its, "fail Again"));
+        PuppetAgent.Its program = puppet.running.get(puppet.running.size() - 1);
+        until("it was sent", () -> program.waiting() == 1);
+        puppet.letGo("one");
+        untilEnded(its);
+        until("all is over", () -> owed.get() == 0);
+        assertEquals(List.of("agent error Holding one.  one"), rows(its).subList(1, rows(its).size()));
+        assertEquals(1, java.util.Collections.frequency(puppet.told, "fail Again"));
+    }
+
+    /** Seen with Claude Code 2.1.358, Codex 0.180 and Pi 1.12: one sent while it speaks is taken in after the step it then does. */
+    @Test
+    public void aStepBeforeItTookItInIsNoAnswerToIt() throws Exception {
+        long its = begin("one", "late one").chatId;
+        puppet.awaitHeld("one");
+        until("its words are read", () -> engine.live(its) != null && String.valueOf(engine.live(its).text).contains("Holding"));
+        assertTrue(engine.steer(its, "say Here"));
+        PuppetAgent.Its program = puppet.running.get(puppet.running.size() - 1);
+        until("it was sent", () -> program.waiting() == 1);
+        puppet.letGo("one");
+        until("the second has its answer", () -> !engine.isGenerating(its) && rows(its).size() == 4);
+        untilEnded(its);
+        assertEquals(List.of("agent error Holding one.", "user complete say Here", "agent complete Here"), rows(its).subList(1, 4));
+        assertEquals("once more than the agent took it", 2, java.util.Collections.frequency(puppet.told, "say Here"));
+    }
+
+    @Test
+    public void aWordAfterAStepIsAWordToIt() throws Exception {
+        long its = begin("one", "after one").chatId;
+        puppet.awaitHeld("one");
+        assertTrue(engine.steer(its, "say Here"));
+        until("it has a word", () -> engine.live(its) != null && String.valueOf(engine.live(its).text).contains("Heard say Here."));
+        puppet.letGo("one");
+        untilEnded(its);
+        until("all is over", () -> owed.get() == 0);
+        assertEquals(1, java.util.Collections.frequency(puppet.told, "say Here"));
+        assertEquals(List.of("agent error Holding one.  Heard say Here."), rows(its).subList(1, rows(its).size()));
+        assertEquals(1, engine.steeredIn(its).size());
+    }
+
     private List<String> rows(long of) {
         List<String> out = new ArrayList<>();
         for (AssistantMessage m : store.messages(of)) out.add((m.isUser() ? "user " : "agent ") + m.state + " " + m.text.replace("\n", " ").trim());

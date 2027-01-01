@@ -69,7 +69,7 @@ final class CodingAgentAnswer {
         turn.end();
         if (g.live.stopped() || end.how == AgentEnd.How.STOPPED) return AnswerEnd.STOPPED;
         if (end.how == AgentEnd.How.FAILED) return failed(end.why).leaving(chat.unanswered());
-        if (g.live.text().trim().isEmpty() && turn.job().isEmpty()) return AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER);
+        if (g.live.text().trim().isEmpty() && turn.job().isEmpty()) return AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER).leaving(chat.unanswered());
         return AnswerEnd.complete(null);
     }
 
@@ -91,8 +91,9 @@ final class CodingAgentAnswer {
         @NonNull final String text;
         /** What was kept of it. */
         @NonNull final String step;
-        /** The agent has it, and had begun to say and done this much when it got it. */
-        boolean given;
+        /** The agent has it; and has taken it in, where it tells that. */
+        boolean given, taken;
+        /** How much the agent had begun to say and done by then. */
         int begun, steps;
 
         Heard(@NonNull String text, @NonNull String step) {
@@ -108,6 +109,10 @@ final class CodingAgentAnswer {
         private final List<Heard> heard = new ArrayList<>();
         /** How often it began to speak: what it was saying when a question came is no word to that one. */
         private int begun;
+        /** The steps there were at its last words. */
+        private int spokeAt;
+        /** It says what it takes in: what it did not say so of, it has not begun on. */
+        private boolean tells;
 
         Chat(@NonNull StartedAgent other, @NonNull AssistantAgentTurn turn) {
             this.other = other;
@@ -120,7 +125,9 @@ final class CodingAgentAnswer {
 
         @Override public void says(@NonNull String words) {
             g.live.started();
-            if (begun == 0 || words.startsWith("\n\n")) begun++;
+            int steps = g.stepsDone();
+            if (begun == 0 || steps != spokeAt || words.startsWith("\n\n")) begun++;
+            spokeAt = steps;
             // After a step the answer stands at a new paragraph already.
             g.live.says(g.live.text().isEmpty() && words.startsWith("\n\n") ? words.substring(2) : words);
         }
@@ -148,24 +155,48 @@ final class CodingAgentAnswer {
             for (String text : texts) for (Heard each : heard) {
                 if (each.given || !each.text.equals(text)) continue;
                 each.given = true;
-                each.begun = begun;
-                each.steps = g.stepsDone();
+                from(each);
                 break;
             }
         }
 
+        @Override public void taken(@NonNull String text) {
+            tells = true;
+            Heard its = null;
+            for (Heard each : heard) {
+                if (!each.given || each.taken) continue;
+                boolean same = each.text.equals(text);
+                // They come in order, and one may come in other words: a command, written out.
+                if (same || its == null && !text.isEmpty()) its = each;
+                if (same) break;
+            }
+            if (its == null) return;
+            its.taken = true;
+            from(its);
+        }
+
+        /** What the agent says and does after this may be for {@code its}. */
+        private void from(Heard its) {
+            its.begun = begun;
+            its.steps = g.stepsDone();
+        }
+
         @Override public void returned(@NonNull List<String> texts) {
-            for (String text : texts) for (Heard each : heard) {
-                if (!each.given || !each.text.equals(text)) continue;
+            // The newest of those alike: the others it has.
+            for (String text : texts) for (int i = heard.size() - 1; i >= 0; i--) {
+                Heard each = heard.get(i);
+                if (!each.given || each.taken || !each.text.equals(text)) continue;
                 each.given = false;
                 break;
             }
         }
 
-        /** What the agent never got, or began to say and do nothing after. */
+        /** What the agent never got or took in, or began to say and do nothing after. */
         @NonNull List<String> unanswered() {
             List<String> out = new ArrayList<>();
-            for (Heard each : heard) if (!each.given || each.begun == begun && each.steps == g.stepsDone()) out.add(each.step);
+            for (Heard each : heard) {
+                if (!each.given || tells && !each.taken || each.begun == begun && each.steps == g.stepsDone()) out.add(each.step);
+            }
             return out;
         }
     }

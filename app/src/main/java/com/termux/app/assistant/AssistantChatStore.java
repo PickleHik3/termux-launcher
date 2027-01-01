@@ -1019,6 +1019,7 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
                 "id = (SELECT MAX(id) FROM agent_steps WHERE message_id = CAST(? AS INTEGER) AND json = ?)", new String[]{String.valueOf(messageId), json});
             if (taken == 0) return -1L;
             long row = addSteer(chatId, text, imagesJson, nowMs);
+            if (row < 0L) return -1L;
             passedSteer(row, text);
             database.setTransactionSuccessful();
             return row;

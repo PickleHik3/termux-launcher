@@ -47,6 +47,9 @@ final class AgentChatHost implements AgentHost {
         /** As {@link AgentHost#given}. */
         void given(@NonNull List<String> texts);
 
+        /** As {@link AgentHost#taken}. */
+        void taken(@NonNull String text);
+
         /** As {@link AgentHost#returned}. */
         void returned(@NonNull List<String> texts);
     }
@@ -93,6 +96,11 @@ final class AgentChatHost implements AgentHost {
     @Override
     public void given(@NonNull List<String> texts) {
         chat.given(texts);
+    }
+
+    @Override
+    public void taken(@NonNull String text) {
+        chat.taken(text);
     }
 
     @Override

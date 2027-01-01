@@ -908,9 +908,14 @@ public final class AssistantEngine implements Conversation.Runner {
             if (each.getValue() != chatId) continue;
             long id = each.getKey();
             afterFailures.remove(id);
-            AssistantMessage waiting = store.message(id);
-            if (waiting == null || !AssistantMessage.STATE_WAITING.equals(waiting.state)) continue;
-            store.updateMessage(id, "", AssistantMessage.STATE_STOPPED, null, clock.getAsLong());
+            try {
+                AssistantMessage waiting = store.message(id);
+                if (waiting == null || !AssistantMessage.STATE_WAITING.equals(waiting.state)) continue;
+                store.updateMessage(id, "", AssistantMessage.STATE_STOPPED, null, clock.getAsLong());
+            } catch (RuntimeException | OutOfMemoryError e) {
+                // As in stopWaiting: the store may be full, and the answer that runs is stopped all the same.
+                Log.e(LOG_TAG, "The next question could not be stopped: " + e);
+            }
             notifyMessage(chatId, id);
         }
     }
@@ -1542,6 +1547,8 @@ public final class AssistantEngine implements Conversation.Runner {
         List<Long> next = g.sent.end();
         afterFailures.remove(g.live.messageId());
         if (failed) for (long waiting : next) afterFailures.put(waiting, g.chatId);
+        // Stopped while this was written: that Stop may have looked before they were there.
+        if (g.live.stopped()) stopNext(g.chatId);
         // One that ends while the chat that started it is at work is that chat's to hear of, and not the user's yet.
         boolean told = !started || !isGenerating(other.parent);
         // Who stopped it sees it gone at once.

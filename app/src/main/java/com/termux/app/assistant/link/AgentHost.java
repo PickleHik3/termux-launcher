@@ -31,6 +31,13 @@ public interface AgentHost {
     default void given(@NonNull List<String> texts) {
     }
 
+    /**
+     * It takes {@code text} in now, one of what it was {@link #given}: what it says and does from here on may be for that.
+     * One that tells this tells it of every one, each when its turn comes, and of the question it was asked too, as "".
+     */
+    default void taken(@NonNull String text) {
+    }
+
     /** It gave these back: it had no time for them in this turn. */
     default void returned(@NonNull List<String> texts) {
     }

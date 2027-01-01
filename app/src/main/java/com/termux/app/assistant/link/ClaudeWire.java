@@ -36,6 +36,8 @@ final class ClaudeWire extends AgentWire {
     private final Set<String> begun = new HashSet<>();
     /** The names of what was sent into the turn and that no turn has taken in yet. */
     private final Set<String> late = new HashSet<>();
+    /** What was sent into the turn and it has not begun on, by those names. */
+    private final Map<String, String> sent = new HashMap<>();
     /** A turn ended that way, and another one is to come. */
     private AgentEnd before;
     private int asked;
@@ -72,6 +74,7 @@ final class ClaudeWire extends AgentWire {
     @Override void ask(@NonNull String text) throws IOException {
         interrupted = false;
         late.clear();
+        sent.clear();
         before = null;
         out.send(said(text));
     }
@@ -90,6 +93,7 @@ final class ClaudeWire extends AgentWire {
     @Override boolean steer(@NonNull String text) throws IOException {
         JSONObject said = said(text);
         late.add(said.optString("uuid"));
+        sent.put(said.optString("uuid"), text);
         out.send(said);
         return true;
     }
@@ -111,6 +115,12 @@ final class ClaudeWire extends AgentWire {
                     }
                     before = null;
                     host.session(text(message, "session_id"));
+                }
+                return null;
+            case "command_lifecycle":
+                if ("started".equals(message.optString("state"))) {
+                    String taken = sent.remove(text(message, "command_uuid"));
+                    host.taken(taken == null ? "" : taken);
                 }
                 return null;
             case "stream_event":
