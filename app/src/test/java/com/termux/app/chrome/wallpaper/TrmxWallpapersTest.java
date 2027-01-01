@@ -47,20 +47,23 @@ public class TrmxWallpapersTest {
         assertNull(TrmxWallpapers.of(context, other));
     }
 
-    /** Set from 2.0.0-pre.17 or before, it stays the person's wallpaper, and turned the phone still draws the landscape picture. */
+    /**
+     * Set from 2.0.0-pre.17 or before, it stays the person's wallpaper, and turned the phone still draws its landscape
+     * picture. It is not the one offered under that name now, so that one can be picked in its place.
+     */
     @Test
-    public void aPictureOfAnEarlierReleaseIsStillTheAppsOwn() throws IOException {
+    public void aPictureOfAnEarlierReleaseKeepsItsLandscapeAndIsNotTheOneOfferedNow() throws IOException {
         File managed = new File(tmp.getRoot(), "system-wallpaper-exact.png");
         try (java.io.InputStream in = getClass().getResourceAsStream("/wallpapers/dusk-of-december-2026.webp")) {
             Files.copy(in, managed.toPath());
         }
-        assertEquals(TrmxWallpapers.DUSK, TrmxWallpapers.of(context, managed));
+        assertNull(TrmxWallpapers.of(context, managed));
         assertEquals(TrmxWallpapers.landscape(context, TrmxWallpapers.DUSK),
             new TrmxWallpapers.ForScreen().file(context, managed, true));
         byte[] bytes = Files.readAllBytes(managed.toPath());
         bytes[bytes.length - 1]++;
         Files.write(managed.toPath(), bytes);
-        assertNull("as long, but another picture", TrmxWallpapers.of(context, managed));
+        assertEquals("as long, but another picture", managed, new TrmxWallpapers.ForScreen().file(context, managed, true));
     }
 
     /** Parallax shows a photo larger, with room round Home (ADR 0097): these are drawn for it, sharp on a screen 1080 px wide. */

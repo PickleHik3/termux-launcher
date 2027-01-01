@@ -44,8 +44,8 @@ public final class TrmxWallpapers {
         Collections.unmodifiableList(Arrays.asList(RIDGE, DUSK, DUNE, CARBON));
 
     /**
-     * The portrait pictures released before these, up to 2.0.0-pre.17: whoever set one keeps it, and it
-     * is still one of the app's own, with its landscape picture.
+     * The portrait pictures released before these, up to 2.0.0-pre.17: whoever set one keeps it, and a
+     * screen on its side still draws its landscape picture ({@link ForScreen}).
      */
     private static final Earlier[] EARLIER = {
         new Earlier(RIDGE, 117676L, "ce371f21c7e9f4c99d1d7fc497d3da35c19fd1a6bf239d5954c18b6edea84506"),
@@ -120,9 +120,9 @@ public final class TrmxWallpapers {
     }
 
     /**
-     * Which one {@code picture} is, by its bytes, one released before ({@link #EARLIER}) included; null
-     * for any other. Any other picture differs within the first bytes (a WebP says its length there), or in
-     * its length, so only one of these is read through.
+     * Which one {@code picture} is, by its bytes; null for any other, one of an earlier release too: that one
+     * is not offered any more. Any other picture differs within the first bytes (a WebP says its length
+     * there), so only one of these is read through.
      */
     @Nullable
     public static String of(@NonNull Context context, @NonNull File picture) {
@@ -130,6 +130,14 @@ public final class TrmxWallpapers {
         for (String id : IDS) {
             if (same(context, asset(id, "portrait.webp"), picture)) return id;
         }
+        return null;
+    }
+
+    /** As {@link #of}, a picture of an earlier release ({@link #EARLIER}) included; its length tells any other. */
+    @Nullable
+    private static String ofAnyRelease(@NonNull Context context, @NonNull File picture) {
+        String id = of(context, picture);
+        if (id != null) return id;
         long length = picture.length();
         for (Earlier earlier : EARLIER) {
             if (earlier.length == length && earlier.sha256.equals(sha256(picture))) return earlier.id;
@@ -213,7 +221,7 @@ public final class TrmxWallpapers {
 
     /**
      * Which file a screen on its side draws for the managed copy: the landscape picture when the
-     * copy is one of these, else the copy. Asked for every glass surface, so the answer is held
+     * copy is one of these, of any release, else the copy. Asked for every glass surface, so the answer is held
      * until the copy changes. Main thread.
      */
     public static final class ForScreen {
@@ -229,7 +237,7 @@ public final class TrmxWallpapers {
             if (modified != mModified || length != mLength) {
                 mModified = modified;
                 mLength = length;
-                String id = of(context, managed);
+                String id = ofAnyRelease(context, managed);
                 mLandscape = id == null ? null : landscape(context, id);
             }
             File landscape = mLandscape;
