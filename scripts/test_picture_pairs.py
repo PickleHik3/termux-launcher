@@ -2,9 +2,13 @@
 """Cases for scripts/picture-pairs.py, on small pictures made here: no device.
 
   python3 -I scripts/test_picture_pairs.py"""
+import gzip
+import io
 import os
+import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -129,6 +133,27 @@ class Pairs(unittest.TestCase):
         self.put(self.new, "a")
         self.assertEqual(self.compare()[0], 0)
         self.assertEqual(self.made(), [])
+
+
+class Unpack(unittest.TestCase):
+    def tar(self, folder, raw):
+        name = os.path.join(folder, "all.tar")
+        with tarfile.open(name, "w") as tar:
+            data = gzip.compress(raw)
+            info = tarfile.TarInfo("light-1-home.gz")
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+        return name
+
+    def test_a_screencap_becomes_the_picture_it_was(self):
+        with tempfile.TemporaryDirectory() as d:
+            raw = struct.pack("<4I", 2, 1, 1, 0) + bytes((1, 2, 3, 255, 4, 5, 6, 255))
+            self.assertEqual(run("unpack", self.tar(d, raw), d)[0], 0)
+            self.assertEqual(Image.open(f"{d}/light-1-home.png").tobytes(), bytes((1, 2, 3, 4, 5, 6)))
+
+    def test_half_a_screencap_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertNotEqual(run("unpack", self.tar(d, struct.pack("<4I", 2, 1, 1, 0) + bytes(4)), d)[0], 0)
 
 
 if __name__ == "__main__":
