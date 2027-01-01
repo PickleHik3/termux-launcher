@@ -65,12 +65,14 @@ public class TrmxWallpapersTest {
 
     /** Parallax shows a photo larger, with room round Home (ADR 0097): these are drawn for it, sharp on a screen 1080 px wide. */
     @Test
-    public void eachHasTheRoomTheOtherPlacesMoveInto() {
+    public void eachHasTheRoomTheOtherPlacesMoveInto() throws IOException {
         for (String id : TrmxWallpapers.ids()) {
-            android.graphics.BitmapFactory.Options size = new android.graphics.BitmapFactory.Options();
-            size.inJustDecodeBounds = true;
-            android.graphics.BitmapFactory.decodeFile(TrmxWallpapers.portrait(context, id).getPath(), size);
-            assertTrue(id + " is " + size.outWidth + " x " + size.outHeight, size.outWidth >= 1485 && size.outHeight >= 3377);
+            byte[] webp = Files.readAllBytes(TrmxWallpapers.portrait(context, id).toPath());
+            // A lossy WebP says its size in its first frame's header, in 14 bits each.
+            assertEquals(id, "VP8 ", new String(webp, 12, 4, java.nio.charset.StandardCharsets.US_ASCII));
+            int width = (webp[26] & 0xFF) | (webp[27] & 0x3F) << 8;
+            int height = (webp[28] & 0xFF) | (webp[29] & 0x3F) << 8;
+            assertTrue(id + " is " + width + " x " + height, width >= 1485 && height >= 3377);
         }
     }
 
