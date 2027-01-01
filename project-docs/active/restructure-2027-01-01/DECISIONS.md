@@ -67,3 +67,7 @@ asked before a merge.
 `restructure` is pushed to that branch of `origin`, as a copy and nothing else. No CI run and no nightly
 may come of it, so nobody starts a workflow on it and no workflow is given its name. `restructure` itself
 is still not pushed, and merges keep `--no-push`.
+
+**2027-01-02 · The out-of-bounds references are held as a list, not as a number** (step 0.1, the worker's
+choice, judged in its review). `boundaries.txt` has one line for each. A number cannot say which reference
+is new, lets one in when another goes, and merges wrongly when two branches lower it at once.

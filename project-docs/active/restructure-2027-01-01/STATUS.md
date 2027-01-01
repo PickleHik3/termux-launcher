@@ -14,7 +14,8 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
         done: bd6f68f0a4 · `python3 -I scripts/test_picture_pairs.py` 11 pass, one pixel one level off among them · contract-tests pass
   - [x] 0.0 The tour, and the command that runs it on the base build and on this checkout's
         done: f43661f5c0 · `SLOT=hp-office scripts/app-driver.sh compare`, d825423fef on both sides, three runs in a row: 151 of 151 pictures the same each time; 29 min with the base's pictures to take, then 14 min a run · `paddingTop` of `preference_settings_root_row` 12 to 16 dp and "Grain" reworded: 12 of 151 differ, Settings and Global > Look in light, dark, large and side, nothing else · nothing masked: the clock, the status bar and the memory figure are set to one value · `python3 -I scripts/test_picture_pairs.py` 13 pass · contract-tests pass · not on a local emulator or the HTC
-- [ ] 0.1 Boundary check in the gate, scanning every module root · needs none
+- [x] 0.1 Boundary check in the gate, scanning every module root · needs none
+      done: 8c83966ea2 · `python3 -I test_boundaries.py` 8 pass · boundaries 1740: the plan's 1733, 5 in the library modules, 2 in `app/src/debug` · an import of `IconSizeCap` planted in `Page`: contract-tests exit 1 and name it; a line taken out of the list: exit 1 by this check alone · contract-tests pass as committed · no device, no build
 - [ ] 0.2 #564's structure counts committed and held · needs none
 - [ ] 0.3 Check that a move commit is a pure move · needs none
 - [ ] 0.4 ADRs renumbered and corrected · needs none
