@@ -557,6 +557,44 @@ public class TermuxActivityKeyboardOwnershipTest {
         }
     }
 
+    /** The Assistant beside a Workspace puts the keyboard down (Send, Back, its chats), also one its field took since: it comes back with the Workspace. */
+    @Test
+    public void aWorkspaceKeepsAKeyboardTheAssistantBesideItPutsDown() {
+        com.termux.app.page.PageHost page = ReflectionHelpers.getField(mActivity, "mPageHost");
+        ReflectionHelpers.setField(mActivity, "mAiPagePlace", new com.termux.app.wall.AiPagePlace(new com.termux.app.wall.AiPagePlace.Host() {
+            @Override public boolean settingOn() { return true; }
+            @Override public void turnSettingOn() { }
+            @Override public boolean laidOut() { return true; }
+            @Override public boolean inFront() { return true; }
+            @Override public boolean behind() { return true; }
+            @Override public boolean besideWorkspace() { return true; }
+            @Override public boolean goToPage(boolean animate) { return true; }
+            @Override public void offerToTurnOn(Runnable turnOn) { }
+        }));
+        java.util.function.BooleanSupplier[] ways = {page::lowerKeyboard,
+            () -> ReflectionHelpers.<Boolean>callInstanceMethod(mActivity, "closeKeyboardForBack")};
+        for (java.util.function.BooleanSupplier putDown : ways) for (boolean field : new boolean[]{false, true}) {
+            mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+            frontCommitted(com.termux.app.tiling.Place.home(0), false);
+            assertTrue("it comes along", mKeyboard.isVisible());
+            assertTrue(putDown.getAsBoolean());
+            assertFalse(mKeyboard.isVisible());
+            if (field) {
+                mKeyboard.show(TermuxInAppKeyboard.ShowReason.FOCUS);
+                assertTrue(putDown.getAsBoolean());
+                assertFalse(mKeyboard.isVisible());
+            }
+            frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
+            assertTrue("back with the Workspace, field " + field, mKeyboard.isVisible());
+        }
+        // The keyboard key there puts it away for good.
+        frontCommitted(com.termux.app.tiling.Place.home(0), false);
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
+        assertFalse(mKeyboard.isVisible());
+    }
+
     /** A terminal on Home gives its focus up as its page leaves; by then the keyboard is the Assistant's. */
     @Test
     public void aHomeTerminalLeftForTheAssistantTakesNoKeyboardWithIt() throws Exception {
@@ -595,6 +633,50 @@ public class TermuxActivityKeyboardOwnershipTest {
         mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
         ReflectionHelpers.callInstanceMethod(mActivity, "onHomePageAtRest");
         assertTrue("the Workspace's keyboard stays", mKeyboard.isVisible());
+    }
+
+    /** Home's row turns to page {@code to}, with no Workspace over it and the keyboard as it stands. */
+    private void homesRowTurnsTo(com.termux.app.page.PageKind to) {
+        ReflectionHelpers.setField(mActivity, "mInFront", new com.termux.app.page.InFront(() -> to, () -> false));
+        ReflectionHelpers.callInstanceMethod(mActivity, "syncWallKeyboard",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.page.PageKind.class, to),
+            ReflectionHelpers.ClassParameter.from(boolean.class, mKeyboard.isVisible()),
+            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+    }
+
+    /**
+     * A Workspace with its keyboard up, Home, a tap on Home's terminal, the Assistant and back: Home has it down again,
+     * and the Workspace still has its own up. One that had it down finds it down.
+     */
+    @Test
+    public void aWorkspaceKeepsItsKeyboardThroughATapOnHomeAndTheAssistant() {
+        for (boolean up : new boolean[]{true, false}) {
+            ReflectionHelpers.<com.termux.app.page.RestingPage>getField(mActivity, "mResting")
+                .rest(com.termux.app.page.PageKind.HOME, com.termux.app.page.RestingPage.NO_HOME_PAGE);
+            frontCommitted(com.termux.app.tiling.Place.workspace(2), true);
+            mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            if (up) mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+            frontCommitted(com.termux.app.tiling.Place.home(0), false);
+            assertFalse("Home arrives without it", mKeyboard.isVisible());
+            mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+            homesRowTurnsTo(com.termux.app.page.PageKind.ASSISTANT);
+            assertTrue("the Assistant comes with it", mKeyboard.isVisible());
+            homesRowTurnsTo(com.termux.app.page.PageKind.HOME);
+            assertFalse("Home comes back without it", mKeyboard.isVisible());
+            frontCommitted(com.termux.app.tiling.Place.workspace(2), true);
+            assertEquals("the Workspace as it was left", up, mKeyboard.isVisible());
+        }
+    }
+
+    /** Home was turned from page 7 to page 8 behind a Workspace, with no slide: it comes in front with page 8's keyboard. */
+    @Test
+    public void homeInFrontAgainHasTheKeyboardOfThePageItShows() {
+        com.termux.app.page.RestingPage resting = ReflectionHelpers.getField(mActivity, "mResting");
+        resting.rest(com.termux.app.page.PageKind.HOME, 7);
+        ReflectionHelpers.setField(mActivity, "mHomeSeam", new com.termux.app.launcher.home.HomeWallSeam(
+            () -> null, () -> com.termux.app.wall.WallPagesStore.open(mActivity).current(), () -> java.util.Collections.singletonList(8)));
+        frontCommitted(com.termux.app.tiling.Place.home(0), false);
+        assertEquals(8, resting.homePage());
     }
 
     private void turnsFromTheAssistantToHome(boolean behindAWorkspace) {
@@ -660,7 +742,7 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertEquals("not remembered up", KeyboardOwner.Memory.DOWN, stored());
         assertFalse("a restart starts down", new KeyboardOwner().restore(stored()));
         assertFalse("a recreate starts down",
-            new KeyboardOwner().restoreState(mKeyboard.owner().owner(), mKeyboard.owner().away()));
+            new KeyboardOwner().restoreState(mKeyboard.owner().owner(), mKeyboard.owner().away(), false));
     }
 
     /** #3: the card's end lowers what it raised, and keeps a keyboard you claimed meanwhile. */

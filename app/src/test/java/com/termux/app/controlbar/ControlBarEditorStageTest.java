@@ -933,6 +933,44 @@ public class ControlBarEditorStageTest {
         assertEquals(what + " corner", corner, shown.drawnRadius, 0.5f);
     }
 
+    /**
+     * Office emulator, 1 January: with the phone on its side, Edit Dock asks to turn it upright and shows the Dock
+     * beside it. The empty top row had a column there, and the last of the Dock's own was pushed past its side.
+     */
+    @Test
+    public void onItsSideTheBoardShowsTheDockAsItStands() {
+        front(Place.home(0), com.termux.app.controlbar.dock.StatusItems.withTopRows(shipped));
+        bar.setForm(ControlBarForm.RAIL);
+        float inUse = view.railDp(false);
+        int rows = view.buttonRows().gridRows(false).size();
+        stage.show(DockLayoutKind.HOME, false, 0);
+        stage.setBoard(true);
+        assertEquals("its columns", rows, view.buttonRows().gridRows(false).size());
+        assertEquals("its width", inUse, view.railDp(false), 0f);
+
+        bar.setForm(ControlBarForm.TWO_ROWS);
+        assertTrue("turned upright, the board has its top row", view.buttonRows().gridRows(false).get(0).isTop());
+        lay();
+        assertTrue("and the Dock's card starts under it", cardTop() > 0);
+        bar.setForm(ControlBarForm.RAIL);
+        view.measure(View.MeasureSpec.makeMeasureSpec(Math.round(inUse), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, Math.round(inUse), 360);
+        assertEquals("no part of the Dock at the side is cut away for a top row", 0, cardTop());
+        assertEquals("and turned back, the Dock again", inUse, view.railDp(false), 0f);
+        stage.clear();
+        assertEquals(inUse, view.railDp(false), 0f);
+    }
+
+    /** Where the Dock's glass starts in the view. */
+    private int cardTop() {
+        android.graphics.Outline outline = new android.graphics.Outline();
+        view.getOutlineProvider().getOutline(view, outline);
+        android.graphics.Rect rect = new android.graphics.Rect();
+        assertTrue("one card", outline.getRect(rect));
+        return rect.top;
+    }
+
     @Test
     public void theRailAnswersEmpty() {
         front(Place.home(0), homeWithKeys());

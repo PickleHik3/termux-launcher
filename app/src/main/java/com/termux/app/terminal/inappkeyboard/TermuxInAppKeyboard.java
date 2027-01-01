@@ -49,6 +49,7 @@ public final class TermuxInAppKeyboard {
 
     private static final String STATE_OWNER = "in_app_keyboard_owner";
     private static final String STATE_AWAY = "in_app_keyboard_away";
+    private static final String STATE_LENT = "in_app_keyboard_lent";
     private static final String STATE_SELECTED_LAYOUT =
         "com.termux.app.terminal.inappkeyboard.SELECTED_LAYOUT";
     static final String LAYOUT_MAIN = LauncherKeyboardLayouts.LAYOUT_MAIN;
@@ -429,7 +430,7 @@ public final class TermuxInAppKeyboard {
                 mOwner.restoreState(
                     enumNamed(KeyboardOwner.Raiser.values(), state.getString(STATE_OWNER), null),
                     enumNamed(KeyboardOwner.Away.values(), state.getString(STATE_AWAY),
-                        KeyboardOwner.Away.NONE));
+                        KeyboardOwner.Away.NONE), state.getBoolean(STATE_LENT));
             }
         } else if (mEnabled) {
             // A cold start brings back what the last run left (the keyboard model: a restart
@@ -532,11 +533,13 @@ public final class TermuxInAppKeyboard {
     public void onSaveInstanceState(Bundle out) {
         if (out == null)
             return;
-        // Up or down follows from these two (KeyboardOwner, invariant A). A lent one is saved as
-        // what it goes back to: its raiser dies with the activity.
-        KeyboardOwner.Raiser owner = mOwner.lent() ? KeyboardOwner.Raiser.USER : mOwner.owner();
+        // Up or down follows from these (KeyboardOwner, invariant A). One lent to something else is saved
+        // as what it goes back to: its raiser dies with the activity. One lent to you stays up.
+        boolean dies = mOwner.lent() && mOwner.owner() != KeyboardOwner.Raiser.USER;
+        KeyboardOwner.Raiser owner = dies ? KeyboardOwner.Raiser.USER : mOwner.owner();
         if (owner != null) out.putString(STATE_OWNER, owner.name());
-        out.putString(STATE_AWAY, (mOwner.lent() ? KeyboardOwner.Away.HOME : mOwner.away()).name());
+        out.putString(STATE_AWAY, (dies ? KeyboardOwner.Away.HOME : mOwner.away()).name());
+        out.putBoolean(STATE_LENT, mOwner.lent() && !dies);
         out.putString(STATE_SELECTED_LAYOUT, mSelectedLayoutId);
     }
 

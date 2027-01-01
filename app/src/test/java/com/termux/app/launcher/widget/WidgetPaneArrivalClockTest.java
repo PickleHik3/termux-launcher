@@ -52,6 +52,42 @@ public class WidgetPaneArrivalClockTest {
         assertEquals("what waited runs once, on landing", 1, landed[0]);
     }
 
+    /**
+     * The keyboard rides out with a page and is put down once Home's pages rest: whoever follows the page hears of it
+     * again when the slide is over, as its last frame still belongs to the slide.
+     */
+    @Test public void aPageThatSlidInSaysSoOnceItRests() {
+        WidgetPaneController controller = new WidgetPaneController(pane(), widgets(), host());
+        controller.menuAddPage();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4));
+        restsHeard = 0;
+        controller.turnToHomePage(0);
+        assertTrue(controller.isHomePageSettling());
+        follower = controller;
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FirstDrawGate.TIMEOUT_MS + 3000));
+        assertFalse(controller.isHomePageSettling());
+        assertEquals("heard at rest, once", 1, restsHeard);
+    }
+
+    private WidgetPaneController follower;
+    private int restsHeard;
+
+    private LauncherWidgetHostController widgets() {
+        return new LauncherWidgetHostController(activity, WidgetTestFixtures.repository(), new WidgetTestFixtures.Platform(activity));
+    }
+
+    private WidgetPaneController.Host host() {
+        return new WidgetPaneController.Host() {
+            @Override public boolean reducedMotion() { return false; }
+            @Override public boolean isWidgetSurfaceShowing() { return true; }
+            @Override public void captureWidgetSurfaceOrigin() { }
+            @Override public void restoreWidgetSurfaceOrigin() { }
+            @Override public void onHomePageShifted() {
+                if (follower != null && !follower.isHomePageSettling() && follower.homePageShiftFraction() == 0f) restsHeard++;
+            }
+        };
+    }
+
     /** The speed is asked as a page turns: it can be written while Home stands, by a command or the Assistant. */
     @Test public void theAnimationSpeedIsTheOneSavedNow() {
         WidgetPaneView pane = pane();
