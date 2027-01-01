@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config;
 
 /**
  * The dock's design, search field and drawer tile and the status bar's edge and compact rest are
- * one value for every page, Home's (ADR 0023 §1): the one-time fold and the reads and writes
+ * one value for every page, Home's: the one-time fold and the reads and writes
  * that follow it.
  */
 @RunWith(RobolectricTestRunner.class)

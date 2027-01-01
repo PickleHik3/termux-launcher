@@ -13,7 +13,7 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 /**
- * {@code launcherctl look get|set|reset}: what still reads the look grid (ADR 0017), over the API:
+ * {@code launcherctl look get|set|reset}: what still reads the look grid (ADR 0031), over the API:
  * Global's corners, depth, shine, vibrancy and margin, and the Terminal's
  * Background. The Look edit mode sets, and what the Dock, the keyboard and the windows wear, are
  * settings of their own ({@code launcherctl config}, {@link TrmxLookSettingsAdapter}): a request

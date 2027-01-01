@@ -1009,7 +1009,7 @@ public class WindowsTest {
         assertTrue(Windows.nudge(state, 1, true, 40f, PHONE) == state);
     }
 
-    // ---- drops (ADR 0045 §2 on windows) ---------------------------------------------------------------
+    // ---- drops (ADR 0048 §2) ---------------------------------------------------------------
 
     @Test
     public void aPaneDroppedOnAnotherSideSplitsThatPane() {

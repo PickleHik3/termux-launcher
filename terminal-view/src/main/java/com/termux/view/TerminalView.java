@@ -218,7 +218,7 @@ public final class TerminalView extends View {
     static final long HISTORY_BAND_FADE_MS = 220L;
     /**
      * The pane wall's slide moves the keyboard over or off this view's bottom edge while the grid
-     * keeps its rows until the settle (ADR 0003). From {@link #beginTravelDisplacement} to the
+     * keeps its rows until the settle. From {@link #beginTravelDisplacement} to the
      * resize that ends it, the grid is drawn from where it stood when the travel began — the
      * view's top does not move during a slide, only its bottom — displaced toward where that
      * resize will put it, so the resize lands on rows that are already there.

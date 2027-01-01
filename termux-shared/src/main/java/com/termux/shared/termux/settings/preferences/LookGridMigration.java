@@ -12,7 +12,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * The one-way fold of the old surface-look keys into the {@link LookGrid} (ADR 0017 §5), run once
+ * The one-way fold of the old surface-look keys into the {@link LookGrid} (ADR 0031), run once
  * per install behind {@link #KEY_MIGRATED}.
  *
  * <p>It carries its own table of the old keys and their meaning, so nothing of the old resolver

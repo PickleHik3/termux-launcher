@@ -53,7 +53,7 @@ public class BuiltinWidgetFillTest {
     }
 
     @Test public void oneRowCardsTallerThanTheDesignAreNeverZoomed() {
-        // ADR 0020 §12 (spec §8b): built-in widgets relayout by their size bucket and never draw
+        // ADR 0020 §3 (spec §8b): built-in widgets relayout by their size bucket and never draw
         // larger than laid out, so a card taller than its design keeps the design at 1.
         for (BuiltinWidgetKind kind : new BuiltinWidgetKind[] {
             BuiltinWidgetKind.NOTES}) {

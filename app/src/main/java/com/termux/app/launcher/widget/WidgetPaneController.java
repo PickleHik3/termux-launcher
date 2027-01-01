@@ -411,7 +411,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     @NonNull public WidgetGridCaps gridCaps() {
         // Portrait's caps upright; turned, landscape's on an axis landscape holds its own count
-        // and portrait's on one that follows portrait (ADR 0020 §13), so a landscape that never
+        // and portrait's on one that follows portrait (ADR 0020 §4), so a landscape that never
         // set its own draws the grid it always drew.
         if (orientationGrids == null) return portraitGridCaps();
         return orientationGrids.drawCaps(isLandscape(), portraitGridCaps(), landscapeGridCaps());
@@ -427,13 +427,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return WidgetGridCaps.forPortraitWall(portraitScreen(), gridEdgeDp);
     }
 
-    /** The caps of landscape's own grid, from the same screen turned (ADR 0020 §13). */
+    /** The caps of landscape's own grid, from the same screen turned (ADR 0020 §4). */
     @NonNull public WidgetGridCaps landscapeGridCaps() {
         return WidgetGridCaps.forLandscapeWall(portraitScreen(), gridEdgeDp);
     }
 
     /**
-     * Home's grid in each orientation, as the store holds it (ADR 0020 §13); null until the
+     * Home's grid in each orientation, as the store holds it (ADR 0020 §4); null until the
      * activity's first grid pass, when the portrait caps hold the grid on screen.
      */
     @Nullable private HomeOrientationGrids orientationGrids;
@@ -1555,7 +1555,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * A dock pin a second finger (or a screen reader's "Add to moving items") put into the carry
-     * held on Home: what the dock does as the stack goes on (one-item-model spec 5.2, multi-pick).
+     * held on Home: what the dock does as the stack goes on.
      * The pin stays pinned until the stack lands on a Home page.
      */
     public interface DockPick {

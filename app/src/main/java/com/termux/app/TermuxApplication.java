@@ -169,7 +169,7 @@ public class TermuxApplication extends Application {
                 () -> com.termux.app.launcher.widget.LauncherWidgetRepository.create(context)
                     .pageCount(),
                 com.termux.app.wall.WallPagesStore.open(context));
-            // The look's halves became pages (ADR 0015 §6): tell the preferences which page the
+            // The look's halves became pages: tell the preferences which page the
             // Terminal is, then fold the old half keys into wall values and Terminal-page
             // overrides, once, before any look migration or activity reads a look.
             com.termux.app.wall.WallPages.Page terminalPage =
@@ -203,7 +203,7 @@ public class TermuxApplication extends Application {
             com.termux.ai.TidyOnlineCarryOver.runOnce(context);
             final boolean lookFresh = com.termux.app.surfaces.AppearanceReset.runAtStartUp(
                 context, surfacePreferences, freshInstall) || freshInstall || fromV1;
-            // Every look value moves into the one grid (ADR 0017), once, before the glass
+            // Every look value moves into the one grid (ADR 0031), once, before the glass
             // controls' start-up work reads and writes looks through it.
             com.termux.app.wall.WallPagesStore wallStore =
                 com.termux.app.wall.WallPagesStore.open(context);

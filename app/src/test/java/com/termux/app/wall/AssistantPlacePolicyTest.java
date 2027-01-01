@@ -10,7 +10,7 @@ import com.termux.app.page.PageKind;
 import org.junit.Test;
 
 /**
- * The Assistant page (ADR 0022) is of the Terminal (ADR 0025), as terminal windows and Display
+ * The Assistant page (ADR 0043) is of the Terminal, as terminal windows and Display
  * pages are: it wears the Terminal's layout, look and dress. What stays its own is its content:
  * its pane's insets, its body swipe, and no window chips on its bar.
  */

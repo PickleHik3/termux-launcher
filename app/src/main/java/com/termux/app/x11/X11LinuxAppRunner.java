@@ -466,7 +466,7 @@ public final class X11LinuxAppRunner {
             return;
         }
         // Nothing to switch on: the display window opens, and the display starts below if it is
-        // not running (ADR 0008).
+        // not running.
         current.showDisplayWindow();
         if (current.isDisplayRunning()) {
             // A second tap on an app that already has a window brings it forward; another copy

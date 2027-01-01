@@ -791,7 +791,7 @@ public final class LauncherWidgetRepository {
         }
         if (pending != null) return false;
         LinkedHashMap<String, OrientationLayout> shelf = new LinkedHashMap<>(layouts);
-        // One arrangement for both orientations (ADR 0020 §12): turning to the portrait one
+        // One arrangement for both orientations (ADR 0020 §3): turning to the portrait one
         // shelves nothing, so a landscape arrangement is never stored again.
         if (!KEPT_ORIENTATION.equals(key)) shelf.put(orientation, snapshot());
         OrientationLayout incoming = shelf.remove(key);
@@ -815,7 +815,7 @@ public final class LauncherWidgetRepository {
 
     /**
      * The cell a widget holds in portrait's layout: the one kept aside while landscape wears a
-     * reflow of it on a grid of its own (ADR 0020 §13), else its cell on screen. Null for no such
+     * reflow of it on a grid of its own (ADR 0020 §4), else its cell on screen. Null for no such
      * widget.
      */
     @Nullable public synchronized WidgetCellRect portraitCell(int appWidgetId) {
@@ -827,11 +827,11 @@ public final class LauncherWidgetRepository {
         return placed != null ? placed.cell : record.cell;
     }
 
-    /** The orientation whose arrangement wins (ADR 0020 §12): the portrait one. */
+    /** The orientation whose arrangement wins (ADR 0020 §3): the portrait one. */
     static final String KEPT_ORIENTATION = "portrait";
 
     /**
-     * The shelf as loaded, less every landscape copy (ADR 0020 §12, spec §8b): only the portrait
+     * The shelf as loaded, less every landscape copy (ADR 0020 §3, spec §8b): only the portrait
      * arrangement is kept, and only while a non-portrait one is on screen, so the turn to the
      * one grid restores it. A save with a landscape shelf writes none back.
      */

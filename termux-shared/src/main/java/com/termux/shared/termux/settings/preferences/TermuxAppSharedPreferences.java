@@ -3946,7 +3946,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
      */
     // ------------------------------------------------------------------------ the look grid
     //
-    // Every look value lives in one grid (ADR 0017, LookGrid): Global and the element's own. The
+    // Every look value lives in one grid (LookGrid): Global and the element's own. The
     // chrome wears one look on every page (ADR 0031), so a page id handed to the surface API below
     // no longer changes the answer or the cell written. The named getters answer the resolved
     // number and a setter writes Global or the element's own cell. Blur is held as its Frost stop
@@ -4122,7 +4122,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         WIDGETS("widgets", LookGrid.Element.WIDGETS), SHEETS("sheets", LookGrid.Element.SHEETS);
 
         public final String key;
-        /** The grid's element this surface is (ADR 0017). */
+        /** The grid's element this surface is (ADR 0031). */
         @NonNull public final LookGrid.Element element;
         SurfaceSlot(String key, @NonNull LookGrid.Element element) {
             this.key = key;
@@ -4132,8 +4132,8 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     /**
      * Whether a property's value is held per half: the glass numbers, blur, opacity, grain and
-     * tint. Corners and margin are the chrome's shape, which stays one for both halves (ADR 0013
-     * §4, the layout's own reading of Corners and Margin).
+     * tint. Corners and margin are the chrome's shape, which stays one for both halves (the
+     * layout's own reading of Corners and Margin).
      */
     public static boolean isPerPageProperty(@NonNull SurfaceProperty property) {
         return property == SurfaceProperty.BLUR || property == SurfaceProperty.OPACITY
@@ -4176,7 +4176,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     /**
-     * The key a page's value of {@code key} lives under (ADR 0015 §6). The wall ({@code pageId}
+     * The key a page's value of {@code key} lives under. The wall ({@code pageId}
      * below 0) is the plain key; so is any key a page may not hold its own value of; a key a page
      * may ({@link PageLookKeys#DETACHABLE}) is {@code <key>@<pageId>}, which holds a value only
      * once one was written there. Public because the preset format names it.

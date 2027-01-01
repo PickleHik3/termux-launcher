@@ -25,6 +25,8 @@ ADR_INDEX = ADR / "README.md"
 GLOSSARY = ROOT / "docs/glossary"
 MAP = ROOT / "GLOSSARY-MAP.md"
 RECORDS = ("docs/adr/", "docs/research/", "project-docs/")
+# What each release brought, in the words of its day: these may name a deleted ADR too.
+CHANGELOGS = ("project-docs/release-notes.md", "project-docs/prerelease-notes.md")
 # Not ours to check: other projects' files, and recorded output the tests read.
 SKIP = (".agents/", ".claude/", "app/src/test/resources/", "LICENSES/")
 # These name made-up pages, in a repository they build for themselves; so do the unit tests.
@@ -208,7 +210,7 @@ def main():
         text = (ROOT / name).read_text(errors="ignore")
         if markdown:
             check_links(name, text, problems)
-        for m in ADR_NUMBERS.finditer(text):
+        for m in () if name in CHANGELOGS else ADR_NUMBERS.finditer(text):
             for number in re.findall(r"\d{4}", m[1]):
                 if number not in numbers:
                     problems.append(f"{name}:{text.count(chr(10), 0, m.start()) + 1}: there is no ADR {number}")

@@ -20,7 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 
 /**
- * Model availability (ADR 0027 section 2): the one answer to "which models are on this phone" and,
+ * Model availability (ADR 0027 §1): the one answer to "which models are on this phone" and,
  * for a Feature, "which model serves it, and in what state". Every screen and Launcherctl's model
  * routes read it; none keeps a cache of its own.
  *

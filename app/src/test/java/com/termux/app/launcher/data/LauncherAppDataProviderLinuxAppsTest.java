@@ -20,7 +20,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * What puts Linux apps and the Display entry in the catalogue (ADR 0008): a build with the server
+ * What puts Linux apps and the Display entry in the catalogue: a build with the server
  * and Show Linux apps in drawer — on by default — and nothing else; no Display switch, no usage
  * mode, no running display. And a desktop file added after the listing shows as a change, which
  * is what lets the palette and launcherctl re-list rather than miss an app installed from a pane.

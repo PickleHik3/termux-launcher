@@ -97,7 +97,7 @@ public final class GlassControlsMigration {
             : store.getInt(TERMUX_APP.KEY_SURFACE_GLASS_CONTROLS_FORMAT, 0);
         if (from >= FORMAT)
             return;
-        // The pages' own values the half upgrade wrote just before (ADR 0015 §6) are not this
+        // The pages' own values the half upgrade wrote just before are not this
         // migration's: its wall-wide writes would drop them, so they are put back as they were.
         Map<String, Object> pageValues = pageOverrides(store);
         SurfacePresets.Batch batch = new SurfacePresets.Batch(store);

@@ -38,7 +38,7 @@ public final class WidgetSizeOptionsPolicy {
     /**
      * The options for a widget whose cell is {@code portraitWidthPx} × {@code portraitHeightPx}
      * upright and {@code landscapeWidthPx} × {@code landscapeHeightPx} turned, each from
-     * its orientation's grid (ADR 0020 §12, §13), so both sizes are known before the screen
+     * its orientation's grid (ADR 0020 §3, §4), so both sizes are known before the screen
      * ever turns, and the provider gets the min/max union and both entries of
      * OPTION_APPWIDGET_SIZES at once.
      * {@link Result#changed} is false when the values are the ones {@code previous} holds, so the

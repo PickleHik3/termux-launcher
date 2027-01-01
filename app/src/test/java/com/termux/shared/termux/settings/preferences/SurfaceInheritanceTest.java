@@ -65,7 +65,7 @@ public class SurfaceInheritanceTest {
         preferences.setSurfaceGlobalValue(SurfaceProperty.BLUR, 21);
         assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(21)), preferences.getExtraKeysBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(21)), preferences.getStatusBarBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
-        // The terminal's Background is its own and never follows Global (ADR 0031 §4, #287).
+        // The terminal's Background is its own and never follows Global (ADR 0031 §2, #287).
         assertEquals(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_BG_BLUR, preferences.getTerminalGlassBlurRadius());
 
         preferences.setSurfaceGlobalValue(SurfaceProperty.OPACITY, 64);

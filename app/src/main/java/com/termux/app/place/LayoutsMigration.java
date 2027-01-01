@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Migration step 17 (ADR 0020 §7, spec §4): folds the flat {@code layout.*} keys that steps 1-16
+ * Migration step 17 (ADR 0020 §5, spec §4): folds the flat {@code layout.*} keys that steps 1-16
  * left into the five documents of the {@code layouts} file. Pure: it reads a snapshot of the
  * launcher preferences and the wall's stored state, and never writes or removes a flat key.
  *
@@ -153,7 +153,7 @@ final class LayoutsMigration {
             }
             if (kind == LayoutKind.HOME) {
                 // The widget grid has only ever been Home's, and is one grid for both orientations
-                // now (ADR 0020 §12): the portrait count wins and the landscape copy is dropped.
+                // now (ADR 0020 §3): the portrait count wins and the landscape copy is dropped.
                 for (String field : orientation == PlaceOrientation.LANDSCAPE
                         ? new String[0] : LayoutsJson.GRID_FIELDS.toArray(new String[0])) {
                     Object value = mAll.get(
@@ -252,7 +252,7 @@ final class LayoutsMigration {
     }
 
     /**
-     * The one icon size (ADR 0020 §3, spec §8a): the step nearest the Home icon size the user
+     * The one icon size (ADR 0020 §2, spec §8a): the step nearest the Home icon size the user
      * chose, else nearest the icon the stored portrait dock height drew (Docked's curve, read at
      * a reference density: the icon in dp barely moves with it), else the default.
      */

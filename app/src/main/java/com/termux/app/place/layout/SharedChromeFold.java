@@ -8,7 +8,7 @@ import com.termux.app.place.PlaceOrientation;
 
 /**
  * The one-way step that makes the dock's look and the status bar one value for every page
- * (developer, 2026-11-08, ADR 0023 §1), as Margin was made one in round 21. Run once per install
+ * (ADR 0020 §5). Run once per install
  * by {@code PlaceLayoutStore} behind its own flag.
  *
  * <p>Per kind a layout held the dock's design, search field, drawer tile and the tile's place, the

@@ -30,7 +30,7 @@ public class HelpTopicsTest {
     private static final List<String> DISPLAY_TARGETS = Arrays.asList("dock", "settings", "scale",
         "touchpad");
     private static final List<String> WIDGETS_TARGETS = Arrays.asList("dock", "widget", "empty");
-    /** The Assistant page has no controls of its own yet (ADR 0022); the Dock stands under it. */
+    /** The Assistant page has no controls of its own yet (ADR 0043); the Dock stands under it. */
     private static final List<String> ASSISTANT_TARGETS = Arrays.asList("dock");
 
     private static List<String> targetsOf(PageKind place) {

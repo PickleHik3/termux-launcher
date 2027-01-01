@@ -5,7 +5,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * Built-in widgets relayout, never zoom (ADR 0020 §12, spec §8b): however tall the card a turn
+ * Built-in widgets relayout, never zoom (ADR 0020 §3, spec §8b): however tall the card a turn
  * of the screen gives it, the most it draws its design at is 1.
  */
 public class BuiltinWidgetNoZoomTest {

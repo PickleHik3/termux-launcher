@@ -6,7 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.place.PlaceOrientation;
 
 /**
- * The {@code sizes} document (ADR 0020 §3): keyboard height and chin, dock height and strip
+ * The {@code sizes} document (ADR 0020 §1): keyboard height and chin, dock height and strip
  * height, per orientation, shared by every kind, so a page change never resizes them. The same
  * shape as a {@link KindLayout}; its wide section holds only fields this build does not know.
  */

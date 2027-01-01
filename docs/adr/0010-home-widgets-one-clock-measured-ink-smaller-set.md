@@ -25,4 +25,3 @@ wallpapers.
 - **Copies of the faces for the Dock and the widget**: they part with the first fix.
 - **A contrast check of each widget's own**: two things on one wallpaper could then choose opposite inks.
 
-The research is `docs/research/widget-redesign-2026-10-21.md`.

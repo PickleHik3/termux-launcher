@@ -32,8 +32,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * The AI page's pane is dressed from the same source as a Home widget card (ADR 0025, amended
- * 2026-12-06): the Look's glass, not the terminal's, and the widget card where a card is solid.
+ * The AI page's pane is dressed from the same source as a Home widget card: the Look's glass, not the terminal's, and the widget card where a card is solid.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)

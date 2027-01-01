@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The one icon size of ADR 0020 §3 (amended): four steps, one value for both orientations, held
+ * The one icon size of ADR 0020 §2 (amended): four steps, one value for both orientations, held
  * once in the {@code sizes} document as {@link #FIELD}. It sizes the Home grid's icons and every
  * dock design's alike; a design changes the frame around the icon, never the icon.
  *

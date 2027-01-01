@@ -5,7 +5,7 @@ screen in [the terminal's](../architecture/terminal.md). Terms are alphabetical.
 
 **Minimised pill**:
 A minimised **Float** of a Home page, waiting above the Dock. A tap brings it back. Code: `MinimisedPills`.
-_Avoid_: chip, taskbar, float chips row (v1's, retired in #91)
+_Avoid_: chip, taskbar
 
 **Pane card** (#496):
 The card with everything a **pane** can do: its name, its state, split, minimise, send to a Workspace, close. Code: `PaneMenu`, `PaneCardLayout`.
@@ -39,8 +39,8 @@ _Avoid_: shell activity, shell signals (`ShellSignals` is what programs send out
 
 **Titlebar**:
 The thin glass bar on every framed **pane**: its name or its tabs, and the **pane pill**. Code: `TitleBar`, `TilingTabStrip`.
-_Avoid_: pill (the retired control; the dictation pill is another thing), header, handle bar
+_Avoid_: pill (the dictation pill is another thing), header, handle bar
 
 **Window pip** (#486):
 The Dock's mark for one **window**: a small picture of its split, with the pane in front filled. Code: `WindowPips`.
-_Avoid_: miniature (the windows drawn in their real shape, which pips replaced), dot, chip, pill (alone)
+_Avoid_: miniature, dot, chip, pill (alone)

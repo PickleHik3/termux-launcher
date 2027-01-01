@@ -83,7 +83,7 @@ _Avoid_: callback, listener
 
 **Frost** (the slider):
 How frosted glass is: it moves blur and grain together. In code it is still called Glass (`GlassControls`).
-_Avoid_: Glass (the old label; every control on that page is about the glass), material (the older family macro)
+_Avoid_: Glass (every control on that page is about the glass), material
 
 **Gate**:
 A **hold** that keeps the window from drawing until its first frame is right.
@@ -95,7 +95,7 @@ _Avoid_: backdrop service (the 0021 name), blur manager
 
 **Global**:
 The look every surface wears until it holds an **own value**.
-_Avoid_: Base (the earlier word, renamed in ADR 0031), default (the shipped value is the default; Global is what the user set), inherited and detached (the old
+_Avoid_: Base, default (the shipped value is the default; Global is what the user set), inherited and detached (the old
 flag words)
 
 **Ground**:
@@ -148,7 +148,7 @@ _Avoid_: card (a card is what departs or arrives during a pane change)
 
 **Raised** (ADR 0031):
 The glass that stands over content or other chrome: Floats, sheets, menus, the drawer, the palette. It always has some blur. Code: `TrmxGlass.Stand.OVER`.
-_Avoid_: elevated (v1's rule), floating (that is a dock Style)
+_Avoid_: elevated, floating (that is a dock Style)
 
 **Screen veil** (ADR 0070, 0077):
 The painter of a screen effect's lines and tint. Code: `RetroVeilView`.
@@ -156,7 +156,7 @@ _Avoid_: overlay, scanline layer
 
 **Shared frame** (ADR 0004):
 The one wallpaper picture, blurred once for each radius, that every glass surface samples where it stands. Code: `WallpaperBlurCache`.
-_Avoid_: blurred wallpaper, backdrop crop (the retired per-surface cut-outs)
+_Avoid_: blurred wallpaper, backdrop crop
 
 **Slab**:
 The rounded sheet of glass a pane or a page is drawn on.
@@ -168,7 +168,7 @@ _Avoid_: readable glass (in user-facing text), legibility floor switch
 
 **Tint amount**:
 How much of the accent colour is mixed into the **Look**'s own colour.
-_Avoid_: tint strength (the old meaning, a share of the Look's tint family)
+_Avoid_: tint strength
 
 **Vibrancy**:
 The saturation of what glass shows. It never touches the bare wallpaper.

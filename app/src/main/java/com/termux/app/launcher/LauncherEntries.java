@@ -7,7 +7,7 @@ import com.termux.app.launcher.model.AppRef;
 
 /**
  * The launcher's own entries: **Terminal**, which goes to the Terminal, **Assistant**, which goes
- * to the chat, and **Display**, which opens the bare display (ADR 0008). They go on the Dock or
+ * to the chat, and **Display**, which opens the bare display. They go on the Dock or
  * Home from edit mode and the palette finds them; the drawer does not list them. Each is an {@link AppRef} under the reserved
  * {@link #PACKAGE}, the way a Linux app is one under {@code X11Apps.PACKAGE}, so everything keyed
  * by {@code stableId} (ranking, pins, folders, search) takes them unchanged; the few places that
@@ -24,7 +24,7 @@ public final class LauncherEntries {
     /** The Display entry, under Linux Apps: the bare display, started if none is up. */
     public static final String DISPLAY = "display";
 
-    /** The Assistant entry: the chat page, added to the wall first when it has none (ADR 0022). */
+    /** The Assistant entry: the chat page, added to the wall first when it has none (ADR 0043). */
     public static final String ASSISTANT = "assistant";
 
     private LauncherEntries() {}

@@ -199,7 +199,7 @@ public final class TermuxPreferenceConstants {
         public static final int MAX_APP_LAUNCHER_WIDGET_GRID_ROWS = 12;
 
         /**
-         * The retired Display switch: the display comes up on demand now (ADR 0008). Removed by
+         * The retired Display switch: the display comes up on demand now. Removed by
          * {@code WallReworkMigration}; nothing reads it.
          */
         public static final String KEY_X11_DISPLAY_ENABLED = "x11_display_enabled";
@@ -346,7 +346,7 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_X11_RUNTIME_BADGE = "termux";
 
         /**
-         * The place the pane wall last rested on; read by nothing since Start in (ADR 0008), kept
+         * The place the pane wall last rested on; read by nothing since Start in, kept
          * so {@code WallReworkMigration} can remove it.
          */
         public static final String KEY_WALL_LAST_PAGE = "wall_last_page";
@@ -362,7 +362,7 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_WALL_MIGRATION_VERSION = "wall_migration_version";
 
         /**
-         * Start in: the page a cold start shows, Home, the Terminal (ADR 0008) or the display
+         * Start in: the page a cold start shows, Home, the Terminal or the display
          * window, which only holds while the display starts with the launcher.
          */
         public static final String KEY_LAUNCHER_START_IN = "app_launcher_start_in";
@@ -398,7 +398,7 @@ public final class TermuxPreferenceConstants {
          * The retired usage mode: the terminal alone, the terminal with the home screen, or both
          * with the Linux display; {@link #APP_LAUNCHER_USE_CASE_MODE_LAUNCHER} is what the older
          * two-way switch wrote. Read once by {@code WallReworkMigration}, which maps it to Start in
-         * and removes it; nothing else reads or writes it (ADR 0008).
+         * and removes it; nothing else reads or writes it.
          */
         public static final String KEY_APP_LAUNCHER_USE_CASE_MODE = "app_launcher_use_case_mode";
 
@@ -505,7 +505,7 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_LAYOUT_STYLE_MIGRATED = "layout_style_migrated";
 
         /**
-         * Home's own Style, Corners and Margin (ADR 0008): what the Home pages' chrome wears, apart
+         * Home's own Style, Corners and Margin: what the Home pages' chrome wears, apart
          * from the Terminal's {@link #KEY_APP_LAUNCHER_DOCK_STYLE},
          * {@link #KEY_SURFACE_GLOBAL_CORNER_RADIUS} and {@link #KEY_SURFACE_GLOBAL_SIDE_GAP}, in the same
          * stored forms. While one is unset it reads the Terminal's value, so an upgrade changes
@@ -660,7 +660,7 @@ public final class TermuxPreferenceConstants {
         public static final int DEFAULT_TERMINAL_GLASS_GRAIN = 18;
 
         /**
-         * The Terminal's Background (ADR 0031 §4): the panes' Opacity and Blur and the Wallpaper
+         * The Terminal's Background (ADR 0031 §2): the panes' Opacity and Blur and the Wallpaper
          * dim of the Terminal's pages (Display and Assistant pages included). Keys of their own,
          * outside the look grid: nothing set on Global or by a preset reaches them, and an unset
          * key reads the Terminal's shipped value below, never Global's.

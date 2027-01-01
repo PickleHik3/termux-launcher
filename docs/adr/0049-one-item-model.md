@@ -19,4 +19,4 @@ An icon on Home, a pin in the Dock and an app in a folder are the same to the pe
 
 ## What is not built yet
 
-Point 3's one store, and 7's move of the data into it: Home and the Dock still have a store each, behind the one writer, and some paths write them directly ([how it works now](../architecture/home-and-drawer.md)). The plan is `project-docs/active/one-item-model-2026-12-02.md`.
+Point 3's one store, and 7's move of the data into it: Home and the Dock still have a store each, behind the one writer, and some paths write them directly ([how it works now](../architecture/home-and-drawer.md)). The plan is `project-docs/active/one-item-store.md`.

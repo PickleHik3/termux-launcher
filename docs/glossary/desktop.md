@@ -5,19 +5,19 @@ use them in [the guide](../en/Panes_Windows_And_Sessions.md). Terms are alphabet
 
 **AI page** (ADR 0043):
 The Assistant as a page to the left of Home 1, switched on by `home.ai_page` or from **Overview**. Code: `TrmxWall`, `AssistantPageView`.
-_Avoid_: Assistant window (retired), feed
+_Avoid_: Assistant window, feed
 
-**Auto** (ADR 0045):
+**Auto** (ADR 0048):
 The one layout of every **Workspace**: a row of **windows**, with panes split inside them. There is no layout to pick.
 _Avoid_: Scrolling, Dwindle, tiling mode, layout (as a choice)
 
 **Auto tile** (ADR 0050):
 A **Workspace**'s switch. On, a new pane splits the focused one; off, it opens as a window of its own to the right. Code: `WindowPlacement`.
-_Avoid_: auto layout, dwindle (the retired layout), tiling mode
+_Avoid_: auto layout, tiling mode
 
 **A–Z index** (ADR 0051):
 A Dock item with the letters of the alphabet: a finger on a letter fans out its apps, and letting go on one opens it. Code: `AzEngine`, `AzFold`.
-_Avoid_: A-Z strip, alphabet bar (the old whole-row form), side Alphabets row
+_Avoid_: A-Z strip, alphabet bar
 
 **Display**:
 The X11 Display's pane, which shows every X11 app in one picture. It stands in the **Display place** if there is one.
@@ -95,15 +95,15 @@ _Avoid_: pill (the dictation pill), tabs, toggle
 
 **Switcher**:
 The code behind the Dock's four-arrow button: a flick moves the focus one pane, a tap enters **navigation mode**. Code: `controlbar/Switcher`.
-_Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents
+_Avoid_: Workspace list, page switcher, recents
 
 **Tab group**:
 Several **panes** that share one tile, one shown at a time, with their tabs on the **titlebar**. Code: `TileGroup`.
 _Avoid_: tabbed tile (Dwindle's word), stack (panes top over bottom in a column), tabs (for the group)
 
 **Window** (ADR 0054):
-One phone-sized group of **panes** in a **Workspace**. The phone rests on one at a time. Older decisions and specs call it a bay. Code: `Windows`.
-_Avoid_: bay (the code's word until 2026-12-12), screen (the phone's display), group (that is a **Tab group**), frame, column
+One phone-sized group of **panes** in a **Workspace**. The phone rests on one at a time. Code: `Windows`.
+_Avoid_: bay, screen (the phone's display), group (that is a **Tab group**), frame, column
 
 **Workspace**:
 One numbered place of **windows**. Workspaces stand one under another, and an empty one always waits at the end. Code: `TilingWorkspace`.
@@ -114,4 +114,4 @@ _Avoid_: Workspace axis, orientation (the phone's)
 
 **Workspace Trackpad mode** (ADR 0046, `mouse.toggle`):
 One cursor over every pane of a **Workspace**, moved by a finger anywhere in it. On screen it is Trackpad. Code: `WorkspaceTrackpad`.
-_Avoid_: mouse mode (the terminal's own, retired 2026-12-26), touchpad, Trackpad (as a per-app value)
+_Avoid_: mouse mode, touchpad, Trackpad (as a per-app value)

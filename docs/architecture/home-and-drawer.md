@@ -10,7 +10,7 @@ How what stands on Home, in the Dock and in the drawer works now, for someone ch
 - **Not every change goes that way yet.** The pinned apps' editor, `AppShelf.persistPins`, the first launch (`FlowPins`), adding and removing widgets, renaming a folder and edit mode's `restoreLayout`
   write the stores themselves. A hook in `ItemWriter` misses them.
 - **There are still two stores behind it.** Home's records are in `LauncherWidgetRepository`, the pins in `LauncherConfigRepository`, each read as items through a backend
-  (`HomeItemBackend`, `LegacyItemBackend`). The one store is planned and not built: `project-docs/active/one-item-model-2026-12-02.md`, from step 7.
+  (`HomeItemBackend`, `LegacyItemBackend`). The one store is planned and not built: `project-docs/active/one-item-store.md`.
 - **The Dock stores a rank, not a page.** Pages are worked out for the shape in front, so turning the phone reorders nothing.
 - **The drawer's folders are a world of their own.** A folder on Home or in the Dock never shows in the drawer.
 - **A carry is one state machine**, `items/carry/Carry`, whichever surface the finger began on. The surface measures and draws.

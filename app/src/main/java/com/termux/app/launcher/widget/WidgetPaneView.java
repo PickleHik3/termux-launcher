@@ -130,7 +130,7 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     /**
-     * The seam out of Home into the rest of the wall's row (ADR 0008): a plain swipe forward on
+     * The seam out of Home into the rest of the wall's row: a plain swipe forward on
      * the last Home page carries on into the first window instead of resisting. The pane asks
      * whether the row goes on, then hands the drag over to the wall, in screen coordinates, since
      * this view slides with the wall while the finger drives it.

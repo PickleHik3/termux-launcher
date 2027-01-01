@@ -5,7 +5,7 @@ How places, windows and panes work now, for someone changing their code. What th
 [the glossary](../glossary/desktop.md). Change this page in the commit that changes what it says.
 
 Sideways is always **windows** (on Home, pages), up and down is always **Workspaces**, and inside a window are its
-**panes**. One exception: with the Workspaces set beside Home, Workspace 1 stands right of Home's last page (`StackAxis`). Older specs and decisions say bay for a window, and window or tile for a pane.
+**panes**. One exception: with the Workspaces set beside Home, Workspace 1 stands right of Home's last page (`StackAxis`).
 
 ## Before you change it
 

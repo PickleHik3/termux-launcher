@@ -1739,7 +1739,7 @@ public final class TilingStack {
         workspace.savedId = object.has("savedId") ? object.optString("savedId", null) : null;
         String layoutKey = object.optString("layout", null);
         workspace.layout = WorkspaceLayout.fromKey(layoutKey);
-        // ADR 0045: a Dwindle Workspace keeps its tiles and tab groups, and lays them out afresh
+        // From an older release, a Dwindle Workspace keeps its tiles and tab groups, and lays them out afresh
         // as Auto columns; its split tree belonged to the layout it was kept for.
         workspace.layoutState = object.has("layoutState") && !WorkspaceLayout.needsResync(layoutKey)
             ? object.optString("layoutState", null) : null;

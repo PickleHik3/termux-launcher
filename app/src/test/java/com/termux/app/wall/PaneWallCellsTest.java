@@ -25,7 +25,7 @@ import android.app.Application;
 import com.termux.app.page.PageKind;
 
 /**
- * The wall as one cell per page (ADR 0016, ADR 0043): the AI page while it is on, then Home's
+ * The wall as one cell per page (ADR 0015, ADR 0043): the AI page while it is on, then Home's
  * pages. The Home frame sits at the cell of the page it is bound to; other cells show a still of
  * their page; a landing binds the frame; a far jump slides one width from a stand-off (W3). The
  * tests read what the user sees: the page landed on, the cells in order, which page is live.
@@ -314,7 +314,7 @@ public class PaneWallCellsTest {
         assertFalse(wall.isLive(3));
     }
 
-    // ---- the far jump's stand-off never outlives its slide (ADR 0016 §4, #184) -------------
+    // ---- the far jump's stand-off never outlives its slide (ADR 0015) -------------
 
     /** From Home 3 to the AI page, two pages between, mid-slide. */
     private void farJumpToTheAiPageMidSlide() {

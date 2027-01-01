@@ -39,7 +39,7 @@ import static org.junit.Assert.assertEquals;
 
 /**
  * Captures today's exact Launcherctl HTTP output for the OpenAI chat and completion routes, so a
- * later move of these routes can prove the bytes did not change (ADR 0027 round A).
+ * later move of these routes can prove the bytes did not change.
  *
  * Every body is compared whole, as UTF-8, against a literal, after {@link #normalise} has replaced
  * only the clock-driven values.

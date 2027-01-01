@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Every look value in one grid (ADR 0017, cut to two places by ADR 0031): Global, and one
+ * Every look value in one grid (ADR 0031): Global, and one
  * element's own.
  *
  * <pre>
@@ -139,7 +139,7 @@ public final class LookGrid {
     }
 
     /**
-     * The kinds of page an older build kept a look for (ADR 0018 §3, retired by ADR 0031): only
+     * The kinds of page an older build kept a look for: only
      * so their keys parse and can be deleted.
      */
     public enum Kind {

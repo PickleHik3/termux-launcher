@@ -81,9 +81,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The tiling desktop's tracer (#418): Home, which is v1's Home, then
- * Workspaces of terminal panes below it, each laid out by Auto (ADR 0045: a row of columns, a
- * column one pane, two stacked or a tab group). It joins the stack model
+ * The tiling desktop: Home, then
+ * Workspaces of panes below it, each laid out by Auto (ADR 0048: a row of windows, each split
+ * into panes and tab groups). It joins the stack model
  * ({@link TilingStack}), the Scrolling geometry ({@link ScrollingColumns}), the view
  * ({@link TilingDesktopView}) and the activity ({@link Host}).
  *
@@ -92,7 +92,7 @@ import java.util.concurrent.Executors;
  * pane does and takes the keyboard while focused. Only the Workspace in front and its neighbours,
  * and in each only the panes on screen and a screen either side, hold a terminal view
  * ({@link TilingLivePolicy}); the others' shells keep running with no view ("parked"), claimed
- * here so v1's Terminal never adopts them ({@link #claimsShell}).
+ * here so nothing else adopts them ({@link #claimsShell}).
  *
  * <p>Every other kind is a tile too (#419): a Linux app and the X11 Display open as panes after
  * the focused one, and draw through their kind's {@link TilingPaneContent}, which the activity
@@ -5625,7 +5625,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
                 ? Collections.<ScrollingColumns.TabStrip>emptyList()
-                // A tab group's shown pane stands under its tab strip (ADR 0045), in the row.
+                // A tab group's shown pane stands under its tab strip (ADR 0048), in the row.
                 : headersOf(live, ScrollingColumns.tabStrips(workspace, shownNow.maxed, headerPx()));
             // A maximised pane shows Restore.
             Set<Long> maximisedIds = new HashSet<>();

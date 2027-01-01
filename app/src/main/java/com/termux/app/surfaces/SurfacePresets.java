@@ -31,7 +31,7 @@ import java.util.Set;
  * The editor's presets: complete looks, as data.
  *
  * <p>A preset is a versioned, ordered map of key → value over the keys the editor owns. A glass
- * cell is named by its grid key (ADR 0017): Global as {@code look.<property>}, a detached surface
+ * cell is named by its grid key (ADR 0031): Global as {@code look.<property>}, a detached surface
  * as {@code look.<property>.<element>}, Frost as its stop; every other value by its preference
  * key. The semantics are the theme-export format's: a key that is absent is not "unchanged" but
  * "the default shape of that cell" — applying a preset first reattaches every surface to Global, so
@@ -359,7 +359,7 @@ public final class SurfacePresets {
     // always brings back the last look the user made for themselves, across editor visits and
     // restarts.
 
-    // ------------------------------------------------------------------ the two halves (ADR 0013)
+    // ------------------------------------------------------------------ the two halves
     //
     // A look carries the Terminal's values under the plain keys. Where Home's differ it also
     // carries Home's per-half cells (its material point, Global numbers and detached surface

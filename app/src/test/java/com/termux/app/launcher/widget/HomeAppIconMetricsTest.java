@@ -26,7 +26,7 @@ public class HomeAppIconMetricsTest {
 
     @Test public void aShortCellHidesTheLabelAndKeepsTheIcon() {
         // 120 tall: 120 - 96 icon - 8 gap - 26 label is under one label (Launcher3's rule), so
-        // the label goes and the icon keeps its 48 dp (ADR 0020 §12); it was shrunk to 70 before.
+        // the label goes and the icon keeps its 48 dp (ADR 0020 §3); it was shrunk to 70 before.
         HomeAppIconMetrics metrics = HomeAppIconMetrics.of(300, 120, LABEL, DENSITY);
         assertEquals(96, metrics.iconPx);
         assertFalse(metrics.showLabel);

@@ -192,7 +192,7 @@ public final class ScreenGround {
 
     /**
      * One wall page's ground: the Assistant page's own, while it lays one; else its and Home's are Home's Wallpaper tint (none by
-     * default, ADR 0031 section 4 and ADR 0025 amended 2026-12-06), which the strip lets go as a
+     * default, ADR 0031 §4), which the strip lets go as a
      * Workspace arrives; the Terminal page's (and a display window's) is the Workspaces' tint, with
      * the canvas tint folded in when the panes are not glass. With no wallpaper they have one ground.
      */
@@ -200,7 +200,7 @@ public final class ScreenGround {
     public int of(@NonNull PageKind page) {
         if (!mHost.wallpaperShows()) return mCover;
         if (page == PageKind.ASSISTANT && mAssistantGround != Color.TRANSPARENT) return mAssistantGround;
-        // Framed, the Assistant page is a card like Home's, never the terminal's tint (ADR 0022).
+        // Framed, the Assistant page is a card like Home's, never the terminal's tint (ADR 0043).
         boolean terminal = PaneWallPolicy.isTerminalPlace(page) && page != PageKind.ASSISTANT;
         int tint = TerminalSurfacePolicy.dimColor(TerminalSurfacePolicy.pageDimPercent(page,
             mHost.workspaceTintPercent(), mHost.homeTintPercent()));

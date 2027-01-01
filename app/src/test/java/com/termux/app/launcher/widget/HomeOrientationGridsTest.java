@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Home's grid per orientation (ADR 0020 §13), drawn and capped. */
+/** Home's grid per orientation (ADR 0020 §4), drawn and capped. */
 public class HomeOrientationGridsTest {
 
     /** Pong's portrait caps at the seeded Margin, and a landscape wall's: wide and short. */

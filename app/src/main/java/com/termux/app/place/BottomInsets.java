@@ -1,7 +1,7 @@
 package com.termux.app.place;
 
 /**
- * The one owner of the navigation inset at the screen's bottom (ADR 0018 §1, D3, D8): how much of
+ * The one owner of the navigation inset at the screen's bottom: how much of
  * it the content keeps clear and how much the keyboard's own surface takes.
  *
  * <p>The root does not pad its children by the navigation inset. With the system keyboard visible

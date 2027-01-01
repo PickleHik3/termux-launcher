@@ -213,7 +213,7 @@ public final class LauncherWidgetRepositoryPageIdsTest {
         LauncherWidgetRepository repository = new LauncherWidgetRepository(storage, owner);
         assertEquals("the owner grew to the four pages the shelf names", 4, owner.pages.size());
         assertEquals(4, repository.pageCount());
-        // Only the portrait arrangement is kept (ADR 0020 §12): a save made while landscape
+        // Only the portrait arrangement is kept (ADR 0020 §3): a save made while landscape
         // was on screen shelves the portrait one, and the turn to it restores the page.
         assertTrue(repository.applyOrientation("portrait", new WidgetGridDefinition(4, 6)));
         assertEquals(3, repository.get(15).page);

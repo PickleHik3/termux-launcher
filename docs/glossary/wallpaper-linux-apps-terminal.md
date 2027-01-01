@@ -122,7 +122,7 @@ _Avoid_: trigger, play, animate (for the state)
 
 **Wallpaper tilt**:
 A **layered photo**'s layers moving as the phone is tilted. On screen it is Tilt. Code: `LayeredTiltMotion`.
-_Avoid_: gyro parallax, 3D parallax, Parallax (the Wallpaper card's slide), Move with the phone (the old label)
+_Avoid_: gyro parallax, 3D parallax, Parallax (the Wallpaper card's slide), Move with the phone
 
 **Wayland Display**, **X11 Display**:
 The two ways Linux apps reach the screen: the launcher's own compositor, where each app's window is a pane, and an X server with all apps in one pane. Settings
@@ -131,7 +131,7 @@ _Avoid_: backend (in copy), Termux:X11, compositor (in copy)
 
 **Widget behind the subject** (ADR 0064):
 The one widget between a **layered photo**'s background and its subject. It is a picture of the widget. Code: `BehindWidget`, `BehindLayer`.
-_Avoid_: wallpaper clock (retired), depth widget, depth clock
+_Avoid_: wallpaper clock, depth widget, depth clock
 
 **Window layer** (ADR 0028):
 One of the named layers of the launcher's window, from the ground to the notices. Code: `WindowLayer`.

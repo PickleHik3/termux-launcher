@@ -31,7 +31,7 @@ public class PageLookTest {
     @Before
     public void setUp() {
         store = new MemoryLookStore();
-        // A page's look is its kind's (ADR 0020 §2): Home pages 1 and 3 share the Home kind's
+        // A page's look is its kind's (ADR 0020 §1): Home pages 1 and 3 share the Home kind's
         // cells, the Terminal page 2 has the Terminal kind's.
         look = new PageLook(store);
     }
@@ -177,7 +177,7 @@ public class PageLookTest {
     @Test
     public void keyboardBackdropIsNotAPagesOwn() {
         // The per-page wallpaper dim is no longer read: the Terminal card's one dim replaces it
-        // (ADR 0031 §4, #287), and the reset deletes the stored keys.
+        // (ADR 0031 §2, #287), and the reset deletes the stored keys.
         // The keyboard's backdrop is the chrome's: no page holds its own (ADR 0031).
         assertFalse(look.write(PageLook.Scope.page(3),
             TERMUX_APP.KEY_IN_APP_KEYBOARD_BACKDROP_OPACITY, 60));

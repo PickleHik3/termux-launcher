@@ -18,11 +18,11 @@ _Avoid_: sheet (a card is not a sheet), panel, popover
 
 **Catalogue**:
 The one list of the buttons the **table** offers. A button that is not in it is not offered, but one already stored still runs. Code: `DockCatalogue`.
-_Avoid_: picker list, action list, quick add
+_Avoid_: picker list, action list
 
 **Edit Dock**:
 The one page where the Dock is arranged: the **board**, and over it the **table** or the picked thing's card. Code: `DockEditorController`.
-_Avoid_: Layout tab, Arrange (both retired), Dock editor (retired), inventory screen
+_Avoid_: Dock editor, Layout tab, Arrange, inventory screen
 
 **Edit journal** (ADR 0052):
 The one list of steps behind edit mode's Undo and Revert. Each step goes back to the part it came from: looks, widgets, the Dock, pages, the wallpaper.
@@ -44,17 +44,7 @@ _Avoid_: numbered action, index button
 
 **Own-value link**:
 The mark on a card's row that says whether it follows **Global** (a link) or has an **own value** (a broken link, which a tap mends).
-_Avoid_: own-value dot (its look until 2026-12-23), marker (in copy)
-
-**Pages view** (retired 2026-12-24):
-Edit mode's old view of all pages. **Overview** does its work.
-_Avoid_: Edit pages (retired in #360), page manager
-
-**Quick add** (retired 2026-12-08):
-The old short list for adding to the Dock. The **table** took its place.
-
-**Status** (Dock item, retired 2026-12-09):
-The old one-piece item with the place, the marks and the readings. There is a **status item** for each now.
+_Avoid_: own-value dot, marker (in copy)
 
 **Strip**:
 The row under the **miniature** that names what edit mode changes, from Global to Keyboard. A tap picks it.
@@ -78,4 +68,4 @@ _Avoid_: place badge, chip, Workspace pill, pip track
 
 **Workspaces reel**:
 The Dock's Workspaces item as a reel that turns under the finger. Code: `DockBlock.PLACE`.
-_Avoid_: place chip (its old drawing), Place (as a name users see)
+_Avoid_: place chip, Place (as a name users see)

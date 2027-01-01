@@ -17,7 +17,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 /**
- * Rotation. Only the portrait arrangement is kept (ADR 0020 §12): a turn to landscape and back
+ * Rotation. Only the portrait arrangement is kept (ADR 0020 §3): a turn to landscape and back
  * leaves the portrait wall exactly as the user left it, and no landscape shelf is stored. The first turn into an orientation still
  * seeds from the other one's layout, and a save written before any of this existed moves nothing.
  */
@@ -56,7 +56,7 @@ public class LauncherWidgetOrientationLayoutTest {
     }
 
     @Test public void onlyThePortraitArrangementIsKept() {
-        // ADR 0020 §12: one arrangement for both orientations, the portrait one. A move made
+        // ADR 0020 §3: one arrangement for both orientations, the portrait one. A move made
         // while landscape was on screen is not shelved for landscape.
         WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
         LauncherWidgetRepository repository = new LauncherWidgetRepository(storage);
@@ -205,7 +205,7 @@ public class LauncherWidgetOrientationLayoutTest {
     }
 
     /**
-     * ADR 0020 §13: landscape with a grid of its own is the portrait layout put through the
+     * ADR 0020 §4: landscape with a grid of its own is the portrait layout put through the
      * wall's reflow rule, and the turn back gives portrait's layout exactly, whatever the
      * landscape pass did.
      */

@@ -13,7 +13,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-/** Both orientations' cell px for one grid (ADR 0020 §12). */
+/** Both orientations' cell px for one grid (ADR 0020 §3). */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
 public class WidgetOrientationCellsTest {
@@ -102,7 +102,7 @@ public class WidgetOrientationCellsTest {
         assertFalse("nothing to push on the turn", again.changed);
     }
 
-    /** ADR 0020 §13: one span, each orientation's own grid. */
+    /** ADR 0020 §4: one span, each orientation's own grid. */
     @Test
     public void eachOrientationsSizeComesFromItsOwnGrid() {
         WidgetOrientationCells.Geometry own = new WidgetOrientationCells.Geometry(W, H, STATUS,

@@ -478,7 +478,7 @@
     <string name="termux_x11_app_command_missing">%1$s could not start: its command %2$s is not installed.</string>
     <string name="termux_x11_app_gone">That app is no longer installed.</string>
     <string name="termux_x11_gpu_pick_missing">Your graphics choice isn\'t installed, so this app draws in software.</string>
-    <!-- The launcher's own app entries, for the Dock and Home (ADR 0008). -->
+    <!-- The launcher's own app entries, for the Dock and Home. -->
     <string name="launcher_entry_terminal">Terminal</string>
     <string name="launcher_entry_display">Display</string>
     <string name="launcher_entry_assistant">Assistant</string>

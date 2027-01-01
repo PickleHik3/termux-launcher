@@ -164,7 +164,7 @@ public final class ChromePolicy {
                 FrostStops.nearestStopByBlur(blur));
             preferences.setSurfaceValueExact(TermuxAppSharedPreferences.SurfaceSlot.DOCK,
                 TermuxAppSharedPreferences.SurfaceProperty.OPACITY, appBar);
-            // The terminal's Opacity is its own key, outside the grid (ADR 0031 §4).
+            // The terminal's Opacity is its own key, outside the grid (ADR 0031 §2).
             preferences.setTerminalBackgroundOpacity(terminal);
             preferences.setSurfaceValueExact(TermuxAppSharedPreferences.SurfaceSlot.DOCK,
                 TermuxAppSharedPreferences.SurfaceProperty.BLUR, blur);

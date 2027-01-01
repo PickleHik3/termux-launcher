@@ -8,7 +8,7 @@ final class TaiRuntimeIpc {
     static final int MSG_STREAM_EVENT = 3;
     static final int MSG_STREAM_DONE = 4;
     /**
-     * A generation's place in the runtime's queue (ADR 0027 §4): {@link #KEY_STATE} is
+     * A generation's place in the runtime's queue (ADR 0027 §3): {@link #KEY_STATE} is
      * {@link #STATE_WAITING} when it waits behind another, {@link #STATE_STARTED} when its turn has
      * come. Sent in order with the generation's own messages. 5 is the service's idle-exit notice.
      */

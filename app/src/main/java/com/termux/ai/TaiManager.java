@@ -66,7 +66,7 @@ public final class TaiManager {
     /** Not final only for {@link #useLocalRuntimeForTesting}. */
     boolean runtimeProcess;
     /**
-     * The seam's two sides (ADR 0027 §4), each built once when first used; {@link #runtimeLink}
+     * The seam's two sides (ADR 0027 §3), each built once when first used; {@link #runtimeLink}
      * chooses between them. A test may set its own link instead.
      */
     @Nullable private InProcessTaiRuntimeLink inProcessLink;
@@ -172,7 +172,7 @@ public final class TaiManager {
     }
 
     /**
-     * The link generations and residency go through (ADR 0027 §4): the Messenger adapter in the app
+     * The link generations and residency go through (ADR 0027 §3): the Messenger adapter in the app
      * process, the in-process adapter where this manager holds the runtime itself ({@code
      * :tai_runtime}, or a test's runtime). Both adapters are built once; the choice follows
      * {@link #shouldDelegateRuntime} so a runtime a test sets after construction is honoured.

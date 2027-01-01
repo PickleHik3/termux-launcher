@@ -18,7 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Every glass surface draws the layered Live glass through the registry (ADR 0028 to 0032): the
+ * Every glass surface draws the layered Live glass through the registry (ADR 0028, ADR 0029): the
  * ground, the pages and the local layer, attached to the recorder as a surface by the glass service
  * (or by {@code PanelBackdrop}, which registers its panel with the service first). A panel keeping
  * "one picture" of everything beneath it was the legacy branch; it is deleted, and this keeps it

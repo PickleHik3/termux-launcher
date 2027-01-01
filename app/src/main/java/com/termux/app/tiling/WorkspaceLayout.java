@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * How a Workspace arranges its tiles: Auto, the one layout (ADR 0045), a sideways row of columns
+ * How a Workspace arranges its tiles: Auto, the one layout (ADR 0048), a sideways row of columns
  * (a column one pane, two stacked, or a tab group). The stack model records it so the saved
  * form names it; the geometry is {@link ScrollingLayoutPolicy}'s and {@link AutoPlacement}'s.
  */

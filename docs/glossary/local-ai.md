@@ -23,7 +23,7 @@ _Avoid_: agent shell, sandbox (nothing walls it off from the user's files)
 
 **Default model**:
 The model that answers when a program or the Assistant names none. It need not be loaded. In code the `tai_role_default_assistant` role.
-_Avoid_: default assistant model (its old name), current model, loaded model (a model can be the default without being loaded)
+_Avoid_: default assistant model, current model, loaded model (a model can be the default without being loaded)
 
 **Feature** (AI feature):
 A launcher task that uses a model: the Assistant, cleanup, app sorting, search by meaning, chat in programs, voice typing, read aloud. Code: `TaiFunction`.
@@ -60,7 +60,7 @@ _Avoid_: the API server, the launcher daemon
 
 **Local model**:
 A model on this phone.
-_Avoid_: Model centre (the pages' old name), offline model
+_Avoid_: Model centre, offline model
 
 **Model availability**:
 Which models are on this phone, and which one serves a **feature** in what state.
@@ -76,7 +76,7 @@ _Avoid_: remote model, free online assistant, cloud key
 
 **Speculative decoding**:
 Making several tokens a step from a draft that the model checks. Only some models can.
-_Avoid_: Eagle, MTP, draft model (older names in code, the CLI and the bench)
+_Avoid_: Eagle, MTP, draft model (names the CLI and the bench use)
 
 **Summary** (of notifications, ADR 0076):
 The Assistant's answer to "What did I miss?": a line on what waits, and a line for each app. Code: `AssistantMissed`.

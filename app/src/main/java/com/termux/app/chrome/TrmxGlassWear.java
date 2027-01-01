@@ -26,7 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 
 /**
- * Trmx's glass in the glass service (ADR 0021, 0029, 0031 section 2, 0040): every surface that
+ * Trmx's glass in the glass service (ADR 0029, ADR 0031 section 2, ADR 0040): every surface that
  * wears Trmx's glass (the control bar, its full-screen pill and reading card, the sheets) is an
  * entry of the registry for as long as its view is in the window, so it records what is beneath
  * it, windows and pages included, and blurs that.

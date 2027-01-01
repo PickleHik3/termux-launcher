@@ -99,7 +99,7 @@ public final class EditSession {
 
         /**
          * Whether the screen stands in landscape, whose grid the card then edits: each
-         * orientation keeps its own columns and rows (ADR 0020 §13).
+         * orientation keeps its own columns and rows (ADR 0020 §4).
          */
         default boolean landscape() { return false; }
 
@@ -450,7 +450,7 @@ public final class EditSession {
         public static final Setting COLUMNS = new Setting(Kind.COLUMNS, null, null);
         /** Home's grid rows. */
         public static final Setting ROWS = new Setting(Kind.ROWS, null, null);
-        /** Landscape's own grid columns; null while they follow portrait's (ADR 0020 §13). */
+        /** Landscape's own grid columns; null while they follow portrait's (ADR 0020 §4). */
         public static final Setting LANDSCAPE_COLUMNS =
             new Setting(Kind.LANDSCAPE_COLUMNS, null, null);
         /** Landscape's own grid rows; null while they follow portrait's. */

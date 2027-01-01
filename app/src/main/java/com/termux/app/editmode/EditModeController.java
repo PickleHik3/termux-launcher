@@ -2587,7 +2587,7 @@ public final class EditModeController {
 
     /**
      * One step of Columns or Rows, from the value in force, held to what Home can show. It
-     * steps the orientation the screen stands in (ADR 0020 §13): landscape's own count, which
+     * steps the orientation the screen stands in (ADR 0020 §4): landscape's own count, which
      * starts from portrait's while landscape follows it.
      */
     private void step(@NonNull EditSession.Setting setting, int by) {
@@ -2684,7 +2684,7 @@ public final class EditModeController {
         } finally {
             mSettingSwitch = false;
         }
-        // The orientation in hand's grid (ADR 0020 §13).
+        // The orientation in hand's grid (ADR 0020 §4).
         int columns = home.columnsInHand(), rows = home.rowsInHand();
         showStepper(mColumnStepper, columns, EditSession.Home.MIN_COLUMNS,
             Math.min(EditSession.Home.MAX_COLUMNS, Math.max(columns, home.maxColumns())), accent);

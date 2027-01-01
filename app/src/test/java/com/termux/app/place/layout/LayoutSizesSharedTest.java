@@ -18,7 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The sizes are one document shared by every kind (ADR 0020 §3), so a page change never resizes
+ * The sizes are one document shared by every kind (ADR 0020 §1), so a page change never resizes
  * the keyboard, the dock or the strip. Replaces PlaceLayoutLinkedKeysTest.
  */
 @RunWith(RobolectricTestRunner.class)

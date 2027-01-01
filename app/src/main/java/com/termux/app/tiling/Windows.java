@@ -987,7 +987,7 @@ public final class Windows {
     public static final int SIDE_BOTTOM = 3;
 
     /**
-     * A dropped pane {@code id} takes {@code side} of pane {@code target} (ADR 0045 §2): it
+     * A dropped pane {@code id} takes {@code side} of pane {@code target} (ADR 0048): it
      * leaves wherever it stood and {@code target}'s pane splits in two, the dropped window on that
      * side as the screen shows it. A drop is deliberate, so no minimum refuses it. It takes focus.
      */

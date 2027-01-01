@@ -31,7 +31,7 @@ import java.util.List;
 import android.app.Application;
 
 /**
- * Stills (ADR 0016 section 2): one page-still policy for every kind. A page is live while its
+ * Stills (ADR 0015): one page-still policy for every kind. A page is live while its
  * kind's view is bound to it; otherwise its cell shows its last picture, else its card. A
  * binding that moves takes the leaving page's picture first (W5), at half the wall's size; the
  * picture goes when the page is live again or leaves the wall.

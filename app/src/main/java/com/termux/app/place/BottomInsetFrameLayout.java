@@ -23,7 +23,7 @@ import com.termux.app.chrome.LiveBackdrop;
  * The content container: it keeps its bottom padding ({@link BottomInsets#keptPx}) clear for every
  * child but two, the stack's layout ({@link #setReachingChild}) and the sheets layer
  * ({@link #setReachingLayer}), which it measures and lays out down to its own bottom edge so the
- * dock's surface and the sheets can reach the screen's bottom (ADR 0018 §1).
+ * dock's surface and the sheets can reach the screen's bottom.
  */
 public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.Container {
 

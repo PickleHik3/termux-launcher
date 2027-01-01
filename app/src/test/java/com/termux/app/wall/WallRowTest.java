@@ -9,7 +9,7 @@ import org.junit.Test;
 import com.termux.app.page.PageKind;
 
 /**
- * The row's arithmetic (ADR 0008): the seam out of Home, steps between windows, where a new
+ * The row's arithmetic: the seam out of Home, steps between windows, where a new
  * window goes, Start in, and the saved row position.
  */
 public class WallRowTest {

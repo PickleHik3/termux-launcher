@@ -69,9 +69,6 @@ The short moving picture a mode's button plays in place of its icon the first ti
 Settings › System › Tips brings them back. Code: `DockCues`, `DockCue`.
 _Avoid_: animated icon (the icon at rest is still)
 
-**Dock editor** (retired 2026-12-05, ADR 0052):
-The old screen for arranging the Dock, and still the name in some code and older specs. Say **Edit Dock**.
-
 **Dock folder**:
 A folder among the **app deck**'s pinned apps. Closed, it shows its first three apps fanned out, with no plate and no
 name. Code: `DeckFolderTile`, `PinnedFolderItem`.
@@ -99,21 +96,17 @@ _Avoid_: recent apps, most used row, suggestions
 **Group** (ADR 0051):
 A plate under neighbouring items of a **Dock layout**. What stands on it belongs to it and moves with it. Code:
 `DockGroup`.
-_Avoid_: pill (the old one-row drawing; also the dictation pill and the Home pill), cluster
+_Avoid_: pill (the dictation pill and the Home pill), cluster
 
 **Icon size** (`bar.app_icon_size`):
 How big the Apps item's icons are on the upright Dock. At the slider's end they go on filling the Dock as apps come and
 go. Code: `AppDeckLayout.largestIconDp`, `DockIconSteps`.
 _Avoid_: Rows of apps, two-row dock, double dock
 
-**Kept down** (retired 2026-12-03):
-An old lock: a keyboard put away by hand stayed away. Now a tap on a terminal brings it back. Code: `KeyboardOwner`.
-_Avoid_: hold (that is the system-IME Hold), locked, dismissed
-
 **Keyboard handle**:
 The short line at the top centre of the launcher keyboard's glass. A tap hides the keyboard, a drag moves it. Code:
 `KeyboardHandle`, `KeyboardGrip`.
-_Avoid_: keyboard pill (the retired pill above the keyboard), grabber (the Terminal's), pill (alone)
+_Avoid_: keyboard pill, grabber (the Terminal's), pill (alone)
 
 **Keyboard mark**:
 The small keyboard with an arrow up, drawn on the **peek card**. Code: `KeyboardMark`.
@@ -140,7 +133,7 @@ _Avoid_: reply popup, notification card (the held icon's slab)
 
 **Reflection and Background** (ADR 0057):
 Two switches on the Apps item's card, kept for each **Dock layout**: the mirrored icon under each app, and the glass
-plate behind them. Background is saved as `outline`, its older name.
+plate behind them. Background is saved as `outline`.
 _Avoid_: Dock design, Reflection slider
 
 **Side Dock that scrolls** (ADR 0051):
@@ -150,11 +143,7 @@ _Avoid_: overflow, rail paging
 **Status item** (ADR 0051):
 A Dock item that shows something: the Place chip, the Window marks, CPU, Memory, GPU, Battery, Weather, Notifications,
 Text size, Clock or Now playing. The Dock never shows the same one twice. Code: `DockBlock`, `StatusItems`.
-_Avoid_: status block, status piece, reading slot (the older cluster)
-
-**Status look** (retired 2026-12-12):
-The old choice between two drawings of the status items, Classic and Minimal. Only Classic's is left.
-_Avoid_: status style, readings look, Calm, Expressive, Minimal (as a look of the status items)
+_Avoid_: status block, status piece, reading slot
 
 **Status popover** (#494):
 The card a tap on a reading opens, with a tab for each reading. Code: `ReadingCardView`, `StatusPopoverPage`.

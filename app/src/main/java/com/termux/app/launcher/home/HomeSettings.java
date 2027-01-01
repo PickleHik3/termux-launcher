@@ -90,7 +90,7 @@ public final class HomeSettings {
                 getString(context, KEY_LABEL_SIZE, null)),
             getBoolean(context, KEY_LABEL_TWO_LINES, false),
             getBoolean(context, KEY_LABEL_SHADOW, true),
-            // The one icon size (ADR 0020 §3): the Home grid and the dock draw the same icon,
+            // The one icon size (ADR 0020 §2): the Home grid and the dock draw the same icon,
             // the choice capped by what the pinned apps fit at (the dock publishes the cap).
             com.termux.app.dock.IconSizeCap.effective(com.termux.app.place.layout.IconSize.of(
                     com.termux.app.place.layout.LayoutStore.shared(context).current().sizes()),

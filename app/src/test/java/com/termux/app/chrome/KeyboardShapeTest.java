@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/** The keyboard's corners and rim in each Style (ADR 0007). */
+/** The keyboard's corners and rim in each Style. */
 public class KeyboardShapeTest {
 
     private static void corners(KeyboardShape.Clip clip, float top, float bottom) {
