@@ -78,6 +78,8 @@ public class TermuxApplication extends Application {
         if (ProcessPhoenix.isPhoenixProcess(this)) {
             return;
         }
+        // Before the rest, so that what the start itself reads is said too; in every process.
+        com.termux.app.diagnostics.StrictModeLog.install();
         Context context = getApplicationContext();
         com.termux.app.terminal.io.ExtraKeyActionLabels.registerIcons();
         // Set crash handler for the app

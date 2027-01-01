@@ -10,6 +10,7 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import androidx.annotation.NonNull;
+import androidx.annotation.RequiresApi;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
@@ -958,6 +959,7 @@ public class TerminalSession extends TerminalOutput {
      * queue after the turn (full means the program is being slowed down) and turns that stopped on
      * the budget. Only called while a trace is recording; the names are built once.
      */
+    @RequiresApi(Build.VERSION_CODES.Q)
     private void traceDrainTurn(int total, boolean stoppedOnBudget) {
         if (mTraceParsedName == null) {
             String id = mHandle.length() > 6 ? mHandle.substring(0, 6) : mHandle;

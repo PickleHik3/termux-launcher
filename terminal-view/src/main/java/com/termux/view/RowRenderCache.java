@@ -1,6 +1,9 @@
 package com.termux.view;
 
+import android.os.Build;
+
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 
 import com.termux.terminal.KittyUnicodePlaceholder;
 import com.termux.terminal.TerminalRow;
@@ -280,6 +283,7 @@ final class RowRenderCache {
      *
      * @return true when every row has to be recorded again.
      */
+    @RequiresApi(Build.VERSION_CODES.Q)
     boolean beginFrame(Object emulator, int emulatorRows, int columns, int topRow, int extraRows,
                        float horizontalOffset, boolean transparentBackground,
                        int transparentOverlayColor, boolean reverseVideo, boolean boldWithBright,

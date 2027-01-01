@@ -70,7 +70,7 @@ cat > "$T/bin/gradle-slot" <<'S'
 echo "$*" >> "$GH/gradle"
 case "$*" in
     *lintDebug*) [ ! -e "$GH/lint-stuck" ] || { printf '* What went wrong:\nTimeout waiting to lock\n\n* Try:\n> --scan\n' >&2; exit 1; }
-        [ ! -e "$GH/lint-red" ] || { mkdir -p app/build/reports; echo "$PWD/app/A.java:3: Error: no such thing [Bad]" > app/build/reports/lint-results-debug.txt; exit 1; } ;;
+        [ ! -e "$GH/lint-red" ] || { for m in app host/loader; do mkdir -p "$m/build/reports"; echo "$PWD/$m/A.java:3: Error: no such thing [Bad]" > "$m/build/reports/lint-results-debug.txt"; done; exit 1; } ;;
     *assembleStaging*) mkdir -p app/build/outputs/apk/staging; echo "$TERMUX_APP_VERSION_NAME" > app/build/outputs/apk/staging/termux-app_apt-android-7-staging_arm64-v8a.apk ;;
 esac
 S
@@ -197,7 +197,7 @@ case_installs_changed() {
 }
 case_conflicts_are_told_together() {
     first_drop; on nix-edition app/src/Code.java nix; on trmx-edition app/src/Code.java trmx; on v2 app/src/Code.java other; touch "$GH/lint-red"
-    o=$(cut 1.1.0-pre.2); is "exit" $? 1; has "nix" "$o" "pre-nix conflicts"; has "trmx" "$o" "pre-trmx conflicts"; has "lint too" "$o" "app/A.java:3: Error: no such thing"
+    o=$(cut 1.1.0-pre.2); is "exit" $? 1; has "nix" "$o" "pre-nix conflicts"; has "trmx" "$o" "pre-trmx conflicts"; has "lint too" "$o" "app/A.java:3: Error: no such thing"; has "lint of a module inside another" "$o" "host/loader/A.java:3: Error: no such thing"
     has "sums up" "$o" "pre-nix pre-trmx lint first"
     rm "$GH/lint-red"; for w in pre-nix pre-trmx; do (cd .claude/worktrees/$w && echo "$w" > app/src/Code.java && git add -A && git commit -q --no-edit); done
     o=$(cut 1.1.0-pre.2); is "resolved: exit" $? 0; has "resolved: asks for a reading" "$o" "--edition-diff-ok"
