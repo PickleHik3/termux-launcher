@@ -169,6 +169,7 @@ public class X11PaneFrameGlassTest {
 
         @Override public boolean isPaneGlassActive() { return mGlass; }
         @Override public boolean paneBorderEnabled() { return mBorder; }
+        @Override public int paneGlassBlurDp() { return 0; }
         @Override @Nullable public Bitmap paneGlassBlurFrame() { return null; }
         @Override @NonNull public Rect paneGlassBlurFrameRect() { return new Rect(); }
         @Override @Nullable public android.graphics.ColorFilter paneGlassFrostFilter() {

@@ -15,7 +15,6 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -71,6 +70,7 @@ public class TilingModelMixTest {
         SEARCH_MOVES_NOTHING("a search makes panes shorter while it is open, no pane goes sideways, and all stand as before after it"),
         HEIR_IN_ITS_WINDOW("a pane that goes leaves the focus in its window while one stays there"),
         HEIR_UNDER_THE_FLOAT("the last Float gone leaves the focus in a window in front"),
+        HEIR_USED_LAST("the last Float gone leaves the focus on the pane used last, while that one's window is in front"),
         STAYS_IN_FRONT("folded into tabs, the pane in front under the last Float is in front when it has gone"),
         LANDS_AS_SHOWN("a drop lands where its preview stood");
 
@@ -84,7 +84,7 @@ public class TilingModelMixTest {
     /** What can happen to the panes, and how often: a drag, a drop, a turn and a restart have broken the most. */
     private enum Step {
         OPEN(2), OPEN_AS_WINDOW(1), CLOSE(1), MINIMISE(1), SEND(1), FLOAT(3), MAXIMISE(1), FULL_SCREEN(1), TAB(1),
-        TAB_OR_NOT(1), FOCUS(2), GO(1), DROP(3), DRAG_AN_EDGE(6), NUDGE(1), SWAP(1), FIT_PANES(1), AUTO_TILE(1), TURN(1),
+        TAB_OR_NOT(1), FOCUS(2), GO(1), DROP(3), DRAG_AN_EDGE(6), NUDGE(1), SWAP(1), COME_AND_GO(2), FIT_PANES(1), AUTO_TILE(1), TURN(1),
         TURN_AND_BACK(3), SEARCH(1), RESTART(2);
 
         final int weight;
@@ -178,8 +178,8 @@ public class TilingModelMixTest {
 
         private TilingStack mStack = TilingStack.empty(1);
         private final Map<TilingWorkspace, Windows.State> mBook = new IdentityHashMap<>();
-        /** The tile focused last on each Workspace, by number, as the desktop remembers it. */
-        private final Map<Integer, Long> mLastTile = new HashMap<>();
+        /** Each Workspace's tile last seen with the focus: this test's own memory, to hold the windows' order against. */
+        private final Map<TilingWorkspace, Long> mUsedLast = new IdentityHashMap<>();
 
         Run(int seed) {
             mSeed = seed;
@@ -235,7 +235,7 @@ public class TilingModelMixTest {
             for (int n = 1; n <= mStack.workspaceCount(); n++) {
                 Windows.State state = PaneDrop.windowsOf(mStack.workspace(n), mBook, mMetrics);
                 next.put(mStack.workspace(n), state);
-                if (state.focused != Windows.NONE) mLastTile.put(n, state.focused);
+                if (state.focused != Windows.NONE) mUsedLast.put(mStack.workspace(n), state.focused);
             }
             mBook.clear();
             mBook.putAll(next);
@@ -251,8 +251,7 @@ public class TilingModelMixTest {
             long heir;
             if (pane.isFloat()) {
                 if (showsAFloatBut(workspace, id)) return TilingStack.NO_PANE;
-                Long last = mLastTile.get(place.workspaceNumber());
-                heir = Windows.landingUnderFloat(state, last == null ? Windows.NONE : last, mMetrics);
+                heir = state.front(mMetrics);
             } else {
                 TileGroup group = groupOf(workspace, id);
                 if (group == null || !withTabs && sharesATab(group)) return TilingStack.NO_PANE;
@@ -311,6 +310,7 @@ public class TilingModelMixTest {
                 case DRAG_AN_EDGE: dragAnEdge(); break;
                 case NUDGE: nudge(id); break;
                 case SWAP: swap(id, any(ids)); break;
+                case COME_AND_GO: floatComesAndGoes(id, any(ids)); break;
                 case FIT_PANES: fitPanes(anyWorkspace(), mRandom.nextBoolean()); break;
                 case AUTO_TILE: autoTile(anyWorkspace(), mRandom.nextBoolean()); break;
                 case TURN: turn(); did("turn the phone"); break;
@@ -438,6 +438,24 @@ public class TilingModelMixTest {
             did("swap " + id + " and " + other + ok(after != before));
         }
 
+        /** Pane {@code id} gets the focus and moves, or not; then a new Float comes over it and goes. */
+        private void floatComesAndGoes(long id, long other) {
+            TilingWorkspace workspace = workspaceOf(id);
+            if (workspace == null) return;
+            did("focus " + id + ok(mStack.focusPane(id)));
+            layOut();
+            switch (mRandom.nextInt(3)) {
+                case 0: swap(id, other); break;
+                case 1: tab(id, other); break;
+                default: break;
+            }
+            layOut();
+            long over = mStack.openIn(mStack.placeOf(id), spec(), true);
+            did("a Float " + over + " opens over " + id);
+            layOut();
+            leave("close", over, () -> mStack.close(over));
+        }
+
         private void nudge(long id) {
             TilingWorkspace workspace = workspaceOf(id);
             if (workspace == null) return;
@@ -515,7 +533,7 @@ public class TilingModelMixTest {
             mStack = copyOf(mStack);
             mStack.heir = this::heirOf;
             mBook.clear();
-            mLastTile.clear();
+            mUsedLast.clear();
             layOut();
             same(Rule.SAME_AFTER_RESTART, before);
         }
@@ -564,6 +582,9 @@ public class TilingModelMixTest {
                 must(Rule.HEIR_IN_ITS_WINDOW, beside.contains(now), "beside " + id + " stood " + beside + ", the focus went to " + now);
             } else if (floats && !inFront.isEmpty() && !showsAFloatBut(workspace, id)) {
                 must(Rule.HEIR_UNDER_THE_FLOAT, inFront.contains(now), "under " + id + " stood " + inFront + ", the focus went to " + now);
+                Long last = mUsedLast.get(workspace);
+                if (last != null && inFront.contains(last))
+                    must(Rule.HEIR_USED_LAST, now == last, "under " + id + " " + last + " was used last, the focus went to " + now);
                 layOut();
                 long front = frontFolded(workspace);
                 if (under != TilingStack.NO_PANE) {

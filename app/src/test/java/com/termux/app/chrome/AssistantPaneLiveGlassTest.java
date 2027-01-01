@@ -125,6 +125,7 @@ public class AssistantPaneLiveGlassTest {
     @NonNull private static PaneSurfaceStyle style(@NonNull LookGlassStyle look) {
         return new PaneSurfaceStyle() {
             @Override public boolean isPaneGlassActive() { return true; }
+            @Override public int paneGlassBlurDp() { return 0; }
             @Override public Bitmap paneGlassBlurFrame() { return null; }
             @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
             @Override public android.graphics.ColorFilter paneGlassFrostFilter() { return null; }

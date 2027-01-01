@@ -673,6 +673,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
             mWakeOnReturn = false;
             layer.wakeMotion();
         }
+        LiveSceneFrame.startBlur(com.termux.app.chrome.SheetLook.trmxLook(mHost.preferences())
+            .wear(com.termux.app.look.Wearer.DOCK).blurDp);
         host.addView(layer, index, lp);
         if (spec.layeredId != null) {
             // A shader on a Layered photo: the widget behind and the subject go over the output,

@@ -142,6 +142,18 @@ public final class SharedFrameDrawable extends Drawable
         mParallax = parallax;
     }
 
+    /** The blur this surface wears, dp: what it asks of the wallpaper scene's frame when it draws that. */
+    private int mBlurDp;
+
+    public void setBlurDp(int blurDp) {
+        mBlurDp = blurDp;
+    }
+
+    @androidx.annotation.VisibleForTesting
+    public int blurDp() {
+        return mBlurDp;
+    }
+
     /**
      * Points this surface at another frame — the same radius re-blurred for a new wallpaper, or a
      * rotation's new capture. With {@code crossfade}, and only while the new frame was captured
@@ -601,7 +613,7 @@ public final class SharedFrameDrawable extends Drawable
             matrixOf(mMatrix, mAim);
             aimShader.setLocalMatrix(mMatrix);
         }
-        if (kind == GlassSource.SCENE) LiveSceneFrame.noteDrawn(this);
+        if (kind == GlassSource.SCENE) LiveSceneFrame.noteDrawn(this, mBlurDp);
         boolean gliding = mGlide.gliding();
         float progress = gliding ? mGlide.weight() : mCrossfade.progress();
         Bitmap previous = mPreviousFrame;
