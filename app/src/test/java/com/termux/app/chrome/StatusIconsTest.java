@@ -80,6 +80,13 @@ public class StatusIconsTest {
         assertEquals(Arrays.asList(false, true, false, true), told);
     }
 
+    /** On a ground of medium brightness white stayed until it was under 3 to 1, where the dark icons read better already. */
+    @Test public void theIconsAreWhicheverReadBetter() {
+        icons.ground(0xFF868686);
+        icons.ground(0xFF909090);
+        assertEquals("white 3.6 and dark 3.4; then white 3.2 and dark 3.6", Arrays.asList(false, true), told);
+    }
+
     /** A rebuilt activity gets the window of the one before, with the icons as they were. */
     @Test public void theFirstAnswerIsAlwaysTold() {
         icons.bar(0);
