@@ -851,7 +851,7 @@ public final class TerminalActionDispatcher {
 
                 case TOOL_PANE_SEPARATE: {
                     TermuxTerminalSessionActivityClient paneClient = host.sessionClient();
-                    TerminalSession shell = host.currentSession();
+                    TerminalSession shell = host.typingShell();
                     // A scratchpad's or a widget's shell has no pane to leave, and an ended one nothing to show.
                     if (paneClient == null || shell == null || !shell.isRunning() || paneClient.paneNameOf(shell) == null)
                         return noSession(toolName);

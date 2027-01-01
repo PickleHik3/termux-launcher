@@ -14,11 +14,9 @@ import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Toast;
 
-import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -26,6 +24,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.termux.R;
 import com.termux.app.TermuxService;
+import com.termux.app.theme.SchemeTone;
+import com.termux.app.theme.TermuxThemeManager;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
@@ -35,7 +35,7 @@ import com.termux.view.TerminalView;
 
 /**
  * A separate terminal: one shell in an Android activity of its own, with its own card in Recents
- * and its own half of a split screen (ADR 0098). It has nothing of the launcher: the terminal, a
+ * and its own half of a split screen (ADR 0101). It has nothing of the launcher: the terminal, a
  * row of the keys a phone's keyboard lacks, and Android's keyboard.
  */
 public final class SeparateTerminalActivity extends AppCompatActivity implements ServiceConnection {
@@ -75,7 +75,7 @@ public final class SeparateTerminalActivity extends AppCompatActivity implements
 
     @Override
     protected void onCreate(@Nullable Bundle state) {
-        com.termux.app.theme.TermuxThemeManager.wearLauncherTheme(this);
+        TermuxThemeManager.wearLauncherTheme(this);
         super.onCreate(state);
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this, true);
         if (preferences == null) {
@@ -273,13 +273,9 @@ public final class SeparateTerminalActivity extends AppCompatActivity implements
         getWindow().setStatusBarColor(ground);
         getWindow().setNavigationBarColor(ground);
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), mRoot);
-        boolean light = isLight(ground);
+        boolean light = !SchemeTone.isDark(ground);
         bars.setAppearanceLightStatusBars(light);
         bars.setAppearanceLightNavigationBars(light);
-    }
-
-    private static boolean isLight(@ColorInt int ground) {
-        return ColorUtils.calculateLuminance(ground | 0xff000000) > 0.4;
     }
 
     /** What its card in Recents says. */

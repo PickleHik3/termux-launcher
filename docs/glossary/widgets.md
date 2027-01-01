@@ -41,7 +41,7 @@ _Avoid_: At a Glance (Pixel's), summary, today
 The widget that shows a markdown file from the home folder, opening it in the editor on a tap.
 _Avoid_: Scratchpad (as the widget's name; the scratchpad is the toggled floating terminal), memo
 
-**Open terminals** (2026-12-31, ADR 0098):
+**Open terminals** (2026-12-31, ADR 0101):
 The app's one Android widget, so that any launcher can show it: a list of the terminals that are open,
 each opening as a **separate terminal**, and a button for a new one. Code: `OpenTerminalsWidget`.
 _Avoid_: Terminal (the launcher's own widget, a live shell on Home), sessions widget

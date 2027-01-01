@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-11-27
-amended-by: 0043 (§1: the Assistant is no window; it is the AI page left of Home 1), 0098 (§1: a shell may stand in a separate terminal instead)
+amended-by: 0043 (§1: the Assistant is no window; it is the AI page left of Home 1), 0101 (§1: a shell may stand in a separate terminal instead)
 ---
 
 # Every shell is a window

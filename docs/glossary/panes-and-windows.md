@@ -42,7 +42,7 @@ stretch of work while unseen. Focusing the pane clears both. Code: `WindowStateM
 `PaneMarkPainter` (`com.termux.app.tiling`).
 _Avoid_: badge (alone), dot, notification, status, window state mark
 
-**Separate terminal** (2026-12-31, ADR 0098):
+**Separate terminal** (2026-12-31, ADR 0101):
 One shell in an Android activity of its own, with its own card in Recents and its own half of a split
 screen: opened from the app icon's menu, the **Open terminals** widget or `pane.separate`. A shell
 stands in a **pane** or in one of these, never both. Code: `SeparateTerminalActivity`,

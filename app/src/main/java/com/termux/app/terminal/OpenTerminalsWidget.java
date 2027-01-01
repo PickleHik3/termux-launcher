@@ -60,6 +60,9 @@ public final class OpenTerminalsWidget extends AppWidgetProvider {
     /** Held weakly: the widget outlives it. */
     @NonNull private static WeakReference<TermuxService> sService = new WeakReference<>(null);
 
+    /** Whether one is placed: asked of Android once, then told by it. Null until then. */
+    @Nullable private static Boolean sPlaced;
+
     /** Null until this process has made the list: the widget may still show an earlier one's. */
     @Nullable private static volatile List<Row> sRows;
     /** Shells of a Terminal widget or of nobody's list, by handle, as the launcher last had them. */
@@ -90,8 +93,8 @@ public final class OpenTerminalsWidget extends AppWidgetProvider {
     /** A terminal opened, closed or is called something else; cheap where no widget is placed. */
     public static void changed(@NonNull TermuxService service) {
         MAIN.post(() -> {
-            sService = new WeakReference<>(service);
-            if (MAIN.hasMessages(REFRESH)) return;
+            if (sService.get() != service) sService = new WeakReference<>(service);
+            if (Boolean.FALSE.equals(sPlaced) || MAIN.hasMessages(REFRESH)) return;
             Message refresh = Message.obtain(MAIN, () -> refresh(service));
             refresh.what = REFRESH;
             MAIN.sendMessageDelayed(refresh, SETTLE_MS);
@@ -102,6 +105,7 @@ public final class OpenTerminalsWidget extends AppWidgetProvider {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] widgets = manager == null ? new int[0]
             : manager.getAppWidgetIds(new ComponentName(context, OpenTerminalsWidget.class));
+        sPlaced = widgets.length > 0;
         if (widgets.length > 0) list(rows -> {
             if (rows.equals(sRows)) return;
             sRows = rows;
@@ -152,11 +156,18 @@ public final class OpenTerminalsWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] widgets) {
+        sPlaced = true;
         for (int widget : widgets) show(context, manager, widget, manager.getAppWidgetOptions(widget));
         list(rows -> {
             sRows = rows;
             manager.notifyAppWidgetViewDataChanged(widgets, R.id.open_terminals_list);
         });
+    }
+
+    /** The last one was taken off. */
+    @Override
+    public void onDisabled(Context context) {
+        sPlaced = false;
     }
 
     @Override
