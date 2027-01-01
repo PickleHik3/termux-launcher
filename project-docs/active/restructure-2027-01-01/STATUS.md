@@ -12,7 +12,8 @@ is taken. `./status.sh` prints the counts and the branches; where it and this fi
   - [x] 0.0 Two folders of pictures compared to the pixel, pairs for what differs
         done: bd6f68f0a4 · `python3 -I scripts/test_picture_pairs.py` 11 pass, one pixel one level off among them · contract-tests pass
   - [ ] 0.0 The tour, and the command that runs it on the base build and on this checkout's
-- [ ] 0.1 Boundary check in the gate, scanning every module root · needs none
+- [x] 0.1 Boundary check in the gate, scanning every module root · needs none
+      done: 6895f10b4d · `python3 -I test_boundaries.py` 7 pass · boundaries 1740: the plan's 1733, 5 in the library modules, 2 in `app/src/debug` · an import of `IconSizeCap` planted in `Page`: contract-tests exit 1 and name it; a line taken out of the list: exit 1 by this check alone · contract-tests pass as committed · no device, no build
 - [ ] 0.2 #564's structure counts committed and held · needs none
 - [ ] 0.3 Check that a move commit is a pure move · needs none
 - [ ] 0.4 ADRs renumbered and corrected · needs none
