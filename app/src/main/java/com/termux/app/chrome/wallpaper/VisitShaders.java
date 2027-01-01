@@ -16,17 +16,20 @@ import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -76,6 +79,10 @@ final class VisitShaders {
     private final List<Change> mStanding = new ArrayList<>();
     /** The shaders that are off the list. Guarded by this. */
     private final Set<String> mOff = new HashSet<>();
+    /** The files of a saved shader from before its open editor wrote a first picture, by id. Worker only. */
+    private final Map<String, File> mBeforeDraft = new HashMap<>();
+    /** How the visit ended; null while it lasts. */
+    @Nullable private volatile Boolean mKept;
     private final String mName = System.currentTimeMillis() + "-" + SEQ.incrementAndGet();
 
     private VisitShaders() {
@@ -110,21 +117,94 @@ final class VisitShaders {
     // ------------------------------------------------------------------ the changes
 
     /**
-     * {@code id} is about to be written by an Apply: its files are copied first, without {@code drafts}, the pictures
-     * picked for it that no Apply has kept. {@code listed}: it is saved already; a copy made just now goes again with Undo.
+     * The editor of {@code id} is about to write a picture, which may take the name of a saved one: the files are copied
+     * before the first. Undo of the Apply goes back to them, and so does an editor that closes without one.
+     */
+    @WorkerThread
+    void drafts(@NonNull Context context, @NonNull String id) throws IOException {
+        if (mKept != null || beforeDraft(context, id) != null || !ShaderStore.sourceFile(context, id).isFile()) return;
+        mContext = context.getApplicationContext();
+        File files = folder(context);
+        copy(ShaderStore.shaderDir(context, id), files);
+        mBeforeDraft.put(id, files);
+    }
+
+    /** The editor of {@code id} closed: without an Apply, its pictures are as they were. */
+    @WorkerThread
+    void dropsDraft(@NonNull Context context, @NonNull String id) {
+        File files = beforeDraft(context, id);
+        if (files == null) return;
+        mBeforeDraft.remove(id);
+        try {
+            move(files, ShaderStore.shaderDir(context, id));
+        } catch (IOException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Dropping a picked picture failed", e);
+        }
+    }
+
+    /** The copy from before the draft of {@code id}; null for none, or where the shader was saved from elsewhere since. */
+    @WorkerThread
+    @Nullable
+    private File beforeDraft(@NonNull Context context, @NonNull String id) {
+        File files = mBeforeDraft.get(id);
+        if (files == null) return null;
+        if (same(new File(files, ShaderStore.SOURCE_FILE), ShaderStore.sourceFile(context, id))) return files;
+        forgetDraft(id);
+        return null;
+    }
+
+    @WorkerThread
+    private void forgetDraft(@NonNull String id) {
+        File files = mBeforeDraft.remove(id);
+        if (files != null) deleteTree(files);
+    }
+
+    /** Whether the visit ended without being kept: an Apply still on its way has nothing to change any more. */
+    boolean letGone() {
+        return Boolean.FALSE.equals(mKept);
+    }
+
+    /**
+     * {@code id} is about to be written by an Apply: its files are copied first. {@code listed}: it is saved already; a
+     * copy made just now goes again with Undo.
      */
     @WorkerThread
     @NonNull
-    Change applies(@NonNull Context context, @NonNull String id, boolean listed, @NonNull Collection<String> drafts)
-        throws IOException {
+    Change applies(@NonNull Context context, @NonNull String id, boolean listed) throws IOException {
         mContext = context.getApplicationContext();
-        File files = listed ? folder(context) : null;
-        if (files != null) copy(ShaderStore.shaderDir(context, id), files, drafts);
+        File files = null;
+        // Once the visit is kept nothing goes back.
+        if (listed && mKept == null) {
+            files = beforeDraft(context, id);
+            if (files == null) copy(ShaderStore.shaderDir(context, id), files = folder(context));
+            else mBeforeDraft.remove(id);
+        }
         Change change = new Change(id, listed, files, false);
         synchronized (this) {
             mStanding.add(change);
         }
         return change;
+    }
+
+    /** What {@code change} was for could not be written: the editor stays open, over the pictures it picked. */
+    @MainThread
+    void failed(@NonNull Change change) {
+        final Context app = mContext;
+        if (change.files == null || app == null) {
+            undo(change);
+            return;
+        }
+        synchronized (this) {
+            if (!mStanding.remove(change)) return;
+        }
+        write(() -> {
+            File dir = ShaderStore.shaderDir(app, change.id);
+            for (String name : new String[] {ShaderStore.META_FILE, ShaderStore.SOURCE_FILE}) {
+                File before = new File(change.files, name);
+                if (before.isFile()) copy(before, new File(dir, name));
+            }
+            mBeforeDraft.put(change.id, change.files);
+        });
     }
 
     /** {@code id} goes off the list. Its files go when the visit is kept. */
@@ -148,7 +228,12 @@ final class VisitShaders {
             list(change.id, change.listed);
         }
         final Context app = mContext;
-        if (change.files != null && app != null) write(() -> putBack(app, change));
+        if (change.files != null && app != null) {
+            write(() -> {
+                forgetDraft(change.id);
+                move(change.files, ShaderStore.shaderDir(app, change.id));
+            });
+        }
     }
 
     /** Every shader as the visit found it; a change for each that was not, for one step together. */
@@ -163,16 +248,18 @@ final class VisitShaders {
             for (Change each : mStanding) ids.add(each.id);
             for (String id : ids) {
                 if (!changed(id)) continue;
-                Change first = first(id, false), written = first(id, true), last = null;
-                for (Change each : mStanding) if (each.id.equals(id) && each.files != null) last = each;
-                final File now = last == null || last.opening ? null : folder(app);
-                Change back = new Change(id, !mOff.contains(id), now, true);
-                if (now != null) {
-                    write(() -> {
-                        copy(ShaderStore.shaderDir(app, id), now, Collections.emptyList());
-                        putBack(app, written);
-                    });
+                // The first to write its files since they were last as the visit found them: it holds those.
+                Change first = null, written = null;
+                for (Change each : mStanding) {
+                    if (!each.id.equals(id)) continue;
+                    if (first == null) first = each;
+                    if (each.opening) written = null;
+                    else if (written == null && each.files != null) written = each;
                 }
+                final File opening = written == null ? null : written.files;
+                final File now = opening == null ? null : folder(app);
+                Change back = new Change(id, !mOff.contains(id), now, true);
+                if (now != null) write(() -> exchange(app, id, opening, now));
                 list(id, first.listed);
                 mStanding.add(back);
                 out.add(back);
@@ -219,13 +306,6 @@ final class VisitShaders {
         return stored == null ? null : ShaderStore.readMotion(stored);
     }
 
-    /** The first change of {@code id}, or the first that wrote its files; null when there is none. */
-    @Nullable
-    private Change first(@NonNull String id, boolean written) {
-        for (Change each : mStanding) if (each.id.equals(id) && (!written || each.files != null)) return each;
-        return null;
-    }
-
     private void list(@NonNull String id, boolean listed) {
         if (listed) mOff.remove(id);
         else mOff.add(id);
@@ -239,10 +319,13 @@ final class VisitShaders {
      */
     @MainThread
     void keep() {
+        mKept = true;
         final Context app = mContext;
         if (untouched() || app == null) return;
         final WallpaperMotion plays = stored(app);
+        final String held = PhotoShaderNotification.held();
         write(() -> {
+            dropDrafts(app, held);
             for (String id : off()) if (plays != null && !LiveSceneLogic.inUse(plays, id)) ShaderStore.delete(app, id);
             settled(app);
         });
@@ -254,9 +337,12 @@ final class VisitShaders {
      */
     @MainThread
     void letGo() {
+        mKept = false;
         final Context app = mContext;
         if (untouched() || app == null) return;
+        final String held = PhotoShaderNotification.held();
         write(() -> {
+            dropDrafts(app, held);
             final List<String> made = new ArrayList<>();
             synchronized (this) {
                 for (String id : off()) {
@@ -270,6 +356,12 @@ final class VisitShaders {
                 settled(app);
             }));
         });
+    }
+
+    /** An editor still open when the visit ends closes without an Apply; what Send to AI waits for stays. */
+    @WorkerThread
+    private void dropDrafts(@NonNull Context app, @Nullable String held) {
+        for (String id : new ArrayList<>(mBeforeDraft.keySet())) if (!id.equals(held)) dropsDraft(app, id);
     }
 
     private boolean untouched() {
@@ -351,45 +443,93 @@ final class VisitShaders {
         deleteTree(root(context));
     }
 
-    /** The shader's files as {@code before} holds them: each replaced in one move, the source last, then what came since goes. */
+    /**
+     * Revert: the files the shader stands with are kept in {@code now}, and those of {@code opening} put in their place.
+     * Where the phone has no room for both, the shader as the visit found it is the one that stays.
+     */
     @WorkerThread
-    private static void putBack(@NonNull Context app, @NonNull Change before) throws IOException {
-        File to = ShaderStore.shaderDir(app, before.id);
-        if (before.files == null || !before.files.isDirectory()) return;
-        copy(before.files, to, Collections.emptyList());
-        List<String> held = Arrays.asList(names(before.files));
-        for (String name : names(to)) {
-            //noinspection ResultOfMethodCallIgnored
-            if (!held.contains(name)) new File(to, name).delete();
+    private void exchange(@NonNull Context app, @NonNull String id, @NonNull File opening, @NonNull File now)
+        throws IOException {
+        File dir = ShaderStore.shaderDir(app, id);
+        if (!opening.isDirectory()) return;
+        try {
+            File saved = beforeDraft(app, id);
+            copy(saved != null ? saved : dir, now);
+            copy(opening, dir);
+            keepOnly(dir, names(opening));
+        } catch (IOException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "No copy of a shader that is put back", e);
+            deleteTree(now);
+            move(opening, dir);
         }
+        forgetDraft(id);
     }
 
-    /** Each file keeps its time: whether a shader is the one that proved itself is read from it. */
+    /** {@code from}'s files become those of {@code to}, and {@code from} goes. Each takes its place in one move, which needs no room. */
     @WorkerThread
-    private static void copy(@NonNull File from, @NonNull File to, @NonNull Collection<String> without) throws IOException {
+    private static void move(@NonNull File from, @NonNull File to) throws IOException {
+        if (!from.isDirectory()) return;
         if (!to.isDirectory() && !to.mkdirs()) throw new IOException("cannot make " + to);
-        List<String> names = new ArrayList<>(Arrays.asList(names(from)));
-        names.removeIf(name -> {
-            for (String each : without) if (name.equals(each) || name.startsWith(each + ".")) return true;
-            return false;
-        });
-        // The source last: a shader read meanwhile has the pictures and settings its text asks for.
-        if (names.remove(ShaderStore.SOURCE_FILE)) names.add(ShaderStore.SOURCE_FILE);
-        byte[] piece = new byte[1 << 16];
+        List<String> names = names(from);
         for (String name : names) {
-            File source = new File(from, name), staged = new File(to, name + ".tmp"), target = new File(to, name);
-            try (FileInputStream in = new FileInputStream(source); FileOutputStream out = new FileOutputStream(staged, false)) {
+            if (!new File(from, name).renameTo(new File(to, name))) throw new IOException("cannot move " + name + " to " + to);
+        }
+        keepOnly(to, names);
+        deleteTree(from);
+    }
+
+    @WorkerThread
+    private static void copy(@NonNull File from, @NonNull File to) throws IOException {
+        if (from.isDirectory()) {
+            if (!to.isDirectory() && !to.mkdirs()) throw new IOException("cannot make " + to);
+            for (String name : names(from)) copy(new File(from, name), new File(to, name));
+            return;
+        }
+        // A file keeps its time: whether a shader is the one that proved itself is read from it.
+        if (same(from, to)) {
+            //noinspection ResultOfMethodCallIgnored
+            to.setLastModified(from.lastModified());
+            return;
+        }
+        File staged = new File(to.getPath() + ".tmp");
+        try {
+            try (FileInputStream in = new FileInputStream(from); FileOutputStream out = new FileOutputStream(staged, false)) {
+                byte[] piece = new byte[1 << 16];
                 for (int n; (n = in.read(piece)) > 0; ) out.write(piece, 0, n);
             }
-            if (!staged.setLastModified(source.lastModified())) Logger.logError(LOG_TAG, "No time set on " + staged);
-            if (!staged.renameTo(target)) throw new IOException("cannot replace " + target);
+            if (!staged.setLastModified(from.lastModified())) Logger.logError(LOG_TAG, "No time set on " + staged);
+            if (!staged.renameTo(to)) throw new IOException("cannot replace " + to);
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            staged.delete();
         }
     }
 
+    private static boolean same(@NonNull File one, @NonNull File other) {
+        if (!one.isFile() || !other.isFile() || one.length() != other.length()) return false;
+        try (InputStream a = new BufferedInputStream(new FileInputStream(one), 1 << 16);
+             InputStream b = new BufferedInputStream(new FileInputStream(other), 1 << 16)) {
+            for (int read; (read = a.read()) >= 0; ) if (read != b.read()) return false;
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static void keepOnly(@NonNull File dir, @NonNull List<String> names) {
+        for (String name : names(dir)) {
+            //noinspection ResultOfMethodCallIgnored
+            if (!names.contains(name)) new File(dir, name).delete();
+        }
+    }
+
+    /** The source last: a shader read meanwhile has the pictures and settings its text asks for. */
     @NonNull
-    private static String[] names(@NonNull File dir) {
-        String[] names = dir.list((d, name) -> new File(d, name).isFile());
-        return names == null ? new String[0] : names;
+    private static List<String> names(@NonNull File dir) {
+        String[] found = dir.list((d, name) -> new File(d, name).isFile());
+        List<String> names = new ArrayList<>(found == null ? Collections.emptyList() : Arrays.asList(found));
+        if (names.remove(ShaderStore.SOURCE_FILE)) names.add(ShaderStore.SOURCE_FILE);
+        return names;
     }
 
     private static void deleteTree(@NonNull File f) {

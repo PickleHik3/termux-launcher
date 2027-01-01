@@ -149,6 +149,13 @@ public final class PhotoShaderNotification {
         return id != null && id.equals(sPendingId);
     }
 
+    /** The shader whose folder the asking notification holds; null for none. */
+    @MainThread
+    @Nullable
+    static String held() {
+        return sPendingId;
+    }
+
     /** @return true when notifications would actually show. */
     public static boolean canPost(@NonNull Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU

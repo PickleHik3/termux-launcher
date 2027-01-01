@@ -10,9 +10,12 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Build;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 
+import com.termux.R;
+import com.termux.app.chrome.scene.ShaderSafety;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.chrome.wallpaper.WallpaperCardRig.Page;
@@ -30,6 +33,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.Map;
 import java.util.Random;
 
@@ -54,12 +58,29 @@ public class VisitShadersTest {
     public void open() throws Exception {
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         mJournal = new EditJournal();
-        mCard = new WallpaperCardRig(mActivity, tmp.newFolder(), mJournal);
-        mCard.show(Page.SHADER);
-        mOpened = mCard.state();
+        openCard();
         mWaves = mCard.saved("0waves");
         mRain = mCard.saved("0rain");
         assertNotNull(mOpened.get("shader 0waves"));
+    }
+
+    /** Waves has a photo and a made depth, each of one byte. */
+    private void openCard() throws Exception {
+        mCard = new WallpaperCardRig(mActivity, tmp.newFolder(), mJournal);
+        ShaderStore.writeMeta(mActivity, "0waves", new ShaderStore.Meta("Waves", ShaderSafety.Quality.HALF, 30, "texture",
+            ShaderStore.MADE_DEPTH_FILE));
+        write("texture", 1);
+        write(ShaderStore.MADE_DEPTH_FILE, 2);
+        mCard.show(Page.SHADER);
+        mOpened = mCard.state();
+    }
+
+    private void write(@NonNull String picture, int bytes) throws Exception {
+        Files.write(new File(ShaderStore.shaderDir(mActivity, "0waves"), picture).toPath(), new byte[] {(byte) bytes});
+    }
+
+    private int read(@NonNull String picture) throws Exception {
+        return Files.readAllBytes(new File(ShaderStore.shaderDir(mActivity, "0waves"), picture).toPath())[0];
     }
 
     @After
@@ -107,6 +128,94 @@ public class VisitShadersTest {
         String three = mCard.saved("0waves");
         mCard.leave(true);
         assertEquals(three, mCard.saved("0waves"));
+    }
+
+    /** A picked photo lies over the saved one of its name before the Apply; Undo and an editor left without one bring that back. */
+    @Test
+    public void thePictureThatWasThereComesBack() throws Exception {
+        assertTrue(mCard.openEditor("Waves", "one"));
+        mCard.pick("0waves", 3);
+        assertEquals("it took the name", 3, read("texture"));
+        mCard.press("Apply");
+        Map<String, String> one = mCard.state();
+        assertTrue(mCard.openEditor("Waves", "two"));
+        mCard.pick("0waves", 4);
+        mCard.press("Apply");
+        assertEquals(4, read("texture"));
+        undo();
+        assertEquals(one, mCard.state());
+        undo();
+        assertEquals(mOpened, mCard.state());
+
+        assertTrue(mCard.openEditor("Waves", "three"));
+        mCard.pick("0waves", 5);
+        mCard.closeEditor();
+        assertEquals(mOpened, mCard.state());
+        assertTrue(mCard.openEditor("Waves", "four"));
+        mCard.pick("0waves", 6);
+        mCard.leave(true);
+        assertEquals("Done with the editor open applies nothing", 1, read("texture"));
+    }
+
+    /** Send to AI saved the shader while its editor held a picked photo: closing that editor does not take it away. */
+    @Test
+    public void whatWasSavedFromElsewhereStays() throws Exception {
+        assertTrue(mCard.openEditor("Waves", "one"));
+        mCard.pick("0waves", 3);
+        ShaderStore.writeSource(mActivity, "0waves", "from the notification");
+        mCard.closeEditor();
+        assertEquals("from the notification", mCard.saved("0waves"));
+        assertEquals(3, read("texture"));
+    }
+
+    /** No room for a copy: what the visit found stays, and Undo of the Revert has nothing to bring back. */
+    @Test
+    public void aPutBackThatCannotCopyLosesNothing() throws Exception {
+        apply("Waves", "one");
+        File inTheWay = new File(ShaderStore.shaderDir(mActivity, "0waves"), ShaderStore.SOURCE_FILE + ".tmp");
+        assertTrue(inTheWay.mkdir());
+        mJournal.revertAsStep();
+        mCard.settle();
+        assertEquals(mWaves, mCard.saved("0waves"));
+        undo();
+        assertEquals(mWaves, mCard.saved("0waves"));
+        discard();
+        assertEquals(mOpened, mCard.state());
+    }
+
+    /** The list on screen follows Revert, and an editor stays open unless it is its own shader that goes back. */
+    @Test
+    public void thePagesShowWhatIsSaved() throws Exception {
+        delete("Rain");
+        assertFalse(mCard.controls().containsKey(pencil("Rain")));
+        mJournal.revertAsStep();
+        mCard.settle();
+        assertTrue("back on the list", mCard.controls().containsKey(pencil("Rain")));
+
+        mCard.press("Rain");
+        assertTrue(mCard.openEditor("Waves", "typed"));
+        undo();
+        assertNotNull("another shader's step", mCard.editing());
+        assertTrue(mCard.editing().endsWith("typed"));
+        mCard.press("Apply");
+        assertTrue(mCard.openEditor("Waves", "more"));
+        undo();
+        assertNull("its own", mCard.editing());
+    }
+
+    @NonNull
+    private String pencil(@NonNull String name) {
+        return mActivity.getString(R.string.shader_edit_named, name);
+    }
+
+    /** Apply waits for the shader to be checked; Discard comes first. */
+    @Test
+    public void anApplyStillOnItsWayIsDropped() throws Exception {
+        assertTrue(mCard.openEditor("Waves", "late"));
+        WallpaperLiveHost.IO.execute(() -> SystemClock.sleep(300));
+        mCard.controls().get("Apply").performClick();
+        mCard.leave(false);
+        assertEquals(mWaves, mCard.saved("0waves"));
     }
 
     /** It plays, and was not the one that did: one step for both. */
@@ -253,15 +362,13 @@ public class VisitShadersTest {
             if (seed > 0) {
                 mCard.close();
                 mJournal = new EditJournal();
-                mCard = new WallpaperCardRig(mActivity, tmp.newFolder(), mJournal);
-                mCard.show(Page.SHADER);
-                mOpened = mCard.state();
+                openCard();
             }
             for (int step = 0; step < 12; step++) {
                 String name = random.nextBoolean() ? "Waves" : "Rain";
                 Map<String, String> before = mCard.state();
                 int steps = mJournal.size();
-                switch (random.nextInt(8)) {
+                switch (random.nextInt(10)) {
                     case 0: case 1:
                         told.append(", apply ").append(name);
                         if (mCard.openEditor(name, "" + step)) mCard.press("Apply");
@@ -269,6 +376,13 @@ public class VisitShadersTest {
                     case 2: case 3:
                         told.append(", delete ").append(name);
                         if (mCard.openEditor(name, "")) mCard.press("Delete");
+                        break;
+                    case 8: case 9:
+                        told.append(", pick for Waves");
+                        if (!mCard.openEditor("Waves", "" + step)) break;
+                        mCard.pick("0waves", step + 10);
+                        if (random.nextBoolean()) mCard.press("Apply");
+                        else mCard.closeEditor();
                         break;
                     case 4:
                         told.append(", tap ").append(name);

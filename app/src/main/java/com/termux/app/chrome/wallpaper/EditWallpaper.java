@@ -22,6 +22,7 @@ import com.termux.shared.logger.Logger;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -262,8 +263,8 @@ public final class EditWallpaper implements ThingProvider {
         default void putOpeningBack() {
         }
 
-        /** Saved shaders were put back: the pages that show them follow. */
-        default void shadersChanged() {
+        /** The saved shaders {@code ids} were put back: the pages that show them follow. */
+        default void shadersChanged(@NonNull Collection<String> ids) {
         }
 
         /** Done was pressed, whatever wins it: what the scene's page wrote during the visit stays. */
@@ -797,14 +798,23 @@ public final class EditWallpaper implements ThingProvider {
     @MainThread
     private void putShadersBack() {
         List<VisitShaders.Change> changes = VisitShaders.current().putOpeningBack();
-        if (!changes.isEmpty()) recordShaders(changes);
+        if (changes.isEmpty()) return;
+        recordShaders(changes);
+        tellShaders(changes);
+    }
+
+    private void tellShaders(@NonNull List<VisitShaders.Change> changes) {
+        if (mPhotoTries == null) return;
+        List<String> ids = new ArrayList<>();
+        for (VisitShaders.Change each : changes) ids.add(each.id);
+        mPhotoTries.shadersChanged(ids);
     }
 
     private void recordShaders(@NonNull List<VisitShaders.Change> changes) {
         final VisitShaders visit = VisitShaders.current();
         mSteps.record(WallpaperSteps.Kind.OTHER, () -> {
             for (int i = changes.size() - 1; i >= 0; i--) visit.undo(changes.get(i));
-            if (mPhotoTries != null) mPhotoTries.shadersChanged();
+            tellShaders(changes);
             return true;
         });
     }

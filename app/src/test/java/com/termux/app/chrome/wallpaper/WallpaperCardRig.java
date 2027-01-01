@@ -202,6 +202,29 @@ public final class WallpaperCardRig {
         settle();
     }
 
+    /** A photo that says {@code bytes} is picked in the open editor of {@code id}. Every photo here has the same name. */
+    void pick(@NonNull String id, int bytes) throws Exception {
+        File photo = new File(mActivity.getCacheDir(), "picked-" + bytes);
+        Files.write(photo.toPath(), new byte[] {(byte) bytes});
+        ReflectionHelpers.setField(mHost, "mTextureTarget", id);
+        ReflectionHelpers.callInstanceMethod(mHost, "onTexturePicked",
+            ReflectionHelpers.ClassParameter.from(android.net.Uri.class, android.net.Uri.fromFile(photo)));
+        settle();
+    }
+
+    /** The open editor of a shader goes back to the list, nothing applied. */
+    void closeEditor() throws Exception {
+        assertTrue(mHost.consumeBack());
+        settle();
+    }
+
+    /** The text in the open editor; null when the list shows. */
+    @Nullable
+    String editing() {
+        View code = mRoot.findViewById(R.id.shader_code);
+        return code == null || !code.isShown() ? null : ((EditText) code).getText().toString();
+    }
+
     /** What is saved of the shader {@code id}, whatever the list says; null when it is gone. */
     @Nullable
     String saved(@NonNull String id) {
@@ -302,6 +325,9 @@ public final class WallpaperCardRig {
             if (VisitShaders.isOff(id)) continue;
             String[] files = ShaderStore.shaderDir(mActivity, id).list();
             if (files != null) Arrays.sort(files);
+            for (int i = 0; files != null && i < files.length; i++) {
+                files[i] += " " + Arrays.hashCode(read(new File(ShaderStore.shaderDir(mActivity, id), files[i])));
+            }
             out.put("shader " + id, ShaderStore.readText(ShaderStore.sourceFile(mActivity, id)) + " with "
                 + ShaderStore.readText(ShaderStore.metaFile(mActivity, id)) + " in " + Arrays.toString(files));
         }
@@ -309,6 +335,15 @@ public final class WallpaperCardRig {
         out.put("plays", String.valueOf(tried != null ? tried : ShaderStore.readMotion(mStore)));
         out.put("photo", mPort.onScreen);
         return out;
+    }
+
+    @Nullable
+    private static byte[] read(@NonNull File file) {
+        try {
+            return Files.readAllBytes(file.toPath());
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     @NonNull

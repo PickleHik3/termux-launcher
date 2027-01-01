@@ -57,6 +57,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -366,6 +368,26 @@ public final class WallpaperLiveHost {
                     mAwaitingResult = true;
                     launcher.launch(new PickVisualMediaRequest.Builder()
                         .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+                }
+
+                @Override public void beforePicture(@NonNull String id, @NonNull Consumer<Boolean> then) {
+                    final Context app = mContext.getApplicationContext();
+                    final VisitShaders visit = visit();
+                    if (visit == null) {
+                        then.accept(true);
+                        return;
+                    }
+                    IO.execute(() -> {
+                        boolean safe = true;
+                        try {
+                            visit.drafts(app, id);
+                        } catch (IOException e) {
+                            Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the shader as it was failed", e);
+                            safe = false;
+                        }
+                        final boolean kept = safe;
+                        mRoot.post(() -> then.accept(kept));
+                    });
                 }
 
                 @Override public void onDropFile(@NonNull String id, @NonNull String name) {
@@ -1283,6 +1305,11 @@ public final class WallpaperLiveHost {
     private void discardEditor() {
         if (mEditor == null) return;
         final String id = mEditor.id();
+        final VisitShaders visit = visit();
+        if (visit != null && !PhotoShaderNotification.holds(id)) {
+            final Context app = mContext.getApplicationContext();
+            IO.execute(() -> visit.dropsDraft(app, id));
+        }
         if (!PhotoShaderHandoff.editorDrops(mEditorSaved, PhotoShaderNotification.holds(id))) return;
         final String unsaved = mEditor.unsavedTexture();
         final String unsavedDepth = mEditor.unsavedDepth();
@@ -1398,8 +1425,8 @@ public final class WallpaperLiveHost {
     private void openRequested(@NonNull ShaderEditorRequest request) {
         if (!mSupported || mReleased || mList == null || mEditor == null) return;
         boolean editorOpen = mPage == Page.EDITOR;
-        boolean exists = ShaderStore.sourceFile(mContext, request.id).isFile()
-            || (request.photoFlow && ShaderStore.metaFile(mContext, request.id).isFile());
+        boolean exists = !VisitShaders.isOff(request.id) && (ShaderStore.sourceFile(mContext, request.id).isFile()
+            || (request.photoFlow && ShaderStore.metaFile(mContext, request.id).isFile()));
         ShaderEditorRequest.Landing landing = ShaderEditorRequest.landing(editorOpen,
             request.id.equals(mEditor.id()), editorOpen && mEditor.hasUnsavedEdits(), exists);
         Logger.logInfo(LOG_TAG, "shader door " + request.id + " (photo flow " + request.photoFlow + "): " + landing);
@@ -1513,6 +1540,10 @@ public final class WallpaperLiveHost {
         final VisitShaders visit = VisitShaders.current();
         IO.execute(() -> {
             List<ShaderErrors.Error> errors = ShaderCheck.run(draft.source);
+            if (inCard && visit.letGone()) {
+                mRoot.post(() -> setBusy(false));
+                return;
+            }
             if (ShaderEditorLogic.applyDecision(errors) == ShaderEditorLogic.Decision.STAY) {
                 // A picked example's folder holds only the photo copied for it: nothing keeps it.
                 if (draft.isExample && listKey != null && draft.texture != null) ShaderStore.delete(app, draft.id);
@@ -1537,7 +1568,7 @@ public final class WallpaperLiveHost {
             VisitShaders.Change written = null;
             try {
                 if (inCard && listKey == null && (!toSave.isNew || toSave.isExample)) {
-                    written = visit.applies(app, toSave.id, !toSave.isExample, draftPictures(toSave));
+                    written = visit.applies(app, toSave.id, !toSave.isExample);
                 }
                 saved = saveShader(app, toSave);
             } catch (IOException e) {
@@ -1546,7 +1577,7 @@ public final class WallpaperLiveHost {
             change = written;
             final boolean done = saved;
             mRoot.post(() -> {
-                if (!done && change != null) visit.undo(change);
+                if (!done && change != null) visit.failed(change);
                 if (mReleased || mEditor == null) return;
                 if (!done) {
                     setBusy(false);
@@ -1562,13 +1593,10 @@ public final class WallpaperLiveHost {
         });
     }
 
-    /** The pictures picked for {@code d} that no Apply has kept: they are no part of the shader as it was. */
-    @NonNull
-    private static List<String> draftPictures(@NonNull ShaderEditorPage.Draft d) {
-        List<String> out = new ArrayList<>();
-        if (d.texture != null && !d.texture.equals(d.savedTexture)) out.add(d.texture);
-        if (d.depth != null && !d.depth.equals(d.savedDepth)) out.add(d.depth);
-        return out;
+    /** Edit mode's visit, which takes back what was done to a saved shader; null outside its card, where nothing does. */
+    @Nullable
+    private VisitShaders visit() {
+        return mSteps == null ? null : VisitShaders.current();
     }
 
     @NonNull
@@ -1644,19 +1672,19 @@ public final class WallpaperLiveHost {
         final VisitShaders visit = VisitShaders.current();
         WallpaperSteps.Back back = () -> {
             visit.undo(change);
-            if (tried != null) return undoTried(tried);
-            shadersChanged();
+            if (tried != null) undoTried(tried);
+            shadersChanged(Collections.singleton(change.id));
             return true;
         };
         if (tried != null) mSteps.accept(back);
         else if (mOtherSteps != null) mOtherSteps.accept(back);
     }
 
-    /** Saved shaders were put back or came back: the pages show them as they are now, and no editor stands on an old one. */
-    private void shadersChanged() {
+    /** The saved shaders {@code ids} were put back or came back: the pages show them as they are now, and no editor stands on an old one. */
+    private void shadersChanged(@NonNull Collection<String> ids) {
         VisitShaders.whenWritten(() -> {
             if (mReleased) return;
-            if (mPage == Page.EDITOR && mEditor != null && !mEditor.isNew()) showList();
+            if (mPage == Page.EDITOR && mEditor != null && ids.contains(mEditor.id())) showList();
             finishUndo(readStored());
         });
     }
@@ -1698,8 +1726,8 @@ public final class WallpaperLiveHost {
                 photoGone(photo);
             }
 
-            @Override public void shadersChanged() {
-                WallpaperLiveHost.this.shadersChanged();
+            @Override public void shadersChanged(@NonNull Collection<String> ids) {
+                WallpaperLiveHost.this.shadersChanged(ids);
             }
 
             @Override public void putOpeningBack() {
@@ -1830,7 +1858,7 @@ public final class WallpaperLiveHost {
             }
         }
         playNewest();
-        shadersChanged();
+        shadersChanged(Collections.emptySet());
         return true;
     }
 
@@ -2040,10 +2068,12 @@ public final class WallpaperLiveHost {
         final Context app = mContext.getApplicationContext();
         final ShaderEditorPage.Draft d = mEditor.draft();
         final String previousDepth = ShaderEditorLogic.unsavedFileToDrop(d.depth, d.savedDepth);
+        final VisitShaders visit = visit();
         IO.execute(() -> {
             String photoName = null;
             String depthName = null;
             try {
+                if (visit != null) visit.drafts(app, id);
                 java.io.File dir = LayeredStore.dir(app, layeredId);
                 java.io.File photo = LayeredStore.photoIn(dir);
                 java.io.File depth = new java.io.File(dir, LayeredStore.DEPTH_FILE);
@@ -2233,8 +2263,17 @@ public final class WallpaperLiveHost {
             return;
         }
         final Context app = mContext.getApplicationContext();
+        final VisitShaders visit = visit();
         IO.execute(() -> {
             ShaderStore.discardPendingPhoto(app, id);
+            try {
+                // Before the framed photo waits among the files.
+                if (visit != null) visit.drafts(app, id);
+            } catch (IOException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the shader as it was failed", e);
+                mRoot.post(() -> toast(R.string.shader_texture_failed));
+                return;
+            }
             //noinspection ResultOfMethodCallIgnored
             ShaderStore.shaderDir(app, id).mkdirs();
             mRoot.post(() -> {
@@ -2264,10 +2303,12 @@ public final class WallpaperLiveHost {
             return;
         }
         final String depthName = mEditor.draft().depth;
+        final VisitShaders visit = visit();
         IO.execute(() -> {
             String stored = null;
             if (resultCode != null && resultCode == Activity.RESULT_OK) {
                 try {
+                    if (visit != null) visit.drafts(app, id);
                     stored = ShaderStore.adoptPendingPhoto(app, id, displayName(app, uri), depthName);
                 } catch (IOException | RuntimeException e) {
                     Logger.logStackTraceWithMessage(LOG_TAG, "Adopting the framed photo failed", e);
@@ -2290,9 +2331,11 @@ public final class WallpaperLiveHost {
         if (mReleased || mEditor == null) return;
         final Context app = mContext.getApplicationContext();
         final String depthName = mEditor.draft().depth;
+        final VisitShaders visit = visit();
         IO.execute(() -> {
             String stored = null;
             try {
+                if (visit != null) visit.drafts(app, id);
                 stored = ShaderStore.importTexture(app, id, uri, displayName(app, uri), null, depthName);
             } catch (IOException | RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Copying the texture failed", e);
@@ -2315,9 +2358,11 @@ public final class WallpaperLiveHost {
         final ShaderEditorPage.Draft d = mEditor.draft();
         // A depth picked here and not saved is replaced; a saved one goes on Apply.
         final String previous = ShaderEditorLogic.unsavedFileToDrop(d.depth, d.savedDepth);
+        final VisitShaders visit = visit();
         IO.execute(() -> {
             String stored = null;
             try {
+                if (visit != null) visit.drafts(app, id);
                 stored = ShaderStore.importDepth(app, id, uri, displayName(app, uri), previous, d.texture);
             } catch (IOException | RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Copying the depth image failed", e);
