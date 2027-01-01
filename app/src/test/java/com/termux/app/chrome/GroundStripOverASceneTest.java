@@ -38,7 +38,7 @@ public class GroundStripOverASceneTest {
     }
 
     private Region leftToTheScene() {
-        Region region = new Region(0, 0, WIDTH, HEIGHT);
+        Region region = new Region(0, 0, WIDTH, 2 * HEIGHT);
         mStrip.gatherTransparentRegion(region);
         return region;
     }
@@ -60,7 +60,18 @@ public class GroundStripOverASceneTest {
         int[] window = new int[2];
         mStrip.getLocationInWindow(window);
         Region left = leftToTheScene();
-        assertTrue(window[1] < STATUS_BAR || left.contains(10, window[1] - 5));
+        assertTrue(left.contains(window[0] + 10, window[1] - 5));
         assertFalse(left.contains(window[0] + 10, window[1] + 10));
+    }
+
+    /** Android asks again at a layout only, so another cover asks for one, and the same one for none. */
+    @Test
+    public void anotherCoverIsHeardOf() {
+        mStrip.setCover(new Rect(0, 0, WIDTH, HEIGHT));
+        mStrip.layout(0, STATUS_BAR, WIDTH, HEIGHT - NAV_BAR);
+        mStrip.setCover(new Rect(0, 0, WIDTH, HEIGHT));
+        assertFalse(mStrip.isLayoutRequested());
+        mStrip.setCover(new Rect(0, 0, HEIGHT, WIDTH));
+        assertTrue(mStrip.isLayoutRequested());
     }
 }
