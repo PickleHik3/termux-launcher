@@ -237,9 +237,10 @@ not.
 | `wall.terminal` | Go to Terminal |  |  |
 | `wall.display` | Go to Display |  |  |
 | `wall.assistant` | Go to Assistant |  |  |
+| `assistant.call` | Call the Assistant |  |  |
 | `assistant.chats` | Assistant chats |  |  |
 | `assistant.new_chat` | New chat with the Assistant |  |  |
-| `assistant.share_terminal` | Add to the Assistant’s chat |  |  |
+| `assistant.share_terminal` | Attach to the Assistant’s chat |  |  |
 | `assistant.model` | Assistant’s model |  |  |
 
 ### Appearance

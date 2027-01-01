@@ -76,12 +76,12 @@ public class KittenTtsRuntimeTest {
         File dir = tmp.newFolder("kittentts-nano-0.8");
         File predictor = new File(dir, KittenTtsRuntime.PREDICTOR_FILE);
         Files.write(predictor.toPath(), new byte[] {1});
-        assertEquals(Arrays.asList(KittenTtsRuntime.SIDECAR_FILES), KittenTtsRuntime.missingSidecars(predictor));
+        assertEquals(Arrays.asList(KittenTtsRuntime.SIDECAR_FILES), TtsRuntime.missing(predictor, KittenTtsRuntime.SIDECAR_FILES));
         for (String name : KittenTtsRuntime.SIDECAR_FILES) Files.write(new File(dir, name).toPath(), new byte[] {1});
-        assertEquals(Collections.<String>emptyList(), KittenTtsRuntime.missingSidecars(predictor));
+        assertEquals(Collections.<String>emptyList(), TtsRuntime.missing(predictor, KittenTtsRuntime.SIDECAR_FILES));
         // An empty file is a download that never finished.
         Files.write(new File(dir, KittenTtsRuntime.VOICES_FILE).toPath(), new byte[0]);
-        List<String> missing = KittenTtsRuntime.missingSidecars(predictor);
+        List<String> missing = TtsRuntime.missing(predictor, KittenTtsRuntime.SIDECAR_FILES);
         assertEquals(Collections.singletonList(KittenTtsRuntime.VOICES_FILE), missing);
         assertTrue(KittenTtsRuntime.SIDECAR_FILES.length == 6);
     }

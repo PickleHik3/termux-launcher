@@ -1,10 +1,12 @@
 package com.termux.app.controlbar;
 
 import android.graphics.Canvas;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.tiling.PaneKind;
 
@@ -26,7 +28,7 @@ final class MarkDrawer {
     @NonNull private final Map<PaneKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
     /**
-     * Home's pips as the pill labels them: the Assistant's sparkle for the AI page, else the
+     * Home's pips as the pill labels them: the Assistant's cursor for the AI page, else the
      * page's number. Before a draw sets the rows, pip {@code i} is number {@code i} + 1.
      */
     @NonNull private final PagePill.Labels mPillLabels = new PagePill.Labels() {
@@ -49,6 +51,13 @@ final class MarkDrawer {
         mTools = tools;
         mThumb = thumb;
         mPill = new PagePill(kit, tools);
+    }
+
+    /** The Assistant's icon alone in {@code cell}, as big as in Home's pill: a Workspace's way to it, before its windows. */
+    void drawAssistant(@NonNull Canvas canvas, @NonNull RectF cell, float bandPx) {
+        float across = PageSegments.heightPx(bandPx, mKit.density);
+        mTools.drawIcon(canvas, mPillLabels.icon(0), cell, mPill.iconPx(across, across, mKit.density),
+            ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK)));
     }
 
     /** The page number {@code index} + 1 as text. */

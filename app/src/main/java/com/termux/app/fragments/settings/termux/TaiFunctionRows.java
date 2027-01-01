@@ -423,8 +423,8 @@ final class TaiFunctionRows {
 
     /**
      * The catalogue for the Get models segment: grouped, in the catalogue's order inside a group,
-     * without what is installed or on its way ({@code skip}), without image generation. Empty
-     * groups are absent.
+     * without what is installed or on its way ({@code skip}), without image generation, the
+     * speech models no longer offered and a voice this phone can't run. Empty groups are absent.
      */
     @NonNull
     static Map<Group, List<GetEntry>> getModels(@NonNull TaiTierPolicy.Env env, @NonNull Collection<CatalogItem> catalogue,
@@ -435,6 +435,9 @@ final class TaiFunctionRows {
             ModelInfo info = item.info;
             Group group = groupOf(info);
             if (group == null || skip.contains(info.id)) continue;
+            // A speech model a better one has replaced is still in the catalogue, for the phones that have it;
+            // a voice may need a processor this phone lacks.
+            if ((group == Group.SPEECH || group == Group.VOICE_OUTPUT) && TaiTierPolicy.offer(env, info.id) == TaiTierPolicy.Offer.HIDDEN) continue;
             boolean chat = group == Group.ASSISTANTS;
             GetEntry entry = new GetEntry(group, item, fit(env, info.id, info.sizeBytes), suggested(env, info.id, chat));
             List<GetEntry> list = out.get(group);

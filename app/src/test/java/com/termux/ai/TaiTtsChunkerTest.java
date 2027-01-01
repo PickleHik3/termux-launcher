@@ -111,6 +111,17 @@ public class TaiTtsChunkerTest {
         assertEquals("Done.", source(text, spans.get(2)));
     }
 
+    /** Read aloud sends a sentence as it is written; KittenTTS makes the same of it as of the span's own text. */
+    @Test
+    public void aSentenceCutAgainAsWrittenSaysTheSame() {
+        String text = "The build finished. Did you mean \ngit stash? He said \"stop.\" Then left...\n\nNo mark at all\n\nDone!";
+        List<TaiTtsChunker.Span> spans = TaiTtsChunker.spans(text);
+        assertEquals(6, spans.size());
+        for (TaiTtsChunker.Span span : spans) {
+            assertEquals(TaiTtsChunker.chunks(span.text), TaiTtsChunker.chunks(source(text, span)));
+        }
+    }
+
     @Test
     public void spansOfAnOverlongSentenceTileItWordByWord() {
         StringBuilder text = new StringBuilder();

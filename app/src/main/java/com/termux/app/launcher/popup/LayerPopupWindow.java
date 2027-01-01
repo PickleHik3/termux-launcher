@@ -42,7 +42,8 @@ import com.termux.app.window.WindowLayers;
  *   <li><b>Touch</b>: a touch on the card is the card's. A touch elsewhere, on a popup that is not
  *   focusable, goes on to what is beneath, and an outside-touchable popup is told of it as
  *   {@link MotionEvent#ACTION_OUTSIDE} (its interceptor first, then dismissed). A focusable popup
- *   is modal: a press outside it is its own, and dismisses it.</li>
+ *   is modal: a press outside it is its own, and dismisses it, but for one it leaves to what is
+ *   beneath ({@link #setBeneath}).</li>
  *   <li><b>Focus and keys</b>: the card's views take focus only while the popup is focusable; Back
  *   dismisses a focused popup. On dismissal the keyboard an editor in it raised goes and the focus
  *   goes back to the view that had it.</li>
@@ -83,6 +84,13 @@ public final class LayerPopupWindow extends PopupWindow {
     /** The down an outside touch was last told for, so the window's ask and the frame's never repeat it. */
     private long mOutsideDownTime = -1L;
     @Nullable private Runnable mOnImeMoved;
+    @Nullable private PressTest mBeneath;
+    @Nullable private java.util.function.BooleanSupplier mOnBack;
+
+    /** Asked of a press at a point of the screen. */
+    public interface PressTest {
+        boolean at(float rawX, float rawY);
+    }
 
     /**
      * @param owner a view in the launcher's window (the popup's host): the layer is found through
@@ -136,6 +144,30 @@ public final class LayerPopupWindow extends PopupWindow {
      */
     public void setOnImeMoved(@Nullable Runnable relayout) {
         mOnImeMoved = relayout;
+    }
+
+    /**
+     * Presses that a focusable popup leaves to what is beneath it: those on the launcher's own keyboard while it types
+     * into the popup's field. Any other press outside the card closes it still. Null for none.
+     */
+    public void setBeneath(@Nullable PressTest beneath) {
+        mBeneath = beneath;
+    }
+
+    /** Asked before Back closes the popup: true when it had a step of its own to take. Null for none. */
+    public void setOnBack(@Nullable java.util.function.BooleanSupplier step) {
+        mOnBack = step;
+    }
+
+    /** Back is this popup's: a step in it, or it closes. */
+    void back() {
+        if (mOnBack == null || !mOnBack.getAsBoolean()) dismiss();
+    }
+
+    /** Whether a press there, off the card, is what is beneath's, though the popup is focusable. */
+    boolean leaves(float rawX, float rawY) {
+        PressTest beneath = mBeneath;
+        return beneath != null && beneath.at(rawX, rawY);
     }
 
     void imeMoved() {
@@ -598,6 +630,9 @@ public final class LayerPopupWindow extends PopupWindow {
             if (action == MotionEvent.ACTION_DOWN) {
                 if (onCard(event.getX(), event.getY())) {
                     mGesture = GESTURE_INSIDE;
+                } else if (LayerPopupWindow.this.isFocusable() && leaves(event.getRawX(), event.getRawY())) {
+                    mGesture = GESTURE_NONE;
+                    return false;
                 } else if (LayerPopupWindow.this.isFocusable()) {
                     // Modal: the press is the popup's, and closes it.
                     mGesture = GESTURE_SWALLOWED;
@@ -640,7 +675,7 @@ public final class LayerPopupWindow extends PopupWindow {
         public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
             if (mShowing && LayerPopupWindow.this.isFocusable() && event.getKeyCode() == KeyEvent.KEYCODE_BACK
                 && hasFocus()) {
-                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) dismiss();
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) back();
                 return true;
             }
             return super.dispatchKeyEvent(event);

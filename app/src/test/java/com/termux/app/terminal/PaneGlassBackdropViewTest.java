@@ -121,6 +121,22 @@ public class PaneGlassBackdropViewTest {
 
     /** Everything a real change can move: each one has to reach the pane. */
     @Test
+    public void anOpenSlabsOutlineLiesPastItsBounds() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
+        com.termux.app.chrome.GlassRefraction.Look look = com.termux.app.chrome.GlassRefraction.Look.DEFAULT;
+        float density = activity.getResources().getDisplayMetrics().density;
+
+        backdrop.setOpen(true);
+        assertEquals("a plain picture has no outline", 0f, backdrop.outlineOutPx(0f), 0f);
+        backdrop.setRefraction(look);
+        assertEquals("nothing bends inside the sheet",
+            com.termux.app.chrome.GlassRefraction.seamReachPx(look, density, 0f), backdrop.outlineOutPx(0f), 0f);
+        backdrop.setOpen(false);
+        assertEquals("a pane's outline is its own bounds", 0f, backdrop.outlineOutPx(12f), 0f);
+    }
+
+    @Test
     public void everyRealChangeReDresses() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
@@ -271,7 +287,6 @@ public class PaneGlassBackdropViewTest {
     private static FrameLayout movingPane(Activity activity, PaneGlassBackdropView backdrop) {
         FrameLayout root = new FrameLayout(activity);
         FrameLayout paneFrame = new FrameLayout(activity);
-        backdrop.setId(com.termux.R.id.terminal_pane_glass);
         paneFrame.addView(backdrop);
         root.addView(paneFrame);
         activity.setContentView(root);
@@ -297,77 +312,6 @@ public class PaneGlassBackdropViewTest {
         backdrop.layoutOriginOnScreen(pressed);
         assertEquals(layout[0], pressed[0]);
         assertEquals(layout[1], pressed[1]);
-    }
-
-    /** A style that answers the veil per rect and counts its questions. */
-    private static final class CountingSource implements PaneSurfaceStyle {
-        final Rect bandRect;
-        final ColorMatrix matrix = new ColorMatrix(new float[] {
-            0.5f, 0, 0, 0, 20, 0, 0.5f, 0, 0, 20, 0, 0, 0.5f, 0, 20, 0, 0, 0, 1, 0});
-        int veilAsks;
-        int generation;
-        final java.util.Set<Rect> rects = new java.util.HashSet<>();
-        CountingSource(Rect bandRect) { this.bandRect = bandRect; }
-        @Override public int paneGlassVeil(Rect rootRect) {
-            veilAsks++;
-            rects.add(new Rect(rootRect));
-            return 0;
-        }
-        @Override public ColorMatrix paneGlassEvenOut(Rect rootRect) {
-            return rootRect.equals(bandRect) ? matrix : null;
-        }
-        @Override public int paneGlassGeneration() { return generation; }
-        @Override public boolean isPaneGlassActive() { return true; }
-        @Override public Bitmap paneGlassBlurFrame() { return null; }
-        @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
-        @Override public ColorFilter paneGlassFrostFilter() { return null; }
-        @Override public int paneGlassTintColor() { return 0; }
-        @Override public Drawable paneGlassGrainLayer() { return null; }
-        @Override public int paneGlassGrainStrength() { return 0; }
-        @Override public float paneGlassCornerRadiusPx() { return 0f; }
-        @Override public int paneGapDp() { return 0; }
-    }
-
-    private static PaneGlassBackdropView slab(Activity activity, FrameLayout paneFrame,
-                                              CountingSource source) {
-        FrameLayout root = new FrameLayout(activity);
-        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
-        paneFrame.addView(backdrop);
-        root.addView(paneFrame);
-        activity.setContentView(root);
-        root.measure(0, 0);
-        root.layout(0, 0, 1080, 2000);
-        backdrop.setVeilSource(source);   // dressed before it is laid out, as a switched-to slab is
-        paneFrame.layout(40, 100, 1040, 1900);
-        backdrop.layout(0, 0, 1000, 1800);
-        return backdrop;
-    }
-
-    @Test
-    public void aSlabLaidOutWearsItsRectsEvenOutBeforeItsFirstDraw() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        CountingSource source = new CountingSource(new Rect(40, 100, 1040, 1900));
-        PaneGlassBackdropView backdrop = slab(activity, new FrameLayout(activity), source);
-        assertTrue("the matrix is on the frame paint with no draw yet",
-            backdrop.frameFilterForTest() != null);
-    }
-
-    @Test
-    public void aSlideDoesNotAskForANewRectPerPosition() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        CountingSource source = new CountingSource(new Rect(40, 100, 1040, 1900));
-        FrameLayout paneFrame = new FrameLayout(activity);
-        PaneGlassBackdropView backdrop = slab(activity, paneFrame, source);
-        com.termux.app.chrome.GlassAnchor.markCarrier(paneFrame);
-        int asksAtRest = source.veilAsks;
-        for (int i = 1; i <= 8; i++) {
-            paneFrame.setTranslationX(120f * i);
-            backdrop.draw(new android.graphics.Canvas(
-                Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)));
-        }
-        assertEquals("no new rect asked while it slid", 1, source.rects.size());
-        assertEquals("no question at all while it slid", asksAtRest, source.veilAsks);
-        assertTrue("still wearing the resting rect's matrix", backdrop.frameFilterForTest() != null);
     }
 
     /**
@@ -407,50 +351,9 @@ public class PaneGlassBackdropViewTest {
             Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)));
     }
 
+    /** A widget hands its slab the matrix. */
     @Test
-    public void aHeldVeilIsNotAskedForARectMoveAndIsAskedOnceAtTheRelease() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        CountingSource source = new CountingSource(new Rect(0, 0, 1, 1));
-        FrameLayout paneFrame = new FrameLayout(activity);
-        PaneGlassBackdropView backdrop = slab(activity, paneFrame, source);
-        int atRest = source.veilAsks;
-        backdrop.setVeilHeld(true);
-        for (int i = 1; i <= 5; i++) moveSlab(paneFrame, backdrop, 10 * i);
-        assertEquals("no veil asked while held", atRest, source.veilAsks);
-        backdrop.setVeilHeld(false);
-        assertEquals("one ask at the release", atRest + 1, source.veilAsks);
-        backdrop.setVeilHeld(false);
-        assertEquals("releasing twice asks once", atRest + 1, source.veilAsks);
-    }
-
-    @Test
-    public void aHeldVeilStillFollowsAGenerationMove() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        CountingSource source = new CountingSource(new Rect(0, 0, 1, 1));
-        FrameLayout paneFrame = new FrameLayout(activity);
-        PaneGlassBackdropView backdrop = slab(activity, paneFrame, source);
-        int atRest = source.veilAsks;
-        backdrop.setVeilHeld(true);
-        source.generation++;
-        backdrop.layout(0, 0, 1000, 1799);   // a pass that does run onLayout
-        assertEquals("a generation move refreshes at once", atRest + 1, source.veilAsks);
-    }
-
-    @Test
-    public void releasingAHeldVeilThatDidNotMoveAsksNothing() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        CountingSource source = new CountingSource(new Rect(0, 0, 1, 1));
-        FrameLayout paneFrame = new FrameLayout(activity);
-        PaneGlassBackdropView backdrop = slab(activity, paneFrame, source);
-        int atRest = source.veilAsks;
-        backdrop.setVeilHeld(true);
-        backdrop.setVeilHeld(false);
-        assertEquals(atRest, source.veilAsks);
-    }
-
-    /** A widget's slab has no veil source: the matrix set by hand survives the dress pass. */
-    @Test
-    public void aHandSetEvenOutSurvivesNoVeilSource() {
+    public void anEvenOutIsWornUntilItIsTakenAway() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
         ColorFilter plain = backdrop.frameFilterForTest();
@@ -460,9 +363,6 @@ public class PaneGlassBackdropViewTest {
         backdrop.setEvenOut(matrix);
         ColorFilter evened = backdrop.frameFilterForTest();
         assertTrue(evened != plain);
-
-        backdrop.setVeilSource(null);
-        assertSame(evened, backdrop.frameFilterForTest());
 
         backdrop.setEvenOut(null);
         assertSame(plain, backdrop.frameFilterForTest());

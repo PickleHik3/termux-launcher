@@ -7,7 +7,7 @@ the text: type it once at the cursor, copy it, or throw it away.
 
 What takes your speech is the list under **Runs on** in **Settings → Keyboard & input → Dictation**
 (the same page as **Settings → AI → Dictation**): the tick is before the one in use, and a tap on another
-line changes it. A speech model you download (Whisper or Parakeet) runs in the launcher's own AI
+line changes it. A speech model you download (TinyASR, Parakeet or Whisper) runs in the launcher's own AI
 runtime, and the audio never leaves the phone. (The text can, if you have set up an online model: see
 [Cleanup](#cleanup).) **Android** hands the microphone to the
 phone's own recognizer, which types its result straight away. With an
@@ -44,8 +44,10 @@ service up does not choose it: dictation goes there only after you tap that line
 <!-- asked: how do i start speaking to type | i swiped enter but the mic never turned on | install speech model -->
 
 1. Swipe up on the built-in keyboard's Enter key.
-2. The first time, the launcher asks **Dictate on this phone?** **Download** gets the speech model that
-   fits your phone (97 MB, or 273 MB for the more accurate one) and says when dictation is ready.
+2. The first time, the launcher asks **Dictate on this phone?** Tick the languages you speak, one or
+   more; **Download** says how much they come to (45 to 70 MB for each pack of languages) and the
+   launcher says when dictation is ready. On a phone set to a language TinyASR does not know, it offers
+   Whisper Small (273 MB) instead, which knows many more.
    **Use Google's** (or **Use the phone's**) dictates with the phone's own recognizer from then on.
    Other models are under **Settings → AI → Add a model**; see [Speech models](#speech-models).
 3. Swipe up on Enter again and speak. Allow the microphone the first time.
@@ -87,7 +89,10 @@ from the start, in three parts.
   the card. Swiping the card sideways does the same. × never means stop; use **Pause** for that.
 
 **The text** shows up to seven lines, the oldest scrolling off the top (fewer where there is less
-room). A soft bar stands in for a phrase while it transcribes. Text as heard, while a cleanup is
+room). With TinyASR the words appear while you speak: the last few are fainter until they are certain,
+and may still change. With the other models a soft bar stands in for a phrase while it transcribes. When
+one phrase cannot be read, **…** marks the gap and the dictation goes on; when the next one fails too, it
+stops and says why. Text as heard, while a cleanup is
 still to come or after undo, is *italic* and dimmer; cleaned text is upright.
 
 **Tap the text to fix a word** before you use it. A cursor appears where you tapped and the
@@ -214,32 +219,34 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
 ## Speech models
 <!-- asked: how do i download a speech model | the speech model download keeps failing | choose speech model -->
 
-| Model | Languages | Download | Suggested RAM | Window |
-| --- | --- | ---: | ---: | --- |
-| Whisper ACFT Base | Many languages | 97 MB | 6 GB+ | 5 s or 10 s |
-| Whisper ACFT Base (English) | English only | 97 MB | 6 GB+ | 5 s or 10 s |
-| Whisper ACFT Small | Many languages | 273 MB | 8 GB+ | 5 s or 10 s |
-| Whisper ACFT Small (English) | English only | 273 MB | 8 GB+ | 5 s or 10 s |
-| Whisper Base GPU | Many languages | 277 MB | 6 GB+ | 30 s |
-| Parakeet TDT 0.6B v3 | 25 European languages, detected automatically | 586 MB | 8 GB+ | 5 s |
+| Model | Languages | Download | Suggested RAM |
+| --- | --- | ---: | ---: |
+| TinyASR | 74 languages; you tick the ones you speak | 45 to 70 MB for each pack | 4 GB+ |
+| Parakeet | 25 European languages, detected automatically | 350 MB | 6 GB+ |
+| Whisper Small | Many languages | 273 MB | 8 GB+ |
 
-- **Base** is faster and fine for commands and short phrases. **Small** is more accurate in long
-  sentences and noisy rooms, and about 3× slower.
-- The **window** is the longest stretch of speech read at once; a longer phrase is cut at its
-  quietest moment and carries on as the next.
-- Whisper opens an install sheet for the size, the language and the window; Parakeet installs as it
-  is. The first speech model to finish becomes the one in use. With several installed, choose with
+- **TinyASR** is the one the launcher suggests: the smallest, the fastest, and the only one that shows
+  your words while you speak. **Parakeet** makes fewer mistakes, most of all where people are
+  talking nearby, and needs more memory. **Whisper Small** is for the languages the other two do not
+  know, and is the slowest.
+- TinyASR comes in packs of one to seven languages. With several languages ticked it listens for all of
+  them and picks one for each phrase, so you can change language after a pause. **Languages** on the
+  Dictation page, or on the model's page, adds and removes them later.
+- **Your words** on the Dictation page, with TinyASR, is a list of names and terms, one on each line, up
+  to 32. Dictation then prefers them to words that sound alike.
+- The first speech model to finish becomes the one in use. With several installed, choose with
   the **Dictation** switch under **Used for** on the model's page (**AI → Models**), or under **Runs on** on the Dictation page.
-  A Whisper model's page there has **Window**, which downloads it again with the other window.
   **Advanced** at the Dictation page's end has **Unload after**, which is how long the model stays in
   memory (2 minutes by default).
-- **Processor** (Advanced) chooses **Auto**, **CPU** or, where the phone can, **GPU**. The GPU uses less
-  battery and may be slower.
+- **Processor** (Advanced, not with TinyASR) chooses **Auto**, **CPU** or, where the phone can, **GPU**. The GPU
+  uses less battery and may be slower.
 - **Voice language** (Settings) applies to the multilingual Whisper models only.
   **Auto-detect** listens to your first phrase and keeps that language for the rest of the
   dictation. Until it is sure, it uses your keyboard layout's language, then your phone's. When it
   hears a language other than those, the card names it beside Listening. Parakeet detects the
   language itself.
+- Other models you installed earlier (Whisper Base, the English-only Whispers, Whisper Base GPU and
+  Parakeet v3) stay on the phone and go on working. They are no longer offered for download.
 
 ## Listening settings
 <!-- asked: how do i make it stop listening after silence | it hears the tv when i am talking | mic sensitivity setting -->
@@ -268,12 +275,12 @@ no cleanup and no command formatting:
 tai transcribe recording.wav
 tai transcribe recording.wav --language de
 tai transcribe recording.wav --prompt "launcherctl tmux nvim"
-tai transcribe recording.wav --model whisper-acft-small-en
+tai transcribe recording.wav --model whisper-acft-small
 ```
 
 Input is a WAV file (16 kHz mono 16-bit preferred; other rates are resampled) or raw 16-bit PCM at
-16 kHz mono. `--language` forces a language on multilingual Whisper; `--prompt` gives Whisper words
-to lean towards. It never waits behind a chat generation.
+16 kHz mono. `--language` names the language for TinyASR (one you have ticked) and multilingual
+Whisper; `--prompt` gives Whisper words to lean towards. It never waits behind a chat generation.
 
 ## The API: `/v1/audio/transcriptions`
 <!-- asked: how do i use the transcription api with curl | the api returned stt model not configured | audio transcriptions api -->

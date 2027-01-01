@@ -17,15 +17,14 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.LongSupplier;
-import java.util.function.Supplier;
 
 /**
  * What waits for the user (ADR 0085): questions, and work that ended while they looked elsewhere, of the
- * Assistant's chats and of the agents in their panes. It asks nobody on a timer: the engine, from its first
- * answer on, and Shell watch tell it. How a chat ended is kept with the chats; the rest ends with the launcher's process, as the
+ * Assistant's chats and of the agents in their panes. It asks nobody on a timer: {@link AssistantAnswers}, which says how each
+ * answer stands, and Shell watch tell it. How a chat ended is kept with the chats; the rest ends with the launcher's process, as the
  * questions themselves do. Main thread.
  */
-public final class AssistantInbox implements AssistantEngine.Listener {
+public final class AssistantInbox implements AssistantAnswers.Listener {
 
     /** An agent in one of the user's panes that asks or is done, and that they have not looked at since. */
     public static final class Pane {
@@ -79,12 +78,12 @@ public final class AssistantInbox implements AssistantEngine.Listener {
         final long chatId;
         @Nullable final Pane pane;
         /** What a chat asks; null for one that ended. */
-        @Nullable final AssistantStatus.Asked asked;
+        @Nullable final AssistantAnswers.Asked asked;
         /** How a chat ended; null for one that asks. */
         @Nullable final AssistantChatStore.End end;
         final long sinceMs;
 
-        private Row(@NonNull AssistantStatus.Asked asked, long sinceMs) {
+        private Row(@NonNull AssistantAnswers.Asked asked, long sinceMs) {
             this(true, asked.chatId, null, asked, null, sinceMs);
         }
 
@@ -96,7 +95,7 @@ public final class AssistantInbox implements AssistantEngine.Listener {
             this(pane.asks, 0L, pane, null, null, sinceMs);
         }
 
-        private Row(boolean needs, long chatId, @Nullable Pane pane, @Nullable AssistantStatus.Asked asked,
+        private Row(boolean needs, long chatId, @Nullable Pane pane, @Nullable AssistantAnswers.Asked asked,
                     @Nullable AssistantChatStore.End end, long sinceMs) {
             this.needs = needs;
             this.chatId = chatId;
@@ -131,14 +130,14 @@ public final class AssistantInbox implements AssistantEngine.Listener {
         }
     }
 
-    private static final AssistantInbox SHARED = new AssistantInbox(AssistantEngine::started, System::currentTimeMillis);
+    private static final AssistantInbox SHARED = new AssistantInbox(AssistantAnswers.shared(), System::currentTimeMillis);
 
     @NonNull
     public static AssistantInbox shared() {
         return SHARED;
     }
 
-    private final Supplier<? extends Conversation.Runner> engine;
+    private final AssistantAnswers answers;
     private final LongSupplier clock;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable due = this::look;
@@ -167,11 +166,14 @@ public final class AssistantInbox implements AssistantEngine.Listener {
     private long onPage;
     private boolean inFront;
     private final List<AssistantChatStore.End> endedAway = new ArrayList<>();
+    /** The answers being made, by chat: with a new one it is no news any more how the one before ended. */
+    private Map<Long, Long> begun = Collections.emptyMap();
 
     @VisibleForTesting
-    AssistantInbox(@NonNull Supplier<? extends Conversation.Runner> engine, @NonNull LongSupplier clock) {
-        this.engine = engine;
+    AssistantInbox(@NonNull AssistantAnswers answers, @NonNull LongSupplier clock) {
+        this.answers = answers;
         this.clock = clock;
+        answers.addListener(this);
     }
 
     public void addListener(@NonNull Listener listener) {
@@ -245,24 +247,17 @@ public final class AssistantInbox implements AssistantEngine.Listener {
 
     /** The chats that ask, those put aside too. */
     @NonNull
-    List<AssistantStatus.Asked> asking() {
-        List<AssistantStatus.Asked> asking = new ArrayList<>();
-        Conversation.Runner runner = engine.get();
-        if (runner == null) return asking;
-        for (long chat : runner.generatingChats()) {
-            Conversation.Live live = runner.live(chat);
-            AssistantJob job = live == null ? null : live.job;
-            if (job != null && job.asks()) asking.add(new AssistantStatus.Asked(chat, live.messageId, job.steps.size(), job.last()));
-        }
+    List<AssistantAnswers.Asked> asking() {
+        List<AssistantAnswers.Asked> asking = new ArrayList<>();
+        for (AssistantAnswers.Running each : answers.running()) if (each.asked != null) asking.add(each.asked);
         return asking;
     }
 
     /** The chats being answered that ask nothing, the one that began first first. */
     @NonNull
     List<Long> working() {
-        Conversation.Runner runner = engine.get();
-        List<Long> works = new ArrayList<>(runner == null ? Collections.emptyList() : runner.generatingChats());
-        for (AssistantStatus.Asked each : asking()) works.remove(each.chatId);
+        List<Long> works = new ArrayList<>();
+        for (AssistantAnswers.Running each : answers.running()) if (each.asked == null) works.add(each.chatId);
         return works;
     }
 
@@ -277,10 +272,7 @@ public final class AssistantInbox implements AssistantEngine.Listener {
     List<Row> rows(@NonNull List<AssistantChatStore.End> ended) {
         List<Row> rows = new ArrayList<>(now);
         long at = clock.getAsLong();
-        Set<Long> works = new HashSet<>();
-        Conversation.Runner runner = engine.get();
-        if (runner != null) works.addAll(runner.generatingChats());
-        for (AssistantChatStore.End end : ended) if (end.laterMs <= at && !works.contains(end.chatId)) rows.add(new Row(end));
+        for (AssistantChatStore.End end : ended) if (end.laterMs <= at && answers.in(end.chatId) == null) rows.add(new Row(end));
         rows.sort((a, b) -> a.needs != b.needs ? a.needs ? -1 : 1 : Long.compare(b.sinceMs, a.sinceMs));
         return rows;
     }
@@ -324,22 +316,19 @@ public final class AssistantInbox implements AssistantEngine.Listener {
     }
 
     @Override
-    public void onMessageChanged(long chatId, long messageId) {
-        look();
-    }
-
-    @Override
-    public void onChatsChanged() {
-        look();
-    }
-
-    @Override
-    public void onEnded(long chatId, long messageId, @NonNull String state) {
+    public void onAnswers(@Nullable AssistantAnswers.Ended ended) {
+        Map<Long, Long> now = new HashMap<>();
+        for (AssistantAnswers.Running each : answers.running()) {
+            now.put(each.chatId, each.live.messageId);
+            if (Objects.equals(begun.get(each.chatId), each.live.messageId)) continue;
+            endedAway.removeIf(end -> end.chatId == each.chatId);
+            if (ends != null) ends.remove(each.chatId, this::tell);
+        }
+        begun = now;
         // Stopped is what the user said themselves.
-        boolean news = AssistantMessage.STATE_COMPLETE.equals(state) || AssistantMessage.STATE_ERROR.equals(state);
-        if (news && !isSeen(chatId)) {
-            AssistantChatStore.End end = new AssistantChatStore.End(chatId, state, clock.getAsLong(), 0L);
-            endedAway.removeIf(each -> each.chatId == chatId);
+        if (ended != null && !ended.stopped() && !isSeen(ended.chatId) && !now.containsKey(ended.chatId)) {
+            AssistantChatStore.End end = new AssistantChatStore.End(ended.chatId, ended.state, clock.getAsLong(), 0L);
+            endedAway.removeIf(each -> each.chatId == ended.chatId);
             if (!inFront) endedAway.add(end);
             if (ends != null) ends.add(end, this::tell);
         }
@@ -349,7 +338,7 @@ public final class AssistantInbox implements AssistantEngine.Listener {
     private void look() {
         long at = clock.getAsLong(), next = Long.MAX_VALUE;
         List<Row> all = new ArrayList<>();
-        for (AssistantStatus.Asked asked : asking()) all.add(new Row(asked, 0L));
+        for (AssistantAnswers.Asked asked : asking()) all.add(new Row(asked, 0L));
         for (Pane pane : waiting) all.add(new Row(pane, 0L));
         List<Row> shown = new ArrayList<>();
         Set<String> keys = new HashSet<>(), news = new HashSet<>();

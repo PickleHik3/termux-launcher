@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.material.M3;
+import com.termux.app.touch.OneFinger;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -44,6 +45,11 @@ public final class WidgetEditOverlayView extends View {
          */
         void onSelectWidget(int appWidgetId, float rawX, float rawY);
         void onDismiss();
+        /**
+         * Whether edit mode is open: its one touch owner then reads every gesture and drives the session, and this
+         * chrome takes no touch, so a press it would have dismissed on reaches edit mode instead.
+         */
+        default boolean editModeOpen() { return false; }
     }
 
     /** One editable widget other than the selected one: what to outline, and what it belongs to. */
@@ -97,6 +103,7 @@ public final class WidgetEditOverlayView extends View {
     private boolean verticalResizable;
     @Nullable private Listener listener;
     private Mode mode = Mode.NONE;
+    private final OneFinger finger = new OneFinger();
     @Nullable private WidgetEditPolicy.Handle activeHandle;
     /** The widgets refusing the current ask, or the last one while its tint fades. */
     @NonNull private List<Rect> refusal = Collections.emptyList();
@@ -178,6 +185,7 @@ public final class WidgetEditOverlayView extends View {
         dragging = false;
         ghost = null;
         ghostValid = true;
+        setClickable(!onlyDraws());
         setVisibility(VISIBLE);
         placeChrome();
         invalidate();
@@ -242,8 +250,6 @@ public final class WidgetEditOverlayView extends View {
 
     /** The other widgets selected with this one (edit mode's hold): ringed, without handles. */
     @NonNull private java.util.Set<Integer> alsoSelected = Collections.emptySet();
-    /** Edit mode's touch owner reads the gestures: this chrome only draws. */
-    private boolean touchOwnedElsewhere;
 
     /** The other selected widgets' ids; redrawn only when they changed. */
     public void setAlsoSelected(@NonNull java.util.Set<Integer> ids) {
@@ -252,17 +258,8 @@ public final class WidgetEditOverlayView extends View {
         invalidate();
     }
 
-    /**
-     * While edit mode is open its one touch owner reads every gesture and drives the session; the
-     * chrome then takes no touch, so a press it would have dismissed on reaches edit mode instead.
-     */
-    public void setTouchOwnedElsewhere(boolean owned) {
-        if (touchOwnedElsewhere == owned) return;
-        touchOwnedElsewhere = owned;
-        setClickable(!owned);
-        mode = Mode.NONE;
-        activeHandle = null;
-    }
+    /** Whether this chrome only draws ({@link Listener#editModeOpen}). */
+    private boolean onlyDraws() { return listener != null && listener.editModeOpen(); }
 
     /** The handle at ({@code x}, {@code y}) in this view's pixels, or null. */
     @Nullable
@@ -286,6 +283,12 @@ public final class WidgetEditOverlayView extends View {
         mode = Mode.MOVE;
         dragging = true;
         invalidate();
+    }
+
+    /** The same for a handle under the finger: its moves and its release go on sizing the widget. */
+    public void resumeResize(@NonNull WidgetEditPolicy.Handle handle) {
+        mode = Mode.RESIZE;
+        activeHandle = handle;
     }
 
     public void setFrameBounds(@NonNull Rect bounds) {
@@ -460,9 +463,10 @@ public final class WidgetEditOverlayView extends View {
     }
 
     @Override public boolean onTouchEvent(@NonNull MotionEvent event) {
-        if (!frameVisible || touchOwnedElsewhere) return false;
-        float x = event.getX(), y = event.getY();
-        switch (event.getActionMasked()) {
+        if (!frameVisible || onlyDraws()) return false;
+        int action = finger.read(event);
+        float x = finger.x(), y = finger.y();
+        switch (action) {
             case MotionEvent.ACTION_DOWN:
                 if ((activeHandle = hitHandle(x, y)) != null) {
                     mode = Mode.RESIZE;
@@ -488,7 +492,7 @@ public final class WidgetEditOverlayView extends View {
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (mode == Mode.MOVE && listener != null) {
-                    listener.onMoveDragMove(event.getRawX(), event.getRawY());
+                    listener.onMoveDragMove(finger.rawX(), finger.rawY());
                 } else if (mode == Mode.RESIZE && listener != null && activeHandle != null) {
                     boolean horizontal = activeHandle == WidgetEditPolicy.Handle.LEFT
                         || activeHandle == WidgetEditPolicy.Handle.RIGHT;
@@ -497,7 +501,7 @@ public final class WidgetEditOverlayView extends View {
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                boolean canceled = event.getActionMasked() == MotionEvent.ACTION_CANCEL;
+                boolean canceled = action == MotionEvent.ACTION_CANCEL;
                 Mode ended = mode;
                 mode = Mode.NONE;
                 activeHandle = null;

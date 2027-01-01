@@ -77,6 +77,8 @@ public class OtherAgentsTest {
     private AssistantChatStore store;
     private AssistantEngine engine;
     private OtherAgents agents;
+    /** The same where the user has answered every question, and the answers have yet to go on. */
+    private OtherAgents afterTheWord;
     private long chat;
 
     @Before
@@ -115,7 +117,10 @@ public class OtherAgentsTest {
             }
         }, new File(home, "own"), clock);
         engine.setLinks(links, 2);
-        agents = new OtherAgents(engine, store, agent, links, () -> on, (folder, words, gone) -> git(folder, words.toArray(new String[0])));
+        AssistantAnswers answers = new AssistantAnswers(() -> engine, approvals);
+        engine.addListener(answers);
+        agents = new OtherAgents(engine, answers, store, agent, links, () -> on, (folder, words, gone) -> git(folder, words.toArray(new String[0])));
+        afterTheWord = new OtherAgents(engine, new AssistantAnswers(() -> engine, new AssistantApprovals()), store, agent, links, () -> on, (folder, words, gone) -> "");
         OtherAgentTools.addTo(agent.tools, agents);
         engine.addListener(new AssistantEngine.Listener() {
             @Override public void onMessageChanged(long chatId, long messageId) {
@@ -129,7 +134,7 @@ public class OtherAgentsTest {
             @Override public void onChatsChanged() {
             }
 
-            @Override public void onEnded(long chatId, long messageId, @NonNull String state) {
+            @Override public void onEnded(long chatId, long messageId, @NonNull String state, @NonNull String said) {
                 ended.add(chatId + " " + state);
             }
         });
@@ -299,7 +304,7 @@ public class OtherAgentsTest {
     /** The browser was switched on between two messages: the program that is kept was started without knowing of it. */
     @Test
     public void whatAnAgentIsToldHoldsFromTheNextMessageOn() throws Exception {
-        long own = engine.beginWith(CodingAgent.CLAUDE, null);
+        long own = engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), null);
         assertTrue(engine.send(own, "say One"));
         untilEnded(own);
         tells = "There is a browser.";
@@ -312,10 +317,30 @@ public class OtherAgentsTest {
         assertTrue("it goes on with the conversation: " + puppet.starts, puppet.starts.get(1).contains(" session-"));
     }
 
+    /** The program is started again for it, with the conversation it had. */
+    @Test
+    public void anotherModelOfTheAgentAnswersFromTheNextMessageOn() throws Exception {
+        long own = engine.beginWith(new AgentPick(CodingAgent.CLAUDE, "opus", "low"), null);
+        assertTrue(engine.send(own, "say One"));
+        untilEnded(own);
+        assertTrue(engine.send(own, "say Two"));
+        until("it answered", () -> puppet.told.size() == 2 && !engine.isGenerating(own));
+        assertEquals("the same one goes on", 1, puppet.starts.size());
+        engine.setAgentPick(own, new AgentPick(CodingAgent.CLAUDE, "sonnet", "high"));
+        StartedAgent kept = store.agentOf(own);
+        assertEquals("sonnet high", kept.model + " " + kept.effort);
+        assertTrue(engine.send(own, "say Three"));
+        until("it answered", () -> puppet.told.size() == 3 && !engine.isGenerating(own));
+        assertEquals(puppet.starts + "", 2, puppet.starts.size());
+        assertTrue(puppet.starts + "", puppet.starts.get(1).contains(" session-"));
+        List<String> words = puppet.startedWith.get(1);
+        assertEquals("sonnet high", words.get(words.indexOf("--model") + 1) + " " + words.get(words.indexOf("--effort") + 1));
+    }
+
     /** Codex reads its account when it starts, and a program stays for two minutes: "Try again" would fail again. */
     @Test
     public void aSignInReachesTheProgramsThatRunAlready() throws Exception {
-        long own = engine.beginWith(CodingAgent.CLAUDE, null), other = engine.beginWith(CodingAgent.CLAUDE, null);
+        long own = engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), null), other = engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), null);
         assertTrue(engine.send(own, "fail signed-out"));
         untilEnded(own);
         assertTrue(engine.send(other, "hold gate"));
@@ -345,7 +370,7 @@ public class OtherAgentsTest {
         engine.setModelReady(false);
         File project = new File(home, "app");
         assertTrue(project.mkdirs());
-        long own = engine.beginWith(CodingAgent.CLAUDE, project.getPath());
+        long own = engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), project.getPath());
         assertTrue(own > 0L);
         assertTrue(engine.send(own, "say Hello"));
         untilEnded(own);
@@ -363,7 +388,7 @@ public class OtherAgentsTest {
         assertEquals("say Again", puppet.told.get(1));
         assertEquals("in one conversation", 1, puppet.starts.size());
 
-        assertEquals("a folder that is gone", -1L, engine.beginWith(CodingAgent.CLAUDE, home + "/gone"));
+        assertEquals("a folder that is gone", -1L, engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), home + "/gone"));
     }
 
     /** The agent here only asks for it. */
@@ -397,6 +422,24 @@ public class OtherAgentsTest {
         assertEquals("Back", last(one).text.trim());
         assertTrue("it went on", engine.offWork(chat).isEmpty());
         assertEquals("in the same conversation", 1, puppet.starts.size());
+    }
+
+    /** With the phone's storage full, say. The page calls it stopped, and so does who started it. */
+    @Test
+    public void oneWhoseEndCouldNotBeStoredIsStopped() throws Exception {
+        StartedAgent one = begin("one", "hold one");
+        puppet.awaitHeld("one");
+        until("it is written", () -> agents.stands(one).state == OtherAgents.State.RUNNING && AssistantMessage.STATE_STREAMING.equals(last(one.chatId).state));
+        assertTrue("it is at work", engine.offWork(chat).isEmpty());
+        engine.stop(one.chatId);
+        until("it is over", () -> owed.get() == 0 && !engine.writes(one.chatId));
+        assertEquals(OtherAgents.State.STOPPED, agents.stands(one).state);
+        AssistantMessage last = last(one.chatId);
+        store.updateMessage(last.id, last.text, AssistantMessage.STATE_STREAMING, null, 1L);
+        assertEquals(OtherAgents.State.STOPPED, agents.stands(one).state);
+        assertEquals(OtherAgents.State.STOPPED, agents.await(one, 100L, () -> false).state);
+        assertEquals(java.util.Collections.singletonMap(one.chatId, Conversation.Work.STOPPED), engine.offWork(chat));
+        assertTrue("nor is half an answer passed on as all of it", OtherAgents.news(one, last(one.chatId)).contains("was stopped"));
     }
 
     /** Two work at once: the third would get the place of the first that is stopped. */
@@ -683,6 +726,19 @@ public class OtherAgentsTest {
         assertEquals("say Back", puppet.told.get(puppet.told.size() - 1));
     }
 
+    /** A message that comes before the end of the last program was read goes to a new one, not to the one that is gone. */
+    @Test
+    public void aMessageRightAfterTheProgramEndedStartsANewOne() throws Exception {
+        StartedAgent one = begin("one", "say x");
+        untilEnded(one.chatId);
+        puppet.endsUnread = true;
+        for (PuppetAgent.Its each : puppet.running) each.destroy();
+        assertTrue(engine.send(one.chatId, "say Back"));
+        untilEnded(one.chatId);
+        assertEquals(home + " session-1", puppet.starts.get(puppet.starts.size() - 1));
+        assertEquals("say Back", puppet.told.get(puppet.told.size() - 1));
+    }
+
     @Test
     public void aChatThatIsDeletedTakesItsAgentsAlong() throws Exception {
         StartedAgent its = begin("one", "say x");
@@ -764,6 +820,7 @@ public class OtherAgentsTest {
         StartedAgent its = agents.start(-3L, "one", "claude", null, "write " + keep + " new", home, false, () -> false);
         until("it asks", () -> agents.stands(its).state == OtherAgents.State.ASKS);
         assertEquals(OtherAgents.State.ASKS, agents.await(its, 100L, () -> false).state);
+        assertEquals("its step still asks, and nobody is asked any more", OtherAgents.State.RUNNING, afterTheWord.stands(its).state);
         assertEquals("who asks is named", "one", engine.live(its.chatId).by.name);
         long message = engine.generatingMessageId(its.chatId);
         clock.schedule(() -> approvals.answer(message, 1, AssistantApprovals.Answer.RUN), 300, java.util.concurrent.TimeUnit.MILLISECONDS);

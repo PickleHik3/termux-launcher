@@ -197,11 +197,6 @@ public class TerminalPaneController {
     private final List<Window> mWindows = new ArrayList<>();
     /** Cached pane frames + terminal views, keyed by shell session (reused across re-renders). */
     private final Map<TerminalSession, PaneContentFrame> mPaneFrames = new HashMap<>();
-    /**
-     * Each frame's glass view, kept beside {@link #mPaneFrames} (and with the same keys) so the
-     * per-frame re-aim of a slide does not look it up in every pane.
-     */
-    private final Map<TerminalSession, PaneGlassBackdropView> mPaneGlassViews = new HashMap<>();
     private final Map<TerminalSession, TerminalView> mPaneViews = new HashMap<>();
     /** Which panes are asking for the user. */
     private final PaneAttention mPaneAttention = new PaneAttention();
@@ -896,7 +891,7 @@ public class TerminalPaneController {
         mHomeFloatLayer = layer;
         if (layer == null) return;
         layer.setListener(new HomeFloatLayer.Listener() {
-            @Override public void onHomePageShown(int page) {
+            @Override public void onHomePageShown() {
                 applyHomeFloatLift();
             }
 
@@ -1107,6 +1102,12 @@ public class TerminalPaneController {
         if (moves && view != null && mFocus.isFocused(targetOf(w))) keepKeysOf(view);
     }
 
+    /** Lays the ground of every hosted terminal again: the palette, the Look or the wallpaper is another. */
+    public void layGroundsAgain() {
+        for (HostedFloatContainer container : mHostedContainers.values())
+            if (container.isInSlot()) container.wearGround(container.mSlot);
+    }
+
     /**
      * The focused pane's view changed frames (floated, tiled again). Android took the keys from it
      * as it left and gave them to the next view it found, a pane out of sight, while the focus never
@@ -1222,7 +1223,7 @@ public class TerminalPaneController {
             wearGround(slot);
         }
 
-        /** The palette's background as the slot has it, behind the terminal. */
+        /** The palette's background as the slot has it, behind the terminal, and its text held to read on that. */
         private void wearGround(@NonNull HostedFloatSlot slot) {
             TerminalSession session = mWindow.active == null ? null : mWindow.active.session;
             TerminalEmulator emulator = session == null ? null : session.getEmulator();
@@ -1238,6 +1239,11 @@ public class TerminalPaneController {
                 slot.groundAlpha(background, foreground));
             setBackgroundColor(worn);
             slot.woreGround(worn);
+            TerminalView view = session == null ? null : mPaneViews.get(session);
+            if (view == null) return;
+            int behind = worn >>> 24 == 0xFF ? worn : slot.behindGround(foreground);
+            view.setContrastBackdrop(behind >>> 24 == 0xFF ? com.termux.view.ContrastFloor.composite(worn, behind)
+                : android.graphics.Color.TRANSPARENT);
         }
 
         @NonNull private final float[] mCurveInSlot = new float[4];
@@ -1461,11 +1467,6 @@ public class TerminalPaneController {
     private float mPlankTop;
     private float mPlankWidth;
     private float mPlankHeight;
-    /**
-     * The slab under the finger (living glass), held from down to up, cancel, or the finger
-     * setting off on a drag, so it follows its press rig's tilt both ways; null when none is.
-     */
-    @Nullable private PaneGlassBackdropView mPressedGlass;
     /** Where the finger came down on the pressed pane, raw px, and how far it may wander. */
     private float mPressDownX, mPressDownY, mPressSlop;
 
@@ -1495,14 +1496,6 @@ public class TerminalPaneController {
                 mPressDownX = ev.getRawX();
                 mPressDownY = ev.getRawY();
                 mPressSlop = ViewConfiguration.get(frame.getContext()).getScaledTouchSlop();
-                // Living glass: the slab follows the rig's tilt until the finger lifts or sets
-                // off. It does not dent: a rigid slab does not deform under a finger.
-                View glass = frame.findViewById(R.id.terminal_pane_glass);
-                if (glass instanceof PaneGlassBackdropView && glass.getVisibility() == View.VISIBLE) {
-                    PaneGlassBackdropView slab = (PaneGlassBackdropView) glass;
-                    slab.pressGlass();
-                    mPressedGlass = slab;
-                }
                 break;
             }
             case MotionEvent.ACTION_MOVE:
@@ -1532,18 +1525,9 @@ public class TerminalPaneController {
     }
 
     private void releasePressedPlank() {
-        releasePressedGlass();
         if (mPressedPlank == null) return;
         mPressedPlank.release();
         mPressedPlank = null;
-    }
-
-    /** Let the pressed slab go, if one is pressed. */
-    private void releasePressedGlass() {
-        PaneGlassBackdropView glass = mPressedGlass;
-        if (glass == null) return;
-        mPressedGlass = null;
-        glass.releaseGlass();
     }
 
     /**
@@ -1575,8 +1559,6 @@ public class TerminalPaneController {
     /** Drop the rig of a pane that is going away, and neutralise a slab left mid-tilt. */
     private void releasePanePlank(@Nullable FrameLayout frame) {
         if (frame == null) return;
-        if (mPressedGlass != null && frame.findViewById(R.id.terminal_pane_glass) == mPressedGlass)
-            releasePressedGlass();
         PanePlank plank = mPanePlanks.remove(frame);
         if (plank == null) return;
         if (mPressedPlank == plank) mPressedPlank = null;
@@ -1584,71 +1566,25 @@ public class TerminalPaneController {
     }
 
     /**
-     * Attach the activity's glass supplier. Panes are re-dressed immediately, so a slider drag in
-     * the surface editor lands on every pane without rebuilding the tree.
+     * Attach the activity's glass supplier.
      */
     public void setSurfaceStyle(@Nullable PaneSurfaceStyle style) {
         mSurfaceStyle = style;
-        applyPaneGlass();
-    }
-
-    /**
-     * The radius every pane in this window wears: the terminal's own corner radius, glass or not,
-     * floating or docked, alone or split (see {@link PaneCornerRadius}). One number, so the slab,
-     * the frame's clip, the rim, the drag glow and the corner tab cannot round differently.
-     */
-    private float paneRadiusPx() {
-        return paneRadiusPx(mSurfaceStyle);
-    }
-
-    private float paneRadiusPx(@Nullable PaneSurfaceStyle style) {
-        float density = mHostView.getResources().getDisplayMetrics().density;
-        if (style == null)
-            return PaneGlass.radiusPx(null, density);
-        return PaneCornerRadius.radiusPx(style.paneCornerRadiusDp(),
-            style.paneGlassCornerRadiusPx(), density);
+        settlePaneCount();
     }
 
     private boolean paneGlassActive() {
         return PaneGlass.isActive(mSurfaceStyle);
     }
 
-    /** What the last {@link #applyPaneGlass()} shaped the panes for; a repeat re-shapes nothing. */
-    private int mDressedGlassPaneCount = -1;
+    /** The panes there were when {@link #settlePaneCount} last looked. */
+    private int mSettledPaneCount = -1;
 
-    /**
-     * The frames of {@code keys} in their order, skipping keys with none: the departure card
-     * pictures only the window leaving, not the panes of other windows or detached ones.
-     */
-    static <K, V> List<V> framesOf(@NonNull List<K> keys, @NonNull Map<K, V> lookup) {
-        List<V> out = new ArrayList<>(keys.size());
-        for (K key : keys) {
-            V frame = lookup.get(key);
-            if (frame != null) out.add(frame);
-        }
-        return out;
-    }
-
-    public void applyPaneGlass() {
-        float radiusPx = paneRadiusPx();
-        for (Map.Entry<TerminalSession, PaneContentFrame> entry : mPaneFrames.entrySet()) {
-            PaneContentFrame frame = entry.getValue();
-            PaneGlassBackdropView backdrop = frame.findViewById(R.id.terminal_pane_glass);
-            if (backdrop == null) continue;
-            // A widget's terminal stands on its widget's card, glass or not: the widget is its
-            // frame and wears the widget's own Glass switch.
-            if (hostedFloatOf(entry.getKey()) != null) {
-                if (backdrop.getVisibility() != View.GONE) backdrop.setVisibility(View.GONE);
-                continue;
-            }
-            if (!PaneGlass.apply(mSurfaceStyle, frame, backdrop, radiusPx, true))
-                releasePanePlank(frame);
-        }
-        // A pane that came or went since the last pass changes who owns the cursor.
-        if (mPaneFrames.size() != mDressedGlassPaneCount) {
-            mDressedGlassPaneCount = mPaneFrames.size();
-            updateActivePane();
-        }
+    /** A pane that came or went since the last look changes who owns the cursor. */
+    private void settlePaneCount() {
+        if (mPaneFrames.size() == mSettledPaneCount) return;
+        mSettledPaneCount = mPaneFrames.size();
+        updateActivePane();
     }
 
     private FrameLayout paneFrameFor(TerminalSession session) {
@@ -1673,10 +1609,7 @@ public class TerminalPaneController {
             mHost.configureAttachedPaneView(view, session, pinnedFontSizeOf(session));
             mPaneFrames.put(session, frame);
             mPaneViews.put(session, view);
-            PaneGlassBackdropView glass = frame.findViewById(R.id.terminal_pane_glass);
-            if (glass != null) mPaneGlassViews.put(session, glass);
-            PaneGlass.followLayout(glass);
-            applyPaneGlass();
+            settlePaneCount();
         } else {
             // A cached frame may still carry a half-finished entry animation's alpha/scale.
             resetFrameTransform(frame);
@@ -1774,12 +1707,6 @@ public class TerminalPaneController {
 
     private void detachPaneView(TerminalSession session) {
         FrameLayout frame = mPaneFrames.remove(session);
-        PaneGlassBackdropView glass = mPaneGlassViews.remove(session);
-        // The pane is closed or rebuilt: its slab and frame keys are never asked again.
-        if (mSurfaceStyle != null) {
-            if (glass != null) mSurfaceStyle.paneGlassForget(glass);
-            if (frame != null) mSurfaceStyle.paneGlassForget(frame);
-        }
         releasePanePlank(frame);
         mPaneViews.remove(session);
         if (frame != null && frame.getParent() instanceof ViewGroup)

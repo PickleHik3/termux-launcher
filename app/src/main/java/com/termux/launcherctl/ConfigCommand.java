@@ -16,7 +16,8 @@ import org.json.JSONObject;
  * {@code launcherctl config get|set|list}: the Settings registry over the API. Pure over a
  * registry and its applier, so the grammar is tested without a device. A {@code set} saves through
  * the registry and hands the Change to the applier, so the screen refreshes the way a Settings row
- * does; a bad value is a 400 naming the allowed range, the same as {@code layout}.
+ * does; a bad value is a 400 naming the allowed range, the same as {@code layout}. What the change
+ * took with it answers as {@code "also"}, and what the phone still has to give for it as {@code "note"}.
  *
  * <p>Request: {@code {"op":"get|set|list|export|apply","id":"terminal.contrast","value":"harder"}};
  * {@code export} and {@code apply} are {@link ConfigFileCommand}; {@code list} with {@code "format":"text"} answers {@code id = value} lines in {@link #TEXT}.</p>
@@ -69,7 +70,13 @@ public final class ConfigCommand {
                 if (refusal != null) return error("invalid_value", refusal.reason, refusal.allowed);
                 SettingsRegistry.Change change = outcome.change();
                 applier.apply(change);
-                return ok().put("id", id).put("old", change.oldValue).put("value", change.newValue);
+                JSONObject answer = ok().put("id", id).put("old", change.oldValue).put("value", change.newValue);
+                if (!change.along.isEmpty()) {
+                    JSONObject also = new JSONObject();
+                    for (SettingsRegistry.Change each : change.along) also.put(each.id, each.newValue);
+                    answer.put("also", also);
+                }
+                return change.missing == null ? answer : answer.put("note", change.missing);
             }
             case "list":
                 return "text".equals(request.optString("format", "")) ? listText(registry)

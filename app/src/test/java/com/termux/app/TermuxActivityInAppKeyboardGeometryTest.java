@@ -929,9 +929,59 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         return desktop;
     }
 
+    // ---- What the Dock's ink is chosen on ------------------------------------------------------
+
+    /** Every time the Dock chooses its ink it tells the letters: here that says how the ground stood just then. */
+    private java.util.List<Float> stackWhereTheDockChoseItsInk() {
+        java.util.List<Float> stood = new java.util.ArrayList<>();
+        Object ground = ReflectionHelpers.getField(mActivity, "mGround");
+        ReflectionHelpers.<com.termux.app.controlbar.ControlBar>getField(mActivity, "mControlBar").setAzInkListener(
+            () -> stood.add(ReflectionHelpers.<Float>getField(ground, "mStackPosition")));
+        return stood;
+    }
+
+    /** A slide between Home and the Assistant brings the arriving page's ink along: a picture that rests meanwhile changes none. */
+    @Test
+    public void aPictureThatRestsDuringASlideLeavesTheDocksInk() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        java.util.List<Float> chosen = stackWhereTheDockChoseItsInk();
+        com.termux.app.chrome.WallpaperPan.Host picture = ReflectionHelpers.getField(
+            ReflectionHelpers.getField(mActivity, "mWallpaperPan"), "mHost");
+        com.termux.app.place.PageSlide slide = ReflectionHelpers.getField(mActivity, "mPageSlide");
+        slide.begin(end(PageKind.HOME), end(PageKind.ASSISTANT), 0);
+        picture.restsAt(40f, 0f);
+        assertEquals(0, chosen.size());
+        slide.land(0);
+        picture.restsAt(80f, 0f);
+        assertTrue("at rest it is chosen on the part that shows", chosen.size() > 0);
+    }
+
+    private com.termux.app.place.PageSlide.End end(PageKind page) {
+        return new com.termux.app.place.PageSlide.End(
+            ReflectionHelpers.callInstanceMethod(mActivity, "endpointPageOf",
+                ReflectionHelpers.ClassParameter.from(PageKind.class, page)),
+            ReflectionHelpers.callInstanceMethod(mActivity, "pageLayoutOf",
+                ReflectionHelpers.ClassParameter.from(PageKind.class, page)));
+    }
+
+    /** A jump to a Workspace: the picture rests in the same step, and the ink is chosen on the Workspace's tint. */
+    @Test
+    public void aJumpTellsTheGroundBeforeThePicture() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        com.termux.app.chrome.ChromeRenderer chrome = ReflectionHelpers.getField(mActivity, "mChrome");
+        chrome.ink().standOn(999, 999);
+        java.util.List<Float> chosen = stackWhereTheDockChoseItsInk();
+        com.termux.app.tiling.desktop.TilingDesktop.StackWatcher watcher =
+            ReflectionHelpers.getField(desktop, "mStackWatcher");
+        watcher.moveStack(1f, ReflectionHelpers.getField(desktop, "mStackStep"), 0, 1);
+        assertEquals(java.util.Collections.singletonList(1f), chosen);
+    }
+
+    /** The other kind of place was in front before. */
     private void frontCommitted(@androidx.annotation.NonNull com.termux.app.tiling.Place place) {
         ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class, place));
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class, place),
+            ReflectionHelpers.ClassParameter.from(boolean.class, !place.isHome()));
     }
 
     private boolean keyboardFloating() {
@@ -982,9 +1032,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals("remembered up, away for Home", KeyboardOwner.Memory.UP_AWAY_HOME,
             ownerStore().read());
 
-        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
-            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
-                com.termux.app.tiling.Place.workspace(1)));
+        frontCommitted(com.termux.app.tiling.Place.workspace(1));
         assertTrue("the Workspace brings it back", mController.isVisible());
         assertEquals(KeyboardOwner.Memory.UP, ownerStore().read());
     }
@@ -1162,7 +1210,8 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater());
         panes.setHomeFloatLayer(new com.termux.app.terminal.HomeFloatLayer(mActivity));
         ReflectionHelpers.setField(mActivity, "mPaneController", panes);
-        ReflectionHelpers.setField(mActivity, "mLastWallPage", com.termux.app.page.PageKind.HOME);
+        ReflectionHelpers.<com.termux.app.page.RestingPage>getField(mActivity, "mResting")
+            .rest(com.termux.app.page.PageKind.HOME, com.termux.app.page.RestingPage.NO_HOME_PAGE);
         View built = mActivity.findViewById(R.id.docked_keyboard_host);
         ViewGroup window = (ViewGroup) built.getParent();
         int at = window.indexOfChild(built);

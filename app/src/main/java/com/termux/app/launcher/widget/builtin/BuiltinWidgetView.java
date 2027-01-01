@@ -222,6 +222,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
         @Nullable com.termux.app.terminal.PaneSurfaceStyle widgetGlassStyle();
         /** The Look's "Widgets on glass" switch: what a widget that follows the page wears. */
         default boolean widgetsOnGlass() { return false; }
+        /** How far into the picture the Home page {@code view} stands on rests, px, in front or not. */
+        default int acrossPx(@NonNull View view) { return 0; }
         /** {@code widget} is live on this page, or its switch flipped; idempotent. */
         void addGlassWidget(@NonNull BuiltinWidgetView widget);
         void removeGlassWidget(@NonNull BuiltinWidgetView widget);
@@ -291,7 +293,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
     /** The wallpaper under a Bare widget, as measured: what its inks and rows stand on. */
     private int bareGround;
     /** The laid-out origin and size the ink was last asked at; see {@link #remeasureIfMoved}. */
-    private final int[] inkAsked = new int[4];
+    private final int[] inkAsked = new int[5];
     private boolean inkAskedSet;
     private final int[] inkNow = new int[2];
     private final int[] inkNowRoot = new int[2];
@@ -1101,13 +1103,15 @@ public abstract class BuiltinWidgetView extends FrameLayout
             ? ((com.termux.app.chrome.LookGlassStyle) look).followedSpec() : null;
     }
 
-    /** The widget band of the Look fed, or null where there is no chrome to ask (a test, a picker). */
+    /** The widget band of the Look fed, on this page, or null where there is no chrome to ask (a test, a picker). */
     @Nullable
-    private static com.termux.app.chrome.WidgetInkSource inkSource(
+    private com.termux.app.chrome.WidgetInkSource inkSource(
             @Nullable com.termux.app.terminal.PaneSurfaceStyle source) {
         return source instanceof com.termux.app.chrome.WidgetInkSource
-            ? (com.termux.app.chrome.WidgetInkSource) source : null;
+            ? ((com.termux.app.chrome.WidgetInkSource) source).across(acrossPx()) : null;
     }
+
+    private int acrossPx() { return glassSource == null ? 0 : glassSource.acrossPx(this); }
 
     /**
      * Asks the widget band ({@link com.termux.app.chrome.ChromeInk#widget}) what this card needs
@@ -1192,6 +1196,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
         inkAsked[1] = skin.originY();
         inkAsked[2] = getWidth();
         inkAsked[3] = getHeight();
+        inkAsked[4] = acrossPx();
         inkAskedSet = true;
     }
 
@@ -1200,11 +1205,11 @@ public abstract class BuiltinWidgetView extends FrameLayout
      * with its own frame unchanged, under ancestors that settle after it, is judged on the wallpaper
      * where it stands. Never for a slide or a transform (the laid-out origin ignores them).
      */
-    private void remeasureIfMoved() {
+    public final void remeasureIfMoved() {
         if (!inkAskedSet || preview || getWidth() <= 0 || getHeight() <= 0) return;
         com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(this, inkNow, inkNowRoot);
         if (inkNow[0] != inkAsked[0] || inkNow[1] != inkAsked[1]
-            || getWidth() != inkAsked[2] || getHeight() != inkAsked[3]) remeasureInk();
+            || getWidth() != inkAsked[2] || getHeight() != inkAsked[3] || acrossPx() != inkAsked[4]) remeasureInk();
     }
 
     private void remeasureInk() {
@@ -1229,7 +1234,18 @@ public abstract class BuiltinWidgetView extends FrameLayout
     protected final int wallpaperBehind() {
         com.termux.app.chrome.WidgetInkSource ink = preview ? null : inkSource(fedLook);
         if (ink == null || !skin.place(this)) return groundSurface();
-        int wallpaper = ink.widgetWallpaper(skin.rect());
+        return asDrawn(ink, ink.widgetWallpaper(skin.rect()));
+    }
+
+    /** {@link #wallpaperBehind} where text in {@code foreground} reads worst on it. */
+    protected final int textWallpaperBehind(int foreground) {
+        com.termux.app.chrome.WidgetInkSource ink = preview ? null : inkSource(fedLook);
+        if (ink == null || !skin.place(this)) return groundSurface();
+        return asDrawn(ink, ink.widgetTextWallpaper(skin.rect(), foreground));
+    }
+
+    /** {@code wallpaper} as the card's glass draws it. */
+    private int asDrawn(@NonNull com.termux.app.chrome.WidgetInkSource ink, int wallpaper) {
         android.graphics.ColorMatrix evenOut = wornLook == null ? null : ink.widgetEvenOut(skin.rect());
         return evenOut == null ? wallpaper : com.termux.app.chrome.EvenOutMatrix.applyTo(evenOut, wallpaper);
     }

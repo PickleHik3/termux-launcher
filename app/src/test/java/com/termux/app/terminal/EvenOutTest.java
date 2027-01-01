@@ -12,6 +12,7 @@ import com.google.android.material.color.utilities.ColorUtils;
 import com.google.android.material.color.utilities.Hct;
 import com.termux.app.chrome.ChromeInk;
 import com.termux.app.chrome.EvenOut;
+import com.termux.app.chrome.EvenOutEnds;
 import com.termux.app.chrome.GlassBackdropCache;
 import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
 
@@ -59,7 +60,7 @@ public class EvenOutTest {
         StringBuilder log = new StringBuilder("ceiling " + ceiling.tone + "\n");
         for (EvenOut.PairLimit limit : ceiling.pairs) log.append("  ").append(limit).append('\n');
         EvenOut.Mapping mapping = EvenOut.map(cloud(), ceiling, PALE, level);
-        EvenOut.BandEnds ends = EvenOut.bandEnds(mapping, Color.TRANSPARENT, Color.TRANSPARENT);
+        EvenOutEnds ends = EvenOutEnds.of(mapping);
         log.append(String.format("band %.1f..%.1f, mean -> %.1f\n", mapping.dstLo, mapping.dstHi,
             mapping.apply(39.5d)));
         System.out.print(log);
@@ -113,9 +114,9 @@ public class EvenOutTest {
         assertTrue(floor.tone > 50d);
         assertTrue(mapping.dstLo >= floor.tone - 1e-9);
         assertTrue(mapping.dstHi - mapping.dstLo <= level.evenOutWidth + 1e-9);
-        EvenOut.BandEnds ends = EvenOut.bandEnds(mapping, Color.TRANSPARENT, Color.TRANSPARENT);
-        assertEquals(ends.darkest, EvenOut.worstEnd(ends, DARK));
-        assertEquals(ends.lightest, EvenOut.worstEnd(ends, PALE));
+        EvenOutEnds ends = EvenOutEnds.of(mapping);
+        assertEquals(ends.darkest, ends.worstFor(DARK));
+        assertEquals(ends.lightest, ends.worstFor(PALE));
     }
 
     /**
@@ -138,8 +139,7 @@ public class EvenOutTest {
                     pale ? 0xFF0A0A0A : 0xFFF5F5F5, null);
                 EvenOut.Mapping mapping = EvenOut.map(wall, EvenOut.ceiling(recipe, chosen, level),
                     chosen, level);
-                int worst = EvenOut.worstEnd(
-                    EvenOut.bandEnds(mapping, Color.TRANSPARENT, Color.TRANSPARENT), chosen);
+                int worst = EvenOutEnds.of(mapping).worstFor(chosen);
                 Properties built = MaterialTerminalColorScheme.build(seeds, level, worst, current);
                 assertEquals("mean " + mean + " current " + current + " worst "
                     + Integer.toHexString(worst), chosen,
@@ -183,8 +183,8 @@ public class EvenOutTest {
                 EvenOut.Ceiling ceiling = EvenOut.ceiling(palette, polarity, level);
                 GlassBackdropCache.Lightness wall = pale ? stats(20d, 55d, 90d) : stats(10d, 45d, 80d);
                 EvenOut.Mapping mapping = EvenOut.map(wall, ceiling, polarity, level);
-                EvenOut.BandEnds ends = EvenOut.bandEnds(mapping, Color.TRANSPARENT, Color.TRANSPARENT);
-                double groundTone = ColorUtils.lstarFromArgb(EvenOut.worstEnd(ends, polarity));
+                EvenOutEnds ends = EvenOutEnds.of(mapping);
+                double groundTone = ColorUtils.lstarFromArgb(ends.worstFor(polarity));
                 assertFalse(level + " " + polarity, ceiling.pairs.isEmpty());
                 for (EvenOut.PairLimit limit : ceiling.pairs) {
                     // Red and blue are held by the panel pair only on glass (ADR 0014, decided

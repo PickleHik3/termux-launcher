@@ -3,7 +3,6 @@
 <resources>
     <string name="assistant_agents_title">Outros agentes</string>
     <string name="assistant_agents_line">Converse com Claude Code, Codex, OpenCode ou pi na página do Assistente, ou deixe o Assistente passar trabalho para eles.</string>
-    <string name="assistant_agents_header">Agentes</string>
     <string name="assistant_agents_installed">Instalados</string>
     <string name="assistant_agents_none">Nenhum</string>
     <string name="assistant_agent_open">abrir o chat dele</string>
@@ -25,4 +24,10 @@
     <string name="assistant_agent_open_again">Abrir de novo</string>
     <string name="assistant_agent_sign_in_failed">O login não foi concluído</string>
     <string name="assistant_agent_account">Com a sua conta do %s</string>
+    <string name="assistant_model_search">Buscar modelos</string>
+    <string name="assistant_model_none">Nenhum modelo</string>
+    <string name="assistant_effort_off">Desativado</string>
+    <string name="assistant_effort_minimal">Mínimo</string>
+    <string name="assistant_effort_xhigh">Muito alto</string>
+    <string name="assistant_effort_max">Máximo</string>
 </resources>

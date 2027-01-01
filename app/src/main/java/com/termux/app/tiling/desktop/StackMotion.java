@@ -49,14 +49,14 @@ public final class StackMotion {
     }
 
     /**
-     * The motion of one move from {@code fromPosition} to {@code toLevel} when moves look like
+     * The motion of one move from {@code fromPosition} to {@code toPosition} when moves look like
      * {@code kind}: a jump across several places (more than one level away) is a short fade to the
      * destination, so the places in between are never shown and stay cold (live pane residency,
      * the developer's round 2). A move to a neighbour keeps {@code kind}.
      */
-    public static Kind kindForMove(Kind kind, float fromPosition, int toLevel) {
+    public static Kind kindForMove(Kind kind, float fromPosition, float toPosition) {
         if (kind == Kind.FADE) return Kind.FADE;
-        return Math.abs(toLevel - fromPosition) > 1f ? Kind.FADE : kind;
+        return Math.abs(toPosition - fromPosition) > 1f ? Kind.FADE : kind;
     }
 
     /** How long a move of {@code kind} runs at the chosen Animation speed, in ms. */

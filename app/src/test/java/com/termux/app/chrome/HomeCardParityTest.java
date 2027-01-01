@@ -1,8 +1,9 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -10,7 +11,6 @@ import android.app.Application;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.view.View;
 
@@ -60,6 +60,7 @@ public class HomeCardParityTest {
     @NonNull private PaneSurfaceStyle terminalStyle(@Nullable LookGlassStyle lookGlass) {
         return new PaneSurfaceStyle() {
             @Override public boolean isPaneGlassActive() { return true; }
+            @Override public int paneGlassBlurDp() { return 0; }
             @Override public Bitmap paneGlassBlurFrame() {
                 return Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
             }
@@ -108,18 +109,21 @@ public class HomeCardParityTest {
     }
 
     @Test
-    public void theAiPaneWearsTheWidgetCardWhereTheLooksGlassIsNotReady() {
-        // The terminal's glass is on, but the Look's frame is not resident (no wallpaper frame):
-        // a Home card wears its solid card there, and so does the pane.
+    public void theAssistantsPageHasNoFrameAndTheWidgetCardsColourWhereTheLooksGlassIsNotReady() {
+        // The terminal's glass is on, but the Look's frame is not resident (no wallpaper frame): a Home card wears its solid
+        // card there, and the page is that colour from one end of the screen to the other.
         Context themed = new android.view.ContextThemeWrapper(context,
             com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
-        AssistantPageView pane = new AssistantPageView(themed);
+        int[] ground = {0};
+        AssistantPageView pane = new AssistantPageView(themed, new com.termux.app.page.PageHost() {
+            @Override public void fieldFocusChanged(boolean focused) { }
+            @Override public void ground(int colour) { ground[0] = colour; }
+        });
         pane.applyStyle(terminalStyle(look));
-        assertTrue(pane.getBackground() instanceof GradientDrawable);
-        GradientDrawable ground = (GradientDrawable) pane.getBackground();
-        assertNotNull(ground.getColor());
+        assertNull("no card of its own", pane.getBackground());
+        assertFalse(pane.framed());
         // The side follows the chrome's ink polarity, as a widget card's does.
         boolean pale = look.widgetPolarity() == ChromeInk.Polarity.PALE_INK;
-        assertEquals(HomeCardSkin.card(themed, pale), ground.getColor().getDefaultColor());
+        assertEquals(HomeCardSkin.card(themed, pale), ground[0]);
     }
 }

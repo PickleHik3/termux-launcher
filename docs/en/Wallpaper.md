@@ -41,18 +41,23 @@ launcher; see [Look and themes](Look_And_Themes.md#glass).
 ## Frame it
 <!-- asked: how do i fit my photo to the screen | my wallpaper gets cut off at the edges | frame picture -->
 
-Placing a picture has its own framing step: tap the crop glyph on the Wallpaper card. The middle
+A picture you choose with **+** on the Wallpaper card opens in its own framing step. The middle
 of the dotted overlay is what Home's first page shows at rest (and the lock screen); the dotted
 lines show how far the picture reaches beyond it on each side, the room the wallpaper travels into
-as you move. It works the same for photos, videos, shaders and Depth effects photos.
+as you move. Pinch to zoom: the further out, the less room is left and the less each swipe moves the
+wallpaper, until Home shows the whole photo and it stands still. Zoomed in, more pages, windows and
+Workspaces show a part of their own. It works the same for photos, videos and Depth effects photos; a
+shader over a photo keeps its own steps.
 
 ## Parallax
 <!-- asked: how do i stop the background from sliding | my wallpaper does not move when i swipe pages | stop background slide -->
 
-Turning Home's pages slides the wallpaper sideways, and moving down the stack drifts it a little.
-**Parallax** on the Wallpaper card (also **Settings → Home → Wallpaper parallax**) turns it off. A
-side the picture does not reach past does not move that way. Only a wallpaper set through the
-launcher moves.
+Turning Home's pages, or swiping between a Workspace's windows, slides the wallpaper sideways, and moving down
+the stack drifts it a little. Each page, window and Workspace always shows the same part of the picture.
+A photo opens larger for this, up to 1.4 times, with Home on its middle, so there is something left to show
+further along; the framing step is where you change that. **Parallax** on the Wallpaper card (also **Settings → Home → Wallpaper parallax**) turns it off, and the photo
+goes back to the size you framed it in. A side the picture does not reach past does not move that way. Only a
+wallpaper set through the launcher moves.
 
 ## Depth effects
 <!-- asked: how do i put a clock behind my photo | i cant move the clock on my wallpaper | wallpaper clock | put a widget behind the subject -->
@@ -73,7 +78,8 @@ Everything is on the Depth effects card:
 - **The widget itself**: drag it anywhere on the picture (it lands on the middle when you let go
   near it). Pull the bracket at its corner, or pinch it with two fingers, to make it bigger or
   smaller. Behind the subject it is part of the wallpaper: it shows what the widget shows (the
-  launcher's own without their glass card) and takes no touches outside edit mode.
+  launcher's own without their glass card) and takes no touches outside edit mode. It shows on Home
+  and on the Assistant's page, and fades out on the way to a Workspace.
 - **Tilt** moves the layers as you tilt the phone, on Home pages: the subject most, the widget
   less and the background least, all the same way. **Strength** sets how far. Off by default.
 - **Lock screen** puts the layered picture on the lock screen too.

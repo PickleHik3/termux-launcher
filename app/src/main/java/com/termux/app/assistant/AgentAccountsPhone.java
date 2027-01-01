@@ -134,6 +134,11 @@ final class AgentAccountsPhone implements AgentAccounts.Phone {
     @Override
     public void signedIn(@NonNull CodingAgent agent) {
         AssistantEngine.getInstance(app).signedIn(agent);
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            AgentModelLists models = AgentModelLists.getInstance(app);
+            models.forget(agent);
+            models.look(agent);
+        });
     }
 
     private static final class Terminal implements AgentAccounts.Terminal {

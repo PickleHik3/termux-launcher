@@ -76,12 +76,11 @@ public class HomeRemoveUndoTest {
             ReflectionHelpers.ClassParameter.from(float.class, y),
             ReflectionHelpers.ClassParameter.from(float.class, x),
             ReflectionHelpers.ClassParameter.from(float.class, y));
-        Object edit = ReflectionHelpers.getField(fixture.controller, "edit");
-        assertNotNull("the icon lifted", edit);
+        HomeDrag.Item drag = drag(fixture);
+        assertNotNull("the icon lifted", drag);
         // The finger over Remove, as the drag's hit test leaves it.
-        ReflectionHelpers.setField(edit, "dropTarget", 0);
-        ReflectionHelpers.setField(fixture.controller, "dropKinds",
-            Collections.singletonList(HomeDropTargets.Target.REMOVE));
+        drag.overTarget = 0;
+        drag.targets = Collections.singletonList(HomeDropTargets.Target.REMOVE);
         ReflectionHelpers.callInstanceMethod(fixture.controller, "endMoveDrag",
             ReflectionHelpers.ClassParameter.from(boolean.class, false));
         idle();
@@ -117,10 +116,8 @@ public class HomeRemoveUndoTest {
             ReflectionHelpers.ClassParameter.from(float.class, x - 200f),
             ReflectionHelpers.ClassParameter.from(float.class, y - 200f));
         assertEquals("the drag brings up Remove, and no Uninstall",
-            Collections.singletonList(HomeDropTargets.Target.REMOVE),
-            ReflectionHelpers.getField(fixture.controller, "dropKinds"));
-        ReflectionHelpers.setField(ReflectionHelpers.getField(fixture.controller, "edit"),
-            "dropTarget", 0);
+            Collections.singletonList(HomeDropTargets.Target.REMOVE), drag(fixture).targets);
+        drag(fixture).overTarget = 0;
         ReflectionHelpers.callInstanceMethod(fixture.controller, "endMoveDrag",
             ReflectionHelpers.ClassParameter.from(boolean.class, false));
         idle();
@@ -159,10 +156,8 @@ public class HomeRemoveUndoTest {
             ReflectionHelpers.ClassParameter.from(float.class, y));
         assertTrue("the app came out of the folder", (Boolean) carried);
         assertFalse("taking one of two out dissolved the folder", repository.get(folder).isFolder());
-        Object edit = ReflectionHelpers.getField(fixture.controller, "edit");
-        ReflectionHelpers.setField(edit, "dropTarget", 0);
-        ReflectionHelpers.setField(fixture.controller, "dropKinds",
-            Collections.singletonList(HomeDropTargets.Target.REMOVE));
+        drag(fixture).overTarget = 0;
+        drag(fixture).targets = Collections.singletonList(HomeDropTargets.Target.REMOVE);
         ReflectionHelpers.callInstanceMethod(fixture.controller, "endMoveDrag",
             ReflectionHelpers.ClassParameter.from(boolean.class, false));
         idle();
@@ -243,10 +238,8 @@ public class HomeRemoveUndoTest {
             ReflectionHelpers.ClassParameter.from(float.class, x),
             ReflectionHelpers.ClassParameter.from(float.class, y)));
         assertFalse("the folder dissolved into Notes", repository.get(folder).isFolder());
-        Object edit = ReflectionHelpers.getField(fixture.controller, "edit");
-        int placed = (Integer) ReflectionHelpers.getField(edit, "appWidgetId");
-        ReflectionHelpers.setField(edit, "moveCandidate",
-            new WidgetEditPolicy.Candidate(cell(0, 2), true));
+        int placed = drag(fixture).id;
+        drag(fixture).candidate = new WidgetEditPolicy.Candidate(cell(0, 2), true);
         ReflectionHelpers.callInstanceMethod(fixture.controller, "endMoveDrag",
             ReflectionHelpers.ClassParameter.from(boolean.class, false));
         idle();
@@ -262,6 +255,11 @@ public class HomeRemoveUndoTest {
         assertEquals(MAIL.stableId(), back.folderApps().get(0).stableId());
         assertFalse("Mail is not also an icon on Home", repository.records().stream().anyMatch(
             r -> r.appRef() != null && MAIL.packageName.equals(r.appRef().packageName)));
+    }
+
+    /** What the finger carries. */
+    private static HomeDrag.Item drag(Fixture fixture) {
+        return ReflectionHelpers.getField(fixture.controller, "inHand");
     }
 
     private static void idle() {
@@ -297,7 +295,7 @@ public class HomeRemoveUndoTest {
                 @Override public void captureWidgetSurfaceOrigin() { }
                 @Override public void restoreWidgetSurfaceOrigin() { }
             });
-            ReflectionHelpers.setField(controller, "currentPage", 2);
+            controller.setCurrentPage(2);
             controller.onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
             layOut();
             assertEquals(3, repository.pageCount());

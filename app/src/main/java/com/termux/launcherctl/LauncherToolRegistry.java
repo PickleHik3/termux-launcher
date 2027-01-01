@@ -251,7 +251,7 @@ public final class LauncherToolRegistry {
                 // A page change is its own read-out: the page slides in. Naming it on the pill
                 // ("Go to Widgets" over Home) was clutter, and wrong (developer, 2026-10-31).
                 TOOL_WALL_GO, TOOL_WALL_WIDGETS, TOOL_WALL_TERMINAL, TOOL_WALL_DISPLAY,
-                TOOL_WALL_ASSISTANT, TOOL_ASSISTANT_CHATS, TOOL_ASSISTANT_NEW_CHAT,
+                TOOL_WALL_ASSISTANT, TOOL_ASSISTANT_CALL, TOOL_ASSISTANT_CHATS, TOOL_ASSISTANT_NEW_CHAT,
                 TOOL_ASSISTANT_SHARE_TERMINAL, TOOL_ASSISTANT_MODEL,
                 TOOL_PANE_FOCUS_LEFT, TOOL_PANE_FOCUS_RIGHT, TOOL_PANE_FOCUS_UP, TOOL_PANE_FOCUS_DOWN,
                 TOOL_WINDOW_NEW, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS,
@@ -485,6 +485,8 @@ public final class LauncherToolRegistry {
     public static final String TOOL_WALL_TERMINAL = "wall.terminal";
     public static final String TOOL_WALL_DISPLAY = "wall.display";
     public static final String TOOL_WALL_ASSISTANT = "wall.assistant";
+    /** The Assistant comes over what is in front, which it sees. */
+    public static final String TOOL_ASSISTANT_CALL = "assistant.call";
     /** The Assistant's page comes forward for each: its chats, a new one, a terminal to share, the model. */
     public static final String TOOL_ASSISTANT_CHATS = "assistant.chats";
     public static final String TOOL_ASSISTANT_NEW_CHAT = "assistant.new_chat";
@@ -817,6 +819,10 @@ public final class LauncherToolRegistry {
             "Show the Assistant page, adding it first when there is none.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_wall_assistant, R.string.tool_desc_wall_assistant, null);
+        addUi(map, TOOL_ASSISTANT_CALL,
+            "Call the Assistant over what is in front: its text field takes the Dock, and it sees the panes on the screen.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WALL, R.string.tool_assistant_call, R.string.tool_desc_assistant_call, null);
         addUi(map, TOOL_ASSISTANT_CHATS,
             "Show the Assistant's chats.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
@@ -840,14 +846,14 @@ public final class LauncherToolRegistry {
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_KEYBOARD, R.string.tool_mouse_toggle, R.string.tool_desc_mouse_toggle, null);
 
-        // Terminal view actions. These act on the focused shell or its view, so
-        // they all require a current session.
+        // Terminal view actions. These act on the focused shell or its view, so all but the
+        // keyboard's toggle, which Home has too, require a current session.
         addUi(map, TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD,
             "Show or hide the keyboard.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, R.string.tool_terminal_toggle_soft_keyboard, R.string.tool_desc_terminal_toggle_soft_keyboard,
-            null, REQUIRES_SESSION);
+            null, ON_EVERY_PLACE);
         // Layout hot-swap. Unbound by default on purpose: cycling is only useful once the user
         // has put a second layout in the ring, and a default chord would spend one of the few
         // free Ctrl+Alt letters on an action most installs never reach for.
@@ -998,7 +1004,8 @@ public final class LauncherToolRegistry {
             // Ctrl+Shift+V is what every desktop terminal pastes with, so a hardware keyboard
             // gets it too.
             Collections.singletonList(Binding.of("ctrl+shift+v")),
-            REQUIRES_SESSION);
+            // On Home it goes into Search, where typing goes.
+            ON_EVERY_PLACE);
 
         // Classic plumbing, offered nowhere: the classic palette's jump and rename rows and
         // scripts still run them. They go with the classic panes (action-set-2026-12-08.md).
@@ -1409,6 +1416,8 @@ public final class LauncherToolRegistry {
         context.isInAppKeyboardEnabled()
             ? Availability.available()
             : Availability.unavailable(R.string.palette_unavailable_no_in_app_keyboard);
+
+    private static final AvailabilityPredicate ON_EVERY_PLACE = context -> Availability.available();
 
     private static final AvailabilityPredicate REQUIRES_SESSION = context ->
         context.hasCurrentSession()

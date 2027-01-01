@@ -94,53 +94,46 @@ public final class KeyboardMove {
     }
 
     /**
-     * One move of the reveal, and where it stands at any time. Starting again from the middle starts
-     * from the reveal drawn now, so a move turned round never jumps. Allocates nothing.
+     * One move of the reveal, and where it stands at any time after its start. Starting again from the
+     * middle starts from the reveal it last answered, so a move turned round never jumps. Allocates nothing.
      */
     public static final class Run {
         private float mFrom;
         private float mTo;
-        private long mStartMs;
+        /** The reveal last answered: what is drawn. */
+        private float mShown;
         private long mDurationMs;
 
         /** A run standing at {@code reveal}. */
         public Run(float reveal) {
-            mFrom = clamp01(reveal);
-            mTo = mFrom;
+            set(reveal);
         }
 
         /** Stands at {@code reveal} at once (a drag sets it under the finger). */
         public void set(float reveal) {
             mFrom = clamp01(reveal);
             mTo = mFrom;
+            mShown = mFrom;
             mDurationMs = 0L;
         }
 
         /**
-         * Moves to up ({@code open}) or down from where it stands at {@code nowMs}, over the share
+         * Moves to up ({@code open}) or down from the reveal drawn last, over the share
          * of the move left ({@link KeyboardMove#durationMs(float, boolean)}). With {@code jump}
          * (reduced motion, animators off) it lands at once.
          */
-        public void start(boolean open, long nowMs, boolean jump) {
-            float from = revealAt(nowMs);
-            mFrom = from;
+        public void start(boolean open, boolean jump) {
+            mFrom = mShown;
             mTo = open ? 1f : 0f;
-            mStartMs = nowMs;
-            mDurationMs = jump ? 0L : KeyboardMove.durationMs(from, open);
+            mDurationMs = jump ? 0L : KeyboardMove.durationMs(mFrom, open);
         }
 
-        /** The reveal at {@code nowMs}, 0 down to 1 up, on {@link KeyboardMove#CURVE}. */
-        public float revealAt(long nowMs) {
-            if (mDurationMs <= 0L) return mTo;
-            long elapsed = nowMs - mStartMs;
-            if (elapsed >= mDurationMs) return mTo;
-            if (elapsed <= 0L) return mFrom;
-            return mFrom + (mTo - mFrom) * CURVE.at(elapsed / (float) mDurationMs);
-        }
-
-        /** Whether the move has reached its end by {@code nowMs}. */
-        public boolean doneAt(long nowMs) {
-            return mDurationMs <= 0L || nowMs - mStartMs >= mDurationMs;
+        /** The reveal to draw {@code sinceMs} after the start, 0 down to 1 up, on {@link KeyboardMove#CURVE}. */
+        public float revealAt(long sinceMs) {
+            if (sinceMs >= mDurationMs) mShown = mTo;
+            else if (sinceMs <= 0L) mShown = mFrom;
+            else mShown = mFrom + (mTo - mFrom) * CURVE.at(sinceMs / (float) mDurationMs);
+            return mShown;
         }
 
         /** Whether it is going up. */

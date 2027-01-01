@@ -1,6 +1,8 @@
 package com.termux.app.theme;
 
 import android.app.Activity;
+import android.content.Context;
+import android.view.ContextThemeWrapper;
 
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
@@ -82,6 +84,22 @@ public final class TermuxThemeManager {
     }
 
     /**
+     * {@link #wearLauncherTheme} for a card with no activity (the Assistant's over other apps): {@code app}, the
+     * application's context, in the day or night and the colours the launcher wears.
+     */
+    @NonNull
+    public static Context launcherTheme(@NonNull Context app) {
+        ContextThemeWrapper themed = new ContextThemeWrapper(app, com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        com.termux.shared.theme.NightMode mode = com.termux.shared.theme.NightMode.getAppNightMode();
+        if (mode != com.termux.shared.theme.NightMode.SYSTEM) {
+            themed.applyOverrideConfiguration(com.termux.shared.theme.NightMode.only(mode.forcesNight()));
+        }
+        Context worn = AppOnlyWallpaperColors.wrap(themed);
+        layBlack(worn);
+        return worn;
+    }
+
+    /**
      * Every activity's last theming step, called straight after {@code setTheme}.
      *
      * <p>Dynamic Material remains the default path. When the user has handed the chrome to the
@@ -104,14 +122,7 @@ public final class TermuxThemeManager {
                 requestSeed(activity);
             }
         }
-        // Black (decided 2026-11-28): the dark theme on true-black surfaces, over whatever colours
-        // were laid on above; the accents stay theirs. Never over a light palette (a light terminal
-        // scheme the chrome follows sets its own brightness): its dark ink would stand on black.
-        if (laysBlack(com.termux.shared.theme.NightMode.getAppNightMode(),
-                com.google.android.material.color.MaterialColors.getColor(activity,
-                    com.google.android.material.R.attr.colorSurface, 0xFF000000))) {
-            activity.getTheme().applyStyle(com.termux.R.style.ThemeOverlay_Termux_Black, true);
-        }
+        layBlack(activity);
         // What was decided, not whether the load succeeded: a load that fails must not make every
         // check after it see a move and recreate again.
         synchronized (THEMED_SEED) {
@@ -127,6 +138,19 @@ public final class TermuxThemeManager {
     public static boolean laysBlack(@androidx.annotation.Nullable com.termux.shared.theme.NightMode mode,
                                     int surface) {
         return wearsBlack(mode) && SchemeTone.isDark(surface);
+    }
+
+    /**
+     * Black (decided 2026-11-28): the dark theme on true-black surfaces, over whatever colours were laid on before; the
+     * accents stay theirs. Never over a light palette (a light terminal scheme the chrome follows sets its own
+     * brightness): its dark ink would stand on black.
+     */
+    private static void layBlack(@NonNull Context themed) {
+        if (laysBlack(com.termux.shared.theme.NightMode.getAppNightMode(),
+                com.google.android.material.color.MaterialColors.getColor(themed,
+                    com.google.android.material.R.attr.colorSurface, 0xFF000000))) {
+            themed.getTheme().applyStyle(com.termux.R.style.ThemeOverlay_Termux_Black, true);
+        }
     }
 
     /** Whether the app's night mode is Black: true-black surfaces over the dark theme. */

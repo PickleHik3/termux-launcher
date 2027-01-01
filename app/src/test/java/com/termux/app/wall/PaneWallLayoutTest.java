@@ -2128,4 +2128,80 @@ public class PaneWallLayoutTest {
         assertTrue("it is pulled past the wall's end", widgets.getTranslationX() > 0f);
         assertEquals("no other page comes in", 1f, wall.shownShare(PageKind.HOME), EPS);
     }
+
+    /** What the finger moves instead of the wall, written down. */
+    private static final class Elsewhere implements com.termux.app.touch.ScreenDrag {
+        final List<String> heard = new ArrayList<>();
+
+        @Override public boolean begin(boolean sideways, int step) { heard.add("begin " + step); return sideways; }
+        @Override public boolean canStep(int step) { return true; }
+        @Override public float commitPx() { return 100f; }
+        @Override public void follow(float travelPx, float commitPx) { heard.add("follow " + Math.round(travelPx)); }
+        @Override public int end(float travelPx, float velocityPx, float commitPx) {
+            heard.add("end " + Math.round(travelPx));
+            return 0;
+        }
+        @Override public void cancel() { heard.add("cancel"); }
+    }
+
+    /** The Assistant beside a Workspace: a sideways drag on it is the tiling desktop's, and the wall stays at rest. */
+    @Test
+    public void aDragThatBelongsElsewhereMovesNothingOfTheWall() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
+        Elsewhere elsewhere = new Elsewhere();
+        wall.setListener(new PaneWallLayout.Listener() {
+            @Override public com.termux.app.touch.ScreenDrag dragElsewhere(PageKind page) {
+                return page == PageKind.HOME ? elsewhere : null;
+            }
+        });
+        wall.goTo(PageKind.HOME, false);
+        wall.beginDrag();
+        wall.dragTo(-200f);
+        wall.dragTo(-400f);
+        assertEquals("the wall stands", 0f, wall.offsetPx(), EPS);
+        wall.endDrag(0f);
+        assertEquals(Arrays.asList("begin 1", "follow -200", "follow -400", "end -400"), elsewhere.heard);
+        assertEquals(PageKind.HOME, wall.currentPage());
+        assertFalse(wall.isMoving());
+
+        elsewhere.heard.clear();
+        wall.beginDrag();
+        wall.dragTo(150f);
+        wall.cancelDrag();
+        assertEquals("a cancelled finger", Arrays.asList("begin -1", "follow 150", "cancel"), elsewhere.heard);
+
+        elsewhere.heard.clear();
+        wall.beginDrag();
+        wall.dragTo(150f);
+        wall.goTo(PageKind.TERMINAL, false);
+        assertEquals("the wall is sent on under it", Arrays.asList("begin -1", "follow 150", "cancel"), elsewhere.heard);
+        assertEquals(PageKind.TERMINAL, wall.currentPage());
+
+        elsewhere.heard.clear();
+        wall.beginDrag();
+        wall.dragTo(-WIDTH / 4f);
+        assertEquals("another page's drag is the wall's", -WIDTH / 4f, -Math.abs(wall.offsetPx()), EPS);
+        wall.cancelDrag();
+        assertEquals(Collections.emptyList(), elsewhere.heard);
+    }
+
+    /** A finger that catches the wall on its way keeps the wall: nothing else would bring it to rest. */
+    @Test
+    public void aSlideTheFingerCatchesStaysTheWalls() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
+        Elsewhere elsewhere = new Elsewhere();
+        wall.setListener(new PaneWallLayout.Listener() {
+            @Override public com.termux.app.touch.ScreenDrag dragElsewhere(PageKind page) { return elsewhere; }
+        });
+        wall.setReducedMotion(false);
+        wall.goTo(PageKind.TERMINAL, false);
+        wall.goTo(PageKind.HOME, true);
+        assertTrue("on its way", wall.offsetPx() != 0f);
+        wall.beginDrag();
+        wall.dragTo(-20f);
+        wall.setReducedMotion(true);
+        wall.endDrag(0f);
+        assertEquals(Collections.emptyList(), elsewhere.heard);
+        assertEquals("it comes to rest", 0f, wall.offsetPx(), EPS);
+    }
 }

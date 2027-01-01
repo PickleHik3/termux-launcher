@@ -313,7 +313,8 @@ public final class VoiceListeningIndicator implements VoiceCardEdit.Card {
      * indicator already has up is replaced; the host keeps reading on an indicator of its own, so a
      * dictation card stays as it is.
      */
-    public void showReading(@NonNull ReadingCallbacks callbacks, @NonNull String text, @NonNull String voice) {
+    public void showReading(@NonNull ReadingCallbacks callbacks, @NonNull String text, @NonNull String[] voices,
+                            @NonNull String voice) {
         if (card != null) hide();
         ViewGroup content = com.termux.app.window.WindowLayers.host(activity, com.termux.app.window.WindowLayer.NOTICES);
         if (content == null) return;
@@ -323,7 +324,7 @@ public final class VoiceListeningIndicator implements VoiceCardEdit.Card {
         readFractions();
         panelWidth = Math.max(dp(160), Math.min(dp(MAX_WIDTH_DP), room.width()));
         ReadAloudPanel body = new ReadAloudPanel(context, onSurface, onSurfaceVariant, accent, onAccent, raised,
-            text, voice, new ReadAloudPanel.Actions() {
+            text, voices, voice, new ReadAloudPanel.Actions() {
                 @Override
                 public void onPause() {
                     callbacks.onPause();
@@ -703,6 +704,12 @@ public final class VoiceListeningIndicator implements VoiceCardEdit.Card {
         VoiceTranscriptPanel view = panel;
         if (view == null) return;
         view.append(typed);
+    }
+
+    /** The words of the phrase being spoken as they stand; empty takes them away. See {@link VoiceTranscriptPanel#setHearing}. */
+    public void setHearing(@NonNull String words, int settled) {
+        VoiceTranscriptPanel view = panel;
+        if (view != null) view.setHearing(words, settled);
     }
 
     /** The session has ended and the one cleanup pass is running. */

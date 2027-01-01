@@ -57,8 +57,6 @@ final class KittenTtsRuntime implements TtsRuntime {
     static final String RUNTIME_NAME = "kitten-tts";
     /** The architecture the catalogue gives KittenTTS entries. */
     static final String ARCHITECTURE = "kitten-tts";
-    static final int SAMPLE_RATE = 24_000;
-
     static final String PREDICTOR_FILE = "kitten_predictor.tflite";
     static final String PROSODY_FILE = "kitten_prosody.tflite";
     static final String VOCODER_FILE = "kitten_vocoder.tflite";
@@ -102,11 +100,6 @@ final class KittenTtsRuntime implements TtsRuntime {
     }
 
     @Override
-    public int sampleRate() {
-        return SAMPLE_RATE;
-    }
-
-    @Override
     public synchronized boolean isLoaded(@NonNull String modelId) {
         return predictor != null && modelId.equals(loadedModelId);
     }
@@ -114,7 +107,7 @@ final class KittenTtsRuntime implements TtsRuntime {
     @NonNull
     @Override
     public synchronized JSONObject warm(@NonNull TaiModelSpec spec) throws JSONException {
-        JSONObject refusal = checkFiles(spec);
+        JSONObject refusal = TtsRuntime.checkFiles(spec, SIDECAR_FILES);
         if (refusal != null) return refusal;
         long started = System.currentTimeMillis();
         boolean wasLoaded = isLoaded(spec.id);
@@ -123,7 +116,7 @@ final class KittenTtsRuntime implements TtsRuntime {
             TaiG2p loadedG2p = g2p;
             if (loadedG2p != null) loadedG2p.preload();
         } catch (Throwable t) {
-            return error(500, "tts_load_failed", "Speech model failed to load: " + message(t));
+            return TtsRuntime.error(500, "tts_load_failed", "Speech model failed to load: " + TtsRuntime.message(t));
         }
         JSONObject response = new JSONObject();
         response.put("ok", true);
@@ -142,23 +135,23 @@ final class KittenTtsRuntime implements TtsRuntime {
             throws JSONException {
         interruptRequested = false;
         Cancellation cancellation = () -> requested.isCancelled() || interruptRequested;
-        JSONObject refusal = checkFiles(spec);
+        JSONObject refusal = TtsRuntime.checkFiles(spec, SIDECAR_FILES);
         if (refusal != null) return refusal;
         long started = System.currentTimeMillis();
         try {
             ensureLoaded(spec);
         } catch (Throwable t) {
-            return error(500, "tts_load_failed", "Speech model failed to load: " + message(t));
+            return TtsRuntime.error(500, "tts_load_failed", "Speech model failed to load: " + TtsRuntime.message(t));
         }
         long loadMs = System.currentTimeMillis() - started;
         TaiNpy.FloatArray table;
         try {
             table = voiceTable(voice);
         } catch (IOException | IllegalArgumentException e) {
-            return error(500, "tts_voice_unreadable", "The voice " + voice + " could not be read: " + message(e));
+            return TtsRuntime.error(500, "tts_voice_unreadable", "The voice " + voice + " could not be read: " + TtsRuntime.message(e));
         }
         TaiG2p phonemes = g2p;
-        if (phonemes == null) return error(500, "tts_load_failed", "Pronunciation data is not loaded.");
+        if (phonemes == null) return TtsRuntime.error(500, "tts_load_failed", "Pronunciation data is not loaded.");
         float effectiveSpeed = speed * TaiTtsVoices.speedPrior(voice);
         List<String> chunks = TaiTtsChunker.chunks(text);
         float[] style = new float[STYLE_DIM];
@@ -192,7 +185,7 @@ final class KittenTtsRuntime implements TtsRuntime {
                     if (!useDelegate) throw e;
                     // A delegated graph that cannot take this shape: reload on the stock
                     // interpreter and give the sentence one more try.
-                    Log.w(TAG, "delegated synthesis failed, retrying without XNNPACK: " + message(e));
+                    Log.w(TAG, "delegated synthesis failed, retrying without XNNPACK: " + TtsRuntime.message(e));
                     useDelegate = false;
                     closeGraphs();
                     loadGraphs(new File(spec.localPath));
@@ -216,7 +209,7 @@ final class KittenTtsRuntime implements TtsRuntime {
             if (cancellation.isCancelled()) {
                 cancelled = true;
             } else {
-                return error(500, "tts_inference_failed", "Speech synthesis failed: " + message(t));
+                return TtsRuntime.error(500, "tts_inference_failed", "Speech synthesis failed: " + TtsRuntime.message(t));
             }
         } finally {
             residency.setBusy(TaiResidency.Kind.TTS, spec.id, false);
@@ -353,34 +346,6 @@ final class KittenTtsRuntime implements TtsRuntime {
 
     // ---- loading ----
 
-    @Nullable
-    private JSONObject checkFiles(@NonNull TaiModelSpec spec) throws JSONException {
-        if (spec.localPath == null || spec.localPath.trim().isEmpty()) {
-            return error(404, "model_file_missing", "Speech model file is missing.");
-        }
-        File predictorFile = new File(spec.localPath);
-        if (!predictorFile.isFile() || !predictorFile.canRead()) {
-            return error(404, "model_file_not_readable", "Speech model file is missing or unreadable.");
-        }
-        List<String> missing = missingSidecars(predictorFile);
-        if (!missing.isEmpty()) {
-            return error(409, "tts_files_missing", "The voice model is incomplete (missing " + String.join(", ", missing)
-                + "); download it again in Settings > AI > Add a model.");
-        }
-        return null;
-    }
-
-    @NonNull
-    static List<String> missingSidecars(@NonNull File predictorFile) {
-        File dir = predictorFile.getParentFile();
-        List<String> missing = new ArrayList<>();
-        for (String name : SIDECAR_FILES) {
-            File file = dir == null ? null : new File(dir, name);
-            if (file == null || !file.isFile() || !file.canRead() || file.length() == 0L) missing.add(name);
-        }
-        return missing;
-    }
-
     private void ensureLoaded(@NonNull TaiModelSpec spec) throws Exception {
         File predictorFile = new File(spec.localPath);
         String path = predictorFile.getAbsolutePath();
@@ -503,24 +468,6 @@ final class KittenTtsRuntime implements TtsRuntime {
         if (loadedModelId != null) residency.deregister(TaiResidency.Kind.TTS, loadedModelId);
         loadedModelId = null;
         loadedModelPath = null;
-    }
-
-    @NonNull
-    private static String message(@NonNull Throwable t) {
-        return t.getMessage() == null || t.getMessage().trim().isEmpty() ? t.getClass().getSimpleName() : t.getMessage();
-    }
-
-    @NonNull
-    private static JSONObject error(int status, @NonNull String code, @NonNull String message) throws JSONException {
-        JSONObject error = new JSONObject();
-        error.put("message", message);
-        error.put("type", status >= 500 ? "server_error" : "invalid_request_error");
-        error.put("code", code);
-        JSONObject response = new JSONObject();
-        response.put("ok", false);
-        response.put("error", error);
-        response.put("_statusCode", status);
-        return response;
     }
 
     /**

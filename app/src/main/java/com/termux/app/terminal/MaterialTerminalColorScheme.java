@@ -22,6 +22,7 @@ import com.termux.shared.file.FileUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
+import com.termux.shared.theme.NightMode;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -167,11 +168,8 @@ public final class MaterialTerminalColorScheme {
 
     /**
      * As {@link #create(Context, TerminalContrastLevel, int, ChromeInk.Polarity)}, with the ink
-     * already decided when {@code decided} is set: the pane band weighs both inks against every
-     * pane's shortfall before it hands the palette a ground, and that ground is the band's worst
-     * end for the ink it chose. Asking {@link #inkPolarity} again there would judge the chosen ink
-     * on its own worst end alone, and on a wallpaper neither ink reads at the level's target that
-     * sent the palette to the other side on every pass, each flip moving the worst end with it.
+     * already decided when {@code decided} is set, as it is in the dark theme, whose text is pale on
+     * any ground ({@link TerminalSurfacePolicy#trmxWindowInk}): {@link #inkPolarity} is not asked.
      * A decided {@code current} is worn as it is; a null one is still answered by the ground.
      */
     @NonNull
@@ -181,7 +179,7 @@ public final class MaterialTerminalColorScheme {
         // The Black theme puts a dark palette's ground on true black; read here, so the build stays pure.
         return build(Seeds.of(context), level, ground, current, decided,
             com.termux.app.theme.TermuxThemeManager.wearsBlack(
-                com.termux.shared.theme.NightMode.getAppNightMode()));
+                NightMode.getAppNightMode()));
     }
 
     /** The four theme roles a palette is built from, read once so the build itself is pure. */
@@ -416,7 +414,7 @@ public final class MaterialTerminalColorScheme {
                                       @Nullable ChromeInk.Polarity polarity) {
         LastGround previous = lastGround(context);
         if (previous.ground == ground && previous.polarity == polarity) return;
-        boolean night = isNight(context);
+        boolean night = NightMode.isNight(context);
         keepInMemory(night, new LastGround(ground, polarity));
         try {
             groundPrefs(context).edit()
@@ -430,7 +428,8 @@ public final class MaterialTerminalColorScheme {
 
     /** The ground last recorded, before or since a restart; transparent when none ever was. */
     @ColorInt
-    public static int lastGroundColor(@NonNull Context context) {
+    @VisibleForTesting
+    static int lastGroundColor(@NonNull Context context) {
         return lastGround(context).ground;
     }
 
@@ -443,7 +442,7 @@ public final class MaterialTerminalColorScheme {
     /** The last ground in the mode {@code context} is in. */
     @NonNull
     private static LastGround lastGround(@NonNull Context context) {
-        boolean night = isNight(context);
+        boolean night = NightMode.isNight(context);
         LastGround last = night ? sLastNightGround : sLastDayGround;
         if (last != null) return last;
         last = loadGround(context, mode(night));
@@ -459,11 +458,6 @@ public final class MaterialTerminalColorScheme {
     @NonNull
     private static String mode(boolean night) {
         return night ? "night" : "day";
-    }
-
-    private static boolean isNight(@NonNull Context context) {
-        return (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-            == Configuration.UI_MODE_NIGHT_YES;
     }
 
     @NonNull
@@ -502,9 +496,8 @@ public final class MaterialTerminalColorScheme {
 
     /**
      * {@link #createPaletteSet(Context, TerminalContrastLevel)} with the active palette built on
-     * the last ground {@link #rememberGround} recorded, wearing the ink recorded with it: that
-     * ground was the band's worst end for that ink, and judging the ink again there would hand
-     * the files the other polarity than the terminal wears. In the dark theme of {@code context}
+     * the last ground {@link #rememberGround} recorded, wearing the ink recorded with it: judging
+     * the ink again there could hand the files the other polarity than the terminal wears. In the dark theme of {@code context}
      * the panes wear pale ink whatever ink was recorded ({@link TerminalSurfacePolicy#trmxWindowInk}),
      * as the activity's own build does.
      */
@@ -512,7 +505,7 @@ public final class MaterialTerminalColorScheme {
     public static PaletteSet createPaletteSetOnLastGround(@NonNull Context context,
                                                           @NonNull TerminalContrastLevel level) {
         LastGround last = lastGround(context);
-        ChromeInk.Polarity ink = TerminalSurfacePolicy.trmxWindowInk(isNight(context), last.polarity);
+        ChromeInk.Polarity ink = TerminalSurfacePolicy.trmxWindowInk(NightMode.isNight(context), last.polarity);
         return createPaletteSet(context, level,
             create(context, level, last.ground, ink, ink != null));
     }
@@ -805,7 +798,7 @@ public final class MaterialTerminalColorScheme {
      * The whole export: the active palette plus a dark and a light one.
      *
      * <p>Both halves are the same derivation as the opaque active one, run against a configuration context
-     * with the {@code UI_MODE_NIGHT_*} bits forced and re-themed with the activity's own DayNight
+     * with day or night forced and re-themed with the activity's own DayNight
      * theme — the trick {@code TermuxApplication}'s background refresh already uses. Dynamic colours
      * are pure resource qualifiers ({@code values-v31} / {@code values-night-v31}), so a forced
      * configuration resolves the other mode's roles exactly as the activity would in it; no activity
@@ -838,11 +831,11 @@ public final class MaterialTerminalColorScheme {
                                               @NonNull Properties activeTerminalProps) {
         Properties active = createMaterialRoleProperties(context, activeTerminalProps, level);
         Configuration base = context.getResources().getConfiguration();
-        int flippedMode = flippedNightMode(context, activeTerminalProps);
+        Boolean flippedTo = flippedTo(context, activeTerminalProps);
         return PaletteSet.of(
-            activeRoles(context, base, level, activeTerminalProps, flippedMode, active),
-            paletteForNightMode(context, base, level, Configuration.UI_MODE_NIGHT_YES),
-            paletteForNightMode(context, base, level, Configuration.UI_MODE_NIGHT_NO));
+            activeRoles(context, base, level, activeTerminalProps, flippedTo, active),
+            paletteForNightMode(context, base, level, true),
+            paletteForNightMode(context, base, level, false));
     }
 
     /**
@@ -865,82 +858,79 @@ public final class MaterialTerminalColorScheme {
         Properties active = createMaterialRoleProperties(context, activeTerminalProps, level);
         Configuration base = new Configuration(context.getResources().getConfiguration());
         Context application = context.getApplicationContext();
-        int flippedMode = flippedNightMode(context, activeTerminalProps);
+        Boolean flippedTo = flippedTo(context, activeTerminalProps);
         Properties terminal = new Properties();
         terminal.putAll(activeTerminalProps);
         return () -> PaletteSet.of(
-            activeRoles(application, base, level, terminal, flippedMode, active),
-            paletteForNightMode(application, base, level, Configuration.UI_MODE_NIGHT_YES),
-            paletteForNightMode(application, base, level, Configuration.UI_MODE_NIGHT_NO));
+            activeRoles(application, base, level, terminal, flippedTo, active),
+            paletteForNightMode(application, base, level, true),
+            paletteForNightMode(application, base, level, false));
     }
 
     /**
-     * The {@code UI_MODE_NIGHT_*} whose roles describe {@code terminal}, or 0 when it wears the
+     * Whether night's roles describe {@code terminal}, or day's; null when it wears the
      * polarity of {@code context}'s theme. Reads the caller's theme, so it runs where the caller
      * does.
      */
-    private static int flippedNightMode(@NonNull Context context, @NonNull Properties terminal) {
+    @Nullable
+    private static Boolean flippedTo(@NonNull Context context, @NonNull Properties terminal) {
         ChromeInk.Polarity worn = polarityOf(terminal);
         ChromeInk.Polarity natural = naturalPolarity(materialColor(context,
             com.google.android.material.R.attr.colorSurface, R.color.termux_surface_base));
-        if (worn == natural) return 0;
-        return worn == ChromeInk.Polarity.PALE_INK
-            ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        return worn == natural ? null : (Boolean) (worn == ChromeInk.Polarity.PALE_INK);
     }
 
     /**
      * The active role set: {@code ownRoles}, the caller's theme around {@code terminal}, unless the
-     * palette flipped ({@code flippedMode} non-zero) — then that mode's roles around the same
+     * palette flipped ({@code flippedTo} set) — then that mode's roles around the same
      * terminal keys, or {@code ownRoles} again if that mode cannot be derived.
      */
     @NonNull
     private static Properties activeRoles(@NonNull Context context, @NonNull Configuration base,
                                           @NonNull TerminalContrastLevel level,
-                                          @NonNull Properties terminal, int flippedMode,
+                                          @NonNull Properties terminal, @Nullable Boolean flippedTo,
                                           @NonNull Properties ownRoles) {
-        if (flippedMode == 0) return ownRoles;
+        if (flippedTo == null) return ownRoles;
         try {
-            return createMaterialRoleProperties(forcedModeContext(context, base, flippedMode),
+            return createMaterialRoleProperties(forcedModeContext(context, base, flippedTo),
                 terminal, level);
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG,
-                "Cannot derive the roles for uiMode night " + flippedMode, e);
+                "Cannot derive the roles for night " + flippedTo, e);
             return ownRoles;
         }
     }
 
     /**
-     * {@code context} with {@code nightMode} forced onto {@code base}, in the activity's theme —
+     * {@code context} with {@code night} forced onto {@code base}, in the activity's theme —
      * and in the app-only picture's colours while the activity wears them, which the bare theme
      * would resolve from Android's wallpaper instead.
      */
     @NonNull
     private static Context forcedModeContext(@NonNull Context context,
-                                             @NonNull Configuration base, int nightMode) {
-        Configuration configuration = new Configuration(base);
-        configuration.uiMode = (configuration.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | nightMode;
+                                             @NonNull Configuration base, boolean night) {
         return com.termux.app.theme.AppOnlyWallpaperColors.wrap(new ContextThemeWrapper(
-            context.createConfigurationContext(configuration),
+            context.createConfigurationContext(NightMode.forced(base, night)),
             R.style.Theme_TermuxActivity_DayNight_NoActionBar));
     }
 
     /**
-     * The export as it would be with {@code nightMode} forced onto {@code base}, or {@code null} if
+     * The export as it would be with {@code night} forced onto {@code base}, or {@code null} if
      * that failed. The new contexts are confined to the calling thread.
      */
     @Nullable
     private static Properties paletteForNightMode(@NonNull Context context,
                                                   @NonNull Configuration base,
                                                   @NonNull TerminalContrastLevel level,
-                                                  int nightMode) {
+                                                  boolean night) {
         try {
-            Context themed = forcedModeContext(context, base, nightMode);
+            Context themed = forcedModeContext(context, base, night);
             return createMaterialRoleProperties(themed, create(themed, level), level);
         } catch (RuntimeException e) {
             // A palette for the mode the user is not in is worth having, never worth failing the
             // refresh for: the active one is what the terminal is about to wear.
             Logger.logStackTraceWithMessage(LOG_TAG,
-                "Cannot derive the palette for uiMode night " + nightMode, e);
+                "Cannot derive the palette for night " + night, e);
             return null;
         }
     }
@@ -1245,7 +1235,7 @@ public final class MaterialTerminalColorScheme {
 
     /**
      * As {@link #signature(Context, TerminalContrastLevel, int, ChromeInk.Polarity)}, with the ink
-     * decided by the pane band when {@code decided} is set, as
+     * already decided when {@code decided} is set, as
      * {@link #create(Context, TerminalContrastLevel, int, ChromeInk.Polarity, boolean)} wears it.
      */
     public static int signature(@NonNull Context context, @NonNull TerminalContrastLevel level,

@@ -64,7 +64,7 @@ final class TilingTabStrip {
 
         /** The screen a swipe on the bar moves; null where a drag on the bar picks up at once instead. */
         @Nullable
-        default com.termux.app.tiling.ScreenDrag screenDrag() {
+        default com.termux.app.touch.ScreenDrag screenDrag() {
             return null;
         }
 
@@ -815,7 +815,7 @@ final class TilingTabStrip {
     private void tintIcons() {
         for (int i = 0; i < mTabs.size() && i < mIcons.size(); i++) {
             Drawable icon = mIcons.get(i);
-            if (icon != null && mTabs.get(i).icon == null) icon.setTint(inkOf(sole() || i == mShownIndex));
+            if (icon != null && mTabs.get(i).icon == null) icon.setTint(inkOf(sole() || i == mShownIndex, !sole() && i == mShownIndex));
         }
     }
 
@@ -829,8 +829,10 @@ final class TilingTabStrip {
         return mBarColour;
     }
 
-    private int inkOf(boolean lit) {
-        return lit ? mInk : ColorUtils.setAlphaComponent(mInk, QUIET_INK_ALPHA);
+    /** A name's ink, quiet but for the shown tab's; on its {@code ground} the case's own, which is no part of the bar. */
+    private int inkOf(boolean lit, boolean ground) {
+        int ink = ground && mCase != null ? mCase.frontTabInk() : mInk;
+        return lit ? ink : ColorUtils.setAlphaComponent(ink, QUIET_INK_ALPHA);
     }
 
     /**
@@ -1254,7 +1256,7 @@ final class TilingTabStrip {
             x += size + gap;
         }
         if (text != null) {
-            mText.setColor(inkOf(lit));
+            mText.setColor(inkOf(lit, ground));
             canvas.drawText(text, x, cy + mBaselineOffset, mText);
         }
     }
@@ -1548,7 +1550,7 @@ final class TilingTabStrip {
 
     /** A drag that began on this bar swipes the screen rather than picking up; {@code null} to pick up. */
     @Nullable
-    private com.termux.app.tiling.ScreenDrag swiped(@NonNull MotionEvent ev) {
+    private com.termux.app.touch.ScreenDrag swiped(@NonNull MotionEvent ev) {
         boolean mouse = ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE;
         // A thumb that rolled as it landed has not rested, but the long press it went on to has.
         return mLongPressed || TitleBarIntent.lifts(mRestEndedAt - mPressedAt, mouse) ? null : mListener.screenDrag();
@@ -1600,7 +1602,7 @@ final class TilingTabStrip {
                 if (mRestEndedAt == 0L && !TitleBarIntent.rests(dx, dy, mSlop)) mRestEndedAt = ev.getEventTime();
                 if (!mMoved && Math.abs(dx) <= mSlop && Math.abs(dy) <= mSlop) return true;
                 if (!mMoved) {
-                    com.termux.app.tiling.ScreenDrag screen = swiped(ev);
+                    com.termux.app.touch.ScreenDrag screen = swiped(ev);
                     if (screen != null) {
                         mHost.removeCallbacks(mHold);
                         if (!com.termux.app.tiling.ScreenDragPolicy.wayClear(dx, dy, mSlop)) return true;
@@ -1915,7 +1917,7 @@ final class TilingTabStrip {
         switch (kind) {
             case LINUX_APP: return R.drawable.ic_distro_linux;
             case DISPLAY: return R.drawable.ic_ms_desktop_windows;
-            case ASSISTANT: return R.drawable.ic_ms_auto_awesome;
+            case ASSISTANT: return R.drawable.ic_rl_assistant;
             case SHELL:
             default: return R.drawable.ic_ms_terminal;
         }

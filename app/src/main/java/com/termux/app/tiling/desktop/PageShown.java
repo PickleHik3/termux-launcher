@@ -3,9 +3,11 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.NonNull;
 
 import com.termux.app.tiling.ScrollingLayoutPolicy;
+import com.termux.app.tiling.ShownLayout;
 import com.termux.app.tiling.TilingStack;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -32,21 +34,24 @@ final class PageShown {
     /** The room they are laid out in. */
     @NonNull private final ScrollingLayoutPolicy.Viewport mRoom;
 
-    /** {@code row} stands in the room a keyboard leaves ({@link com.termux.app.tiling.KeyboardFold#shortened}). */
-    PageShown(@NonNull Set<Long> panes, @NonNull Set<Long> bare, int first, long full, boolean fullFloats,
-              @NonNull ScrollingLayoutPolicy.Layout row, @NonNull ScrollingLayoutPolicy.Layout layout,
+    /**
+     * {@code shown} at a render in {@code room}, {@code first} its window in front; {@code full} is full screen,
+     * {@link TilingStack#NO_PANE} for none, and {@code fullFloats} when that is a Float.
+     */
+    PageShown(@NonNull ShownLayout.Shown shown, int first, long full, boolean fullFloats,
               @NonNull ScrollingLayoutPolicy.Viewport room) {
-        this.panes = panes;
         this.full = full;
         this.fullFloats = fullFloats;
-        this.bare = bare;
         this.first = first;
-        this.front = new HashMap<>();
-        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+        bare = shown.bare;
+        panes = new HashSet<>();
+        for (ScrollingLayoutPolicy.Placement p : shown.layout.placements) panes.add(p.paneId);
+        front = new HashMap<>();
+        for (ScrollingLayoutPolicy.Placement p : shown.maxed.frames().placements) {
             if (p.column == first || p.paneId == full) front.put(p.paneId, p);
         }
-        this.row = new HashMap<>();
-        for (ScrollingLayoutPolicy.Placement p : row.placements) this.row.put(p.paneId, p);
+        row = new HashMap<>();
+        for (ScrollingLayoutPolicy.Placement p : shown.wholeRow().frames().placements) row.put(p.paneId, p);
         mRoom = room;
     }
 

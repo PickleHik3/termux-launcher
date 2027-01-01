@@ -21,7 +21,6 @@ public final class AiModelDownloads {
 
     private static final String PREFS = "tai_welcome_card";
     private static final String KEY_WIFI_ONLY = "wifi_only";
-    private static final int WHISPER_WINDOW_SECONDS = 10;
 
     public enum Start { STARTED, NEEDS_WIFI, NOTHING }
 
@@ -130,12 +129,10 @@ public final class AiModelDownloads {
                     TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(id);
                     boolean speech = entry != null
                         && entry.capabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
-                    if (!speech) {
-                        TaiManager.getInstance(app).modelManagement().downloadCatalogModel(id);
-                    } else if (noSpeechYet && startedSpeech.isEmpty() && noPendingVoiceChoice(app)) {
-                        TaiSpeechModels.startDownload(app, id, WHISPER_WINDOW_SECONDS);
+                    if (speech && noSpeechYet && startedSpeech.isEmpty() && noPendingVoiceChoice(app)) {
+                        TaiSpeechModels.startDownload(app, id);
                     } else {
-                        TaiManager.getInstance(app).modelManagement().downloadSpeechModel(id, WHISPER_WINDOW_SECONDS);
+                        TaiManager.getInstance(app).modelManagement().downloadCatalogModel(id);
                     }
                     if (speech) startedSpeech.add(id);
                 } catch (Exception ignored) {

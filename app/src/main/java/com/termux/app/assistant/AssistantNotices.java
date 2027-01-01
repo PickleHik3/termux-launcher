@@ -53,7 +53,7 @@ final class AssistantNotices implements AssistantInbox.Listener {
 
     /** Work that ends sooner needs no line. */
     static final long WORK_MS = 5_000L;
-    /** An answer is no longer written a moment before it is told how it ended. */
+    /** A stopped answer is no longer written a moment before it is told how it ended. */
     private static final long END_MS = 1_000L;
 
     private final AssistantInbox inbox;
@@ -234,7 +234,7 @@ final class AssistantNotices implements AssistantInbox.Listener {
             Intent open = AssistantEntry.chat(app, chatId);
             String name = title.isEmpty() ? app.getString(R.string.assistant_chat_title_new) : title;
             return new NotificationCompat.Builder(app, channel)
-                .setSmallIcon(R.drawable.ic_service_notification)
+                .setSmallIcon(icon(channel))
                 .setContentTitle(name)
                 .setContentText(says)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(says))
@@ -242,10 +242,15 @@ final class AssistantNotices implements AssistantInbox.Listener {
                 .setGroup(channel)
                 .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setPublicVersion(new NotificationCompat.Builder(app, channel).setSmallIcon(R.drawable.ic_service_notification)
+                .setPublicVersion(new NotificationCompat.Builder(app, channel).setSmallIcon(icon(channel))
                     .setContentTitle(app.getString(R.string.assistant_title)).setContentText(app.getString(locked)).build())
                 .setContentIntent(PendingIntent.getActivity(app, (int) chatId ^ ID, open,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        }
+
+        /** The Assistant's own sign: that it needs the user, or its cursor. */
+        private static int icon(String channel) {
+            return CHANNEL_ASKS.equals(channel) ? R.drawable.ic_assistant_asks : R.drawable.ic_rl_assistant;
         }
 
         private void post(String tag, Notification notification) {

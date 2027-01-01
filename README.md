@@ -59,7 +59,7 @@ Where a feature was ported from or inspired by another project, that project is 
 The models run in the launcher's own runtime, on Google's [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and Alibaba's [MNN](https://github.com/alibaba/MNN), and the launcher suggests a size that fits your phone. Nothing in the launcher needs a model; these are the features that use one:
 
 - Dictation and cleanup: a [Whisper](https://github.com/futo-org/whisper-acft) or [Parakeet](https://huggingface.co/litert-community/parakeet-tdt-0.6b-v3) model turns speech into text on the phone, with [Silero VAD](https://github.com/snakers4/silero-vad) listening for pauses; a Gemma model cleans up fillers and misheard words while you pause, and the dictation card lets you fix a word before inserting it. With a speech model on the phone the audio never leaves it
-- Read aloud: text to speech from the terminal and `tai speak`, with the [KittenTTS](https://huggingface.co/litert-community/kitten-tts-nano-0.8) voice
+- Read aloud: text to speech from the terminal and `tai speak`, with the [KittenTTS](https://huggingface.co/litert-community/kitten-tts-nano-0.8) or [Phonon](https://huggingface.co/gradium/phonon-31m-en) voices
 - Local OpenAI- and Ollama-compatible endpoints on localhost, plus the `tai` command, so aichat and other clients can talk to the phone's own models
 - The app drawer sorts itself into categories
 - Search by meaning: the Assistant finds a setting from your own words, and terminal programs can search the same way, with EmbeddingGemma 2

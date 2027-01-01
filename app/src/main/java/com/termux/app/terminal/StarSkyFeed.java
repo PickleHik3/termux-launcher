@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
  * {@link RetroEffectBinder} reads it before each frame, and a pan that moved wraps one new effect.
  *
  * <p>The activity writes the pan beside the numbers it gives the scene
- * ({@code SceneController#setWallPanPx}, {@code #setStackDrift}), worked out the same way.
+ * ({@code SceneController#setWallPanPx}, {@code #setRow}), worked out the same way.
  */
 public final class StarSkyFeed {
 
@@ -61,14 +61,12 @@ public final class StarSkyFeed {
     }
 
     /**
-     * As {@code SceneController#setStackDrift} for a shader: the stack's drift down through the
-     * standard reach, over the screen's height.
+     * As {@code SceneController#setRow} for a shader: the row's pan down through the standard reach, over the
+     * screen's height.
      */
     @MainThread
-    public static void setStackDrift(boolean driftOn, float position, int firstLevel,
-                                     int lastLevel, int heightPx) {
-        float panPx = SceneController.stackDriftPx(driftOn, false, null, heightPx, position,
-            firstLevel, lastLevel);
+    public static void setRow(boolean driftOn, float row, int heightPx) {
+        float panPx = SceneController.panDownPx(driftOn, false, null, heightPx, row);
         sPanY = heightPx > 0 ? panPx / heightPx : 0f;
     }
 

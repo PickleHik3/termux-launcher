@@ -4,13 +4,13 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.UiModeManager;
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
+import android.view.ContextThemeWrapper;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
@@ -25,6 +25,7 @@ import com.google.android.material.color.utilities.SchemeContent;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.theme.NightMode;
 
 import java.io.File;
 import java.util.Map;
@@ -133,15 +134,27 @@ public final class AppOnlyWallpaperColors {
     public static Context wrap(@NonNull Context themed) {
         try {
             Integer seed = activeSeed(themed, TermuxAppSharedPreferences.build(themed, false));
-            if (seed == null) return themed;
-            ColorResourcesOverride override = ColorResourcesOverride.getInstance();
-            if (override == null) return themed;
-            return override.wrapContextIfPossible(themed,
-                resourceValues(seed, isDarkTheme(themed), systemContrast(themed)));
+            return seed == null ? themed : wrap(themed, seed);
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Cannot wrap a context in the app-only colours", e);
             return themed;
         }
+    }
+
+    /**
+     * {@code themed} in {@code seed}'s roles. It keeps the day or night {@code themed} wears: Material's own
+     * {@code wrapContextIfPossible} makes its resources from the application's, which have the phone's.
+     */
+    @NonNull
+    @SuppressLint("RestrictedApi")
+    static Context wrap(@NonNull Context themed, @ColorInt int seed) {
+        ColorResourcesOverride override = ColorResourcesOverride.getInstance();
+        if (override == null) return themed;
+        ContextThemeWrapper worn = new ContextThemeWrapper(themed,
+            com.google.android.material.R.style.ThemeOverlay_Material3_PersonalizedColors);
+        worn.applyOverrideConfiguration(NightMode.only(NightMode.isNight(themed)));
+        return override.applyIfPossible(worn, resourceValues(seed, isDarkTheme(themed), systemContrast(themed)))
+            ? worn : themed;
     }
 
     /**
@@ -244,8 +257,7 @@ public final class AppOnlyWallpaperColors {
                 && value.type == TypedValue.TYPE_INT_BOOLEAN) {
             return value.data == 0;
         }
-        return (context.getResources().getConfiguration().uiMode
-            & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        return NightMode.isNight(context);
     }
 
     /** The system contrast setting, as Material's content-based path reads it. */

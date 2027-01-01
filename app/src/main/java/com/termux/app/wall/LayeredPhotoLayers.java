@@ -91,7 +91,7 @@ public final class LayeredPhotoLayers {
     /**
      * The answer for one frame.
      *
-     * @param panPx            the wallpaper's current pan ({@link WallCanvas#panPx}), signed,
+     * @param panPx            the wallpaper's current pan ({@link WallMap#acrossPx}), signed,
      *                         zero on the home view
      * @param kind             the kind of page in front; tilt runs only on {@link PageKind#HOME}
      * @param tiltX            the tilt, -1..1, already smoothed by the caller

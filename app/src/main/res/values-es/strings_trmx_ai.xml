@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="trmx_ai_page_offer_title">¿Activar la página de IA?</string>
-    <string name="trmx_ai_page_offer_message">El Asistente tiene su propia página, a la izquierda de tu primera página de Inicio.</string>
+    <string name="trmx_ai_page_offer_message">El Asistente tiene su propia página, a la izquierda de Inicio y de tus Workspaces.</string>
     <string name="trmx_ai_page_offer_turn_on">Activar</string>
     <string name="switcher_ai_page">IA</string>
 </resources>

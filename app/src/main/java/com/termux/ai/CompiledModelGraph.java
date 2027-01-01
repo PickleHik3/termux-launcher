@@ -41,6 +41,12 @@ import java.util.Map;
  * </ul>
  */
 final class CompiledModelGraph implements LiteRtGraph {
+    /**
+     * Asks XNNPACK to keep the weights it prepares once for all the signatures of a graph, in memory
+     * ({@code TfLiteXNNPackDelegateInMemoryFilePath()}); by default each signature keeps its own.
+     */
+    private static final String SHARED_WEIGHTS = ":memory";
+
     @Nullable private Environment environment;
     @Nullable private CompiledModel model;
     @NonNull private final Map<String, TfliteSignatures.Signature> signatures;
@@ -77,6 +83,12 @@ final class CompiledModelGraph implements LiteRtGraph {
         return (file, threads) -> open(file, threads, accelerator, gpuFp32);
     }
 
+    /** The CPU, for a graph whose signatures are one network at several lengths: its weights are kept once. */
+    @NonNull
+    static Loader cpuWithSharedWeights() {
+        return (file, threads) -> open(file, threads, Accelerator.CPU, false, false, SHARED_WEIGHTS);
+    }
+
     @NonNull
     static CompiledModelGraph open(@NonNull File file, int threads, @NonNull Accelerator accelerator) throws Exception {
         return open(file, threads, accelerator, false);
@@ -85,7 +97,7 @@ final class CompiledModelGraph implements LiteRtGraph {
     @NonNull
     static CompiledModelGraph open(@NonNull File file, int threads, @NonNull Accelerator accelerator,
                                    boolean gpuFp32) throws Exception {
-        return open(file, threads, accelerator, gpuFp32, false);
+        return open(file, threads, accelerator, gpuFp32, false, null);
     }
 
     /**
@@ -94,12 +106,12 @@ final class CompiledModelGraph implements LiteRtGraph {
      */
     @NonNull
     static CompiledModelGraph openGpuWithCpu(@NonNull File file, int threads) throws Exception {
-        return open(file, threads, Accelerator.GPU, false, true);
+        return open(file, threads, Accelerator.GPU, false, true, null);
     }
 
     @NonNull
     private static CompiledModelGraph open(@NonNull File file, int threads, @NonNull Accelerator accelerator,
-                                           boolean gpuFp32, boolean withCpu) throws Exception {
+                                           boolean gpuFp32, boolean withCpu, @Nullable String weightCache) throws Exception {
         // Read first: a file that is not a TFLite flatbuffer fails here, before any native work.
         Map<String, TfliteSignatures.Signature> signatures = TfliteSignatures.read(file);
         Environment environment = Environment.create();
@@ -117,7 +129,7 @@ final class CompiledModelGraph implements LiteRtGraph {
                     null, null, null, null));
             }
             if (accelerator == Accelerator.CPU) {
-                options.setCpuOptions(new CompiledModel.CpuOptions(threads, null, null));
+                options.setCpuOptions(new CompiledModel.CpuOptions(threads, null, weightCache));
             }
             CompiledModel model = CompiledModel.create(file.getAbsolutePath(), options, environment);
             return new CompiledModelGraph(environment, model, signatures, accelerator, withCpu);

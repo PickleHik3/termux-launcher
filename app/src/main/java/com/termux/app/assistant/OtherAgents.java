@@ -73,6 +73,7 @@ final class OtherAgents {
     private static final int NEWS_CHARS = 1_500;
 
     private final AssistantEngine engine;
+    private final AssistantAnswers answers;
     private final AssistantChatStore store;
     private final AssistantAgent agent;
     private final AgentLinks links;
@@ -81,9 +82,10 @@ final class OtherAgents {
     /** What the programs in panes started: their number and the name, and the chat. Guarded by itself. */
     private final Map<String, Long> ofPanes = new HashMap<>();
 
-    OtherAgents(@NonNull AssistantEngine engine, @NonNull AssistantChatStore store, @NonNull AssistantAgent agent, @NonNull AgentLinks links,
-                @NonNull BooleanSupplier on, @NonNull Git git) {
+    OtherAgents(@NonNull AssistantEngine engine, @NonNull AssistantAnswers answers, @NonNull AssistantChatStore store, @NonNull AssistantAgent agent,
+                @NonNull AgentLinks links, @NonNull BooleanSupplier on, @NonNull Git git) {
         this.engine = engine;
+        this.answers = answers;
         this.store = store;
         this.agent = agent;
         this.links = links;
@@ -157,7 +159,7 @@ final class OtherAgents {
         File project = projectOf(folder);
         boolean copy = project != null && (ownCopy || worksIn(project));
         if (ownCopy && project == null) throw new Refused(folder + " is in no Git project. Give the path of the project as folder");
-        StartedAgent made = store.startAgent(which, name, model == null || model.trim().isEmpty() ? null : model.trim(), Math.max(0L, owner),
+        StartedAgent made = store.startAgent(new AgentPick(which, model == null || model.trim().isEmpty() ? null : model.trim(), null), name, Math.max(0L, owner),
             folder.getPath(), System.currentTimeMillis());
         if (made == null) throw new Refused("It could not be stored. Is the phone's storage full?");
         if (copy) {
@@ -286,12 +288,14 @@ final class OtherAgents {
     @NonNull
     @WorkerThread
     Stands stands(@NonNull StartedAgent its) {
-        AssistantJob job = engine.liveJob(its.chatId);
-        if (job != null && job.last() != null) return new Stands(job.asks() ? State.ASKS : State.RUNNING, "", job.last().command);
-        if (engine.isGenerating(its.chatId)) return new Stands(State.RUNNING, "", "");
+        AssistantAnswers.Running answer = answers.now(its.chatId);
+        AssistantJob.Step step = answer == null || answer.live.job == null ? null : answer.live.job.last();
+        if (answer != null) return new Stands(answer.asked != null ? State.ASKS : State.RUNNING, "", step == null ? "" : step.command);
+        // Asked before the store is read, and once more after: of one that is not written by then the end is stored.
+        boolean written = engine.writes(its.chatId);
         AssistantMessage last = last(store, its.chatId);
         if (last == null) return new Stands(State.STOPPED, "", "");
-        switch (last.state) {
+        switch (AssistantMessage.standing(last.state, written || engine.writes(its.chatId))) {
             case AssistantMessage.STATE_WAITING:
                 return new Stands(State.WAITING, "", "");
             case AssistantMessage.STATE_ERROR:
@@ -349,11 +353,11 @@ final class OtherAgents {
         return !said.isEmpty() ? said : AssistantMessage.ERROR_EMPTY_ANSWER.equals(failed.errorCode) ? "it said nothing" : "it did not say why";
     }
 
-    /** What the chat that started {@code its} is told of how it ended. */
+    /** What the chat that started {@code its} is told of how it ended, which it has: nobody writes {@code answer}. */
     @NonNull
     static String news(@NonNull StartedAgent its, @Nullable AssistantMessage answer) {
         String who = "[A note from the launcher, not from the user: agent " + its.name + " (" + its.kind.title + ") ";
-        if (answer == null || AssistantMessage.STATE_STOPPED.equals(answer.state)) {
+        if (answer == null || AssistantMessage.STATE_STOPPED.equals(AssistantMessage.standing(answer.state, false))) {
             return who + "was stopped by the user, or with the launcher. agent_send lets it go on, if that is still wanted.]";
         }
         if (AssistantMessage.STATE_ERROR.equals(answer.state)) return who + "failed: " + why(answer) + "]";

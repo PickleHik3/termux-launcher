@@ -12,6 +12,8 @@ import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 
+import com.termux.view.ContrastFloor;
+
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -61,20 +63,15 @@ import java.util.Map;
  * status bar carries no content, so it is nobody's band and asks for no veil of its own.</p>
  *
  * <h3>Bands whose ink is not the chrome's</h3>
- * <p>Two bands stand outside the ink half of all this: the terminal pane
- * ({@link GlassBackdropCache.Band#TERMINAL_PANE}) and the in-app keyboard
- * ({@link GlassBackdropCache.Band#KEYBOARD}). The terminal's foreground belongs to its palette and a
- * key label to its keyboard theme, and neither is re-toned to suit a wallpaper, so these bands are
- * answered with a veil alone ({@link OnGlass#resolveFixedInk}), up to the opaque ground their ink
- * was authored for. They still vote: the polarity is decided from what <em>every</em> band stands
- * on, and a terminal filling most of the screen is most of what the chrome is seen against. They
- * never take the polarity back, because they have no ink to flip. A split window is several rects
- * of the one pane band, each memoised here on its own rect ({@link #terminalPane}); the band's vote
- * is the mean of its panes, so a split cannot outvote the rest of the chrome.</p>
+ * <p>The in-app keyboard ({@link GlassBackdropCache.Band#KEYBOARD}) stands outside the ink half of all
+ * this. A key label's colour belongs to its keyboard theme and is not re-toned to suit a wallpaper, so
+ * the band is answered with a veil alone ({@link OnGlass#resolveFixedInk}), up to the opaque ground its
+ * ink was authored for. It still votes: the polarity is decided from what <em>every</em> band stands on.
+ * A terminal is no band at all: its colours come from {@link WindowWallpaper}.</p>
  *
  * <h3>Home widgets</h3>
- * <p>Each Home widget is a rect of {@link GlassBackdropCache.Band#WIDGET}, memoised here like a
- * terminal pane ({@link #widget}). Its inks are its card's roles on the chrome's polarity, held by
+ * <p>Each Home widget is a rect of {@link GlassBackdropCache.Band#WIDGET}, memoised here
+ * ({@link #widget}). Its inks are its card's roles on the chrome's polarity, held by
  * a veil of the card's colour over its glass body; it takes the polarity and casts no vote, since
  * its card's light or dark follows the polarity it would vote on.</p>
  *
@@ -162,57 +159,9 @@ public final class ChromeInk {
         double fixedTarget;
     }
 
-    /** One terminal pane's standing answer, remembered for the pane that asked and the rect it asked at. */
-    private static final class PaneAnswer {
-        /** The root-space rect this answer was measured at. */
-        @NonNull Rect rect = new Rect();
-        /** Detached: kept for its return at the same rect, but not counted in the band. */
-        boolean parked;
-        int wallpaper;
-        boolean sampled;
-        int dim;
-        int tint;
-        int veilColor;
-        int ink;
-        int dimInk;
-        double target;
-        int flat;
-        /** The plain mean flat glass, the polarity's input; {@link #flat} is the band's worst end when even-out is on. */
-        int meanFlat;
-        /** The pane's lightness statistics, read once per wallpaper, or null (none read, or switch off). */
-        @Nullable GlassBackdropCache.Lightness lightness;
-        /** The even-out matrix this pane is drawn with, or null for none; see {@link #evenOutMatrix}. */
-        @Nullable android.graphics.ColorMatrix evenOut;
-        /** The polarity and policy the matrix was built for. */
-        @Nullable Polarity evenOutPolarity;
-        @Nullable EvenOutPolicy evenOutPolicy;
-        /**
-         * Whether the even-out measured this pane (its lightness was read under a policy): only a
-         * measured pane votes on the band's ink. An unread pane's zeros below mean nothing.
-         */
-        boolean measured;
-        /** How far each ink's side misses on the ground it would draw; see {@link PaneSide}. */
-        double shortPale;
-        double shortDark;
-        /** Each side's body-text ratio over its target on that ground; see {@link PaneSide}. */
-        double marginPale;
-        double marginDark;
-        @NonNull OnGlass.Resolution resolution;
-
-        PaneAnswer(@NonNull OnGlass.Resolution resolution) {
-            this.resolution = resolution;
-        }
-
-        boolean matches(int dim, int tint, int veilColor, int ink, int dimInk, double target) {
-            return this.dim == dim && this.tint == tint && this.veilColor == veilColor
-                && this.ink == ink && this.dimInk == dimInk
-                && Double.compare(this.target, target) == 0;
-        }
-    }
-
     /**
      * What the even-out stage needs from the terminal palette's side, handed in by whoever owns
-     * the palette ({@link #setEvenOutPolicy}): the Contrast level, the ground limit for each ink
+     * the palette ({@link #setEvenOutStage}): the Contrast level, the ground limit for each ink
      * polarity (from the recipe palette, never the band-solved one, so the palette cannot feed
      * back into the band it is solved against), and the polarity the palette wears now, the
      * hysteresis input of the polarity choice.
@@ -251,7 +200,7 @@ public final class ChromeInk {
                 && strengthPercent == other.strengthPercent;
         }
 
-        /** Same stage and same current polarity: nothing a pane's answer depends on differs. */
+        /** Same stage and same current polarity: nothing a band's answer depends on differs. */
         boolean sameAs(@Nullable EvenOutPolicy other) {
             return sameStage(other) && current == other.current;
         }
@@ -266,13 +215,9 @@ public final class ChromeInk {
         return (int) Math.round(k * 100d);
     }
 
-    /** Null while nobody owns a palette or the terminal Opacity is 0%: today's mean ground. */
-    @Nullable private EvenOutPolicy mEvenOutPolicy;
-
     /**
-     * The stage the palette's owner keeps even while the panes draw none (terminal Opacity 0):
-     * what a surface with an Opacity of its own (the widget glass) evens out at. Null falls back
-     * to {@link #mEvenOutPolicy}.
+     * What a surface with an Opacity of its own (the widget glass) evens out at, handed in by the
+     * palette's owner, at a terminal Opacity of 0 too. Null while nobody owns a palette.
      */
     @Nullable private EvenOutPolicy mEvenOutStage;
 
@@ -280,93 +225,6 @@ public final class ChromeInk {
     public void setEvenOutStage(@Nullable EvenOutPolicy stage) {
         mEvenOutStage = stage;
     }
-
-    /**
-     * Turns the even-out stage on for terminal panes (a policy) or off (null). Off is today's
-     * behaviour exactly: no statistics are read, no matrix is built, the pane band's ground is the
-     * mean of its panes. A change of stage re-measures every pane and tells the ground listener so
-     * the palette is rebuilt; a change of only the current polarity does neither.
-     */
-    public void setEvenOutPolicy(@Nullable EvenOutPolicy policy) {
-        EvenOutPolicy previous = mEvenOutPolicy;
-        if (previous == null ? policy == null : previous.sameAs(policy)) return;
-        mEvenOutPolicy = policy;
-        boolean sameStage = previous == null ? policy == null : previous.sameStage(policy);
-        if (sameStage) return;
-        mEvenOutGeneration++;
-        mPanes.clear();
-        if (mOnPaneGroundChanged != null) mOnPaneGroundChanged.run();
-    }
-
-    /** The ink the pane band must take whatever its panes vote, or null to let them decide. */
-    @Nullable private Polarity mForcedPaneInk;
-
-    /**
-     * Holds the pane band to {@code ink} (null lets the panes vote again): Trmx's windows in the
-     * dark theme are pale ink on dark glass (round 5). The band then evens out, veils and
-     * publishes its worst ground for that ink (for pale ink the brightest pane), so the palette's
-     * pale text is solved where it reads worst, not on the ground the dark vote would have chosen.
-     * Every pane is measured again on a change.
-     */
-    public void setForcedPaneInk(@Nullable Polarity ink) {
-        if (ink == mForcedPaneInk) return;
-        mForcedPaneInk = ink;
-        mEvenOutGeneration++;
-        mPanes.clear();
-        if (mOnPaneGroundChanged != null) mOnPaneGroundChanged.run();
-    }
-
-    /**
-     * The even-out matrix for the pane laid out at {@code rootRect}, or null when the stage is off,
-     * the pane is not measured or its mapping is the identity. Read only: {@link #terminalPane}
-     * builds it. The caller composes it ahead of the frost filter.
-     */
-    @Nullable
-    public android.graphics.ColorMatrix evenOutMatrix(@NonNull Rect rootRect) {
-        return evenOutMatrix(rootRect, new Rect(rootRect));
-    }
-
-    /**
-     * {@link #evenOutMatrix(Rect)} for the pane {@code key} names; null when that pane's answer
-     * was measured at another rect (it is stale until the pane asks again).
-     */
-    @Nullable
-    public android.graphics.ColorMatrix evenOutMatrix(@NonNull Rect rootRect, @NonNull Object key) {
-        if (mEvenOutPolicy == null) return null;
-        PaneAnswer answer = mPanes.get(key);
-        return answer == null || !answer.rect.equals(rootRect) ? null : answer.evenOut;
-    }
-
-    /**
-     * Forgets the answer of the pane {@code key} for good (its slab stopped being measured or the
-     * pane closed), and re-publishes the band's ground from the panes that remain.
-     */
-    public void forgetPane(@NonNull Object key) {
-        PaneAnswer gone = mPanes.remove(key);
-        if (gone == null || mPanes.isEmpty()) return;
-        publishPaneBand(gone.tint);
-    }
-
-    /**
-     * Parks or unparks the pane {@code key}: a detached pane keeps its answer but stops counting in
-     * the band (means, polarity, ground, count); unparked it counts again with no new measure. The
-     * band's ground is re-published, and tells its listener only if the published values moved.
-     */
-    public void parkPane(@NonNull Object key, boolean parked) {
-        PaneAnswer answer = mPanes.get(key);
-        if (answer == null || answer.parked == parked) return;
-        answer.parked = parked;
-        if (liveCount() > 0) publishPaneBand(answer.tint);
-    }
-
-    private int liveCount() {
-        int n = 0;
-        for (PaneAnswer pane : mPanes.values()) if (!pane.parked) n++;
-        return n;
-    }
-
-    /** Panes a window can hold at once, and then some; an older rect is dropped, not an error. */
-    static final int MAX_PANE_ANSWERS = 8;
 
     /**
      * What a band's glass is, as far as measuring it goes: opacity, foot, the slice it draws, the
@@ -517,7 +375,7 @@ public final class ChromeInk {
     @Nullable private GlassBackdropCache.Freeze mMeasureFreeze;
 
     /** The glass store's crossing, or the freeze set by {@link #setMeasureFreeze}. */
-    private boolean measuringStopped() {
+    boolean measuringStopped() {
         if (mLegibility != null && mLegibility.crossing()) return true;
         return mMeasureFreeze != null && mMeasureFreeze.frozen();
     }
@@ -550,10 +408,6 @@ public final class ChromeInk {
     @NonNull private final Map<GlassBackdropCache.Band, Integer> mVotes =
         new EnumMap<>(GlassBackdropCache.Band.class);
 
-    /** Each terminal pane's answer by its root-space rect, eldest first. Cleared by {@link #invalidate}. */
-    @NonNull private final java.util.LinkedHashMap<Object, PaneAnswer> mPanes =
-        new java.util.LinkedHashMap<>(MAX_PANE_ANSWERS, 0.75f, true);
-
     @Nullable private Polarity mPolarity;
     /** Home's own votes, written only while Home is in front at rest. Kept by {@link #invalidate}. */
     @NonNull private final Map<GlassBackdropCache.Band, Integer> mHomeVotes =
@@ -561,18 +415,6 @@ public final class ChromeInk {
     @Nullable private Polarity mHomePolarity;
     @Nullable private java.util.function.BooleanSupplier mFrontHome;
     @Nullable private Runnable mOnWidgetPolarityChanged;
-    /**
-     * The pane band's mean flat glass as last measured; survives {@link #invalidate} so a
-     * re-sample replaces it instead of leaving a gap. Transparent until a pane is measured.
-     */
-    @ColorInt private int mPaneGround = Color.TRANSPARENT;
-    /**
-     * The pane band's mean veiled glass as last measured: {@link #mPaneGround} with each pane's
-     * veil over it. Transparent until a pane is measured.
-     */
-    @ColorInt private int mPaneSurface = Color.TRANSPARENT;
-    /** Told when {@link #mPaneGround} moves; see {@link #setOnTerminalPaneGroundChanged}. */
-    @Nullable private Runnable mOnPaneGroundChanged;
     /** The user's legibility control as last read; every target is scaled by it. */
     @NonNull private LegibilityLevel mLevel = LegibilityLevel.DEFAULT;
     @ColorInt private int mBaseColor;
@@ -593,7 +435,7 @@ public final class ChromeInk {
     @VisibleForTesting
     void setWholePictureForTest(@Nullable Rect whole) {
         mWholePictureOverride = whole == null ? null : new Rect(whole);
-        mCache.forgetWholePicture();
+        forgetPicture();
     }
     @NonNull private final int[] mTmpRootLocation = new int[2];
     @NonNull private final int[] mTmpRootScratch = new int[2];
@@ -783,277 +625,6 @@ public final class ChromeInk {
         return resolveBand(band, contract);
     }
 
-    /**
-     * One terminal pane's answer: the veil its slab is drawn with so the palette's foreground
-     * reads at the body-text target and its dim foreground at the large-text target (both scaled
-     * by the legibility level), over the pane's own tint and in addition to it.
-     *
-     * <p>The pane has no light model — its glass is the frost, the terminal tint at the user's
-     * opacity, and grain — so what is measured is the wallpaper under the launcher's dim with the
-     * tint over it, and the veil moves that toward the terminal's own background. The foreground
-     * is never moved: it is the palette's, and the palette holds it to its own contrast against
-     * the opaque background this veil is allowed to climb to. The veil is drawn by
-     * {@code PaneGlassBackdropView} over the tint and under the rim.</p>
-     *
-     * <p>Memoised on the pane's rect, one entry per pane, so a split window's panes do not take
-     * turns re-sampling each other's wallpaper; any input moving, the rect moving, or
-     * {@link #invalidate} re-derives it. A pane asked about before the wallpaper is readable is
-     * answered on the mode's nominal glass and asks again next time, like every band. What it
-     * reads is the measured rect: the whole picture, or the pane's own rect while Adaptive
-     * legibility is on.</p>
-     *
-     * @param rootRect the pane's laid-out rect, in the root container's untransformed space
-     * @param tint the pane's tint as drawn, alpha included (the user's terminal opacity); may be
-     *     transparent
-     * @param veilColor the terminal's own background, which the veil moves toward
-     * @param ink the palette's default foreground
-     * @param dimInk the same foreground dimmed, as the renderer draws faint text; held to the
-     *     large-text tier
-     */
-    @NonNull
-    public OnGlass.Resolution terminalPane(@NonNull Rect rootRect, @ColorInt int tint,
-                                           @ColorInt int veilColor, @ColorInt int ink,
-                                           @ColorInt int dimInk) {
-        return terminalPane(rootRect, new Rect(rootRect), tint, veilColor, ink, dimInk);
-    }
-
-    /**
-     * {@link #terminalPane(Rect, int, int, int, int)} for the pane {@code key} names: one stable
-     * object per pane (its slab), equal to itself for as long as the pane lives. The key keeps one
-     * answer; asking at a new rect replaces that pane's own answer and touches no other pane's,
-     * so a float over a tiled pane does not evict it.
-     */
-    @NonNull
-    public OnGlass.Resolution terminalPane(@NonNull Rect rootRect, @NonNull Object key,
-                                           @ColorInt int tint, @ColorInt int veilColor,
-                                           @ColorInt int ink, @ColorInt int dimInk) {
-        android.os.Trace.beginSection("Ink.terminalPane");
-        try {
-            return terminalPaneImpl(rootRect, key, tint, veilColor, ink, dimInk);
-        } finally {
-            android.os.Trace.endSection();
-        }
-    }
-
-    /** {@link GlassBackdropCache#sampleLightnessUncached}, named in traces. */
-    @Nullable
-    private GlassBackdropCache.Lightness sampleLightnessTraced(@NonNull Rect rootRect) {
-        android.os.Trace.beginSection("Ink.terminalPane.lightness");
-        try {
-            return mCache.sampleLightnessUncached(rootRect);
-        } finally {
-            android.os.Trace.endSection();
-        }
-    }
-
-    private OnGlass.Resolution terminalPaneImpl(@NonNull Rect rootRect, @NonNull Object key,
-                                       @ColorInt int tint,
-                                       @ColorInt int veilColor, @ColorInt int ink,
-                                       @ColorInt int dimInk) {
-        readMode();
-        int dim = paneDim(rootRect);
-        double target = mLevel.target(OnGlass.TARGET_BODY_TEXT);
-        PaneAnswer answer = mPanes.get(key);
-        if (answer != null && !answer.rect.equals(rootRect)) {
-            // The same pane at a new rect: its old answer is replaced, nobody else's is touched.
-            mPanes.remove(key);
-            answer = null;
-        }
-        if (answer != null && answer.sampled
-                && answer.matches(dim, tint, veilColor, ink, dimInk, target)
-                && sameStage(answer.evenOutPolicy, mEvenOutPolicy) && !polarityMoved(answer)) {
-            if (answer.parked) parkPane(key, false);
-            return answer.resolution;
-        }
-        int wallpaper;
-        boolean sampled;
-        if (answer != null && answer.sampled) {
-            wallpaper = answer.wallpaper;
-            sampled = true;
-        } else {
-            int read;
-            android.os.Trace.beginSection("Ink.terminalPane.sample");
-            try {
-                read = mCache.sampleUncached(rootRect);
-            } finally {
-                android.os.Trace.endSection();
-            }
-            sampled = Color.alpha(read) != 0;
-            wallpaper = sampled ? read : mCache.fallbackWallpaper();
-        }
-        int meanFlat = OnGlass.backdrop(wallpaper, dim, tint);
-        int flat = meanFlat;
-        // Even-out (ADR 0014, wave 2): measured here so the veil, the ground and the palette all
-        // see the band that is drawn. A pane that cannot be read keeps the mean, as does the
-        // switch being off. A bare pane (no slab) draws no frame, so it never has a matrix and
-        // keeps today's mean ground.
-        EvenOutPolicy policy = mEvenOutPolicy;
-        GlassBackdropCache.Lightness lightness = null;
-        android.graphics.ColorMatrix evenOut = null;
-        Polarity evenOutPolarity = null;
-        boolean measured = false;
-        PaneSide paleSide = null;
-        PaneSide darkSide = null;
-        double largeTarget = mLevel.target(OnGlass.TARGET_LARGE_TEXT);
-        // The normal foreground is body text; the dim one is text a program asked to recede, and
-        // is held to the large-text tier, scaled by the same level. The veil is held to
-        // veilCeiling255 (none today): a pane the user made thin stays glass.
-        int cap255 = veilCeiling255(tint);
-        if (policy != null && sampled) {
-            lightness = answer != null && answer.lightness != null
-                ? answer.lightness : sampleLightnessTraced(rootRect);
-            if (lightness != null) {
-                // Each side is judged on the ground it would draw (#228): the matrix at its
-                // strength, then frost, dim and tint, the same ground the ink is resolved on.
-                paleSide = paneSide(lightness, policy, Polarity.PALE_INK, dim, tint, target,
-                    largeTarget, cap255);
-                darkSide = paneSide(lightness, policy, Polarity.DARK_INK, dim, tint, target,
-                    largeTarget, cap255);
-                measured = true;
-                // One polarity for the whole band: every measured pane votes, this pane's fresh
-                // sides included (its old answer, if any, is replaced).
-                evenOutPolarity = bandPolarity(key, paleSide, darkSide);
-                mBandPolarity = evenOutPolarity;
-                PaneSide chosen = evenOutPolarity == Polarity.PALE_INK ? paleSide : darkSide;
-                evenOut = chosen.matrix;
-                flat = chosen.ground;
-            }
-        }
-        android.os.Trace.beginSection("Ink.terminalPane.resolve");
-        OnGlass.Resolution resolution;
-        try {
-            resolution = resolvePane(flat, ink, target, dimInk, largeTarget, veilColor, cap255);
-        } finally {
-            android.os.Trace.endSection();
-        }
-        if (answer == null) {
-            answer = new PaneAnswer(resolution);
-            if (mPanes.size() >= MAX_PANE_ANSWERS) {
-                java.util.Iterator<Object> eldest = mPanes.keySet().iterator();
-                eldest.next();
-                eldest.remove();
-            }
-            answer.rect.set(rootRect);
-            mPanes.put(key, answer);
-        }
-        answer.parked = false;
-        answer.resolution = resolution;
-        answer.wallpaper = wallpaper;
-        answer.sampled = sampled;
-        answer.dim = dim;
-        answer.tint = tint;
-        answer.veilColor = veilColor;
-        answer.ink = ink;
-        answer.dimInk = dimInk;
-        answer.target = target;
-        answer.flat = flat;
-        answer.meanFlat = meanFlat;
-        answer.lightness = lightness;
-        answer.evenOut = evenOut;
-        answer.evenOutPolarity = evenOutPolarity;
-        answer.evenOutPolicy = policy;
-        answer.measured = measured;
-        answer.shortPale = measured ? paleSide.shortfall : 0d;
-        answer.shortDark = measured ? darkSide.shortfall : 0d;
-        answer.marginPale = measured ? paleSide.margin : 0d;
-        answer.marginDark = measured ? darkSide.margin : 0d;
-        mEvenOutGeneration++;
-        publishPaneBand(tint);
-        return resolution;
-    }
-
-    /** Votes and publishes the pane band's ground and surface from every live pane's answer. */
-    private void publishPaneBand(@ColorInt int tint) {
-        EvenOutPolicy policy = mEvenOutPolicy;
-        // The chrome's vote stays the mean (the keyboard, dock and status bar are not evened out
-        // yet); the palette's ground is the worst end across panes when the stage is on.
-        vote(GlassBackdropCache.Band.TERMINAL_PANE, meanPaneVote(tint, true));
-        int ground = policy != null ? worstPaneGround(tint, mBandPolarity != null
-            ? mBandPolarity : policy.current) : meanPaneVote(tint, true);
-        int surface = meanPaneSurface(tint);
-        if (ground != mPaneGround || surface != mPaneSurface) {
-            mPaneGround = ground;
-            mPaneSurface = surface;
-            if (mOnPaneGroundChanged != null) mOnPaneGroundChanged.run();
-        }
-    }
-
-    /**
-     * What the terminal's text stands on across the pane band: the mean of the panes' flat glass —
-     * wallpaper, the launcher's dim, each pane's tint — opaque. Read only, never samples: before
-     * any pane has been measured it is the ground {@link #seedPaneGround} carried over from the
-     * last run, and failing that the mode's nominal glass under {@code tint}, the same guess every
-     * band starts from. Independent of the palette, so a palette built on it cannot feed
-     * back into it.
-     *
-     * @param tint the pane's tint as drawn, alpha included, for the nominal answer
-     */
-    @ColorInt
-    public int terminalPaneGround(@ColorInt int tint) {
-        readMode();
-        if (Color.alpha(mPaneGround) != 0) return mPaneGround;
-        return OnGlass.backdrop(mCache.fallbackWallpaper(), mDimColor, tint);
-    }
-
-    /**
-     * What the terminal's text really stands on across the pane band: {@link #terminalPaneGround}
-     * with each pane's veil laid over it, the mean of the panes, opaque. This, not the ground, is
-     * what text is held to its contrast floor against — the veil is drawn under it. Read only,
-     * never samples; until a pane is measured it is the ground itself.
-     *
-     * @param tint the pane's tint as drawn, alpha included, for the nominal answer
-     */
-    @ColorInt
-    public int terminalPaneSurface(@ColorInt int tint) {
-        if (Color.alpha(mPaneSurface) != 0) return mPaneSurface;
-        return terminalPaneGround(tint);
-    }
-
-    /**
-     * The ground a previous run measured, answered by {@link #terminalPaneGround} until a pane is
-     * measured in this one, so a launch does not start from the nominal glass. Ignored once a pane
-     * has been measured, and for a transparent {@code ground}. Tells no listener: nothing was
-     * measured.
-     */
-    public void seedPaneGround(@ColorInt int ground) {
-        if (Color.alpha(mPaneGround) != 0 || Color.alpha(ground) == 0) return;
-        mPaneGround = OnGlass.opaque(ground);
-    }
-
-    /**
-     * Runs {@code listener} each time {@link #terminalPaneGround} or {@link #terminalPaneSurface}
-     * moves — only when a pane is
-     * measured anew (a wallpaper, dim, tint or rect change), never for a memoised answer. It runs
-     * inside whatever pass asked about the pane, a draw included, so it must only post. Null
-     * removes it.
-     */
-    public void setOnTerminalPaneGroundChanged(@Nullable Runnable listener) {
-        mOnPaneGroundChanged = listener;
-    }
-
-    /**
-     * The ink the pane band chose on its last measurement, weighing every live pane's shortfall
-     * for both inks ({@link #decideBand}); null before a
-     * pane is measured or while the even-out stage is off. The palette wears this ink outright:
-     * the ground it is handed ({@link #terminalPaneGround}) is the band's worst end for this ink,
-     * and judging the ink again there would send it to the other side.
-     */
-    @Nullable
-    public Polarity bandPolarity() {
-        if (mEvenOutPolicy == null) return null;
-        return mForcedPaneInk != null ? mForcedPaneInk : mBandPolarity;
-    }
-
-    /** The band's polarity as last chosen, for tests. */
-    @Nullable Polarity bandPolarityForTests() {
-        return mBandPolarity;
-    }
-
-    /** Terminal panes remembered right now, for tests. */
-    int paneAnswerCountForTests() {
-        return liveCount();
-    }
-
     // ------------------------------------------------------------------ the widget band
 
     /** Widgets a wall's pages hold at once, and then some; an older rect is dropped, not an error. */
@@ -1084,15 +655,15 @@ public final class ChromeInk {
     @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mWidgets =
         new java.util.LinkedHashMap<>(MAX_WIDGET_ANSWERS, 0.75f, true);
 
-    /** Windows remembered at once: a split, a resize or the keyboard each make a rect; the eldest goes. */
-    static final int MAX_WINDOW_ANSWERS = 8;
+    /** Windows remembered at once: a split, a resize or the keyboard each make a box; the eldest goes. */
+    static final int MAX_WINDOW_ANSWERS = 16;
     /** Raised cards remembered at once ({@link #raisedInk}): the few that can be open together. */
     static final int MAX_RAISED_ANSWERS = 8;
     @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mRaised =
         new java.util.LinkedHashMap<>(MAX_RAISED_ANSWERS, 0.75f, true);
 
-    /** Each window's wallpaper by its rect, apart from the widgets' so a window never evicts a widget. */
-    @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mWindows =
+    /** What was read of each window's box on the picture ({@link #windowRead}), eldest first. */
+    @NonNull private final java.util.LinkedHashMap<Rect, WindowRead> mWindows =
         new java.util.LinkedHashMap<>(MAX_WINDOW_ANSWERS, 0.75f, true);
 
     /**
@@ -1137,14 +708,23 @@ public final class ChromeInk {
     public OnGlass.Resolution widget(@NonNull Rect rootRect, @ColorInt int body,
                                      @ColorInt int veilColor, @ColorInt int textInk,
                                      @ColorInt int graphicInk, int ownOpacityPercent) {
+        return widget(rootRect, mAcrossPx, mDownPx, body, veilColor, textInk, graphicInk, ownOpacityPercent);
+    }
+
+    /**
+     * {@link #widget(Rect, int, int, int, int, int)} for a page that rests with the screen's corner at
+     * {@code acrossPx}, {@code downPx} of the picture, in front or not; the others here read the place in front's.
+     */
+    @NonNull
+    OnGlass.Resolution widget(@NonNull Rect rootRect, int acrossPx, int downPx, @ColorInt int body,
+                              @ColorInt int veilColor, @ColorInt int textInk,
+                              @ColorInt int graphicInk, int ownOpacityPercent) {
         readMode();
         int dim = dimUnder(rootRect);
         double textTarget = mLevel.target(OnGlass.TARGET_BODY_TEXT);
         double graphicTarget = mLevel.target(OnGlass.TARGET_LARGE_TEXT);
-        WidgetAnswer answer = widgetSample(rootRect);
-        // The stage as the palette's owner keeps it, so a terminal at Opacity 0 (whose panes draw
-        // none) leaves the widgets on their own Opacity, as it leaves a band with its own.
-        EvenOutPolicy terminal = mEvenOutStage != null ? mEvenOutStage : mEvenOutPolicy;
+        WidgetAnswer answer = widgetSample(inPicture(rootRect, acrossPx, downPx));
+        EvenOutPolicy terminal = mEvenOutStage;
         int strength = terminal == null ? 0 : evenOutStrengthPercent(ownOpacityPercent);
         Polarity current = strength > 0 ? polarity() : null;
         boolean samePolicy = strength == answer.strength && current == answer.current
@@ -1162,7 +742,7 @@ public final class ChromeInk {
             matrix = mapEvenOut(null, new EvenOutPolicy(terminal.level,
                 EvenOut.ceilingForTarget(target, Polarity.PALE_INK),
                 EvenOut.ceilingForTarget(target, Polarity.DARK_INK), current, strength),
-                rootRect, dim, body, false);
+                inPicture(rootRect, acrossPx, downPx), dim, body, false);
         }
         int wallpaper = matrix == null || Color.alpha(answer.wallpaper) == 0 ? answer.wallpaper
             : EvenOutMatrix.applyTo(matrix, answer.wallpaper);
@@ -1193,7 +773,12 @@ public final class ChromeInk {
      */
     @Nullable
     public android.graphics.ColorMatrix widgetEvenOutMatrix(@NonNull Rect rootRect) {
-        WidgetAnswer answer = mWidgets.get(rootRect);
+        return widgetEvenOutMatrix(rootRect, mAcrossPx, mDownPx);
+    }
+
+    @Nullable
+    android.graphics.ColorMatrix widgetEvenOutMatrix(@NonNull Rect rootRect, int acrossPx, int downPx) {
+        WidgetAnswer answer = mWidgets.get(inPicture(rootRect, acrossPx, downPx));
         return answer == null ? null : answer.evenOut;
     }
 
@@ -1208,37 +793,125 @@ public final class ChromeInk {
      */
     @ColorInt
     public int widgetWallpaper(@NonNull Rect rootRect) {
+        return widgetWallpaper(rootRect, mAcrossPx, mDownPx);
+    }
+
+    @ColorInt
+    int widgetWallpaper(@NonNull Rect rootRect, int acrossPx, int downPx) {
         readMode();
-        return OnGlass.backdrop(widgetSample(rootRect).wallpaper, mSurfaces.homeGround(),
+        return OnGlass.backdrop(widgetSample(inPicture(rootRect, acrossPx, downPx)).wallpaper, mSurfaces.homeGround(),
             Color.TRANSPARENT);
     }
 
     /**
-     * The wallpaper under a Trmx window at {@code rootRect} under the dim there, opaque: what the
-     * window's contrast floor is measured on ({@code PaneInkFloor}). Memoised on the rect beside
-     * the widgets' answers, so a window dressed again where it stood samples nothing; a new
-     * wallpaper, dim or palette ({@link #invalidate}) reads it afresh. {@link Color#TRANSPARENT}
-     * while nothing can be read there.
+     * {@link #widgetWallpaper} for a terminal's text on that widget: with Adaptive legibility on, the part that
+     * {@code foreground} reads worst on ({@link #windowTextWallpaper}).
      */
     @ColorInt
-    public int windowWallpaper(@NonNull Rect rootRect) {
-        readMode();
-        WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
-        if (!answer.sampled) return Color.TRANSPARENT;
-        return OnGlass.backdrop(answer.wallpaper, windowDimUnder(rootRect), Color.TRANSPARENT);
+    public int widgetTextWallpaper(@NonNull Rect rootRect, @ColorInt int foreground) {
+        return widgetTextWallpaper(rootRect, mAcrossPx, mDownPx, foreground);
+    }
+
+    @ColorInt
+    int widgetTextWallpaper(@NonNull Rect rootRect, int acrossPx, int downPx, @ColorInt int foreground) {
+        if (!isAdaptive()) return widgetWallpaper(rootRect, acrossPx, downPx);
+        int worst = windowTextWallpaper(inPicture(rootRect, acrossPx, downPx), foreground);
+        return Color.alpha(worst) == 0 ? widgetWallpaper(rootRect, acrossPx, downPx)
+            : OnGlass.backdrop(worst, mSurfaces.homeGround(), Color.TRANSPARENT);
     }
 
     /**
-     * {@link #windowWallpaper} without a dim: what every window in {@code rootRect} stands on, as
-     * the Workspace's dim leaves the windows out, whichever page is in front. While nothing can be
-     * read there (a live wallpaper, a frame still being prepared) it is the system's description
-     * of the wallpaper; always opaque.
+     * The mean of the whole wallpaper as glass shows it, opaque, whatever Adaptive legibility says: what the one
+     * palette of all terminals is measured on, and what a window stands on while the switch is off.
+     * {@link Color#TRANSPARENT} while nothing can be read (a live wallpaper, a frame still being prepared).
      */
     @ColorInt
-    public int wallpaperBehindWindows(@NonNull Rect rootRect) {
+    public int wholeWallpaper() {
         readMode();
-        WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
-        return OnGlass.backdrop(answer.wallpaper, Color.TRANSPARENT, Color.TRANSPARENT);
+        return mCache.wholeMean();
+    }
+
+    /** Whether each item reads the wallpaper behind itself (Adaptive legibility), not one mean for all. */
+    public boolean isAdaptive() {
+        readMode();
+        return mAdaptive;
+    }
+
+    /** What to take the wallpaper for where {@link #wholeWallpaper} read nothing: the system's description of it. */
+    @ColorInt
+    public int describedWallpaper() {
+        readMode();
+        return OnGlass.opaque(mCache.fallbackWallpaper());
+    }
+
+    /**
+     * The wallpaper a window's glass stands on, opaque: the whole picture's mean, or with Adaptive legibility on
+     * the mean of {@code inPicture}, the window's box on the picture. No tint of the launcher's is mixed in.
+     * {@link Color#TRANSPARENT} while nothing can be read.
+     */
+    @ColorInt
+    public int windowWallpaper(@NonNull Rect inPicture) {
+        WindowRead read = windowRead(inPicture);
+        return read == null ? wholeWallpaper() : read.mean;
+    }
+
+    /**
+     * {@link #windowWallpaper} for the text on that window: with Adaptive legibility on, the grey as light as the
+     * darkest or the lightest of {@code inPicture}, whichever {@code foreground} reads worse on, so that a line
+     * reads wherever in the window it stands. A fiftieth of the window at either end does not count.
+     */
+    @ColorInt
+    public int windowTextWallpaper(@NonNull Rect inPicture, @ColorInt int foreground) {
+        WindowRead read = windowRead(inPicture);
+        if (read == null) return wholeWallpaper();
+        return ContrastFloor.contrast(read.darkest, foreground) < ContrastFloor.contrast(read.lightest, foreground)
+            ? read.darkest : read.lightest;
+    }
+
+    /** One window's box on the picture as its glass shows it: greys as light as its two ends, and its mean colour. */
+    private static final class WindowRead {
+        @ColorInt final int darkest;
+        @ColorInt final int lightest;
+        @ColorInt final int mean;
+
+        WindowRead(@ColorInt int darkest, @ColorInt int lightest, @ColorInt int mean) {
+            this.darkest = darkest;
+            this.lightest = lightest;
+            this.mean = mean;
+        }
+    }
+
+    /**
+     * What {@code inPicture} is like; null with Adaptive legibility off, or while nothing can be read there. Kept
+     * for as long as the picture is ({@link #forgetPicture}): the box is one on the picture, so no change of page,
+     * dim or palette moves what was read, and a window that slides in is not read again.
+     */
+    @Nullable
+    private WindowRead windowRead(@NonNull Rect inPicture) {
+        readMode();
+        if (!mAdaptive || inPicture.isEmpty()) return null;
+        WindowRead read = mWindows.get(inPicture);
+        if (read != null) return read;
+        GlassBackdropCache.Lightness raw = mCache.sampleLightnessUncached(inPicture);
+        if (raw == null) return null;
+        Bitmap frame = residentFrame();
+        read = new WindowRead(
+            throughGlass(frame, com.google.android.material.color.utilities.ColorUtils.argbFromLstar(raw.p2)),
+            throughGlass(frame, com.google.android.material.color.utilities.ColorUtils.argbFromLstar(raw.p98)),
+            throughGlass(frame, OnGlass.opaque(raw.meanColor)));
+        if (mWindows.size() >= MAX_WINDOW_ANSWERS) {
+            java.util.Iterator<Rect> eldest = mWindows.keySet().iterator();
+            eldest.next();
+            eldest.remove();
+        }
+        mWindows.put(new Rect(inPicture), read);
+        return read;
+    }
+
+    /** What was read of the picture is stale: another picture, or its frames in another scheme. */
+    private void forgetPicture() {
+        mCache.forgetWholePicture();
+        mWindows.clear();
     }
 
     /**
@@ -1309,7 +982,7 @@ public final class ChromeInk {
         readMode();
         Rect root = new Rect();
         toRootSpace(screenRect, root);
-        WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, root);
+        WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, inPicture(root));
         if (!answer.sampled) return Color.TRANSPARENT;
         float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
         int tint = ground == Ground.NONE ? Color.TRANSPARENT
@@ -1327,8 +1000,13 @@ public final class ChromeInk {
      */
     @ColorInt
     public int wallpaperSample(@NonNull Rect rootRect) {
+        return wallpaperSample(rootRect, mAcrossPx, mDownPx);
+    }
+
+    @ColorInt
+    int wallpaperSample(@NonNull Rect rootRect, int acrossPx, int downPx) {
         readMode();
-        int read = mCache.sampleUncached(rootRect);
+        int read = mCache.sampleUncached(inPicture(rootRect, acrossPx, downPx));
         if (Color.alpha(read) == 0) return Color.TRANSPARENT;
         return OnGlass.backdrop(read, windowDimUnder(rootRect), Color.TRANSPARENT);
     }
@@ -1345,7 +1023,7 @@ public final class ChromeInk {
         readMode();
         Rect root = new Rect();
         toRootSpace(screenRect, root);
-        int read = sampleWallpaper(root, DEFAULT_FRAME);
+        int read = sampleWallpaper(inPicture(root), DEFAULT_FRAME);
         if (Color.alpha(read) == 0) read = mHintColor;
         return Color.alpha(read) == 0 ? Color.TRANSPARENT
             : OnGlass.backdrop(OnGlass.opaque(read), mSurfaces.groundUnder(root), Color.TRANSPARENT);
@@ -1371,7 +1049,7 @@ public final class ChromeInk {
     /** The shared frames went: everything measured from them is stale. */
     public void framesCleared() {
         mFramesGeneration++;
-        mCache.forgetWholePicture();
+        forgetPicture();
         invalidate();
         if (mOnFramesCleared != null) mOnFramesCleared.run();
     }
@@ -1394,10 +1072,10 @@ public final class ChromeInk {
         return mCache.generation();
     }
 
-    /** The widget's remembered entry at {@code rootRect}, sampled when it has not been read yet. */
+    /** The widget's remembered entry at {@code inPicture}, sampled when it has not been read yet. */
     @NonNull
-    private WidgetAnswer widgetSample(@NonNull Rect rootRect) {
-        return sampleIn(mWidgets, MAX_WIDGET_ANSWERS, rootRect);
+    private WidgetAnswer widgetSample(@NonNull Rect inPicture) {
+        return sampleIn(mWidgets, MAX_WIDGET_ANSWERS, inPicture);
     }
 
     @NonNull
@@ -1433,212 +1111,8 @@ public final class ChromeInk {
         return mWindows.size();
     }
 
-    /** {@link #meanPaneVote(int)}, optionally of the plain mean glass rather than the band's end. */
-    @ColorInt
-    private int meanPaneVote(@ColorInt int tint, boolean plainMean) {
-        long red = 0, green = 0, blue = 0;
-        int count = 0;
-        for (PaneAnswer pane : mPanes.values()) {
-            if (pane.parked || pane.tint != tint || pane.dim != paneDim(pane.rect)) continue;
-            int flat = plainMean ? pane.meanFlat : pane.flat;
-            red += Color.red(flat);
-            green += Color.green(flat);
-            blue += Color.blue(flat);
-            count++;
-        }
-        count = Math.max(1, count);
-        return Color.rgb((int) (red / count), (int) (green / count), (int) (blue / count));
-    }
-
-    /**
-     * The ground the palette is solved against with the stage on: the worst band end across the
-     * panes counted as in {@link #meanPaneVote} — the lightest for pale ink, the darkest for dark.
-     */
-    @ColorInt
-    private int worstPaneGround(@ColorInt int tint, @NonNull Polarity polarity) {
-        boolean pale = polarity == Polarity.PALE_INK;
-        int worst = Color.TRANSPARENT;
-        double worstLuma = 0d;
-        for (PaneAnswer pane : mPanes.values()) {
-            if (pane.parked || pane.tint != tint || pane.dim != paneDim(pane.rect)) continue;
-            if (pane.evenOutPolarity != polarity) continue;
-            double luma = com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(pane.flat);
-            if (Color.alpha(worst) == 0 || (pale ? luma > worstLuma : luma < worstLuma)) {
-                worst = pane.flat;
-                worstLuma = luma;
-            }
-        }
-        return Color.alpha(worst) == 0 ? meanPaneVote(tint, true) : worst;
-    }
-
     private static boolean samePolicy(@Nullable EvenOutPolicy a, @Nullable EvenOutPolicy b) {
         return a == null ? b == null : a.sameAs(b);
-    }
-
-    /** The polarity the band was last mapped on, or null before the first measured pane. */
-    @Nullable private Polarity mBandPolarity;
-
-    /**
-     * Whether two policies agree on everything a pane's answer depends on. The pane band's ink
-     * does not read {@link EvenOutPolicy#current} (#228), so a scheme arriving after the first
-     * pane, which only moves {@code current}, re-measures nothing.
-     */
-    private static boolean sameStage(@Nullable EvenOutPolicy a, @Nullable EvenOutPolicy b) {
-        return a == null ? b == null : a.sameStage(b);
-    }
-
-    /** Whether the polarity this pane's matrix was built for is no longer the band's choice. */
-    private boolean polarityMoved(@NonNull PaneAnswer pane) {
-        if (mEvenOutPolicy == null || !pane.measured || pane.evenOutPolarity == null) return false;
-        Polarity band = bandPolarity(null, null, null);
-        return band != null && pane.evenOutPolarity != band;
-    }
-
-    /** What one ink side would draw on a pane, and how its body text reads there. */
-    @VisibleForTesting
-    static final class PaneSide {
-        @NonNull final Polarity polarity;
-        /** The mapping at the stage's strength, and the matrix that draws it. */
-        @NonNull final EvenOut.Mapping mapping;
-        @NonNull final android.graphics.ColorMatrix matrix;
-        /** The band's worst end for this ink as drawn, opaque: what the palette is solved on. */
-        @ColorInt final int ground;
-        /** {@link EvenOut#shortfall}: whether a band with room can be placed on this side. */
-        final double placement;
-        /** {@link EvenOut#overshoot} of {@link #ground}: whether the drawn band is on this side. */
-        final double overshoot;
-        /** The larger of the two, in tone; 0 means this side reaches its limit as drawn. */
-        final double shortfall;
-        /**
-         * The side's most extreme body ink ({@link EvenOut.Ceiling#inkTone}) resolved on
-         * {@link #ground} by {@link #resolvePane}, the call the pane's own ink is resolved with.
-         */
-        @NonNull final OnGlass.Resolution reference;
-        /** {@link #reference}'s ratio over its target: 1 or more reads. */
-        final double margin;
-
-        PaneSide(@NonNull Polarity polarity, @NonNull EvenOut.Mapping mapping,
-                 @NonNull android.graphics.ColorMatrix matrix, @ColorInt int ground,
-                 double placement, double overshoot, @NonNull OnGlass.Resolution reference) {
-            this.polarity = polarity;
-            this.mapping = mapping;
-            this.matrix = matrix;
-            this.ground = ground;
-            this.placement = placement;
-            this.overshoot = overshoot;
-            this.shortfall = Math.max(placement, overshoot);
-            this.reference = reference;
-            this.margin = reference.ratio / reference.target;
-        }
-    }
-
-    /**
-     * The terminal pane's ink resolved on {@code flat}: the one call both the pane's reported
-     * ratio and each side's {@link PaneSide#reference} go through, so the shortfall the band votes
-     * on and the ratio the pane reports are measured the same way.
-     */
-    @NonNull
-    @VisibleForTesting
-    static OnGlass.Resolution resolvePane(@ColorInt int flat, @ColorInt int ink, double target,
-                                          @ColorInt int dimInk, double largeTarget,
-                                          @ColorInt int veilColor, int cap255) {
-        return OnGlass.resolveFixedInk(flat, Color.TRANSPARENT, ink, target, dimInk, largeTarget,
-            veilColor, cap255);
-    }
-
-    /**
-     * One ink side of a pane, measured on the ground it would draw (#228): the side's mapping at
-     * the stage's strength, its matrix, the band's worst end through matrix, frost, the dim and
-     * the tint, and how far that ground misses the side's limit. The shortfall used to be read on
-     * the chain before the matrix and its strength, so a side could report room it never drew
-     * (dark ink at 1.37:1 against a 4.5 target). Pure.
-     */
-    @NonNull
-    @VisibleForTesting
-    static PaneSide paneSide(@NonNull GlassBackdropCache.Lightness lightness,
-                             @NonNull EvenOutPolicy policy, @NonNull Polarity side,
-                             @ColorInt int dim, @ColorInt int tint, double target,
-                             double largeTarget, int cap255) {
-        boolean pale = side == Polarity.PALE_INK;
-        EvenOut.Ceiling ceiling = pale ? policy.pale : policy.dark;
-        EvenOut.Chain chain = compositeChain(lightness.meanColor, dim, tint);
-        double placement = EvenOut.shortfall(lightness, ceiling, side, policy.level, chain);
-        EvenOut.Mapping mapping = EvenOut.mapThrough(lightness, ceiling, side, policy.level, chain)
-            .toward(policy.strengthPercent / 100d);
-        android.graphics.ColorMatrix matrix = EvenOutMatrix.of(mapping);
-        int ground = EvenOut.worstEnd(bandEnds(mapping, matrix, dim, tint), side);
-        double overshoot = EvenOut.overshoot(
-            com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(ground),
-            ceiling, side);
-        int reference = com.google.android.material.color.utilities.Hct.from(0d, 0d,
-            ceiling.inkTone).toInt();
-        OnGlass.Resolution resolved = resolvePane(ground, reference, target, reference,
-            largeTarget, pale ? Color.BLACK : Color.WHITE, cap255);
-        return new PaneSide(side, mapping, matrix, ground, placement, overshoot, resolved);
-    }
-
-    /**
-     * The band's one polarity from every live, measured pane ({@link #decideBand}); a pane being
-     * measured ({@code fresh}, with its new sides) replaces any stored answer of that pane, and a
-     * pane with no measurement does not vote. Null when nobody votes. Never reads the palette's
-     * current ink, so the same panes give the same answer whatever was worn before (#228).
-     */
-    @Nullable
-    private Polarity bandPolarity(@Nullable Object fresh, @Nullable PaneSide freshPale,
-                                  @Nullable PaneSide freshDark) {
-        double totalPale = 0d, totalDark = 0d;
-        double worstPale = 0d, worstDark = 0d;
-        double marginPale = Double.POSITIVE_INFINITY, marginDark = Double.POSITIVE_INFINITY;
-        boolean any = false;
-        if (fresh != null && freshPale != null && freshDark != null) {
-            totalPale = worstPale = freshPale.shortfall;
-            totalDark = worstDark = freshDark.shortfall;
-            marginPale = freshPale.margin;
-            marginDark = freshDark.margin;
-            any = true;
-        }
-        for (java.util.Map.Entry<Object, PaneAnswer> e : mPanes.entrySet()) {
-            PaneAnswer pane = e.getValue();
-            if (pane.parked || (fresh != null && e.getKey().equals(fresh))) continue;
-            if (!pane.measured) continue;
-            totalPale += pane.shortPale;
-            totalDark += pane.shortDark;
-            worstPale = Math.max(worstPale, pane.shortPale);
-            worstDark = Math.max(worstDark, pane.shortDark);
-            marginPale = Math.min(marginPale, pane.marginPale);
-            marginDark = Math.min(marginDark, pane.marginDark);
-            any = true;
-        }
-        if (!any) return null;
-        if (mForcedPaneInk != null) return mForcedPaneInk;
-        return decideBand(worstPale, worstDark, totalPale, totalDark, marginPale, marginDark);
-    }
-
-    /**
-     * The pane band's ink from its voters' sides: the side every pane reaches as drawn when only
-     * one does; when both do, or neither, the one with the least total shortfall; on a tie the
-     * one whose body text reads better on the worst pane (the higher {@link PaneSide#margin});
-     * pale ink when even that is equal. A function of what is drawn only (#228).
-     */
-    @NonNull
-    @VisibleForTesting
-    static Polarity decideBand(double worstPale, double worstDark, double totalPale,
-                               double totalDark, double marginPale, double marginDark) {
-        boolean paleReaches = worstPale <= 0d;
-        boolean darkReaches = worstDark <= 0d;
-        if (paleReaches != darkReaches) return paleReaches ? Polarity.PALE_INK : Polarity.DARK_INK;
-        if (totalPale != totalDark) {
-            return totalPale < totalDark ? Polarity.PALE_INK : Polarity.DARK_INK;
-        }
-        return marginDark > marginPale ? Polarity.DARK_INK : Polarity.PALE_INK;
-    }
-
-    /** Bumped whenever a pane is measured anew or the stage changes; panes poll it to re-dress. */
-    private int mEvenOutGeneration;
-
-    /** A cheap token that moves when any pane's even-out matrix may have; see PaneSurfaceStyle. */
-    public int evenOutGeneration() {
-        return mEvenOutGeneration;
     }
 
     // ------------------------------------------------------------------ even-out, chrome bands
@@ -1765,8 +1239,6 @@ public final class ChromeInk {
     /**
      * A token that moves when {@code band}'s own even-out matrix does, and never for another
      * band's: what a surface that bakes this band's matrix into its glass keys its build on.
-     * {@link #evenOutGeneration} moves for every band, so a landing where only the dock was
-     * measured again read as a new keyboard glass.
      */
     public int bandEvenOutChanges(@NonNull GlassBackdropCache.Band band) {
         BandEvenOut memo = mBandEvenOut.get(band);
@@ -1796,14 +1268,14 @@ public final class ChromeInk {
             memo = new BandEvenOut();
             mBandEvenOut.put(band, memo);
         }
-        android.graphics.ColorMatrix matrix = mapEvenOut(memo, policy, mTmpEvenOutRect,
+        android.graphics.ColorMatrix matrix = mapEvenOut(memo, policy, inPicture(mTmpEvenOutRect),
             framed ? Color.TRANSPARENT : pageGround, tint, true);
         Polarity mapped = mMappedPolarity;
         if (mapped == null) return;
         boolean moved = !java.util.Arrays.equals(matrix == null ? null : matrix.getArray(),
             memo.matrix == null ? null : memo.matrix.getArray());
         memo.polarity = mapped;
-        memo.rect.set(mTmpEvenOutRect);
+        memo.rect.set(inPicture(mTmpEvenOutRect));
         memo.generation = mCache.generation();
         memo.measured = true;
         memo.policy = policy;
@@ -1822,7 +1294,7 @@ public final class ChromeInk {
         int dim = groundDim(framed, dimUnder(band, rootRect));
         int tint = OnGlass.withAlpha(baseOf(glass), ChromePolicy.dockGlassBaseAlpha(glass.opacity));
         boolean sameDress = memo.measured && memo.tint == tint && samePolicy(memo.policy, policy);
-        if (sameDress && memo.generation == mCache.generation() && memo.rect.equals(rootRect)
+        if (sameDress && memo.generation == mCache.generation() && memo.rect.equals(inPicture(rootRect))
                 && memo.dim == dim) {
             return memo.matrix;
         }
@@ -1834,12 +1306,12 @@ public final class ChromeInk {
             mEvenOutHeldMoved = true;
             return memo.matrix;
         }
-        android.graphics.ColorMatrix matrix = mapEvenOut(memo, policy, rootRect, dim, tint, false);
+        android.graphics.ColorMatrix matrix = mapEvenOut(memo, policy, inPicture(rootRect), dim, tint, false);
         Polarity mapped = mMappedPolarity;
         if (mapped != null) memo.polarity = mapped;
         boolean moved = !java.util.Arrays.equals(matrix == null ? null : matrix.getArray(),
             memo.matrix == null ? null : memo.matrix.getArray());
-        memo.rect.set(rootRect);
+        memo.rect.set(inPicture(rootRect));
         memo.generation = mCache.generation();
         memo.measured = mapped != null;
         memo.policy = policy;
@@ -1854,7 +1326,7 @@ public final class ChromeInk {
     }
 
     /**
-     * The even-out of a band over {@code rootRect} standing on {@code dim} wearing {@code tint},
+     * The even-out of a band over {@code inPicture}, its spot on the picture, standing on {@code dim} wearing {@code tint},
      * seeded with the side {@code memo} was last mapped on. Writes nothing but
      * {@link #mMappedPolarity}: the side it mapped on, null when the wallpaper there is unread
      * (and the answer null). {@code pastFreeze} reads the wallpaper while a crossing has the
@@ -1863,13 +1335,13 @@ public final class ChromeInk {
     @Nullable
     private android.graphics.ColorMatrix mapEvenOut(@Nullable BandEvenOut memo,
                                                     @NonNull EvenOutPolicy policy,
-                                                    @NonNull Rect rootRect, @ColorInt int dim,
+                                                    @NonNull Rect inPicture, @ColorInt int dim,
                                                     @ColorInt int tint, boolean pastFreeze) {
         mMappedPolarity = null;
         GlassBackdropCache.Lightness lightness = pastFreeze
-            ? mCache.sampleLightnessPastFreeze(rootRect) : mCache.sampleLightnessUncached(rootRect);
+            ? mCache.sampleLightnessPastFreeze(inPicture) : mCache.sampleLightnessUncached(inPicture);
         if (lightness == null) return null;
-        // As the pane does: the limit is met on the composited ground (frost, dim, the band's
+        // The limit is met on the composited ground (frost, dim, the band's
         // base layer at its opacity), and a side the chain cannot reach is not chosen over one
         // it can. One band, one voter; it keeps the side it was mapped on while that reaches.
         EvenOut.Chain chain = compositeChain(lightness.meanColor, dim, tint);
@@ -1896,7 +1368,7 @@ public final class ChromeInk {
     /**
      * A band's polarity on its own: {@code current} when it can reach its limit with room, else the
      * other side when that can, else the side with the smaller shortfall ({@code current} on a
-     * tie). {@link #bandPolarity} with one voter.
+     * tie).
      */
     @NonNull
     @VisibleForTesting
@@ -1942,7 +1414,6 @@ public final class ChromeInk {
 
     /** A band's matrix moved: its frame is re-dressed and its ink re-solved on the next pass. */
     private void changedEvenOut() {
-        mEvenOutGeneration++;
         askApply("Ink.askApply.evenOut");
     }
 
@@ -1974,9 +1445,9 @@ public final class ChromeInk {
     }
 
     /**
-     * What frost, the launcher's dim and the pane's tint do to the tone of a pane colour: the mean
+     * What frost, the launcher's dim and a band's tint do to the tone of the wallpaper: the mean
      * colour's hue and chroma at {@code tone}, through the frost arithmetic, then
-     * {@link OnGlass#backdrop}. Exactly the chain {@link #bandEnds} measures, as a function.
+     * {@link OnGlass#backdrop}.
      */
     @NonNull
     @VisibleForTesting
@@ -1989,66 +1460,6 @@ public final class ChromeInk {
         return tone -> com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(
             OnGlass.backdrop(frostColor(com.google.android.material.color.utilities.Hct.from(hue,
                 chroma, Math.max(0d, Math.min(100d, tone))).toInt()), dim, tint));
-    }
-
-    /**
-     * The mapped band's two ends as the matrix really draws them: the mean colour's hue and chroma
-     * at the p2 and p98 tones, through the matrix, then the frost filter's arithmetic, then the
-     * dim and tint as {@link OnGlass#backdrop} lays them. The palette is solved against these, so
-     * what is on screen and what is measured cannot drift apart.
-     */
-    @NonNull
-    private static EvenOut.BandEnds bandEnds(@NonNull EvenOut.Mapping mapping,
-                                             @Nullable android.graphics.ColorMatrix matrix,
-                                             @ColorInt int dim, @ColorInt int tint) {
-        com.google.android.material.color.utilities.Hct mean =
-            com.google.android.material.color.utilities.Hct.fromInt(mapping.meanColor);
-        int low = OnGlass.backdrop(frostColor(EvenOutMatrix.applyTo(matrix,
-            com.google.android.material.color.utilities.Hct.from(mean.getHue(), mean.getChroma(),
-                mapping.srcLo).toInt())), dim, tint);
-        int high = OnGlass.backdrop(frostColor(EvenOutMatrix.applyTo(matrix,
-            com.google.android.material.color.utilities.Hct.from(mean.getHue(), mean.getChroma(),
-                mapping.srcHi).toInt())), dim, tint);
-        return com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(low) <= com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(high)
-            ? new EvenOut.BandEnds(low, high) : new EvenOut.BandEnds(high, low);
-    }
-
-    /**
-     * {@link #meanPaneVote} of each pane's veiled surface rather than its bare glass, weighted by
-     * the area each pane covers: moving a divider trades area between panes over the same
-     * wallpaper, so it must not move the mean, and a count-weighted mean drifted with it.
-     */
-    @ColorInt
-    private int meanPaneSurface(@ColorInt int tint) {
-        int[] surfaces = new int[mPanes.size()];
-        long[] areas = new long[mPanes.size()];
-        int n = 0;
-        for (PaneAnswer pane : mPanes.values()) {
-            Rect rect = pane.rect;
-            if (pane.parked || pane.tint != tint || pane.dim != paneDim(rect)) continue;
-            long area = (long) Math.max(0, rect.width()) * Math.max(0, rect.height());
-            if (area == 0) continue;
-            surfaces[n] = pane.resolution.surface;
-            areas[n] = area;
-            n++;
-        }
-        return areaWeightedMean(surfaces, areas, n);
-    }
-
-    /** The mean of {@code colors[0..n)} weighted by {@code areas}; black when nothing counts. */
-    @VisibleForTesting
-    @ColorInt
-    static int areaWeightedMean(@NonNull int[] colors, @NonNull long[] areas, int n) {
-        double red = 0, green = 0, blue = 0, total = 0;
-        for (int i = 0; i < n; i++) {
-            red += (double) Color.red(colors[i]) * areas[i];
-            green += (double) Color.green(colors[i]) * areas[i];
-            blue += (double) Color.blue(colors[i]) * areas[i];
-            total += areas[i];
-        }
-        if (total == 0) return Color.rgb(0, 0, 0);
-        return Color.rgb((int) Math.round(red / total), (int) Math.round(green / total),
-            (int) Math.round(blue / total));
     }
 
     /**
@@ -2119,7 +1530,7 @@ public final class ChromeInk {
         // part of the tint that gets composited over this, so counting it here too would apply it
         // twice and pick the worst row off a band a shade lighter than the one being drawn.
         // Through the band's even-out where it has one: the ink is solved on the ground drawn.
-        int wallpaper = evened(band, mCache.wallpaperUnder(band, screenRect));
+        int wallpaper = evened(band, mCache.wallpaperUnder(band, inPicture(screenRect)));
         int under = OnGlass.backdrop(wallpaper, bandDim(band, screenRect), Color.TRANSPARENT);
         // The band's flat glass: wallpaper, the launcher's dim, the base layer in its tinted
         // colour. No light model, so the polarity vote is the same number whichever ink is
@@ -2173,7 +1584,7 @@ public final class ChromeInk {
         // evened ground, as the pane's palette is.
         bandEvenOutMatrix(band, null);
         mRowGround = mProbing ? mProbeGround : dimUnder(band, contract.rect);
-        int wallpaper = evened(band, mCache.wallpaperUnder(band, contract.rect));
+        int wallpaper = evened(band, mCache.wallpaperUnder(band, inPicture(contract.rect)));
         int under = OnGlass.backdrop(wallpaper, bandDim(band, contract.rect), Color.TRANSPARENT);
         vote(band, OnGlass.composite(OnGlass.withAlpha(baseColor, baseAlpha), under));
         int top = GlassLightModel.topSheenAlpha(glass.opacity);
@@ -2182,7 +1593,7 @@ public final class ChromeInk {
         // Measured row by row, not on the band's mean: a keyboard's bottom row can stand on
         // wallpaper far darker (or paler) than the band's average, and a promise made on the mean
         // is broken there. The veil is bought on the row where the ink reads worst on its cap.
-        int[] rows = evenedRows(band, rowWallpapers(band, contract.rect));
+        int[] rows = evenedRows(band, rowWallpapers(band, inPicture(contract.rect)));
         boolean ownCaps = contract.secondCap != contract.cap;
         int ink = contract.darkInk;
         int secondInk = contract.secondInk;
@@ -2322,7 +1733,7 @@ public final class ChromeInk {
         boolean pale = polarity() == Polarity.PALE_INK;
         if (OnGlass.ratio(ink, OnGlass.opaque(baseColor)) > OnGlass.ratio(ink, backdrop)) {
             OnGlass.Resolution own =
-                mCache.resolveOn(band, screenRect, backdrop, ink, ink, baseColor, target, pale,
+                mCache.resolveOn(band, inPicture(screenRect), backdrop, ink, ink, baseColor, target, pale,
                     veilCeiling255(OnGlass.withAlpha(baseColor, baseAlpha)));
             if (Color.alpha(own.veil) >= floorAlpha) return own;
             return OnGlass.resolveUnder(backdrop, OnGlass.withAlpha(baseColor, floorAlpha), ink,
@@ -2509,39 +1920,28 @@ public final class ChromeInk {
     /**
      * The face {@code band}'s content would stand on under {@code screenRect} wearing a glass that
      * is not the one the band was told ({@link #noteBandGlass}): {@code opacity} (0..1) of
-     * {@code tintBase}, over the wallpaper and the dim. For the page a crossing will arrive on,
-     * measured at rest so the crossing only blends it. Reads and tells the band nothing; transparent
+     * {@code tintBase}, over the wallpaper and the dim. Reads and tells the band nothing; transparent
      * until the wallpaper under the band has been sampled.
      */
     @ColorInt
     public int faceUnderGlass(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
                               float opacity, @ColorInt int tintBase) {
-        readMode();
-        toRootSpace(screenRect, mTmpRootRect);
-        return faceUnderGlassOn(band, opacity, tintBase, bandDim(band, mTmpRootRect));
+        return faceUnderGlass(band, screenRect, mAcrossPx, mDownPx, opacity, tintBase);
     }
 
     /**
-     * Prototype #283: {@link #faceUnderGlass} over {@code pageGround}, another page's ground, for
-     * a band whose glass shows the page's ground: the face the band will show at that page's rest,
-     * measured from here, so a crossing toward it lands on the face it drifted to.
+     * {@link #faceUnderGlass} for another place than the one in front, where the picture stands {@code acrossPx},
+     * {@code downPx} along: for the page a crossing will arrive on, measured at rest so the crossing only blends it.
      */
     @ColorInt
     public int faceUnderGlass(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
-                              float opacity, @ColorInt int tintBase, @ColorInt int pageGround) {
+                              int acrossPx, int downPx, float opacity, @ColorInt int tintBase) {
         readMode();
         toRootSpace(screenRect, mTmpRootRect);
-        int dim = dimHidden(glassFor(band)) ? Color.TRANSPARENT : pageGround;
-        return faceUnderGlassOn(band, opacity, tintBase, dim);
-    }
-
-    @ColorInt
-    private int faceUnderGlassOn(@NonNull GlassBackdropCache.Band band, float opacity,
-                                 @ColorInt int tintBase, @ColorInt int dim) {
-        int wallpaper = mCache.wallpaperUnder(band, mTmpRootRect);
+        int wallpaper = mCache.wallpaperUnder(band, inPicture(mTmpRootRect, acrossPx, downPx));
         if (!mCache.hasSample(band)) return Color.TRANSPARENT;
         float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
-        return WallpaperInk.faceOf(evened(band, wallpaper), dim, tintBase, clamped);
+        return WallpaperInk.faceOf(evened(band, wallpaper), bandDim(band, mTmpRootRect), tintBase, clamped);
     }
 
     /**
@@ -2656,7 +2056,7 @@ public final class ChromeInk {
         int veil = resolveBand(band, contract).veil;
         BandGlass glass = glassFor(band);
         mRowGround = dimUnder(band, contract.rect);
-        int[] rows = evenedRows(band, rowWallpapers(band, contract.rect));
+        int[] rows = evenedRows(band, rowWallpapers(band, inPicture(contract.rect)));
         return facesOn(glass, veil, rows);
     }
 
@@ -2695,31 +2095,33 @@ public final class ChromeInk {
     public int probeEitherToneUnderGlass(@NonNull GlassBackdropCache.Band band, float opacity,
                                          @ColorInt int tintBase, @NonNull int[] facesOut) {
         readMode();
-        return eitherToneUnderGlass(band, opacity, tintBase, facesOut);
+        return eitherToneUnderGlass(band, opacity, tintBase, facesOut, mAcrossPx, mDownPx);
     }
 
     /**
      * {@link #probeEitherToneUnderGlass(GlassBackdropCache.Band, float, int, int[])} over
      * {@code pageGround}, the page's ground the arriving page's band will stand on (#283: its
-     * glass shows the ground beneath it), so a crossing's legends blend toward what the landing
+     * glass shows the ground beneath it), and where the picture stands {@code acrossPx},
+     * {@code downPx} along for that page, so a crossing's legends blend toward what the landing
      * measures there. Records nothing, as the probe without a ground.
      */
     public int probeEitherToneUnderGlass(@NonNull GlassBackdropCache.Band band, float opacity,
                                          @ColorInt int tintBase, @NonNull int[] facesOut,
-                                         @ColorInt int pageGround) {
+                                         @ColorInt int pageGround, int acrossPx, int downPx) {
         readMode();
         mProbing = true;
         mProbeGround = pageGround;
         mProbeVotes.clear();
         try {
-            return eitherToneUnderGlass(band, opacity, tintBase, facesOut);
+            return eitherToneUnderGlass(band, opacity, tintBase, facesOut, acrossPx, downPx);
         } finally {
             mProbing = false;
         }
     }
 
     private int eitherToneUnderGlass(@NonNull GlassBackdropCache.Band band, float opacity,
-                                     @ColorInt int tintBase, @NonNull int[] facesOut) {
+                                     @ColorInt int tintBase, @NonNull int[] facesOut,
+                                     int acrossPx, int downPx) {
         Contract c = mContracts.get(band);
         if (c == null || !c.seen || !c.fixedInk || !c.eitherTone || !mCache.hasSample(band)) return 0;
         BandGlass real = glassFor(band);
@@ -2740,7 +2142,7 @@ public final class ChromeInk {
         int top = GlassLightModel.topSheenAlpha(g.opacity);
         int mid = GlassLightModel.midSheenAlpha(g.opacity);
         int foot = GlassLightModel.footAlpha(g.opacity, g.withFoot);
-        int[] rows = evenedRows(band, rowWallpapers(band, c.rect));
+        int[] rows = evenedRows(band, rowWallpapers(band, inPicture(c.rect, acrossPx, downPx)));
         boolean ownCaps = c.secondCap != c.cap;
         double dark = bareMargin(g, rows, c.darkInk, c.secondInk, c, ownCaps, baseColor, baseAlpha,
             top, mid, foot, target);
@@ -2775,12 +2177,12 @@ public final class ChromeInk {
     }
 
     /**
-     * The wallpaper under each row of {@code rootRect}, remembered per band for that rect and the
+     * The wallpaper under each row of {@code inPicture}, a spot on the picture, remembered per band for that rect and the
      * cache's generation. A row that cannot be read yet stands in with the band's whole sample and
      * is asked again next time, as the band's own sample heals.
      */
     @NonNull
-    private int[] rowWallpapers(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
+    private int[] rowWallpapers(@NonNull GlassBackdropCache.Band band, @NonNull Rect inPicture) {
         RowSamples rows = mRows.get(band);
         if (rows == null) {
             rows = new RowSamples();
@@ -2789,16 +2191,16 @@ public final class ChromeInk {
         // Read off the frame the band is drawn at (noteBandBlur) where it said; until that frame
         // is resident, off the default one, and asked again next time.
         int radius = glassFor(band).blurRadiusDp;
-        if (rows.sampled && rows.generation == mCache.generation() && rows.rect.equals(rootRect)
+        if (rows.sampled && rows.generation == mCache.generation() && rows.rect.equals(inPicture)
                 && rows.blurRadiusDp == radius)
             return rows.wallpaper;
-        int whole = mCache.wallpaperUnder(band, rootRect);
+        int whole = mCache.wallpaperUnder(band, inPicture);
         boolean all = mCache.hasSample(band);
         boolean standIn = false;
-        int height = rootRect.height();
+        int height = inPicture.height();
         for (int i = 0; i < FACE_ROWS; i++) {
-            mTmpRowRect.set(rootRect.left, rootRect.top + height * i / FACE_ROWS,
-                rootRect.right, rootRect.top + height * (i + 1) / FACE_ROWS);
+            mTmpRowRect.set(inPicture.left, inPicture.top + height * i / FACE_ROWS,
+                inPicture.right, inPicture.top + height * (i + 1) / FACE_ROWS);
             int read = radius >= 0 ? mCache.sampleUncached(mTmpRowRect, radius)
                 : GlassBackdropCache.UNREADABLE;
             if (radius >= 0 && Color.alpha(read) == 0) {
@@ -2815,7 +2217,7 @@ public final class ChromeInk {
                 rows.wallpaper[i] = read;
             }
         }
-        rows.rect.set(rootRect);
+        rows.rect.set(inPicture);
         rows.generation = mCache.generation();
         rows.blurRadiusDp = radius;
         rows.sampled = all;
@@ -2828,7 +2230,7 @@ public final class ChromeInk {
     @ColorInt
     private int flatFace(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
         BandGlass glass = glassFor(band);
-        return WallpaperInk.faceOf(evened(band, mCache.wallpaperUnder(band, rootRect)),
+        return WallpaperInk.faceOf(evened(band, mCache.wallpaperUnder(band, inPicture(rootRect))),
             bandDim(band, rootRect), baseOf(glass),
             glass.opacity);
     }
@@ -2848,6 +2250,48 @@ public final class ChromeInk {
         // drawn in none — which is exactly what a mid-tone wallpaper produced: an ink toned for a
         // veiled band, over a band that was never veiled, at 1.7:1.
         return resolved.veil;
+    }
+
+    // ------------------------------------------------------------------ the part of the picture
+
+    /** The part of the picture that the place in front rests on, as {@link WallpaperParallax} gives it. */
+    private int mAcrossPx;
+    private int mDownPx;
+    @NonNull private final Rect mTmpPictureRect = new Rect();
+
+    /**
+     * The picture came to rest with the screen's corner at {@code acrossPx}, {@code downPx} of it: what stands on
+     * the screen is read there from now on, and not while a slide is under way. Whether it is another part than
+     * before, so that whoever draws on the screen has to choose its ink again.
+     */
+    public boolean standOn(int acrossPx, int downPx) {
+        if (mAcrossPx == acrossPx && mDownPx == downPx) return false;
+        mAcrossPx = acrossPx;
+        mDownPx = downPx;
+        return true;
+    }
+
+    /** How far into the picture the screen's left edge lies where the place in front rests, px. */
+    public int acrossPx() {
+        return mAcrossPx;
+    }
+
+    /** How far down the picture the screen's top edge lies there, px. */
+    public int downPx() {
+        return mDownPx;
+    }
+
+    /** {@code rootRect}, a spot on the screen, on the picture: what the wallpaper is read at. One scratch rect. */
+    @NonNull
+    private Rect inPicture(@NonNull Rect rootRect) {
+        return inPicture(rootRect, mAcrossPx, mDownPx);
+    }
+
+    @NonNull
+    private Rect inPicture(@NonNull Rect rootRect, int acrossPx, int downPx) {
+        mTmpPictureRect.set(rootRect);
+        mTmpPictureRect.offset(acrossPx, downPx);
+        return mTmpPictureRect;
     }
 
     // ------------------------------------------------------------------ root space
@@ -2926,9 +2370,7 @@ public final class ChromeInk {
         }
         mCache.invalidate();
         mVotes.clear();
-        mPanes.clear();
         mWidgets.clear();
-        mWindows.clear();
         mRaised.clear();
         for (Contract contract : mContracts.values()) {
             contract.veil = Color.TRANSPARENT;
@@ -2987,24 +2429,6 @@ public final class ChromeInk {
      * or both with a seam between, the rect stands on. {@link ChromeRenderer.Surfaces#groundUnder}
      * answers it; {@link #mDimColor} stays the wall-wide dim for answers that have no rect.
      */
-    /**
-     * The dim a terminal pane's text stands on ({@link #paneStandsOnDim}): none while the panes
-     * are glass slabs, whose frame covers the ground strip (ADR 0031 section 4: the Wallpaper dim
-     * is everything around the panes, their Opacity is their own); the page's ground under the
-     * pane while they have no slab and the strip shows through. One rule at rest and in a
-     * crossing, so a pane's even-out does not jump at the landing.
-     */
-    @ColorInt
-    private int paneDim(@NonNull Rect rootRect) {
-        return paneStandsOnDim(mSurfaces.paneGlassSlabs(), windowDimUnder(rootRect));
-    }
-
-    /** {@link #paneDim}'s rule: a slab's frame hides the page's ground; without one it shows. */
-    @ColorInt
-    static int paneStandsOnDim(boolean glassSlabs, @ColorInt int pageGround) {
-        return groundDim(glassSlabs, pageGround);
-    }
-
     @ColorInt
     private int dimUnder(@NonNull Rect rootRect) {
         return mSurfaces.groundUnder(rootRect);
@@ -3090,13 +2514,11 @@ public final class ChromeInk {
         // this round: no flash, and no crash. Without the description, bare text over a light
         // wallpaper kept the dark theme's pale ink (editor-redesign §8).
         mCache.setFallbackWallpaper(WallpaperInk.fallbackWallpaper(base, hint));
-        if (schemeMoved) mCache.forgetWholePicture();
+        if (schemeMoved) forgetPicture();
         invalidate(!otherMoved);
         if (scopeMoved) {
             // The wallpaper every correction reads from changed (a rect or the whole picture):
-            // the panes' and surfaces' answers are stale, and the palette is rebuilt from them.
-            mEvenOutGeneration++;
-            if (mOnPaneGroundChanged != null) mOnPaneGroundChanged.run();
+            // the surfaces' answers are stale.
             if (mOnVeilChanged != null) mOnVeilChanged.run();
         }
     }
@@ -3201,16 +2623,22 @@ public final class ChromeInk {
                 ? GlassBackdropCache.sampleBitmapRegion(frame, mTmpSampleRect, grid)
                 : sampleThroughSoftwareCopy(frame, mTmpSampleRect, grid);
             if (Color.alpha(raw) == 0) return GlassBackdropCache.UNREADABLE;
-            // The program colours the raw frame as it draws it (#321): measure what it shows.
-            if (mBlurCache.glassColourOnDraw() && mBlurCache.radiusDpOf(frame) > 0) {
-                raw = glassColour(raw);
-            }
-            return frostColor(raw);
+            return throughGlass(frame, raw);
         } catch (Throwable ignored) {
             // A Sampler never throws: a band that cannot be read is a band that keeps the mode's
             // nominal glass and asks again next frame.
             return GlassBackdropCache.UNREADABLE;
         }
+    }
+
+    /** {@code raw}, read off {@code frame}, as the glass shows it. */
+    @ColorInt
+    private int throughGlass(@Nullable Bitmap frame, @ColorInt int raw) {
+        // The program colours the raw frame as it draws it (#321): measure what it shows.
+        if (frame != null && mBlurCache.glassColourOnDraw() && mBlurCache.radiusDpOf(frame) > 0) {
+            raw = glassColour(raw);
+        }
+        return frostColor(raw);
     }
 
     /**

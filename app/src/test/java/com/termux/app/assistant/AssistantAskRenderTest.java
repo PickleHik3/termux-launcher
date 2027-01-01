@@ -9,7 +9,6 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ScrollView;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
@@ -186,6 +185,38 @@ public class AssistantAskRenderTest {
         }
     }
 
+    /** Stop alone, with its line at three places; and what stands there once the user took the phone, and at a bad end. */
+    @Test public void stopOverAnotherApp() {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        for (String theme : new String[] {"night", "notnight"}) {
+            RuntimeEnvironment.setQualifiers(String.format(PORTRAIT, theme));
+            org.robolectric.android.controller.ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+            activity = controller.get();
+            activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+            controller.create().start().resume().visible();
+            android.widget.LinearLayout room = new android.widget.LinearLayout(activity);
+            room.setOrientation(android.widget.LinearLayout.VERTICAL);
+            float d = activity.getResources().getDisplayMetrics().density;
+            room.setPadding(Math.round(24 * d), Math.round(60 * d), 0, 0);
+            room.setBackgroundColor(0xFF5E7A6A);
+            com.termux.app.assistant.phone.PhoneControl.State works = com.termux.app.assistant.phone.PhoneControl.State.WORKS;
+            com.termux.app.assistant.phone.PhoneControl.State[] states = {works, works, works,
+                com.termux.app.assistant.phone.PhoneControl.State.PAUSED, com.termux.app.assistant.phone.PhoneControl.State.DONE};
+            float[] fills = {.1f, .5f, .9f, .5f, 1f};
+            for (int i = 0; i < states.length; i++) {
+                AssistantPhoneView view = new AssistantPhoneView(activity, new AssistantPhoneViewTest.Quiet());
+                view.show(states[i], true, null);
+                view.fill(fills[i]);
+                android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.bottomMargin = Math.round(16 * d);
+                room.addView(view, lp);
+            }
+            activity.setContentView(room);
+            settle();
+            capture("stop-" + theme);
+        }
+    }
+
     /** The same question among the chats, over one that is finished. */
     @Test public void inTheInbox() {
         com.termux.app.testing.ReportRenders.assumeRequested();
@@ -196,37 +227,38 @@ public class AssistantAskRenderTest {
             activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
             controller.create().start().resume().visible();
             AssistantUi.Palette palette = AssistantUi.Palette.read(new View(activity));
-            AssistantChatsView chats = new AssistantChatsView(activity, palette);
-            chats.setBackgroundColor(palette.surface);
-            chats.setListener(new AssistantChatsView.Listener() {
+            AssistantChatsView chats = new AssistantChatsView(activity, palette, new AssistantChatsView.Listener() {
                 @Override public void onBack() { }
                 @Override public void onNewChat() { }
                 @Override public void onOpen(long chatId) { }
                 @Override public void onDelete(@NonNull List<Long> chatIds, @NonNull String title) { }
                 @Override public void onHistory() { }
                 @Override public void onQuery(@NonNull String query) { }
+                @Override public void onSearchFocused(boolean focused) { }
+                @Override public void onResized() { }
                 @Override @NonNull public AssistantInboxRow.Actions inbox() {
                     return new AssistantInboxRow.Actions() {
                         @Override public void open(@NonNull AssistantInbox.Row row) { }
-                        @Override public void answer(@NonNull AssistantStatus.Asked asked, boolean run) { }
+                        @Override public void answer(@NonNull AssistantAnswers.Asked asked, boolean run) { }
                         @Override public void remove(@NonNull AssistantInbox.Row row) { }
                         @Override public void putOff(@NonNull AssistantInbox.Row row, @NonNull AssistantInboxRow at) { }
                     };
                 }
             });
+            chats.setBackgroundColor(palette.surface);
             activity.setContentView(chats);
             ConversationFakes.Runner runner = new ConversationFakes.Runner();
             runner.answering(9, 90);
             runner.job = asks("rm -r ~/notes/home", AssistantJob.Kind.PROGRAM, com.termux.app.assistant.agent.Risk.DESTRUCTIVE);
-            AssistantInbox inbox = new AssistantInbox(() -> runner, () -> 5L);
+            AssistantInbox inbox = new AssistantInbox(ConversationFakes.answers(runner), () -> 5L);
             inbox.panesChanged();
             List<AssistantInboxRow.Shown> waiting = new java.util.ArrayList<>();
             for (AssistantInbox.Row row : inbox.rows(Arrays.asList(new AssistantChatStore.End(8, AssistantMessage.STATE_COMPLETE, 4, 0)))) {
-                waiting.add(new AssistantInboxRow.Shown(row, row.chatId == 9 ? "Tidy my notes" : "Rename my photos", null, false));
+                waiting.add(new AssistantInboxRow.Shown(row, row.chatId == 9 ? "Tidy my notes" : "Rename my photos", null));
             }
-            List<AssistantChatGroups.Item> items = new java.util.ArrayList<>();
-            for (long id : new long[] {9, 8, 7}) items.add(new AssistantChatGroups.Item(null, new AssistantChat(id, "Chat " + id, id, id)));
-            chats.bind(new AssistantChatsView.Data(AssistantChatGroups.under(waiting, items), java.util.Collections.emptyMap(),
+            List<AssistantChat> items = new java.util.ArrayList<>();
+            for (long id : new long[] {9, 8, 7}) items.add(new AssistantChat(id, "Chat " + id, id, id));
+            chats.bind(new AssistantChatsView.Data(AssistantChatGroups.list(waiting, java.util.Collections.emptyMap(), java.util.Collections.emptyMap(), items, 0),
                 java.util.Collections.emptyMap(), true, "", false), -1L);
             settle();
             capture("inbox-" + theme);
@@ -253,31 +285,6 @@ public class AssistantAskRenderTest {
         block.scrollTo(0, block.getChildAt(0).getHeight());
         settle();
         capture("card-portrait-font150-dark-scrolled");
-    }
-
-    private void opened(String qualifiers, float fontScale, String name) throws Exception {
-        AssistantJob done = asking().lastBecame(AssistantJob.State.DONE, 0, "Wrote 16000 characters.");
-        shoot(qualifiers, fontScale, done, false);
-        capture(name + "-closed");
-        String first = done.last().command.split("\n")[0];
-        View line = null;
-        for (TextView view : all(chat, TextView.class)) {
-            if (view.getText().toString().startsWith(first)) line = (View) view.getParent().getParent();
-        }
-        line.performClick();
-        settle();
-        capture(name + "-opened");
-        chat.thread().scrollBy(0, 1_000_000);
-        settle();
-        capture(name + "-opened-end");
-    }
-
-    @Test public void theStepOpenedAfterwards() throws Exception {
-        opened(String.format(PORTRAIT, "night"), 1f, "step-portrait-dark");
-    }
-
-    @Test public void theStepOpenedAfterwardsOnItsSideWithALargeFont() throws Exception {
-        opened(String.format(LANDSCAPE, "notnight"), 1.5f, "step-landscape-font150-light");
     }
 
     private static <T extends View> T find(View root, Class<T> type) {

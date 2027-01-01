@@ -220,7 +220,7 @@ public final class OnGlass {
      * carries.
      *
      * <p>That is the real paint order — the root view carries the dim (black at the user's slider
-     * percentage, see {@code TermuxActivity#resolveWallpaperBackdropDimColor}) and each glass
+     * percentage, see {@link ScreenGround#workspaceTint}) and each glass
      * surface lays its tint on top of the blurred wallpaper. The dim can only darken and its
      * meaning is not changed here; it is an input, not something to adjust.</p>
      *

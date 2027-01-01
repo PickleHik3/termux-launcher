@@ -31,7 +31,6 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.core.widget.TextViewCompat;
 
 import com.termux.R;
-import com.termux.ai.TaiTtsVoices;
 
 import java.util.Random;
 
@@ -46,7 +45,7 @@ import java.util.Random;
  * <p>Under it one row: Pause (with the waveform in it, as dictation's) or Resume, the voice, and
  * Stop. The waveform has no levels to show — the audio plays in the runtime process — so while
  * the voice is heard it moves to a made-up, speech-like rhythm, and rests while the reading is
- * being prepared, paused or done. The voice button lists {@link TaiTtsVoices#VOICES}; the pick is
+ * being prepared, paused or done. The voice button lists the model's voices; the pick is
  * the host's to keep, and is heard from the next sentence. Stop ends the reading and closes the
  * card, as the header's × and a swipe do. Once the reading is done the row goes and the text
  * stays a moment, all of it read.
@@ -61,7 +60,7 @@ final class ReadAloudPanel extends LinearLayout {
         /** Stop: end the reading and close. */
         void onStop();
 
-        /** A voice was picked from the menu; one of {@link TaiTtsVoices#VOICES}. */
+        /** A voice was picked from the menu; one of the names given. */
         void onVoice(@NonNull String voice);
     }
 
@@ -100,6 +99,7 @@ final class ReadAloudPanel extends LinearLayout {
     private boolean paused;
     private boolean sounding;
     private boolean done;
+    private final String[] voices;
     @NonNull private String voice;
     /** Where the made-up rhythm is: the syllable's phase and a short gap between words. */
     private double wavePhase;
@@ -122,12 +122,14 @@ final class ReadAloudPanel extends LinearLayout {
      * @param actionSurface the pill buttons' fill
      */
     ReadAloudPanel(@NonNull Context context, int onSurface, int onSurfaceVariant, int accent, int onAccent,
-                   int actionSurface, @NonNull String source, @NonNull String voice, @NonNull Actions actions) {
+                   int actionSurface, @NonNull String source, @NonNull String[] voices, @NonNull String voice,
+                   @NonNull Actions actions) {
         super(context);
         this.source = source;
         this.onSurface = onSurface;
         this.read = (onSurfaceVariant & 0x00FFFFFF) | 0xA6000000;
         this.accent = accent;
+        this.voices = voices;
         this.voice = voice;
         this.actions = actions;
         setOrientation(VERTICAL);
@@ -338,20 +340,20 @@ final class ReadAloudPanel extends LinearLayout {
         voiceButton.setContentDescription(getContext().getString(R.string.read_aloud_voice, voice));
     }
 
-    /** The four voices, the current one checked; a pick is the host's to keep and shows on the button. */
+    /** The model's voices, the current one checked; a pick is the host's to keep and shows on the button. */
     private void showVoices(@NonNull View anchor) {
         PopupMenu menu = new PopupMenu(getContext(), anchor);
         Menu items = menu.getMenu();
-        for (int i = 0; i < TaiTtsVoices.VOICES.length; i++) {
-            MenuItem item = items.add(Menu.NONE, i, i, TaiTtsVoices.VOICES[i]);
+        for (int i = 0; i < voices.length; i++) {
+            MenuItem item = items.add(Menu.NONE, i, i, voices[i]);
             item.setCheckable(true);
-            item.setChecked(TaiTtsVoices.VOICES[i].equals(voice));
+            item.setChecked(voices[i].equals(voice));
         }
         items.setGroupCheckable(Menu.NONE, true, true);
         menu.setOnMenuItemClickListener(item -> {
             int index = item.getItemId();
-            if (index < 0 || index >= TaiTtsVoices.VOICES.length) return false;
-            String picked = TaiTtsVoices.VOICES[index];
+            if (index < 0 || index >= voices.length) return false;
+            String picked = voices[index];
             if (!picked.equals(voice)) {
                 voice = picked;
                 applyVoice();

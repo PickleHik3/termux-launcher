@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode;
 
 /** The Assistant page's Back: Chats first, then the field's focus and the keyboard, then the chain. */
 @RunWith(RobolectricTestRunner.class)
-@Config(application = Application.class)
+@Config(application = Application.class, qualifiers = "w411dp-h891dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class AssistantPageBackTest {
 
@@ -79,7 +79,7 @@ public class AssistantPageBackTest {
     @Test public void aPageIsBuiltAndShownWithTheAgentThatWasPicked() {
         OtherAgentSettings agents = new OtherAgentSettings(androidx.test.core.app.ApplicationProvider.getApplicationContext());
         agents.setOn(true);
-        agents.setPicked(com.termux.app.assistant.link.CodingAgent.CLAUDE);
+        agents.setPicked(new AgentPick(com.termux.app.assistant.link.CodingAgent.CLAUDE, null, null));
         AssistantPageView view = page();
         view.controllerForTest().onShown();
         assertTrue(says(view, "Claude Code"));
@@ -96,13 +96,45 @@ public class AssistantPageBackTest {
         agents.setOn(true);
         AssistantPageView view = page();
         view.controllerForTest().onShown();
-        view.controllerForTest().chooseAgent(com.termux.app.assistant.link.CodingAgent.CODEX);
-        assertEquals(com.termux.app.assistant.link.CodingAgent.CODEX, agents.picked());
+        view.controllerForTest().chooseAgent(new AgentPick(com.termux.app.assistant.link.CodingAgent.CODEX, null, null));
+        assertEquals(new AgentPick(com.termux.app.assistant.link.CodingAgent.CODEX, null, null), agents.picked());
         assertTrue(says(view, "Codex"));
+        view.controllerForTest().chooseAgent(new AgentPick(com.termux.app.assistant.link.CodingAgent.CODEX, "gpt-6.3-astra", null));
+        view.controllerForTest().setThinking("xhigh");
+        assertEquals("xhigh", agents.picked().effort);
+        assertFalse(says(view, "Codex"));
+        assertTrue("the model with how hard it thinks", says(view, "Extra high"));
         view.controllerForTest().chooseOnline("some-model");
         assertEquals(null, agents.picked());
         assertFalse(says(view, "Codex"));
         view.controllerForTest().onHidden();
+        agents.setOn(false);
+    }
+
+    @Test public void aLevelInAnOlderChatIsNotTheNewOnes() throws Exception {
+        android.content.Context app = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+        OtherAgentSettings agents = new OtherAgentSettings(app);
+        agents.setOn(true);
+        com.termux.app.assistant.link.CodingAgent codex = com.termux.app.assistant.link.CodingAgent.CODEX;
+        StartedAgent older = AssistantChatStore.getInstance(app).startAgent(new AgentPick(codex, "gpt-6.3-astra", null), "", 0L, null, 1L);
+        AssistantPageView view = page();
+        view.controllerForTest().onShown();
+        AgentPick[] now = {null, new AgentPick(codex, "gpt-6.1-terra", "low"), new AgentPick(codex, "gpt-6.3-astra", "low")};
+        String[] levels = {"high", "medium", "xhigh"}, seen = {"High", "Medium", "Extra high"};
+        for (int i = 0; i < now.length; i++) {
+            agents.setPicked(now[i]);
+            view.controllerForTest().showChat(older.chatId);
+            for (int waits = 0; waits < 200 && !says(view, "Astra"); waits++) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper();
+                Thread.sleep(10L);
+            }
+            view.controllerForTest().setThinking(levels[i]);
+            assertTrue(seen[i], says(view, seen[i]));
+            AgentPick then = i == 2 ? new AgentPick(codex, "gpt-6.3-astra", "xhigh") : now[i];
+            assertEquals(i == 2 ? "it is what new ones have too" : "what new ones have stays", then, agents.picked());
+        }
+        view.controllerForTest().onHidden();
+        agents.setPicked(null);
         agents.setOn(false);
     }
 
@@ -122,13 +154,11 @@ public class AssistantPageBackTest {
 
     private void assertTyping(AssistantPageView view, EditText field) {
         assertTrue(field.hasFocus());
-        assertEquals(AssistantScreen.Screen.COMPOSING, view.controllerForTest().screenForTest());
-        assertFalse(view.chatForTest().isEmptyShown());
+        assertTrue(view.isTyping());
     }
 
     private void assertIdle(AssistantPageView view, EditText field) {
         assertFalse("the field lost focus", field.hasFocus());
-        assertEquals(AssistantScreen.Screen.IDLE, view.controllerForTest().screenForTest());
         assertTrue(view.chatForTest().isEmptyShown());
     }
 
@@ -168,29 +198,9 @@ public class AssistantPageBackTest {
         assertTrue(field.hasFocus());
     }
 
-    /** Seen on a phone: a card closed over the list, and the keyboard rose for a search nobody had touched. */
-    @Test public void focusWithNowhereToGoStaysWithTheListAndTheSearchLosesItWithItsKeyboard() {
-        AssistantPageView view = page();
-        view.dockAction("assistant.chats");
-        org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        AssistantChatsView chats = null;
-        for (int i = 0; i < view.getChildCount(); i++) if (view.getChildAt(i) instanceof AssistantChatsView) chats = (AssistantChatsView) view.getChildAt(i);
-        assertNotNull(chats);
-        assertTrue(chats.requestFocus());
-        assertFalse(chats.search().hasFocus());
-
-        assertTrue(chats.search().requestFocus());
-        view.setKeyboardRidePx(0);
-        org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        assertTrue("its keyboard is still to come", chats.search().hasFocus());
-        keyboardUp = true;
-        view.setKeyboardRidePx(0);
-        org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        keyboardUp = false;
-        view.setKeyboardRidePx(0);
-        org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        assertFalse(chats.search().hasFocus());
-        assertTrue(view.controllerForTest().chatsOpen());
+    /** The Chats card opens once the page stands still, and its chats are read. */
+    private static void settle() {
+        for (int i = 0; i < 6; i++) org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     @Test public void openingChatsDropsTheComposersFocusAndLowersTheKeyboard() {
@@ -200,17 +210,31 @@ public class AssistantPageBackTest {
         keyboardUp = true;
         assertTrue(field.requestFocus());
 
-        view.dockAction("assistant.chats");
+        view.showChat(AssistantEntry.CHATS);
+        settle();
 
+        assertTrue(view.controllerForTest().chatsOpen());
         assertFalse("the composer let go of focus", field.hasFocus());
         assertEquals("the keyboard was asked to go down", 1, lowered);
-        assertTrue("the first Back then closes the list", view.onBack());
-        assertEquals(1, lowered);
+    }
+
+    /** What another app shares waits in the field, after what the user had written there, and the Chats list makes room for it. */
+    @Test public void whatIsSharedStandsInTheField() {
+        AssistantPageView view = page();
+        view.showChat(AssistantEntry.CHATS);
+        settle();
+        view.share(new AssistantEntry.Shared("https://example.org", java.util.Collections.emptyList()));
+        assertFalse(view.controllerForTest().chatsOpen());
+        EditText field = firstField(view);
+        assertEquals("https://example.org", field.getText().toString());
+        view.share(new AssistantEntry.Shared("two", java.util.Collections.emptyList()));
+        assertEquals("https://example.org\ntwo", field.getText().toString());
     }
 
     @Test public void openingChatsWithNothingFocusedLeavesTheKeyboardAlone() {
         AssistantPageView view = page();
-        view.dockAction("assistant.chats");
+        view.showChat(AssistantEntry.CHATS);
+        settle();
         assertEquals(0, lowered);
     }
 

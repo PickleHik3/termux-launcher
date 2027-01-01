@@ -49,7 +49,7 @@ final class FirstTimeSetupFacts {
             facts.localAssistantFirst = env.tier != TaiDeviceTier.TIER_1 && !env.noGpu();
             facts.installedModels.addAll(AiModelDownloads.installedIds(context));
             List<AiModelRows.Row> rows = AiModelRows.rows(env, facts.installedModels,
-                ModelSize.catalog());
+                ModelSize.catalog(context));
             for (AiModelRows.Row row : rows) {
                 if ("e4b_assistant".equals(row.id) && !row.modelIds.isEmpty())
                     facts.assistantModel = row.modelIds.get(0);

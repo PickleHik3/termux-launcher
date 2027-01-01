@@ -6,7 +6,6 @@
     <string name="assistant_title">Assistent</string>
     <string name="assistant_chip_ready">Chat-Modell: %1$s, bereit</string>
     <string name="assistant_chip_full">Chat-Modell: %1$s, bereit. %2$d%% des Kontexts sind belegt</string>
-    <string name="assistant_context">Kontext</string>
     <string name="assistant_ai_settings">KI-Einstellungen</string>
     <string name="assistant_context_of">%1$s von %2$s Tokens</string>
     <string name="assistant_cost_about">Etwa %1$s</string>
@@ -16,8 +15,9 @@
     <string name="assistant_chip_none">Chat-Modell: keines</string>
     <string name="assistant_chip_no_model">Kein Modell</string>
     <string name="assistant_empty_heading">Wobei kann ich helfen?</string>
-    <string name="assistant_recent_chats">Letzte Chats</string>
     <string name="assistant_composer_hint">Frag irgendetwas</string>
+    <string name="assistant_composer_hint_changes">Sag, was sich ändern soll</string>
+    <string name="assistant_back_to_chat">Zurück zum Chat</string>
     <string name="assistant_send">Senden</string>
     <string name="assistant_stop">Stoppen</string>
     <string name="assistant_dictate">Diktat</string>
@@ -49,7 +49,6 @@
     <string name="assistant_thinking_hide">Gedanken ausblenden</string>
     <string name="assistant_copy">Kopieren</string>
     <string name="assistant_try_again">Erneut versuchen</string>
-    <string name="assistant_face_ready">Assistent, bereit</string>
     <string name="assistant_card_not_now">Nicht jetzt</string>
     <string name="assistant_card_not_applied">Nicht angewendet</string>
     <string name="assistant_idle_subline">Läuft auf diesem Handy. Nichts verlässt es.</string>
@@ -66,30 +65,24 @@
     <string name="assistant_share_none">Kein weiteres Terminal ist offen.</string>
     <string name="assistant_share_chip">%1$s · %2$s</string>
     <string name="assistant_share_stop">%1$s nicht mehr teilen</string>
-    <string name="assistant_add_title">Zu diesem Chat hinzufügen</string>
-    <string name="assistant_add_words_only">%1$s liest nur, was du schreibst. Ein Online-Modell kann auch Terminals, Bilder und Ordner nutzen.</string>
+    <string name="assistant_add_title">Anhängen</string>
     <string name="assistant_add_terminal">Terminal</string>
-    <string name="assistant_add_terminal_note">Fragt, bevor er darin schreibt</string>
-    <string name="assistant_add_picture">Bild</string>
-    <string name="assistant_add_picture_blind">%1$s nimmt keine Bilder an</string>
+    <string name="assistant_add_file">Datei</string>
+    <string name="assistant_add_file_blind">%1$s nimmt keine Dateien an</string>
     <string name="assistant_add_folder">Projektordner</string>
-    <string name="assistant_add_folder_note">Befehle beginnen dort</string>
     <string name="assistant_add_folder_later">Sobald diese Antwort fertig ist</string>
-    <string name="assistant_folder_own">Eigener Ordner des Chats</string>
-    <string name="assistant_folder_other">Anderer Ordner</string>
-    <string name="assistant_folder_here">In diesem Ordner arbeiten</string>
-    <string name="assistant_folder_up">Einen Ordner nach oben</string>
-    <string name="assistant_folder_none">Hier sind keine Ordner</string>
+    <string name="assistant_folder_search">Ordner suchen</string>
+    <string name="assistant_folder_inside">In %1$s hineinsehen</string>
+    <string name="assistant_folder_none">Keine Ordner</string>
     <string name="assistant_folder_refused">Der Chat kann in diesem Ordner nicht arbeiten</string>
-    <string name="assistant_folder_off">Nicht mehr in %1$s arbeiten</string>
+    <string name="assistant_folder_pill">Projektordner, %1$s</string>
     <string name="assistant_picture">Bild</string>
-    <string name="assistant_picture_off">Bild entfernen</string>
-    <string name="assistant_pictures_failed">Ein Bild konnte nicht gelesen werden</string>
-    <string name="assistant_pictures_most">Höchstens %1$d Bilder gehen mit einer Nachricht</string>
-    <string name="assistant_pictures_coming">Ein Bild wird noch gelesen</string>
+    <string name="assistant_file_off">%1$s entfernen</string>
+    <string name="assistant_files_failed">Eine Datei konnte nicht gelesen werden</string>
+    <string name="assistant_files_most">Höchstens %1$d Dateien gehen mit einer Nachricht</string>
+    <string name="assistant_files_coming">Eine Datei wird noch gelesen</string>
     <string name="assistant_message_actions">Aktionen für die Nachricht</string>
     <string name="assistant_work_step">%1$s von %2$s</string>
-    <string name="assistant_work_asks">Wartet auf dich</string>
     <string name="assistant_select_text">Text auswählen</string>
     <string name="assistant_ask_about">Dazu fragen</string>
     <string name="assistant_answer_actions">Aktionen für diese Antwort</string>
@@ -109,9 +102,7 @@
     <string name="assistant_project_ignore">Nicht verwenden</string>
     <string name="assistant_project_skills">Skills</string>
     <string name="assistant_project_prompts">Prompts</string>
-    <string name="assistant_composer_hint_picture">Frag etwas zu diesem Bild</string>
     <string name="assistant_composer_hint_choice">Oder sag es selbst</string>
-    <string name="assistant_composer_hint_pictures">Frag etwas zu diesen Bildern</string>
     <string name="assistant_terminal">Terminal des Assistenten</string>
     <string name="assistant_job_ask">Das im Terminal ausführen?</string>
     <string name="assistant_job_ask_build">Workspace „%1$s“ einrichten?</string>
@@ -152,14 +143,6 @@
     <string name="assistant_work_lines">%1$d Zeilen hinzugefügt, %2$d entfernt</string>
     <string name="assistant_work_changed_since">%1$s war inzwischen geändert. „Anwenden“ holt das zurück.</string>
     <string name="assistant_work_not_put_back">%1$s konnte nicht wiederhergestellt werden</string>
-    <plurals name="assistant_file_lines">
-        <item quantity="one">%1$d Zeile</item>
-        <item quantity="other">%1$d Zeilen</item>
-    </plurals>
-    <plurals name="assistant_files_more">
-        <item quantity="one">%1$d weitere Datei</item>
-        <item quantity="other">%1$d weitere Dateien</item>
-    </plurals>
     <string name="assistant_file_folder">Terminal in seinem Ordner</string>
     <string name="assistant_file_no_app">Keine App hier öffnet %1$s</string>
     <string name="assistant_file_gone">%1$s ist nicht mehr da</string>
@@ -191,9 +174,6 @@
         <item quantity="one">%1$d Fehler</item>
         <item quantity="other">%1$d Fehler</item>
     </plurals>
-    <string name="assistant_status_asking">Wartet auf deine Antwort</string>
-    <string name="assistant_away_working">Bin dabei</string>
-    <string name="assistant_away_done">Antwort ansehen</string>
     <string name="assistant_code">Code</string>
     <string name="assistant_code_to_terminal">In ein Terminal schreiben</string>
     <string name="assistant_copied">Kopiert</string>
@@ -279,8 +259,6 @@
     <string name="assistant_search_clear">Suche löschen</string>
     <string name="assistant_group_today">Heute</string>
     <string name="assistant_group_yesterday">Gestern</string>
-    <string name="assistant_group_week">Diese Woche</string>
-    <string name="assistant_group_earlier">Früher</string>
     <string name="assistant_current_chat">Aktueller Chat</string>
     <string name="assistant_delete">Löschen</string>
     <string name="assistant_delete_title">Diesen Chat löschen?</string>
@@ -331,4 +309,11 @@
     <string name="assistant_missed_keep">Nicht senden</string>
     <string name="assistant_missed_kept">Deine Benachrichtigungen werden nicht an %1$s gesendet und können dort nicht zusammengefasst werden.</string>
     <string name="assistant_missed_change">Ändern</string>
+    <string name="assistant_sees_screen">Dieser Bildschirm</string>
+    <string name="assistant_sees_screen_off">Diesen Bildschirm nicht zeigen</string>
+    <string name="assistant_open_page">Auf der Seite öffnen</string>
+    <plurals name="assistant_files_changed">
+        <item quantity="one">%1$d Datei geändert</item>
+        <item quantity="other">%1$d Dateien geändert</item>
+    </plurals>
 </resources>

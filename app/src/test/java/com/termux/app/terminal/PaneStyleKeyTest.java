@@ -48,6 +48,7 @@ public class PaneStyleKeyTest {
 
         @Override public boolean isPaneGlassActive() { return glass; }
         @Override public boolean paneBorderEnabled() { return border; }
+        @Override public int paneGlassBlurDp() { return 0; }
         @Nullable @Override public Bitmap paneGlassBlurFrame() { return frame; }
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return frameRect; }
         @Nullable @Override public ColorFilter paneGlassFrostFilter() { return null; }

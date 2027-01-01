@@ -3,7 +3,6 @@ package com.termux.app.editmode;
 import androidx.annotation.NonNull;
 
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
 /** The screen effect's settings as the Workspace card holds them ({@link EditSession.Keyed}). */
 public final class EffectSettings {
@@ -33,14 +32,5 @@ public final class EffectSettings {
             case EditSession.Keyed.EFFECT_ASSISTANT: settings.setTerminalRetroOnAssistant((Integer) value != 0); break;
             default: throw new IllegalArgumentException(key);
         }
-    }
-
-    /** Whether the stored preference {@code key} is one the card shows beside the effect itself. */
-    public static boolean shows(@NonNull String key) {
-        return key.equals(SettingDeclarations.TERMINAL_CONTROL_STYLE.key)
-            || key.equals(SettingDeclarations.TERMINAL_EFFECT_STRENGTH.key)
-            || key.equals(SettingDeclarations.TERMINAL_EFFECT_CURVE.key)
-            || key.equals(SettingDeclarations.TERMINAL_EFFECT_ASSISTANT.key)
-            || key.equals(SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.key);
     }
 }

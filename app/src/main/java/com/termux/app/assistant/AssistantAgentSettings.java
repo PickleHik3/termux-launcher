@@ -36,9 +36,11 @@ final class AssistantAgentSettings {
         return prefs == null ? null : prefs.getAssistantInstructions();
     }
 
-    /** Whether the model is asked for its mood. */
-    boolean moods() {
-        return prefs == null || prefs.hasAssistantMoods();
+    /** How hard an online model is to think; null for its own choice. */
+    @Nullable
+    String thinking() {
+        String thinking = prefs == null ? TERMUX_APP.ASSISTANT_DEFAULT : prefs.getAssistantThinking();
+        return TERMUX_APP.ASSISTANT_DEFAULT.equals(thinking) ? null : thinking;
     }
 
     /** What a request carries of the user's: nothing for what stands on Default. */
@@ -46,9 +48,9 @@ final class AssistantAgentSettings {
     Map<String, Object> options() {
         Map<String, Object> options = new LinkedHashMap<>();
         if (prefs == null) return options;
-        String temperature = prefs.getAssistantTemperature(), thinking = prefs.getAssistantThinking();
+        String temperature = prefs.getAssistantTemperature(), thinking = thinking();
         if (!TERMUX_APP.ASSISTANT_DEFAULT.equals(temperature)) options.put("temperature", Double.valueOf(temperature));
-        if (!TERMUX_APP.ASSISTANT_DEFAULT.equals(thinking)) options.put("reasoning_effort", thinking);
+        if (thinking != null) options.put("reasoning_effort", thinking);
         return options;
     }
 

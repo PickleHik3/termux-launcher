@@ -98,15 +98,13 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         }
 
         /**
-         * A Photo: half a screen of reach to the right and, when a page sits left of Home page 1
-         * now, a quarter of a screen to the left.
+         * A Photo: the most reach a place can show, to each side.
          */
         @NonNull
         public static Request photo(@NonNull Uri source, int screenWidth, int screenHeight,
-                                    boolean pageLeftOfHome, @NonNull File output) {
+                                    @NonNull File output) {
             return new Request(source, screenWidth, screenHeight,
-                pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f,
-                WallCanvas.STANDARD_REACH_RIGHT, output);
+                WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, output);
         }
 
         /**
@@ -115,10 +113,9 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
          */
         @NonNull
         public static Request shaderPhoto(@NonNull Uri source, int screenWidth, int screenHeight,
-                                          boolean pageLeftOfHome, @NonNull File output) {
+                                          @NonNull File output) {
             return new Request(source, screenWidth, screenHeight,
-                pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f,
-                WallCanvas.STANDARD_REACH_RIGHT, output, true, false);
+                WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, output, true, false);
         }
 
         /**
@@ -127,10 +124,9 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
          */
         @NonNull
         public static Request video(@NonNull Uri frame, int screenWidth, int screenHeight,
-                                    boolean pageLeftOfHome, @NonNull File output) {
+                                    @NonNull File output) {
             return new Request(frame, screenWidth, screenHeight,
-                pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f,
-                WallCanvas.STANDARD_REACH_RIGHT, output, false, true);
+                WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, output, false, true);
         }
 
         @NonNull
@@ -159,19 +155,6 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
                 intent.getBooleanExtra(EXTRA_KEEP_WHOLE, false),
                 intent.getBooleanExtra(EXTRA_OPEN_ON_COVER, false));
         }
-    }
-
-    /** Whether the Workspaces stand below Home, so the picture is framed with reach below it. */
-    private boolean reachBelow() {
-        return reachBelow(this);
-    }
-
-    /** {@link #reachBelow()} for a caller with no step of its own (framing in edit mode). */
-    static boolean reachBelow(@NonNull Context context) {
-        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
-            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context, false);
-        return prefs == null || com.termux.app.chrome.HomeViewPolicy.framesReachBelow(
-            com.termux.app.tiling.StackAxis.read(prefs.getTrmxWorkspacesPlace()).wallpaperDriftsDown());
     }
 
     /** Opens the step; the result is an Activity result code ({@link #RESULT_FAILED} included). */
@@ -258,7 +241,7 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         }
         mFacts = facts;
         mPicture = picture;
-        mFraming.setReachBelow(reachBelow());
+        mFraming.setMoves(com.termux.app.chrome.HomeViewPolicy.moves(this));
         mFraming.reset(facts.uprightWidth(), facts.uprightHeight(), request.screenWidth,
             request.screenHeight, request.reachLeft, request.reachRight, request.openOnCover);
         Bundle restore = mRestore;

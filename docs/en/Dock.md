@@ -19,8 +19,8 @@ The Dock has four layouts you arrange yourself:
 - **Terminal**: shown when a terminal pane is in front.
 - **Display**: shown when a Linux app or a whole Linux desktop is in front, on the X11 or the
   Wayland Display.
-- **Assistant**: shown on the [Assistant's page](On_Device_AI.md#the-assistants-dock). Its first line is the text
-  field, which always stays; everything under it is yours to arrange.
+- **Assistant**: shown on the [Assistant's page](On_Device_AI.md#the-assistants-page). The text field always stays;
+  the buttons you add stand over it, and anything else, such as apps or a clock, on a Dock under it.
 
 Terminal and Display start linked as one arrangement; turn off **Same as
 Terminal** on Edit Dock's **Display** page to give each its own. The first start of a 2.0 build gives every Dock a new default for how you
@@ -50,11 +50,14 @@ removed, the whole Dock included.
   - **Look** picks **Scrolling title** or **Buttons**: the title beside previous, play and next.
   - **Sound bars** move with the music behind the scrolling title. They need the microphone permission and are off until you turn them on.
   - **Hide when nothing plays** takes the item away with no music, a minute after you pause, and gives its room to your apps or whatever stands beside it. Music brings it back.
-- **Assistant.** A face that shows what the [Assistant](On_Device_AI.md) is doing: eyes shut while it rests, open
-  while it works, amber when it waits for you, green when it is done. In a wide item a word stands beside it. Tap it to
-  open the Assistant. While it waits, a tap opens its question right there, so you can answer without leaving
-  the page you are on. Close the question and an amber dot stays until you answer. It took the place of the **Go to
-  Assistant** button.
+- **Assistant.** A cursor that shows what the [Assistant](On_Device_AI.md#the-assistant-in-a-workspace-and-on-home) is
+  doing: it turns while it works, is an amber **!** when it needs you and a green check when it is done. Tap it to ask
+  something where you are, or, with something to see, to open the chat. The larger you make it, the more it does:
+  - **Wide, on one row**, it is a text field with a microphone. While the Assistant works it shows the step and **Stop**,
+    and at the end how the answer begins.
+  - **Two rows, narrow**, it is a large cursor with a word under it, such as **4 of 5** or **Needs you**.
+  - **As wide as the Dock, on two rows or more**, it also has your chats, the folder and the model. What the Assistant asks
+    you is answered right in it. A command too long to read there opens above your Dock's rows.
 - **Tools.** Search, Keyboard, Trackpad, Navigation (the four-arrow button), New terminal, Overview,
   the drawer, the window menu and more.
 
@@ -71,6 +74,8 @@ followed by a mark per window that draws the window's own split small, the windo
 filled with the accent.
 
 - **Tap a number** to go to that Workspace.
+- **Tap the Assistant's icon** before the window marks to open the AI page beside this Workspace. It
+  shows while the AI page is on.
 - **Tap a window mark**, or slide along the marks, to change window. **Hold** a mark for that
   window's card: **Rename** and **Close**.
 - **Hold the Workspace's own number** for its menu: **Auto tile**, **Fit panes** and **Save Workspace**.

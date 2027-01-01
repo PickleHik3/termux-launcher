@@ -35,7 +35,7 @@ public final class KeySpacingAdapter implements SettingAdapter {
         SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE,
         tenths(TERMUX_APP.MIN_IN_APP_KEYBOARD_KEY_MARGIN_SCALE),
         tenths(TERMUX_APP.MAX_IN_APP_KEYBOARD_KEY_MARGIN_SCALE), 1,
-        tenths(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_MARGIN_SCALE), SettingRefresh.RESTYLE)
+        tenths(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_MARGIN_SCALE), SettingRefresh.LISTENER)
         .described("Key spacing", "The space between the launcher keyboard's keys.")
         .saidAs("the keys are too close together", "I keep hitting the wrong key",
             "the keys have too much space between them")

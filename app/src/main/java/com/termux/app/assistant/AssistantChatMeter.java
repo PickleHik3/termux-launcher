@@ -73,6 +73,17 @@ final class AssistantChatMeter {
         read();
     }
 
+    /** The answer the page shows being written, 0 for none, and its chat. */
+    private long writing, writingIn;
+
+    /** The page shows that answer {@code messageId} of {@code chatId} is being written, 0 for none: the last count of one can come before its end is stored. */
+    void writes(long chatId, long messageId) {
+        boolean ended = writing != 0L && writingIn == chatId && writing != messageId;
+        writing = messageId;
+        writingIn = chatId;
+        if (ended) stale(chatId);
+    }
+
     /** Something of {@code chatId} was counted, summed up or answered. */
     void stale(long chatId) {
         if (chatId == this.chatId) read();

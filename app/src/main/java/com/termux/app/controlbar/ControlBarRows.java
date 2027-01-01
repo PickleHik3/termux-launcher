@@ -138,7 +138,7 @@ public final class ControlBarRows {
             this.state = state;
         }
 
-        /** Home's mark for the AI page: the Assistant's sparkle before the page numbers. */
+        /** Home's mark for the AI page: the Assistant's cursor before the page numbers. */
         public boolean isAssistant() {
             return kind == null && target == ASSISTANT;
         }
@@ -185,6 +185,8 @@ public final class ControlBarRows {
     @NonNull public final List<ControlBarFront.FoldTab> foldTabs;
     /** The Display place's level (ADR 0055), 0 for none or on Home. */
     public final int displayLevel;
+    /** A Workspace with the AI page beside it: its icon stands before the windows' marks. Home has a mark for it. */
+    public final boolean assistantFirst;
     /** The tools for what is in front, before {@link #trailing}. */
     @NonNull public final List<ControlBarTool> tools;
     /** {@link #TRAILING}. */
@@ -206,13 +208,15 @@ public final class ControlBarRows {
                            @Nullable String placeName, @NonNull List<Mark> marks,
                            @NonNull List<ControlBarTool> tools, @NonNull List<ControlBarFront.Workspace> workspaces,
                            @NonNull List<ControlBarFront.FoldTab> foldTabs) {
-        this(home, workspaceNumber, badgeKind, placeName, marks, tools, workspaces, foldTabs, 0);
+        this(home, workspaceNumber, badgeKind, placeName, marks, tools, workspaces, foldTabs, 0, false);
     }
 
     private ControlBarRows(boolean home, int workspaceNumber, @Nullable PaneKind badgeKind,
                            @Nullable String placeName, @NonNull List<Mark> marks,
                            @NonNull List<ControlBarTool> tools, @NonNull List<ControlBarFront.Workspace> workspaces,
-                           @NonNull List<ControlBarFront.FoldTab> foldTabs, int displayLevel) {
+                           @NonNull List<ControlBarFront.FoldTab> foldTabs, int displayLevel,
+                           boolean assistantFirst) {
+        this.assistantFirst = !home && assistantFirst;
         this.displayLevel = home ? 0 : Math.max(0, displayLevel);
         this.workspaces = workspaces;
         this.foldTabs = foldTabs;
@@ -254,14 +258,14 @@ public final class ControlBarRows {
         first.add(tool);
         for (ControlBarTool other : tools) if (other != tool) first.add(other);
         return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks,
-            Collections.unmodifiableList(first), workspaces, foldTabs, displayLevel);
+            Collections.unmodifiableList(first), workspaces, foldTabs, displayLevel, assistantFirst);
     }
 
     /** These rows with {@code tool} as the only tool: a Workspace's tools row given over to the apps. */
     @NonNull
     public ControlBarRows withToolsOnly(@NonNull ControlBarTool tool) {
         return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks,
-            Collections.singletonList(tool), workspaces, foldTabs, displayLevel);
+            Collections.singletonList(tool), workspaces, foldTabs, displayLevel, assistantFirst);
     }
 
     @NonNull
@@ -339,7 +343,8 @@ public final class ControlBarRows {
         // With no pane focused the first one's tools stand, as focus falls there.
         if (focusedKind == null && !front.panes.isEmpty()) focusedKind = front.panes.get(0).kind;
         return new ControlBarRows(false, front.workspaceNumber, front.mainKind, front.workspaceName,
-            marks, toolsFor(focusedKind, stored), front.workspaces, front.foldTabs, front.displayLevel);
+            marks, toolsFor(focusedKind, stored), front.workspaces, front.foldTabs, front.displayLevel,
+            front.aiPage);
     }
 
     /**
@@ -426,6 +431,7 @@ public final class ControlBarRows {
         if (!(other instanceof ControlBarRows)) return false;
         ControlBarRows that = (ControlBarRows) other;
         return home == that.home && workspaceNumber == that.workspaceNumber && displayLevel == that.displayLevel
+            && assistantFirst == that.assistantFirst
             && badgeKind == that.badgeKind && java.util.Objects.equals(placeName, that.placeName)
             && marks.equals(that.marks) && tools.equals(that.tools)
             && workspaces.equals(that.workspaces) && foldTabs.equals(that.foldTabs);

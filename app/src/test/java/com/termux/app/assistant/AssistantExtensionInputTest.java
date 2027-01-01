@@ -80,6 +80,23 @@ public class AssistantExtensionInputTest extends ExtensionHarness {
         assertFalse(engine.isGenerating(chat));
     }
 
+    /** A file sent again in its chat is the copy that is there already, which the first question still names. */
+    @Test
+    public void aHandledQuestionLeavesTheChatsFilesWhereTheyAre() throws Exception {
+        filtersInput();
+        File chats = new File(home, AssistantAgent.CHATS), report = new File(home, "report.csv");
+        engine.setImages(new File(home, "kept"));
+        engine.setAttached(new AttachedCopies(chats, new File(home, "notes")));
+        java.nio.file.Files.write(report.toPath(), new byte[] {1});
+        replies.add("Read.");
+        engine.send(chat, "read it", Collections.singletonList(report));
+        File copy = new File(chats, chat + "/attached/report.csv");
+        assertTrue(copy.isFile());
+        engine.send(chat, "drop it", Collections.singletonList(copy));
+        assertEquals(Collections.singletonList("drop it"), handled);
+        assertTrue(copy.isFile());
+    }
+
     @Test
     public void theQuestionIsStoredWhileTheInputHookLooksAndTakesWhatItMade() throws Exception {
         List<String> stored = new ArrayList<>();

@@ -111,7 +111,7 @@ final class AiCardPage implements SetupCardPage {
         mUserTicked = false;
         mGeneration++;
         mEnv = sEnvSource.apply(context);
-        mSizes = ModelSize.catalog();
+        mSizes = ModelSize.catalog(context);
         mWifiOnly = AiModelDownloads.wifiOnly(context);
         mRows = AiModelRows.rows(mEnv, AiModelDownloads.installedIds(context), mSizes);
         mTicked.clear();

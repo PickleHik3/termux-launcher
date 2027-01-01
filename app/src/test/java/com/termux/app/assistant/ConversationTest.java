@@ -32,6 +32,8 @@ public class ConversationTest {
     private ConversationFakes.Observer observer;
     private ConversationFakes.Queue io;
     private ConversationFakes.Queue main;
+    private AssistantApprovals approvals;
+    private AssistantAnswers answers;
     private Conversation c;
 
     @Before
@@ -42,7 +44,11 @@ public class ConversationTest {
         observer = new ConversationFakes.Observer();
         io = new ConversationFakes.Queue();
         main = new ConversationFakes.Queue();
-        c = new Conversation(store, runner, memory, () -> 4096, io, main, () -> 5000L);
+        approvals = new AssistantApprovals();
+        answers = ConversationFakes.answers(runner, approvals);
+        // As in the app: before the page hears anything.
+        runner.addListener(answers);
+        c = new Conversation(store, runner, answers, memory, () -> 4096, io, main, () -> 5000L);
         c.setObserver(observer);
     }
 
@@ -226,12 +232,12 @@ public class ConversationTest {
         c.attach();
         c.open(old);
         settle();
-        c.setNext(CodingAgent.CLAUDE);
+        c.setNext(new AgentPick(CodingAgent.CLAUDE, null, null));
         assertNull("one that has begun stays whose it is", c.snapshot().agent);
 
         c.newChat();
         c.setSandbox(true);
-        c.setNext(CodingAgent.CODEX);
+        c.setNext(new AgentPick(CodingAgent.CODEX, null, null));
         assertFalse("no agent runs in there", c.snapshot().sandbox);
         assertEquals(CodingAgent.CODEX, c.snapshot().agent.kind);
         assertTrue(c.snapshot().agent.usersOwn());
@@ -252,13 +258,35 @@ public class ConversationTest {
         assertEquals(CodingAgent.CODEX, c.snapshot().agent.kind);
     }
 
+    @Test public void aChatWithAnAgentGoesOnWithAnotherOfItsModelsOnly() {
+        runner.store = store;
+        c.attach();
+        settle();
+        c.setNext(new AgentPick(CodingAgent.CODEX, "gpt-one", "low"));
+        assertEquals("gpt-one", c.snapshot().agent.model);
+        c.send("fix it");
+        settle();
+        long made = c.openChatId();
+        assertEquals("low", runner.agents.get(made).effort);
+
+        c.setAgentPick(new AgentPick(CodingAgent.CODEX, "gpt-two", "high"));
+        settle();
+        assertEquals("gpt-two", c.snapshot().agent.model);
+        assertEquals("high", c.snapshot().agent.effort);
+        assertEquals(new AgentPick(CodingAgent.CODEX, "gpt-two", "high"), runner.agents.get(made).pick());
+
+        c.setAgentPick(new AgentPick(CodingAgent.CLAUDE, "opus", null));
+        settle();
+        assertEquals("another agent has none of what was said in it", "gpt-two", runner.agents.get(made).model);
+    }
+
     /** It would go on in the wrong folder for good. */
     @Test public void anAgentWhoseFolderIsGoneIsNotAsked() {
         runner.store = store;
         runner.refusesFolders = true;
         c.attach();
         settle();
-        c.setNext(CodingAgent.CLAUDE);
+        c.setNext(new AgentPick(CodingAgent.CLAUDE, null, null));
         c.setFolder("/gone");
         c.send("fix it");
         settle();
@@ -343,6 +371,18 @@ public class ConversationTest {
         assertTrue("no ghost bubble", s.pending.isEmpty());
         assertEquals(-1, s.cutIndex);
         assertEquals("", s.title);
+    }
+
+    /** Called over a Workspace before its page was ever on screen: a new chat, and the one before can be gone back to. */
+    @Test public void aNewChatBeforeThePageWasShownStaysNew() {
+        long before = chatWith("one", "two");
+        memory.saved = before;
+        c.restore();
+        assertEquals(before, c.openChatId());
+        c.newChat();
+        c.attach();
+        assertNothingLeftOver();
+        assertEquals(-1L, c.openChatId());
     }
 
     @Test public void newChatLeavesNothingOfTheLastOne() {
@@ -457,23 +497,13 @@ public class ConversationTest {
 
     // -------------------------------------------------------------- stop, retry and engine events
 
-    @Test public void stopNotesTheAnswerBeforeTheEngineIsToldToStop() {
+    @Test public void stopTellsTheEngineWhichChat() {
         long id = chatWith("one");
         c.open(id);
         settle();
         runner.answering(id, 77);
         c.stop();
-        assertTrue(c.wasStopped(77));
-        assertEquals(Collections.emptyList(), runner.beforeStop);
         assertEquals("stop " + id, runner.calls.get(0));
-    }
-
-    @Test public void retryForgetsWhatEndedTheAnswer() {
-        c.noteStopped(5);
-        c.noteFailed(5);
-        c.forgetEnd(5);
-        assertFalse(c.wasStopped(5));
-        assertFalse(c.hasFailed(5));
     }
 
     /**
@@ -530,19 +560,6 @@ public class ConversationTest {
         assertTrue(io.work.isEmpty());
     }
 
-    @Test public void thePageHearsThatTheModelSaysNoMoodWhileItWritesAnAnswer() {
-        long id = chatWith("one");
-        c.attach();
-        c.open(id);
-        settle();
-        runner.moodless = true;
-        assertFalse(c.snapshot().moodless);
-        runner.answering(id, 77);
-        assertTrue(c.snapshot().moodless);
-        runner.moodless = false;
-        assertFalse(c.snapshot().moodless);
-    }
-
     @Test public void aChangeInAnotherChatIsIgnored() {
         long id = chatWith("one", "two");
         c.attach();
@@ -565,10 +582,12 @@ public class ConversationTest {
     }
 
     @Test public void theEngineIsListenedToOnlyWhileAttached() {
+        // That one says how the answers stand, page or none.
+        assertEquals(Collections.singletonList(answers), runner.listeners);
         c.attach();
-        assertEquals(1, runner.listeners.size());
+        assertEquals(2, runner.listeners.size());
         c.detach();
-        assertEquals(0, runner.listeners.size());
+        assertEquals(Collections.singletonList(answers), runner.listeners);
     }
 
     // -------------------------------------------------------------------------- delete and undo
@@ -634,13 +653,8 @@ public class ConversationTest {
         long b = chatWith("x", "y");
         c.delete(Collections.singleton(a), false);
         c.loadChats("", false);
-        c.loadRecent();
         settle();
-        assertEquals(1, observer.recent.size());
-        assertEquals(b, observer.recent.get(0).id);
-        for (AssistantChatGroups.Item item : observer.list.items) {
-            if (item.chat != null) assertTrue(item.chat.id != a);
-        }
+        assertEquals(Collections.singletonList(b), listed());
         assertTrue(observer.list.anyChats);
     }
 
@@ -660,13 +674,12 @@ public class ConversationTest {
 
     private List<Long> listed() {
         List<Long> ids = new ArrayList<>();
-        for (AssistantChatGroups.Item item : observer.list.items) if (item.chat != null) ids.add(item.chat.id);
+        for (AssistantChat each : observer.list.found) ids.add(each.id);
         return ids;
     }
 
     private int older() {
-        List<AssistantChatGroups.Item> items = observer.list.items;
-        return items.isEmpty() ? 0 : items.get(items.size() - 1).older;
+        return observer.list.older;
     }
 
     /** The newest first, as the list has them. */
@@ -837,7 +850,6 @@ public class ConversationTest {
         runner.answering(a, 55);
         c.delete(Collections.singleton(a), false);
         assertTrue(runner.calls.contains("stop " + a));
-        assertTrue("a tag racing the stop is dropped", c.wasStopped(55));
     }
 
     @Test public void deletingAnotherChatLeavesTheAnswerRunning() {
@@ -1029,6 +1041,7 @@ public class ConversationTest {
         settle();
         assertEquals(Conversation.Work.WAITS, c.snapshot().work.get(agent));
         runner.ends();
+        runner.emitMessage(here, 90);
         c.open(agent);
         settle();
         runner.offWork.clear();
@@ -1047,6 +1060,7 @@ public class ConversationTest {
         settle();
         runner.answering(other, 77);
         runner.job = AssistantJob.NONE.with("make", AssistantJob.State.ASKING, null, 0, false);
+        approvals.open(77, 1);
         observer.changes.clear();
         runner.emitMessage(other, 77);
         settle();
@@ -1055,10 +1069,39 @@ public class ConversationTest {
         runner.emitMessage(other, 77);
         settle();
         assertEquals("told once", 2, observer.changes.size());
+        assertEquals(Conversation.Work.ASKS, c.snapshot().work.get(other));
+        assertTrue(answers.answer(77, 1, AssistantApprovals.Answer.RUN));
+        assertEquals("the word is enough", 4, observer.changes.size());
+        assertEquals(Conversation.Work.WORKS, c.snapshot().work.get(other));
         runner.job = runner.job.lastBecame(AssistantJob.State.RUNNING, null, "");
         runner.emitMessage(other, 77);
         settle();
-        assertEquals(4, observer.changes.size());
+        assertEquals("the answer goes on, which is no news", 4, observer.changes.size());
+    }
+
+    /** With their yes the question goes from the page, before the answer's thread has heard of it. */
+    @Test public void theOpenChatsQuestionGoesWithTheUsersWord() {
+        long here = chatWith("build it");
+        long answer = store.append(here, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_STREAMING);
+        memory.saved = here;
+        c.attach();
+        runner.answering(here, answer);
+        runner.job = AssistantJob.NONE.with("make", AssistantJob.State.ASKING, null, 0, false);
+        approvals.open(answer, 1);
+        runner.emitMessage(here, answer);
+        settle();
+        assertEquals("make", c.snapshot().asked.what.command);
+        observer.changes.clear();
+        assertTrue(answers.answer(answer, 1, AssistantApprovals.Answer.REFUSE));
+        assertNull(c.snapshot().asked);
+        assertTrue("it is drawn again", observer.changes.contains(Conversation.Change.STREAMED));
+        assertTrue(c.snapshot().generatingHere);
+        c.detach();
+        observer.changes.clear();
+        approvals.open(answer, 2);
+        runner.job = runner.job.with("make", AssistantJob.State.ASKING, null, 0, false);
+        answers.onMessageChanged(here, answer);
+        assertTrue("a page that is away hears nothing", observer.changes.isEmpty());
     }
 
     @Test public void aWaitingQuestionNamesTheChatThatHasTheModel() {
@@ -1093,7 +1136,7 @@ public class ConversationTest {
 
     @Test public void anAgentsChatNeedsNoModelOfTheAssistants() {
         long parent = chatWith("fix it", "On it."), child = chatWith("run the tests", "Done.");
-        runner.agents.put(child, new StartedAgent(child, com.termux.app.assistant.link.CodingAgent.CODEX, "tests", null, "s1", parent));
+        runner.agents.put(child, new StartedAgent(child, com.termux.app.assistant.link.CodingAgent.CODEX, "tests", null, null, "s1", parent));
         c.attach();
         c.setModelReady(false);
         c.open(child);
@@ -1112,5 +1155,4 @@ public class ConversationTest {
         settle();
         assertFalse("the Assistant's waits for its model", runner.calls.contains("send " + parent + " and mine"));
     }
-
 }

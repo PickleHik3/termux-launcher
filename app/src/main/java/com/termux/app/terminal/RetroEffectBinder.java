@@ -167,7 +167,7 @@ public final class RetroEffectBinder {
     private boolean mAmbientRunning;
     /** The flicker clock's origin and the next ambient tear, in uptime ms. */
     private long mAmbientOrigin;
-    private long mNextAmbientTear;
+    long mNextAmbientTear;
     /** The flicker depth written into the uniforms: 0 unless the loop is playing. */
     private float mFlicker;
     @NonNull private final Random mAmbientRandom = new Random();
@@ -293,6 +293,7 @@ public final class RetroEffectBinder {
     public void refreshAmbient() {
         if (ambientStanding()) {
             if (!mAmbientRunning) startAmbient();
+            else readAmbientRate(SystemClock.uptimeMillis());
         } else {
             stopAmbient();
         }
@@ -313,13 +314,20 @@ public final class RetroEffectBinder {
             mView.isShown(), mView.getWindowVisibility() == View.VISIBLE, true);
     }
 
+    /** How often a tear comes. A new rate counts from now; the same one leaves a running wait alone. */
+    private void readAmbientRate(long now) {
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mView.getContext(), false);
+        PaneAmbient.Rate rate = PaneAmbient.Rate.fromId(prefs == null ? null : prefs.getIdleTearRate());
+        if (mAmbientRunning && rate == mAmbientRate) return;
+        mAmbientRate = rate;
+        mNextAmbientTear = now + PaneAmbient.nextTearDelayMs(mAmbientRandom, rate);
+    }
+
     private void startAmbient() {
         long now = SystemClock.uptimeMillis();
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mView.getContext(), false);
-        mAmbientRate = PaneAmbient.Rate.fromId(prefs == null ? null : prefs.getIdleTearRate());
+        readAmbientRate(now);
         mAmbientRunning = true;
         mAmbientOrigin = now;
-        mNextAmbientTear = now + PaneAmbient.nextTearDelayMs(mAmbientRandom, mAmbientRate);
         mView.removeCallbacks(mAmbientTick);
         mView.postDelayed(mAmbientTick, PaneAmbient.TICK_MS);
     }

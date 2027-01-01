@@ -130,7 +130,8 @@ public final class AssistantChatExport {
 
     private static void images(StringBuilder out, @Nullable String json) {
         for (com.termux.app.assistant.agent.AgentImage image : com.termux.app.assistant.agent.AgentImage.read(json)) {
-            out.append("\n![image](<").append(image.path).append(">)\n");
+            if (image.asFile) out.append("\n[").append(new java.io.File(image.path).getName()).append("](<").append(image.path).append(">)\n");
+            else out.append("\n![image](<").append(image.path).append(">)\n");
         }
     }
 

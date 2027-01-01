@@ -46,6 +46,10 @@ public class WallCanvasRecordTest {
         assertNotNull(read);
         assertNull(read.source);
         assertEquals(0, read.photoWidth);
+        assertFalse("one from before says nothing about its room", read.roomChosen);
+        WallCanvasRecord chosen = new WallCanvasRecord(1800, 2472, layered().home, 3000, 4000, layered().source, true);
+        assertEquals(chosen, WallCanvasRecord.parse(chosen.format()));
+        assertTrue(WallCanvasRecord.parse(chosen.format()).roomChosen);
     }
 
     @Test
@@ -90,26 +94,29 @@ public class WallCanvasRecordTest {
             ManagedWallpaper.recordOf(Uri.fromFile(staged), full).home);
     }
 
+    /** Android's copy is what the lock screen shows: unlocking to Home must not shift or resize the photo. */
     @Test
-    public void failedRefitWritePreservesPreviousRecord() throws IOException {
+    public void theSystemGetsThePhotoAsLargeAsHomeShowsIt() {
+        Rect full = new Rect(0, 0, 1080, 2400);
+        Rect moving = ManagedWallpaper.systemPart(full, null, HomeViewPolicy.Kind.PLAIN_PHOTO, true, 1080, 2400);
+        WallCanvasRecord home = HomeViewPolicy.shown(HomeViewPolicy.Kind.PLAIN_PHOTO, true, null, 1080, 2400, 1080, 2400);
+        assertNotNull(home);
+        assertEquals(new Rect(home.home[0], home.home[1], home.home[2], home.home[3]), moving);
+        assertSame("Parallax off: the whole photo", full,
+            ManagedWallpaper.systemPart(full, null, HomeViewPolicy.Kind.PLAIN_PHOTO, false, 1080, 2400));
+        assertSame("a still keeps its own framing", full,
+            ManagedWallpaper.systemPart(full, null, HomeViewPolicy.Kind.STILL, true, 1080, 2400));
+    }
+
+    @Test
+    public void aWriteThatFailsLeavesThePreviousRecord() throws IOException {
         File picture = temporary.newFile("wall.png");
-        WallCanvasRecord previous = new WallCanvasRecord(1620, 2400, new int[] {0, 0, 1080, 2400},
-            0, 0, null);
+        WallCanvasRecord previous = new WallCanvasRecord(1620, 2400, new int[] {0, 0, 1080, 2400}, 0, 0, null);
         assertTrue(WallCanvasRecord.write(picture, previous));
-        WallCanvasRecord next = new WallCanvasRecord(1620, 2400, new int[] {60, 0, 1020, 2133},
-            0, 0, null);
         // The temporary file cannot be created: the write fails.
         assertTrue(WallCanvasRecord.tempFor(picture).mkdir());
-
-        assertFalse(WallCanvasRecord.writeIfCurrent(picture, previous, next));
-
-        assertEquals("the previous record is still the one read", previous,
-            WallCanvasRecord.read(picture, 1620, 2400));
-        assertTrue("a write that lands replaces it atomically",
-            WallCanvasRecord.tempFor(picture).delete()
-                && WallCanvasRecord.writeIfCurrent(picture, previous, next));
-        assertEquals(next, WallCanvasRecord.read(picture, 1620, 2400));
-        assertFalse("a stale previous writes nothing",
-            WallCanvasRecord.writeIfCurrent(picture, previous, previous));
+        assertFalse(WallCanvasRecord.write(picture,
+            new WallCanvasRecord(1620, 2400, new int[] {60, 0, 1020, 2133}, 0, 0, null)));
+        assertEquals("the previous record is still the one read", previous, WallCanvasRecord.read(picture, 1620, 2400));
     }
 }

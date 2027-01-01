@@ -13,9 +13,13 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 
+import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.assistant.phone.PhoneControl;
+import com.termux.app.theme.TermuxThemeManager;
+import com.termux.shared.theme.NightMode;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -54,6 +58,46 @@ public class AssistantPhoneViewTest {
                     }
                 }
             }
+        }
+    }
+
+    /** The line round Stop: by the checklist where there is one, a part of what is left with each step where not, and never back. */
+    @Test public void theLineRoundStopFillsWithEachStep() {
+        assertEquals(.1f, AssistantPhone.done("1/5 Open the photos\n[ ] Rename them", 1), .001f);
+        assertEquals(.7f, AssistantPhone.done("4/5 Rename them", 20), .001f);
+        assertEquals("nothing done yet", 0f, AssistantPhone.done(null, 0), 0f);
+        float last = 0f;
+        for (int steps = 1; steps < 60; steps++) {
+            float now = AssistantPhone.done(null, steps);
+            assertTrue("it goes on, and is never full before the end", now > last && now < 1f);
+            last = now;
+        }
+        assertEquals("a list that does not count is none", AssistantPhone.done(null, 2), AssistantPhone.done("x/y Go", 2), 0f);
+        Activity activity = Robolectric.setupActivity(Activity.class);
+        AssistantPhoneView view = new AssistantPhoneView(new ContextThemeWrapper(activity, R.style.Theme_TermuxActivity_DayNight_NoActionBar), new Quiet());
+        view.fill(.6f);
+        view.fill(.2f);
+        assertEquals(.6f, view.filled(), 0f);
+    }
+
+    /** The phone in day or night, the launcher's Theme on each of its choices: the card is the launcher's. */
+    @Test
+    public void itWearsTheLaunchersThemeOverAnyPhone() {
+        NightMode before = NightMode.getAppNightMode();
+        try {
+            for (String phone : new String[] {"notnight", "night"}) for (NightMode theme : NightMode.values()) {
+                RuntimeEnvironment.setQualifiers("w360dp-h800dp-port-" + phone + "-xhdpi");
+                NightMode.setAppNightMode(theme.getName());
+                Context app = RuntimeEnvironment.getApplication(), card = TermuxThemeManager.launcherTheme(app);
+                boolean night = theme == NightMode.SYSTEM ? phone.equals("night") : theme.forcesNight();
+                String where = "Theme " + theme + " on a phone in " + phone;
+                assertEquals(where, night, NightMode.isNight(card));
+                int surface = MaterialColors.getColor(card, com.google.android.material.R.attr.colorSurface, 0xFF808080);
+                assertEquals(where + ", its surface", night, ColorUtils.calculateLuminance(surface) < .18);
+                assertEquals(where + ", true black", theme == NightMode.BLACK && night, surface == 0xFF000000);
+            }
+        } finally {
+            NightMode.setAppNightMode(before.getName());
         }
     }
 

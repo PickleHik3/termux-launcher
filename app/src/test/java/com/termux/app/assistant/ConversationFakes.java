@@ -76,11 +76,6 @@ final class ConversationFakes {
             return m == null ? Collections.<AssistantMessage>emptyList() : new ArrayList<>(m);
         }
 
-        @Nullable @Override public AssistantMessage message(long messageId) {
-            for (List<AssistantMessage> l : messages.values()) for (AssistantMessage m : l) if (m.id == messageId) return m;
-            return null;
-        }
-
         @Override public void deleteChat(long chatId) {
             if (chatId == stuck) throw new IllegalStateException("no room");
             chats.remove(chatId);
@@ -103,10 +98,7 @@ final class ConversationFakes {
         long generatingChat = -1L;
         long generatingMessage;
         AssistantJob job;
-        boolean moodless;
         boolean ready = true;
-        /** What {@link #calls} held when stop was asked, to show what came before it. */
-        List<String> beforeStop;
         /** The chats deleted for good, each with whether its files went too. */
         final List<String> gone = new ArrayList<>();
 
@@ -183,13 +175,17 @@ final class ConversationFakes {
         /** Where agents' chats are made; null makes none. */
         @Nullable Store store;
 
-        @Override public long beginWith(@NonNull com.termux.app.assistant.link.CodingAgent kind, @Nullable String folder) {
-            calls.add("begin " + kind.program + " " + folder);
+        @Override public long beginWith(@NonNull AgentPick pick, @Nullable String folder) {
+            calls.add("begin " + pick.kind.program + " " + folder);
             if (store == null || folder != null && refusesFolders) return -1L;
             long id = store.add("");
-            agents.put(id, new StartedAgent(id, kind, "", null, null, 0L));
+            agents.put(id, new StartedAgent(id, pick.kind, "", pick.model, pick.effort, null, 0L));
             if (folder != null) folders.put(id, folder);
             return id;
+        }
+
+        @Override public void setAgentPick(long chatId, @NonNull AgentPick pick) {
+            agents.put(chatId, agents.get(chatId).with(pick));
         }
 
         final java.util.Set<Long> inSandbox = new java.util.HashSet<>();
@@ -266,7 +262,6 @@ final class ConversationFakes {
         }
 
         @Override public void stop(long chatId) {
-            beforeStop = new ArrayList<>(calls);
             calls.add("stop " + chatId);
             generating = false;
         }
@@ -291,17 +286,35 @@ final class ConversationFakes {
 
         @Override public boolean isGenerating(long chatId) { return generating && generatingChat == chatId || alsoChat == chatId; }
 
+        /** Chats whose answer has ended, and nobody has heard how. */
+        final java.util.Set<Long> ending = new java.util.HashSet<>();
+
+        @Override public boolean isEnding(long chatId) { return ending.contains(chatId); }
+
         @Nullable @Override public Conversation.Live live(long chatId) {
             if (!isGenerating(chatId)) return null;
             boolean also = chatId == alsoChat;
             return new Conversation.Live(also ? alsoMessage : generatingMessage, "", "", AssistantEngine.AnswerPhase.NONE, 0L,
-                also ? alsoJob : job, null, moodless, agents.get(chatId));
+                also ? alsoJob : job, null, agents.get(chatId));
         }
 
         @Override public long generatingMessageId(long chatId) { return !isGenerating(chatId) ? 0L : chatId == alsoChat ? alsoMessage : generatingMessage; }
 
         @NonNull @Override public Conversation.Waits waits(long messageId) { return waits; }
 
+    }
+
+    /** How the answers of {@code runner} stand now, its question open. */
+    static AssistantAnswers answers(@NonNull Runner runner) {
+        return answers(runner, new AssistantApprovals());
+    }
+
+    @NonNull
+    static AssistantAnswers answers(@NonNull Runner runner, @NonNull AssistantApprovals word) {
+        if (runner.job != null && runner.job.asks()) word.open(runner.generatingMessage, runner.job.steps.size());
+        AssistantAnswers answers = new AssistantAnswers(() -> runner, word);
+        answers.onChatsChanged();
+        return answers;
     }
 
     static final class Memory implements Conversation.Memory {
@@ -318,12 +331,10 @@ final class ConversationFakes {
     static class Observer implements Conversation.Observer {
         final List<Conversation.Change> changes = new ArrayList<>();
         final List<String> sent = new ArrayList<>();
-        List<AssistantChat> recent = Collections.emptyList();
         Conversation.ChatList list;
 
         @Override public void onChanged(@NonNull Conversation.Change change) { changes.add(change); }
 
-        @Override public void onRecent(@NonNull List<AssistantChat> latest) { recent = latest; }
 
         @Override public void onChatList(@NonNull Conversation.ChatList l) { list = l; }
 

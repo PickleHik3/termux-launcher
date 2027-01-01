@@ -27,11 +27,21 @@ final class OpenCodeWire extends AgentWire {
         "skill", "allow", "todowrite", "allow", "todoread", "allow", "webfetch", "allow", "websearch", "allow", "codesearch", "allow",
         "external_directory", "allow", "question", "deny", "doom_loop", "deny", "task", "deny", "subagent", "deny");
 
+    /** What a method nobody has is answered with. */
+    private static final int NO_METHOD = -32601;
+    private static final int NONE = -1;
+    /** Its word for no effort, whatever the model has. */
+    private static final String NO_EFFORT = "default";
+
     private final Map<String, AgentCall> calls = new HashMap<>();
     private final Set<String> begun = new HashSet<>(), allowed = new HashSet<>();
     private int asked = SESSION, prompt;
     private String session = "", waits, piece = "";
     private volatile boolean interrupted;
+    /** The conversation while it is still told what to answer with, what that is, and the message it was told so in. */
+    private String opened = "";
+    private final java.util.Deque<String[]> options = new java.util.ArrayDeque<>();
+    private int option = NONE;
     /** The turn had a no, which ends it. */
     private boolean refused;
 
@@ -109,6 +119,8 @@ final class OpenCodeWire extends AgentWire {
         interrupted = false;
         if (session.isEmpty()) {
             waits = text;
+            // Stopped before all was said to it: the rest is said now.
+            if (!opened.isEmpty() && option == NONE) ready();
             return;
         }
         prompt = ++asked;
@@ -130,7 +142,7 @@ final class OpenCodeWire extends AgentWire {
             send("id", message.opt("id"), "result", json("outcome", permission(about, host)));
         } else if (message.has("id")) {
             // It reads and writes files itself, and runs its own commands.
-            send("id", message.opt("id"), "error", json("code", -32601, "message", "Method not found"));
+            send("id", message.opt("id"), "error", json("code", NO_METHOD, "message", "Method not found"));
         } else if ("session/update".equals(method) && session.equals(text(about, "sessionId"))) {
             String unasked = updated(in(about, "update"), host);
             if (unasked == null) return null;
@@ -146,20 +158,29 @@ final class OpenCodeWire extends AgentWire {
         JSONObject error = message.optJSONObject("error"), result = in(message, "result");
         if (error != null) {
             String more = text(in(error, "data"), "message");
-            return interrupted ? AgentEnd.STOPPED : AgentEnd.failed(more.isEmpty() ? text(error, "message") : more);
+            // Without an effort of that name, and in a version that takes no options, it answers all the same.
+            boolean fine = id == option && (!"model".equals(options.element()[0]) || error.optInt("code") == NO_METHOD);
+            if (!fine && id == option) option = NONE;
+            if (!fine) {
+                AgentEnd failed = AgentEnd.failed(more.isEmpty() ? text(error, "message") : more);
+                if (unopened == null && (id == HELLO || id == SESSION)) unopened = failed;
+                return interrupted ? AgentEnd.STOPPED : failed;
+            }
         }
         if (id == SESSION) {
-            String text;
-            synchronized (this) {
-                String named = text(result, "sessionId");
-                session = named.isEmpty() && start.session != null ? start.session : named;
-                text = waits;
-                waits = null;
-            }
-            host.session(session);
-            if (interrupted) return AgentEnd.STOPPED;
-            if (text != null) ask(text);
-            return null;
+            String named = text(result, "sessionId");
+            opened = named.isEmpty() && start.session != null ? start.session : named;
+            host.session(opened);
+            // A conversation that goes on has the model it had; and an effort is no setting, but said to each. Without a word
+            // of it, a new one begins at the model's lowest, and one that goes on keeps the last.
+            if (start.session != null && start.model != null) options.add(new String[] {"model", start.model});
+            String effort = start.effort != null ? start.effort : start.model != null ? NO_EFFORT : null;
+            if (effort != null) options.add(new String[] {"effort", effort});
+            return ready();
+        }
+        if (id == option) {
+            options.remove();
+            return ready();
         }
         if (id != prompt) return null;
         for (String each : begun) host.ends(each, "", null, true);
@@ -167,6 +188,27 @@ final class OpenCodeWire extends AgentWire {
         calls.clear();
         allowed.clear();
         return interrupted || !refused && "cancelled".equals(text(result, "stopReason")) ? AgentEnd.STOPPED : AgentEnd.DONE;
+    }
+
+    /** Says the next of {@link #options}, or asks what waits once all are said. */
+    @Nullable
+    private AgentEnd ready() throws IOException {
+        option = NONE;
+        if (interrupted) return AgentEnd.STOPPED;
+        String[] next = options.peek();
+        if (next != null) {
+            option = ++asked;
+            send("id", option, "method", "session/set_config_option", "params", json("sessionId", opened, "configId", next[0], "value", next[1]));
+            return null;
+        }
+        String text;
+        synchronized (this) {
+            session = opened;
+            text = waits;
+            waits = null;
+        }
+        if (text != null) ask(text);
+        return null;
     }
 
     /** What it says it did that changes something and was not asked about: its rules do not hold in this version. */

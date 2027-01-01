@@ -12,6 +12,8 @@ import android.graphics.Rect;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,6 +23,7 @@ import com.termux.app.TermuxActivity;
 import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.MotionLog;
 import com.termux.app.chrome.wallpaper.HomeWallpaper;
+import com.termux.app.chrome.wallpaper.PhotoShaderNotification;
 import com.termux.app.chrome.wallpaper.WallpaperSlots;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.notice.AppNotice;
@@ -637,7 +640,7 @@ final class DeviceControlRoutes {
      * {@code both}. It runs the same file-and-system half the in-app picker does
      * ({@link ManagedWallpaper#apply}), so the launcher's stored wallpaper id and exact-picture
      * copy follow; that half needs no Activity, so the wallpaper is always set. The launcher-side
-     * re-dress goes through the picker's own in-place apply ({@link #homeWallpaperLanded}):
+     * re-dress goes through the picker's own in-place apply ({@link #photoLanded}):
      * {@code launcher_refresh} is {@code live} when the launcher is running and
      * {@code on_next_open} when it is not (the wallpaper itself is set either way). Blocks for as
      * long as {@code setStream} does, on the server's worker thread.
@@ -692,7 +695,7 @@ final class DeviceControlRoutes {
         if ("not_found".equals(failure)) return error(404, "not_found", "No such file: " + path);
         if (failure != null) return error(500, "wallpaper_failed", "Android refused the wallpaper");
         boolean live = TerminalActionDispatcher.getInstance().isAttached();
-        homeWallpaperLanded(app, flags);
+        photoLanded(app, flags);
         return ok().put("target", ManagedWallpaper.targetName(flags))
             .put("width", bounds.width()).put("height", bounds.height())
             .put("launcher_refresh", live ? "live" : "on_next_open");
@@ -708,6 +711,17 @@ final class DeviceControlRoutes {
     static void homeWallpaperLanded(@NonNull Context app, int flags) {
         if ((flags & WallpaperManager.FLAG_SYSTEM) == 0) return;
         TermuxActivity.onHomeWallpaperApplied(app, true);
+    }
+
+    /**
+     * {@link #homeWallpaperLanded} for a new photo: one that reached Home ends the shader or the
+     * video there, as the picker's Apply does, or it would play on over the photo.
+     */
+    @VisibleForTesting
+    static void photoLanded(@NonNull Context app, int flags) {
+        if ((flags & WallpaperManager.FLAG_SYSTEM) == 0) return;
+        new Handler(Looper.getMainLooper()).post(() -> PhotoShaderNotification.photoSetOutside(app));
+        homeWallpaperLanded(app, flags);
     }
 
     /** {@code {"ok":true,"home_id","lock_id","live","managed",...}}: what is on screen now. */

@@ -30,6 +30,11 @@ public final class AgentLink {
     /** Starts a program that is to run on its own, in a group of its own. */
     public interface Starter {
         @NonNull Process start(@NonNull List<String> argv, @NonNull File folder, @NonNull Map<String, String> more) throws IOException;
+
+        /** The home folder of what it starts, with the settings the user gave it; null where nobody can say. */
+        @Nullable default File home() {
+            return null;
+        }
     }
 
     /** What an agent that was asked to stop gets to do so. */
@@ -57,6 +62,11 @@ public final class AgentLink {
         return wire.start.told;
     }
 
+    /** Whether it answers with {@code model}, thinking as hard as {@code effort} says. */
+    public boolean answersWith(@Nullable String model, @Nullable String effort) {
+        return java.util.Objects.equals(wire.start.model, model) && java.util.Objects.equals(wire.start.effort, effort);
+    }
+
     private AgentLink(AgentWire wire, Process process, Consumer<Process> kill) {
         this.wire = wire;
         this.process = process;
@@ -65,16 +75,16 @@ public final class AgentLink {
 
     /**
      * Starts {@code agent}, {@code program}, in {@code folder}. {@code model}: the user's own name for one, null for the
-     * agent's choice. {@code session}: the conversation to go on with, null for a new one. {@code own}: a folder of the
+     * agent's choice, as is {@code effort}. {@code session}: the conversation to go on with, null for a new one. {@code own}: a folder of the
      * launcher's. {@code told}: what it is to know of where it answers, null for nothing. {@code kill} ends the program and
      * all it started.
      */
     @NonNull
     public static AgentLink start(@NonNull CodingAgent agent, @NonNull File program, @NonNull File folder, @Nullable String model,
-                                  @Nullable String session, @NonNull File own, @Nullable String told, @NonNull Starter starter,
+                                  @Nullable String effort, @Nullable String session, @NonNull File own, @Nullable String told, @NonNull Starter starter,
                                   @NonNull Consumer<Process> kill) throws IOException {
         int version = agent == CodingAgent.OPENCODE ? OpenCodeWire.known(version(program, folder, starter, kill)) : 0;
-        AgentWire.Start start = new AgentWire.Start(folder, model, session, version, told);
+        AgentWire.Start start = new AgentWire.Start(folder, model, effort, session, version, told);
         for (java.util.Map.Entry<String, String> each : agent.given(start).entrySet()) {
             if (!own.isDirectory() && !own.mkdirs()) throw new IOException("Cannot make " + own);
             File file = new File(own, each.getKey());
@@ -82,7 +92,7 @@ public final class AgentLink {
             // Another one may be reading it.
             if (!file.isFile() || !java.util.Arrays.equals(text, Files.readAllBytes(file.toPath()))) Files.write(file.toPath(), text);
         }
-        AgentWire wire = agent.wire(start, own);
+        AgentWire wire = agent.wire(start, own, starter.home());
         List<String> argv = new ArrayList<>();
         argv.add(program.getPath());
         argv.addAll(wire.words());
@@ -101,19 +111,12 @@ public final class AgentLink {
     /** What {@code program} answers to {@code --version}. */
     private static String version(File program, File folder, Starter starter, Consumer<Process> kill) throws IOException {
         Process process = starter.start(java.util.Arrays.asList(program.getPath(), "--version"), folder, Collections.emptyMap());
-        Thread ends = new Thread(() -> {
-            try {
-                if (!process.waitFor(VERSION_MS, TimeUnit.MILLISECONDS)) kill.accept(process);
-            } catch (InterruptedException e) {
-                kill.accept(process);
-            }
-        }, "agent-version");
-        ends.setDaemon(true);
-        ends.start();
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-            process.getOutputStream().close();
-            String line = in.readLine();
-            return line == null ? "" : line;
+        process.getOutputStream().close();
+        try {
+            return ProgramAnswer.of(process, Collections.emptyList(), line -> true, VERSION_MS, kill).get(0);
+        } catch (IOException | IndexOutOfBoundsException e) {
+            // It does not say.
+            return "";
         }
     }
 
@@ -169,15 +172,24 @@ public final class AgentLink {
         }
     }
 
+    /**
+     * Whether the program still runs. The process is asked: its output's end is read a moment after it, or never while
+     * something it started holds the output open. What an ended one left running ends here, whichever was seen first.
+     */
     public boolean alive() {
-        return !closed;
+        if (!closed && process.isAlive()) return true;
+        close();
+        return false;
     }
 
     /** Asks {@code text} and tells {@code host} what the agent makes of it, until it is done. Interrupted before, it asks nothing. */
     @NonNull
     public AgentEnd turn(@NonNull String text, @NonNull AgentHost host) {
         try {
-            return interruptedMs > 0L ? AgentEnd.STOPPED : asked(text, host);
+            AgentEnd end = interruptedMs > 0L ? AgentEnd.STOPPED : asked(text, host);
+            // Any other message would wait in vain: the next one starts a new program.
+            if (wire.unopened != null) close();
+            return end;
         } finally {
             interruptedMs = 0L;
         }
@@ -186,11 +198,15 @@ public final class AgentLink {
     private AgentEnd asked(String text, AgentHost host) {
         List<String> later = new ArrayList<>();
         try {
-            // What it said while nobody listened is no part of this turn, and what it asked then has a no.
+            // What it said while nobody listened is no part of this turn, and what it asked then has a no. Its conversation's
+            // name can come before the first turn.
+            Nobody nobody = new Nobody();
             for (String line; (line = lines.poll()) != null; ) {
                 if (line.equals(OVER)) return over();
-                read(line, NOBODY);
+                read(line, nobody);
             }
+            if (wire.unopened != null) return wire.unopened;
+            if (nobody.session != null) host.session(nobody.session);
             wire.turnBegins();
             wire.ask(text);
             long spokeMs = now();
@@ -273,9 +289,12 @@ public final class AgentLink {
         return System.nanoTime() / 1_000_000L;
     }
 
-    /** Hears nothing and allows nothing. */
-    private static final AgentHost NOBODY = new AgentHost() {
+    /** Hears nothing but its conversation's name, and allows nothing. */
+    private static final class Nobody implements AgentHost {
+        @Nullable String session;
+
         @Override public void session(@NonNull String id) {
+            session = id;
         }
 
         @Override public void says(@NonNull String words) {
@@ -297,5 +316,5 @@ public final class AgentLink {
         @NonNull @Override public List<String> heard() {
             return Collections.emptyList();
         }
-    };
+    }
 }

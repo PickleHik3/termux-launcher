@@ -135,12 +135,6 @@ public final class PlaceLayoutStore {
         return !mPreferences.isKeyboardTurnedOff();
     }
 
-    public void setKeyboardShown(boolean shown) {
-        if (isKeyboardShown() == shown) return;
-        mPreferences.setKeyboardTurnedOff(!shown);
-        mRevision.incrementAndGet();
-    }
-
     /** Whether pages of this kind were left with the keyboard up, which they come back with. */
     public boolean wasKeyboardOpen(@NonNull PageKind place) {
         return mStore != null

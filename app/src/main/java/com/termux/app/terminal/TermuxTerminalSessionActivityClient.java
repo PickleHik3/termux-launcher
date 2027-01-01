@@ -178,11 +178,10 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * Should be called when onCreate() is called
      */
     public void onCreate() {
-        // The pane band's measured ground can move inside a draw; the palette follows it from a
-        // post, once it has settled, and only when the move changes what the signature sees.
+        // The wallpaper can move inside a draw; the palette and the windows' text follow it from a
+        // post, once it has settled.
         mHost.setTerminalTextGroundListener(this::onTerminalTextGroundMoving);
         TerminalPalette.shared().open(mWearer);
-        mHost.seedTerminalTextGround(MaterialTerminalColorScheme.lastGroundColor(mContext));
         // Set terminal fonts and colors
         checkForFontAndColors();
     }
@@ -552,7 +551,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             if (isPluginExecutionCommandWithPendingResult)
                 Logger.logVerbose(LOG_TAG, "The \"" + finishedSession.mSessionName + "\" session will be force finished automatically since result in pending.");
         }
-        if (mHost.isVisible() && finishedSession != mHost.currentSession()) {
+        if (mHost.isVisible() && finishedSession != mHost.typingShell()) {
             // Show indicator for non-current sessions that exit.
             // Verify that session was not removed before we got told about it finishing:
             if (index >= 0)
@@ -610,12 +609,32 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      */
     @Override
     public void onPasteTextFromClipboard(@Nullable TerminalSession session) {
+        pasteWhereTypingGoes();
+    }
+
+    /**
+     * The clipboard into the terminal that has the keys. Where none has, its first line goes where typed letters go:
+     * on Home that is Search.
+     */
+    public void pasteWhereTypingGoes() {
         if (!mHost.isVisible())
             return;
-        com.termux.view.TerminalView view = mHost.focusedView();
-        if (view != null && view.mEmulator != null)
-            mClipboard.paste(view.mEmulator);
+        if (mHost.typingShell() != null) {
+            com.termux.view.TerminalView view = mHost.typingView();
+            if (view != null && view.mEmulator != null) mClipboard.paste(view.mEmulator);
+            return;
+        }
+        String text = ClipboardText.forContext(mContext).read();
+        if (text == null) return;
+        int[] typed = text.trim().codePoints().limit(TYPED_PASTE_LIMIT).toArray();
+        for (int codePoint : typed) {
+            if (Character.isISOControl(codePoint)) return;
+            mHost.overlaysConsumeCodePoint(codePoint, false);
+        }
     }
+
+    /** As much of a pasted line as Search takes. */
+    private static final int TYPED_PASTE_LIMIT = 200;
 
     /**
      * A picture the in-app keyboard's paste offers in place of the clipboard (a fresh screenshot),
@@ -624,7 +643,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void pasteContentIntoFocused(@NonNull Uri uri, @NonNull String mime) {
         if (!mHost.isVisible())
             return;
-        com.termux.view.TerminalView view = mHost.focusedView();
+        com.termux.view.TerminalView view = mHost.typingView();
         if (view != null && view.mEmulator != null)
             mClipboard.pasteContent(view.mEmulator, uri, mime, () -> {});
     }
@@ -825,7 +844,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * completion beep of whatever they are running.
      */
     private void raiseAttentionNotice(@NonNull TerminalSession session) {
-        if (session == mHost.currentSession())
+        if (session == mHost.typingShell())
             return;
         String title = toToastTitle(session);
         if (title == null || title.isEmpty())
@@ -862,9 +881,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         int size = tabs.count();
         if (size == 0)
             return;
-        TerminalSession reference = tabs.currentTabPrimary();
-        if (reference == null)
-            reference = mHost.currentSession();
+        TerminalSession reference = mHost.currentSession();
         int index = tabs.indexOf(reference);
         if (index < 0)
             index = 0;
@@ -894,7 +911,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * {@code pane.rename_prompt} means in both modes. Returns false when there is no focused pane.
      */
     public boolean promptCurrentPaneRename() {
-        if (mHost.currentSession() == null) return false;
+        if (mHost.typingShell() == null) return false;
         return mHost.beginTerminalRename(TerminalRenameTarget.PANE);
     }
 
@@ -904,7 +921,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      */
     @SuppressLint("InflateParams")
     public void promptCurrentPaneRenameDialog() {
-        final TerminalSession session = mHost.currentSession();
+        final TerminalSession session = mHost.typingShell();
         if (session == null) return;
         mHost.showTextInputDialog(R.string.title_rename_pane, session.mSessionName,
             R.string.action_rename_session_confirm, text -> {
@@ -1156,9 +1173,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * changes, wallpaper-colour callbacks and the measured ground settling, which fire either way.
      */
     public void refreshMaterialTerminalColorsIfNeeded() {
-        // Cheap and on every door here, the settled ground included: the panes' text floor
-        // follows the measured backdrop whether or not the palette is rebuilt.
-        if (mHost.preferences() != null) applyTextBackdropToPanes();
+        // Cheap and on every door here, the settled ground included: each window's text follows
+        // what it stands on whether or not the palette is rebuilt.
+        if (mHost.preferences() != null) holdPaneTextToFloor();
         TerminalPalette.shared().refresh(mWearer);
     }
 
@@ -1181,10 +1198,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return mHost.terminalTextGround();
         }
 
-        @Nullable @Override public com.termux.app.chrome.ChromeInk.Polarity bandPolarity() {
-            return mHost.terminalBandPolarity();
-        }
-
         @Override public boolean isLauncher() {
             return true;
         }
@@ -1195,28 +1208,24 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
         @Override public void onPaletteChanged() {
             for (com.termux.view.TerminalView view : mHost.paneViews()) view.invalidate();
-            applyTextBackdropToPanes();
+            holdPaneTextToFloor();
             updateBackgroundColor();
         }
     };
 
-    /**
-     * Hand every pane what its default-background text really stands on, so the renderer holds it
-     * to its contrast floor there ({@code TerminalRenderer#setContrastBackdrop}). A pane re-records
-     * its rows only when the backdrop moved past {@code ContrastFloor.BACKDROP_TOLERANCE}.
-     */
-    private void applyTextBackdropToPanes() {
-        int backdrop = mHost.terminalTextSurface();
+    /** Holds every pane's text to its contrast floor on what its window shows now. */
+    private void holdPaneTextToFloor() {
         double floor = TerminalPalette.contrastFloor(mHost.preferences());
         // Panes held to pale ink wear it whatever the backdrop voted: the floor never darkens it
         // (round 6: near-black text over a bright wallpaper).
         boolean heldPale = mHost.terminalInkHeldPale();
         for (com.termux.view.TerminalView view : mHost.paneViews()) {
             if (view == null) continue;
-            view.setContrastBackdrop(backdrop);
             view.setContrastFloor(floor);
             view.setContrastHeldPale(heldPale);
         }
+        TerminalPaneController panes = mHost.paneController();
+        if (panes != null) panes.layGroundsAgain();
     }
 
     /** What the text stands on is moving (a wallpaper, a Look, an Opacity drag): follow it once it rests. */

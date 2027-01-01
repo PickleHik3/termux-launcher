@@ -6,7 +6,6 @@
     <string name="assistant_title">Assistente</string>
     <string name="assistant_chip_ready">Modelo do chat: %1$s, pronto</string>
     <string name="assistant_chip_full">Modelo do chat: %1$s, pronto. Contexto usado: %2$d%%</string>
-    <string name="assistant_context">Contexto</string>
     <string name="assistant_ai_settings">Configurações de IA</string>
     <string name="assistant_context_of">%1$s de %2$s tokens</string>
     <string name="assistant_cost_about">Cerca de %1$s</string>
@@ -16,8 +15,9 @@
     <string name="assistant_chip_none">Modelo do chat: nenhum</string>
     <string name="assistant_chip_no_model">Sem modelo</string>
     <string name="assistant_empty_heading">Como posso ajudar?</string>
-    <string name="assistant_recent_chats">Chats recentes</string>
     <string name="assistant_composer_hint">Pergunte algo</string>
+    <string name="assistant_composer_hint_changes">Diga o que mudar</string>
+    <string name="assistant_back_to_chat">Voltar ao chat</string>
     <string name="assistant_send">Enviar</string>
     <string name="assistant_stop">Parar</string>
     <string name="assistant_dictate">Ditado</string>
@@ -49,7 +49,6 @@
     <string name="assistant_thinking_hide">Ocultar pensamento</string>
     <string name="assistant_copy">Copiar</string>
     <string name="assistant_try_again">Tentar de novo</string>
-    <string name="assistant_face_ready">Assistente, pronto</string>
     <string name="assistant_card_not_now">Agora não</string>
     <string name="assistant_card_not_applied">Não aplicado</string>
     <string name="assistant_idle_subline">Roda neste celular. Nada sai dele.</string>
@@ -66,30 +65,24 @@
     <string name="assistant_share_none">Nenhum outro terminal está aberto.</string>
     <string name="assistant_share_chip">%1$s · %2$s</string>
     <string name="assistant_share_stop">Parar de compartilhar %1$s</string>
-    <string name="assistant_add_title">Adicionar a este chat</string>
-    <string name="assistant_add_words_only">%1$s lê apenas o que você escreve. Um modelo online também pode usar terminais, imagens e pastas.</string>
+    <string name="assistant_add_title">Anexar</string>
     <string name="assistant_add_terminal">Terminal</string>
-    <string name="assistant_add_terminal_note">Pergunta antes de digitar nele</string>
-    <string name="assistant_add_picture">Imagem</string>
-    <string name="assistant_add_picture_blind">%1$s não aceita imagens</string>
+    <string name="assistant_add_file">Arquivo</string>
+    <string name="assistant_add_file_blind">%1$s não aceita arquivos</string>
     <string name="assistant_add_folder">Pasta do projeto</string>
-    <string name="assistant_add_folder_note">Os comandos começam nela</string>
     <string name="assistant_add_folder_later">Quando esta resposta terminar</string>
-    <string name="assistant_folder_own">A pasta do próprio chat</string>
-    <string name="assistant_folder_other">Outra pasta</string>
-    <string name="assistant_folder_here">Trabalhar nesta pasta</string>
-    <string name="assistant_folder_up">Subir uma pasta</string>
-    <string name="assistant_folder_none">Não há pastas aqui</string>
+    <string name="assistant_folder_search">Buscar pastas</string>
+    <string name="assistant_folder_inside">Ver dentro de %1$s</string>
+    <string name="assistant_folder_none">Nenhuma pasta</string>
     <string name="assistant_folder_refused">O chat não pode trabalhar nesta pasta</string>
-    <string name="assistant_folder_off">Parar de trabalhar em %1$s</string>
+    <string name="assistant_folder_pill">Pasta do projeto, %1$s</string>
     <string name="assistant_picture">Imagem</string>
-    <string name="assistant_picture_off">Remover imagem</string>
-    <string name="assistant_pictures_failed">Não foi possível ler uma imagem</string>
-    <string name="assistant_pictures_most">Uma mensagem leva no máximo %1$d imagens</string>
-    <string name="assistant_pictures_coming">Uma imagem ainda está sendo lida</string>
+    <string name="assistant_file_off">Remover %1$s</string>
+    <string name="assistant_files_failed">Não foi possível ler um arquivo</string>
+    <string name="assistant_files_most">Uma mensagem leva no máximo %1$d arquivos</string>
+    <string name="assistant_files_coming">Um arquivo ainda está sendo lido</string>
     <string name="assistant_message_actions">Ações da mensagem</string>
     <string name="assistant_work_step">%1$s de %2$s</string>
-    <string name="assistant_work_asks">Espera por você</string>
     <string name="assistant_select_text">Selecionar texto</string>
     <string name="assistant_ask_about">Perguntar sobre isto</string>
     <string name="assistant_answer_actions">Ações para esta resposta</string>
@@ -109,9 +102,7 @@
     <string name="assistant_project_ignore">Não usar</string>
     <string name="assistant_project_skills">skills</string>
     <string name="assistant_project_prompts">prompts</string>
-    <string name="assistant_composer_hint_picture">Pergunte sobre esta imagem</string>
     <string name="assistant_composer_hint_choice">Ou diga com suas palavras</string>
-    <string name="assistant_composer_hint_pictures">Pergunte sobre estas imagens</string>
     <string name="assistant_terminal">Terminal do Assistente</string>
     <string name="assistant_job_ask">Executar isto no terminal?</string>
     <string name="assistant_job_ask_build">Montar o Workspace “%1$s”?</string>
@@ -153,16 +144,6 @@
     <string name="assistant_work_lines">%1$d linhas adicionadas, %2$d removidas</string>
     <string name="assistant_work_changed_since">%1$s tinha mudado desde então. Aplicar traz isso de volta.</string>
     <string name="assistant_work_not_put_back">Não foi possível restaurar %1$s</string>
-    <plurals name="assistant_file_lines">
-        <item quantity="one">%1$d linha</item>
-        <item quantity="many">%1$d linhas</item>
-        <item quantity="other">%1$d linhas</item>
-    </plurals>
-    <plurals name="assistant_files_more">
-        <item quantity="one">Mais %1$d arquivo</item>
-        <item quantity="many">Mais %1$d arquivos</item>
-        <item quantity="other">Mais %1$d arquivos</item>
-    </plurals>
     <string name="assistant_file_folder">Terminal na pasta dele</string>
     <string name="assistant_file_no_app">Nenhum app abre %1$s</string>
     <string name="assistant_file_gone">%1$s não está mais lá</string>
@@ -201,9 +182,6 @@
         <item quantity="many">%1$d falharam</item>
         <item quantity="other">%1$d falharam</item>
     </plurals>
-    <string name="assistant_status_asking">Aguardando sua resposta</string>
-    <string name="assistant_away_working">Trabalhando nisso</string>
-    <string name="assistant_away_done">Ver a resposta</string>
     <string name="assistant_code">Código</string>
     <string name="assistant_code_to_terminal">Digitar em um terminal</string>
     <string name="assistant_copied">Copiado</string>
@@ -290,8 +268,6 @@
     <string name="assistant_search_clear">Limpar busca</string>
     <string name="assistant_group_today">Hoje</string>
     <string name="assistant_group_yesterday">Ontem</string>
-    <string name="assistant_group_week">Esta semana</string>
-    <string name="assistant_group_earlier">Antes</string>
     <string name="assistant_current_chat">Chat atual</string>
     <string name="assistant_delete">Excluir</string>
     <string name="assistant_delete_title">Excluir este chat?</string>
@@ -348,4 +324,12 @@
     <string name="assistant_missed_keep">Não enviar</string>
     <string name="assistant_missed_kept">Suas notificações não são enviadas para %1$s, então não dá para resumi-las.</string>
     <string name="assistant_missed_change">Mudar</string>
+    <string name="assistant_sees_screen">Esta tela</string>
+    <string name="assistant_sees_screen_off">Não mostrar esta tela</string>
+    <string name="assistant_open_page">Abrir na página</string>
+    <plurals name="assistant_files_changed">
+        <item quantity="one">%1$d arquivo alterado</item>
+        <item quantity="many">%1$d de arquivos alterados</item>
+        <item quantity="other">%1$d arquivos alterados</item>
+    </plurals>
 </resources>

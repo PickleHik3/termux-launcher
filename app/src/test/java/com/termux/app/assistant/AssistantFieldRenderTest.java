@@ -11,7 +11,6 @@ import com.github.takahirom.roborazzi.RoborazziKt;
 import com.github.takahirom.roborazzi.RoborazziOptions;
 import com.termux.R;
 import com.termux.app.assistant.agent.Risk;
-import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.page.PageDock;
 
 import org.junit.Test;
@@ -27,7 +26,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** Pictures of the field with the face in it, of what stands over it, and of how answers end (-Preports.renders). */
+/** Pictures of the field with a job in it, of what stands over it, and of how answers end (-Preports.renders). */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.TIRAMISU, application = Application.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -83,23 +82,22 @@ public class AssistantFieldRenderTest {
         chat.submit(AssistantRows.build(messages, -1, context));
         chat.showEmpty(false);
         AssistantComposer composer = chat.composer();
-        composer.setModel("Fable 5.2", PageDock.Model.READY, 62);
+        composer.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
         composer.setShares(true, Collections.emptyList());
-        BotDirector bot = new BotDirector(new com.termux.app.assistant.face.FakeClock(), new java.util.Random(1),
-            new com.termux.app.assistant.mood.MoodEngine(com.termux.app.assistant.mood.MoodEngine.PAGE_HALF_LIFE_SCALE));
-        bot.setReducedMotion(true);
-        chat.bindBot(bot);
-        bot.setActive(true);
         dress.on(composer);
-        if (name.startsWith("work")) bot.setWorking(true);
-        if (name.startsWith("error")) bot.setLook(BotDirector.Bearing.CONCERN);
         for (int i = 0; i < 4; i++) ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
         RoborazziKt.captureRoboImage(activity.getWindow().getDecorView(), "build/reports/assistant-field/" + name + ".png", new RoborazziOptions());
     }
 
     private static AssistantComposer.Work work(String plan) {
-        return new AssistantComposer.Work(plan == null ? "" : "2 of 4", plan == null ? "Thinking" : "Run it, and see that the date is right", plan, false,
-            System.currentTimeMillis() - 14_000L);
+        return new AssistantComposer.Work(plan == null ? "" : "2 of 4", plan == null ? "Thinking" : "Run it, and see that the date is right", false, plan,
+            System.currentTimeMillis() - 14_000L, "");
+    }
+
+    private static void open(AssistantComposer c) {
+        java.util.ArrayList<View> says = new java.util.ArrayList<>();
+        c.findViewsWithText(says, "Run it, and see that the date is right", View.FIND_VIEWS_WITH_TEXT);
+        says.get(0).performClick();
     }
 
     @Test public void howAnswersEnd() {
@@ -124,7 +122,7 @@ public class AssistantFieldRenderTest {
         });
         Dress open = c -> {
             works.on(c);
-            c.face().performClick();
+            open(c);
         };
         shoot(DARK, 1f, "work-open-dark", some, open);
         shoot(LIGHT, 1.3f, "work-open-light", some, open);
@@ -155,7 +153,7 @@ public class AssistantFieldRenderTest {
                 Risk.DESTRUCTIVE, -1, false).lastAsks(false, takes);
             shoot(mode, 1f, "delete-" + (mode.equals(DARK) ? "dark" : "light"), some, c -> {
                 c.setGenerating(true);
-                c.setWork(new AssistantComposer.Work("", "Waits for you", null, false, 0L));
+                c.setWork(new AssistantComposer.Work("", "Waits for you", false, null, 0L, ""));
                 c.setQuestion(new AssistantAskView.Question(4, 1, asks.last(), "Gemma"));
             });
         }

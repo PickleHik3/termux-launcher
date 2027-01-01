@@ -5,14 +5,13 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
-
 import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
 
 import org.junit.Test;
 
 /**
  * ADR 0014 wave 2c (decided 2026-10-28): which even-out a chrome band draws with. By default the
- * terminal pane's own stage; a band with an Opacity of its own that no longer follows Global, its
+ * terminal's stage; a band with an Opacity of its own that no longer follows Global, its
  * own text target at its own strength; the switch off, none at all.
  */
 public class EvenOutBandPolicyTest {
@@ -91,7 +90,7 @@ public class EvenOutBandPolicyTest {
     }
 
     @Test
-    public void bandPolarityKeepsItsSideWhileThatReaches() {
+    public void aBandKeepsItsSideWhileThatReaches() {
         ChromeInk.Polarity pale = ChromeInk.Polarity.PALE_INK;
         ChromeInk.Polarity dark = ChromeInk.Polarity.DARK_INK;
         assertSame(pale, ChromeInk.onePolarity(pale, 0d, 0d));

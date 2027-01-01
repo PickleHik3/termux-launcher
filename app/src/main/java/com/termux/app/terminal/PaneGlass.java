@@ -1,9 +1,6 @@
 package com.termux.app.terminal;
 
-import android.graphics.Path;
 import android.view.View;
-
-import com.termux.R;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -53,43 +50,6 @@ public final class PaneGlass {
         return rimWanted ? Math.max(0f, slabRadiusPx) : NO_RIM;
     }
 
-    /** Whether {@code frame} is laid out, attached and wearing a visible glass slab. */
-    public static boolean wearsSlab(@NonNull View frame) {
-        View backdrop = frame.findViewById(R.id.terminal_pane_glass);
-        return backdrop instanceof PaneGlassBackdropView
-            && backdrop.getVisibility() == View.VISIBLE
-            && frame.getParent() != null && frame.getWidth() > 0 && frame.getHeight() > 0;
-    }
-
-    /**
-     * The shapes the glass is actually drawn in: one rounded rect per frame that wears a visible
-     * slab, cut at the radius {@link #apply} gives it, in {@code origin}'s coordinates. Whatever
-     * copies the glass somewhere else (the window-switch card) clips to this, never to the
-     * window's rectangle, so the gaps and corners around the slabs keep showing the live
-     * wallpaper.
-     *
-     * @return {@code out}, emptied first
-     */
-    @NonNull
-    public static Path slabOutline(@NonNull Iterable<? extends View> frames, @NonNull View origin,
-                                   float requestedRadiusPx, @NonNull Path out) {
-        out.rewind();
-        int[] at = new int[2];
-        int[] base = new int[2];
-        origin.getLocationOnScreen(base);
-        for (View frame : frames) {
-            if (!wearsSlab(frame)) continue;
-            frame.getLocationOnScreen(at);
-            float radius = PaneShape.radiusForBounds(requestedRadiusPx,
-                frame.getWidth(), frame.getHeight());
-            float left = at[0] - base[0];
-            float top = at[1] - base[1];
-            out.addRoundRect(left, top, left + frame.getWidth(), top + frame.getHeight(),
-                radius, radius, Path.Direction.CW);
-        }
-        return out;
-    }
-
     /**
      * Feed one frame's backdrop, or hide it. Idempotent and cheap — the backdrop view is created
      * once per frame, only re-fed here, and a re-feed with the glass it is already wearing costs
@@ -101,22 +61,7 @@ public final class PaneGlass {
     public static boolean apply(@Nullable PaneSurfaceStyle style, @NonNull View frame,
                                 @Nullable PaneGlassBackdropView backdrop,
                                 float requestedRadiusPx) {
-        return apply(style, frame, backdrop, requestedRadiusPx, false);
-    }
-
-    /**
-     * {@link #apply(PaneSurfaceStyle, View, PaneGlassBackdropView, float)}, and for a terminal
-     * pane the veil that keeps its text legible on this glass.
-     *
-     * @param terminalPane true for a terminal pane: the slab is a
-     *     {@link com.termux.app.chrome.GlassBackdropCache.Band#TERMINAL_PANE} band and asks
-     *     {@link PaneSurfaceStyle#paneGlassVeil} for its veil, drawn over the tint. A wall page's
-     *     content is not the terminal's and wears no veil.
-     */
-    public static boolean apply(@Nullable PaneSurfaceStyle style, @NonNull View frame,
-                                @Nullable PaneGlassBackdropView backdrop,
-                                float requestedRadiusPx, boolean terminalPane) {
-        return apply(style, frame, backdrop, requestedRadiusPx, terminalPane, true, true);
+        return apply(style, frame, backdrop, requestedRadiusPx, true, true);
     }
 
     /**
@@ -126,7 +71,7 @@ public final class PaneGlass {
     public static boolean applyUntinted(@Nullable PaneSurfaceStyle style, @NonNull View frame,
                                         @Nullable PaneGlassBackdropView backdrop,
                                         float requestedRadiusPx) {
-        return apply(style, frame, backdrop, requestedRadiusPx, false, true, false);
+        return apply(style, frame, backdrop, requestedRadiusPx, true, false);
     }
 
     /**
@@ -137,22 +82,15 @@ public final class PaneGlass {
     public static boolean applyAtRadius(@Nullable PaneSurfaceStyle style, @NonNull View frame,
                                         @Nullable PaneGlassBackdropView backdrop,
                                         float requestedRadiusPx) {
-        return apply(style, frame, backdrop, requestedRadiusPx, false, false, true);
+        return apply(style, frame, backdrop, requestedRadiusPx, false, true);
     }
 
     private static boolean apply(@Nullable PaneSurfaceStyle style, @NonNull View frame,
                                  @Nullable PaneGlassBackdropView backdrop,
-                                 float requestedRadiusPx, boolean terminalPane, boolean capRadius,
-                                 boolean tinted) {
+                                 float requestedRadiusPx, boolean capRadius, boolean tinted) {
         if (backdrop == null) return false;
         if (!isActive(style)) {
-            backdrop.setVeilSource(null);
             backdrop.setVisibility(View.GONE);
-            // A terminal pane with no slab (Solid: no blur, no grain) still stands on its tint,
-            // folded into the wall's ground, and its ink is chosen against what the pane band
-            // measures. Measured here, in the pass every tint, opacity and Shade change runs, or
-            // the band kept the ground of the last Look that wore a slab and the ink with it.
-            if (terminalPane && style != null) measureBarePane(style, frame);
             return false;
         }
         // Capped against the slab's own size at each draw, not the window's: after four or five
@@ -160,6 +98,7 @@ public final class PaneGlass {
         // against the frame's size now: a new pane is dressed before its first layout, at 0, and
         // the light then ran round a square rect that the frame's rounded clip cut off at every
         // arc until something re-dressed it.
+        backdrop.setBlurDp(style.paneGlassBlurDp());
         backdrop.setGlass(style.paneGlassBlurFrame(), style.paneGlassBlurFrameRect(),
             tinted ? style.paneGlassTintColor() : android.graphics.Color.TRANSPARENT,
             style.paneGlassGrainLayer(), style.paneGlassGrainStrength(), requestedRadiusPx, capRadius,
@@ -171,52 +110,13 @@ public final class PaneGlass {
         backdrop.setRefraction(style.paneGlassRefraction());
         backdrop.setClearFrame(style.paneGlassClearFrame());
         backdrop.setVisibility(View.VISIBLE);
-        // The slab answers for this pane now; the bare frame's answer would count it twice.
-        if (terminalPane && style != null) style.paneGlassForget(frame);
-        backdrop.setVeilSource(terminalPane ? style : null);
         return true;
     }
 
-    /** Scratch for {@link #measureBarePane}; main thread only, as every dress pass is. */
-    private static final int[] sBareLocation = new int[2];
-    private static final int[] sBareRootLocation = new int[2];
-    private static final android.graphics.Rect sBareRect = new android.graphics.Rect();
-
-    /**
-     * Asks {@code style} about a terminal pane that wears no slab, at the frame's laid-out rect,
-     * so the pane band's ground (what the palette's ink is chosen on) is the tint this pane is
-     * drawn under now. The answer's veil is not drawn: there is no slab to draw it on, and the
-     * veil is capped at none anyway. Nothing before the frame is laid out.
-     */
-    static void measureBarePane(@NonNull PaneSurfaceStyle style, @NonNull View frame) {
-        // A bare pane draws no frame, so even-out never applies to it: it keeps the mean ground.
-        if (frame.getWidth() <= 0 || frame.getHeight() <= 0) return;
-        com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(frame, sBareLocation,
-            sBareRootLocation);
-        sBareRect.set(sBareLocation[0], sBareLocation[1],
-            sBareLocation[0] + frame.getWidth(), sBareLocation[1] + frame.getHeight());
-        style.paneGlassVeil(sBareRect, frame);
-        if (sForgetWired.put(frame, Boolean.TRUE) == null) {
-            frame.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                @Override public void onViewAttachedToWindow(@NonNull View v) {
-                    style.paneGlassPark(v, false);
-                }
-
-                @Override public void onViewDetachedFromWindow(@NonNull View v) {
-                    style.paneGlassPark(v, true);
-                }
-            });
-        }
-    }
-
-    /** Bare frames already watching for their detach, so each is wired once. */
-    private static final java.util.WeakHashMap<View, Boolean> sForgetWired =
-        new java.util.WeakHashMap<>();
-
     /**
      * {@code foreground} as the terminal renderer draws faint (SGR 2) text: each channel at two
-     * thirds, opaque. The second ink a pane's veil is measured with, since on a dark background it
-     * is the worse of the two.
+     * thirds, opaque. The second ink a terminal's ground is measured with, since on a dark
+     * background it is the worse of the two.
      */
     public static int dimTerminalInk(int foreground) {
         int red = ((foreground >> 16) & 0xFF) * 2 / 3;

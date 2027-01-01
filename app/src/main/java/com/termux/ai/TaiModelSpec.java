@@ -554,6 +554,16 @@ public final class TaiModelSpec {
         return name.contains("mnn") || name.equals("config.json");
     }
 
+    /**
+     * Whether a file named so holds a model an engine of the {@link #BACKEND_LITERT_LM} family reads. GGUF
+     * is Phonon's alone, by the architecture the catalogue gives it: no other GGUF runs here.
+     */
+    static boolean isModelFile(@NonNull String fileName, @Nullable String architecture) {
+        String name = fileName.toLowerCase(Locale.ROOT);
+        if (PhononTtsRuntime.ARCHITECTURE.equalsIgnoreCase(architecture)) return name.endsWith(".gguf");
+        return name.endsWith(".litertlm") || name.endsWith(".task") || name.endsWith(".tflite");
+    }
+
     private static boolean hasKnownUnsupportedWeightHint(@Nullable String path) {
         String value = path == null ? "" : path.toLowerCase(Locale.ROOT);
         return value.endsWith(".gguf")

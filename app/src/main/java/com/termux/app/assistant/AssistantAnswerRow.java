@@ -7,25 +7,21 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.shape.ShapeAppearanceModel;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The answers to a question, joined to one control as the Settings' segments are: round at its ends, small corners
- * where two meet. All stand in one row where their words fit, as wide as each other or else as their words need;
- * only with large words does it go on in a second and a third.
+ * The answers to a question, each a round button. All stand in one row where their words fit, as wide as each other or
+ * else as their words need; only with large words does it go on in a second and a third.
  */
 final class AssistantAnswerRow extends ViewGroup {
 
-    private static final int GAP_DP = 2, OUTER_DP = 20, INNER_DP = 8;
-    /** A button is seen {@link #TALL_DP} tall, and takes a finger this much over and under that. */
-    private static final int TALL_DP = 40, REACH_DP = 4;
+    private static final int GAP_DP = 6, TALL_DP = 48;
     /** The least room beside a button's words. */
     private static final int SIDE_DP = 8;
 
-    private final int gap, reach;
+    private final int gap;
     /** Of each button that shows: its width, and how many the row it is in holds. */
     private final List<Integer> widths = new ArrayList<>();
     private int perRow = 1;
@@ -33,7 +29,6 @@ final class AssistantAnswerRow extends ViewGroup {
     AssistantAnswerRow(@NonNull Context context) {
         super(context);
         gap = AssistantUi.dp(context, GAP_DP);
-        reach = AssistantUi.dp(context, REACH_DP);
     }
 
     @Override
@@ -43,10 +38,11 @@ final class AssistantAnswerRow extends ViewGroup {
         child.setPadding(side, child.getPaddingTop(), side, child.getPaddingBottom());
         if (!(child instanceof MaterialButton)) return;
         MaterialButton button = (MaterialButton) child;
-        button.setMinHeight(AssistantUi.dp(child, TALL_DP) + 2 * reach);
-        button.setMinimumHeight(AssistantUi.dp(child, TALL_DP) + 2 * reach);
-        button.setInsetTop(reach);
-        button.setInsetBottom(reach);
+        button.setMinHeight(AssistantUi.dp(child, TALL_DP));
+        button.setMinimumHeight(AssistantUi.dp(child, TALL_DP));
+        button.setInsetTop(0);
+        button.setInsetBottom(0);
+        button.setCornerRadius(AssistantUi.dp(child, TALL_DP / 2f));
     }
 
     /** The buttons this question has: not each may be answered for the whole chat. */
@@ -87,26 +83,9 @@ final class AssistantAnswerRow extends ViewGroup {
             View child = shown.get(i);
             child.measure(MeasureSpec.makeMeasureSpec(widths.get(i), MeasureSpec.EXACTLY),
                 getChildMeasureSpec(heightSpec, 0, child.getLayoutParams().height));
-            if (i % perRow == 0) height += (i == 0 ? 0 : apart(child)) + child.getMeasuredHeight();
-            round(child, i, shown.size());
+            if (i % perRow == 0) height += (i == 0 ? 0 : gap) + child.getMeasuredHeight();
         }
         setMeasuredDimension(width, height);
-    }
-
-    /** From one row's end to the next one's start: what is seen of them stands {@link #gap} apart. */
-    private int apart(View child) {
-        return child instanceof MaterialButton ? gap - 2 * reach : gap;
-    }
-
-    private void round(View child, int at, int count) {
-        if (!(child instanceof MaterialButton)) return;
-        boolean top = at < perRow, foot = at / perRow == (count - 1) / perRow;
-        boolean left = at % perRow == 0, right = at % perRow == perRow - 1 || at == count - 1;
-        float outer = AssistantUi.dp(child, OUTER_DP), inner = AssistantUi.dp(child, INNER_DP);
-        ShapeAppearanceModel shape = ShapeAppearanceModel.builder()
-            .setTopLeftCornerSize(top && left ? outer : inner).setTopRightCornerSize(top && right ? outer : inner)
-            .setBottomLeftCornerSize(foot && left ? outer : inner).setBottomRightCornerSize(foot && right ? outer : inner).build();
-        if (!shape.equals(((MaterialButton) child).getShapeAppearanceModel())) ((MaterialButton) child).setShapeAppearanceModel(shape);
     }
 
     @Override
@@ -117,7 +96,7 @@ final class AssistantAnswerRow extends ViewGroup {
             View child = shown.get(i);
             if (i > 0 && i % perRow == 0) {
                 x = 0;
-                y += child.getMeasuredHeight() + apart(child);
+                y += child.getMeasuredHeight() + gap;
             }
             child.layout(x, y, x + child.getMeasuredWidth(), y + child.getMeasuredHeight());
             x += child.getMeasuredWidth() + gap;

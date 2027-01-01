@@ -29,7 +29,8 @@ import java.util.UUID;
 
 /**
  * A picture of a chat: a copy of its own in the app's folder, small enough for a service to take. A chat
- * keeps where it lies, never its bytes, which are read for each request that carries it.
+ * keeps where it lies, never its bytes, which are read for each request that carries it. Any other file a
+ * question was sent with is one too ({@link #asFile}): that lies in the chat's folder, and the model is told where.
  */
 public final class AgentImage {
     /** The longest side and the most bytes of a picture as it is sent. */
@@ -48,19 +49,54 @@ public final class AgentImage {
     static final String GONE = "(an image is no longer there)";
     private static final String FROM_TOOLS = "Attached image(s) from tool result:";
 
+    /** On a stored one that is told by its path. */
+    private static final String AS_FILE = "file";
+
     @NonNull public final String path;
     @NonNull public final String mime;
+    /** Its bytes are not sent: the model is told its path ({@link #told}). */
+    public final boolean asFile;
 
     public AgentImage(@NonNull String path, @NonNull String mime) {
+        this(path, mime, false);
+    }
+
+    private AgentImage(@NonNull String path, @NonNull String mime, boolean asFile) {
         this.path = path;
         this.mime = mime;
+        this.asFile = asFile;
+    }
+
+    /** {@code file}, which is told by its path. */
+    @NonNull
+    public static AgentImage file(@NonNull File file) {
+        return new AgentImage(file.getPath(), "", true);
+    }
+
+    /** Those of {@code all} whose bytes are sent. */
+    @NonNull
+    static List<AgentImage> sent(@NonNull List<AgentImage> all) {
+        List<AgentImage> out = new ArrayList<>();
+        for (AgentImage each : all) if (!each.asFile) out.add(each);
+        return out;
+    }
+
+    /** {@code text}, and after it where the others of {@code all} lie. */
+    @NonNull
+    static String told(@NonNull String text, @NonNull List<AgentImage> all) {
+        StringBuilder out = new StringBuilder(text);
+        for (AgentImage each : all) if (each.asFile) out.append("\n\nAttached file: ").append(each.path);
+        return out.toString();
     }
 
     @NonNull
     public static JSONArray toJson(@NonNull List<AgentImage> images) {
         JSONArray out = new JSONArray();
         try {
-            for (AgentImage image : images) out.put(new JSONObject().put("path", image.path).put("mime", image.mime));
+            for (AgentImage image : images) {
+                JSONObject each = new JSONObject().put("path", image.path).put("mime", image.mime);
+                out.put(image.asFile ? each.put(AS_FILE, true) : each);
+            }
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -73,7 +109,7 @@ public final class AgentImage {
         List<AgentImage> out = new ArrayList<>();
         for (int i = 0; i < images.length(); i++) {
             JSONObject each = images.optJSONObject(i);
-            if (each != null) out.add(new AgentImage(each.optString("path"), each.optString("mime")));
+            if (each != null) out.add(new AgentImage(each.optString("path"), each.optString("mime"), each.optBoolean(AS_FILE)));
         }
         return out;
     }
@@ -92,19 +128,50 @@ public final class AgentImage {
     /** What kind of picture the file's first bytes make it, among those read here; null for none. */
     @Nullable
     public static String mimeOf(@NonNull File file) throws IOException {
-        byte[] head = new byte[18];
-        int n = 0;
-        try (InputStream in = new FileInputStream(file)) {
-            for (int read; n < head.length && (read = in.read(head, n, head.length - n)) > 0; ) n += read;
-        }
-        String said = new String(head, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1);
+        String said = head(file);
         if (said.startsWith("\u0089PNG\r\n")) return "image/png";
         if (said.startsWith("\u00ff\u00d8\u00ff")) return "image/jpeg";
         if (said.startsWith("GIF87a") || said.startsWith("GIF89a")) return "image/gif";
         if (said.startsWith("RIFF") && said.startsWith("WEBP", 8)) return "image/webp";
         // Two letters begin many a text: a bitmap also has noughts in the place its header keeps free.
-        if (said.startsWith("BM") && n >= 10 && said.startsWith("\0\0\0\0", 6)) return "image/bmp";
+        if (said.startsWith("BM") && said.length() >= 10 && said.startsWith("\0\0\0\0", 6)) return "image/bmp";
         return null;
+    }
+
+    /** The file's first bytes, a letter each. */
+    private static String head(File file) throws IOException {
+        byte[] head = new byte[18];
+        int n = 0;
+        try (InputStream in = new FileInputStream(file)) {
+            for (int read; n < head.length && (read = in.read(head, n, head.length - n)) > 0; ) n += read;
+        }
+        return new String(head, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
+    /** What a file of the kinds many phones keep their photos in (HEIC, AVIF) says of itself, after "ftyp". */
+    private static final List<String> PHONE_KINDS = java.util.Arrays.asList("heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1", "avif", "avis");
+
+    /** Whether the file is a picture of a kind no service takes but this phone can read, so that {@link #copy} makes a JPEG of it. */
+    @androidx.annotation.ChecksSdkIntAtLeast(api = android.os.Build.VERSION_CODES.P)
+    private static boolean isPhoneKind(File file) throws IOException {
+        String said = head(file);
+        return android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P && said.length() >= 12
+            && said.startsWith("ftyp", 4) && PHONE_KINDS.contains(said.substring(8, 12));
+    }
+
+    /** Whether {@link #copy} can be asked for a copy of {@code file}. */
+    public static boolean isPicture(@NonNull File file) throws IOException {
+        return file.isFile() && (mimeOf(file) != null || isPhoneKind(file));
+    }
+
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.P)
+    private static Bitmap decoded(File file) throws IOException {
+        // It turns the picture upright itself.
+        return android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(file), (decoder, info, source) -> {
+            decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+            int width = info.getSize().getWidth(), height = info.getSize().getHeight(), most = Math.max(width, height);
+            if (most > MOST_SIDE) decoder.setTargetSize(Math.max(1, width * MOST_SIDE / most), Math.max(1, height * MOST_SIDE / most));
+        });
     }
 
     /**
@@ -114,17 +181,17 @@ public final class AgentImage {
     @NonNull
     public static synchronized AgentImage copy(@NonNull File source, @NonNull File folder) throws IOException {
         String mime = source.isFile() ? mimeOf(source) : null;
+        if (mime == null && source.isFile() && isPhoneKind(source)) return kept(decoded(source), false, folder);
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         if (mime != null) BitmapFactory.decodeFile(source.getPath(), bounds);
         if (mime == null || bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException(source + " is not an image that can be read.");
-        if (!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) throw new IOException("Cannot make " + folder);
+        make(folder);
         int turned = mime.equals("image/jpeg") ? turned(source) : ExifInterface.ORIENTATION_NORMAL;
         boolean asItIs = !mime.equals("image/bmp") && turned <= ExifInterface.ORIENTATION_NORMAL && source.length() <= MOST_BYTES
             && Math.max(bounds.outWidth, bounds.outHeight) <= MOST_SIDE;
-        String name = UUID.randomUUID().toString();
         if (asItIs) {
-            File copy = new File(folder, name + "." + mime.substring("image/".length()));
+            File copy = new File(folder, UUID.randomUUID() + "." + mime.substring("image/".length()));
             try (InputStream in = new FileInputStream(source); OutputStream out = new FileOutputStream(copy)) {
                 byte[] buffer = new byte[64 * 1024];
                 for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
@@ -139,7 +206,17 @@ public final class AgentImage {
         Matrix matrix = upright(turned);
         matrix.preScale(scale, scale);
         Bitmap bitmap = Bitmap.createBitmap(decoded, 0, 0, decoded.getWidth(), decoded.getHeight(), matrix, true);
-        boolean png = !mime.equals("image/jpeg") && bitmap.hasAlpha();
+        return kept(bitmap, !mime.equals("image/jpeg") && bitmap.hasAlpha(), folder);
+    }
+
+    private static void make(File folder) throws IOException {
+        if (!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) throw new IOException("Cannot make " + folder);
+    }
+
+    /** {@code bitmap} in a file of its own in {@code folder}, within {@link #MOST_BYTES}. */
+    private static AgentImage kept(Bitmap bitmap, boolean png, File folder) throws IOException {
+        make(folder);
+        String name = UUID.randomUUID().toString();
         while (true) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             bitmap.compress(png ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 85, out);

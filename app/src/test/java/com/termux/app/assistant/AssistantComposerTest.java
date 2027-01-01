@@ -54,11 +54,20 @@ public class AssistantComposerTest {
             com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
     }
 
+    /** On a page with nothing of the Dock round it. */
+    private static AssistantComposer free() {
+        AssistantComposer c = composer();
+        c.setDocked(false);
+        return c;
+    }
+
+    /** On the Dock's plate. */
     private static AssistantComposer composer() {
         Context c = themed();
         AssistantComposer composer = new AssistantComposer(c, AssistantUi.Palette.read(new View(c)));
         composer.setListener(LISTENER);
-        composer.applyPalette(AssistantUi.Palette.read(new View(c)), true, null);
+        composer.setDocked(true);
+        composer.applyPalette(AssistantUi.Palette.read(new View(c)), null, AssistantGlass.Body.CLEAR);
         return composer;
     }
 
@@ -91,6 +100,9 @@ public class AssistantComposerTest {
         return view != null && view.getVisibility() == View.VISIBLE;
     }
 
+    /** The line, and over it the row the folder is in. */
+    private static final int REST_DP = 48 + 10 + 36;
+
     private static int dp(View v, float dp) {
         return AssistantUi.dp(v, dp);
     }
@@ -99,30 +111,34 @@ public class AssistantComposerTest {
     public void overTheDocksButtonsItIsTheFieldAndTheMicrophone() {
         AssistantComposer c = composer();
         c.setShares(true, Collections.emptyList());
-        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
+        c.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
+        layout(c, dp(c, 358));
+        assertEquals("as tall before its folder is known", REST_DP, Math.round(c.getHeight() / dp(c, 1)));
+        c.setExtras(false, "~/.assistant/chats/42", true, Collections.emptyList());
         layout(c, dp(c, 358));
         View mic = button(c, R.string.assistant_dictate);
         assertEquals(dp(c, 48), mic.getWidth());
-        assertEquals("one line high", dp(c, 48), c.getHeight());
+        assertEquals("one line, and the folder over it", dp(c, REST_DP), c.getHeight());
         assertTrue("one line", c.field().getRight() <= mic.getLeft());
         assertFalse("the Dock has its button", shows(c, R.string.assistant_add_title));
         assertNull("the Dock says the model", text(c, "Fable 5.2"));
     }
 
-    /** While typing the Dock has no button: the line has what they would, the model until something is written. */
+    /** While typing the Dock has no button: the line has what they would, and the model stands over it. */
     @Test
-    public void aloneItAlsoSharesATerminalAndNamesTheModelUntilSomethingIsWritten() {
+    public void aloneItAlsoSharesATerminalAndNamesTheModel() {
         AssistantComposer c = composer();
-        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
+        c.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
         c.setShares(true, Collections.emptyList());
         c.setAlone(true);
         layout(c, dp(c, 358));
         View share = button(c, R.string.assistant_add_title), model = text(c, "Fable 5.2");
-        assertEquals(dp(c, 44), share.getWidth());
+        assertEquals(dp(c, 46), share.getWidth());
         assertNotNull(model);
-        assertTrue(((View) c.field().getParent()).getRight() <= share.getLeft() && share.getRight() <= model.getLeft());
+        assertTrue(onScreenLeft(c, share) + share.getWidth() <= onScreenLeft(c, c.field()));
+        assertTrue(onScreenTop(c, model) + model.getHeight() <= onScreenTop(c, c.field()));
         c.setText("hello");
-        assertNull("the words have its room", text(c, "Fable 5.2"));
+        assertNotNull("it takes none of the words' room", text(c, "Fable 5.2"));
         assertTrue(shows(c, R.string.assistant_add_title));
         c.setText("");
         assertNotNull(text(c, "Fable 5.2"));
@@ -188,29 +204,34 @@ public class AssistantComposerTest {
     }
 
     @Test
-    public void theFolderAndThePicturesStandOverTheFieldAndGoOneByOne() {
+    public void theFolderStaysOverTheFieldAndTheFilesGoOneByOne() {
         AssistantComposer c = composer();
         StringBuilder gone = new StringBuilder();
         c.setListener(new Heard() {
             @Override public void onSandboxOff() { gone.append("sandbox "); }
-            @Override public void onFolderOff() { gone.append("folder "); }
-            @Override public void onPictureOff(int index) { gone.append(index).append(' '); }
+            @Override public void onFolder(View at) { gone.append("folder "); }
+            @Override public void onFileOff(int index) { gone.append(index).append(' '); }
         });
         String plain = c.field().getHint().toString();
-        c.setExtras(true, "~/site", java.util.Arrays.asList(new java.io.File("/p/a"), new java.io.File("/p/b")));
+        c.setExtras(true, "~/site", true, java.util.Arrays.asList(new java.io.File("/p/a.png"), new java.io.File("/p/report.pdf")));
         layout(c, dp(c, 358));
-        View off = find(c, c.getContext().getString(R.string.assistant_folder_off, "~/site"));
-        assertTrue(onScreenTop(c, off) < onScreenTop(c, c.field()));
-        assertEquals(c.getContext().getString(R.string.assistant_composer_hint_pictures), c.field().getHint().toString());
-        off.performClick();
-        find(c, c.getContext().getString(R.string.assistant_picture_off)).performClick();
+        View folder = find(c, c.getContext().getString(R.string.assistant_folder_pill, "~/site"));
+        assertTrue(onScreenTop(c, folder) < onScreenTop(c, c.field()));
+        assertNotNull("a file has its name", text(c, "report.pdf"));
+        assertNull("a picture is seen", text(c, "a.png"));
+        assertNotNull(find(c, c.getContext().getString(R.string.assistant_picture)));
+        assertEquals("the field asks the same", plain, c.field().getHint().toString());
+        folder.performClick();
+        find(c, c.getContext().getString(R.string.assistant_file_off, "report.pdf")).performClick();
         find(c, c.getContext().getString(R.string.assistant_sandbox_off)).performClick();
-        assertEquals("folder 0 sandbox ", gone.toString());
-        c.setExtras(false, null, Collections.emptyList());
-        assertNull(find(c, c.getContext().getString(R.string.assistant_picture_off)));
-        assertEquals(plain, c.field().getHint().toString());
+        assertEquals("folder 1 sandbox ", gone.toString());
+        c.setExtras(false, "~/.assistant/chats/42", false, Collections.emptyList());
+        assertNull(find(c, c.getContext().getString(R.string.assistant_file_off, "report.pdf")));
+        View kept = find(c, c.getContext().getString(R.string.assistant_folder_pill, "~/.assistant/chats/42"));
+        assertNotNull("where the chat works is always said", kept);
+        assertFalse("an agent's folder stays", kept.isClickable());
         layout(c, dp(c, 358));
-        assertEquals("one line again", dp(c, 48), c.getHeight());
+        assertEquals("one line again", dp(c, REST_DP), c.getHeight());
     }
 
     @Test
@@ -235,6 +256,12 @@ public class AssistantComposerTest {
         assertEquals(0, taken[0]);
         c.setShares(true, Collections.emptyList());
         assertNull(find(c, stop));
+    }
+
+    private static int onScreenLeft(View root, View v) {
+        int left = 0;
+        for (View at = v; at != root; at = (View) at.getParent()) left += at.getLeft();
+        return left;
     }
 
     private static int onScreenTop(View root, View v) {
@@ -274,7 +301,7 @@ public class AssistantComposerTest {
         c.setOffer(null);
         layout(c, dp(c, 358));
         assertEquals(View.GONE, c.notice().getVisibility());
-        assertEquals("one line again", dp(c, 48), c.getHeight());
+        assertEquals("one line again", dp(c, REST_DP), c.getHeight());
     }
 
     private static AssistantAskView.Question question(String command) {
@@ -316,6 +343,11 @@ public class AssistantComposerTest {
         assertNotNull("the name of who asks", text(c, "Claude Code \u00b7 cleaner"));
     }
 
+    private static boolean shownIn(View view, View in) {
+        for (View v = view; v != in; v = (View) v.getParent()) if (v.getVisibility() != View.VISIBLE) return false;
+        return true;
+    }
+
     /** Whether an app may be used is asked with who gets to see it, and each time: there is no "always". */
     @Test
     public void aQuestionAboutAnAppSaysWhoSeesItAndHasTwoAnswers() {
@@ -328,7 +360,10 @@ public class AssistantComposerTest {
         assertNotNull(text(c, c.getContext().getString(R.string.assistant_phone_allow)));
         assertNotNull(text(c, c.getContext().getString(R.string.assistant_phone_refuse)));
         assertNull(text(c, c.getContext().getString(R.string.assistant_job_allow_chat)));
-        assertTrue("on the ground of what touches something of the user's", c.ask().hasGround());
+        java.util.ArrayList<View> stops = new java.util.ArrayList<>();
+        c.ask().findViewsWithText(stops, c.getContext().getString(R.string.assistant_stop), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        stops.removeIf(v -> !shownIn(v, c));
+        assertEquals("and can be ended there, once", 1, stops.size());
         AssistantUi.Palette p = AssistantUi.Palette.read(c);
         for (Risk risk : new Risk[] {Risk.READ, Risk.ALWAYS}) {
             AssistantJob.Step step = AssistantJob.NONE.with("Tap", AssistantJob.State.DONE, null, 0, false, AssistantJob.Kind.PHONE, risk, -1, false).last();
@@ -415,78 +450,141 @@ public class AssistantComposerTest {
 
     private static final String PLAN = "2/3 Run it\n\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up";
 
-    private static AssistantComposer.Work work(String says, String plan, boolean thinks) {
-        return new AssistantComposer.Work(plan == null ? "" : "2 of 3", says, plan, thinks, System.currentTimeMillis() - 14_000L);
+    private static AssistantComposer.Work work(String says, String plan) {
+        return new AssistantComposer.Work(plan == null ? "" : "2 of 3", says, false, plan, System.currentTimeMillis() - 14_000L, "");
     }
 
-    /** ADR 0092 §2: what an answer is at stands in the empty field, and its checklist opens over that. */
+    /** Under the step stands what its command printed last; how long it has been at it only until then. */
     @Test
-    public void theEmptyFieldSaysWhatAnAnswerIsAtAndOpensItsChecklist() {
-        AssistantComposer c = composer();
-        c.setModel("Fable 5.2", PageDock.Model.READY, 62);
+    public void theJobSaysWhatItsCommandPrinted() {
+        assertEquals("31 of 40 pass", AssistantPageController.lastLine("ok 30\n31 of 40 pass\n\n"));
+        assertEquals("", AssistantPageController.lastLine("\n"));
+        assertEquals("a meter", "42 %", AssistantPageController.lastLine("Downloading\n 0 %\r 41 %\r 42 %\r"));
+        AssistantComposer c = free();
+        c.setGenerating(true);
+        c.setWork(new AssistantComposer.Work("4 of 5", "Run the tests", false, null, System.currentTimeMillis() - 14_000L, "31 of 40 pass"));
+        layout(c, dp(c, 358));
+        assertNotNull(shownText(c, "31 of 40 pass"));
+        assertNull(shownText(c, "14 s"));
+    }
+
+    /** The folder's path is cut, by its beginning, for the model to stand in sight; not below its icon and end. */
+    @Test
+    public void theFolderGivesWayToTheModel() {
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        android.widget.TextView folder = new android.widget.TextView(activity), model = new android.widget.TextView(activity);
+        folder.setSingleLine(true);
+        folder.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        folder.setMinWidth(0);
+        folder.setText("~/.assistant/chats/60~/.assistant/chats/60");
+        model.setMinWidth(300);
+        AssistantChipRow row = new AssistantChipRow(activity, folder);
+        row.addView(folder);
+        row.addView(model);
+        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(activity);
+        scroll.addView(row, new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        int high = android.view.View.MeasureSpec.makeMeasureSpec(400, android.view.View.MeasureSpec.AT_MOST);
+        scroll.measure(android.view.View.MeasureSpec.makeMeasureSpec(100_000, android.view.View.MeasureSpec.EXACTLY), high);
+        int whole = folder.getMeasuredWidth(), least = dp(row, 84);
+        assertTrue(whole > least + 10);
+        scroll.measure(android.view.View.MeasureSpec.makeMeasureSpec(whole + 300 - 10, android.view.View.MeasureSpec.EXACTLY), high);
+        assertEquals("just as much as is needed", whole - 10, folder.getMeasuredWidth());
+        assertEquals(whole + 300 - 10, row.getMeasuredWidth());
+        scroll.measure(android.view.View.MeasureSpec.makeMeasureSpec(200, android.view.View.MeasureSpec.EXACTLY), high);
+        assertEquals("the rest is scrolled to", least, folder.getMeasuredWidth());
+        scroll.measure(android.view.View.MeasureSpec.makeMeasureSpec(100_000, android.view.View.MeasureSpec.EXACTLY), high);
+        assertEquals("and it comes back", whole, folder.getMeasuredWidth());
+    }
+
+    /** ADR 0099: while an answer is written the capsule is the job, and its checklist opens over that. */
+    @Test
+    public void theCapsuleIsTheJobAndOpensItsChecklist() {
+        AssistantComposer c = free();
+        c.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
         c.setShares(true, Collections.emptyList());
         c.setAlone(true);
+        layout(c, dp(c, 358));
+        int rest = c.getHeight();
         c.setGenerating(true);
-        c.setWork(work("Run it", PLAN, false));
+        c.setWork(work("Run it", PLAN));
         layout(c, dp(c, 358));
-        View says = text(c, "2 of 3  Run it");
-        assertNotNull(says);
-        assertNotNull("whole seconds", text(c, "14 s"));
-        assertEquals("no row of its own", dp(c, 48), c.getHeight());
-        assertNull("it has the room of the model's name", text(c, "Fable 5.2"));
-        assertFalse(shows(c, R.string.assistant_add_title));
+        assertNotNull(shownText(c, "Run it"));
+        assertNotNull(shownText(c, "2 of 3"));
+        assertNotNull("whole seconds", shownText(c, "14 s"));
+        assertNull("the pills are away", shownText(c, "Fable 5.2"));
+        assertTrue("and no more room is taken", c.getHeight() <= rest);
+        assertTrue(shows(c, R.string.assistant_stop));
 
-        says.performClick();
+        tap(text(c, "Run it"));
         layout(c, dp(c, 358));
-        assertTrue(c.getHeight() > dp(c, 48 + 3 * 20));
-        assertNotNull(text(c, "\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up"));
-        assertNull("said once", text(c, "2 of 3  Run it"));
-        c.face().performClick();
-        layout(c, dp(c, 358));
-        assertEquals(dp(c, 48), c.getHeight());
+        assertNotNull(shownText(c, "\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up"));
 
         c.setText("wait");
-        assertNull("what the user writes is theirs alone", text(c, "2 of 3  Run it"));
+        assertNull("what the user writes is theirs alone", shownText(c, "2 of 3"));
         c.setText("");
-        assertNotNull(text(c, "2 of 3  Run it"));
         c.setWork(null);
-        assertNull(text(c, "2 of 3  Run it"));
-        assertNull(text(c, "14 s"));
-        assertNotNull(text(c, "Fable 5.2"));
+        c.setGenerating(false);
+        layout(c, dp(c, 358));
+        assertNull(shownText(c, "Run it"));
+        assertNotNull(shownText(c, "Fable 5.2"));
+        assertEquals(rest, c.getHeight());
     }
 
-    /** What the user is asked goes before the list they opened. */
+    /** What the user is asked goes before the list they opened, and has the foot to itself. */
     @Test
-    public void aQuestionClosesTheChecklist() {
-        AssistantComposer c = composer();
-        c.setWork(work("Run it", PLAN, false));
-        c.face().performClick();
+    public void aQuestionTakesTheFootAndClosesTheChecklist() {
+        AssistantComposer c = free();
+        c.setAlone(true);
+        c.setWork(work("Run it", PLAN));
+        tap(text(c, "Run it"));
         AssistantJob.Step asks = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING, null, 0, false,
             AssistantJob.Kind.PROGRAM, Risk.DESTRUCTIVE, -1, false).last();
+        c.setGenerating(true);
         c.setQuestion(new AssistantAskView.Question(2, 1, asks, "Gemma"));
         layout(c, dp(c, 358));
-        assertNull(text(c, "\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up"));
-        c.face().performClick();
-        assertNull("nor does it open over that", text(c, "\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up"));
+        assertNull(shownText(c, "\u2713\tWrite it\n\u25cf\tRun it\n\u25cb\tTidy up"));
+        assertNotNull(shownText(c, R.string.assistant_job_refuse));
+        assertFalse("no field under it", c.field().isShown());
+        assertFalse(shows(c, R.string.assistant_chats_button));
+        c.setQuestion(null);
+        layout(c, dp(c, 358));
+        assertTrue(shows(c, R.string.assistant_chats_button));
     }
 
-    /** With nothing to open, a tap is that of a field. */
+    /** With no checklist to open, a tap on the job is that of a field. */
     @Test
-    public void aTapOnWhatItIsAtOpensTheThoughtsOrWritesIntoTheAnswer() {
+    public void aTapOnTheJobWritesIntoTheAnswer() {
         String[] did = {""};
-        AssistantComposer c = composer();
+        AssistantComposer c = free();
         c.setListener(new Heard() {
-            @Override public void onThoughts() { did[0] = "thoughts"; }
             @Override public void onFieldTapped() { did[0] = "writes"; }
         });
-        c.setWork(work("Thinking", null, true));
-        text(c, "Thinking").performClick();
-        assertEquals("thoughts", did[0]);
-        assertNotNull(text(c, "Thinking"));
-        c.setWork(work("Thinking", null, false));
-        text(c, "Thinking").performClick();
+        c.setWork(work("Thinking", null));
+        tap(text(c, "Thinking"));
         assertEquals("writes", did[0]);
-        assertNull("the caret stands before the field's own words", text(c, "Thinking"));
+        assertNull("the caret stands before the field's own words", shownText(c, "Thinking"));
+    }
+
+    /** ADR 0099: under all the changes the field says what to change, and the button beside it leads back. */
+    @Test
+    public void underTheChangesItAsksWhatToChange() {
+        AssistantComposer c = free();
+        c.setModel("Fable 5.2", "", PageDock.Model.READY, 62);
+        c.setShares(true, Collections.emptyList());
+        c.setAlone(true);
+        c.setFree(new PageDock.Free(true, 2, Collections.emptyList()));
+        c.setReviewing(true);
+        layout(c, dp(c, 358));
+        assertEquals(c.getContext().getString(R.string.assistant_composer_hint_changes), String.valueOf(c.field().getHint()));
+        assertTrue(shows(c, R.string.assistant_back_to_chat));
+        assertNull("a number is that of the chats", shownText(c, "2"));
+        assertNull(shownText(c, "Fable 5.2"));
+        assertFalse(shows(c, R.string.assistant_add_title));
+        c.setReviewing(false);
+        layout(c, dp(c, 358));
+        assertEquals(c.getContext().getString(R.string.assistant_composer_hint), String.valueOf(c.field().getHint()));
+        assertNotNull(shownText(c, "2"));
+        assertNotNull(shownText(c, "Fable 5.2"));
     }
 
     /** What goes to the field to be asked about stands before what is written there. */
@@ -560,7 +658,7 @@ public class AssistantComposerTest {
         android.graphics.Rect seen = new android.graphics.Rect();
         assertTrue(stop.getGlobalVisibleRect(seen));
         assertEquals(stop.getWidth(), seen.width());
-        assertTrue("the answers end before it", nano.getWidth() < c.getWidth() - 2 * dp(c, 12));
+        assertTrue("the answers end before it", nano.getWidth() <= c.getWidth() - 2 * dp(c, 12));
         nano.performClick();
         assertEquals("not before it could be read", "", did[0]);
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2));
@@ -579,6 +677,13 @@ public class AssistantComposerTest {
         assertNotNull(shownText(c, R.string.assistant_job_refuse));
         c.setQuestion(null);
         assertEquals(c.getContext().getString(R.string.assistant_composer_hint), String.valueOf(c.field().getHint()));
+    }
+
+    /** What takes the tap on these words. */
+    private static void tap(View words) {
+        View at = words;
+        while (!at.isClickable()) at = (View) at.getParent();
+        at.performClick();
     }
 
     private static View shownText(AssistantComposer c, int words) {

@@ -121,6 +121,23 @@ public class WidgetEditOverlayChipBoundsTest {
         assertTrue("leaving edit mode takes the tint with it", overlay.refusalBounds().isEmpty());
     }
 
+    /** The first finger's lift ends the resize where it stood; one still down does not take the edge. */
+    @Test public void aSecondFingerDoesNotTakeTheHandle() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetEditOverlayView overlay = laidOutOverlay(activity);
+        RecordingListener listener = new RecordingListener();
+        overlay.setListener(listener);
+        Rect frame = new Rect(PANE / 4, PANE / 4, PANE / 2 + PANE / 4, PANE / 2 + PANE / 4);
+        overlay.show(frame, true, true);
+        float x = frame.left - px(activity, WidgetEditChrome.RING_OFFSET_DP);
+        float y = frame.centerY();
+        new com.termux.app.touch.Fingers(overlay).down(0, x, y).move(0, x - 10f, y)
+            .down(1, PANE - 5f, y).up(0).move(1, PANE - 1f, y).up(1);
+        assertEquals(WidgetEditPolicy.Handle.LEFT, listener.resized);
+        assertEquals(Math.round(x - 10f), listener.edge);
+        assertEquals(1, listener.resizesEnded);
+    }
+
     private static void drag(View view, float x, float y, float toX, float toY) {
         long now = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
@@ -151,13 +168,16 @@ public class WidgetEditOverlayChipBoundsTest {
 
     private static final class RecordingListener implements WidgetEditOverlayView.Listener {
         WidgetEditPolicy.Handle resized;
+        int edge;
+        int resizesEnded;
         @Override public void onMoveDragStart(float rawX, float rawY) {}
         @Override public void onMoveDragMove(float rawX, float rawY) {}
         @Override public void onMoveDragEnd(boolean canceled) {}
         @Override public void onResizeDrag(WidgetEditPolicy.Handle handle, int desiredEdgePx) {
             resized = handle;
+            edge = desiredEdgePx;
         }
-        @Override public void onResizeDragEnd() {}
+        @Override public void onResizeDragEnd() { resizesEnded++; }
         @Override public void onSelectWidget(int appWidgetId, float rawX, float rawY) {}
         @Override public void onDismiss() {}
     }

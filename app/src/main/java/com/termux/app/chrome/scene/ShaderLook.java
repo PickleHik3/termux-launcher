@@ -1,11 +1,12 @@
 package com.termux.app.chrome.scene;
 
 import android.content.Context;
-import android.content.res.Configuration;
 
 import androidx.annotation.NonNull;
 
 import com.google.android.material.color.MaterialColors;
+
+import com.termux.shared.theme.NightMode;
 
 /**
  * The look a shader sees: {@code tlDark} and {@code tlColor0..2} (accent, surface, on-surface) from
@@ -28,8 +29,7 @@ public final class ShaderLook {
     /** The look of {@code context}'s theme and night mode; pass an activity or a view's context. */
     @NonNull
     public static ShaderLook resolve(@NonNull Context context) {
-        boolean dark = (context.getResources().getConfiguration().uiMode
-            & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        boolean dark = NightMode.isNight(context);
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xff6750a4);
         int surface = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface,
             dark ? 0xff141218 : 0xfffef7ff);

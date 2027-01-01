@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Assistant's cursor in the middle of an adaptive icon, in the colour of the launcher's own. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="2.1" android:scaleY="2.1" android:translateX="28.8" android:translateY="28.8">
+        <path android:fillColor="@color/icon_accent" android:pathData="M12 2.9 A3.3 3.3 0 0 1 15.3 6.2 V17.8 A3.3 3.3 0 0 1 8.7 17.8 V6.2 A3.3 3.3 0 0 1 12 2.9 Z"/>
+    </group>
+</vector>

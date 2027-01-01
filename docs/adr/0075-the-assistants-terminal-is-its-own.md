@@ -21,7 +21,7 @@ printed, try again. An on-device model gets none of this: help and settings are 
    never written down. Text typed at a running program asks the same way.
 3. **The model waits for the program, not the clock.** A call returns when the command ends, when it
    stands at a question, when it has been silent a while, or after a minute as "still running"
-   (`AssistantShells#run`). The shell's own prompt marks say when it ended and how, so the
+   (`CommandShell#run`). The shell's own prompt marks say when it ended and how, so the
    Assistant's shell loads them itself.
 4. **It can be watched.** It shows in the chat, in the card of the command it runs, with the folder,
    "Open in Workspace" and "Hide" on that card (`AssistantTerminalStage`, `AssistantWatch`). It opens

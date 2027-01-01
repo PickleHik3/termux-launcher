@@ -75,7 +75,7 @@ public final class LayerPopups {
         for (int i = mShowing.size() - 1; i >= 0; i--) {
             LayerPopupWindow popup = mShowing.get(i);
             if (popup.isShowing()) {
-                popup.dismiss();
+                popup.back();
                 return true;
             }
         }
@@ -91,7 +91,7 @@ public final class LayerPopups {
 
     /**
      * Whether a press at {@code (x, y)} of the window is the popups': on a card, or anywhere while
-     * a focusable popup is up. A press that is not is told to every popup it is outside of, as an
+     * a focusable popup is up that does not leave it to what is beneath. A press that is not is told to every popup it is outside of, as an
      * outside touch, newest first.
      */
     boolean claimsDown(@NonNull MotionEvent event) {
@@ -100,7 +100,9 @@ public final class LayerPopups {
         for (int i = mShowing.size() - 1; i >= 0; i--) {
             LayerPopupWindow popup = mShowing.get(i);
             if (!popup.isShowing() || !popup.isTouchable()) continue;
-            if (popup.onCardInWindow(x, y) || popup.isFocusable()) return true;
+            if (popup.onCardInWindow(x, y)) return true;
+            // The layer's own dispatch lets it through to what is beneath.
+            if (popup.isFocusable()) return !popup.leaves(event.getRawX(), event.getRawY());
         }
         for (int i = mShowing.size() - 1; i >= 0; i--) {
             // An outside touch may dismiss a popup, which leaves the list.
@@ -116,7 +118,8 @@ public final class LayerPopups {
         for (int i = mShowing.size() - 1; i >= 0; i--) {
             LayerPopupWindow popup = mShowing.get(i);
             if (!popup.isShowing()) continue;
-            if (popup.isFocusable() || popup.onCardOnScreen(rawX, rawY)) return true;
+            if (popup.onCardOnScreen(rawX, rawY)) return true;
+            if (popup.isFocusable()) return !popup.leaves(rawX, rawY);
         }
         return false;
     }

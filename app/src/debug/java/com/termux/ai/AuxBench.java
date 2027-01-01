@@ -196,7 +196,7 @@ public final class AuxBench {
         json.put("capabilities", new JSONArray().put(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH));
         TaiModelSpec spec = TaiModelSpec.fromJson(json);
         KittenTtsRuntime engine = new KittenTtsRuntime(new TaiResidency(), null);
-        String voice = TaiTtsVoices.DEFAULT_VOICE;
+        String voice = TaiTtsVoices.KITTEN.defaultVoice;
 
         JSONObject[] loaded = new JSONObject[1];
         Run load = measure(ctx, () -> loaded[0] = engine.warm(spec));
@@ -210,7 +210,7 @@ public final class AuxBench {
         }
 
         // Output of the current run; the sink appends, the buffer is reused across runs.
-        float[][] pcm = {new float[KittenTtsRuntime.SAMPLE_RATE]};
+        float[][] pcm = {new float[TtsRuntime.SAMPLE_RATE]};
         int[] filled = {0};
         TtsRuntime.Sink sink = (samples, count, index) -> {
             if (filled[0] + count > pcm[0].length) {
@@ -256,7 +256,7 @@ public final class AuxBench {
                     chargingKnown = true;
                     anyCharging |= run.charging;
                 }
-                audioS = filled[0] / (double) KittenTtsRuntime.SAMPLE_RATE;
+                audioS = filled[0] / (double) TtsRuntime.SAMPLE_RATE;
                 String sha = sha256(pcm[0], filled[0]);
                 if (firstSha == null) {
                     firstSha = sha;
@@ -308,7 +308,7 @@ public final class AuxBench {
                 "text", label, "run", run, "error", errorText(result, answer));
         }
         JSONObject timings = answer.optJSONObject("timings");
-        double audioS = count / (double) KittenTtsRuntime.SAMPLE_RATE;
+        double audioS = count / (double) TtsRuntime.SAMPLE_RATE;
         return SttBenchStats.line("AUXBENCH_RUN", "section", "tts", "path", ctx.path, "item", item,
             "text", label, "words", String.valueOf(words), "run", run,
             "wallMs", SttBenchStats.num(result.wallMs, 0),

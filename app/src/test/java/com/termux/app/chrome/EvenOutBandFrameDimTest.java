@@ -92,27 +92,6 @@ public class EvenOutBandFrameDimTest {
         }
     }
 
-    /**
-     * Prototype #283: the face a page's dock will show at its rest, measured from another page
-     * over that page's ground, is the face measured at that rest: the crossing lands on it.
-     */
-    @Test
-    public void theArrivingPagesDockFaceIsMeasuredOverItsGround() {
-        if (!GlassGround.ON) return;
-        ink.noteBandFrame(GlassBackdropCache.Band.DOCK, true);
-        int tint = 0xFF202020;
-        surfaces.dim = Color.TRANSPARENT;
-        ink.invalidate();
-        int fromHome = ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(DOCK), 0.3f, tint,
-            PAGE_DIM);
-        surfaces.dim = PAGE_DIM;
-        ink.invalidate();
-        int atRest = ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(DOCK), 0.3f, tint);
-        assertEquals(atRest, fromHome);
-        assertNotEquals(fromHome, ink.faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(DOCK),
-            0.3f, tint, Color.TRANSPARENT));
-    }
-
     @Test
     public void anUnframedBandKeepsThePageDim() {
         int before = ink.faceUnder(GlassBackdropCache.Band.KEYBOARD, new Rect(DOCK));
@@ -120,35 +99,4 @@ public class EvenOutBandFrameDimTest {
         assertEquals(before, ink.faceUnder(GlassBackdropCache.Band.KEYBOARD, new Rect(DOCK)));
     }
 
-    /**
-     * ADR 0031 section 4: the Terminal's Wallpaper dim is everything around the panes. A glass
-     * slab's frame covers the ground strip, so its text stands on no dim, at rest and through a
-     * crossing alike; a pane with no slab stands on the page's ground.
-     */
-    @Test
-    public void aGlassPaneStandsOnNoDimAndABarePaneOnTheGround() {
-        assertEquals(Color.TRANSPARENT, ChromeInk.paneStandsOnDim(true, PAGE_DIM));
-        assertEquals(PAGE_DIM, ChromeInk.paneStandsOnDim(false, PAGE_DIM));
-        // The crossing (Home's ground under the pane's rest) and the rest (the Terminal's) give
-        // a glass pane the same dim: no step at the landing.
-        assertEquals(ChromeInk.paneStandsOnDim(true, Color.TRANSPARENT),
-            ChromeInk.paneStandsOnDim(true, PAGE_DIM));
-    }
-
-    /** The pane's answer through the ink, both phases on the one rule. */
-    @Test
-    public void aGlassPanesAnswerIsTheSameOverEitherPagesGround() {
-        surfaces.paneSlabs = true;
-        Rect pane = new Rect(40, 300, 1040, 1300);
-        surfaces.dim = Color.TRANSPARENT;
-        ink.invalidate();
-        OnGlass.Resolution overHome = ink.terminalPane(pane, new Object(), 0x66202020,
-            0xFF202020, 0xFFE0E0E0, 0xFF909090);
-        surfaces.dim = PAGE_DIM;
-        ink.invalidate();
-        OnGlass.Resolution overTerminal = ink.terminalPane(pane, new Object(), 0x66202020,
-            0xFF202020, 0xFFE0E0E0, 0xFF909090);
-        assertEquals(overHome.surface, overTerminal.surface);
-        assertEquals(overHome.veil, overTerminal.veil);
-    }
 }

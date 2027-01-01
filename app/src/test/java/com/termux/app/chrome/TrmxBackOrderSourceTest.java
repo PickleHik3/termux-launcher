@@ -71,6 +71,28 @@ public class TrmxBackOrderSourceTest {
         assertTrue(display > 0 && displayAsked > display && displayBack > displayAsked);
     }
 
+    /** Under the terminal's menu and the wallpaper picker no keyboard is seen: Back closes what covers it. */
+    @Test
+    public void aCoveredKeyboardDoesNotTakeBack() throws IOException {
+        String text = activity();
+        int step = text.indexOf("private boolean closeKeyboardForBack() {");
+        int covered = text.indexOf("boolean covered = mPicker.isOpen()\n"
+            + "            || mSheets.terminalActionsSheetIfBuilt() != null && mSheets.terminalActionsSheetIfBuilt().isOpen();", step);
+        int passed = text.indexOf("if (covered ||", step);
+        assertTrue(step > 0 && covered > step && passed > covered
+            && text.indexOf("hideKeyboardByHand();", step) > passed);
+    }
+
+    /** Edit mode draws the keyboard in its miniature: Back is the edit page's, not that keyboard's. */
+    @Test
+    public void inEditModeTheKeyboardDoesNotTakeBack() throws IOException {
+        String text = activity();
+        int step = text.indexOf("private boolean closeKeyboardForBack() {");
+        int passed = text.indexOf("if (covered || mEditMode.isOpen() && !settingHeight) return false;", step);
+        int lowered = text.indexOf("hideKeyboardByHand();", step);
+        assertTrue(step > 0 && passed > step && lowered > passed);
+    }
+
     @Test
     public void registrationOrderIsThePolicyOrder() throws IOException {
         String text = activity();
@@ -132,8 +154,12 @@ public class TrmxBackOrderSourceTest {
         assertTrue(page > 0 && end > page);
         String step = text.substring(page, end);
         assertTrue("asked only with the AI page in front", step.contains("aiPagePlace().inFront()"));
-        assertTrue("not when a Workspace covers the AI page", step.contains("!mTilingDesktop.isWorkspaceInFront()"));
-        assertTrue("the page's own Back runs", step.contains(".handleBack();"));
-        assertTrue("then Back is spent", step.indexOf("return true;") > step.indexOf(".handleBack();"));
+        // InFront.assistant() is false behind a Workspace (InFrontTest); this is that it is the one asked.
+        assertTrue("not when a Workspace covers the AI page",
+            text.contains("@Override public boolean inFront() { return mInFront.assistant(); }"));
+        assertTrue("the page's own Back runs", step.contains(".handleBack()"));
+        assertTrue("then it goes back to the Workspace it stands beside",
+            step.indexOf("goBeyond(") > step.indexOf(".handleBack()"));
+        assertTrue("then Back is spent", step.indexOf("return true;") > step.indexOf("goBeyond("));
     }
 }

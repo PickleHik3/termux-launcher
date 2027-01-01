@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
  *
  * <p>Fractions are {@code {left, top, right, bottom}} of the displayed frame (turned upright),
  * origin top-left. The visible window is the home view shifted sideways by the pan the pages ask
- * for ({@link WallCanvas#anchoredPanPx}, the one rule a photo reads too), in screens: a pan of one
+ * for ({@link WallMap#acrossPx}, the one rule a photo reads too), in screens: a pan of one
  * screen moves the window by the home view's own width.</p>
  */
 public final class WallVideo {

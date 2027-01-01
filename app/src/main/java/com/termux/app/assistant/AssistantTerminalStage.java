@@ -2,18 +2,15 @@ package com.termux.app.assistant;
 
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.terminal.HostedFloatSlot;
-import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
 /**
- * Opens the running answer's terminal in the chat, under its command, and has the face watch it. It opens where the model
+ * Opens the running answer's terminal in the chat, under its command. It opens where the model
  * asks for it, or the user: work goes on without it, named in the chat. One the model opened closes a moment after the
  * job; one the user opened stays. Closed by hand, it stays closed for that answer. Main thread.
  */
@@ -39,25 +36,14 @@ final class AssistantTerminalStage {
         void hide(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot);
     }
 
-    /** Where the face has to look to see a point of the terminal's view: cells right and down of straight ahead. */
-    interface Gaze {
-        void to(float x, float y, @NonNull float[] out);
-    }
-
     /** The finished job stays in view this long. */
     static final long LINGER_MS = 2400L;
     private static final int LINGERS_MOST = 5;
-    /** How often the face looks at the screen again while a command runs. */
-    static final long LOOK_MS = 300L;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AssistantTerminalWindow window;
-    private final BotDirector bot;
     private final Shells shells;
     private final Runnable changed;
-    private final AssistantWatch watch;
-    private final float[] gaze = new float[2];
-    private final Runnable look = this::look;
     private final Runnable close = this::closeLater;
 
     private boolean shown, open;
@@ -70,34 +56,10 @@ final class AssistantTerminalStage {
     private boolean working, elsewhere;
     @Nullable private AssistantJob job;
 
-    AssistantTerminalStage(@NonNull AssistantTerminalWindow window, @NonNull BotDirector bot, @NonNull Shells shells,
-                           @NonNull Gaze gazeAt, @NonNull Runnable changed) {
+    AssistantTerminalStage(@NonNull AssistantTerminalWindow window, @NonNull Shells shells, @NonNull Runnable changed) {
         this.window = window;
-        this.bot = bot;
         this.shells = shells;
         this.changed = changed;
-        watch = new AssistantWatch(new AssistantWatch.Face() {
-            @Override public void lookAt(float col, float row) {
-                TerminalEmulator screen = screen();
-                if (screen == null) return;
-                gazeAt.to(window.textX(screen, col), window.textY(screen, row), gaze);
-                bot.lookAt(gaze[0], gaze[1]);
-            }
-
-            @Override public void lookUp() {
-                bot.lookUp();
-            }
-
-            @Override public void show(@NonNull BotDirector.Bearing bearing) {
-                bot.setBearing(bearing);
-            }
-        });
-    }
-
-    @Nullable
-    private TerminalEmulator screen() {
-        TerminalSession shell = window.shell();
-        return shell == null ? null : shell.getEmulator();
     }
 
     void onShown() {
@@ -136,7 +98,6 @@ final class AssistantTerminalStage {
         this.job = job;
         working = true;
         main.removeCallbacks(close);
-        main.removeCallbacks(look);
         // What it does in a Workspace is seen there.
         elsewhere = step.workspace != null;
         if (elsewhere) return;
@@ -144,9 +105,6 @@ final class AssistantTerminalStage {
         if (!open) return;
         if (worksInTerminal()) at = answer;
         window.setFolder(folderOf(step));
-        watch.onStep(step, screen(), now());
-        // Between two commands too: the model may read on what still runs.
-        if (step.state != AssistantJob.State.ASKING) main.postDelayed(look, LOOK_MS);
     }
 
     /** The folder {@code step} goes to, or the one the shell stands in; null for the chat's own, whose name says nothing. */
@@ -228,29 +186,22 @@ final class AssistantTerminalStage {
         lingered = 0;
         working = false;
         messageId = 0L;
-        main.removeCallbacks(look);
         if (!open) {
-            bot.setBearing(null);
-            return;
+                return;
         }
-        watch.onEnd();
         if (!usersWish) main.postDelayed(close, LINGER_MS);
     }
 
     private void close() {
         working = false;
         messageId = 0L;
-        main.removeCallbacks(look);
         main.removeCallbacks(close);
-        bot.setBearing(null);
         shut();
     }
 
     private void shut() {
         if (!open) return;
         open = false;
-        bot.setBearing(null);
-        watch.forget();
         changed.run();
     }
 
@@ -270,16 +221,5 @@ final class AssistantTerminalStage {
         TerminalSession shell = window.shell();
         window.setShell(null);
         if (shell != null) shells.hide(shell, window);
-    }
-
-    private void look() {
-        TerminalEmulator screen = screen();
-        if (screen == null || !shown || !working || !open) return;
-        watch.look(screen, now());
-        main.postDelayed(look, LOOK_MS);
-    }
-
-    private static long now() {
-        return SystemClock.uptimeMillis();
     }
 }

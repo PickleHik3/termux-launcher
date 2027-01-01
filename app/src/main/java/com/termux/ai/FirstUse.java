@@ -60,12 +60,17 @@ public final class FirstUse {
                  @NonNull Runnable onOther, @NonNull String confirm, @NonNull Runnable onConfirm);
     }
 
+    /** Asks which languages to download TinyASR for, with a second button, and starts the download. */
+    public interface LanguageAsker {
+        void ask(@NonNull String other, @NonNull Runnable onOther);
+    }
+
     // ---- what a feature needs -------------------------------------------------------------------
 
     @NonNull
     public static Need need(@NonNull Context context, @NonNull TaiFunction function) {
         return need(TaiTierPolicy.Env.forDevice(context), function,
-            TaiDownloadHub.get(context).snapshot(), ModelSize.catalog());
+            TaiDownloadHub.get(context).snapshot(), ModelSize.catalog(context));
     }
 
     @NonNull
@@ -98,13 +103,19 @@ public final class FirstUse {
 
     /**
      * Dictation was asked for and the phone has no model for it. {@code recognizer} is the button
-     * that dictates with the phone's own recognizer, null when it has none.
+     * that dictates with the phone's own recognizer, null when it has none. Where the model comes a
+     * language at a time, {@code languages} asks instead.
      *
      * @return false when this phone cannot do it, so the recognizer is all there is
      */
     @MainThread
-    public static boolean dictation(@NonNull Context context, @NonNull Asker asker,
+    public static boolean dictation(@NonNull Context context, @NonNull Asker asker, @NonNull LanguageAsker languages,
                                     @Nullable String recognizer, @NonNull Runnable onRecognizer) {
+        if (asksLanguages(need(context, TaiFunction.VOICE_TYPING))) {
+            languages.ask(recognizer == null ? context.getString(R.string.flow_ai_none) : recognizer,
+                recognizer == null ? () -> {} : onRecognizer);
+            return true;
+        }
         return ask(context, TaiFunction.VOICE_TYPING, R.string.first_use_dictation_title,
             R.string.first_use_dictation_body, asker, recognizer, onRecognizer);
     }
@@ -130,6 +141,11 @@ public final class FirstUse {
             other == null ? () -> {} : onOther,
             context.getString(R.string.assistant_download), () -> download(context, function));
         return true;
+    }
+
+    /** Whether {@code need} is a download the user picks the languages of. */
+    public static boolean asksLanguages(@NonNull Need need) {
+        return need.stand == Stand.ASK && TinyAsrPacks.MODEL_ID.equals(need.modelId);
     }
 
     /** Dictation's question, for a page that asks on a notice of its own. */
@@ -218,7 +234,7 @@ public final class FirstUse {
             : function == TaiFunction.READ_ALOUD ? R.drawable.ic_symbol_read_aloud : R.drawable.ic_symbol_smart_toy;
     }
 
-    private static boolean onMobileData(@NonNull Context context) {
+    public static boolean onMobileData(@NonNull Context context) {
         ConnectivityManager manager = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         NetworkCapabilities network = manager == null ? null
             : manager.getNetworkCapabilities(manager.getActiveNetwork());

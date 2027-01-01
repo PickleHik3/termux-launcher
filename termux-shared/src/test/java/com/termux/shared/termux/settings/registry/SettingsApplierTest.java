@@ -25,14 +25,18 @@ public class SettingsApplierTest {
     }
 
     private final InMemorySettingStore store = new InMemorySettingStore();
-    private final SettingsRegistry registry = new SettingsRegistry(which -> store);
+    /** One that reloads the styling, of the tests' own: which of the launcher's do changes. */
+    private static final SettingDeclaration RELOADED = SettingDeclaration.integer("test.reloaded",
+        SettingDeclaration.Store.APP_PREFERENCES, "reloaded", 0, 10, 1, 5, SettingRefresh.RESTYLE);
+    private final SettingsRegistry registry = new SettingsRegistry(which -> store,
+        Arrays.asList(RELOADED, SettingDeclarations.THEME_MODE));
     private final FakeHost host = new FakeHost();
     private final SettingsApplier applier = new SettingsApplier(host);
 
     @Test
     public void aChangeRefreshesAtOnceWhileTheLauncherIsResumed() {
         host.resumed = true;
-        applier.apply(registry.set("terminal.contrast", "harder").change());
+        applier.apply(registry.set("test.reloaded", "7").change());
         assertEquals(Collections.singletonList(SettingRefresh.RESTYLE), host.ran);
         applier.onLauncherResumed();
         assertEquals(1, host.ran.size());
@@ -40,9 +44,9 @@ public class SettingsApplierTest {
 
     @Test
     public void aChangeWaitsForTheNextResumeWhileTheLauncherIsAway() {
-        applier.apply(registry.set("terminal.contrast", "harder").change());
+        applier.apply(registry.set("test.reloaded", "7").change());
         applier.apply(registry.set("theme.mode", "dark").change());
-        applier.apply(registry.set("terminal.contrast", "softer").change());
+        applier.apply(registry.set("test.reloaded", "3").change());
         assertTrue(host.ran.isEmpty());
 
         host.resumed = true;
@@ -56,7 +60,7 @@ public class SettingsApplierTest {
     @Test
     public void aSaveThatChangedNothingRefreshesNothing() {
         host.resumed = true;
-        applier.apply(registry.set("cutout.inset", "4").change());
+        applier.apply(registry.set("test.reloaded", "5").change());
         assertTrue(host.ran.isEmpty());
     }
 
@@ -77,9 +81,22 @@ public class SettingsApplierTest {
     }
 
     @Test
+    public void aSettingNoScreenShowsRefreshesNothing() {
+        SettingDeclaration unseen = SettingDeclaration.integer("test.unseen",
+            SettingDeclaration.Store.APP_PREFERENCES, "unseen", 0, 10, 1, 5, SettingRefresh.NONE);
+        SettingsRegistry registry = new SettingsRegistry(which -> store, Collections.singletonList(unseen));
+        host.resumed = true;
+        applier.apply(registry.set("test.unseen", "7").change());
+        host.resumed = false;
+        applier.apply(registry.set("test.unseen", "8").change());
+        applier.onLauncherResumed();
+        assertTrue(host.ran.isEmpty());
+    }
+
+    @Test
     public void aRefusalOrNothingRefreshesNothing() {
         host.resumed = true;
-        applier.apply(registry.set("cutout.inset", "999").change());
+        applier.apply(registry.set("test.reloaded", "999").change());
         applier.apply(null);
         assertTrue(host.ran.isEmpty());
     }

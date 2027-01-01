@@ -57,7 +57,7 @@ public class ScreenRefreshTest {
         assertEquals(1, later.size());
         assertEquals(Arrays.asList(Part.PANES, Part.DOCK_PLACE, Part.DOCK_ITEMS, Part.EDIT_CARD), ran());
         store.edit().putBoolean(TERMUX_APP.KEY_TRMX_DOCK_HINTS, true).commit();
-        assertEquals("and the next write anew", Collections.singletonList(Part.DOCK_ITEMS), ran());
+        assertEquals("and the next write anew", Arrays.asList(Part.DOCK_ITEMS, Part.EDIT_CARD), ran());
     }
 
     @Test
@@ -68,20 +68,28 @@ public class ScreenRefreshTest {
             if (part == Part.DOCK_FACES) store.edit().putBoolean(TERMUX_APP.KEY_TRMX_DOCK_NAMES, true).commit();
         });
         store.edit().putString(TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE, "x").commit();
-        assertEquals(Arrays.asList(Part.DOCK_FACES, Part.DOCK_ITEMS), ran());
+        assertEquals(Arrays.asList(Part.DOCK_FACES, Part.EDIT_CARD, Part.DOCK_ITEMS, Part.EDIT_CARD), ran());
     }
 
     @Test
-    public void whatNoPartShowsRefreshesNothing() {
+    public void howFarWordsStandOutIsReadAgainBeforeEditModeShowsIt() {
+        store.edit().putString(TERMUX_APP.KEY_TERMINAL_CONTRAST_LEVEL, "harder")
+            .putBoolean(TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, true).commit();
+        assertEquals(Arrays.asList(Part.READING, Part.EDIT_CARD), ran());
+    }
+
+    @Test
+    public void whatNoPartShowsRefreshesOnlyEditModesCard() {
         store.edit().putInt("app_launcher_something_else", 1).commit();
+        assertEquals(Collections.singletonList(Part.EDIT_CARD), ran());
         screen.close();
         store.edit().putInt(TERMUX_APP.KEY_TRMX_BAR_APP_GAP, 9).commit();
         assertEquals(Collections.emptyList(), ran());
     }
 
     /**
-     * One way each: what a part of the screen shows is not refreshed by the applier too. A setting only edit mode's card
-     * shows here has the styling reload for the rest of the screen. So have the Margin and the windows' corners, which
+     * One way each: what a part of the screen shows is not refreshed by the applier too. The wallpaper's colours have the
+     * styling reload for all but edit mode's own drawing. So have the Margin and the windows' corners, which
      * the keyboard, the sheets and Home's floats wear as well: no part here dresses those.
      */
     @Test
@@ -92,21 +100,28 @@ public class ScreenRefreshTest {
         for (SettingDeclaration each : SettingDeclarations.ALL) {
             if (each.store != SettingDeclaration.Store.APP_PREFERENCES || each.refresh == SettingRefresh.LISTENER) continue;
             EnumSet<Part> parts = ScreenRefresh.of(each.key);
-            parts.removeAll(EnumSet.of(Part.EDIT_CARD, Part.EDIT_COLOURS));
+            parts.remove(Part.EDIT_COLOURS);
             if (!parts.isEmpty() && !reloaded.contains(each)) twice.add(each.id + " is reloaded as " + each.refresh + ", and " + parts + " listens for it");
         }
         assertTrue(String.join("\n", twice), twice.isEmpty());
     }
 
-    /** The other direction: nothing but a part here follows these, so one that is left out saves and changes nothing on screen. */
+    /** Nothing on screen shows these, so no part here may list one: it would be a setting that needs a refresh after all. */
     @Test
-    public void everySettingOfTheDockAndTheWindowsLeftToListenersHasAPart() {
+    public void aSettingNoScreenShowsHasNoPart() {
+        List<String> shown = new ArrayList<>();
+        for (SettingDeclaration each : SettingDeclarations.ALL)
+            if (each.refresh == SettingRefresh.NONE && !ScreenRefresh.of(each.key).isEmpty()) shown.add(each.id);
+        assertEquals(Collections.emptyList(), shown);
+    }
+
+    /** Declared by an adapter under another key, or by nobody: {@link EverySettingReachesTheScreenTest} does not meet them. */
+    @Test
+    public void whatNoDeclarationNamesHasAPart() {
         List<String> none = new ArrayList<>();
-        for (SettingDeclaration each : SettingDeclarations.ALL) {
-            if (each.refresh != SettingRefresh.LISTENER || each.store != SettingDeclaration.Store.APP_PREFERENCES) continue;
-            if (!each.id.matches("(bar|windows)\\..*|linux\\.opacity|terl\\.drawer_tool")) continue;
-            if (ScreenRefresh.of(each.key).isEmpty()) none.add(each.id);
-        }
+        for (String key : new String[] {TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE, TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR,
+            TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_X, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_Y,
+            TERMUX_APP.KEY_STATUS_BAR_CUTOUT_SCALE}) if (ScreenRefresh.of(key).isEmpty()) none.add(key);
         assertEquals(Collections.emptyList(), none);
     }
 }

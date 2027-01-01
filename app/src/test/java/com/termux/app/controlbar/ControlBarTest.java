@@ -55,9 +55,13 @@ public class ControlBarTest {
         bar.setAiPage(new com.termux.app.page.AiPageReach() {
             @Override public boolean shows() { return true; }
             @Override public boolean inFront() { return true; }
+            @Override public boolean behind() { return true; }
             @Override public boolean show() { return true; }
         });
-        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false));
+        // One with apps in it: with buttons alone the field stands free and carries them (FreeField).
+        com.termux.app.controlbar.dock.DockLayouts shipped = com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false);
+        bar.setDockLayouts(shipped.with(com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT,
+            shipped.of(com.termux.app.controlbar.dock.DockLayoutKind.HOME)));
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         DockFieldHolder field = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
         field.addView(new android.view.View(activity));
@@ -71,10 +75,137 @@ public class ControlBarTest {
         assertFalse(whole.gridRows(false).isEmpty());
         bar.foldField(true);
         assertTrue(bar.barView().buttonRows().gridRows(false).isEmpty());
-        assertEquals("the field stays", whole.fieldDp(), bar.barView().buttonRows().fieldDp(), 0f);
+        assertEquals("the field stays", whole.fieldDp(false), bar.barView().buttonRows().fieldDp(false), 0f);
         assertEquals("and does not take over what the rows say", java.util.Collections.singletonList(false), alone);
         bar.foldField(false);
         assertEquals(whole, bar.barView().buttonRows());
+    }
+
+    /** What the Assistant does stands over the rows of a Workspace's Dock and of Home's, and never on its own page's. */
+    @Test public void theLineOfTheAssistantsWorkTakesItsRoomInEveryPlaceButItsPage() {
+        boolean[] onPage = {false};
+        bar.setAiPage(new com.termux.app.page.AiPageReach() {
+            @Override public boolean shows() { return true; }
+            @Override public boolean inFront() { return onPage[0]; }
+            @Override public boolean behind() { return onPage[0]; }
+            @Override public boolean show() { return true; }
+        });
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false));
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        DockFieldHolder line = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
+        bar.setPlaceLine(line, () -> { });
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        DockButtonRows rest = bar.barView().buttonRows();
+        assertEquals("with nothing to say the Dock is as the user left it", 0f, rest.fieldDp(false), 0f);
+        float down = bar.workspaceLayoutDp(false), typing = bar.workspaceLayoutDp(true);
+
+        line.addView(new android.view.View(activity));
+        line.layout(0, 0, 400, 46);
+        bar.fieldSized();
+        assertEquals(46f, bar.barView().buttonRows().fieldDp(false), 0f);
+        assertEquals("the rows stay", rest.gridRows(false), bar.barView().buttonRows().gridRows(false));
+        assertTrue("the Workspace gets what is left", bar.workspaceLayoutDp(false) >= down + 46f);
+        assertTrue("also while typing", bar.workspaceLayoutDp(true) >= typing + 46f);
+        assertTrue(line.shown() > 0f);
+
+        front = Place.home(0);
+        bar.onFrontChanged();
+        assertEquals(46f, bar.barView().buttonRows().fieldDp(false), 0f);
+        onPage[0] = true;
+        bar.onFrontChanged();
+        assertEquals("its page has its own field", 0f, bar.barView().buttonRows().fieldDp(false), 0f);
+
+        onPage[0] = false;
+        line.removeAllViews();
+        front = Place.workspace(1);
+        bar.fieldSized();
+        bar.onFrontChanged();
+        assertEquals(rest, bar.barView().buttonRows());
+    }
+
+    /** Home's widgets made room for the line: they stay where they are as that opens into the chat, and as a chat opens out of nothing. */
+    @Test public void homeStandsStillAsTheChatOpensOverIt() {
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false));
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        DockFieldHolder line = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
+        bar.setPlaceLine(line, () -> { });
+        front = Place.home(0);
+        bar.onFrontChanged();
+        com.termux.app.controlbar.dock.DockLayoutKind home = com.termux.app.controlbar.dock.DockLayoutKind.HOME;
+        float rest = bar.restDp(home, false, false);
+        for (boolean says : new boolean[] {true, false}) {
+            line.removeAllViews();
+            bar.fieldSized();
+            if (says) {
+                line.addView(new android.view.View(activity));
+                line.layout(0, 0, 400, 46);
+                bar.fieldSized();
+            }
+            float before = bar.restDp(home, false, false);
+            assertEquals(says, before > rest);
+            // The chat takes the line's place.
+            bar.lineTakesRows(true);
+            line.removeAllViews();
+            line.addView(new android.view.View(activity));
+            line.layout(0, 0, 400, 300);
+            bar.fieldSized();
+            assertTrue(bar.isOver(home));
+            assertEquals(before, bar.restDp(home, false, false), 0f);
+            bar.lineTakesRows(false);
+        }
+        line.removeAllViews();
+        bar.fieldSized();
+        assertEquals("closed, with nothing left to say", rest, bar.restDp(home, false, false), 0f);
+    }
+
+    /** A widget with room for words says itself what the line would: the Dock does not grow for it, but where its row is hidden. */
+    @Test public void aWidgetWithRoomForWordsTakesTheLinesPlace() {
+        com.termux.app.controlbar.dock.DockLayouts wide = layoutsWith("assistant:status*60% search*20% keyboard*20%", "always, every page");
+        com.termux.app.controlbar.dock.DockLayouts small = layoutsWith("assistant:status*12% search*20% .*68%", "always, every page");
+        com.termux.app.controlbar.dock.DockLayouts hidden = layoutsWith("assistant:status*60% search*20% keyboard*20%", "keyboard down, every page");
+        com.termux.app.controlbar.dock.DockLayouts full = layoutsWith("assistant:status*100%", "always, every page");
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        DockFieldHolder line = new DockFieldHolder(activity, bar.barView(), bar::fieldSized);
+        line.addView(new android.view.View(activity));
+        bar.setPlaceLine(line, () -> { });
+        line.layout(0, 0, 400, 46);
+        bar.barView().layout(0, 0, 411, 300);
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        bar.setAssistant(new DockAssistant(DockAssistant.State.WORKS, false).at("Running tests", false, "", "4 of 5"));
+
+        assertRoom("one cell has no room for the step", 46f, 46f, small);
+        assertRoom("the widget says it", 0f, 0f, wide);
+        assertRoom("its row goes while they type, and the line stands in for it", 0f, 46f, hidden);
+
+        DockAssistant asks = new DockAssistant(DockAssistant.State.ASKS, false).asking(new DockAssistant.Ask(30L, 1, "ls", true, "", false, "No", "Run", "Always", false, true));
+        bar.setAssistant(asks);
+        assertRoom("a question opens over the rows", 46f, 46f, wide);
+        assertRoom("also over one as wide as the Dock, a line tall", 46f, 46f, full);
+        com.termux.app.controlbar.dock.DockLayouts large = layoutsWith("assistant:status*100%x2", "always, every page");
+        assertRoom("the large one asks it itself", 0f, 0f, large);
+        bar.setAssistant(asks.asking(new DockAssistant.Ask(30L, 1, "ls", true, "", false, "No", "Run", "Always", true, true)));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertRoom("but not one with more to read or choose", 46f, 46f, large);
+    }
+
+    private void assertRoom(String why, float down, float typing, com.termux.app.controlbar.dock.DockLayouts layouts) {
+        bar.setDockLayouts(layouts);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals(why, down, bar.barView().buttonRows().fieldDp(false), 0f);
+        assertEquals(why + " (typing)", typing, bar.barView().buttonRows().fieldDp(true), 0f);
+    }
+
+    private static com.termux.app.controlbar.dock.DockLayouts layoutsWith(String row, String show) {
+        com.termux.app.controlbar.dock.DockLayouts shipped = com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false);
+        java.util.Map<String, String> text = new java.util.LinkedHashMap<>();
+        text.put("bar.terminal.row.1", row);
+        text.put("bar.terminal.row.1.show", show);
+        if (row.contains("x2")) text.put("bar.terminal.row.1.line.2", ".*100%");
+        com.termux.app.controlbar.dock.DockLayoutText.Result read = com.termux.app.controlbar.dock.DockLayoutText.parse(text, shipped, null);
+        assertTrue(String.valueOf(read.problems()), read.problems().isEmpty());
+        return read.layouts();
     }
 
     /** Navigation's cue teaches its button: a pane carried by its tab, which turns the mode on, leaves it unplayed. */
@@ -158,12 +289,31 @@ public class ControlBarTest {
         bar.setAiPage(new com.termux.app.page.AiPageReach() {
             @Override public boolean shows() { return true; }
             @Override public boolean inFront() { return false; }
+            @Override public boolean behind() { return false; }
             @Override public boolean show() { calls.add("ai"); return true; }
         });
         bar.onFrontChanged();
         bar.onMark(0);
         bar.onMark(1);
         assertEquals(Arrays.asList("ai", "home 0"), calls);
+    }
+
+    /** In a Workspace the same mark stands before the windows while there is an Assistant page, and opens it. */
+    @Test public void theAssistantMarkBeforeTheWindowsFollowsThePageAndOpensIt() {
+        boolean[] on = {true};
+        bar.setAiPage(new com.termux.app.page.AiPageReach() {
+            @Override public boolean shows() { return on[0]; }
+            @Override public boolean inFront() { return false; }
+            @Override public boolean behind() { return false; }
+            @Override public boolean show() { calls.add("ai"); return true; }
+        });
+        bar.onFrontChanged();
+        assertTrue(((ControlBarView) bar.view()).rows().assistantFirst);
+        bar.onAssistantMark();
+        assertEquals(Collections.singletonList("ai"), calls);
+        on[0] = false;
+        bar.onFrontChanged();
+        assertFalse(((ControlBarView) bar.view()).rows().assistantFirst);
     }
 
     @NonNull private Place front = Place.workspace(1);

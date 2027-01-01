@@ -38,6 +38,8 @@ final class AnswerTurns {
 
     /** All below is guarded by {@link #lock}. The answer each chat has now, the one that began first first. */
     private final Map<Long, Generation> running = new LinkedHashMap<>();
+    /** The ended answers whose end is not told yet, by chat. */
+    private final Map<Long, Generation> ending = new HashMap<>();
     /** The chats that have a thread, with the answers that are to run there after the one at hand. */
     private final Map<Long, ArrayDeque<Generation>> lines = new HashMap<>();
     /** The waiting answers that found no place, by message, and where they looked for one. */
@@ -97,10 +99,37 @@ final class AnswerTurns {
         return chats;
     }
 
+    /** It has ended, and the listeners are about to hear how ({@link #told}): who reads in between does not take it for gone. */
+    void ending(@NonNull Generation g) {
+        synchronized (lock) {
+            ending.put(g.chatId, g);
+        }
+    }
+
+    void told(@NonNull Generation g) {
+        synchronized (lock) {
+            ending.remove(g.chatId, g);
+        }
+    }
+
+    boolean isEnding(long chatId) {
+        synchronized (lock) {
+            return ending.containsKey(chatId);
+        }
+    }
+
     /** Whether the chat has an answer, one that was stopped and has not ended yet too. */
     boolean works(long chatId) {
         synchronized (lock) {
             return running.containsKey(chatId);
+        }
+    }
+
+    /** The chats {@link #works} is true of. */
+    @NonNull
+    Set<Long> working() {
+        synchronized (lock) {
+            return new HashSet<>(running.keySet());
         }
     }
 
@@ -178,6 +207,7 @@ final class AnswerTurns {
         }
     }
 
+    @androidx.annotation.VisibleForTesting
     boolean isPlaced(@NonNull Generation g) {
         synchronized (lock) {
             return g.placed;

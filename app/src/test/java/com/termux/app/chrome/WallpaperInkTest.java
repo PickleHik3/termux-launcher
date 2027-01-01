@@ -155,4 +155,16 @@ public class WallpaperInkTest {
             ink.wallpaperSample(keysRect)) == 0);
         assertTrue("and stands in with the description", pale(ink.wallpaperFallback()));
     }
+
+    /** A see-through ink is judged as it is seen on the face: left alone where that reads, moved where only the full ink would. */
+    @Test
+    public void aSeeThroughInkIsJudgedAsItIsSeen() {
+        int quiet = OnGlass.withAlpha(LIGHT_ON_SURFACE, 0xB3);
+        assertEquals("on white it reads as it is", OnGlass.composite(quiet, Color.WHITE),
+            GlassInk.faceInk(Color.WHITE, quiet, BODY));
+        int face = 0xFF8A8A8A;
+        assertTrue("the full ink reads here", OnGlass.ratio(LIGHT_ON_SURFACE, face) >= BODY);
+        assertTrue("the quiet one does not", OnGlass.ratio(OnGlass.composite(quiet, face), face) < BODY);
+        assertTrue(OnGlass.ratio(GlassInk.faceInk(face, quiet, BODY), face) >= BODY);
+    }
 }

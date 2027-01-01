@@ -14,6 +14,20 @@ import androidx.annotation.Nullable;
  */
 public interface WidgetInkSource {
 
+    /**
+     * This source for what stands on a page that rests {@code acrossPx} into the picture, in front or not: the
+     * rects stay those on the screen, and the wallpaper is read where that page shows it.
+     */
+    @NonNull
+    default WidgetInkSource across(int acrossPx) {
+        return this;
+    }
+
+    /** {@link #across}; 0 for a source that reads where the place in front rests. */
+    default int acrossPx() {
+        return 0;
+    }
+
     /** The polarity the dock and the bars are drawn in; the widget's card follows it. */
     @NonNull ChromeInk.Polarity widgetPolarity();
 
@@ -53,6 +67,12 @@ public interface WidgetInkSource {
 
     /** {@link ChromeInk#widgetWallpaper}. */
     @ColorInt int widgetWallpaper(@NonNull Rect rootRect);
+
+    /** {@link ChromeInk#widgetTextWallpaper}. */
+    @ColorInt
+    default int widgetTextWallpaper(@NonNull Rect rootRect, @ColorInt int foreground) {
+        return widgetWallpaper(rootRect);
+    }
 
     /**
      * {@link ChromeInk#wallpaperSample}: the wallpaper under a small rect on the page (a Home

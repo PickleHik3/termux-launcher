@@ -28,6 +28,15 @@ public final class PlaceKeyboard {
     }
 
     /**
+     * Whether the page the wall leaves was left with its keyboard up. One a field, an entry or the drawer's search
+     * holds up is not the user's; and behind a Workspace the keyboard on screen is the Workspace's, while the page was
+     * left when that came in front: a page comes back from a Workspace with its keyboard down.
+     */
+    public static boolean leftUp(boolean keyboardUp, boolean heldByPageRaiser, boolean behindWorkspace) {
+        return keyboardUp && !heldByPageRaiser && !behindWorkspace;
+    }
+
+    /**
      * What a place is recorded as leaving with. A keyboard the drawer's search raised is the
      * drawer's, not the place's: it is never written as the place's open memory, so the place
      * keeps what it had before the drawer and does not bring that keyboard up on every return.

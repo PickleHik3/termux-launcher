@@ -54,6 +54,7 @@ public final class SttBench {
     private static final class Run {
         double wallMs;
         double cpuS;
+        double memoryMb;
         double microamps;
         Boolean charging;
         String text = "";
@@ -61,7 +62,7 @@ public final class SttBench {
     }
 
     public static void main(String[] args) throws Exception {
-        String clipsDir = null, whisper = null, parakeet = null, language = null;
+        String clipsDir = null, whisper = null, parakeet = null, tinyasr = null, redux = null, language = null;
         String path = "default";
         SttAccelerator accel = SttAccelerator.INTERPRETER;
         int runs = 5, warmup = 1;
@@ -77,6 +78,8 @@ public final class SttBench {
                 case "--clips": clipsDir = value; break;
                 case "--whisper": whisper = value; break;
                 case "--parakeet": parakeet = value; break;
+                case "--tinyasr": tinyasr = value; break;
+                case "--redux": redux = value; break;
                 case "--runs": runs = Integer.parseInt(value); break;
                 case "--warmup": warmup = Integer.parseInt(value); break;
                 case "--path": path = value; break;
@@ -94,7 +97,7 @@ public final class SttBench {
                     return;
             }
         }
-        if (clipsDir == null || (whisper == null && parakeet == null) || runs < 1 || warmup < 0) {
+        if (clipsDir == null || (whisper == null && parakeet == null && tinyasr == null && redux == null) || runs < 1 || warmup < 0) {
             usage();
             return;
         }
@@ -130,6 +133,14 @@ public final class SttBench {
             targets.add(new Target("parakeet", spec(TaiModelCatalog.PARAKEET_TDT_V3_ID, parakeet, "parakeet-tdt"),
                 new ParakeetSttRuntime(new TaiResidency(), null, SttGraphChooser.standard(), () -> chosen)));
         }
+        if (tinyasr != null) {
+            targets.add(new Target("tinyasr", spec("bench-tinyasr", tinyasr, TinyAsrSttRuntime.ARCHITECTURE),
+                new TinyAsrSttRuntime(new TaiResidency(), null, SttGraphChooser.sharedWeights(), InterpreterGraph.LOADER, () -> chosen, () -> true)));
+        }
+        if (redux != null) {
+            targets.add(new Target("redux", spec("bench-redux", redux, ParakeetReduxSttRuntime.ARCHITECTURE),
+                new ParakeetReduxSttRuntime(new TaiResidency(), null, SttGraphChooser.standard(), InterpreterGraph.LOADER, () -> chosen)));
+        }
         SttBenchBattery.Sampler sampler = new SttBenchBattery.Sampler(battery, intervalMs);
         for (Target target : targets) {
             runTarget(target, clips, path, runs, warmup, language, sampler, ticksPerSecond);
@@ -151,6 +162,7 @@ public final class SttBench {
         System.out.println(SttBenchStats.line("STTBENCH_LOAD", "runtime", target.runtime, "path", path,
             "model", model, "ok", String.valueOf(loaded.optBoolean("ok", false)),
             "loadMs", SttBenchStats.num(loadMs, 0), "cpuS", SttBenchStats.num(loadCpu, 2),
+            "memMb", SttBenchStats.num(memoryMb(), 0),
             "accel", loaded.optString("accelerator", ""),
             "fallback", loaded.optString("acceleratorFallback", ""),
             "sliceReads", loaded.has("sliceReads") ? String.valueOf(loaded.optBoolean("sliceReads")) : "",
@@ -235,6 +247,7 @@ public final class SttBench {
         run.wallMs = (System.nanoTime() - t0) / 1e6;
         SttBenchBattery.Sampler.Result battery = sampler.stop();
         run.cpuS = SttBenchStats.ticksToSeconds(cpuTicks() - cpu0, hz);
+        run.memoryMb = memoryMb();
         run.microamps = battery.meanMicroamps;
         run.charging = battery.charging;
         if (answer.optBoolean("ok", false)) run.text = answer.optString("text", "").trim().replaceAll("\\s+", " ");
@@ -246,6 +259,7 @@ public final class SttBench {
         return SttBenchStats.line("STTBENCH_RUN", "runtime", target.runtime, "path", path,
             "clip", clip.getName(), "audioS", SttBenchStats.num(audioS, 1), "run", run,
             "wallMs", SttBenchStats.num(result.wallMs, 0), "cpuS", SttBenchStats.num(result.cpuS, 2),
+            "memMb", SttBenchStats.num(result.memoryMb, 0),
             "mA", SttBenchStats.milliamps(result.microamps),
             "charging", result.charging == null ? "?" : String.valueOf(result.charging),
             result.error == null ? "text" : "error", result.error == null ? result.text : result.error);
@@ -271,8 +285,23 @@ public final class SttBench {
         }
     }
 
+    /** What this process holds that the system cannot take back by itself: not the model files it has mapped. NaN when unknown. */
+    private static double memoryMb() {
+        long kb = 0L;
+        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/self/status"))) {
+            for (String line; (line = reader.readLine()) != null; ) {
+                if (line.startsWith("RssAnon:") || line.startsWith("RssShmem:") || line.startsWith("VmSwap:")) {
+                    kb += Long.parseLong(line.replaceAll("\\D", ""));
+                }
+            }
+        } catch (IOException | NumberFormatException e) {
+            return Double.NaN;
+        }
+        return kb / 1024d;
+    }
+
     private static void usage() {
-        System.out.println("usage: SttBench --clips DIR [--whisper W.tflite] [--parakeet P.tflite] [--runs 5] "
+        System.out.println("usage: SttBench --clips DIR [--whisper W.tflite] [--parakeet P.tflite] [--tinyasr PACK/encoder.tflite] [--redux PACK/encoder.tflite] [--runs 5] "
             + "[--warmup 1] [--path LABEL] [--accel interp|cpu|gpu|auto] [--language en] [--interval-ms 200]");
     }
 }

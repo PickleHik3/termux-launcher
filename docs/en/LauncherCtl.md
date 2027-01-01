@@ -591,7 +591,9 @@ launcherctl config apply FILE
 
 Reads and changes the launcher's settings by id, the same ones Settings and edit mode
 change. `list` prints every setting with its value; `set` takes effect at once while the launcher
-is open. A value outside a setting's range is refused and nothing changes. `export` prints your
+is open. A value outside a setting's range is refused and nothing changes. A switch that needs others moved,
+such as Glass refraction while Reduce idle activity holds it off, moves them as its row in Settings does: the
+answer names them under `also`. A `note` says what Android still has to allow before the change shows. `export` prints your
 setup as `ID = VALUE` lines, and `apply` checks every line of a file before changing anything.
 Every id, its values and its default are on the [settings reference](Settings_Reference.md).
 
@@ -676,8 +678,8 @@ launcherctl wallpaper get
 `set` makes a picture the wallpaper, through the same code as the launcher's wallpaper picker, on
 the home screen, the lock screen or both (the default). The picture must be an image of at most
 48 MB under the Termux home or shared storage. With the home screen included, the launcher's
-colours and glass follow the new picture. `get` reports what is set now. See
-[Look and themes](Look_And_Themes.md).
+colours and glass follow the new picture, and a shader or video that was playing there ends. `get`
+reports what is set now. See [Look and themes](Look_And_Themes.md).
 
 ```sh
 launcherctl wallpaper set ~/pics/a.jpg --lock

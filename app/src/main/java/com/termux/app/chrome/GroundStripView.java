@@ -7,6 +7,7 @@ import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
+import android.graphics.Region;
 import android.graphics.RenderNode;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -16,6 +17,8 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+
+import com.termux.app.page.PlaceSide;
 
 import java.util.Collections;
 import java.util.Set;
@@ -152,7 +155,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     private float mStackBare;
     /** How far the stack stands from Home toward a Workspace, 0 to 1. */
     private float mStackShare;
-    private boolean mStackSideways;
+    /** Where the Workspace comes from, seen from Home's row. */
+    @NonNull private PlaceSide mStackSide = PlaceSide.BELOW;
     private final GroundBands mStackBands = new GroundBands();
     @NonNull private final int[] mStackGrounds = new int[2];
     @NonNull private final int[] mStackAt = new int[2];
@@ -205,6 +209,26 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (mCover.equals(screenRect)) return;
         mCover.set(screenRect);
         invalidate();
+        // Android asks for gatherTransparentRegion at a layout only.
+        if (isLaidOut()) requestLayout();
+    }
+
+    /**
+     * Over a moving wallpaper, which is a surface behind the window, Android shows nothing of the window where no view
+     * says it draws, and a view says so for its own bounds. The strip paints the whole cover, past them: behind the
+     * status bar's icons a bare window's glass was cut off in a hard line.
+     */
+    @Override
+    public boolean gatherTransparentRegion(@Nullable Region region) {
+        boolean opaque = super.gatherTransparentRegion(region);
+        if (region == null || mCover.isEmpty()) return opaque;
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        int screenX = at[0], screenY = at[1];
+        getLocationInWindow(at);
+        region.op(mCover.left - screenX + at[0], mCover.top - screenY + at[1], mCover.right - screenX + at[0],
+            mCover.bottom - screenY + at[1], Region.Op.DIFFERENCE);
+        return opaque;
     }
 
     /** Sets every stop's ground, in wall order, and the one the wall rests on. */
@@ -673,16 +697,16 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
-     * Where the stack stands ({@code 0} Home, {@code 1} Workspace 1, on down), and whether its step
-     * from Home runs sideways. Per frame of a slide: redraws only while the tint moves.
+     * Where the stack stands ({@code 0} Home, {@code 1} Workspace 1, on down), and the side the Workspace
+     * comes from. Per frame of a slide: redraws only while the tint moves.
      */
-    public void setStackPosition(float position, boolean sideways) {
+    public void setStackPosition(float position, @NonNull PlaceSide side) {
         float share = WorkspaceGround.share(position);
-        if (share == mStackShare && sideways == mStackSideways) return;
+        if (share == mStackShare && side == mStackSide) return;
         boolean was = tintInSight();
         boolean pagesTurn = mStack != null && (share > 0f) != (mStackShare > 0f) && pagesTinted();
         mStackShare = share;
-        mStackSideways = sideways;
+        mStackSide = side;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             float alpha = Math.max(0f, Math.min(1f, share));
             for (RenderNode node : mWeighed) node.setAlpha(alpha);
@@ -1044,7 +1068,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             tint = WorkspaceGround.outside(homeGround(), color, mStackShare);
         } else {
             float extent = stackBands(stack, color);
-            tint = extent <= 0f ? 0 : GlassGround.groundAt(mStackBands, mStackSideways ? x : y);
+            tint = extent <= 0f ? 0 : GlassGround.groundAt(mStackBands, stackSideways() ? x : y);
         }
         return seesGlass ? WorkspaceGround.over(tint, bareGlassInk(glassAlpha)) : tint;
     }
@@ -1074,12 +1098,16 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return mChromeSeesWindow ? 255 : mBareGlassAlpha * chrome / 255;
     }
 
+    private boolean stackSideways() {
+        return mStackSide == PlaceSide.RIGHT;
+    }
+
     /** {@link #stackBands(View)} with {@code color} where the Workspace stands. */
     private float stackBands(@NonNull View stack, int color) {
-        float extent = mStackSideways ? stack.getWidth() : stackReach(stack);
+        float extent = stackSideways() ? stack.getWidth() : stackReach(stack);
         if (extent > 0f) {
-            WorkspaceGround.bands(mStackBands, mStackGrounds, homeGround(), color, mStackShare,
-                extent, mFeatherPx);
+            WorkspaceGround.bands(mStackBands, mStackGrounds, homeGround(), color,
+                mStackSide == PlaceSide.ABOVE, mStackShare, extent, mFeatherPx);
         }
         return extent;
     }
@@ -1493,7 +1521,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             if ((band >>> 24) == 0) continue;
             float a = mStackBands.start(i);
             float b = mStackBands.end(i);
-            if (mStackSideways) tintRect(canvas, sx0 + a, sy0, sx0 + b, sy1, band, holes);
+            if (stackSideways()) tintRect(canvas, sx0 + a, sy0, sx0 + b, sy1, band, holes);
             else tintRect(canvas, sx0, sy0 + a, sx1, sy0 + b, band, holes);
         }
         canvas.restore();
@@ -1512,7 +1540,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                                float coverBottom, int alpha, boolean holes) {
         getLocationOnScreen(mBareAt);
         int outside = Math.round(alpha * Math.max(0f, Math.min(1f, mStackShare)));
-        WorkspaceGround.bands(mBareBands, mBareGrounds, 0, 0xFF000000, mStackShare, extent, mFeatherPx);
+        WorkspaceGround.bands(mBareBands, mBareGrounds, 0, 0xFF000000, mStackSide == PlaceSide.ABOVE,
+            mStackShare, extent, mFeatherPx);
         boolean whole = outside == 0 || outside == 255;
         for (int i = 0; whole && i < mBareBands.count(); i++) {
             int a = bareBandAlpha(i, alpha);
@@ -1529,7 +1558,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                 if ((mBareBands.color(i) >>> 24) * alpha / 255 == 0) continue;
                 float from = mBareBands.start(i);
                 float to = mBareBands.end(i);
-                if (mStackSideways) glassRect(canvas, sx0 + from, sy0, sx0 + to, sy1, holes);
+                if (stackSideways()) glassRect(canvas, sx0 + from, sy0, sx0 + to, sy1, holes);
                 else glassRect(canvas, sx0, sy0 + from, sx1, sy0 + to, holes);
             }
             return;
@@ -1547,10 +1576,10 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             }
             float from = mBareBands.start(i);
             float to = mBareBands.end(end - 1);
-            float left = mStackSideways ? sx0 + from : sx0;
-            float top = mStackSideways ? sy0 : sy0 + from;
-            float right = mStackSideways ? sx0 + to : sx1;
-            float bottom = mStackSideways ? sy1 : sy0 + to;
+            float left = stackSideways() ? sx0 + from : sx0;
+            float top = stackSideways() ? sy0 : sy0 + from;
+            float right = stackSideways() ? sx0 + to : sx1;
+            float bottom = stackSideways() ? sy1 : sy0 + to;
             if (end - i == 1) {
                 glassPart(canvas, left, top, right, bottom, bareBandAlpha(i, alpha), holes);
             } else {
@@ -1593,7 +1622,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         for (int i = from; i < to; i++) {
             float a = mBareBands.start(i);
             float b = mBareBands.end(i);
-            if (mStackSideways) maskRect(canvas, sx0 + a, top, sx0 + b, bottom, bareBandAlpha(i, alpha));
+            if (stackSideways()) maskRect(canvas, sx0 + a, top, sx0 + b, bottom, bareBandAlpha(i, alpha));
             else maskRect(canvas, left, sy0 + a, right, sy0 + b, bareBandAlpha(i, alpha));
         }
         int glassLayer = canvas.saveLayer(left, top, right, bottom, mGlassInPaint);

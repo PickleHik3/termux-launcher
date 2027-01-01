@@ -63,4 +63,10 @@
             android:name="android.shortcut.conversation"/>
     </shortcut>
 
+    <!-- The Assistant in the share sheet's row of suggestions: its shortcut is made in AssistantShareActivity. -->
+    <share-target android:targetClass="com.termux.app.assistant.AssistantShareActivity">
+        <data android:mimeType="*/*" />
+        <category android:name="com.termux.category.ASSISTANT_SHARE" />
+    </share-target>
+
 </shortcuts>

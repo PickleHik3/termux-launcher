@@ -38,6 +38,9 @@ public final class VoiceTextSanitizer {
         Pattern.compile("\\[[^\\]]*\\]|\\([^)]*\\)|\\*[^*]*\\*");
     private static final Pattern NOT_ALPHANUMERIC = Pattern.compile("[^\\p{L}\\p{Nd}]+");
 
+    /** Stands in the text for a phrase that could not be heard ({@link VoiceMissedPhrase}). */
+    public static final String GAP = "…";
+
     private VoiceTextSanitizer() {
     }
 
@@ -45,7 +48,7 @@ public final class VoiceTextSanitizer {
     @NonNull
     public static String clean(@NonNull String transcript) {
         String text = CONTROL_CHARS.matcher(transcript).replaceAll(" ").trim().replaceAll("\\s+", " ");
-        if (isNonSpeech(text)) return "";
+        if (isNonSpeech(text) && !GAP.equals(text)) return "";
         return text;
     }
 

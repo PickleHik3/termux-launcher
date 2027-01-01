@@ -28,7 +28,7 @@ public final class SearchPrefixSettingAdapter implements SettingAdapter {
 
     @NonNull
     public static final SettingDeclaration DECLARATION = SettingDeclaration.text(ID,
-        TERMUX_APP.DEFAULT_APP_LAUNCHER_INPUT_CHAR, SettingRefresh.RESTYLE).described(
+        TERMUX_APP.DEFAULT_APP_LAUNCHER_INPUT_CHAR, SettingRefresh.LISTENER).described(
         "App search prefix", "Type this character in the terminal to start app search.")
         .shownAs("any characters; the first one starts the search", "%")
         .saidAs("change the character that starts app search", "app search starts with the wrong key");

@@ -10,10 +10,10 @@
 # :app goes after these, not before: Gradle takes a task's filters from where it is named last. When only
 # another module has tests, -x leaves :app out, and a filter for :app needs its own run; stderr says so.
 #
-# A package with more than PACK picked classes (default 8) is named whole; a changed class named
-# by more than HUB test files (default 30) is skipped with a note on stderr. When there is
-# nothing to run it exits 3 and prints a filter no test matches: with none, Gradle would run the
-# whole suite.
+# A package with more than PACK picked classes (default 8) is named whole. Of a changed class named by
+# more than HUB test files (default 30) only its own test and the random-order ones (*MixTest) that
+# name it are picked, with a note on stderr. When there is nothing to run it exits 3 and prints a
+# filter no test matches: with none, Gradle would run the whole suite.
 set -euo pipefail
 nothing() { echo "touched-tests: ${1:-no test names a changed class}" >&2; echo "--tests no.touched.tests"; exit 3; }
 base="${1:-}"
@@ -32,14 +32,16 @@ for f in "${changed[@]}"; do
     esac
 done
 # A class half the suite names (an activity, a shared store) would pick everything: past HUB
-# test files it is left to the whole suite, which CI runs after the merge, and named on stderr.
+# test files the rest is left to the whole suite, which CI runs after the merge, and it is named on stderr.
 hub="${HUB:-30}"
 if [ "${#names[@]}" -gt 0 ]; then
     while IFS= read -r name; do
         mapfile -t hits < <(grep -rlE --include='*.java' "\\b$name\\b" -- */src/test/java 2>/dev/null || true)
         if [ "${#hits[@]}" -gt "$hub" ]; then
-            echo "touched-tests: $name is named by ${#hits[@]} test files; left to the whole suite, which CI runs after the merge" >&2
-            continue
+            own=()
+            for f in "${hits[@]}"; do [[ "$f" != */"$name"Test.java && "$f" != *MixTest.java ]] || own+=("$f"); done
+            echo "touched-tests: $name is named by ${#hits[@]} test files; picked ${#own[@]} (its own and *MixTest), the rest runs in the whole suite, which CI runs after the merge" >&2
+            hits=("${own[@]}")
         fi
         for f in "${hits[@]}"; do tests["$f"]=1; done
     done < <(printf '%s\n' "${names[@]}" | sort -u)

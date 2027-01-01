@@ -51,6 +51,8 @@ public class AssistantCardStateTest {
     private static final class Transport implements ChatTransport {
         final List<String> bodies = new ArrayList<>();
         boolean call = true;
+        /** The change it asks for. */
+        String change = "{\"id\":\"cutout.inset\",\"value\":\"up\"}";
 
         @NonNull
         @Override
@@ -67,7 +69,7 @@ public class AssistantCardStateTest {
                     if (makeCall) {
                         JSONObject c = new JSONObject().put("index", 0).put("id", "call_0").put("type", "function")
                             .put("function", new JSONObject().put("name", "set_setting")
-                                .put("arguments", "{\"id\":\"cutout.inset\",\"value\":\"up\"}"));
+                                .put("arguments", change));
                         JSONObject chunk = new JSONObject().put("choices", new JSONArray().put(new JSONObject()
                             .put("index", 0).put("delta", new JSONObject().put("tool_calls",
                                 new JSONArray().put(c))).put("finish_reason", JSONObject.NULL)));
@@ -123,22 +125,29 @@ public class AssistantCardStateTest {
 
     /** Asks for bigger text on a chat; returns the answer's message id. */
     private long askBigger(long chat) {
+        return ask(chat, "about the camera");
+    }
+
+    private long ask(long chat, String words) {
         transport.call = true;
-        assertTrue(engine.send(chat, "about the camera"));
+        assertTrue(engine.send(chat, words));
         List<AssistantMessage> all = store.messages(chat);
         return all.get(all.size() - 1).id;
     }
 
     @Test
     public void applyThenUndoRestoresTheOldValuesThroughTheRegistry() {
-        long answer = askBigger(store.createChat(1));
+        // One the launcher reloads for; most settings it follows by itself.
+        transport.change = "{\"id\":\"theme.mode\",\"value\":\"dark\"}";
+        String before = registry.get("theme.mode");
+        long answer = ask(store.createChat(1), "make it dark");
         assertTrue(cards.apply(answer, registry, applier));
-        assertEquals("6", registry.get("cutout.inset"));
+        assertEquals("dark", registry.get("theme.mode"));
         SettingsCard card = cards.get(answer);
         assertEquals(SettingsCard.State.APPLIED, card.state());
         refreshed.clear();
         assertTrue(cards.undo(answer, registry, applier));
-        assertEquals("4", registry.get("cutout.inset"));
+        assertEquals(before, registry.get("theme.mode"));
         assertEquals(SettingsCard.State.UNDONE, card.state());
         assertFalse("the launcher refreshes as it does from Settings", refreshed.isEmpty());
         assertFalse("Undo is once", cards.undo(answer, registry, applier));

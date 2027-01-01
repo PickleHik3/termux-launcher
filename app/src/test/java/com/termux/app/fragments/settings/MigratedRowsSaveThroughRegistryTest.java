@@ -69,9 +69,9 @@ public class MigratedRowsSaveThroughRegistryTest {
                 assertEquals(key, other, preferences.getString(key));
                 assertEquals(key, other, store.getString(key, "x"));
             }
-            List<SettingRefresh> expected = declaration.refresh == SettingRefresh.LISTENER
-                ? Collections.<SettingRefresh>emptyList()
-                : Collections.singletonList(declaration.refresh);
+            List<SettingRefresh> expected = declaration.refresh.isCarriedOut()
+                ? Collections.singletonList(declaration.refresh)
+                : Collections.<SettingRefresh>emptyList();
             assertEquals(key, expected, refreshed);
             assertTrue(key, messages.isEmpty());
         }

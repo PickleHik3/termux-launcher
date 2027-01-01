@@ -221,7 +221,7 @@ final class AiModelRows {
     private static String modelNames(@NonNull TaiTierPolicy.WelcomeRow row) {
         switch (row.id) {
             case "voice_typing":
-                return row.modelIds.get(0).contains("small") ? "Whisper Small" : "Whisper Base";
+                return com.termux.ai.TaiSpeechModels.isTinyAsr(row.modelIds.get(0)) ? "TinyASR" : "Whisper Small";
             case "read_aloud":
                 return "KittenTTS";
             case "assistant":

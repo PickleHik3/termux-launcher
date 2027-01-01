@@ -25,20 +25,20 @@ public class WidgetAddPlacementRoutingTest {
         Fixture direct = new Fixture(false); direct.platform.directBind = true;
         direct.platform.directlyBoundInfo = direct.info;
         assertEquals(LauncherWidgetHostController.AddResult.READY,
-            direct.controller.beginAdd(direct.info, cell, 0, new Bundle(), "origin"));
+            direct.controller.beginAdd(direct.info, cell, 0, new Bundle()));
         assertEquals(cell, direct.repository.records().get(0).cell);
 
         // Consent/no-config.
         Fixture consent = new Fixture(false);
         assertEquals(LauncherWidgetHostController.AddResult.STARTED,
-            consent.controller.beginAdd(consent.info, cell, 0, new Bundle(), "origin"));
+            consent.controller.beginAdd(consent.info, cell, 0, new Bundle()));
         int id = consent.repository.pending().appWidgetId; consent.platform.info.put(id, consent.info);
         assertTrue(consent.controller.handleActivityResult(4714, Activity.RESULT_OK, result(id)));
         assertEquals(cell, consent.repository.get(id).cell);
 
         // Consent then mandatory configure.
         Fixture configure = new Fixture(true);
-        configure.controller.beginAdd(configure.info, cell, 0, new Bundle(), "origin");
+        configure.controller.beginAdd(configure.info, cell, 0, new Bundle());
         id = configure.repository.pending().appWidgetId; configure.platform.info.put(id, configure.info);
         configure.controller.handleActivityResult(4714, Activity.RESULT_OK, result(id));
         assertEquals(1, configure.platform.configureLaunches);
@@ -48,7 +48,7 @@ public class WidgetAddPlacementRoutingTest {
 
     @Test public void cancelDeletesOneIdReleasesCellAndForeignResultDoesNothing() {
         Fixture fixture = new Fixture(false); WidgetCellRect cell = new WidgetCellRect(0, 0, 2, 2);
-        fixture.controller.beginAdd(fixture.info, cell, 0, null, "origin");
+        fixture.controller.beginAdd(fixture.info, cell, 0, null);
         int id = fixture.repository.pending().appWidgetId;
         assertTrue(fixture.controller.handleActivityResult(4714, Activity.RESULT_CANCELED, result(id)));
         assertEquals(java.util.Collections.singletonList(id), fixture.platform.deleted);

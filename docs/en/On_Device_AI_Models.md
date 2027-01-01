@@ -18,11 +18,11 @@ other embedders) still runs when you add it by link or file.
 | --- | --- | ---: | ---: | --- | --- |
 | Gemma 4 E2B IT | Assistants | 2.4 GB | 8 GB+ | Apache-2.0 | Recommended chat model. Text, images, audio and tools. Not gated |
 | Gemma 4 E4B IT | Assistants | 3.4 GB | 12 GB+ | Apache-2.0 | Better at code and reasoning, slower. Not gated |
-| Whisper ACFT Base / Base (English) | Speech | 97 MB | 6 GB+ | Apache-2.0 | Dictation, many languages or English only |
-| Whisper ACFT Small / Small (English) | Speech | 273 MB | 8 GB+ | Apache-2.0 | Dictation, more accurate |
-| Whisper Base GPU | Speech | 277 MB | 6 GB+ | Apache-2.0 | Dictation, many languages, one 30-second window. Runs on the GPU at full precision: faster and much less CPU on phones whose GPU runs it, but it needs a GPU. Always downloadable; the sheet and the picker say whether to try it, and the voice benchmark says whether it is recommended on this phone. If the GPU cannot run it, dictation says so; choosing CPU under Accelerator runs it anyway (slower, more battery) |
-| Parakeet TDT 0.6B v3 | Speech | 586 MB | 8 GB+ | CC-BY-4.0 | Dictation in 25 European languages, detected automatically |
+| TinyASR | Speech | 45 to 70 MB for each pack of languages | 4 GB+ | Apache-2.0 | Dictation in 74 languages. Suggested for every phone; shows your words while you speak |
+| Parakeet | Speech | 350 MB | 6 GB+ | CC-BY-4.0 | Dictation in 25 European languages, detected automatically. The most accurate |
+| Whisper ACFT Small | Speech | 273 MB | 8 GB+ | Apache-2.0 | Dictation in many languages, for those the other two do not know |
 | KittenTTS Nano 0.8 | Read aloud | 90 MB | 4 GB+ | Apache-2.0 | Read aloud, English, four voices |
+| Phonon 31M | Read aloud | 63 MB | 4 GB+ | Apache-2.0 | Read aloud, English, four voices. Starts to speak sooner. Listed where [the processor can run it](Text_To_Speech.md#the-voice-models) |
 | EmbeddingGemma 2 Text+Vision 440M | Search | 388 MB | 4 GB+ | Apache-2.0 | Recommended embedder. Not gated |
 | EmbeddingGemma 2 Text 270M | Search | 165 MB | 4 GB+ | Apache-2.0 | Smaller embedder, picked on Tier 1 phones |
 | EmbeddingGemma 300M | Search | about 520 MB | 4 GB+ | Gemma | The older embedder. Gated: needs a Hugging Face token |
@@ -92,8 +92,8 @@ to carry out; On-device AI never runs Android actions or shell commands itself.
 ### From the Add a model page
 <!-- asked: how do I add a model from the internet | my model file will not import | add model file -->
 
-- **A catalogue model**: tap **Install** on it. Whisper opens a sheet where you choose the
-  size, the language and the window; the others start at once.
+- **A catalogue model**: tap **Install** on it. TinyASR opens a sheet where you tick the
+  languages you speak; the others start at once.
 - **A Hugging Face link**: paste a repository link into **Paste a Hugging Face link…** under
   **Your own** and tap **Add**. When the repository has several files, **Which version?** lists
   them, selecting the one the model card recommends or the largest portable build that fits the
@@ -144,11 +144,11 @@ Use the exact id `tai models` prints. The catalogue ids are:
 ```text
 gemma-4-e2b-it-litert-lm
 gemma-4-e4b-it-litert-lm
-whisper-acft-base       whisper-acft-base-en
-whisper-acft-small      whisper-acft-small-en
-whisper-base-gpu
-parakeet-tdt-0.6b-v3
+tinyasr
+parakeet-redux
+whisper-acft-small
 kittentts-nano-0.8
+phonon-31m-en
 embeddinggemma-2-text-vision-440m
 embeddinggemma-2-text-270m
 embeddinggemma-300m

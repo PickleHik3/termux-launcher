@@ -50,10 +50,6 @@ public class WallpaperFramerTest {
             return picture;
         }
 
-        @Override public boolean pageLeftOfHome() {
-            return false;
-        }
-
         @Override public void mount(@Nullable View view) {
             mounted = view;
         }
@@ -163,10 +159,6 @@ public class WallpaperFramerTest {
         WallpaperFramer framed = new WallpaperFramer(context, new WallpaperFramer.Host() {
             @Nullable @Override public File picture() {
                 return host.picture;
-            }
-
-            @Override public boolean pageLeftOfHome() {
-                return false;
             }
 
             @Override public void mount(@Nullable View view) {

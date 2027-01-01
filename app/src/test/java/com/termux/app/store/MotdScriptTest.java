@@ -127,6 +127,20 @@ public class MotdScriptTest {
         assertTrue(sliver.contains("Trmx Launcher"));
     }
 
+    /** The welcome is printed once, so a colour in it would stay the light theme's after a switch to dark. */
+    @Test public void theWordsCarryNoColourOfTheirOwn() throws Exception {
+        needsATerminal();
+        background("#0E1A15");
+        Files.write(new File(home, ".termux/material-colors.sh").toPath(),
+            "TERMUX_MATERIAL_PRIMARY='#9ED0CA'\n".getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
+        for (int columns : new int[] {41, 17}) {
+            String output = run(columns, true);
+            assertTrue(output.contains("\033[1mtlstore\033[0m"));
+            java.util.regex.Matcher styles = java.util.regex.Pattern.compile("\033\\[([0-9;:]*)m").matcher(output);
+            while (styles.find()) assertTrue(styles.group(1), List.of("0", "1", "4:4").contains(styles.group(1)));
+        }
+    }
+
     /** Where the launcher asks for it the logo arrives moving, with the frames it later lets go of. */
     @Test public void theLogoArrivesMovingWhereItIsAskedTo() throws Exception {
         needsATerminal();

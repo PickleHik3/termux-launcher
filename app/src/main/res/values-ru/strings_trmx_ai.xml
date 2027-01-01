@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="trmx_ai_page_offer_title">Включить страницу ИИ?</string>
-    <string name="trmx_ai_page_offer_message">У ассистента будет своя страница, слева от первой страницы главного экрана.</string>
+    <string name="trmx_ai_page_offer_message">У ассистента будет своя страница, слева от главного экрана и ваших Workspaces.</string>
     <string name="trmx_ai_page_offer_turn_on">Включить</string>
     <string name="switcher_ai_page">ИИ</string>
 </resources>

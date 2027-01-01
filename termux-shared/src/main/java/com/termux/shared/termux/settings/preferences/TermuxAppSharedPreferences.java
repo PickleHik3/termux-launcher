@@ -792,11 +792,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             own == null || own.trim().isEmpty() ? null : own, false);
     }
 
-    public boolean hasAssistantMoods() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_MOODS, true);
-    }
-
     @NonNull
     public String getAssistantTemperature() {
         return choice(SettingDeclarations.ASSISTANT_TEMPERATURE, TermuxPreferenceConstants.TERMUX_APP.KEY_ASSISTANT_TEMPERATURE);

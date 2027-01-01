@@ -100,6 +100,15 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
         return retroCase;
     }
 
+    /** The control bar, for what lies under it; none unless a test sets it. */
+    @Nullable View bar;
+
+    @Nullable
+    @Override
+    public View controlBarView() {
+        return bar;
+    }
+
     @Nullable com.termux.app.look.TrmxLookStore trmxLooks;
     boolean dockedForm = true;
     /** Each chrome card dressed, as the ground strip is told it: whether it is a hole. */
@@ -168,9 +177,12 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
      * rect; null leaves it at the wall-wide dim.
      */
     Integer frontGround;
+    /** Where the ground was asked for, on the screen. */
+    @NonNull final List<Rect> groundAsked = new ArrayList<>();
 
     @Override
     public int groundUnder(@NonNull android.graphics.Rect screenRect) {
+        groundAsked.add(new Rect(screenRect));
         return frontGround != null ? frontGround : dim;
     }
 
@@ -237,14 +249,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Override
     public int homeGround() {
         return homeGround != null ? homeGround : dim;
-    }
-
-    /** {@link ChromeRenderer.Surfaces#paneGlassSlabs}: the panes are glass slabs. */
-    boolean paneSlabs;
-
-    @Override
-    public boolean paneGlassSlabs() {
-        return paneSlabs;
     }
 
     /** {@link ChromeRenderer.Surfaces#wallpaperHintColor}; transparent for none. */

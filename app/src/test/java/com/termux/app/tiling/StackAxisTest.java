@@ -112,9 +112,9 @@ public class StackAxisTest {
 
     @Test
     public void homeLeavesUpBelowAndLeftBeside() {
-        assertEquals(-800f, StackAxis.BELOW.homeShiftYPx(1f, 800), 0f);
-        assertEquals(0f, StackAxis.BELOW.homeShiftXPx(1f, 400), 0f);
-        assertEquals(-200f, StackAxis.BESIDE.homeShiftXPx(0.5f, 400), 0f);
-        assertEquals(0f, StackAxis.BESIDE.homeShiftYPx(0.5f, 800), 0f);
+        assertEquals(-800f, StackStep.ofHome(StackAxis.BELOW).homeShiftYPx(1f, 800), 0f);
+        assertEquals(0f, StackStep.ofHome(StackAxis.BELOW).homeShiftXPx(1f, 400), 0f);
+        assertEquals(-200f, StackStep.ofHome(StackAxis.BESIDE).homeShiftXPx(0.5f, 400), 0f);
+        assertEquals(0f, StackStep.ofHome(StackAxis.BESIDE).homeShiftYPx(0.5f, 800), 0f);
     }
 }

@@ -32,9 +32,10 @@
     <string name="palette_words_wall_terminal">línea de comandos|consola</string>
     <string name="palette_words_wall_display">escritorio linux|apps gráficas</string>
     <string name="palette_words_wall_assistant">chatbot|preguntar a la IA</string>
+    <string name="palette_words_assistant_call">preguntar a la IA|sobre esta pantalla|ayuda con esto</string>
     <string name="palette_words_assistant_chats">historial|chats anteriores</string>
     <string name="palette_words_assistant_new_chat">preguntar algo nuevo|empezar de nuevo</string>
-    <string name="palette_words_assistant_share_terminal">mostrar una terminal, imagen o carpeta a la IA</string>
+    <string name="palette_words_assistant_share_terminal">añadir un archivo, imagen o documento, mostrar una terminal a la IA</string>
     <string name="palette_words_assistant_model">elegir IA|cambiar de modelo|LLM</string>
     <string name="palette_words_pane_rename_prompt">poner nombre a la terminal|cambiar título</string>
     <string name="palette_words_pane_separate">sacar|separar|pantalla dividida|recientes|ventana propia|independiente|lado a lado</string>

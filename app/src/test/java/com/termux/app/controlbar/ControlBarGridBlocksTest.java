@@ -60,6 +60,7 @@ public class ControlBarGridBlocksTest {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
         view = new ControlBarView(activity, new ControlBarView.Listener() {
             @Override public void onMark(int index) { heard.add("mark " + index); }
+            @Override public void onAssistantMark() { heard.add("assistant"); }
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) { heard.add("held app " + index); }
@@ -613,6 +614,95 @@ public class ControlBarGridBlocksTest {
             int node = view.virtualViewAt(pip.centerX(), pip.centerY());
             assertTrue(where + " node " + node, node >= 0 && node < ControlBarView.TOOL_BASE);
             assertEquals(where, ControlBarView.BADGE_NODE, view.virtualViewAt(reel.centerX(), reel.centerY()));
+        }
+    }
+
+    /** What a finger finds along the row at {@code y}, each thing once, left to right. */
+    private List<Integer> along(float y) {
+        List<Integer> found = new ArrayList<>();
+        for (float x = ControlBarView.SIDE_PAD_DP; x < WIDTH - ControlBarView.SIDE_PAD_DP; x += 0.5f) {
+            int node = view.virtualViewAt(x, y);
+            if (node >= 0 && !found.contains(node)) found.add(node);
+        }
+        return found;
+    }
+
+    private static ControlBarFront windows(int count, int lit, boolean ai) {
+        List<ControlBarFront.Pane> panes = new ArrayList<>();
+        for (int i = 0; i < count; i++) panes.add(new ControlBarFront.Pane(i + 1, PaneKind.SHELL));
+        return ControlBarFront.workspace(2, count == 0 ? null : PaneKind.SHELL, panes, count == 0 ? -1 : lit + 1).withAiPage(ai);
+    }
+
+    /**
+     * The Assistant stands before a Workspace's windows, on one spot however many they are, in every item that holds
+     * a window and a "+n" after it.
+     */
+    @Test public void theAssistantsIconStandsBeforeTheWindowsAndTakesItsRoomFromThem() {
+        DockLayout terminal = DockLayoutDefaults.terminal();
+        for (int cells : new int[] {3, 4, 7, 10}) {
+            List<Float> spot = null;
+            for (int count : new int[] {0, 1, 2, 5, 12}) {
+                int lit = Math.max(0, count - 1);
+                List<DockRow> rows = Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, cells)));
+                String where = cells + " cells, " + count + " windows";
+                show(rows, terminal, windows(count, lit, true));
+                float y = 8f + 22f;
+                List<Integer> with = along(y);
+                assertEquals(where, ControlBarView.ASSISTANT_NODE, (int) with.get(0));
+                assertEquals(where, "Assistant page", view.labelOf(ControlBarView.ASSISTANT_NODE).toString());
+                List<Float> stands = new ArrayList<>();
+                for (float x = 0f; x < WIDTH; x += 0.5f) {
+                    if (view.virtualViewAt(x, y) == ControlBarView.ASSISTANT_NODE) stands.add(x);
+                }
+                if (spot != null) assertEquals(where + ": on its spot", spot, stands);
+                spot = stands;
+                if (count > 0) assertTrue(where + " shows the window in front: " + with, with.contains(lit));
+                assertEquals(where + ": the icon and the windows each have a place of their own", with.size() - 1,
+                    view.zoneBounds(ControlBarRows.Zone.MARKS).isEmpty() ? 0 : with.stream().filter(n -> n < ControlBarView.TOOL_BASE).count());
+                for (float x = ControlBarView.SIDE_PAD_DP; x < cellFrom(cells); x += 3f) {
+                    if (view.virtualViewAt(x, y) != ControlBarView.ASSISTANT_NODE) continue;
+                    heard.clear();
+                    tap(x, y);
+                    assertEquals(where + " at " + x, Collections.singletonList("assistant"), heard);
+                }
+                show(rows, terminal, windows(count, lit, false));
+                assertFalse(where, along(y).contains(ControlBarView.ASSISTANT_NODE));
+                org.junit.Assert.assertNull(where, view.labelOf(ControlBarView.ASSISTANT_NODE));
+            }
+        }
+    }
+
+    @Test public void downASideDockTheAssistantsIconStandsOverTheWindows() {
+        view.setForm(ControlBarForm.RAIL);
+        List<DockRow> rows = Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 6)));
+        for (boolean ai : new boolean[] {true, false}) {
+            ControlBarRows bar = ControlBarRows.of(windows(3, 1, ai));
+            view.setButtonRows(DockButtonRows.of(DockLayout.of(rows), ControlBarPlacement.Place.of(false)));
+            view.setRows(bar);
+            int width = Math.round(view.railDp(false));
+            view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY));
+            view.layout(0, 0, width, 388);
+            List<Integer> found = new ArrayList<>();
+            for (float y = 0f; y < 388f; y += 0.5f) {
+                int node = view.virtualViewAt(width / 2f, y);
+                if (node >= 0 && !found.contains(node)) found.add(node);
+            }
+            assertEquals(ai ? Arrays.asList(ControlBarView.ASSISTANT_NODE, 0, 1, 2) : Arrays.asList(0, 1, 2), found);
+        }
+    }
+
+    /** Beside the icon neither the window nor the "+n" would keep its room: the item shows its windows alone. */
+    @Test public void anItemTooNarrowForBothKeepsTheWindowsHoweverManyTheyAre() {
+        for (int cells : new int[] {1, 2}) {
+            List<DockRow> rows = Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, cells)));
+            for (int count : new int[] {1, 2, 5}) {
+                show(rows, DockLayoutDefaults.terminal(), windows(count, 0, true));
+                List<Integer> with = along(8f + 22f);
+                show(rows, DockLayoutDefaults.terminal(), windows(count, 0, false));
+                assertEquals(cells + " cells, " + count + " windows", along(8f + 22f), with);
+                assertTrue(with.contains(0));
+            }
         }
     }
 

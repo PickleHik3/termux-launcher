@@ -40,7 +40,7 @@ You never name a skill; say what you want. For example:
 ## Reading aloud
 <!-- asked: how do I get the agent to read its answers out loud? | the voice reading keeps going and i do not know how to stop it | read out loud -->
 
-The speech skill uses the phone's own voice, so it needs the **KittenTTS Nano** voice model:
+The speech skill uses the phone's own voice, so it needs a voice model, such as **KittenTTS Nano**:
 **Settings → AI → Add a model → Read aloud**. Say "stop" to cut a
 reading short, and tell the agent when you want written answers only again. See
 [Text to speech](Text_To_Speech.md).

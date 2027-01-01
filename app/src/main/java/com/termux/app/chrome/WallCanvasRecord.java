@@ -31,6 +31,7 @@ import java.util.Arrays;
  * home L T R B
  * photo W H        (optional)
  * source L T R B   (optional, in the photo's pixels)
+ * room 1           (optional: {@link #roomChosen})
  * </pre>
  */
 public final class WallCanvasRecord {
@@ -50,9 +51,20 @@ public final class WallCanvasRecord {
     public final int photoHeight;
     /** The stored picture's rectangle in that photo's pixels, or null. */
     @Nullable public final int[] source;
+    /**
+     * The user framed the photo while it moved, and saw what was left around it: Home shows it so, however little
+     * that is. Without it (framed before there was such a choice, or while nothing moved) the photo is given the
+     * room every place needs ({@link HomeViewPolicy#shown}).
+     */
+    public final boolean roomChosen;
 
     public WallCanvasRecord(int pictureWidth, int pictureHeight, @NonNull int[] home,
                             int photoWidth, int photoHeight, @Nullable int[] source) {
+        this(pictureWidth, pictureHeight, home, photoWidth, photoHeight, source, false);
+    }
+
+    public WallCanvasRecord(int pictureWidth, int pictureHeight, @NonNull int[] home,
+                            int photoWidth, int photoHeight, @Nullable int[] source, boolean roomChosen) {
         this.pictureWidth = pictureWidth;
         this.pictureHeight = pictureHeight;
         this.home = home.clone();
@@ -60,6 +72,7 @@ public final class WallCanvasRecord {
         this.photoWidth = hasSource ? photoWidth : 0;
         this.photoHeight = hasSource ? photoHeight : 0;
         this.source = hasSource ? source.clone() : null;
+        this.roomChosen = roomChosen;
     }
 
     /** True when the record can describe a picture of this size. */
@@ -84,6 +97,7 @@ public final class WallCanvasRecord {
             for (int v : source) out.append(' ').append(v);
             out.append('\n');
         }
+        if (roomChosen) out.append("room 1\n");
         return out.toString();
     }
 
@@ -94,6 +108,7 @@ public final class WallCanvasRecord {
         String[] lines = text.split("\n");
         if (lines.length < 3 || !HEADER.equals(lines[0].trim())) return null;
         int[] picture = null, home = null, photo = null, source = null;
+        boolean roomChosen = false;
         for (int i = 1; i < lines.length; i++) {
             String[] parts = lines[i].trim().split(" +");
             if (parts.length == 0) continue;
@@ -104,13 +119,14 @@ public final class WallCanvasRecord {
                 case "home": home = numbers.length == 4 ? numbers : null; break;
                 case "photo": photo = numbers.length == 2 ? numbers : null; break;
                 case "source": source = numbers.length == 4 ? numbers : null; break;
+                case "room": roomChosen = numbers.length == 1 && numbers[0] == 1; break;
                 default: break;
             }
         }
         if (picture == null || home == null) return null;
         WallCanvasRecord record = new WallCanvasRecord(picture[0], picture[1], home,
             photo == null ? 0 : photo[0], photo == null ? 0 : photo[1],
-            photo == null ? null : source);
+            photo == null ? null : source, roomChosen);
         return record.fits(picture[0], picture[1]) ? record : null;
     }
 
@@ -184,55 +200,18 @@ public final class WallCanvasRecord {
         }
     }
 
-    /**
-     * Replaces {@code previous} (what the picture's record was when the change was worked out; null
-     * for none) with {@code next}, but only while the record on disk still is {@code previous}: a
-     * picture replaced meanwhile keeps its own. Off the main thread; false when nothing was written.
-     */
-    public static boolean writeIfCurrent(@NonNull File picture, @Nullable WallCanvasRecord previous,
-                                         @NonNull WallCanvasRecord next) {
-        WallCanvasRecord current = read(picture, next.pictureWidth, next.pictureHeight);
-        if (current == null ? previous != null : !current.equals(previous)) return false;
-        return write(picture, next);
-    }
-
-    /**
-     * The home view record a plain photo is shown with: re-fitted to the standard reach
-     * below ({@link WallCanvas#refitVerticalReachInto}), the part its first page showed standing in
-     * for a missing record. {@code record} itself (the same instance, null included) when the
-     * framing already has the room.
-     */
-    @Nullable
-    public static WallCanvasRecord refitted(@Nullable WallCanvasRecord record, int width,
-                                            int height, int screenShortPx, int screenLongPx,
-                                            @NonNull float[] scratch) {
-        if (width <= 0 || height <= 0) return record;
-        int[] home = new int[4];
-        if (record != null) {
-            System.arraycopy(record.home, 0, home, 0, 4);
-        } else {
-            WallCanvas.legacyHomeInto(width, height, screenShortPx, screenLongPx, scratch, home);
-        }
-        int[] fitted = new int[4];
-        if (!WallCanvas.refitVerticalReachInto(width, height, home, fitted)) return record;
-        WallCanvasRecord next = record == null
-            ? new WallCanvasRecord(width, height, fitted, 0, 0, null)
-            : new WallCanvasRecord(record.pictureWidth, record.pictureHeight, fitted,
-                record.photoWidth, record.photoHeight, record.source);
-        return next.fits(width, height) ? next : record;
-    }
-
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof WallCanvasRecord)) return false;
         WallCanvasRecord that = (WallCanvasRecord) o;
         return pictureWidth == that.pictureWidth && pictureHeight == that.pictureHeight
             && Arrays.equals(home, that.home) && photoWidth == that.photoWidth
-            && photoHeight == that.photoHeight && Arrays.equals(source, that.source);
+            && photoHeight == that.photoHeight && Arrays.equals(source, that.source)
+            && roomChosen == that.roomChosen;
     }
 
     @Override
     public int hashCode() {
-        return 31 * Arrays.hashCode(home) + Arrays.hashCode(source) + pictureWidth;
+        return 31 * Arrays.hashCode(home) + Arrays.hashCode(source) + pictureWidth + (roomChosen ? 1 : 0);
     }
 }

@@ -75,6 +75,44 @@ public class EditJournalTest {
     private final List<String> log = new ArrayList<>();
     private final EditJournal journal = new EditJournal();
 
+    /** Who shows the steps hears of each change, also of steps that went on their own. */
+    @Test
+    public void theListenerHearsEveryChangeOfTheSteps() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake wallpaper = new Fake("wallpaper", false, journal, log);
+        int[] heard = new int[1];
+        journal.listen(() -> heard[0]++);
+
+        looks.step();
+        assertEquals("a step", 1, heard[0]);
+        wallpaper.step();
+        assertTrue(journal.undo());
+        assertEquals("a step and its Undo", 3, heard[0]);
+        wallpaper.refuseUndo = true;
+        wallpaper.step();
+        assertFalse(journal.undo());
+        assertEquals("a refused Undo changes nothing", 4, heard[0]);
+        wallpaper.steps.clear();
+        journal.stepsWent();
+        assertEquals("steps that went on their own", 5, heard[0]);
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        int before = heard[0];
+        assertTrue("a Revert", before > 5);
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+        assertTrue("leaving without keeping", heard[0] > before);
+        before = heard[0];
+        journal.unregister(looks);
+        assertTrue("a domain that leaves", heard[0] > before);
+        before = heard[0];
+        wallpaper = new Fake("wallpaper", false, journal, log);
+        assertTrue("one that comes in another's place, whose steps go", heard[0] > before);
+
+        before = heard[0];
+        journal.listen(null);
+        wallpaper.step();
+        assertEquals("nobody listens any more", before, heard[0]);
+    }
+
     @Test
     public void undoWalksBackAcrossDomainsInTheOrderTheStepsWereMade() {
         Fake looks = new Fake("looks", true, journal, log);

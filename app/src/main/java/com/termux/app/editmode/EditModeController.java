@@ -82,6 +82,7 @@ public final class EditModeController {
         @Nullable
         View keyboardView();
 
+        /** Whether it is up or on its way there; one sliding down is not. */
         boolean isKeyboardShown();
 
         /**
@@ -546,11 +547,8 @@ public final class EditModeController {
     private boolean mGlideNext;
     /** The screen as last placed; null before the first layout. */
     @Nullable private MiniatureGeometry.Pose mPose;
-    /** The keyboard and the palette the preview buttons brought up: leaving puts them down. */
-    private boolean mPreviewKeyboard;
-    /** The Keyboard card raised the keyboard: it is a preview from then on, down at leaving. */
-    private boolean mCardKeyboard;
-    private boolean mPreviewPalette;
+    /** The keyboard as edit mode raised or lowered it where the user is. */
+    @NonNull private final MiniatureKeyboard mKeyboard;
     @NonNull private final int[] mShellAt = new int[2];
     @NonNull private final int[] mOverlayAt = new int[2];
     /** The live labels over the scene ({@link EditOutlines}). */
@@ -708,6 +706,7 @@ public final class EditModeController {
 
     public EditModeController(@NonNull Host host) {
         mHost = host;
+        mKeyboard = new MiniatureKeyboard(host);
         mRise = new SheetRise(host.context(), mRiseListener);
         mThings.register(mBuiltIn);
     }
@@ -906,20 +905,17 @@ public final class EditModeController {
             || mBarCard == null || mPanesCard == null) return;
         if (mOpenCard == card) {
             // Chosen again after the user moved away: back to its place, the keyboard up again.
-            if (move && movePlaceFor(card) && card == Card.KEYBOARD && !mHost.isKeyboardShown()) {
-                mHost.showKeyboard();
-            }
+            if (move && movePlaceFor(card) && card == Card.KEYBOARD) mKeyboard.raiseForCard();
             return;
         }
-        // The card before goes first (a keyboard it raised goes down), then the place moves, so the
-        // keyboard comes up on the Workspace it is edited on.
+        // The card before goes first, then the place moves, so the keyboard comes up on the Workspace it is edited on.
         hideCards();
         if (move) movePlaceFor(card);
         if (card == Card.HOME) rebuildHomeCardIfSwitched();
         mOpenCard = card;
         if (card == Card.KEYBOARD) {
             // The keyboard it raises stays up as a preview does, until a preview button or leaving lowers it.
-            if (!mHost.isKeyboardShown()) mCardKeyboard = mHost.showKeyboard();
+            mKeyboard.raiseForCard();
         } else if (card == Card.BAR) {
             // A bar that is out of sight comes up while its card is open.
             if (mHost instanceof BarHost) mRaisedBar = ((BarHost) mHost).raiseBar();
@@ -943,9 +939,18 @@ public final class EditModeController {
         PlaceHost host = (PlaceHost) mHost;
         int to = EditPlaces.target(card, host.frontPage(), host.lastWorkspace(), host.workspaceCount(),
             mHoldsPane, mHoldsTerminal);
-        if (to == EditPlaces.STAY || !host.goToPlace(to)) return false;
+        if (to == EditPlaces.STAY || !goTo(host, to)) return false;
         mMovedTo = to;
         return true;
+    }
+
+    /** Shows {@code place}. The Workspaces share one keyboard; one with its own beside them gets it as it was. */
+    private boolean goTo(@NonNull PlaceHost host, int place) {
+        if (host.frontPage() <= EditPlaces.HOME || place <= EditPlaces.HOME) {
+            putPaletteDown();
+            mKeyboard.putBack();
+        }
+        return host.goToPlace(place);
     }
 
     private boolean workspaceHolds(int number, boolean terminal) {
@@ -961,7 +966,7 @@ public final class EditModeController {
         if (!(mHost instanceof PlaceHost)) return;
         PlaceHost host = (PlaceHost) mHost;
         int to = EditPlaces.back(start, movedTo, host.frontPage(), host.workspaceCount());
-        if (to != EditPlaces.STAY) host.goToPlace(to);
+        if (to != EditPlaces.STAY) goTo(host, to);
     }
 
     @NonNull
@@ -1022,9 +1027,9 @@ public final class EditModeController {
 
     /**
      * Back, one layer at a time: the wallpaper picker, the Add sheet, the list of
-     * everything, a palette or keyboard the preview buttons raised, a mode the selected thing's card
-     * opened ({@link ThingProvider#back}), up one card ({@link ThingProvider#backTo}), then edit mode. Back never closes
-     * the card: something is always selected. False when edit mode is not open.
+     * everything, a mode the selected thing's card opened ({@link ThingProvider#back}), up one card
+     * ({@link ThingProvider#backTo}), and at the top a palette or keyboard the preview buttons raised, then edit mode.
+     * Back never closes the card: something is always selected. False when edit mode is not open.
      */
     public boolean onBack() {
         if (!isOpen()) return false;
@@ -1043,19 +1048,6 @@ public final class EditModeController {
             return true;
         }
         if (closeCard()) return true;
-        if (mHost instanceof MiniatureHost && ((MiniatureHost) mHost).paletteShown()) {
-            // A palette in the miniature is a preview: Back puts it fully down, and its button with it.
-            ((MiniatureHost) mHost).showPalette(false);
-            mPreviewPalette = false;
-            place();
-            return true;
-        }
-        if (mPreviewKeyboard && mHost.isKeyboardShown()) {
-            mHost.hideKeyboard();
-            mPreviewKeyboard = false;
-            place();
-            return true;
-        }
         if (mArranging && mBoardFromCard) {
             setDockTab(0);
             return true;
@@ -1066,6 +1058,15 @@ public final class EditModeController {
         if (up != null) {
             // A card opened from another card's door: Back goes up to that card.
             selectThing(up, false, true);
+            return true;
+        }
+        // A palette in the miniature is a preview: Back puts it fully down, and its button with it.
+        if (putPaletteDown()) {
+            place();
+            return true;
+        }
+        if (mKeyboard.back()) {
+            place();
             return true;
         }
         if (hasChanges()) askBeforeLeaving();
@@ -1184,7 +1185,7 @@ public final class EditModeController {
         // The shell first: whatever follows, the home screen stands whole again, and nothing on the
         // way out places the screen (a card closing would stand the miniature up again).
         mTearingDown = true;
-        mPaletteCovers = false;
+        mSelection.cover(false);
         Miniature miniature = mMiniature;
         try {
             leaveViews();
@@ -1194,23 +1195,14 @@ public final class EditModeController {
             mTargetsView = null;
             mTearingDown = false;
         }
-        if (mPreviewHidKeyboard) {
-            // The user's keyboard the preview put down comes back as it was on entry.
-            mPreviewHidKeyboard = false;
-            if (mHost instanceof MiniatureHost && !mHost.isKeyboardShown()) {
-                ((MiniatureHost) mHost).previewKeyboard(true);
-            }
-        }
+        // A keyboard of the place's own that the preview put down comes back once the place stands whole.
+        mKeyboard.putBack();
     }
 
     private void leaveViews() {
         endArrange();
         restoreMiniature();
-        if (mPreviewPalette && mHost instanceof MiniatureHost) ((MiniatureHost) mHost).showPalette(false);
-        mPreviewPalette = false;
-        if ((mPreviewKeyboard || mCardKeyboard) && mHost.isKeyboardShown()) mHost.hideKeyboard();
-        mPreviewKeyboard = false;
-        mCardKeyboard = false;
+        putPreviewsDown();
         if (mHost instanceof PickerHost) ((PickerHost) mHost).closePicker();
         if (mAddSheet != null) mAddSheet.close();
         dismissCopyMenu();
@@ -1518,6 +1510,7 @@ public final class EditModeController {
         // The one Undo history: the looks first (a restored session brings its entries back), then
         // every provider's domain as it attaches.
         mJournal = new EditJournal();
+        mJournal.listen(mStepsChanged);
         mSession.attachJournal(mJournal);
         mSelection.clear();
 
@@ -3051,6 +3044,12 @@ public final class EditModeController {
     @Nullable private LinearLayout mListRows;
     @Nullable private android.widget.EditText mListSearch;
     private boolean mListShown;
+    private final Runnable mShowChanges = this::showChanges;
+    /** The journal's steps changed: the bar's buttons follow once the edit that did it is over. */
+    private final Runnable mStepsChanged = () -> {
+        mMain.removeCallbacks(mShowChanges);
+        mMain.post(mShowChanges);
+    };
     private final ThingProvider mBuiltIn = new BuiltInThings();
     private final Runnable mThingsChanged = () -> {
         if (!isOpen()) return;
@@ -3201,7 +3200,7 @@ public final class EditModeController {
         else if (add) mSelection.add(id);
         else mSelection.select(id);
         hideList();
-        for (ThingProvider provider : mThings.providers()) provider.selectionChanged(shownSelection());
+        for (ThingProvider provider : mThings.providers()) provider.selectionChanged(mSelection);
         showCardFor(mSelection.primary(), move);
         refresh();
     }
@@ -3211,7 +3210,7 @@ public final class EditModeController {
      * where a tap would pick what is not the page's: Edit Dock, or under the palette's preview.
      */
     private void miniatureTapped(float rawX, float rawY) {
-        if (!isOpen() || mArranging || mPaletteCovers) return;
+        if (!isOpen() || mArranging || mSelection.covered()) return;
         MiniatureMapper map = mapper();
         tapSurface(surfaceAt(map.toDesktopX(rawX), map.toDesktopY(rawY)));
     }
@@ -3353,6 +3352,8 @@ public final class EditModeController {
     private void beginArrange() {
         DockBoard board = board();
         if (mArranging || board == null || !isOpen()) return;
+        // Nothing under the palette can be picked, and its button is not here to put it down.
+        putPaletteDown();
         mArranging = true;
         // The board takes the miniature's place: a sheet still on its way is at its height.
         mRise.set(mRise.raised());
@@ -4267,7 +4268,7 @@ public final class EditModeController {
     /** The touch owner's target: the registry's hit test, the selection, and each provider's gesture. */
     private final TouchDispatch.Target mTouchTarget = new TouchDispatch.Target() {
         @Nullable @Override public ThingRegistry.Hit hit(float x, float y) {
-            if (!isOpen() || mPaletteCovers) return null;
+            if (!isOpen() || mSelection.covered()) return null;
             // Only presses on the miniature are the desktop's things; the stage takes the rest.
             if (mMiniature != null && mMiniature.shown() && !inMiniature(x, y)) return targetPastTheEdge(x, y);
             MiniatureMapper map = mapper();
@@ -4613,9 +4614,18 @@ public final class EditModeController {
 
     private static final int AMBER = 0xFFFFB300;
 
-    /** A setting changed from outside (launcherctl, terl.conf, Settings): the open card shows it. */
+    /**
+     * A stored setting changed: the open card shows it. That may be edit mode's own write coming back, so an amber meter
+     * a lift left on screen stays, and reads again.
+     */
     public void refreshFromOutside() {
-        refresh();
+        mKeepMeter = true;
+        try {
+            refresh();
+        } finally {
+            mKeepMeter = false;
+        }
+        if (mMeterHeld) scheduleMeter();
     }
 
     /** Shows the store and the session as they are now. */
@@ -4651,8 +4661,7 @@ public final class EditModeController {
 
     /**
      * The bar for the visit as it stands: the selection's path (a thing that went away leaves it),
-     * and Undo, Revert and Done over the one journal: Done counts the looks' changes or the journal's
-     * steps, whichever is more.
+     * and Undo, Revert and Done ({@link #showChanges}).
      */
     private void refreshOneBar(@NonNull Context context, @NonNull EditSession session) {
         WidgetEditBar bar = mStrip;
@@ -4661,15 +4670,12 @@ public final class EditModeController {
         if (primary != null && mThings.find(primary) == null) {
             // Its thing went (a widget binned): the selection follows, its card goes down.
             for (String id : mSelection.ids()) if (mThings.find(id) == null) mSelection.remove(id);
-            for (ThingProvider provider : mThings.providers()) provider.selectionChanged(shownSelection());
+            for (ThingProvider provider : mThings.providers()) provider.selectionChanged(mSelection);
             // Nothing left: the card of the place in front (Home on Home, Workspace on a Workspace).
             if (mSelection.isEmpty()) selectThing(placeThing(), false, false);
             else showCardFor(mSelection.primary(), false);
         }
-        EditJournal journal = mJournal;
-        int steps = journal == null ? 0 : journal.changes();
-        int changes = Math.max(session.changeCount(), steps);
-        bar.setChanges(changes, journal != null && journal.canUndo(), changes > 0);
+        showChanges();
         if (mThingStrip != null) {
             String selected = mSelection.primary();
             Thing thing = mThings.find(selected);
@@ -4685,6 +4691,21 @@ public final class EditModeController {
                 count -> context.getString(R.string.edit_mode_several, count)));
         }
         refreshBoard(context);
+    }
+
+    /**
+     * Undo, Revert and Done over the one journal: Done counts the looks' changes or the journal's
+     * steps, whichever is more. Run with every redraw of the bar and after every change of the
+     * journal's steps, so a step made away from the cards (a shader tried) shows too.
+     */
+    private void showChanges() {
+        EditSession session = mSession;
+        WidgetEditBar bar = mStrip;
+        if (!isOpen() || session == null || bar == null) return;
+        EditJournal journal = mJournal;
+        int steps = journal == null ? 0 : journal.changes();
+        int changes = Math.max(session.changeCount(), steps);
+        bar.setChanges(changes, journal != null && journal.canUndo(), changes > 0);
     }
 
     /**
@@ -5391,7 +5412,7 @@ public final class EditModeController {
         if (!(mHost instanceof PlaceHost)) return;
         PlaceHost host = (PlaceHost) mHost;
         putPreviewsDown();
-        if (host.frontPage() != place && host.goToPlace(place)) mMovedTo = place;
+        if (host.frontPage() != place && goTo(host, place)) mMovedTo = place;
         // A thing the other place hides leaves the selection: it falls back to the place in front's card.
         refresh();
         place();
@@ -5423,7 +5444,7 @@ public final class EditModeController {
             int next = previewUp() ? EditPlaces.STAY : EditPlaces.next(front, 1, host.workspacesToShow());
             if (next == EditPlaces.STAY) {
                 putPreviewsDown();
-            } else if (host.goToPlace(next)) {
+            } else if (goTo(host, next)) {
                 // Among Workspaces the user moves on, and leaving stays there; only a visit that
                 // began on Home goes back to it.
                 if (mStartPlace > EditPlaces.HOME) {
@@ -5446,28 +5467,11 @@ public final class EditModeController {
     /** Whether the palette or a keyboard the preview raised covers the place: its button's tap only puts that down. */
     private boolean previewUp() {
         return (mHost instanceof MiniatureHost && ((MiniatureHost) mHost).paletteShown())
-            || ((mPreviewKeyboard || mCardKeyboard) && mHost.isKeyboardShown());
+            || mKeyboard.raised();
     }
 
     private void toggleKeyboardPreview() {
-        if (mHost.isKeyboardShown()) {
-            if (mPreviewKeyboard || mCardKeyboard) {
-                mHost.hideKeyboard();
-            } else if (mHost instanceof MiniatureHost) {
-                // The user's own keyboard: the preview puts it down and leaving brings it back.
-                ((MiniatureHost) mHost).previewKeyboard(false);
-                mPreviewHidKeyboard = true;
-            } else {
-                mHost.hideKeyboard();
-            }
-            mPreviewKeyboard = false;
-            mCardKeyboard = false;
-        } else if (mPreviewHidKeyboard && mHost instanceof MiniatureHost) {
-            ((MiniatureHost) mHost).previewKeyboard(true);
-            mPreviewHidKeyboard = false;
-        } else {
-            mPreviewKeyboard = mHost.showKeyboard();
-        }
+        mKeyboard.toggle();
         place();
     }
 
@@ -5475,26 +5479,22 @@ public final class EditModeController {
         if (!(mHost instanceof MiniatureHost)) return;
         MiniatureHost host = (MiniatureHost) mHost;
         boolean show = !host.paletteShown();
+        if (show) mKeyboard.note();
         host.showPalette(show);
-        mPreviewPalette = show;
         place();
     }
 
     /** Home and Workspace show the place itself: the palette and a keyboard the preview raised go down. */
     private void putPreviewsDown() {
-        if (mHost instanceof MiniatureHost && ((MiniatureHost) mHost).paletteShown()) {
-            ((MiniatureHost) mHost).showPalette(false);
-        }
-        mPreviewPalette = false;
-        if ((mPreviewKeyboard || mCardKeyboard) && mHost.isKeyboardShown()) mHost.hideKeyboard();
-        mPreviewKeyboard = false;
-        mCardKeyboard = false;
+        putPaletteDown();
+        mKeyboard.lowerRaised();
     }
 
-    /** The selection the providers draw: none while a palette preview covers the miniature. */
-    @NonNull
-    private Selection shownSelection() {
-        return mPaletteCovers ? mNoSelection : mSelection;
+    /** Puts the palette in the miniature down; false when none is up. */
+    private boolean putPaletteDown() {
+        if (!(mHost instanceof MiniatureHost) || !((MiniatureHost) mHost).paletteShown()) return false;
+        ((MiniatureHost) mHost).showPalette(false);
+        return true;
     }
 
     /**
@@ -5504,17 +5504,10 @@ public final class EditModeController {
      */
     private void syncPalettePreview() {
         boolean covers = mHost instanceof MiniatureHost && ((MiniatureHost) mHost).paletteShown();
-        if (covers == mPaletteCovers) return;
-        mPaletteCovers = covers;
+        if (!mSelection.cover(covers)) return;
         if (mOutlines != null) mOutlines.setVisibility(covers ? View.INVISIBLE : View.VISIBLE);
-        for (ThingProvider provider : mThings.providers()) provider.selectionChanged(shownSelection());
+        for (ThingProvider provider : mThings.providers()) provider.selectionChanged(mSelection);
     }
-
-    private boolean mPaletteCovers;
-    @NonNull private final Selection mNoSelection = new Selection();
-
-    /** The preview put down the user's own keyboard: leaving brings it back. */
-    private boolean mPreviewHidKeyboard;
 
     /** The preview buttons as the miniature stands: the one showing lit, Keyboard only on a Workspace. */
     private void refreshPreview() {

@@ -1272,10 +1272,8 @@ public class MaterialTerminalColorSchemeTest {
     /**
      * Harder on the wallpaper of the 2026-10-29 recording, where neither ink reads at 7:1: judged
      * on the worst end for the ink it wears, the palette sends the ink to the other side on either
-     * end, and the band, re-measuring for the new ink, moves the worst end with it, so the two
-     * flipped each other on every pass. The pane band's verdict is now worn as decided: the palette
-     * keeps it on the end that argues against it, and only an undecided build still judges the
-     * ground.
+     * end. An ink already decided is worn: the palette keeps it on the end that argues against it, and
+     * only an undecided build judges the ground.
      */
     @Test
     public void aDecidedInkHoldsOnTheBandEndThatArguesAgainstIt() {

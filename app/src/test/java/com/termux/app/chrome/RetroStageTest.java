@@ -47,20 +47,28 @@ public class RetroStageTest {
         assertNotNull(settings);
         settings.setTerminalRetroEffect("crt_green");
         settings.setTerminalRetroOnAssistant(true);
-        stage = new RetroStage(activity, new RetroStage.Host() {
-            @Override public Bitmap frame() { return null; }
-            @NonNull @Override public Rect frameRect() { return new Rect(0, 0, 1080, 2400); }
-            @NonNull @Override public WallpaperParallax parallax() { return new WallpaperParallax(); }
-            @Override public int surfaces(@NonNull float[] into) { return 0; }
+        stage = new RetroStage(activity, new StillWindow() {
             @Override public float workspaceShare() { return workspace; }
             @Override public float assistantShare() { return assistant; }
-            @Override public float bareAmount() { return 0f; }
-            @Override public void onWorn(boolean changed) { }
             @Override public void onAssistantWears() { wears++; }
             @Override public void onCaseTurned() { turned++; }
-            @Override public void onLinesMoved() { }
         });
         stage.wear(settings);
+    }
+
+    /** A window with Home in front, where nothing moves. */
+    static class StillWindow implements RetroStage.Host {
+        @Override public Bitmap frame() { return null; }
+        @NonNull @Override public Rect frameRect() { return new Rect(0, 0, 1080, 2400); }
+        @NonNull @Override public WallpaperParallax parallax() { return new WallpaperParallax(); }
+        @Override public int surfaces(@NonNull float[] into) { return 0; }
+        @Override public float workspaceShare() { return 0f; }
+        @Override public float assistantShare() { return 0f; }
+        @Override public float bareAmount() { return 0f; }
+        @Override public void onWorn(boolean changed) { }
+        @Override public void onAssistantWears() { }
+        @Override public void onCaseTurned() { }
+        @Override public void onLinesMoved() { }
     }
 
     private void stand(float onWorkspace, float onAssistant) {

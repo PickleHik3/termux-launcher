@@ -32,7 +32,7 @@ public class MultiBackendTaiRuntimeChatUnloadTest {
         embeddings = new RecordingEmbeddings("embed-model");
         setField(router, "litertLmEmbeddings", embeddings);
         holdSpeech("whisperStt", TaiResidency.Kind.STT, "whisper-model");
-        holdSpeech("tts", TaiResidency.Kind.TTS, "kitten-model");
+        holdSpeech("kittenTts", TaiResidency.Kind.TTS, "kitten-model");
     }
 
     @Test
@@ -44,13 +44,23 @@ public class MultiBackendTaiRuntimeChatUnloadTest {
         assertEquals(0, embeddings.closes);
         assertTrue(router.residency().isResident(TaiResidency.Kind.STT, "whisper-model"));
         assertTrue(router.residency().isResident(TaiResidency.Kind.TTS, "kitten-model"));
-        assertFalse("speech in progress is not interrupted", (Boolean) field(field(router, "tts"), "interruptRequested"));
+        assertFalse("speech in progress is not interrupted", (Boolean) field(field(router, "kittenTts"), "interruptRequested"));
 
         // The full unload, by contrast, closes all of them: the fixture holds what it says it holds.
         router.unload();
         assertEquals(1, embeddings.closes);
         assertFalse(router.residency().isResident(TaiResidency.Kind.STT, "whisper-model"));
         assertFalse(router.residency().isResident(TaiResidency.Kind.TTS, "kitten-model"));
+    }
+
+    @Test
+    public void onlyAnotherEnginesVoiceIsClosedBeforeALoadIsWeighed() throws Exception {
+        router.closeReplacedVoice(TaiTtsWiringTest.voiceModel(TaiModelCatalog.KITTEN_TTS_NANO_ID));
+        assertTrue(router.residency().isResident(TaiResidency.Kind.TTS, "kitten-model"));
+
+        router.closeReplacedVoice(TaiTtsWiringTest.voiceModel(TaiModelCatalog.PHONON_TTS_ID));
+        assertFalse(router.residency().isResident(TaiResidency.Kind.TTS, "kitten-model"));
+        assertTrue(router.residency().isResident(TaiResidency.Kind.STT, "whisper-model"));
     }
 
     @Test

@@ -101,6 +101,13 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     private long mHovered = CursorTarget.NO_PANE;
     private long mPressedOn = CursorTarget.NO_PANE;
     private int mPressedButton;
+    /** What took that press, the program in it, and the last point it was told of, in its own px. */
+    @Nullable private View mPressedView;
+    @Nullable private Object mPressedProgram;
+    private float mPressedX;
+    private float mPressedY;
+    /** The finger is being taken away, not lifted: what it held is let go with no click. */
+    private boolean mGivenUp;
     private long mDownTime;
     private boolean mCarrying;
     /** The carry was picked up by a right click: the next click puts it down. */
@@ -136,7 +143,9 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
             long now = SystemClock.uptimeMillis();
             cancelStream(now);
             if (mClickCarry) endCarry(false);
+            mGivenUp = true;
             mGesture.event(TrackpadGesture.CANCEL, 0, 0f, 0f, 0f, 0f, now, this);
+            mGivenUp = false;
             mCursor.removeCallbacks(mHold);
             leaveHovered(SystemClock.uptimeMillis());
         } else {
@@ -199,7 +208,9 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
             default:
                 return;
         }
+        mGivenUp = action == TrackpadGesture.CANCEL;
         mGesture.event(action, count, ev.getX(0), ev.getY(0), x1, y1, time, this);
+        mGivenUp = false;
         if (action == TrackpadGesture.DOWN && mGesture.idle() == false && !mGesture.pressed()) {
             mCursor.postDelayed(mHold, TrackpadGesture.HOLD_MS);
         } else if (action != TrackpadGesture.DOWN) {
@@ -277,6 +288,8 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
             mPressedButton = button;
             mDownTime = time;
             mDesk.pressPane(mTarget.paneId);
+            mPressedView = mDesk.contentOf(mTarget.paneId);
+            mPressedProgram = programIn(mPressedView);
             send(mTarget.paneId, TerminalView.POINTER_DOWN, button, x, y, time);
         } else {
             if (mStream && button == TrackpadGesture.LEFT) {
@@ -286,8 +299,14 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
                 return;
             }
             long on = mPressedOn;
+            View pressed = mPressedView;
+            Object program = mPressedProgram;
             mPressedOn = CursorTarget.NO_PANE;
-            if (on != CursorTarget.NO_PANE) send(on, TerminalView.POINTER_UP, button, x, y, time);
+            mPressedView = null;
+            mPressedProgram = null;
+            if (on != CursorTarget.NO_PANE
+                && !send(on, mGivenUp ? TerminalView.POINTER_CANCEL : TerminalView.POINTER_UP, button, x, y, time)
+                && pressed != null && programIn(pressed) == program) letGo(pressed, button, time);
         }
         refreshShape();
     }
@@ -449,14 +468,39 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         }
     }
 
-    /** One pointer event to pane {@code id}'s content at desktop point ({@code x}, {@code y}). */
-    private void send(long id, int action, int button, float x, float y, long time) {
-        View view = mDesk.contentOf(id);
-        if (view == null) return;
+    /** The program a terminal shows; a view shows another pane's once its own is off the screen. */
+    @Nullable
+    private static Object programIn(@Nullable View view) {
+        return view instanceof TerminalView ? ((TerminalView) view).mEmulator : view;
+    }
+
+    /** The pane that took the press left the screen under it: it hears the button come up, where it last heard of the cursor. */
+    private void letGo(@NonNull View view, int button, long time) {
+        flushMove();
         if (view instanceof TerminalView) {
-            if (!toView(view, x, y)) return;
-            ((TerminalView) view).workspacePointer(action, button, mCoords[0].x, mCoords[0].y, time);
+            ((TerminalView) view).workspacePointer(TerminalView.POINTER_CANCEL, button, mPressedX, mPressedY, time);
             return;
+        }
+        mCoords[0].clear();
+        mCoords[0].x = mPressedX;
+        mCoords[0].y = mPressedY;
+        handTouch(view, MotionEvent.ACTION_CANCEL, button, time);
+    }
+
+    /**
+     * One pointer event to pane {@code id}'s content at desktop point ({@code x}, {@code y}); false when the pane is not
+     * on the screen and heard nothing.
+     */
+    private boolean send(long id, int action, int button, float x, float y, long time) {
+        View view = mDesk.contentOf(id);
+        if (view == null || !toView(view, x, y)) return false;
+        if (view == mPressedView) {
+            mPressedX = mCoords[0].x;
+            mPressedY = mCoords[0].y;
+        }
+        if (view instanceof TerminalView) {
+            ((TerminalView) view).workspacePointer(action, button, mCoords[0].x, mCoords[0].y, time);
+            return true;
         }
         if (action == TerminalView.POINTER_MOVE) {
             // Motion for a Linux window or the Display is sent once a frame, the last position.
@@ -469,7 +513,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
                 mMovePosted = true;
                 Choreographer.getInstance().postFrameCallback(mMoveFrame);
             }
-            return;
+            return true;
         }
         // Any other event for a pane comes after the motion that preceded it.
         flushMove();
@@ -480,9 +524,13 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
             case TerminalView.POINTER_UP:
                 dispatchTouch(view, MotionEvent.ACTION_UP, x, y, button, time);
                 break;
+            case TerminalView.POINTER_CANCEL:
+                dispatchTouch(view, MotionEvent.ACTION_CANCEL, x, y, button, time);
+                break;
             default:
                 break;
         }
+        return true;
     }
 
     private boolean mMovePosted;
@@ -542,8 +590,12 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     }
 
     private void dispatchTouch(@NonNull View view, int action, float x, float y, int button, long time) {
-        if (!toView(view, x, y)) return;
-        int state = action == MotionEvent.ACTION_UP ? 0 : buttonState(button);
+        if (toView(view, x, y)) handTouch(view, action, button, time);
+    }
+
+    /** One touch event of a mouse at {@link #mCoords}. */
+    private void handTouch(@NonNull View view, int action, int button, long time) {
+        int state = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL ? 0 : buttonState(button);
         MotionEvent e = MotionEvent.obtain(mDownTime, time, action, 1, mProps, mCoords, 0, state,
             1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0);
         try {

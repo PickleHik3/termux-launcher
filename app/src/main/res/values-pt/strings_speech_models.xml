@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="speech_model_engine_whisper">Whisper</string>
     <string name="speech_model_engine_parakeet_ram_warning">Este celular tem %1$s de RAM: o Parakeet pode não carregar ou tirar outros apps da memória.</string>
+    <string name="speech_languages_title">Idiomas</string>
+    <string name="speech_languages_hint">Marque os idiomas que você fala.</string>
+    <string name="speech_languages_hint_first">Marque os idiomas que você fala. Depois de um download, sua voz fica neste celular.</string>
+    <string name="speech_languages_download">Baixar · %1$s</string>
+    <string name="speech_languages_done">Concluído</string>
+    <string name="speech_languages_added">O ditado agora entende %1$s</string>
+    <string name="speech_languages_kept">O download não terminou. O ditado continua entendendo %1$s.</string>
+    <string name="speech_words_title">Suas palavras</string>
+    <string name="speech_words_summary">Nomes e termos a reconhecer</string>
+    <string name="speech_words_message">Uma palavra ou expressão por linha, até %1$d. O ditado as prefere a outras de som parecido.</string>
 </resources>

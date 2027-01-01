@@ -79,7 +79,6 @@ public class AssistantChatViewTest {
         rc.sending = Arrays.asList("just sent");
         List<AssistantRows.Row> rows = AssistantRows.build(messages, 2, rc);
         chat.adapter().submit(rows);
-        chat.setRecent(Arrays.asList(new AssistantChatView.Recent(1, "A chat", "Today")));
         layout(chat, 1080, 2000);
         // Every row type is in the list the adapter holds, and the list laid out some of them.
         assertEquals(rows.size(), chat.adapter().getItemCount());
@@ -218,94 +217,6 @@ public class AssistantChatViewTest {
     }
 
     @Test
-    public void idleShowsTheEmptyBlockAndComposingStepsItAside() {
-        AssistantChatView chat = newChat();
-        chat.showEmpty(true);
-        chat.setComposing(false);
-        assertTrue(chat.isEmptyShown());
-        chat.setComposing(true);
-        assertFalse(chat.isEmptyShown());
-        chat.setComposing(false);
-        assertTrue(chat.isEmptyShown());
-        // A conversation has no empty block.
-        chat.showEmpty(false);
-        assertFalse(chat.isEmptyShown());
-    }
-
-    @Test
-    public void theFaceStandsInTheRoomTheBandKeepsAboveTheThread() {
-        AssistantChatView chat = newChat();
-        chat.showEmpty(true);
-        layout(chat, 1080, 1800);
-        View band = chat.getChildAt(0);
-        assertEquals("nothing stands over it", chat.getPaddingTop(), band.getTop());
-        assertEquals(band.getBottom(), chat.getChildAt(1).getTop());
-        assertEquals(chat.bandHeightPx(), band.getHeight());
-        assertTrue(chat.bandHeightPx() > 0);
-        assertEquals((band.getTop() + band.getBottom()) / 2f, chat.sheet().faceY(), 1f);
-    }
-
-    @Test
-    public void keyboardUpGivesTheBandBotBandsUpSizeAndDownReversesIt() {
-        AssistantChatView chat = attached();
-        float d = chat.getResources().getDisplayMetrics().density;
-        int w = Math.round(360 * d);
-        int h = Math.round(760 * d);
-        layout(chat, w, h);
-        // The canvas frame's table (10-bot.md): 358 x 760 down gives a 248 band and a 7.75 pitch.
-        com.termux.app.assistant.face.BotBand.Result down =
-            com.termux.app.assistant.face.BotBand.compute(w / d, h / d, false);
-        assertEquals(Math.round(down.bandDp * d), chat.bandHeightPx());
-        assertEquals(down.cellDp, chat.botCellDp(), 0f);
-        chat.setKeyboardUp(true);
-        layout(chat, w, h);
-        com.termux.app.assistant.face.BotBand.Result up =
-            com.termux.app.assistant.face.BotBand.compute(w / d, h / d, true);
-        assertEquals(Math.round(up.bandDp * d), chat.bandHeightPx());
-        assertEquals(up.cellDp, chat.botCellDp(), 0f);
-        assertTrue(up.cellDp < down.cellDp);
-        // At rest with the keyboard up the page is shorter, and the band stays: the down height is remembered.
-        layout(chat, w, h - Math.round(300 * d));
-        assertEquals(up.cellDp, chat.botCellDp(), 0f);
-        chat.setKeyboardUp(false);
-        layout(chat, w, h);
-        assertEquals(down.cellDp, chat.botCellDp(), 0f);
-    }
-
-    /** Android's keyboard going: one layout measured the page in two rooms, and the face jumped to its new size. */
-    @Test
-    public void aSecondMeasureInAnotherRoomLeavesTheFaceTheSizeItWasDrawn() {
-        AssistantChatView chat = attached();
-        float d = chat.getResources().getDisplayMetrics().density;
-        int w = Math.round(360 * d);
-        int h = Math.round(700 * d);
-        layout(chat, w, h);
-        chat.setKeyboardUp(true);
-        layout(chat, w, h);
-        chat.setRideCutPx(Math.round(300 * d));
-        chat.setRideCutPx(0);
-        float drawn = chat.botCellDp();
-        assertEquals(drawn * d, chat.sheet().cellPx(), 0.01f);
-
-        chat.setKeyboardUp(false);
-        layout(chat, w, h - Math.round(200 * d));
-        float first = chat.botCellDp();
-        layout(chat, w, h);
-        assertTrue("the rooms differ enough to change the face", first != chat.botCellDp());
-        assertEquals(drawn * d, chat.sheet().cellPx(), 0.01f);
-    }
-
-    @Test
-    public void aLandscapeRoomHasNoFace() {
-        AssistantChatView chat = newChat();
-        float d = chat.getResources().getDisplayMetrics().density;
-        // A face would leave the thread three lines.
-        layout(chat, Math.round(760 * d), Math.round(330 * d));
-        assertEquals(0, chat.bandHeightPx());
-        assertEquals(0f, chat.sheet().cellPx(), 0f);
-    }
-
-    @Test
     public void aThreadReadToItsEndStaysThereWhenTheKeyboardTakesItsRoom() {
         AssistantChatView chat = newChat();
         float d = chat.getResources().getDisplayMetrics().density;
@@ -314,50 +225,10 @@ public class AssistantChatViewTest {
             answer(2, "A link in keys.md named a page that does not exist. I corrected it, and the site builds again.",
                 AssistantMessage.STATE_COMPLETE, null)), -1, new AssistantRows.Context()));
         layout(chat, w, Math.round(500 * d));
-        // A ride starts with a layout at the old height without the face's room, and ends with one over the keyboard.
-        chat.setKeyboardUp(true);
+        // A ride starts with a layout at the old height, and ends with one over the keyboard.
         layout(chat, w, Math.round(500 * d));
         layout(chat, w, Math.round(210 * d));
         assertTrue(chat.atBottom());
-    }
-
-    @Test
-    public void aShorterPhoneHasItsFaceWhileTheKeyboardIsDown() {
-        AssistantChatView chat = attached();
-        float d = chat.getResources().getDisplayMetrics().density;
-        layout(chat, Math.round(360 * d), Math.round(390 * d));
-        assertTrue(chat.botCellDp() > 0f);
-        assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
-        // Half that size is too small to read: over the keyboard there is none, and no gap for one.
-        chat.setKeyboardUp(true);
-        layout(chat, Math.round(360 * d), Math.round(230 * d));
-        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
-        assertEquals(0, chat.bandHeightPx());
-        assertEquals(0f, chat.sheet().cellPx(), 0f);
-        chat.setKeyboardUp(false);
-        layout(chat, Math.round(360 * d), Math.round(390 * d));
-        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
-        assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
-    }
-
-    /** The phone was turned with the keyboard up, so no measure at rest has told the page's height yet. */
-    @Test
-    public void aRideDownTellsThePageItsHeightForTheNextRideUp() {
-        AssistantChatView chat = attached();
-        float d = chat.getResources().getDisplayMetrics().density;
-        int w = Math.round(411 * d), tall = Math.round(700 * d), low = Math.round(400 * d);
-        chat.setKeyboardUp(true);
-        layout(chat, w, low);
-        chat.setRideCutPx(tall - low);
-        chat.setKeyboardUp(false);
-        layout(chat, w, tall);
-        float cell = chat.sheet().cellPx();
-        chat.setRideCutPx(0);
-        chat.setKeyboardUp(true);
-        layout(chat, w, low);
-        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
-        assertEquals("half the face of the whole page", chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
-        assertTrue(cell + " " + chat.sheet().cellPx(), chat.sheet().cellPx() > 0.4f * cell);
     }
 
     private static void drag(View view, int px) {
@@ -390,7 +261,7 @@ public class AssistantChatViewTest {
             assertEquals("they end at the row's end", width, dont.getRight());
             assertEquals("and at its foot", row.getMeasuredHeight(), dont.getBottom());
             int gap = width == 1000 ? dont.getLeft() - run.getRight() : dont.getTop() - run.getBottom();
-            assertEquals("one gap apart", AssistantUi.dp(activity, 2), gap);
+            assertEquals("one gap apart", AssistantUi.dp(activity, 6), gap);
         }
     }
 
@@ -447,7 +318,7 @@ public class AssistantChatViewTest {
         if (tapped != null) tap(chat, tapped);
         layout(chat, chat.getWidth(), chat.getHeight());
         StringBuilder out = new StringBuilder();
-        for (TextView view : seen(chat.thread())) out.append(out.length() == 0 ? "" : " | ").append(view.getText());
+        for (TextView view : seen(chat.thread())) if (view.length() > 0) out.append(out.length() == 0 ? "" : " | ").append(view.getText());
         return out.toString();
     }
 
@@ -496,13 +367,14 @@ public class AssistantChatViewTest {
         rc.generatingId = 2;
         rc.job = job;
         rc.terminalTakes = rc.terminalShows = true;
+        rc.opened = java.util.Collections.singletonMap("j2", true);
         List<AssistantMessage> messages = Arrays.asList(user(1, "build it"), answer(2, "Now.", AssistantMessage.STATE_STREAMING, null));
         chat.adapter().submit(AssistantRows.build(messages, -1, rc));
         float d = chat.getResources().getDisplayMetrics().density;
         layout(chat, Math.round(360 * d), Math.round(700 * d));
-        String titled = "build it | Running 4 commands | two | three | four";
+        String titled = "build it | Running 4 commands | Now. | one | two | three | four";
         assertEquals(titled, said(chat, null));
-        assertEquals("one that ended opens in its place", "build it | Running 4 commands | two | printed | three | four", said(chat, "two"));
+        assertEquals("one that ended opens in its place", "build it | Running 4 commands | Now. | one | two | printed | three | four", said(chat, "two"));
         assertEquals(titled, said(chat, "two"));
         assertEquals(0, opened[0]);
         assertEquals(titled, said(chat, "four"));
@@ -577,9 +449,9 @@ public class AssistantChatViewTest {
 
     private String swapped = "";
 
-    /** Seen on a phone: over a bright wallpaper a card that is an edge alone cannot be read. */
+    /** Seen on a phone: over a bright wallpaper a card that is an edge alone cannot be read. It has the ground the others have. */
     @Test
-    public void whatIsAnEdgeStandsOnSolidGroundToo() {
+    public void whatIsAnEdgeStandsOnTheOthersGroundToo() {
         AssistantRows.Context context = new AssistantRows.Context();
         AssistantChatView chat = worked(ran(AssistantJob.NONE, AssistantJob.Kind.PROGRAM, "rm -r x", AssistantJob.State.REFUSED, ""), context);
         said(chat, chat.getContext().getString(com.termux.R.string.assistant_job_refused));
@@ -587,14 +459,15 @@ public class AssistantChatViewTest {
         chat.thread().findViewsWithText(found, "rm -r x", View.FIND_VIEWS_WITH_TEXT);
         View card = found.get(0);
         while (!(card.getBackground() instanceof AssistantGround)) card = (View) card.getParent();
-        assertEquals(255, android.graphics.Color.alpha(((AssistantGround) card.getBackground()).fill()));
+        AssistantUi.Palette p = AssistantUi.Palette.read(new View(themed()));
+        assertEquals(p.stepLook, ((AssistantGround) card.getBackground()).fill());
 
         context.queued = java.util.Collections.singletonList(new AssistantEngine.Sent("and this?", java.util.Collections.emptyList()));
         chat = worked(AssistantJob.NONE, context);
         found.clear();
         chat.thread().findViewsWithText(found, "and this?", View.FIND_VIEWS_WITH_TEXT);
         android.graphics.drawable.GradientDrawable bubble = (android.graphics.drawable.GradientDrawable) found.get(0).getBackground();
-        assertEquals(255, android.graphics.Color.alpha(bubble.getColor().getDefaultColor()));
+        assertEquals(p.bubble, bubble.getColor().getDefaultColor());
     }
 
     /** Seen in a review: only a step that printed something could be opened, and the way to the terminal is under it. */
@@ -831,7 +704,8 @@ public class AssistantChatViewTest {
             for (int i = 0; i < 80; i++) drag(chat.thread(), 100);
             String last = longOne ? "line 59" : "yes";
             int foot = topOf(chat, last);
-            if (longOne) assertTrue("its end is at the page's foot: " + foot, foot > h - 120 * d);
+            // Over the field, which has the chat's folder over its line.
+            if (longOne) assertTrue("its end is at the page's foot: " + foot, foot > h - 215 * d);
             else assertEquals("a short one has the room", top, topOf(chat, "And this?"));
             layout(chat, w, h);
             assertEquals("and stays there", foot, topOf(chat, last));
@@ -968,36 +842,27 @@ public class AssistantChatViewTest {
         return chat;
     }
 
-    /** ADR 0092 §1: no row under an answer. What it ends with stands beside its last words, or under what is as wide as the bubble. */
-    @Test
-    public void anAnswersEndStandsBesideItsLastWordsWhereTheyLeaveIt() {
-        String full = String.join(" ", java.util.Collections.nCopies(40, "words"));
-        Object[][] all = {
-            {"Done.", true}, {"One.\n\nTwo.", true}, {"- one\n- two", true}, {full + " and.", null}, {"Run it:\n\n```sh\nls\n```", false},
-            {"| a | b |\n|---|---|\n| 1 | 2 |", false}, {"One.\n\n---", false}, {"\u0645\u0631\u062d\u0628\u0627", false}};
-        for (Object[] each : all) {
-            AssistantAnswerBubble bubble = bubble(answered((String) each[0], NO_ACTIONS).thread());
-            String of = String.valueOf(each[0]);
-            if (each[1] != null) assertEquals(of, each[1], bubble.endsBeside());
-            assertTrue(of, bubble.end.getRight() <= bubble.getWidth() && bubble.end.getLeft() >= 0);
-            assertTrue(of + ": within the bubble, or over its edge by no more than a finger's reach",
-                bubble.end.getBottom() <= bubble.getHeight() + AssistantUi.dp(bubble, 10));
-            assertEquals(View.VISIBLE, bubble.copy.getVisibility());
-            assertTrue(bubble.took.getText().toString().startsWith("3"));
-        }
+    private static View described(View in, int words) {
+        ArrayList<View> found = new ArrayList<>();
+        in.findViewsWithText(found, in.getContext().getString(words), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        return found.stream().filter(View::isShown).findFirst().orElse(null);
     }
 
-    /** Where the end stands beside the last line it is over no letter of it. */
+    /** ADR 0099: an answer is its words in a bubble, no wider than they need, and under that how long it took, Copy and its menu. */
     @Test
-    public void anAnswersEndCoversNoneOfItsWords() {
-        for (int n = 1; n < 30; n++) {
-            AssistantAnswerBubble bubble = bubble(answered(String.join(" ", java.util.Collections.nCopies(n, "word")), NO_ACTIONS).thread());
-            TextView words = (TextView) bubble.column.getChildAt(0);
-            android.text.Layout lines = words.getLayout();
-            int last = lines.getLineCount() - 1;
-            float ends = words.getLeft() + lines.getLineRight(last);
-            if (bubble.endsBeside()) assertTrue(n + " words", bubble.end.getLeft() + bubble.took.getLeft() + bubble.took.getPaddingLeft() >= ends);
-            else assertTrue(n + " words", bubble.end.getTop() >= words.getTop() + lines.getLineBaseline(last));
+    public void anAnswerIsABubbleWithItsEndUnderIt() {
+        String full = String.join(" ", java.util.Collections.nCopies(40, "words"));
+        int last = 0;
+        for (String each : new String[] {"Done.", full, "Run it:\n\n```sh\nls\n```", "| a | b |\n|---|---|\n| 1 | 2 |", "\u0645\u0631\u062d\u0628\u0627"}) {
+            AssistantChatView chat = answered(each, NO_ACTIONS);
+            AssistantAnswerBubble bubble = bubble(chat.thread());
+            View end = (View) described(chat.thread(), com.termux.R.string.assistant_answer_actions).getParent();
+            assertTrue(each, described(end, com.termux.R.string.assistant_copy) != null);
+            assertTrue(each, bubble.getWidth() <= chat.thread().getWidth() * .93f);
+            assertTrue(each, end.getTop() >= bubble.getBottom());
+            assertTrue(each, visibleText(end, "3.2\u00a0s") != null || ((TextView) ((ViewGroup) end).getChildAt(0)).getText().toString().startsWith("3"));
+            if (each.equals("Done.")) last = bubble.getWidth();
+            else if (each.equals(full)) assertTrue(bubble.getWidth() > 2 * last);
         }
     }
 
@@ -1025,7 +890,7 @@ public class AssistantChatViewTest {
         bubble.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now + 20, android.view.MotionEvent.ACTION_MOVE, x, y + 200f, 0));
         ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
         assertEquals(1, held.size());
-        bubble.more.performClick();
+        described(chat.thread(), com.termux.R.string.assistant_answer_actions).performClick();
         assertEquals("", held.get(1).words);
 
         held.get(0).select.run();
@@ -1039,7 +904,7 @@ public class AssistantChatViewTest {
         assertEquals(View.VISIBLE, bubble.column.getVisibility());
     }
 
-    /** The thoughts have no row of their own until they are asked for; then they stand over the words, in the same bubble's column. */
+    /** The thoughts have no row of their own until they are asked for; then they stand over the words. */
     @Test
     public void whatAnAnswerThoughtShowsOnceAskedFor() {
         AssistantChatView chat = attached();
@@ -1097,50 +962,6 @@ public class AssistantChatViewTest {
         }
     }
 
-    /** ADR 0092 §2: the face is the page's while it is empty, and the field's as soon as there is something to read. */
-    @Test
-    public void theFaceGoesToTheFieldOnceThereIsSomethingToRead() {
-        AssistantChatView chat = attached();
-        float d = chat.getResources().getDisplayMetrics().density;
-        for (boolean empty : new boolean[] {true, false, true}) {
-            chat.showEmpty(empty);
-            for (int i = 0; i < 20; i++) {
-                layout(chat, Math.round(360 * d), Math.round(700 * d));
-                ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
-            }
-            assertEquals(!empty, chat.face().isInField());
-            assertFalse(chat.face().isOnItsWay());
-            assertEquals(empty ? View.GONE : View.VISIBLE, chat.composer().face().getVisibility());
-        }
-    }
-
-    @Test
-    public void aKeyboardThatDoesNotRideMovesTheFaceThoughTheAnswerKeepsGrowing() {
-        AssistantChatView chat = attached();
-        float d = chat.getResources().getDisplayMetrics().density;
-        int w = Math.round(411 * d), h = Math.round(700 * d);
-        layout(chat, w, h);
-        chat.setKeyboardUp(true);
-        for (int i = 0; i < 12; i++) {
-            layout(chat, w, h);
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
-        }
-        layout(chat, w, h);
-        assertTrue(chat.botCellDp() > 0f);
-        assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
-    }
-
-    @Test
-    public void recentChatsShowAtMostThreeRowsAndNoneWithoutChats() {
-        AssistantChatView chat = newChat();
-        chat.setRecent(Arrays.asList(
-            new AssistantChatView.Recent(1, "A", "Today"), new AssistantChatView.Recent(2, "B", "Today"),
-            new AssistantChatView.Recent(3, "C", "Today"), new AssistantChatView.Recent(4, "D", "Today")));
-        assertEquals(3, chat.recentRowCount());
-        chat.setRecent(new ArrayList<>());
-        assertEquals(0, chat.recentRowCount());
-    }
-
     @Test
     public void theLineAboutThisPhoneShowsOnlyForAModelOnIt() {
         AssistantChatView chat = newChat();
@@ -1163,28 +984,40 @@ public class AssistantChatViewTest {
         return null;
     }
 
-    /** ADR 0092 \u00a77: what the answer made stands in its bubble; what it only changed, or is gone, does not. */
+    private static final AssistantJob.Earlier KEPT = new AssistantJob.Earlier("/h/app.js", "1", "", false), BACK = new AssistantJob.Earlier("/h/app.js", "1", "", true);
+
+    private static <V extends View> V find(View in, Class<V> kind) {
+        if (kind.isInstance(in)) return kind.cast(in);
+        for (int i = 0; in instanceof ViewGroup && i < ((ViewGroup) in).getChildCount(); i++) {
+            V found = find(((ViewGroup) in).getChildAt(i), kind);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** Each file with what came and went in it, in the order they were first changed; two of a name say their folders. */
     @Test
-    public void whatAnAnswerMadeStandsUnderItsWords() throws Exception {
+    public void whatAnAnswerChangedStandsUnderItsWords() throws Exception {
         java.io.File dir = home();
         List<String> did = new ArrayList<>();
         AssistantThreadAdapter.Actions actions = new AssistantThreadAdapter.Actions() {
             @Override public void copy(@NonNull String text) { }
             @Override public void retry(long messageId) { }
             @Override public void openFile(@NonNull java.io.File file) { did.add("open " + file.getName()); }
-            @Override public void openFolderOf(@NonNull java.io.File file) { did.add("go " + file.getName()); }
+            @Override public void showChanges(long messageId, @NonNull String path) { did.add("changes of " + messageId + " " + new java.io.File(path).getName()); }
+            @Override public void onFile(@NonNull View at, @NonNull java.io.File file) { did.add("held " + file.getName()); }
             @Override public java.io.File fileNamed(@NonNull String said, @NonNull java.util.Collection<String> made) {
                 return AssistantFiles.named(said, made, path -> null);
             }
         };
         AssistantJob job = AssistantJob.NONE;
-        String[] names = {"site/index.html", "docs/index.html", "a.css", "b.js", "c.md", "gone.txt", "changed.txt"};
+        String[] names = {"site/index.html", "docs/index.html", "c.md", "changed.txt", "c.md"};
         for (String name : names) {
             java.io.File file = new java.io.File(dir, name);
             file.getParentFile().mkdirs();
-            if (!name.startsWith("gone")) assertTrue(file.createNewFile());
+            file.createNewFile();
             boolean edits = name.startsWith("changed");
-            job = job.with((edits ? "edit " : "write ") + name + (edits ? "\n- x\n+ y" : ""), AssistantJob.State.RUNNING, null, 0, false,
+            job = job.with((edits ? "edit " : "write ") + name + (edits ? "\n- x\n+ y" : "\n+ z"), AssistantJob.State.RUNNING, null, 0, false,
                 AssistantJob.Kind.FILE, 0, false).lastIn(file.getPath()).lastCounts(edits ? 1 : 4, edits ? 1 : 0).lastBecame(AssistantJob.State.DONE, 0, "");
         }
         AssistantChatView chat = new AssistantChatView(themed(), AssistantUi.Palette.read(new View(themed())), actions);
@@ -1195,22 +1028,66 @@ public class AssistantChatViewTest {
         chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "go"), answer), -1, new AssistantRows.Context()));
         layout(chat, Math.round(360 * d), Math.round(900 * d));
         AssistantAnswerBubble bubble = bubble(chat.thread());
-        AssistantFilesView made = bubble.made;
-        assertEquals("three, and that there are more", 4, made.getChildCount());
-        assertEquals("site/index.html, 4 lines", made.getChildAt(0).getContentDescription());
-        assertEquals("docs/index.html, 4 lines", made.getChildAt(1).getContentDescription());
-        assertEquals("a.css, 4 lines", made.getChildAt(2).getContentDescription());
-        assertTrue("within the bubble", made.getLeft() > 0 && made.getRight() < bubble.getWidth() && made.getBottom() < bubble.getHeight());
-        assertTrue("under what the answer ends with", made.getTop() >= bubble.end.getBottom() - AssistantUi.dp(made, 10));
-        made.getChildAt(2).performClick();
-        ((ViewGroup) made.getChildAt(2)).getChildAt(2).performClick();
+        AssistantFilesView made = find(chat.thread(), AssistantFilesView.class);
+        ViewGroup tiles = (ViewGroup) made.getChildAt(0);
+        List<String> said = new ArrayList<>();
+        for (int i = 0; i < tiles.getChildCount(); i++) said.add(tiles.getChildAt(i).getContentDescription().toString());
+        assertEquals(Arrays.asList("site/index.html, +4", "docs/index.html, +4", "c.md, +8", "changed.txt, +1 \u22121"), said);
+        assertTrue("under the words", made.getTop() >= bubble.getBottom());
+        assertTrue("they go on past the thread's side", tiles.getWidth() > made.getWidth() && made.getWidth() > chat.thread().getWidth() - 2 * d);
+        tiles.getChildAt(3).performClick();
+        tiles.getChildAt(2).performLongClick();
         TextView words = (TextView) bubble.column.getChildAt(0);
         ((android.text.Spanned) words.getText()).getSpans(0, words.length(), AssistantMarkdown.FileSpan.class)[0].onClick(words);
-        assertEquals(Arrays.asList("open a.css", "go a.css", "open c.md"), did);
-        made.getChildAt(3).performClick();
-        assertEquals("all but the one that is gone and the one that was there", 5, made.getChildCount());
-        layout(chat, Math.round(360 * d), Math.round(900 * d));
-        assertTrue(made.getBottom() < bubble.getHeight());
+        assertEquals(Arrays.asList("changes of 2 changed.txt", "held c.md", "open c.md"), did);
+    }
+
+    /** All the changes stand in the thread's place, and leave it as it was. */
+    @Test
+    public void theChangesTakeTheThreadsPlaceUntilTheyAreClosed() throws Exception {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        java.io.File file = java.io.File.createTempFile("app", ".js", home());
+        AssistantJob once = AssistantJob.NONE.with("edit app.js\n- old\n+ new", AssistantJob.State.RUNNING, null, 0, false, AssistantJob.Kind.FILE, 0, false)
+            .lastIn(file.getPath()).lastCounts(1, 1).lastBecame(AssistantJob.State.DONE, 0, "");
+        java.util.function.Function<AssistantJob, List<AssistantRows.Row>> rows = job -> AssistantRows.build(Arrays.asList(user(1, "go"),
+            new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Done.", AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null, null, null, job.toJson())),
+            -1, new AssistantRows.Context());
+        List<String> did = new ArrayList<>();
+        chat.setListener(new AssistantChatView.Listener() {
+            @Override public void onSumUp() { }
+            @Override public void onReads(boolean on) { }
+            @Override public void onQuestions(@NonNull View at) { }
+            @Override public void onReviews(boolean on) { did.add("reviews " + on); }
+            @Override public void onOpenPage() { }
+        });
+        AssistantChangesView.Listener does = new AssistantChangesView.Listener() {
+            @Override public void swap(long messageId, @NonNull AssistantJob.Change change) { did.add("swap " + change.turns()); }
+            @Override public void open(@NonNull java.io.File each) { did.add("open"); }
+            @Override public void held(@NonNull View at, @NonNull java.io.File each) { did.add("held"); }
+        };
+        chat.submit(rows.apply(once.earlier(0, KEPT)));
+        chat.showEmpty(false);
+        chat.showChanges(7, file.getPath(), does);
+        assertFalse("an answer that is not there changed nothing", chat.isReviewing());
+        chat.showChanges(2, file.getPath(), does);
+        layout(chat, Math.round(360 * d), Math.round(700 * d));
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        AssistantChangesView changes = find(chat, AssistantChangesView.class);
+        assertTrue(chat.isReviewing() && changes.isShown() && !chat.thread().isShown());
+        ArrayList<View> back = new ArrayList<>();
+        changes.findViewsWithText(back, chat.getContext().getString(com.termux.R.string.assistant_skill_put_back), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        back.get(0).performClick();
+        // The file is back: the same page says so, and the arrow leads the other way.
+        chat.submit(rows.apply(once.earlier(0, BACK)));
+        back.clear();
+        changes.findViewsWithText(back, chat.getContext().getString(com.termux.R.string.assistant_card_apply), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        assertEquals(1, back.size());
+        assertTrue(visibleText(changes, chat.getContext().getString(com.termux.R.string.assistant_card_undone)) != null);
+        chat.closeChanges();
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertTrue(chat.thread().isShown() && chat.thread().getAlpha() == 1f && find(chat, AssistantChangesView.class) == null);
+        assertEquals(Arrays.asList("reviews true", "swap [0]", "reviews false"), did);
     }
 
     /** What the user was to choose and what they said to it are one: they stand at the top together, and a tap was no question. */
@@ -1243,5 +1120,28 @@ public class AssistantChatViewTest {
         assertTrue(said(worked(job), "edit app.js").contains(" | - old\n+ new | Open"));
         assertTrue(file.delete());
         assertFalse(said(worked(job), "edit app.js").contains("Open"));
+    }
+
+    /** In the Dock the button that opens the page stands beside the running steps' one line, however long the command in it is. */
+    @Test
+    public void theRunningLineEndsBeforeTheButtonAtItsSide() {
+        AssistantUi.Palette palette = AssistantUi.Palette.read(new View(themed()));
+        palette.plain = true;
+        AssistantJob job = AssistantJob.NONE.with("ls", AssistantJob.State.RUNNING, null, 0, false).lastBecame(AssistantJob.State.DONE, 0, "a")
+            .with("for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do echo tick $i; sleep 1; done",
+                AssistantJob.State.RUNNING, null, 0, false);
+        AssistantMessage answer = new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_STREAMING, null, 2,
+            null, null, null, null, null, null, null, job.toJson());
+        List<AssistantRows.Row> rows = AssistantRows.build(Arrays.asList(user(1, "go"), answer), 2, new AssistantRows.Context());
+        AssistantRows.Row last = rows.get(rows.size() - 1);
+        assertEquals(AssistantRows.Type.JOB, last.type);
+        assertTrue("its steps are one line", last.hides());
+        assertFalse(last.hasActions());
+        AssistantChatView chat = new AssistantChatView(themed(), palette, NO_ACTIONS);
+        chat.adapter().submit(rows);
+        float d = chat.getResources().getDisplayMetrics().density;
+        layout(chat, Math.round(360 * d), Math.round(500 * d));
+        View line = chat.thread().getChildAt(chat.thread().getChildCount() - 1);
+        assertTrue(line.getRight() <= chat.thread().getWidth() - chat.thread().getPaddingRight() - 31 * d + 1);
     }
 }

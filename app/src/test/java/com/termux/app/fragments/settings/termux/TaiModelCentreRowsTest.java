@@ -266,7 +266,10 @@ public class TaiModelCentreRowsTest {
         assertEquals("Whisper Base · English",
             TaiModelCentreFragment.centreName("whisper-acft-base-en", "Whisper ACFT Base (English)", null, true));
         assertEquals("Parakeet · Many languages",
+            TaiModelCentreFragment.centreName("parakeet-redux", "Parakeet", null, true));
+        assertEquals("the one before it", "Parakeet v3 · Many languages",
             TaiModelCentreFragment.centreName("parakeet-tdt-0.6b-v3", "Parakeet TDT 0.6B v3", null, true));
+        assertEquals("TinyASR", TaiModelCentreFragment.centreName("tinyasr", "TinyASR", null, true));
         assertEquals("Gemma 4 E2B IT", TaiModelCentreFragment.centreName("gemma", "Gemma 4 E2B IT", null, false));
     }
 

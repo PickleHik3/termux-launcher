@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.journal.EditJournal;
 import com.termux.app.overview.PagesJournal;
@@ -22,11 +23,14 @@ import com.termux.app.things.AddItem;
 import com.termux.app.things.AddTarget;
 import com.termux.app.things.ThingIds;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 /**
  * The Add sheet's adds and replacements on Home, through the real pane controller and host: a
@@ -193,6 +197,25 @@ public class WidgetAddReplaceUndoTest {
         assertEquals(0, f.repository.records().size());
     }
 
+    /** The same with a widget still selected: closing its session ends the visit's edits, and the id still goes back. */
+    @Test public void leavingWithAWidgetSelectedGivesTheHeldWidgetsIdBackToo() {
+        Fixture f = new Fixture();
+        int clock = f.putBuiltin(new WidgetCellRect(2, 2, 3, 3), 0);
+        f.renderAndLayout();
+        f.open();
+        f.target().place(configured(), null);
+        int platform = f.platform.lastConfigureId;
+        f.configureResult(platform, Activity.RESULT_OK);
+        f.journal.revertAsStep();
+        assertTrue("the clock is selected", org.robolectric.util.ReflectionHelpers.callInstanceMethod(f.controller,
+            "selectForThing", org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, clock)));
+
+        f.controller.thingProvider().attach(null);
+
+        assertTrue(f.platform.deleted.contains(platform));
+        assertNotNull(f.repository.get(clock));
+    }
+
     @Test public void comingBackToTheAppKeepsWhatARevertHolds() {
         Fixture f = new Fixture();
         f.renderAndLayout();
@@ -269,7 +292,35 @@ public class WidgetAddReplaceUndoTest {
      * and leaving are Home as it opened.
      */
     @Test public void anyMixOfChangesGoesBackToHomeAsItWas() throws Exception {
-        for (int seed = 0; seed < 60; seed++) new Mix(seed).run();
+        for (int seed = 0; seed < 60; seed++) new Mix(seed, null).run();
+    }
+
+    @Rule public final TemporaryFolder tmp = new TemporaryFolder();
+
+    /**
+     * The same with every other kind of change in between, on the one journal: the Dock, the
+     * keyboard's keys, the Looks, and photos, shaders and the frame rate on the Wallpaper card. Each
+     * Undo is everything as it was before that step, Revert and leaving everything as it opened.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU, qualifiers = "w411dp-h891dp-xxhdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void anyMixOfEveryKindGoesBackToHowItWas() throws Exception {
+        java.util.Map<String, Integer> made = new java.util.TreeMap<>();
+        for (int seed = 0; seed < 12; seed++) {
+            Mix mix = new Mix(seed, tmp.newFolder());
+            try {
+                mix.run();
+            } finally {
+                if (mix.others != null) mix.others.close();
+            }
+            mix.made.forEach((kind, steps) -> made.merge(kind, steps, Integer::sum));
+        }
+        // A kind no mix made a step of says nothing by being green.
+        for (String kind : new String[] {EditJournal.DOMAIN_WIDGETS, EditJournal.DOMAIN_PAGES, EditJournal.DOMAIN_DOCK,
+            "keys", EditJournal.DOMAIN_LOOKS, EditJournal.DOMAIN_WALLPAPER}) {
+            assertTrue(kind + " in " + made, made.getOrDefault(kind, 0) >= 3);
+        }
     }
 
     private static final class Mix {
@@ -297,9 +348,19 @@ public class WidgetAddReplaceUndoTest {
         /** The pages that held only that. */
         final java.util.Set<String> spent = new java.util.HashSet<>();
         int named;
+        /** The other kinds of change, for a mix of all of them; null for Home's own alone. */
+        OtherKinds others;
+        final java.io.File folder;
+        /** What the others held as edit mode opened, and before each step in the journal, by kind. */
+        java.util.Map<String, String> othersOpened;
+        final java.util.Map<Object, java.util.Map<String, String>> othersBefore = new java.util.IdentityHashMap<>();
+        /** How many steps the changes made, by kind. */
+        final java.util.Map<String, Integer> made = new java.util.TreeMap<>();
 
-        Mix(int seed) {
+        /** With a {@code folder}, the other kinds of change are in the mix and keep their files there. */
+        Mix(int seed, @Nullable java.io.File folder) {
             this.seed = seed;
+            this.folder = folder;
             random = new java.util.Random(seed);
         }
 
@@ -315,44 +376,91 @@ public class WidgetAddReplaceUndoTest {
             f.renderAndLayout();
             f.open();
             f.pages.attach(f.journal);
+            if (folder != null) {
+                others = new OtherKinds(Robolectric.buildActivity(Activity.class).setup().get(), folder, f.journal);
+            }
+            othersOpened = othersNow();
             opened = home();
             bare = opened.size() == 1 && opened.get(0)[1].equals("[]");
             told.append(text(opened));
             int count = 1 + random.nextInt(12);
+            if (others != null) count += random.nextInt(12);
             for (int i = 0; i < count; i++) change();
             java.util.List<String[]> changed = home();
+            java.util.Map<String, String> othersChanged = othersNow();
 
             tell("Revert");
             java.util.List<Object> steps = steps();
             EditJournal.RevertResult result = f.journal.revertAsStep();
+            settle();
             same(opened);
-            reverted(steps, changed);
+            sameOthers(othersOpened);
+            reverted(steps, changed, othersChanged);
             if (result != EditJournal.RevertResult.NOTHING) {
                 assertEquals(told.toString(), EditJournal.RevertResult.DONE, result);
                 assertEquals(told.toString(), 0, f.journal.changes());
-                if (!text(changed).equals(text(home()))) {
+                if (!text(changed).equals(text(home())) || !othersChanged.equals(othersNow())) {
                     tell("Undo of it");
-                    assertTrue(told.toString(), f.journal.undo());
+                    assertTrue(told.toString(), undone());
                     same(changed);
+                    sameOthers(othersChanged);
                     // Half of them go on to the first step; the others leave with their changes standing.
                     while (seed % 2 == 0 && f.journal.canUndo()) {
                         undo();
                         f.renderAndLayout();
                     }
+                    if (seed % 2 == 0) {
+                        same(opened);
+                        sameOthers(othersOpened);
+                    }
                 }
             }
             tell("leaving");
             assertTrue(told.toString(), f.journal.revert() != EditJournal.RevertResult.REFUSED);
+            settle();
             same(opened);
+            sameOthers(othersOpened);
         }
 
         void undo() throws Exception {
             tell("Undo");
             java.util.List<Object> steps = steps();
-            assertTrue(told.toString(), f.journal.undo());
+            assertTrue(told.toString(), undone());
             Object undone = steps.get(steps.size() - 1);
             java.util.List<String[]> was = before.get(undone);
             if (was != null) same(was);
+            if (othersBefore.containsKey(undone)) sameOthers(othersBefore.get(undone));
+        }
+
+        /** One Undo, and whether it took its step: a photo's says no and goes once the photo is back. */
+        boolean undone() throws Exception {
+            java.util.List<Object> steps = steps();
+            boolean now = f.journal.undo();
+            settle();
+            return now || !steps().contains(steps.get(steps.size() - 1));
+        }
+
+        void settle() throws Exception {
+            if (others != null) others.settle();
+            f.bar.showsWhatIsSo("mix " + seed + ": " + told);
+        }
+
+        java.util.Map<String, String> othersNow() {
+            return others == null ? java.util.Collections.emptyMap() : others.state();
+        }
+
+        void sameOthers(java.util.Map<String, String> was) {
+            java.util.Map<String, String> now = othersNow();
+            for (String kind : was.keySet()) {
+                assertEquals("mix " + seed + ", " + kind + ": " + told, was.get(kind), now.get(kind));
+            }
+        }
+
+        /** The kind of change {@code step}, an entry of the journal, is. */
+        String kind(Object step) throws Exception {
+            java.lang.reflect.Field id = step.getClass().getDeclaredField("id");
+            id.setAccessible(true);
+            return (String) id.get(step);
         }
 
         /** The rebuilt window's journal has entries of its own, in the same order. */
@@ -374,13 +482,24 @@ public class WidgetAddReplaceUndoTest {
             return new java.util.ArrayList<>((java.util.List<?>) entries.get(f.journal));
         }
 
-        /** A Revert came on top of {@code steps}, with Home as {@code was}. */
-        void reverted(java.util.List<Object> steps, java.util.List<String[]> was) throws Exception {
+        /** A Revert came on top of {@code steps}, with Home as {@code was} and the others as {@code othersWere}. */
+        void reverted(java.util.List<Object> steps, java.util.List<String[]> was,
+                      java.util.Map<String, String> othersWere) throws Exception {
             java.util.List<Object> now = steps();
-            boolean kept = now.containsAll(steps);
+            // The kinds whose steps cancelled out: those are let go, and what they held is not told.
+            java.util.Set<String> spentKinds = new java.util.HashSet<>();
+            for (Object step : steps) if (!now.contains(step)) spentKinds.add(kind(step));
+            for (Object step : steps) {
+                if (!othersBefore.containsKey(step)) continue;
+                java.util.Map<String, String> left = new java.util.TreeMap<>(othersBefore.get(step));
+                left.keySet().removeAll(spentKinds);
+                othersBefore.put(step, left);
+            }
+            for (Object step : now) if (!steps.contains(step)) othersBefore.put(step, othersWere);
+            boolean kept = !spentKinds.contains(EditJournal.DOMAIN_WIDGETS) && !spentKinds.contains(EditJournal.DOMAIN_PAGES);
             boolean told = true;
             for (Object step : steps) {
-                told &= now.contains(step);
+                told &= now.contains(step) || !home(step);
                 if (!told) before.remove(step);
                 // A page that went with its last widget comes back only with the widgets' steps, let go here.
                 else if (!kept && before.containsKey(step)) {
@@ -393,7 +512,30 @@ public class WidgetAddReplaceUndoTest {
             if (last != null && !steps.contains(last)) before.put(last, was);
         }
 
+        /** Whether {@code step} is one of Home's own, the widgets' or the pages'. */
+        boolean home(Object step) throws Exception {
+            return EditJournal.DOMAIN_WIDGETS.equals(kind(step)) || EditJournal.DOMAIN_PAGES.equals(kind(step));
+        }
+
         void change() throws Exception {
+            java.util.Map<String, String> othersWere = othersNow();
+            java.util.List<Object> steps = steps();
+            if (others == null || random.nextBoolean()) {
+                changeHome();
+                f.bar.showsWhatIsSo("mix " + seed + ": " + told);
+            } else {
+                java.util.List<String[]> was = home();
+                tell(others.change(random));
+                for (Object step : steps()) if (!steps.contains(step)) before.put(step, was);
+            }
+            for (Object step : steps()) {
+                if (steps.contains(step) || othersBefore.containsKey(step)) continue;
+                othersBefore.put(step, othersWere);
+                made.merge(kind(step), 1, Integer::sum);
+            }
+        }
+
+        void changeHome() throws Exception {
             java.util.List<String[]> was = home();
             java.util.List<Integer> ids = f.repository.pageIds();
             int pages = ids.size();
@@ -415,7 +557,17 @@ public class WidgetAddReplaceUndoTest {
                 case 2:
                     tell("add a widget on " + at);
                     f.controller.setCurrentPage(at);
-                    if (f.target().place(builtin(), null) == null) return;
+                    if (others != null && random.nextBoolean()) {
+                        boolean[] placed = {false};
+                        tell("with a Dock key, as one step");
+                        f.journal.grouped(() -> {
+                            placed[0] = f.target().place(builtin(), null) != null;
+                            others.dockKey(random);
+                        });
+                        if (!placed[0]) return;
+                    } else if (f.target().place(builtin(), null) == null) {
+                        return;
+                    }
                     widgetsMoved = true;
                     break;
                 case 3:
@@ -429,9 +581,12 @@ public class WidgetAddReplaceUndoTest {
                     if (f.journal.changes() > 0 && random.nextInt(4) == 0) {
                         tell("Revert");
                         java.util.List<Object> steps = steps();
+                        java.util.Map<String, String> othersWere = othersNow();
                         assertEquals(told.toString(), EditJournal.RevertResult.DONE, f.journal.revertAsStep());
+                        settle();
                         same(opened);
-                        reverted(steps, was);
+                        sameOthers(othersOpened);
+                        reverted(steps, was, othersWere);
                     } else {
                         undo();
                     }
@@ -460,7 +615,8 @@ public class WidgetAddReplaceUndoTest {
                     return;
                 }
                 default:
-                    if (f.journal.changes() == 0) return;
+                    // The other kinds carry their steps over a rebuild each in its own way.
+                    if (f.journal.changes() == 0 || others != null) return;
                     tell("rebuild");
                     rebuild();
                     same(was);
@@ -906,7 +1062,7 @@ public class WidgetAddReplaceUndoTest {
         WidgetPaneController rebuilt = f.newController();
         EditJournal journal = new EditJournal();
         rebuilt.thingProvider().attach(journal);
-        assertTrue("it waits on Android", awaiting(rebuilt));
+        assertTrue("it waits on Android", f.widgets.awaitsAnswer());
 
         // Android never answers: the reservation outlives its age and reconciliation ends it.
         java.lang.reflect.Field started = WidgetAddTransaction.class.getDeclaredField("startedAtMillis");
@@ -915,16 +1071,10 @@ public class WidgetAddReplaceUndoTest {
             - WidgetProviderReconcilePolicy.PENDING_MAX_AGE_MS - 1000L);
         f.widgets.reconcileProviders();
         assertNull(f.repository.pending());
-        assertFalse("the wait is over", awaiting(rebuilt));
+        assertFalse("the wait is over", f.widgets.awaitsAnswer());
         assertNotNull("the original stays", f.repository.get(old));
         assertNull(f.repository.get(fresh));
         assertEquals("and there is no step", 0, journal.size());
-    }
-
-    private static boolean awaiting(@NonNull WidgetPaneController pane) throws Exception {
-        java.lang.reflect.Field field = WidgetPaneController.class.getDeclaredField("awaitingExternal");
-        field.setAccessible(true);
-        return field.getBoolean(pane);
     }
 
     @Test public void failedCommitDoesNotResumeAsReplacement() {
@@ -971,6 +1121,7 @@ public class WidgetAddReplaceUndoTest {
         LauncherWidgetHostController widgets;
         WidgetPaneView pane;
         WidgetPaneController controller;
+        EditBarTold bar;
         EditJournal journal = new EditJournal();
         /** Home's pages by wall id, for the ones with a name. */
         final java.util.Map<Integer, String> names = new java.util.HashMap<>();
@@ -989,7 +1140,7 @@ public class WidgetAddReplaceUndoTest {
         WidgetPaneController newController() {
             pane = new WidgetPaneView(activity);
             activity.setContentView(pane);
-            return new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
+            WidgetPaneController made = new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
                 @Override public boolean reducedMotion() { return true; }
                 @Override public PagesJournal visitPages() { return pages; }
                 @Override public boolean isWidgetSurfaceShowing() { return true; }
@@ -1000,6 +1151,8 @@ public class WidgetAddReplaceUndoTest {
                     remove.run();
                 }
             });
+            bar = new EditBarTold(pane);
+            return made;
         }
 
         /** The window goes and comes back under edit mode, with everything read anew. */

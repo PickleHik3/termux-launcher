@@ -86,13 +86,13 @@ final class AgentLinks {
             if (end != null) end.cancel(false);
             link = links.get(agent.chatId);
         }
-        // It learns that when it starts.
-        boolean knows = link != null && java.util.Objects.equals(link.told(), tells);
+        // It learns that when it starts, and what it answers with.
+        boolean knows = link != null && java.util.Objects.equals(link.told(), tells) && link.answersWith(agent.model, agent.effort);
         if (link != null && !knows) link.close();
         if (link == null || !knows || !link.alive()) {
             File program = programs.find(agent.kind);
             if (program == null) throw new IOException(agent.kind.title + " is not installed.");
-            link = AgentLink.start(agent.kind, program, folder, agent.model, agent.session, own, tells, programs.starter(agent.chatId), programs::end);
+            link = AgentLink.start(agent.kind, program, folder, agent.model, agent.effort, agent.session, own, tells, programs.starter(agent.chatId), programs::end);
             synchronized (this) {
                 links.put(agent.chatId, link);
                 kinds.put(agent.chatId, agent.kind);

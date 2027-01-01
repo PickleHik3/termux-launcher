@@ -9,6 +9,7 @@ import android.os.Build;
 import com.google.android.material.color.utilities.Hct;
 import com.termux.app.chrome.ChromeInk;
 import com.termux.app.chrome.EvenOut;
+import com.termux.app.chrome.EvenOutEnds;
 import com.termux.app.chrome.GlassBackdropCache;
 import com.termux.app.chrome.OnGlass;
 import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
@@ -91,8 +92,7 @@ public class LegibilityContractTest {
             ? new GlassBackdropCache.Lightness(13.5d, 39.5d, 67.8d, Hct.from(250d, 6d, 39.5d).toInt())
             : new GlassBackdropCache.Lightness(40d, 75d, 95d, Hct.from(250d, 6d, 75d).toInt());
         EvenOut.Mapping mapping = EvenOut.map(stats, ceiling, polarity, level);
-        return EvenOut.worstEnd(EvenOut.bandEnds(mapping, Color.TRANSPARENT, Color.TRANSPARENT),
-            polarity);
+        return EvenOutEnds.of(mapping).worstFor(polarity);
     }
 
     private static int slotColor(Properties p, int slot) {

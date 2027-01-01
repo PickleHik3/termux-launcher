@@ -339,13 +339,6 @@ final class ReadingDrawer {
         mItemModel = glyph;
     }
 
-    /** Draws the Assistant's widget. */
-    @Nullable private DockAssistantDrawer mAssistant;
-
-    void setAssistantArt(@NonNull DockAssistantDrawer assistant) {
-        mAssistant = assistant;
-    }
-
     void setLineEndPx(float px) {
         mLineEndPx = px;
     }
@@ -375,12 +368,6 @@ final class ReadingDrawer {
         switch (form) {
             case MODEL_LINE:
                 if (mModel != null) mModel.draw(canvas, cell, mLineEndPx);
-                break;
-            case ASSISTANT_FACE:
-            case ASSISTANT_WORDS:
-                if (mAssistant != null) {
-                    mAssistant.draw(canvas, cell, form == DockItemForm.Form.ASSISTANT_WORDS, android.os.SystemClock.uptimeMillis());
-                }
                 break;
             case PLAIN:
                 drawPlainItem(canvas, block, cell, glyphs, clock, waiting, line);

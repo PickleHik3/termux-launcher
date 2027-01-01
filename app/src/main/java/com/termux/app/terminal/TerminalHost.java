@@ -37,11 +37,29 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     // --- Views and session ---
 
-    /** The terminal view the client's callbacks act on, i.e. the focused pane; null before one exists. */
+    /**
+     * The view of the terminal used last; null before one exists. It may be out of sight: on Home, behind a Linux
+     * window, on the Assistant's page. What a person types, pastes or asks for goes to {@link #typingView()}.
+     */
     @Nullable TerminalView focusedView();
 
-    /** The shell behind {@link #focusedView()}, or null when no pane holds one. */
+    /** The shell behind {@link #focusedView()}, used last and maybe out of sight, or null when no pane holds one. */
     @Nullable TerminalSession currentSession();
+
+    /**
+     * The terminal a key, a paste or a terminal's own action goes to now: the focused one of the Workspace in front,
+     * on Home the Float or widget that has the keys. Null where no terminal has them. The default is for a host that
+     * does not model places.
+     */
+    @Nullable default TerminalSession typingShell() {
+        return currentSession();
+    }
+
+    /** The view of {@link #typingShell()}. */
+    @Nullable default TerminalView typingView() {
+        TerminalSession shell = typingShell();
+        return shell == null ? null : viewForSession(shell);
+    }
 
     /** The one modifier state every extra-keys page shares; the terminal reads CTRL, ALT, SHIFT and FN from it. */
     @NonNull ExtraKeyModifiers extraKeyModifiers();
@@ -218,6 +236,15 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Read aloud was asked for with no voice on the phone: asks whether to download one. */
     default void askForReadAloudVoice() {}
 
+    /** Whether {@code shell}'s program gets its pane's sideways swipes; null while there is nothing to choose. */
+    @Nullable
+    default Boolean swipesToProgram(@NonNull TerminalSession shell) {
+        return null;
+    }
+
+    /** {@code shell}'s program gets its pane's sideways swipes, or they change window. */
+    default void setSwipesToProgram(@NonNull TerminalSession shell, boolean toProgram) {}
+
     /** Stops the reading the card shows, if any, and closes the card; no-op when it is down. */
     default void closeReadAloudCard() {}
 
@@ -294,7 +321,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** The split-pane model, or null before one exists. */
     @Nullable TerminalPaneController paneController();
-
 
     /**
      * Show one of the pane wall's places. Accepts a name (widgets, terminal, display) or a
@@ -379,9 +405,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
         /** Where {@code session} sits in the list, or -1 when it is not a row of its own. */
         int indexOf(@Nullable TerminalSession session);
-
-        /** The primary shell of the visible tab, which is what the drawer keys off. */
-        @Nullable TerminalSession currentTabPrimary();
 
         /** The name of {@code shell}'s session, or null when it is unnamed. */
         @Nullable String nameOf(@Nullable TerminalSession shell);
@@ -468,32 +491,10 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /**
      * What the terminal's default text stands on, which the palette's contrast is measured
      * against: {@link android.graphics.Color#TRANSPARENT} while the terminal stands on its own
-     * opaque background, otherwise the opaque composite a translucent pane shows — wallpaper, the
-     * launcher's dim, the pane's tint — averaged over the panes, one palette serving them all.
-     * Cheap: it reads what the chrome last measured and never samples.
+     * opaque background, otherwise what a window shows, its own background at the Windows Opacity
+     * over the mean of the wallpaper: one palette serves them all.
      */
     default int terminalTextGround() {
-        return android.graphics.Color.TRANSPARENT;
-    }
-
-    /**
-     * The ink the pane band decided on for {@link #terminalTextGround()}, weighing both inks
-     * against every pane; null while the terminal is opaque, before a pane is measured, or with
-     * the even-out stage off, when the palette judges the ground itself. The ground is the band's
-     * worst end for this ink, so the palette wears it as decided rather than judging it there.
-     */
-    @androidx.annotation.Nullable
-    default com.termux.app.chrome.ChromeInk.Polarity terminalBandPolarity() {
-        return null;
-    }
-
-    /**
-     * What the terminal's default text really stands on, which its contrast floor is held against
-     * ({@code TerminalView#setContrastBackdrop}): {@link android.graphics.Color#TRANSPARENT} while
-     * the terminal stands on its own opaque background, otherwise {@link #terminalTextGround()}
-     * with the panes' legibility veil over it. Cheap: it reads what the chrome last measured.
-     */
-    default int terminalTextSurface() {
         return android.graphics.Color.TRANSPARENT;
     }
 
@@ -503,18 +504,10 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     }
 
     /**
-     * Runs {@code listener} whenever {@link #terminalTextGround()} or
-     * {@link #terminalTextSurface()} may have moved: a wallpaper,
-     * opacity or tint change, a pane resized by the keyboard or a split. It can run from inside a
-     * draw, so it must only post. Null removes it.
+     * Runs {@code listener} whenever {@link #terminalTextGround()} may have moved with the wallpaper.
+     * It can run from inside a draw, so it must only post. Null removes it.
      */
     default void setTerminalTextGroundListener(@Nullable Runnable listener) {}
-
-    /**
-     * The ground a previous run measured, for {@link #terminalTextGround()} to answer until a pane
-     * is measured in this one; transparent when none ever was, and the nominal glass stands in.
-     */
-    default void seedTerminalTextGround(int ground) {}
 
     boolean toggleCursorTrail();
 

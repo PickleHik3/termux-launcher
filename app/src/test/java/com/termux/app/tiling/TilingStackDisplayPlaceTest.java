@@ -98,12 +98,12 @@ public class TilingStackDisplayPlaceTest {
         stack.addDisplayPlace(2);
         stack.goTo(Place.workspace(1));
 
-        assertTrue(stack.focusDown());
+        assertTrue(StackWalk.down(stack));
         assertEquals(Place.workspace(2), stack.current());
-        assertTrue(stack.focusDown());
+        assertTrue(StackWalk.down(stack));
         assertEquals(Place.workspace(3), stack.current());
-        assertFalse(stack.focusDown());
-        assertTrue(stack.focusUp());
+        assertFalse(StackWalk.down(stack));
+        assertTrue(StackWalk.up(stack));
         assertEquals(Place.workspace(2), stack.current());
     }
 

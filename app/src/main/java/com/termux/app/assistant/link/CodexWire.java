@@ -46,11 +46,16 @@ final class CodexWire extends AgentWire {
 
     @Override void open() throws IOException {
         out.send(json("id", HELLO, "method", "initialize", "params",
-            json("clientInfo", json("name", "termux_launcher", "title", "Termux Launcher", "version", "2"))));
+            json("clientInfo", client())));
         out.send(json("method", "initialized"));
         // What it is told here takes the place of what the user's settings tell it: those are read first.
         if (start.told != null) out.send(json("id", SETTINGS, "method", "config/read", "params", json("cwd", start.folder.getPath(), "includeLayers", false)));
         else thread(null);
+    }
+
+    /** What it is told of who starts it. */
+    static JSONObject client() {
+        return json("name", "termux_launcher", "title", "Termux Launcher", "version", "2");
     }
 
     /** Begins the conversation, or goes on with it. {@code told}: what it is told besides its own instructions; null for what the user's settings say. */
@@ -67,8 +72,13 @@ final class CodexWire extends AgentWire {
         interrupted = false;
         trouble = "";
         turn = "";
-        if (thread.isEmpty()) waits = text;
-        else out.send(json("id", ++asked, "method", "turn/start", "params", json("threadId", thread, "input", input(text))));
+        if (thread.isEmpty()) {
+            waits = text;
+            return;
+        }
+        JSONObject about = json("threadId", thread, "input", input(text));
+        if (start.effort != null) AgentCall.put(about, "effort", start.effort);
+        out.send(json("id", ++asked, "method", "turn/start", "params", about));
     }
 
     @NonNull
@@ -161,7 +171,11 @@ final class CodexWire extends AgentWire {
                 return null;
             }
         }
-        if (error != null) return interrupted ? AgentEnd.STOPPED : AgentEnd.failed(text(error, "message"));
+        if (error != null) {
+            AgentEnd failed = AgentEnd.failed(text(error, "message"));
+            if (unopened == null && (id == HELLO || id == THREAD)) unopened = failed;
+            return interrupted ? AgentEnd.STOPPED : failed;
+        }
         JSONObject result = in(message, "result");
         if (id == THREAD) {
             String text;

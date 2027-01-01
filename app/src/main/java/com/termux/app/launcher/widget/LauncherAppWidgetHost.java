@@ -14,6 +14,8 @@ import androidx.annotation.Nullable;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
+import com.termux.shared.theme.NightMode;
+
 /** Package-stable framework host. IDs survive activity recreation and app upgrades. */
 public final class LauncherAppWidgetHost extends AppWidgetHost {
     public static final int APPWIDGET_HOST_ID = 0x544C;
@@ -86,14 +88,12 @@ public final class LauncherAppWidgetHost extends AppWidgetHost {
     @NonNull
     static Context widgetContext(@NonNull Context context) {
         Context base = context.getApplicationContext();
-        int hostNight = context.getResources().getConfiguration().uiMode
-            & Configuration.UI_MODE_NIGHT_MASK;
-        int applicationUiMode = base.getResources().getConfiguration().uiMode;
-        if (hostNight != (applicationUiMode & Configuration.UI_MODE_NIGHT_MASK)) {
+        boolean night = NightMode.isNight(context);
+        if (night != NightMode.isNight(base)) {
             Configuration override = new Configuration();
             // Sparse override: every field left at its default is taken from the base.
             override.fontScale = 0;
-            override.uiMode = hostNight | (applicationUiMode & ~Configuration.UI_MODE_NIGHT_MASK);
+            override.uiMode = NightMode.forced(base.getResources().getConfiguration(), night).uiMode;
             base = base.createConfigurationContext(override);
         }
         return new ContextThemeWrapper(base, context.getTheme());

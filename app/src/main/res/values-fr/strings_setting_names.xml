@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="setting_home_ai_page_name">Page IA</string>
-    <string name="setting_home_ai_page_line">Ajoute l’Assistant comme page à gauche de votre première page d’accueil.</string>
+    <string name="setting_home_ai_page_line">Ajoute l’Assistant comme page à gauche de l’accueil et de vos Workspaces.</string>
     <string name="setting_home_label_size_line">Taille des noms sous les icônes et dossiers de l’accueil.</string>
     <string name="setting_home_label_two_lines_line">Permet à un nom long sous une icône de l’accueil de prendre une deuxième ligne.</string>
     <string name="setting_home_label_shadow_line">Ajoute une ombre douce aux noms de l’accueil, pour les lire sur un fond d’écran clair.</string>

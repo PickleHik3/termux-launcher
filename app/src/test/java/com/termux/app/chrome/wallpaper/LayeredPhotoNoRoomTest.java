@@ -14,10 +14,12 @@ import android.os.Build;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.ai.LayeredStore;
+import com.termux.app.chrome.HomeViewPolicy;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.WallCanvas;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -43,6 +45,9 @@ public class LayeredPhotoNoRoomTest {
     private static final int SCREEN_W = 1080;
     private static final int SCREEN_H = 2412;
 
+    /** How far down the photo the subject begins, of its height, and how far from its sides, of its width. */
+    private static float sTop = 0.35f, sSide = 0.2f;
+
     private static void png(File file, int w, int h, boolean subject) throws IOException {
         Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
@@ -50,7 +55,7 @@ public class LayeredPhotoNoRoomTest {
         if (subject) {
             Paint white = new Paint();
             white.setColor(Color.WHITE);
-            canvas.drawRect(w * 0.2f, h * 0.35f, w * 0.8f, h, white);
+            canvas.drawRect(w * sSide, h * sTop, w * (1f - sSide), h, white);
         }
         try (FileOutputStream out = new FileOutputStream(file)) {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
@@ -77,24 +82,64 @@ public class LayeredPhotoNoRoomTest {
     }
 
     /**
-     * The placement the activity builds for the managed picture pong held (1082 x 2412, home
-     * 0 0 1080 2412), panning, with the layers' margin rule: as {@code layeredPlacement}.
+     * The placement the activity builds for a picture as large as the screen, framed whole while it moved
+     * ({@code chosen}: Home shows it so; else with the room every place needs), panning, with the layers' margin rule:
+     * as {@code layeredPlacement}.
      */
-    private static LayeredPhotoPictures.Placement placementOnPong(int[] source) {
-        int[] home = {0, 0, 1080, 2412};
+    private static LayeredPhotoPictures.Placement placement(int screenW, int screenH, boolean chosen) {
+        WallCanvasRecord record = HomeViewPolicy.shown(HomeViewPolicy.Kind.LAYERED_PHOTO, true,
+            new WallCanvasRecord(screenW, screenH, new int[] {0, 0, screenW, screenH}, 0, 0, null, chosen),
+            screenW, screenH, screenW, screenH);
+        int[] home = record.home;
         WallCanvas.Layout layout = new WallCanvas.Layout();
-        WallCanvas.layout(1082, 2412, home, SCREEN_W, SCREEN_H, LayeredPhotoLayers::marginsInto,
+        WallCanvas.layout(screenW, screenH, home, screenW, screenH, LayeredPhotoLayers::marginsInto,
             new float[4], layout);
         int[] extents = new int[4];
         WallCanvas.frameExtentsInto(layout, true, extents);
         float[] part = new float[4];
-        WallCanvas.frameSourceInto(home, SCREEN_H, extents, part);
-        int frameW = SCREEN_W + extents[WallCanvas.LEFT] + extents[WallCanvas.RIGHT];
-        int frameH = SCREEN_H + extents[WallCanvas.TOP] + extents[WallCanvas.BOTTOM];
+        WallCanvas.frameSourceInto(home, screenH, extents, part);
+        int frameW = screenW + extents[WallCanvas.LEFT] + extents[WallCanvas.RIGHT];
+        int frameH = screenH + extents[WallCanvas.TOP] + extents[WallCanvas.BOTTOM];
         int[] homeInFrame = {extents[WallCanvas.LEFT], extents[WallCanvas.TOP],
             frameW - extents[WallCanvas.RIGHT], frameH - extents[WallCanvas.BOTTOM]};
-        return new LayeredPhotoPictures.Placement(frameW, frameH, 1082, 2412, PHOTO_W, PHOTO_H,
-            source, part, homeInFrame);
+        return new LayeredPhotoPictures.Placement(frameW, frameH, screenW, screenH, PHOTO_W, PHOTO_H,
+            new int[] {0, 0, PHOTO_W, PHOTO_H}, part, homeInFrame);
+    }
+
+    @After
+    public void theUsualSubject() {
+        sTop = 0.35f;
+        sSide = 0.2f;
+    }
+
+    /**
+     * A subject that fills nearly the whole photo, as a portrait does, on the largest screen and on a phone with
+     * little memory: the layers stay, within the budget, with a smaller patch where it takes that.
+     */
+    @Test
+    public void aLargeSubjectKeepsItsLayersWithinTheBudget() throws IOException {
+        sTop = 0.03f;
+        sSide = 0.03f;
+        File dir = madeFolder();
+        long full = LayeredPhotoPictureStore.BUDGET_BYTES;
+        long[][] phones = {{1080, 2400, full}, {1080, 2400, full * 3 / 4}, {1080, 2400, full / 2}, {1440, 3120, full},
+            {1440, 3120, full * 3 / 4}};
+        for (long[] phone : phones) {
+            String why = java.util.Arrays.toString(phone);
+            LayeredPhotoPictures.Placement placement = placement((int) phone[0], (int) phone[1], false);
+            LayeredPhotoPictures.Load load = LayeredPhotoPictures.load("lnoroom", dir, placement, phone[2]);
+            assertEquals(why, LayeredPhotoPictures.Status.MADE, load.status);
+            assertTrue(why, load.pictures.heldBytes() <= phone[2]);
+            assertTrue("it stands where the subject is: " + why, load.pictures.subjectBounds.width() > phone[0]);
+            boolean smaller = load.pictures.patch.getWidth() < load.pictures.subjectBounds.width();
+            if (smaller) {
+                Bitmap patch = load.pictures.patch.copy(Bitmap.Config.ARGB_8888, false);
+                assertEquals("whole behind the subject: " + why, 255,
+                    Color.alpha(patch.getPixel(patch.getWidth() / 2, patch.getHeight() / 2)));
+            }
+            assertEquals("only where it takes that: " + why, phone[2] < full || phone[0] > 1080, smaller);
+            load.pictures.recycle();
+        }
     }
 
     @Test
@@ -102,7 +147,7 @@ public class LayeredPhotoNoRoomTest {
         File dir = madeFolder();
         File framed = new File(dir.getParentFile(), "framed.png");
         assertTrue(LayeredPhotoWallpaper.frame(LayeredStore.photoIn(dir), framed, SCREEN_W,
-            SCREEN_H, false, new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)));
+            SCREEN_H, new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)));
         WallCanvasRecord record = WallCanvasRecord.read(framed, PHOTO_W, PHOTO_H);
         assertNotNull(record);
         assertEquals(0, record.source[WallCanvas.LEFT]);
@@ -112,8 +157,7 @@ public class LayeredPhotoNoRoomTest {
     @Test
     public void aMadeLayeredPhotoWithNoRoomLoadsItsLayers() throws IOException {
         File dir = madeFolder();
-        LayeredPhotoPictures.Placement placement =
-            placementOnPong(new int[] {0, 0, PHOTO_W, PHOTO_H});
+        LayeredPhotoPictures.Placement placement = placement(SCREEN_W, SCREEN_H, true);
         LayeredPhotoPictures.Load load = LayeredPhotoPictures.load("lnoroom", dir, placement,
             LayeredPhotoPictureStore.BUDGET_BYTES);
         assertEquals(LayeredPhotoPictures.Status.MADE, load.status);

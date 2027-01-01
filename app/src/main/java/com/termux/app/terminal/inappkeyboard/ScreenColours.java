@@ -65,7 +65,7 @@ public final class ScreenColours {
 
     /** The case of a screen effect these are the colours of; null for a window's. */
     @Nullable private final com.termux.app.chrome.RetroCase mCase;
-    /** The plastic's own Opacity, percent ({@link com.termux.app.chrome.RetroCase#keyboardBed}); 100 for a window's colours. */
+    /** The plastic's own Opacity, percent ({@link com.termux.app.chrome.RetroCase#slab}); 100 for a window's colours. */
     private final int mPlasticPercent;
 
     /**
@@ -109,6 +109,12 @@ public final class ScreenColours {
         }
     }
 
+    /** What is printed over the keys themselves: a pale case's are pale however its slab is printed. */
+    @ColorInt
+    int inkOverKeys() {
+        return mCase != null && mCase.light ? mCase.letter : ink;
+    }
+
     /** {@link #bed} as it is laid over the keyboard's own glass: see-through as far as the plastic is. */
     @ColorInt
     int bedLaid() {
@@ -119,7 +125,7 @@ public final class ScreenColours {
     @ColorInt
     private int laid(@ColorInt int colour) {
         return androidx.core.graphics.ColorUtils.setAlphaComponent(colour,
-            Math.round((colour >>> 24) * com.termux.app.chrome.RetroCase.keyboardBed(mPlasticPercent)));
+            Math.round((colour >>> 24) * com.termux.app.chrome.RetroCase.slab(mPlasticPercent)));
     }
 
     private ScreenColours(@NonNull com.termux.app.chrome.RetroCase worn, int opacityPercent) {
@@ -318,12 +324,12 @@ public final class ScreenColours {
 
     /** What the palette factory builds the keys from, at the user's key opacity. */
     @NonNull
-    InAppKeyboardPaletteFactory.GlassInputs inputs(int keyOpacityPercent, float density) {
+    InAppKeyboardPaletteFactory.GlassInputs inputs(int keyOpacityPercent, float density, double contrast) {
         return new InAppKeyboardPaletteFactory.GlassInputs("system",
             com.termux.app.chrome.GlassLook.SCHEME, new int[] {bed}, mCase != null
                 ? Math.round(100f * com.termux.app.chrome.RetroCase.keyboardKey(mPlasticPercent)) : keyOpacityPercent,
             InAppKeyboardPaletteFactory.TONE_ANY, !light, density, bed, mRoles, true,
-            mCase == null ? 0 : mCase.functionInk);
+            mCase == null ? 0 : mCase.functionInk, contrast);
     }
 
     /** Whether {@code other} looks the same: the picture moved, the colours did not. */

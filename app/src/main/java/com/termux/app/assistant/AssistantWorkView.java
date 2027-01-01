@@ -40,9 +40,7 @@ import java.util.Set;
 final class AssistantWorkView extends LinearLayout {
     /** Where an icon begins and where the words do, and the room at the end, dp. */
     private static final int ICON_START_DP = 14, WORDS_DP = 42, END_DP = 14, ICON_DP = 16;
-    /** The title's sign, and where it begins, dp. */
-    private static final int SIGN_DP = 20, SIGN_START_DP = 12;
-    private static final int TITLE_DP = 42, LINE_DP = 34, ONE_LINE_DP = 42, BUTTON_DP = 40, BUTTON_SIDE_DP = 12;
+    private static final int LINE_DP = 34, ONE_LINE_DP = 2 * AssistantThreadAdapter.PILL_DP, BUTTON_DP = 40, BUTTON_SIDE_DP = 12;
     /** Under the last line, dp: a coloured one does not reach the card's corners. */
     private static final int UNDER_DP = 6;
 
@@ -61,6 +59,8 @@ final class AssistantWorkView extends LinearLayout {
     private final TextView goes;
     private AssistantRows.Row row;
     private AssistantUi.Palette palette;
+    /** It is but a pill in the chat. */
+    private boolean folded;
 
     AssistantWorkView(@NonNull Context context, @NonNull AssistantThreadAdapter.Actions actions, @NonNull AssistantThreadAdapter.InPlace inPlace,
                       @NonNull Set<String> openSteps, @NonNull Set<Long> openThoughts, @NonNull java.util.function.IntConsumer ground) {
@@ -75,9 +75,6 @@ final class AssistantWorkView extends LinearLayout {
             @Override public void toTerminal(@NonNull String command) { actions.typeInTerminal(command); }
         };
         setOrientation(VERTICAL);
-        // While it rolls, its lines are lower than its new end.
-        setClipChildren(false);
-        setClipToPadding(false);
         title = new Title(context);
         title.setOnClickListener(v -> {
             if (row != null) actions.unfold(row, row.hides());
@@ -130,7 +127,6 @@ final class AssistantWorkView extends LinearLayout {
 
     void show(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
         boolean same = row != null && row.key.equals(r.key);
-        AssistantWork.Shows before = same ? row.shows : null;
         row = r;
         palette = p;
         AssistantWork did = r.did;
@@ -141,7 +137,7 @@ final class AssistantWorkView extends LinearLayout {
 
         // The way to the terminal stands under all of it. Where there is but one line, that opens to it, whatever it was.
         boolean opensTerminal = r.jobOpens && r.jobGoesTo == null && !r.jobLive && !r.opensUnder;
-        lines.begin(same && before == r.shows && r.jobLive);
+        lines.begin();
         boolean looksIn = titled && all;
         int fill = p.stepLook;
         for (int i = 0; i < r.stands.length; i++) {
@@ -169,19 +165,20 @@ final class AssistantWorkView extends LinearLayout {
             if (r.jobGoesTo != null) goes.setText(getContext().getString(R.string.assistant_job_go, r.jobGoesTo));
         }
         setPadding(0, 0, 0, titled && lines.getChildCount() > 0 && !opens ? dp(UNDER_DP) : 0);
-        float[] radii = AssistantThreadAdapter.corners(this, r.starts, r.ends, r.opensUnder);
-        AssistantThreadAdapter.ground(this, fill, radii);
+        // Folded, or one line, it is as wide as that; opened it is a card.
+        folded = !opens && !r.opensUnder && (titled ? lines.getChildCount() == 0 : !looksIn);
+        AssistantThreadAdapter.wrap(this, folded);
+        AssistantThreadAdapter.wrap(title, folded);
+        AssistantThreadAdapter.wrap(lines, folded);
+        float[] radii = AssistantThreadAdapter.corners(this, folded, r.opensUnder);
+        AssistantThreadAdapter.ground(this, p.plain && folded ? Color.TRANSPARENT : fill, radii);
+        title.stand(p.plain && folded);
         // What a finger lights keeps to the corners: the title is the card's top, and all of it while nothing stands under it.
         boolean alone = lines.getChildCount() == 0 && !opens;
         float[] top = radii.clone();
         if (!alone) java.util.Arrays.fill(top, 4, 8, 0f);
         title.setBackground(AssistantThreadAdapter.pressed(this, top));
         if (r.opensUnder) ground.accept(fill);
-    }
-
-    /** Whether its lines go to their new places by themselves, those that are gone included: its ground has to reach as far as they do. */
-    boolean rolls() {
-        return lines.rolls;
     }
 
     /** Opens or closes what has {@code key} in {@code open}, and the card with it. */
@@ -201,28 +198,33 @@ final class AssistantWorkView extends LinearLayout {
             super(context);
             setOrientation(HORIZONTAL);
             setGravity(Gravity.CENTER_VERTICAL);
-            setMinimumHeight(AssistantUi.dp(context, TITLE_DP));
-            setPaddingRelative(AssistantUi.dp(context, SIGN_START_DP), AssistantUi.dp(context, 6), AssistantUi.dp(context, END_DP), AssistantUi.dp(context, 6));
-            sign = new ImageView(context);
-            sign.setImageResource(R.drawable.ic_assistant_chevron);
-            sign.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LayoutParams sp = new LayoutParams(AssistantUi.dp(context, SIGN_DP), AssistantUi.dp(context, SIGN_DP));
-            sp.setMarginEnd(AssistantUi.dp(context, WORDS_DP - SIGN_START_DP - SIGN_DP));
-            addView(sign, sp);
+            setMinimumHeight(AssistantUi.dp(context, ONE_LINE_DP));
+            stand(false);
             says = AssistantUi.text(context);
             says.setSingleLine(true);
             says.setEllipsize(TextUtils.TruncateAt.END);
-            addView(says, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            addView(says, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             failed = AssistantUi.text(context);
             LayoutParams fp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             fp.setMarginStart(AssistantUi.dp(context, 12));
             addView(failed, fp);
+            sign = new ImageView(context);
+            sign.setImageResource(R.drawable.ic_assistant_chevron);
+            sign.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LayoutParams sp = new LayoutParams(AssistantUi.dp(context, AssistantThreadAdapter.FOLD_SIGN_DP), AssistantUi.dp(context, AssistantThreadAdapter.FOLD_SIGN_DP));
+            sp.setMarginStart(AssistantUi.dp(context, AssistantThreadAdapter.FOLD_GAP_DP));
+            addView(sign, sp);
+        }
+
+        /** {@code alone}: its words stand on no ground of their own, and begin where the text does. */
+        void stand(boolean alone) {
+            setPaddingRelative(alone ? 0 : AssistantUi.dp(getContext(), AssistantThreadAdapter.FOLD_SIDE_DP), 0, AssistantUi.dp(getContext(), AssistantThreadAdapter.FOLD_END_DP), 0);
         }
 
         void show(@NonNull AssistantWork did, boolean live, boolean open, boolean same, @NonNull AssistantUi.Palette p) {
             Context context = getContext();
             boolean touched = did.touched();
-            AssistantUi.bodySmall(says, touched ? p.stepOwnInk : p.onSurface);
+            AssistantUi.rowSmall(says, touched ? p.stepOwnInk : p.onSurfaceVariant);
             String words = did.title(getResources(), live);
             AssistantUi.setText(says, words);
             says.setContentDescription(touched ? words + ". " + context.getString(R.string.assistant_step_own) : null);
@@ -233,10 +235,10 @@ final class AssistantWorkView extends LinearLayout {
                 failed.setText(getResources().getQuantityString(R.plurals.assistant_work_failed, n, n));
             }
             sign.setColorFilter(p.onSurfaceVariant);
-            float turned = open ? 0f : -90f;
+            float turned = open ? 180f : 0f;
             sign.animate().cancel();
             if (same && this.open != open && isAttachedToWindow() && ValueAnimator.areAnimatorsEnabled()) {
-                sign.animate().rotation(turned).setDuration(AssistantThreadRide.MS).setInterpolator(AssistantChatFace.CURVE);
+                sign.animate().rotation(turned).setDuration(AssistantThreadRide.MS).setInterpolator(AssistantThreadRide.CURVE);
             } else {
                 sign.setRotation(turned);
             }
@@ -250,15 +252,10 @@ final class AssistantWorkView extends LinearLayout {
         }
     }
 
-    /**
-     * The lines, each with the view it had: a finger on one stays there. While the newest go on, the oldest leaves at the
-     * top and the rest go up to make room, instead of all being somewhere else at once.
-     */
+    /** The lines, each with the view it had: a finger on one stays there. */
     private static final class Lines extends LinearLayout {
         private final Map<String, View> byKey = new HashMap<>();
         private final Set<String> seen = new HashSet<>();
-        private final Map<View, Float> was = new HashMap<>();
-        private boolean rolls, rolled;
         private int at;
 
         Lines(@NonNull Context context) {
@@ -266,13 +263,9 @@ final class AssistantWorkView extends LinearLayout {
             setOrientation(VERTICAL);
         }
 
-        /** {@code rolls}: the same card goes on. */
-        void begin(boolean rolls) {
-            this.rolls = rolls && isLaidOut() && ValueAnimator.areAnimatorsEnabled();
+        void begin() {
             at = 0;
             seen.clear();
-            was.clear();
-            if (this.rolls) for (int i = 0; i < getChildCount(); i++) was.put(getChildAt(i), getChildAt(i).getY());
         }
 
         @NonNull
@@ -293,60 +286,8 @@ final class AssistantWorkView extends LinearLayout {
         }
 
         void end() {
-            for (int i = getChildCount() - 1; i >= at; i--) leaves(getChildAt(i));
+            for (int i = getChildCount() - 1; i >= at; i--) removeViewAt(i);
             byKey.keySet().retainAll(seen);
-            rolled = rolls;
-        }
-
-        private void leaves(@NonNull View view) {
-            Float top = was.get(view);
-            removeView(view);
-            if (!rolls || top == null) return;
-            getOverlay().add(view);
-            view.animate().translationYBy(-view.getHeight()).alpha(0f).setDuration(AssistantThreadRide.MS / 2)
-                .setInterpolator(AssistantChatFace.CURVE).withEndAction(() -> {
-                    getOverlay().remove(view);
-                    still(view);
-                });
-        }
-
-        @Override
-        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-            super.onSizeChanged(w, h, oldw, oldh);
-            // One that leaves goes in under the title.
-            setClipBounds(new android.graphics.Rect(0, 0, w, h + w));
-        }
-
-        @Override
-        protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            super.onLayout(changed, l, t, r, b);
-            if (!rolled) return;
-            rolled = false;
-            float by = 0f;
-            for (int i = 0; i < getChildCount(); i++) {
-                View view = getChildAt(i);
-                Float top = was.get(view);
-                // What is new comes after the line over it.
-                if (top != null) by = top - view.getTop();
-                if (Math.abs(by) < 1f) continue;
-                view.animate().cancel();
-                view.setTranslationY(by);
-                view.animate().translationY(0f).setDuration(AssistantThreadRide.MS).setInterpolator(AssistantChatFace.CURVE);
-            }
-            was.clear();
-        }
-
-        @Override
-        protected void onDetachedFromWindow() {
-            super.onDetachedFromWindow();
-            getOverlay().clear();
-            for (int i = 0; i < getChildCount(); i++) still(getChildAt(i));
-        }
-
-        private static void still(@NonNull View view) {
-            view.animate().cancel();
-            view.setTranslationY(0f);
-            view.setAlpha(1f);
         }
     }
 
@@ -453,13 +394,13 @@ final class AssistantWorkView extends LinearLayout {
             words(step, open, work, refused ? p.onSurfaceVariant : p.onSurface, p);
             ends(step, runs || work == Conversation.Work.WORKS, look.ink, p);
 
-            String output = refused ? "" : step.output.trim(), change = step.file() == null ? "" : rest(step.command);
+            String output = refused ? "" : step.output.trim(), change = step.change();
             boolean toTerminal = runs && step.isCommand() && row.jobShows, toChat = step.chat > 0L;
             Runnable tap = toChat ? () -> actions.openAgent(step.chat) : toTerminal ? actions::showTerminal : () -> toggle(openSteps, key);
             boolean more = toChat || toTerminal || leads || !output.isEmpty() || !step.builds() && !rest(step.command).isEmpty();
             line.taps(tap, more, open, toChat ? R.string.assistant_agent_open : toTerminal ? R.string.assistant_job_show_terminal
                 : open ? R.string.assistant_job_hide : R.string.assistant_job_show);
-            line.setBackground(alone ? AssistantThreadAdapter.pressed(this, AssistantThreadAdapter.corners(this, row.starts, row.ends, row.opensUnder))
+            line.setBackground(alone ? AssistantThreadAdapter.pressed(this, AssistantThreadAdapter.corners(this, !open, row.opensUnder))
                 : AssistantUi.ripple(context, new ColorDrawable(Color.WHITE)));
             line.place(alone ? ONE_LINE_DP : LINE_DP);
 

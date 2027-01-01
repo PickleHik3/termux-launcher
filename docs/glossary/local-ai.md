@@ -8,14 +8,20 @@ changes files, runs commands and calls the launcher until it answers with words 
 model, every on-device one, gets one request with what the app picked for the question.
 _Avoid_: agent mode, tool turn
 
+**Answer's state**:
+Whether a chat's answer works, asks the user or has ended. One place says so (`AssistantAnswers`); the Dock, the list over the
+chats with its number, the notifications and the strip over other apps read it, and each keeps only what is its own: what was put
+off, put aside or seen. With the user's word a question is answered, before the engine goes on.
+_Avoid_: status (that is the Dock's, `AssistantStatus`)
+
 **Ask before**:
 What an agent asks the user about first, by the risk of each call (`Risk`, `ApprovalMode`): every change,
 changes to the user's files and settings (Auto, the default), or only losses (Full).
 _Avoid_: permissions, sandbox
 
 **Assistant's terminal**:
-The shell an online model runs terminal programs in, one a chat, apart from the user's own (`AssistantShells`,
-ADR 0075). While it works the AI page shows it in a window among the dots; "Open in Workspace" makes
+The shell an online model runs terminal programs in, one a chat, apart from the user's own (`AssistantShells` keeps whose each is, `CommandShell` drives it,
+ADR 0075). While it works the AI page shows it in a window over the chat; "Open in Workspace" makes
 it a pane of the user's. The panes of a Workspace it sets up are the user's from the start. A terminal
 the user shares with a chat stays theirs: the model reads it, and types there on the user's yes.
 _Avoid_: agent shell, sandbox (nothing walls it off from the user's files)

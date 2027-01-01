@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
@@ -12,13 +13,14 @@ import com.termux.app.page.ModelMark;
 import com.termux.app.page.PageDock;
 
 /**
- * The Dock's model item: its mark ({@link ModelMark}), the model's name and a chevron, at the end of the line
- * where it stands there, else in the middle of its cell. The name is cut to its room.
+ * The Dock's model item: its mark ({@link ModelMark}), the model's name with its level and a chevron, at the end of the line
+ * where it stands there, else in the middle of its cell. Without room for both the level goes, and then the name is cut.
  */
 final class DockModelDrawer {
 
     private static final float GAP_DP = 7f, AFTER_MARK_DP = 4f, CHEVRON_DP = 16f, EDGE_DP = 8f;
     private static final int QUIET = 178;
+    private static final Typeface LEVEL_FACE = Typeface.DEFAULT;
 
     @NonNull private final BarDrawKit kit;
     @NonNull private final ToolDrawer tools;
@@ -55,8 +57,14 @@ final class DockModelDrawer {
         paint.setTextSize(kit.sp(BarType.READING_SP));
         String name = room <= 0f ? "" : FittedWords.cut(measure, shown, room, paint.getTextSize(), kit.readingFace,
             FittedWords.Cut.END);
-        float text = name.isEmpty() ? 0f : paint.measureText(name);
-        float width = lead + text + (text > 0f ? gap / 2f : 0f) + arrow;
+        float text = name.isEmpty() ? 0f : paint.measureText(name), space = paint.measureText(" "), level = 0f;
+        if (!none && !model.level.isEmpty() && name.equals(shown)) {
+            paint.setTypeface(LEVEL_FACE);
+            level = space + paint.measureText(model.level);
+            if (text + level > room) level = 0f;
+            paint.setTypeface(kit.readingFace);
+        }
+        float width = lead + text + level + (text > 0f ? gap / 2f : 0f) + arrow;
         float left = lineEnd - cell.right < cell.width() / 2f ? cell.right - edge - width : cell.centerX() - width / 2f;
         left = Math.max(cell.left, left);
         float middle = cell.centerY();
@@ -66,18 +74,23 @@ final class DockModelDrawer {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(none ? ColorUtils.setAlphaComponent(kit.ink, QUIET) : kit.ink);
             canvas.drawText(name, left, middle - (paint.descent() + paint.ascent()) / 2f, paint);
-            left += text + gap / 2f;
+            if (level > 0f) {
+                paint.setTypeface(LEVEL_FACE);
+                paint.setColor(ColorUtils.setAlphaComponent(kit.ink, QUIET));
+                canvas.drawText(model.level, left + text + space, middle - (paint.descent() + paint.ascent()) / 2f, paint);
+            }
+            left += text + level + gap / 2f;
         }
         box.set(left, middle - arrow / 2f, left + arrow, middle + arrow / 2f);
         tools.drawIcon(canvas, chevron, box, arrow, ColorUtils.setAlphaComponent(kit.ink, QUIET));
     }
 
     /** Its mark, around ({@code x}, {@code y}). */
-    void drawMark(@NonNull Canvas canvas, float x, float y) {
+    private void drawMark(@NonNull Canvas canvas, float x, float y) {
         ModelMark.draw(canvas, paint, x, y, kit.dp(1f), model.state, model.percent, kit.ink, kit.accent);
     }
 
-    /** Its state alone, at the corner of a glyph, where a ring has no room. */
+    /** Its state alone: at the corner of a glyph, where a ring has no room, and where no chat is meant. */
     void drawDot(@NonNull Canvas canvas, float x, float y) {
         ModelMark.draw(canvas, paint, x, y, kit.dp(1f), model.state, ModelMark.NO_RING, kit.ink, kit.accent);
     }

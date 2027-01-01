@@ -184,7 +184,7 @@ public class LauncherWidgetOrientationLayoutTest {
         long revision = repository.revision();
         assertTrue(repository.reservePending(revision, new WidgetAddTransaction("token", 9,
             new ComponentName("pkg", "P9"), 0, WidgetAddTransaction.Stage.ALLOCATED,
-            new WidgetCellRect(0, 0, 2, 2), 0, revision, null, new Bundle(), 10)));
+            new WidgetCellRect(0, 0, 2, 2), 0, revision, new Bundle(), 10)));
 
         assertFalse(repository.applyOrientation(LANDSCAPE_KEY, LANDSCAPE));
         assertEquals(PORTRAIT_KEY, repository.orientation());

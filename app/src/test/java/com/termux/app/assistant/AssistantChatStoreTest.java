@@ -50,6 +50,27 @@ public class AssistantChatStoreTest {
         return chat;
     }
 
+    /** A new chat's folder is shown before its first question, so the number in it is that chat's and nobody else's. */
+    @Test
+    public void theNumberKeptForTheNextChatIsThatChatsAlone() {
+        long first = store.createChat(1);
+        long kept = store.nextChatId();
+        assertTrue(kept > first);
+        assertEquals("asked again it is the same", kept, store.nextChatId());
+        assertEquals("a kept number is no chat", 1, store.latestChats(9).size());
+        long copy = store.copyChat(first, Long.MAX_VALUE, 3, made -> json -> json);
+        assertTrue("a copy does not take it", copy > kept);
+        assertEquals("the user's next one does", kept, store.createChat(4));
+        long next = store.nextChatId();
+        assertTrue(next > copy);
+        store.close();
+        store = new AssistantChatStore(file);
+        assertEquals("kept over a restart", next, store.nextChatId());
+        assertEquals(next, store.createChat(5));
+        store.deleteChat(next);
+        assertTrue("one deleted gives its number to none", store.nextChatId() > next);
+    }
+
     @Test
     public void createAndReadBack() {
         long chat = chatWith("hello there", "hi", 1000);

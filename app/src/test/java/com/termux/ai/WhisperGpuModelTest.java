@@ -22,15 +22,8 @@ public class WhisperGpuModelTest {
     // ---- catalog ----------------------------------------------------------------------------
 
     @Test
-    public void theEntryHasOneThirtySecondWindowAndNoWindowSwitch() {
-        TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(ID);
-        assertEquals(1, entry.speechWindows.size());
-        assertTrue(entry.speechWindows.containsKey(30));
-        // A stored 5 or 10 second preference never swaps the graph out.
-        assertSame(entry, entry.withWindow(10));
-        assertSame(entry, entry.withWindow(5));
+    public void itsPhrasesAreThirtySeconds() {
         assertEquals(30, TaiSpeechModels.windowSeconds("/models/whisper_base_30s_f32.tflite"));
-        assertTrue(entry.withWindow(30).gpuPrecisionFp32);
     }
 
     @Test
@@ -46,12 +39,12 @@ public class WhisperGpuModelTest {
     }
 
     @Test
-    public void thePolicyListsItAndNeverHidesOrPreselectsIt() {
+    public void thePolicyDoesNotOfferItAnyMore() {
         for (int gb : new int[] {4, 8, 12, 16}) {
             long bytes = gb * (1L << 30);
             TaiTierPolicy.Env env = new TaiTierPolicy.Env(TaiDeviceTier.from(bytes), bytes, 34, true, true,
                 TaiPlatformCaps.GpuPath.YES, true);
-            assertEquals(TaiTierPolicy.Offer.LISTED, TaiTierPolicy.offer(env, ID));
+            assertEquals(TaiTierPolicy.Offer.HIDDEN, TaiTierPolicy.offer(env, ID));
         }
     }
 

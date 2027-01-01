@@ -8,6 +8,8 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -40,25 +42,49 @@ final class PiWire extends AgentWire {
             + "}\n";
     }
 
+    /** How hard it thinks where its settings do not say. */
+    private static final String USUAL = "medium";
+
     private final File extension, telling;
+    @Nullable private final File home;
     private final Set<String> begun = new HashSet<>();
     private volatile boolean interrupted;
     private String trouble = "";
     private int asked;
 
-    /** {@code extension}: where {@link #EXTENSION} lies; {@code telling}: where {@link #telling} does. */
-    PiWire(@NonNull Start start, @NonNull File extension, @NonNull File telling) {
+    /** {@code extension}: where {@link #EXTENSION} lies; {@code telling}: where {@link #telling} does; {@code home}: where its settings are, null for unknown. */
+    PiWire(@NonNull Start start, @NonNull File extension, @NonNull File telling, @Nullable File home) {
         super(start);
         this.extension = extension;
         this.telling = telling;
+        this.home = home;
     }
 
     @NonNull @Override List<String> words() {
         List<String> out = new ArrayList<>(Arrays.asList("--mode", "rpc", "--extension", extension.getPath()));
         if (start.told != null) Collections.addAll(out, "--extension", telling.getPath());
         if (start.model != null) Collections.addAll(out, "--model", start.model);
+        String effort = start.effort != null || start.session == null || start.model == null || home == null ? start.effort : ownEffort(home, start.model);
+        if (effort != null) Collections.addAll(out, "--thinking", effort);
         if (start.session != null) Collections.addAll(out, "--session", start.session);
         return out;
+    }
+
+    /**
+     * How hard it thinks with {@code model} by its own settings, as a new conversation of it does. One that goes on would
+     * keep the level it had last, and pi has no word for going back.
+     */
+    @NonNull
+    private static String ownEffort(@NonNull File home, @NonNull String model) {
+        JSONObject settings;
+        try {
+            settings = new JSONObject(new String(Files.readAllBytes(new File(home, ".pi/agent/settings.json").toPath()), StandardCharsets.UTF_8));
+        } catch (IOException | JSONException e) {
+            settings = new JSONObject();
+        }
+        String own = text(in(settings, "modelThinkingLevels"), model);
+        if (own.isEmpty()) own = text(settings, "defaultThinkingLevel");
+        return AgentModels.PI_LEVELS.contains(own) ? own : USUAL;
     }
 
     @Override void open() throws IOException {

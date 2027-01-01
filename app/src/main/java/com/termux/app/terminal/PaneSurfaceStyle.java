@@ -23,61 +23,14 @@ public interface PaneSurfaceStyle {
     default boolean paneBorderEnabled() { return false; }
     /** The shared pre-blurred wallpaper frame at the configured radius, or null for none. */
     @Nullable android.graphics.Bitmap paneGlassBlurFrame();
+    /** The radius that frame is blurred at, dp. */
+    int paneGlassBlurDp();
     /** That frame's rect in screen coordinates. */
     @NonNull android.graphics.Rect paneGlassBlurFrameRect();
     /** Vibrancy filter applied to the frost, shared with every other glass surface. */
     @Nullable android.graphics.ColorFilter paneGlassFrostFilter();
     /** The terminal tint painted over the frost. */
     int paneGlassTintColor();
-    /**
-     * The veil a terminal pane laid out at {@code rootRect} is drawn with, over its tint: the
-     * terminal's background at the smallest alpha that keeps the palette's worst foreground at the
-     * legibility target over whatever wallpaper is under that rect ({@code ChromeInk#terminalPane}).
-     * Transparent when nothing is needed or nobody measures.
-     *
-     * @param rootRect the pane's laid-out rect on screen, every transform ignored — the root
-     *     container's own space
-     */
-    default int paneGlassVeil(@NonNull android.graphics.Rect rootRect) {
-        return android.graphics.Color.TRANSPARENT;
-    }
-    /**
-     * The even-out matrix a terminal pane laid out at {@code rootRect} draws its frame through,
-     * ahead of {@link #paneGlassFrostFilter()} ({@code ChromeInk#evenOutMatrix}); null when the
-     * stage is off or the pane needs none. Asked right after {@link #paneGlassVeil}, which is what
-     * measures the pane.
-     */
-    @androidx.annotation.Nullable
-    default android.graphics.ColorMatrix paneGlassEvenOut(@NonNull android.graphics.Rect rootRect) {
-        return null;
-    }
-    /**
-     * {@link #paneGlassVeil(android.graphics.Rect)} for the pane {@code key} names (its slab): the
-     * pane's one answer is kept under the key, so another pane over or beside it never evicts it.
-     */
-    default int paneGlassVeil(@NonNull android.graphics.Rect rootRect, @NonNull Object key) {
-        return paneGlassVeil(rootRect);
-    }
-    /** {@link #paneGlassEvenOut(android.graphics.Rect)} for the pane {@code key} names. */
-    @androidx.annotation.Nullable
-    default android.graphics.ColorMatrix paneGlassEvenOut(@NonNull android.graphics.Rect rootRect,
-                                                          @NonNull Object key) {
-        return paneGlassEvenOut(rootRect);
-    }
-    /** The pane {@code key} names detached ({@code true}) or came back: it stops or resumes counting. */
-    default void paneGlassPark(@NonNull Object key, boolean parked) {
-    }
-    /** The pane {@code key} names is gone (detached, or no longer measured): drop its answer. */
-    default void paneGlassForget(@NonNull Object key) {
-    }
-    /**
-     * A token that changes whenever what {@link #paneGlassEvenOut} answers may have changed
-     * without any pane moving (the Opacity, the Contrast level, a re-measure). A laid-out
-     * pane polls it in onDraw, a plain int compare, and re-asks when it moved.
-     */
-    default int paneGlassGeneration() {
-        return 0;
-    }
     /** Film grain layer for one pane, or null while grain is off. */
     @Nullable android.graphics.drawable.Drawable paneGlassGrainLayer();
     /**

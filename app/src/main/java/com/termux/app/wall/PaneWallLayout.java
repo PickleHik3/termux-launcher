@@ -141,6 +141,9 @@ public final class PaneWallLayout extends ViewGroup
          * The keyboard swipe is asked separately.
          */
         default boolean isBorderPagingEnabled(@NonNull PageKind page) { return true; }
+
+        /** What a sideways drag on {@code page} moves instead of the wall; null for the wall itself. */
+        @Nullable default com.termux.app.touch.ScreenDrag dragElsewhere(@NonNull PageKind page) { return null; }
         /**
          * Whether a sideways swipe that starts at the screen point ({@code rawX}, {@code rawY})
          * inside {@code page} pages the wall as a slide off a border does ({@link BorderDrag}): the
@@ -930,6 +933,13 @@ public final class PaneWallLayout extends ViewGroup
             // A keyboard still settling from a swipe lands before the wall moves.
             settleKeyboardRevealNow();
             mDragging = true;
+            // A slide the finger catches stays the wall's: it has yet to come to rest.
+            mElsewhere = mListener == null || mOffsetPx != 0f ? null : mListener.dragElsewhere(mCurrent);
+            mElsewhereBegan = false;
+            if (mElsewhere != null) {
+                getLocationOnScreen(mElsewhereAt);
+                mElsewhereLeft = mElsewhereAt[0];
+            }
             stopSlide();
             if (mJumpFromId != NO_PAGE) {
                 clearJump();
@@ -941,9 +951,36 @@ public final class PaneWallLayout extends ViewGroup
         }
     }
 
+    /** What the drag moves instead of the wall ({@link Listener#dragElsewhere}); null for the wall. */
+    @Nullable private com.termux.app.touch.ScreenDrag mElsewhere;
+    private boolean mElsewhereBegan;
+    private float mElsewhereTravel;
+    /** Where the wall stood on the screen as that drag began. */
+    private int mElsewhereLeft;
+    @NonNull private final int[] mElsewhereAt = new int[2];
+
+    /** As far as a page of the wall goes before letting go lands it. */
+    private float elsewhereCommitPx() {
+        return Math.max(1, getWidth()) * PagePolicy.COMMIT_FRACTION;
+    }
+
+    /** Lets go of what the drag moved instead of the wall, landing nothing; whether there was one. */
+    private boolean dropElsewhere() {
+        com.termux.app.touch.ScreenDrag elsewhere = mElsewhere;
+        mElsewhere = null;
+        if (elsewhere != null && mElsewhereBegan) elsewhere.cancel();
+        return elsewhere != null;
+    }
+
     /** Move the wall for a finger that has travelled {@code dxPx} since it went down. */
     public void dragTo(float dxPx) {
         if (!mDragging) return;
+        if (mElsewhere != null) {
+            mElsewhereTravel = dxPx;
+            if (!mElsewhereBegan && dxPx != 0f) mElsewhereBegan = mElsewhere.begin(true, dxPx < 0f ? 1 : -1);
+            if (mElsewhereBegan) mElsewhere.follow(dxPx, elsewhereCommitPx());
+            return;
+        }
         Trace.beginSection("Wall.dragTo");
         try {
             mOffsetPx = PaneWallPolicy.offsetForDrag(dxPx, getWidth(), canStep(-1), canStep(1));
@@ -967,6 +1004,12 @@ public final class PaneWallLayout extends ViewGroup
         mDragging = false;
         // The finger let go: a sunk page springs back up as the wall carries it.
         riseSink();
+        if (mElsewhere != null) {
+            com.termux.app.touch.ScreenDrag elsewhere = mElsewhere;
+            mElsewhere = null;
+            if (mElsewhereBegan) elsewhere.end(mElsewhereTravel, velocityPxPerSec, elsewhereCommitPx());
+            return;
+        }
         boolean previousExists = canStep(-1);
         boolean nextExists = canStep(1);
         int steps = PaneWallPolicy.settle(mOffsetPx, velocityPxPerSec, getWidth(),
@@ -1022,6 +1065,7 @@ public final class PaneWallLayout extends ViewGroup
         if (!mDragging) return;
         mDragging = false;
         riseSink();
+        if (dropElsewhere()) return;
         if (mReducedMotion) settleImmediately();
         else startSlide(0f);
     }
@@ -1034,6 +1078,7 @@ public final class PaneWallLayout extends ViewGroup
         if (!mDragging) return;
         mDragging = false;
         riseSink();
+        dropElsewhere();
         // The wall's own border drag is a claimant like the others: the rest of its finger's
         // travel is swallowed and moves nothing.
         mBorderDrag.abandon();
@@ -1076,7 +1121,11 @@ public final class PaneWallLayout extends ViewGroup
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         if (mCancellingChild) return super.dispatchTouchEvent(event);
+        // The screen this drag moves carries the wall along: the finger is read where the wall stood.
+        float shift = mElsewhere == null ? 0f : event.getRawX() - mElsewhereLeft - event.getX();
+        event.offsetLocation(shift, 0f);
         boolean handled = dispatchBorderTouch(event);
+        event.offsetLocation(-shift, 0f);
         // The grabber answers whatever the event made of the finger in its zone, and so does
         // the glow of a hold.
         syncGrabberPress(event);
@@ -1841,6 +1890,8 @@ public final class PaneWallLayout extends ViewGroup
             View page = mPageViews.get(place);
             if (page == null || page.getVisibility() != VISIBLE || page.getWidth() <= 0) continue;
             if (!(Math.abs(page.getTranslationX()) < 0.5f)) continue;
+            // It marks a border; the swipe is there without one.
+            if (page instanceof DressedPage && !((DressedPage) page).framed()) continue;
             if (place == PageKind.HOME && loadHomeGrabber(page)) {
                 // Home's stands over the keyboard, centred on the screen, and slides with its page.
                 mGrabber.drawHome(canvas, mHomePill[0], mHomePill[1], mHomePill[2],
@@ -2301,6 +2352,7 @@ public final class PaneWallLayout extends ViewGroup
 
     /** The air {@code child} keeps from the wall's edge on one side ({@link PaneWallPolicy#pageInsetPx}). */
     private int frameMarginPx(@NonNull View child, int marginPx, boolean side) {
+        if (child instanceof DressedPage && !((DressedPage) child).framed()) return 0;
         return PaneWallPolicy.pageInsetPx(pageKindOf(child), marginPx, side,
             getResources().getDisplayMetrics().density);
     }

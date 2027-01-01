@@ -1440,6 +1440,12 @@ public final class TerminalView extends View {
         invalidate();
     }
 
+    /** The colour set last with {@link #setContrastBackdrop}; 0 for the palette's own background. */
+    @androidx.annotation.VisibleForTesting
+    public int contrastBackdrop() {
+        return mContrastBackdrop;
+    }
+
     private double mContrastFloor = ContrastFloor.TEXT;
 
     /**
@@ -2380,6 +2386,8 @@ public final class TerminalView extends View {
 
     /** A real mouse's button is down on a program that reads the mouse. */
     private boolean mMousePressed;
+    /** The program was told of that press, and not yet that it came up. */
+    private boolean mMousePressTold;
 
     /** Whether a finger that held, or a real mouse, is the program's mouse now: its drag is nobody else's. */
     public boolean isHoldingMouse() {
@@ -2571,6 +2579,8 @@ public final class TerminalView extends View {
     public static final int POINTER_UP = 2;
     /** x and y are a scroll's distance in px of content; (0, 0) ends the scroll. */
     public static final int POINTER_SCROLL = 3;
+    /** The held button is let go with no click: its touch was taken away, or this terminal left the screen under it. */
+    public static final int POINTER_CANCEL = 4;
     /** {@link #workspacePointer} buttons. */
     public static final int POINTER_LEFT = 1;
     public static final int POINTER_RIGHT = 2;
@@ -2678,6 +2688,14 @@ public final class TerminalView extends View {
                     sendPointerCode(XTERM_MIDDLE, false, x, y, time);
                 }
                 break;
+            case POINTER_CANCEL:
+                if (button == POINTER_LEFT) {
+                    mPointerLeftDown = false;
+                    mPointerSelecting = false;
+                }
+                if (tracking) sendPointerCode(button == POINTER_RIGHT ? XTERM_RIGHT : button == POINTER_MIDDLE ? XTERM_MIDDLE
+                    : TerminalEmulator.MOUSE_LEFT_BUTTON, false, x, y, time);
+                break;
             case POINTER_SCROLL: {
                 if (x == 0f && y == 0f) {
                     mPointerScrollRest = 0f;
@@ -2777,9 +2795,16 @@ public final class TerminalView extends View {
             mSmoothDragActive = mMousePressed = false;
         if (action == MotionEvent.ACTION_CANCEL && !mSmoothFlingActive && !mSmoothSettleActive)
             retireScrollCache();
+        // A press taken away comes up where the pointer last was: a cancel says no place of its own.
+        if (action == MotionEvent.ACTION_CANCEL && mMousePressTold) {
+            mMousePressTold = false;
+            if (mEmulator.isMouseTrackingActive())
+                sendMouseEventAt(TerminalEmulator.MOUSE_LEFT_BUTTON, mMouseMotionLast, false);
+        }
         if (action == MotionEvent.ACTION_DOWN) {
             com.termux.terminal.TouchDownListener.fire();
             mMousePressed = event.isFromSource(InputDevice.SOURCE_MOUSE) && mEmulator.isMouseTrackingActive();
+            mMousePressTold = false;
             mTouchDownX = event.getX();
             mTouchDownY = event.getY();
             mScrollDelivery.reset();
@@ -2807,7 +2832,8 @@ public final class TerminalView extends View {
                 if (!mTapShiftBypass) switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
                     case MotionEvent.ACTION_UP:
-                        sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON, event.getAction() == MotionEvent.ACTION_DOWN);
+                        mMousePressTold = action == MotionEvent.ACTION_DOWN;
+                        sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON, mMousePressTold);
                         break;
                     case MotionEvent.ACTION_MOVE:
                         sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, true);

@@ -207,6 +207,8 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         invalidate();
     }
 
+    @Override public int behindGround(int foreground) { return isBare() ? groundSurface() : textWallpaperBehind(foreground); }
+
     /** What the pane's ground lies on: the wallpaper while it is the card's own, else the card (or, Bare, what that measured). */
     int outlinedOn() { return groundInContent() && !isBare() ? groundOver : groundSurface(); }
 

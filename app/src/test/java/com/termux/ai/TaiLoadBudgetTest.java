@@ -551,6 +551,21 @@ public class TaiLoadBudgetTest {
         assertTrue(refused.neededFreeBytes() > refused.availableBytes);
     }
 
+    /** A speech model is gone two minutes after the last word, so it is held to the momentary floor (HTC, 12-31). */
+    @Test
+    public void aMomentaryFixedLoadLeavesThePeakFloorFree() {
+        TaiLoadBudget.Estimate estimate = TaiLoadBudget.Estimate.ratio(TinyAsrSttRuntime.FIRST_PACK_BYTES, 0L);
+        long fourGigabytes = 3_481_100L * 1024L;
+        long free = 1000L * MIB;
+        assertFalse(TaiLoadBudget.planFixed(estimate, "cpu", fourGigabytes, free, NOTHING, TaiLoadBudget.Conditions.RELAXED).fits);
+        TaiLoadBudget.Plan momentary = TaiLoadBudget.planFixed(estimate, "cpu", fourGigabytes, free, NOTHING,
+            TaiLoadBudget.Conditions.RELAXED, true);
+        assertTrue(momentary.fits);
+        assertEquals(TaiLoadBudget.PEAK_FLOOR_BYTES, momentary.reserveBytes);
+        assertFalse(TaiLoadBudget.planFixed(estimate, "cpu", fourGigabytes, 700L * MIB, NOTHING,
+            TaiLoadBudget.Conditions.RELAXED, true).fits);
+    }
+
     /** Unrestricted, a fixed load always goes ahead: outright, by eviction when that covers it, or past the budget. */
     @Test
     public void anUnrestrictedFixedLoadAlwaysGoesAhead() {

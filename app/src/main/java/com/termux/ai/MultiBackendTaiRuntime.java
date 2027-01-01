@@ -42,8 +42,11 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
     /** The speech engines, one per model family; at most one holds a graph at a time, see {@link #sttFor}. */
     private final WhisperSttRuntime whisperStt;
     private final ParakeetSttRuntime parakeetStt;
-    /** Speech output; serialises its own synthesis and close, like the STT engines. */
-    private final KittenTtsRuntime tts;
+    private final TinyAsrSttRuntime tinyAsrStt;
+    private final ParakeetReduxSttRuntime parakeetReduxStt;
+    /** Speech output, one engine per model family; one at a time holds a model, see {@link #ttsFor}. */
+    private final KittenTtsRuntime kittenTts;
+    private final PhononTtsRuntime phononTts;
     /** Text-to-image; serialises its own generation and close, and never takes the router lock. */
     private final MnnDiffusionRuntime image;
     private final TaiResidency residency;
@@ -93,7 +96,10 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
         mnnEmbeddings = new MnnEmbeddingRuntime(residency, context);
         whisperStt = new WhisperSttRuntime(residency, context);
         parakeetStt = new ParakeetSttRuntime(residency, context);
-        tts = new KittenTtsRuntime(residency, context);
+        tinyAsrStt = new TinyAsrSttRuntime(residency, context);
+        parakeetReduxStt = new ParakeetReduxSttRuntime(residency, context);
+        kittenTts = new KittenTtsRuntime(residency, context);
+        phononTts = new PhononTtsRuntime(residency, context);
         image = new MnnDiffusionRuntime(residency, context);
         activeAssistant = liteRt;
     }
@@ -132,10 +138,10 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
             embeddings.close();
             litertLmEmbeddings.close();
             mnnEmbeddings.close();
-            whisperStt.close();
-            parakeetStt.close();
-            tts.interrupt();
-            tts.close();
+            closeStt();
+            interruptSpeech();
+            kittenTts.close();
+            phononTts.close();
             // A generation in flight is not interrupted by an unload (the engine cannot be stopped
             // mid-run); a resident image model of an idle runtime is closed with the rest.
             if (!image.isActive()) image.close();
@@ -216,11 +222,14 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
                     case STT:
                         // Waits on the STT monitor for a transcription that started since the plan.
                         if (parakeetStt.isLoaded(victim.modelId)) parakeetStt.close();
+                        else if (tinyAsrStt.isLoaded(victim.modelId)) tinyAsrStt.close();
+                        else if (parakeetReduxStt.isLoaded(victim.modelId)) parakeetReduxStt.close();
                         else whisperStt.close();
                         break;
                     case TTS:
                         // Waits on the TTS monitor for a sentence that started since the plan.
-                        tts.close();
+                        if (phononTts.isLoaded(victim.modelId)) phononTts.close();
+                        else kittenTts.close();
                         break;
                     case IMAGE:
                         // A generation that started since the plan holds the image monitor; skip it.
@@ -516,24 +525,24 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
      * must stay open while a chat generation runs (dictating to an agent as it answers).
      */
     @NonNull
-    public JSONObject transcribe(@NonNull TaiModelSpec model, @NonNull File audio,
-                                 @Nullable String language, @Nullable String languageHint,
-                                 @Nullable String biasPrompt) throws JSONException {
+    JSONObject transcribe(@NonNull TaiModelSpec model, @NonNull File audio, @NonNull SttAsk ask) throws JSONException {
         if (!isSpeechToTextModel(model)) return notSpeechToText(model);
-        return sttFor(model).transcribe(model, audio, language, languageHint, biasPrompt);
+        return sttFor(model).transcribe(model, audio, ask);
     }
 
     /** Loads a {@code speech_to_text} model ahead of its first request; see {@link SttRuntime#warm}. */
     @NonNull
-    public JSONObject sttWarm(@NonNull TaiModelSpec model) throws JSONException {
+    JSONObject sttWarm(@NonNull TaiModelSpec model, @NonNull SttAsk ask) throws JSONException {
         if (!isSpeechToTextModel(model)) return notSpeechToText(model);
-        return sttFor(model).warm(model);
+        return sttFor(model).warm(model, ask);
     }
 
-    /** Closes both speech engines (each waits for a transcription in progress), so the next load is cold. */
+    /** Closes every speech engine (each waits for a transcription in progress), so the next load is cold. */
     public void closeStt() {
         whisperStt.close();
         parakeetStt.close();
+        tinyAsrStt.close();
+        parakeetReduxStt.close();
     }
 
     /**
@@ -546,28 +555,39 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
                                        @NonNull TtsRuntime.Sink sink, @NonNull TtsRuntime.Cancellation cancellation)
             throws JSONException {
         if (!isTextToSpeechModel(model)) return notTextToSpeech(model);
-        return tts.synthesize(model, text, voice, speed, sink, cancellation);
+        return ttsFor(model).synthesize(model, text, voice, speed, sink, cancellation);
     }
 
     /** Loads a {@code text_to_speech} model ahead of its first sentence. */
     @NonNull
     public JSONObject ttsWarm(@NonNull TaiModelSpec model) throws JSONException {
         if (!isTextToSpeechModel(model)) return notTextToSpeech(model);
-        return tts.warm(model);
+        return ttsFor(model).warm(model);
     }
 
     /** Asks a running speech graph to stop; never blocks on the TTS monitor. */
     public void interruptSpeech() {
-        tts.interrupt();
+        kittenTts.interrupt();
+        phononTts.interrupt();
     }
 
-    public int ttsSampleRate() {
-        return tts.sampleRate();
+    /** The engine for {@code model}, the other one's model closed: two voices are never kept at once. */
+    @NonNull
+    private TtsRuntime ttsFor(@NonNull TaiModelSpec model) {
+        boolean phonon = hasArchitecture(model, PhononTtsRuntime.ARCHITECTURE);
+        (phonon ? kittenTts : phononTts).close();
+        return phonon ? phononTts : kittenTts;
+    }
+
+    /** Closes the voice {@code model} takes over from, so that what it held is free before the load is weighed. */
+    void closeReplacedVoice(@NonNull TaiModelSpec model) {
+        ttsFor(model);
     }
 
     static boolean isTextToSpeechModel(@NonNull TaiModelSpec model) {
         String path = model.localPath == null ? "" : model.localPath.toLowerCase(Locale.ROOT);
-        return model.capabilities.contains(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH) && path.endsWith(".tflite");
+        return model.capabilities.contains(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH)
+            && path.endsWith(hasArchitecture(model, PhononTtsRuntime.ARCHITECTURE) ? ".gguf" : ".tflite");
     }
 
     @NonNull
@@ -589,19 +609,25 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
     }
 
     /**
-     * The engine for a speech model, by family: Parakeet by the catalog's architecture (or a
-     * {@code parakeet} file name for an import), Whisper otherwise. The other engine is closed
-     * first, so one STT graph is resident at a time — what {@link TaiResidency#creditedAvailable}
-     * assumes when it credits an STT load every STT resident. Closing an idle engine is free.
+     * The engine for a speech model, by family: TinyASR and Parakeet Redux by the catalog's
+     * architecture, Parakeet by the catalog's architecture (or a {@code parakeet} file name for an
+     * import), Whisper otherwise. The others are closed first, so one STT graph is resident at a
+     * time — what {@link TaiResidency#creditedAvailable} assumes when it credits an STT load every
+     * STT resident. Closing an idle engine is free.
      */
     @NonNull
     private SttRuntime sttFor(@NonNull TaiModelSpec model) {
-        if (isParakeetModel(model)) {
-            whisperStt.close();
-            return parakeetStt;
+        SttRuntime chosen = hasArchitecture(model, TinyAsrSttRuntime.ARCHITECTURE) ? tinyAsrStt
+            : hasArchitecture(model, ParakeetReduxSttRuntime.ARCHITECTURE) ? parakeetReduxStt
+            : isParakeetModel(model) ? parakeetStt : whisperStt;
+        for (SttRuntime other : new SttRuntime[] {whisperStt, parakeetStt, tinyAsrStt, parakeetReduxStt}) {
+            if (other != chosen) other.close();
         }
-        parakeetStt.close();
-        return whisperStt;
+        return chosen;
+    }
+
+    private static boolean hasArchitecture(@NonNull TaiModelSpec model, @NonNull String architecture) {
+        return architecture.equalsIgnoreCase(model.architecture);
     }
 
     static boolean isParakeetModel(@NonNull TaiModelSpec model) {

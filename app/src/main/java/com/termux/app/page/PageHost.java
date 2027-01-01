@@ -29,6 +29,9 @@ public interface PageHost {
      */
     default boolean keyboardUp() { return false; }
 
+    /** Whether the launcher's own keyboard is at this point of the screen. */
+    default boolean onKeyboard(float rawX, float rawY) { return false; }
+
     /** Whether the launcher's own keyboard is the user's keyboard, rather than the phone's. */
     default boolean launcherKeyboard() { return false; }
 
@@ -43,8 +46,8 @@ public interface PageHost {
     default void hidePhoneKeyboard(@NonNull View view) { }
 
     /**
-     * This window's frame pipeline, which the Assistant's face runs its frames on; null when the
-     * host has none, and the face then never moves.
+     * This window's frame pipeline, which the Assistant's chat moves its bubbles on; null when the
+     * host has none, and they then stand where they are laid.
      */
     @Nullable default FramePipeline frames() { return null; }
 
@@ -69,4 +72,10 @@ public interface PageHost {
 
     /** A host that does nothing. */
     PageHost NONE = focused -> { };
+
+    /**
+     * The page lays {@code colour} over the wallpaper from one end of the screen to the other: the keyboard, the bar over
+     * it and Android's status icons stand on that. Transparent: it stands on Home's ground, as a card does.
+     */
+    default void ground(@androidx.annotation.ColorInt int colour) { }
 }

@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * The wallpaper's steps in edit mode's one Undo journal ({@link EditJournal#DOMAIN_WALLPAPER}): a
- * picked photo, video or shader, and each Depth effects or clock change, is one step. Each step
+ * picked photo, video or shader, and each Depth effects, clock or frame rate change, is one step. Each step
  * carries its own way back ({@link Back}); a photo's goes through {@link PendingWallpaper#undo},
  * which the caller runs off the main thread: its Back declines at once and the step goes when the
  * worker confirms. Revert ({@link #setOpeningBack}) puts what the visit opened
@@ -40,7 +40,7 @@ public final class WallpaperSteps {
 
     /**
      * What kind of step, so the engine's events touch only photo steps: a photo, a video, shader
-     * or Back to Photo ({@code MOTION}), or anything else (Depth effects, the clock).
+     * or Back to Photo ({@code MOTION}), or anything else (Depth effects, the clock, a video's frame rate).
      */
     public enum Kind { PHOTO, MOTION, OTHER }
 
@@ -185,6 +185,7 @@ public final class WallpaperSteps {
             if (e.getValue() != null && chain.contains(e.getValue())) continue;
             mSteps.forget(e.getKey());
             mPhotos.remove(e.getKey());
+            went();
         }
         int from = 0;
         for (int i = 0; i < chain.size(); i++) if (mPhotos.containsValue(chain.get(i))) from = i + 1;
@@ -198,6 +199,7 @@ public final class WallpaperSteps {
     public void abandoned() {
         for (Long token : new ArrayList<>(mPhotos.keySet())) mSteps.forget(token);
         mPhotos.clear();
+        went();
     }
 
     /** The engine dropped its oldest candidate: the oldest photo step goes with it. */
@@ -206,6 +208,12 @@ public final class WallpaperSteps {
         Long oldest = mPhotos.keySet().iterator().next();
         mPhotos.remove(oldest);
         mSteps.forget(oldest);
+        went();
+    }
+
+    /** Steps went without the journal's Undo or Revert: it tells who shows them. */
+    private void went() {
+        if (mJournal != null) mJournal.stepsWent();
     }
 
     /** Edit mode closed (Done or Revert): nothing is left to undo. */

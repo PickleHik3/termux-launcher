@@ -24,6 +24,18 @@
             app:entryValues="@array/settings_keyboard_voice_language_values"
             app:defaultValue="auto"
             app:useSimpleSummaryProvider="true" />
+        <!-- TinyASR's, while it dictates: its languages in place of the one above, and the user's words. -->
+        <Preference
+            app:key="speech_model_languages"
+            app:persistent="false"
+            app:isPreferenceVisible="false"
+            app:title="@string/speech_languages_title" />
+        <Preference
+            app:key="speech_model_words"
+            app:persistent="false"
+            app:isPreferenceVisible="false"
+            app:title="@string/speech_words_title"
+            app:summary="@string/speech_words_summary" />
         <SwitchPreferenceCompat
             app:key="keyboard_voice_sounds"
             app:title="@string/settings_keyboard_voice_sounds_title"

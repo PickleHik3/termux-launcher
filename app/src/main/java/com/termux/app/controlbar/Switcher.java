@@ -56,8 +56,8 @@ public final class Switcher {
         }
 
         /** The screen a swipe on the Dock moves with the finger, {@code watcher} told how it goes; null for none. */
-        @Nullable default com.termux.app.tiling.ScreenDrag screenDrag(
-                @NonNull com.termux.app.tiling.ScreenDrag.Watcher watcher) {
+        @Nullable default com.termux.app.touch.ScreenDrag screenDrag(
+                @NonNull com.termux.app.touch.ScreenDrag.Watcher watcher) {
             return null;
         }
 
@@ -117,7 +117,7 @@ public final class Switcher {
         boolean ai = ThumbHome.offered(mHost.aiPage().shows(), rows.get(0).isHome());
         boolean aiFront = ai && row.isHome() && mHost.aiPage().inFront();
         boolean horizontal = dir == JoystickSteps.Dir.LEFT || dir == JoystickSteps.Dir.RIGHT;
-        if (horizontal && row.isHome()) {
+        if (horizontal && row.isHome() && !(aiFront && mHost.aiPage().besideWorkspace())) {
             // Home's sideways axis is its pages (the AI page, then Home's), not its Floats.
             int page = aiFront ? ThumbHome.AI : row.place.homePage();
             int next = ThumbHome.step(ai, page, stack.homePageCount(), dir == JoystickSteps.Dir.LEFT ? -1 : 1);
@@ -157,7 +157,14 @@ public final class Switcher {
         }
         if (!stepped) return false;
         TilingStack now = mHost.stack();
-        boolean placeChanged = !now.current().equals(was);
+        boolean aiNow = mHost.aiPage().inFront();
+        boolean placeChanged = aiNow != aiFront || !now.current().equals(was);
+        if (aiNow) {
+            if (aiFront) return false;
+            tick(bar);
+            bar.announceForAccessibility(mActivity.getString(R.string.switcher_ai_page));
+            return true;
+        }
         if (placeChanged && !was.isHome() && now.current().isHome() && mHost.stackAxis().sideways()) {
             // Beside, the Workspaces follow Home's last page on the strip: stepping back off
             // Workspace 1 lands there, not on the page Home was left on.
@@ -188,6 +195,10 @@ public final class Switcher {
 
     /** The screen went with a finger and stays where it now is: a screen reader is told where. */
     void sayFront(@NonNull View bar) {
+        if (mHost.aiPage().inFront()) {
+            bar.announceForAccessibility(mActivity.getString(R.string.switcher_ai_page));
+            return;
+        }
         for (StackOverviewModel.Row row : StackOverviewModel.of(mHost.stack(), mHost::titleOf).rows()) {
             if (row.front) bar.announceForAccessibility(label(mActivity, row));
         }

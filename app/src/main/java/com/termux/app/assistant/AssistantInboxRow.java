@@ -12,7 +12,6 @@ import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
 import android.view.Gravity;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -24,12 +23,14 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Accessibilit
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
+import com.termux.app.assistant.cursor.CursorView;
+import com.termux.app.controlbar.DockAssistant;
 import com.termux.app.terminal.AgentResume;
 
 import java.util.Locale;
 
 /**
- * A row of the Chats list that waits for the user (ADR 0085): a dot and the question, or a check and how it
+ * A row of the Chats list that waits for the user (ADR 0085): the cursor's mark and the question, or how it
  * went. A short command is answered here; a longer one, and one that is asked about each time, is read in
  * its chat. It goes sideways off the list, and a long press puts it off.
  */
@@ -38,7 +39,7 @@ final class AssistantInboxRow extends LinearLayout {
     interface Actions {
         void open(@NonNull AssistantInbox.Row row);
 
-        void answer(@NonNull AssistantStatus.Asked asked, boolean run);
+        void answer(@NonNull AssistantAnswers.Asked asked, boolean run);
 
         void remove(@NonNull AssistantInbox.Row row);
 
@@ -52,14 +53,11 @@ final class AssistantInboxRow extends LinearLayout {
         @NonNull final String title;
         /** What the chat's last answer says. */
         @Nullable final CharSequence preview;
-        /** The Dock under the list has the question with its answers: it is the open chat's. */
-        final boolean inDock;
 
-        Shown(@NonNull AssistantInbox.Row row, @NonNull String title, @Nullable CharSequence preview, boolean inDock) {
+        Shown(@NonNull AssistantInbox.Row row, @NonNull String title, @Nullable CharSequence preview) {
             this.row = row;
             this.title = title;
             this.preview = preview;
-            this.inDock = inDock;
         }
     }
 
@@ -67,42 +65,29 @@ final class AssistantInboxRow extends LinearLayout {
     private static final int SHORT_CHARS = 72;
     /** Another question comes in the last one's place: a tap meant for that one does nothing yet. */
     private static final long READ_MS = 700L;
-    private static final int PAD_DP = 16, OVER_DP = 18, MARK_DP = 22, AFTER_MARK_DP = 14, DOT_DP = 9;
 
-    private final ImageView mark;
-    private final TextView title, time, says;
+    private final CursorView mark;
+    private final TextView title, says;
     private final AssistantAnswerRow answers;
     private final MaterialButton run, refuse;
-    private final ImageView chevron;
     @Nullable private Shown shown;
     private String asks = "";
     private long since;
 
     AssistantInboxRow(@NonNull Context context, @NonNull Actions actions) {
         super(context);
-        int side = AssistantUi.dp(context, PAD_DP), over = AssistantUi.dp(context, OVER_DP);
+        int side = AssistantUi.dp(context, AssistantChatsView.ROW_PAD_DP), over = AssistantUi.dp(context, 9);
         setPaddingRelative(side, over, side, over);
         setGravity(Gravity.CENTER_VERTICAL);
-        mark = new ImageView(context);
-        mark.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        LayoutParams mp = new LayoutParams(AssistantUi.dp(context, MARK_DP), AssistantUi.dp(context, MARK_DP));
-        mp.setMarginEnd(AssistantUi.dp(context, AFTER_MARK_DP));
-        mp.gravity = Gravity.TOP;
-        addView(mark, mp);
+        setMinimumHeight(AssistantUi.dp(context, AssistantChatsView.TWO_LINES_DP));
+        mark = new CursorView(context, AssistantChatsView.MARK_DP);
+        addView(mark, AssistantChatsView.markParams(context));
         LinearLayout words = new LinearLayout(context);
         words.setOrientation(VERTICAL);
-        LinearLayout top = new LinearLayout(context);
-        top.setGravity(Gravity.CENTER_VERTICAL);
         title = AssistantUi.text(context);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        top.addView(title, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        time = AssistantUi.text(context);
-        time.setSingleLine(true);
-        LayoutParams tp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tp.setMarginStart(AssistantUi.dp(context, 12));
-        top.addView(time, tp);
-        words.addView(top);
+        words.addView(title, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         says = AssistantUi.text(context);
         says.setEllipsize(TextUtils.TruncateAt.END);
         words.addView(says, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -117,13 +102,7 @@ final class AssistantInboxRow extends LinearLayout {
         ap.topMargin = AssistantUi.dp(context, 8);
         words.addView(answers, ap);
         addView(words, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        chevron = new ImageView(context);
-        chevron.setImageResource(R.drawable.ic_assistant_chevron);
-        chevron.setRotation(-90f);
-        LayoutParams cp = new LayoutParams(AssistantUi.dp(context, 18), AssistantUi.dp(context, 18));
-        cp.setMarginStart(AssistantUi.dp(context, 8));
-        addView(chevron, cp);
-        setForeground(AssistantUi.lineRipple(context, PAD_DP));
+        setForeground(AssistantUi.lineRipple(context, AssistantChatsView.ROW_CORNER_DP));
         setOnClickListener(v -> {
             if (shown != null) actions.open(shown.row);
         });
@@ -147,7 +126,7 @@ final class AssistantInboxRow extends LinearLayout {
     }
 
     private void answer(@NonNull Actions actions, boolean yes) {
-        AssistantStatus.Asked asked = shown == null ? null : shown.row.asked;
+        AssistantAnswers.Asked asked = shown == null ? null : shown.row.asked;
         if (asked != null && SystemClock.uptimeMillis() - since >= READ_MS) actions.answer(asked, yes);
     }
 
@@ -169,7 +148,7 @@ final class AssistantInboxRow extends LinearLayout {
         return shown == null ? null : shown.row;
     }
 
-    void bind(@NonNull Shown next, @NonNull String when, @NonNull AssistantUi.Palette p) {
+    void bind(@NonNull Shown next, @NonNull AssistantUi.Palette p) {
         shown = next;
         AssistantInbox.Row row = next.row;
         Context c = getContext();
@@ -179,39 +158,23 @@ final class AssistantInboxRow extends LinearLayout {
             since = SystemClock.uptimeMillis();
         }
         boolean failed = row.end != null && !AssistantMessage.STATE_COMPLETE.equals(row.end.state);
-        if (row.needs) {
-            mark.setImageDrawable(dot(p.primary));
-            mark.clearColorFilter();
-        } else {
-            mark.setImageResource(failed ? R.drawable.ic_assistant_error : R.drawable.ic_rl_check);
-            mark.setColorFilter(failed ? p.error : p.onSurfaceVariant);
-        }
-        AssistantUi.label(title, p.onSurface);
-        AssistantUi.meta(time, p.onSurfaceVariant);
-        AssistantUi.bodySmall(says, p.onSurfaceVariant);
+        // As the question in the chat has it: red for the eye, words for the ear.
+        boolean loses = row.asked != null && row.asked.what.loses();
+        mark.show(row.needs ? DockAssistant.State.ASKS : failed ? DockAssistant.State.FAILED : DockAssistant.State.DONE,
+            row.needs ? loses ? p.stepLoseInk : p.stepOwnInk : failed ? p.error : p.success);
+        AssistantUi.row(title, p.onSurface);
+        AssistantUi.rowSmall(says, p.onSurfaceVariant);
         title.setText(name(c, next));
-        time.setText(when);
-        boolean here = !next.inDock && answeredHere(row);
+        boolean here = answeredHere(row);
         says.setSingleLine(!row.needs);
         // What is answered here is read whole here, at every text size.
         says.setMaxLines(here ? Integer.MAX_VALUE : row.needs ? 3 : 1);
         says.setText(words(c, next, p));
         AssistantUi.setVisible(answers, here);
-        AssistantUi.setVisible(chevron, row.needs && !here && !next.inDock);
-        chevron.setColorFilter(p.onSurfaceVariant);
-        // As the question in the chat has it: red for the eye, words for the ear.
-        boolean loses = row.asked != null && row.asked.what.loses();
         if (loses) AssistantUi.filledToLose(run, p);
         else AssistantUi.tonal(run, p);
         AssistantUi.tonal(refuse, p);
-        setContentDescription(title.getText() + ", " + when + ", " + (loses ? c.getString(R.string.assistant_step_lose) + ". " : "") + says.getText());
-    }
-
-    private android.graphics.drawable.Drawable dot(int color) {
-        android.graphics.drawable.GradientDrawable disc = AssistantUi.disc(color);
-        int size = AssistantUi.dp(this, DOT_DP);
-        disc.setSize(size, size);
-        return disc;
+        setContentDescription(title.getText() + ", " + (loses ? c.getString(R.string.assistant_step_lose) + ". " : "") + says.getText());
     }
 
     /** Whether the row shows all there is to know before a yes. */
@@ -251,7 +214,7 @@ final class AssistantInboxRow extends LinearLayout {
         }
         if (state == null) return then == null ? "" : then;
         SpannableString said = new SpannableString(state);
-        said.setSpan(new ForegroundColorSpan(row.needs ? p.primary : p.error), 0, state.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        said.setSpan(new ForegroundColorSpan(row.needs ? p.stepOwnInk : p.error), 0, state.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         said.setSpan(new StyleSpan(Typeface.BOLD), 0, state.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         return then == null || then.length() == 0 ? said : TextUtils.concat(said, "  ·  ", then);
     }

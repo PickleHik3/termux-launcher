@@ -49,7 +49,6 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Fold panes into tabs | `windows.keyboard` | false, true | false | Shows one pane at a time, full size, with the others as pills above the Dock. |
 | Workspaces | `workspaces.place` | below, beside | below | Whether Workspaces stand below Home's pages, or beside them on one sideways row. |
 | Ask before | `assistant.ask_before` | every_change, files_and_settings, deleting_only | files_and_settings | What the Assistant asks you about before it does it, with an online model. |
-| Moods on the face | `assistant.moods` | false, true | true | The Assistant's face shows how the chat feels to an online model. Adds a few lines to its instructions. |
 | Temperature | `assistant.temperature` | default, 0–2 | default | How varied an online model's answers are: low is steady, high is surprising. |
 | Thinking | `assistant.thinking` | default, low, medium, high | default | How long an online model thinks before it answers. |
 | Context window | `assistant.context_window` | auto, 8k, 16k, 32k, 64k, 128k, 200k, 400k, 1m | auto | How much of a chat your online model can take at once, in tokens. |
@@ -92,8 +91,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | AM and PM on a new clock | `status.clock_am_pm` | false, true | true | Whether a Clock you add to Home starts on 12 hours. Each Clock has its own setting after that. |
 | Dock style | `dock.style` | docked, floating | docked | Whether the dock and bars sit on the screen's edge or float as cards. |
 | Notification dots | `notifications.dots` | false, true | false | Marks app icons that have notifications. |
-| Notification badge | `notifications.badge_style` | dot, count | dot | Whether an app icon shows a dot or the number of notifications. |
-| Quick reply swipe | `home.quick_reply_swipe` | false, true | true | Swipe up on an app icon that has a notification to reply from the dock. |
+| Notification badge | `notifications.badge_style` | dot, count | dot | The old menu's badge. It changes nothing: Notification dots decides whether app icons show a dot. |
+| Quick reply swipe | `home.quick_reply_swipe` | false, true | true | The old menu's switch. It changes nothing: a swipe up on a Dock app with a dot works without it. |
 | Auto-open keyboard | `drawer.search_on_open` | false, true | false | Automatically show the keyboard when opening the app drawer. |
 | Open the only match | `drawer.open_only_match` | false, true | false | Opens the app by itself when a search finds just one. |
 | Search apps from the terminal | `drawer.search_prefix_enabled` | false, true | true | Type the prefix in the terminal to search your apps. |
@@ -104,7 +103,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Two-line labels | `home.label_two_lines` | false, true | false | Lets a long name under a Home icon take a second line. |
 | Folders | `home.folders` | compact, default, comfortable | default | How tightly a Home folder packs its apps. |
 | Widget numerals | `home.numerals` | sans, mono | sans | Whether Home's clock and widgets draw their numbers in a sans or a monospaced face. |
-| AI page | `home.ai_page` | false, true | false | Adds the Assistant as a page to the left of your first Home page. |
+| AI page | `home.ai_page` | false, true | false | Adds the Assistant as a page to the left of Home and your Workspaces. |
 | Lock Home layout | `home.lock_layout` | false, true | false | Stops icons and widgets from being moved by accident. Taps still open them. |
 | Monochrome icons | `home.monochrome_icons` | false, true | false | Draws every app icon in grey. |
 | Dock clock face | `dock.clock_face` | analog, slab, flip, lcd, led, minimal | slab | The face the clock in the dock wears when it is two or three rows tall. |

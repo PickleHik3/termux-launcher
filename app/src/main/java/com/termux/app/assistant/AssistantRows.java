@@ -13,7 +13,7 @@ import java.util.Objects;
 
 /**
  * What the thread shows, worked out from the stored messages and the engine's state (sheet 01):
- * your messages, answers with their actions, the "Working on it" line, the question waiting for the
+ * your messages, answers with their actions, the line of what it does, the question waiting for the
  * model, error rows, and the divider where the model stops seeing the chat. Pure: no views, so the
  * states are tested here and the adapter only draws a row.
  */
@@ -61,8 +61,6 @@ public final class AssistantRows {
         public boolean goesOn;
         /** The terminal stands under it, in the same card. */
         public boolean opensUnder;
-        /** It is the first, or the last, of the bubbles and cards that stand close together as one answer. */
-        public boolean starts, ends;
         /** By this it is found again when the list is made anew: for what the user said its place among that. */
         @NonNull public String piece = "";
         /** The answer it is a part of; null for one that is all of it. */
@@ -80,8 +78,8 @@ public final class AssistantRows {
         public boolean jobTaken, jobShows, jobOpens;
         /** What the agents that got work in its steps do now, by step; none for one that has ended. */
         @NonNull public java.util.Map<Integer, Conversation.Work> work = Collections.emptyMap();
-        /** What {@link AssistantJob#files} the answer has, once it is written; its last row shows those it made. */
-        @NonNull java.util.Map<String, Integer> files = Collections.emptyMap();
+        /** What the answer {@link AssistantJob#changes changed}, once it is written; its last row shows it. */
+        @NonNull List<AssistantJob.Change> changes = Collections.emptyList();
         /** A USER row the user tapped as the answer to a choice: they said it, but asked nothing. */
         boolean picked;
         /** An ANSWER row that is what the user was to choose; what they said to it comes next, if they did. It stands apart, with that. */
@@ -146,7 +144,7 @@ public final class AssistantRows {
                 && durationMs == r.durationMs && ttftMs == r.ttftMs && tokens == r.tokens
                 && thinking.equals(r.thinking) && thinkingMs == r.thinkingMs && thinkingLive == r.thinkingLive
                 && cardSignature.equals(r.cardSignature) && pictures.equals(r.pictures)
-                && starts == r.starts && ends == r.ends && opensUnder == r.opensUnder && files.equals(r.files);
+                && opensUnder == r.opensUnder && changes.equals(r.changes);
         }
 
         /** Its last step waits for the user's word, which the field asks for. */
@@ -169,7 +167,7 @@ public final class AssistantRows {
          */
         @NonNull
         private static Row ofWork(long messageId, @NonNull AssistantJob whole, int from, int to, @NonNull AssistantWork did, @Nullable Row said,
-                                  boolean live, int number, @NonNull AssistantWork.Shows usually, @NonNull Context context) {
+                                  boolean live, int number, @NonNull Context context) {
             boolean newest = to == whole.steps.size();
             Row row = new Row(Type.JOB, messageId, "", live, false, false, false, null, false, "j" + messageId + (number == 0 ? "" : "." + number),
                 0L, 0L, -1, said == null ? "" : said.thinking, said == null ? -1L : said.thinkingMs, false);
@@ -192,8 +190,8 @@ public final class AssistantRows {
             row.jobGoesTo = away != null && context.stillThere.test(away.pane, away.workspace) ? away.workspace : null;
             row.work = work(whole, from, to, context.work);
             Boolean opened = context.opened.get(row.key);
-            row.shows = !did.hasTitle() ? AssistantWork.Shows.ALL : opened != null ? opened ? AssistantWork.Shows.ALL : AssistantWork.Shows.TITLE
-                : context.unfolded.contains(messageId) ? AssistantWork.Shows.NEWEST : usually;
+            row.shows = !did.hasTitle() ? AssistantWork.Shows.ALL : Boolean.TRUE.equals(opened) ? AssistantWork.Shows.ALL
+                : AssistantWork.Shows.TITLE;
             row.stands = did.standing(row.shows, row.work);
             // What a terminal takes is no part of the row: that stays as it is while a finger is on it.
             row.cardSignature = did.job.signature(!row.jobTaken) + " " + did.lines.size() + " " + live + " " + row.jobTaken + " " + row.jobOpens
@@ -263,7 +261,7 @@ public final class AssistantRows {
                 last ? durationMs : 0L, ttftMs, tokens, first ? thinking : "", thinkingMs, first && thinkingLive);
             row.copies = text;
             row.whole = this;
-            row.files = files;
+            row.changes = changes;
             return row;
         }
 
@@ -335,8 +333,6 @@ public final class AssistantRows {
         @NonNull public String modelName = "";
         /** The chats at work. */
         @NonNull java.util.Map<Long, Conversation.Work> work = Collections.emptyMap();
-        /** The answers whose work stays open as it was while they were written. */
-        @NonNull public java.util.Set<Long> unfolded = Collections.emptySet();
         /** The cards of work the user opened, or folded, by the keys of their rows. */
         @NonNull java.util.Map<String, Boolean> opened = Collections.emptyMap();
         /** The summary the running answer is, with the lines that have come; null for any other answer. */
@@ -373,9 +369,7 @@ public final class AssistantRows {
             }
             boolean live = m.id == context.generatingId && context.generatingId != 0L;
             String text = live && context.liveText != null ? context.liveText : m.text;
-            String state = m.state;
-            // Still "streaming" in the store with nobody writing it: the process went away mid-answer.
-            if (AssistantMessage.STATE_STREAMING.equals(state) && !live) state = AssistantMessage.STATE_STOPPED;
+            String state = AssistantMessage.standing(m.state, live);
             boolean newest = i == last;
             String key = "a" + m.id;
             String thinking = live && !context.liveThinking.isEmpty() ? context.liveThinking : m.thinking == null ? "" : m.thinking;
@@ -390,7 +384,7 @@ public final class AssistantRows {
             boolean changed = card != null && card.isApplied();
             switch (state) {
                 case AssistantMessage.STATE_STREAMING:
-                    // Before its first word an answer is the field's line and the face, no row.
+                    // Before its first word an answer is the field's line, no row.
                     if (!text.isEmpty() || !thinking.isEmpty()) {
                         rows.add(new Row(Type.ANSWER, m.id, text, true, false, false, false, null, false, key));
                     }
@@ -446,8 +440,8 @@ public final class AssistantRows {
                     if (r.type == Type.ANSWER) rows.set(j, r.withThinking(thinking, thinkingMs, thinkingLive));
                 }
             }
-            java.util.Map<String, Integer> files = live ? Collections.emptyMap() : job.files();
-            for (int j = before; j < rows.size() && !files.isEmpty(); j++) if (rows.get(j).type == Type.ANSWER) rows.get(j).files = files;
+            List<AssistantJob.Change> changes = live ? Collections.emptyList() : job.changes();
+            for (int j = before; j < rows.size() && !changes.isEmpty(); j++) if (rows.get(j).type == Type.ANSWER) rows.get(j).changes = changes;
             List<AssistantEngine.Steered> sent = context.steered.get(m.id);
             if (sent == null || AssistantMessage.STATE_WAITING.equals(state)) sent = Collections.emptyList();
             if (job.isAmongWords() || !sent.isEmpty() && job.isEmpty()) placeSteps(rows, before, m.id, text, job, sent, live, context);
@@ -470,8 +464,6 @@ public final class AssistantRows {
             Row row = rows.get(i);
             // While it is sent it has another key than once it is kept.
             row.piece = row.type == Type.USER ? "u" + said++ : row.key;
-            row.starts = !row.goesOn;
-            row.ends = i + 1 == rows.size() || !rows.get(i + 1).goesOn;
         }
         return rows;
     }
@@ -609,7 +601,7 @@ public final class AssistantRows {
             }
         }
         String words = text.substring(read, upTo).trim();
-        cards.end(!last || !words.isEmpty() || !said.isEmpty());
+        cards.end();
         for (Row row : said) add(rows, row);
         // Right under what the user said it stands as an answer does under a question.
         if (whole != null && (!words.isEmpty() || thinks || last && (whole.stopped || whole.copyShare || whole.retry))) {
@@ -624,7 +616,7 @@ public final class AssistantRows {
         List<Row> placed = new ArrayList<>();
         Cards cards = new Cards(placed, messageId, job, null, live, 0, context);
         for (int i = 0; i < job.steps.size(); i++) if (stands(job, i, live)) cards.does(i);
-        cards.end(false);
+        cards.end();
         rows.addAll(placed);
     }
 
@@ -675,7 +667,7 @@ public final class AssistantRows {
         /** {@code said} led to a step. */
         void says(@NonNull Row said) {
             if (!AssistantWork.isRemark(said.text)) {
-                end(true);
+                end();
                 add(rows, said);
                 return;
             }
@@ -692,14 +684,12 @@ public final class AssistantRows {
             to = step + 1;
         }
 
-        /** {@code followed}: the answer goes on after it, which is what the user reads once it is there. */
-        void end(boolean followed) {
+        void end() {
             if (card.hasSteps()) {
                 boolean newest = live;
                 // The user is asked what comes next: what stands here is done.
                 for (int i = to; newest && i < job.steps.size(); i++) newest = !stands(job, i, true) && job.steps.get(i).kind != AssistantJob.Kind.CHOICE;
-                add(rows, Row.ofWork(messageId, job, from, to, card.build(job.part(from, to)), thought ? whole : null, newest, number++,
-                    followed && !live ? AssistantWork.Shows.TITLE : AssistantWork.Shows.NEWEST, context));
+                add(rows, Row.ofWork(messageId, job, from, to, card.build(job.part(from, to)), thought ? whole : null, newest, number++, context));
             }
             card = new AssistantWork.Builder();
             thought = false;

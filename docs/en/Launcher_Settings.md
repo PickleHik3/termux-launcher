@@ -79,7 +79,7 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
 
 **Features**: the Assistant, dictation, Read aloud and the others, each with what it does and where it
 runs. **Assistant** opens its own page, which starts with **AI page**: the switch that adds the Assistant
-as a page left of Home's first page, or takes it away. **Models**: a row for each model you have, **Add a model**, and which goes first. The rest is under
+as a page left of Home and your Workspaces, or takes it away. **Models**: a row for each model you have, **Add a model**, and which goes first. The rest is under
 **Advanced**.
 See [On-device AI](On_Device_AI.md). With an online model the Assistant can also
 [run commands for you](On_Device_AI.md#let-the-assistant-run-commands).

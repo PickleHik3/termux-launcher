@@ -5,7 +5,6 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.ai.TaiCallerRequests;
 import com.termux.ai.TaiRemoteProvider;
 import com.termux.app.assistant.agent.tools.EarlierFiles;
 import com.termux.app.assistant.extensions.AssistantExtensions;
@@ -52,6 +51,8 @@ final class AnswerKit {
     @Nullable volatile AgentLinks links;
     /** Where chats keep their pictures, one folder each; null for no pictures. */
     @Nullable volatile File images;
+    /** The chats' copies of the other files they were sent; null for nowhere. */
+    @Nullable volatile AttachedCopies attached;
     /** What files were before a chat changed them; null for nowhere. */
     @Nullable volatile EarlierFiles earlier;
     /** The online models' address; null when nobody says. */
@@ -125,13 +126,6 @@ final class AnswerKit {
     boolean tells(boolean remote) {
         AssistantMissedSource notifications = missed;
         return !remote || notifications != null && Boolean.TRUE.equals(notifications.sends());
-    }
-
-    /** What asks {@code modelId} for its mood: an online model while the user wants it, one on the phone never. */
-    @Nullable
-    String moodLine(@Nullable String modelId) {
-        AssistantAgent agent = this.agent;
-        return agent != null && TaiCallerRequests.isRemoteModel(modelId) ? agent.moods() : null;
     }
 
     /** The guide, or null when help is off or the guide cannot be read. Never throws. */

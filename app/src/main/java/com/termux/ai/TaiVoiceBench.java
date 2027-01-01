@@ -47,6 +47,7 @@ public final class TaiVoiceBench {
     public static final String BACKEND = "stt";
     public static final String ENGINE_WHISPER = "whisper";
     public static final String ENGINE_PARAKEET = "parakeet";
+    public static final String ENGINE_TINYASR = "tinyasr";
 
     public static final String PHASE_LOAD = TaiBenchSuite.PHASE_LOAD;
     public static final String PHASE_WARMUP = TaiBenchSuite.PHASE_WARMUP;
@@ -202,12 +203,13 @@ public final class TaiVoiceBench {
     /** The engine family of a speech model, as the store and the screens name it. */
     @NonNull
     public static String engineOf(@NonNull String modelId, @Nullable String path) {
-        return TaiSpeechModels.isParakeet(modelId, path) ? ENGINE_PARAKEET : ENGINE_WHISPER;
+        return TaiSpeechModels.isTinyAsr(modelId) ? ENGINE_TINYASR
+            : TaiSpeechModels.isParakeet(modelId, path) ? ENGINE_PARAKEET : ENGINE_WHISPER;
     }
 
     /** The Choose screen's rough time for one model on {@code withGpu ? CPU and GPU : CPU}. */
     public static long estimateMs(@NonNull String engine, boolean withGpu) {
-        long cpu = ENGINE_PARAKEET.equals(engine) ? ESTIMATE_PARAKEET_MS : ESTIMATE_WHISPER_MS;
+        long cpu = ENGINE_WHISPER.equals(engine) ? ESTIMATE_WHISPER_MS : ESTIMATE_PARAKEET_MS;
         return withGpu ? 2 * cpu + ESTIMATE_GPU_EXTRA_MS : cpu;
     }
 

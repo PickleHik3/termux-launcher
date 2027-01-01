@@ -248,7 +248,7 @@ public final class TaiModelPreference extends Preference {
         }
         button.setVisibility(View.VISIBLE);
         button.setEnabled(true);
-        // The caller's label ("Parameters", "Change window") is what a screen reader announces.
+        // The caller's label ("Parameters") is what a screen reader announces.
         button.setContentDescription(text);
         button.setOnClickListener(view -> {
             View.OnClickListener current = tuneActionClickListener;

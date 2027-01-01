@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="trmx_ai_page_offer_title">KI-Seite einschalten?</string>
-    <string name="trmx_ai_page_offer_message">Der Assistent bekommt eine eigene Seite, links von deiner ersten Home-Seite.</string>
+    <string name="trmx_ai_page_offer_message">Der Assistent bekommt eine eigene Seite, links von Home und deinen Workspaces.</string>
     <string name="trmx_ai_page_offer_turn_on">Einschalten</string>
     <string name="switcher_ai_page">KI</string>
 </resources>

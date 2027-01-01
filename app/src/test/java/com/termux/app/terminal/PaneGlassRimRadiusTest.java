@@ -39,7 +39,7 @@ public class PaneGlassRimRadiusTest {
             FrameLayout.LayoutParams.MATCH_PARENT));
         Style style = new Style();
 
-        PaneGlass.apply(style, frame, slab, 47f, true);
+        PaneGlass.apply(style, frame, slab, 47f);
         frame.layout(0, 0, 400, 300);
         slab.layout(0, 0, 400, 300);
 
@@ -54,7 +54,7 @@ public class PaneGlassRimRadiusTest {
         Style style = new Style();
         frame.layout(0, 0, 400, 300);
         slab.layout(0, 0, 400, 300);
-        PaneGlass.apply(style, frame, slab, 47f, true);
+        PaneGlass.apply(style, frame, slab, 47f);
         assertEquals(47f, slab.rectRadiusPx(), 0f);
 
         frame.layout(0, 0, 400, 90);
@@ -71,9 +71,9 @@ public class PaneGlassRimRadiusTest {
         Style style = new Style();
         frame.layout(0, 0, 400, 300);
         slab.layout(0, 0, 400, 300);
-        PaneGlass.apply(style, frame, slab, 47f, true);
+        PaneGlass.apply(style, frame, slab, 47f);
 
-        PaneGlass.apply(style, frame, slab, 20f, true);
+        PaneGlass.apply(style, frame, slab, 20f);
 
         assertEquals(20f, slab.rectRadiusPx(), 0f);
     }
@@ -95,6 +95,7 @@ public class PaneGlassRimRadiusTest {
         final GlassRefraction.Look look = GlassRefraction.Look.DEFAULT;
 
         @Override public boolean isPaneGlassActive() { return true; }
+        @Override public int paneGlassBlurDp() { return 0; }
         @Nullable @Override public Bitmap paneGlassBlurFrame() { return null; }
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
         @Nullable @Override public ColorFilter paneGlassFrostFilter() { return null; }
@@ -104,6 +105,5 @@ public class PaneGlassRimRadiusTest {
         @Override public float paneGlassCornerRadiusPx() { return 0f; }
         @Override public int paneGapDp() { return 0; }
         @Nullable @Override public GlassRefraction.Look paneGlassRefraction() { return look; }
-        @Override public int paneGlassVeil(@NonNull Rect rootRect) { return 0; }
     }
 }

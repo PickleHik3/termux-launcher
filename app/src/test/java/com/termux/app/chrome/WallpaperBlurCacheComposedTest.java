@@ -226,16 +226,16 @@ public class WallpaperBlurCacheComposedTest {
         Bitmap two = restOn(PAGE_TWO);
         Bitmap three = restOn(PAGE_THREE);
         cache.holdComposition();
-        cache.glide(PAGE_THREE);
+        glide(cache, PAGE_THREE);
         assertNull("not moved yet", cache.glideFrame(12));
 
         // Half way back toward page two; the photo's rest lies on the same line, further on.
-        cache.glide(subjectDown(32));
+        glide(cache, subjectDown(32));
         assertSame(three, cache.peek(12));
         assertSame("the page reached first", two, cache.glideFrame(12));
         assertEquals(11f / 21f, cache.glideWeight(12), 0.01f);
 
-        cache.glide(PAGE_TWO);
+        glide(cache, PAGE_TWO);
         assertSame(two, cache.glideFrame(12));
         assertEquals(1f, cache.glideWeight(12), 0f);
         cache.wantComposition(PAGE_TWO, composer);
@@ -259,14 +259,14 @@ public class WallpaperBlurCacheComposedTest {
                 out -> { out[0] = 0; out[1] = 0; });
             glass.setBounds(0, 0, 100, 40);
             cache.holdComposition();
-            cache.glide(PAGE_THREE);
+            glide(cache, PAGE_THREE);
             // Half way back toward page two.
-            cache.glide(subjectDown(32));
+            glide(cache, subjectDown(32));
             assertEquals("page two's frame over page three's, as far as the slide has come",
                 java.util.Arrays.asList(255, Math.round(255f * 11f / 21f)), drawnAlphas(glass));
             assertSame(two, glass.frame());
 
-            cache.glide(PAGE_TWO);
+            glide(cache, PAGE_TWO);
             assertEquals("all the way at the page", java.util.Arrays.asList(255), drawnAlphas(glass));
             // The row rests; the pass hands the glass what the radius serves now.
             cache.wantComposition(PAGE_TWO, composer);
@@ -286,7 +286,7 @@ public class WallpaperBlurCacheComposedTest {
         flat(12);
         Bitmap wide = flat(24);
         cache.holdComposition();
-        cache.glide(PAGE_TWO);
+        glide(cache, PAGE_TWO);
         assertEquals(24, cache.radiusServing(wide));
         assertEquals(-1, cache.radiusServing(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)));
     }
@@ -303,10 +303,10 @@ public class WallpaperBlurCacheComposedTest {
             // screen and not drawn again until the row comes back.
             SharedFrameDrawable glass = storedGlass(three);
             cache.holdComposition();
-            cache.glide(PAGE_THREE);
-            cache.glide(subjectDown(32));
+            glide(cache, PAGE_THREE);
+            glide(cache, subjectDown(32));
             drawnAlphas(glass);
-            cache.glide(PAGE_TWO);
+            glide(cache, PAGE_TWO);
             cache.wantComposition(PAGE_TWO, composer);
             assertSame(two, cache.obtain(12, wallpaperFrame));
             // The pass hands it what page two serves, the frame it was gliding to.
@@ -315,8 +315,8 @@ public class WallpaperBlurCacheComposedTest {
             // Back toward page three: it comes into view gliding as the rest of the glass does,
             // from page two's frame, not from where it stood before it left.
             cache.holdComposition();
-            cache.glide(PAGE_TWO);
-            cache.glide(subjectDown(32));
+            glide(cache, PAGE_TWO);
+            glide(cache, subjectDown(32));
             drawnAlphas(glass);
             drawnAlphas(glass);
             assertSame(three, glass.frame());
@@ -338,18 +338,18 @@ public class WallpaperBlurCacheComposedTest {
             // screen as the finger lets go and the row goes back to page two.
             SharedFrameDrawable glass = storedGlass(two);
             cache.holdComposition();
-            cache.glide(PAGE_TWO);
-            cache.glide(subjectDown(32));
+            glide(cache, PAGE_TWO);
+            glide(cache, subjectDown(32));
             drawnAlphas(glass);
-            cache.glide(PAGE_TWO);
+            glide(cache, PAGE_TWO);
             cache.wantComposition(PAGE_TWO, composer);
             assertSame(two, cache.obtain(12, wallpaperFrame));
             glass.setFrame(two, cache.frameRectRef(), cache.isCrossfadedRadius(12));
 
             // Now the row does go to page three: the glass glides there from page two.
             cache.holdComposition();
-            cache.glide(PAGE_TWO);
-            cache.glide(subjectDown(32));
+            glide(cache, PAGE_TWO);
+            glide(cache, subjectDown(32));
             drawnAlphas(glass);
             drawnAlphas(glass);
             assertSame(three, glass.frame());
@@ -369,13 +369,13 @@ public class WallpaperBlurCacheComposedTest {
         try {
             SharedFrameDrawable glass = storedGlass(three);
             cache.holdComposition();
-            cache.glide(PAGE_THREE);
-            cache.glide(subjectDown(32));
+            glide(cache, PAGE_THREE);
+            glide(cache, subjectDown(32));
             assertEquals(java.util.Arrays.asList(255, Math.round(255f * 11f / 21f)),
                 drawnAlphas(glass));
 
             // The finger lets go and the row goes back to page three.
-            cache.glide(PAGE_THREE);
+            glide(cache, PAGE_THREE);
             assertEquals("page two's frame faded out with the slide",
                 java.util.Arrays.asList(255, 0), drawnAlphas(glass));
             cache.wantComposition(PAGE_THREE, composer);
@@ -399,7 +399,7 @@ public class WallpaperBlurCacheComposedTest {
         try {
             SharedFrameDrawable glass = storedGlass(three);
             cache.holdComposition();
-            cache.glide(newMinute);
+            glide(cache, newMinute);
             assertEquals(java.util.Arrays.asList(255), drawnAlphas(glass));
             assertSame(two, glass.frame());
 
@@ -440,12 +440,12 @@ public class WallpaperBlurCacheComposedTest {
             View dock = new View(RuntimeEnvironment.getApplication());
             dock.setBackground(stack);
             cache.holdComposition();
-            cache.glide(PAGE_THREE);
-            cache.glide(subjectDown(32));
+            glide(cache, PAGE_THREE);
+            glide(cache, subjectDown(32));
             assertEquals(2, drawnAlphas(glass).size());
 
             // The row snaps back to page three before the glass draws again.
-            cache.glide(PAGE_THREE);
+            glide(cache, PAGE_THREE);
             cache.wantComposition(PAGE_THREE, composer);
             assertEquals("page three's frame at once, no fade", java.util.Arrays.asList(255),
                 drawnAlphas(glass));
@@ -491,7 +491,7 @@ public class WallpaperBlurCacheComposedTest {
         Bitmap two = restOn(oldMinute);
         restOn(PAGE_THREE);
         cache.holdComposition();
-        cache.glide(newMinute);
+        glide(cache, newMinute);
         assertSame("the page's kept frame, though cut a minute ago", two, cache.glideFrame(12));
 
         cache.wantComposition(newMinute, composer);
@@ -501,6 +501,47 @@ public class WallpaperBlurCacheComposedTest {
         assertEquals(newMinute, cache.composedKeyOf(12));
         assertNotSame(two, recut);
         assertNull("the re-cut is served: the glide is done", cache.glideFrame(12));
+    }
+
+    /** Home has the widget behind the subject and the Workspace beside it has none: glass fades it with the slide. */
+    @Test
+    public void theWidgetBehindFadesInGlassOnTheWayToAWorkspaceAndBack() {
+        cache.setPagesKept(2);
+        Bitmap photo = flat(12);
+        long home = PAGE_TWO | LayeredGlassFrame.behindStamp(true, 1);
+        Bitmap clock = restOn(home);
+        // The Workspace's frame was never cut: the photo's own takes the widget out, and stands until it is.
+        cache.holdComposition();
+        cache.glide(PAGE_TWO, 0.75f);
+        assertSame(photo, cache.glideFrame(12));
+        cache.glide(PAGE_TWO, 0f);
+        assertSame(photo, cache.glideFrame(12));
+        cache.wantComposition(PAGE_TWO, composer);
+        assertSame("the widget does not come back", photo, cache.peek(12));
+        assertSame(photo, cache.obtain(12, wallpaperFrame));
+        assertNull(cache.glideFrame(12));
+        runWorker();
+        Bitmap workspace = cache.obtain(12, wallpaperFrame);
+        assertEquals(PAGE_TWO, cache.composedKeyOf(12));
+        assertEquals("neither throws the other out", 2, cache.composedCount());
+
+        cache.holdComposition();
+        cache.glide(PAGE_TWO, 0.25f);
+        assertSame(clock, cache.glideFrame(12));
+        assertEquals(0.25f, cache.glideWeight(12), 0.01f);
+        assertSame(clock, restOn(home));
+        cache.holdComposition();
+        cache.glide(PAGE_TWO, 0.5f);
+        assertSame(workspace, cache.glideFrame(12));
+        assertEquals(0.5f, cache.glideWeight(12), 0.01f);
+
+        // On Home's first page the layers register: the Workspace under it wears the photo's own frame.
+        long first = LayeredGlassFrame.behindStamp(true, 1);
+        restOn(first);
+        cache.holdComposition();
+        cache.glide(LayeredGlassFrame.FLAT, 0.6f);
+        assertSame(photo, cache.glideFrame(12));
+        assertEquals(0.4f, cache.glideWeight(12), 0.01f);
     }
 
     /** The rest key with the subject {@code px} down and nothing else parted. */
@@ -683,5 +724,10 @@ public class WallpaperBlurCacheComposedTest {
         cache.obtain(12, wallpaperFrame);
         runWorker();
         assertEquals(PAGE_TWO, cache.composedKeyOf(12));
+    }
+
+    /** The row's layers stand as {@code now} says, the widget behind whole where that key has one. */
+    private static void glide(WallpaperBlurCache cache, long now) {
+        cache.glide(now, com.termux.app.wall.LayeredGlassFrame.hasBehind(now) ? 1f : 0f);
     }
 }

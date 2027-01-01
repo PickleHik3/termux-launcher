@@ -148,9 +148,9 @@ public final class ControlBarFront {
     @Nullable final String workspaceName;
     /** The Workspace's windows as its miniatures draw them (ADR 0048); empty on Home or unknown. */
     @NonNull final List<com.termux.app.tiling.Windows.Shape> windows;
-    /** The AI page is on: it stands left of Home 1 (ADR 0043). Home only. */
+    /** The AI page is on: it stands left of Home 1 (ADR 0043) and beside every Workspace. */
     final boolean aiPage;
-    /** The AI page is the page in front. Home only, and only while {@link #aiPage}. */
+    /** The AI page is the page in front, on Home's row; only while {@link #aiPage}. */
     final boolean aiFront;
     /** Every Workspace that exists, the one in front included, in number order; empty on Home. */
     @NonNull final List<Workspace> workspaces;
@@ -205,8 +205,8 @@ public final class ControlBarFront {
             : Collections.unmodifiableList(new ArrayList<>(workspaces));
         this.foldTabs = home ? Collections.<FoldTab>emptyList()
             : Collections.unmodifiableList(new ArrayList<>(foldTabs));
-        this.aiPage = home && aiPage;
-        this.aiFront = this.aiPage && aiFront;
+        this.aiPage = aiPage;
+        this.aiFront = home && aiPage && aiFront;
         this.windows = Collections.unmodifiableList(new ArrayList<>(windows));
         this.workspaceName = workspaceName == null || workspaceName.trim().isEmpty() ? null : workspaceName.trim();
         this.home = home;
@@ -250,7 +250,7 @@ public final class ControlBarFront {
     public ControlBarFront named(@Nullable String name) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, panes,
-            focusedId, name, windows, false, false, workspaces, foldTabs, displayLevel);
+            focusedId, name, windows, aiPage, false, workspaces, foldTabs, displayLevel);
     }
 
     /** This Workspace front with its windows' shapes ({@link com.termux.app.tiling.Windows#shapes}); Home keeps none. */
@@ -258,7 +258,7 @@ public final class ControlBarFront {
     public ControlBarFront withWindows(@NonNull List<com.termux.app.tiling.Windows.Shape> shapes) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, panes,
-            focusedId, workspaceName, shapes, false, false, workspaces, foldTabs, displayLevel);
+            focusedId, workspaceName, shapes, aiPage, false, workspaces, foldTabs, displayLevel);
     }
 
     /**
@@ -269,7 +269,7 @@ public final class ControlBarFront {
     public ControlBarFront withWorkspaces(@NonNull List<Workspace> all) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, panes,
-            focusedId, workspaceName, windows, false, false, all, foldTabs, displayLevel);
+            focusedId, workspaceName, windows, aiPage, false, all, foldTabs, displayLevel);
     }
 
     /** This Workspace front with its folded panes' tabs (#487); Home keeps none. */
@@ -277,7 +277,15 @@ public final class ControlBarFront {
     public ControlBarFront withFoldTabs(@NonNull List<FoldTab> tabs) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, panes,
-            focusedId, workspaceName, windows, false, false, workspaces, tabs, displayLevel);
+            focusedId, workspaceName, windows, aiPage, false, workspaces, tabs, displayLevel);
+    }
+
+    /** This Workspace front with the AI page beside it while {@code on}; Home is told by {@link #home}. */
+    @NonNull
+    public ControlBarFront withAiPage(boolean on) {
+        if (home) return this;
+        return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, panes,
+            focusedId, workspaceName, windows, on, false, workspaces, foldTabs, displayLevel);
     }
 
     /** This Workspace front told where the Display place stands ({@code level}, 0 for none); Home keeps none. */
@@ -285,6 +293,6 @@ public final class ControlBarFront {
     public ControlBarFront withDisplayLevel(int level) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, panes,
-            focusedId, workspaceName, windows, false, false, workspaces, foldTabs, level);
+            focusedId, workspaceName, windows, aiPage, false, workspaces, foldTabs, level);
     }
 }

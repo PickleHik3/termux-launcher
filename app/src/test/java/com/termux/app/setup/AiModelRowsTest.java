@@ -31,8 +31,8 @@ public class AiModelRowsTest {
 
     private static final Map<String, Long> SIZES = new HashMap<>();
     static {
-        SIZES.put("whisper-acft-base-en", 100L * MIB);
-        SIZES.put("whisper-acft-base", 100L * MIB);
+        SIZES.put("tinyasr", 60L * MIB);
+        SIZES.put("whisper-acft-small", 290L * MIB);
         SIZES.put(TaiModelCatalog.KITTEN_TTS_NANO_ID, 94L * MIB);
         SIZES.put(E2B, 2_780_000_000L);
         SIZES.put(TaiModelCatalog.EMBEDDING_GEMMA_300M_ID, 183L * MIB);
@@ -64,7 +64,7 @@ public class AiModelRowsTest {
         List<AiModelRows.Row> one = AiModelRows.rows(env(TaiDeviceTier.TIER_1, 6),
             Collections.emptySet(), TABLE);
         assertTrue(AiModelRows.initialTicks(one).isEmpty());
-        assertEquals("Whisper Base", row(one, "voice_typing").modelNames);
+        assertEquals("TinyASR", row(one, "voice_typing").modelNames);
     }
 
     @Test

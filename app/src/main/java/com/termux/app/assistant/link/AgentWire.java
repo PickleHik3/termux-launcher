@@ -23,6 +23,8 @@ abstract class AgentWire {
         @NonNull final File folder;
         /** The user's own name for a model; null for the agent's choice. */
         @Nullable final String model;
+        /** How hard it is to think, one of {@link AgentModel#efforts}; null for the agent's choice. */
+        @Nullable final String effort;
         /** The conversation to go on with; null for a new one. */
         @Nullable final String session;
         /** The first number of its version; 0 where the kind is spoken with alike in all. */
@@ -30,9 +32,10 @@ abstract class AgentWire {
         /** What it is to know of where it answers. It comes after the user's own instructions and takes the place of none. */
         @Nullable final String told;
 
-        Start(@NonNull File folder, @Nullable String model, @Nullable String session, int version, @Nullable String told) {
+        Start(@NonNull File folder, @Nullable String model, @Nullable String effort, @Nullable String session, int version, @Nullable String told) {
             this.folder = folder;
             this.model = model;
+            this.effort = effort;
             this.session = session;
             this.version = version;
             this.told = told;
@@ -46,6 +49,8 @@ abstract class AgentWire {
     @NonNull final Start start;
     /** Set before anything is asked of it. */
     Out out;
+    /** Why it will not open the conversation, by the first thing it refused; null while nothing says so. It may run on, and answers nothing any more. */
+    @Nullable AgentEnd unopened;
     /** Something was said since the last step, and a new piece of text begins: a paragraph of its own. */
     private boolean spoke, fresh;
 

@@ -52,6 +52,15 @@ public final class AssistantMessage {
     /** The online server could not be reached. */
     public static final String ERROR_OFFLINE = "offline";
 
+    /**
+     * How a message with {@code state} in the store stands: one that is streaming there while nobody writes it ({@code written}
+     * false) was cut off, as when the launcher's process went or its end could not be stored.
+     */
+    @NonNull
+    static String standing(@NonNull String state, boolean written) {
+        return STATE_STREAMING.equals(state) && !written ? STATE_STOPPED : state;
+    }
+
     public final long id;
     public final long chatId;
     @NonNull public final String role;

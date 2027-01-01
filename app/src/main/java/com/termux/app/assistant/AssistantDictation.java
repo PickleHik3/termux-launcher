@@ -11,19 +11,19 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.termux.ai.TaiModelSpec;
-import com.termux.ai.TaiSettings;
 import com.termux.ai.TaiSpeechModels;
 import com.termux.app.terminal.inappkeyboard.voice.VoiceInputSession;
 import com.termux.app.terminal.inappkeyboard.voice.VoiceLanguage;
 import com.termux.app.terminal.inappkeyboard.voice.VoiceMicSensitivity;
+import com.termux.app.terminal.inappkeyboard.voice.VoiceTextSanitizer;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.Locale;
 
 /**
  * Dictation for the composer (sheet 02): one {@link VoiceInputSession} with the voice-typing model
- * the launcher already uses. The session hands over each phrase as its pause closes, so the
- * Listening row shows the words heard so far phrase by phrase, not word by word; Done keeps what
+ * the launcher already uses. The session hands over each phrase as its pause closes, and with TinyASR the
+ * words of the phrase being spoken, so the Listening row shows what was heard so far; Done keeps what
  * was heard and Cancel throws it away. Nothing is sent. After {@link #SILENCE_MS} with nothing
  * heard, listening ends on its own.
  */
@@ -59,6 +59,8 @@ final class AssistantDictation {
     private final StringBuilder heard = new StringBuilder();
     private boolean cancelled;
     private boolean finished;
+    /** Live words have stopped the {@link #silence} wait. */
+    private boolean wordsSeen;
     @Nullable private String why;
     private final Runnable silence = () -> {
         if (session != null && heard.length() == 0) stop(false);
@@ -96,17 +98,16 @@ final class AssistantDictation {
                 prefs.getInAppKeyboardVoicePauseMs(), prefs.getInAppKeyboardVoiceSilenceTimeoutMs(),
                 prefs.isInAppKeyboardVoiceSoundsEnabled(), prefs.isInAppKeyboardHapticsEnabled(), sensitivity);
         } else {
-            int windowSeconds = TaiSpeechModels.windowSeconds(model);
-            if (windowSeconds <= 0) windowSeconds = new TaiSettings(context).getSttWindowSeconds();
             VoiceLanguage.Choice language = languageFor(model, prefs);
             config = new VoiceInputSession.Config(model.id, language.forced, language.hint,
-                prefs.getInAppKeyboardVoicePauseMs(), windowSeconds, prefs.getInAppKeyboardVoiceSilenceTimeoutMs(),
+                prefs.getInAppKeyboardVoicePauseMs(), TaiSpeechModels.windowSeconds(model), prefs.getInAppKeyboardVoiceSilenceTimeoutMs(),
                 prefs.isInAppKeyboardVoiceSoundsEnabled(), prefs.isInAppKeyboardHapticsEnabled(), sensitivity);
         }
         this.callback = callback;
         heard.setLength(0);
         cancelled = false;
         finished = false;
+        wordsSeen = false;
         why = null;
         VoiceInputSession created = new VoiceInputSession(context, config, new HostImpl());
         session = created;
@@ -134,7 +135,8 @@ final class AssistantDictation {
 
     @NonNull
     private static VoiceLanguage.Choice languageFor(@NonNull TaiModelSpec model, @NonNull TermuxAppSharedPreferences prefs) {
-        if (TaiSpeechModels.isParakeet(model.id, model.localPath) || TaiSpeechModels.isEnglishOnly(model)) {
+        if (TaiSpeechModels.isParakeet(model.id, model.localPath) || TaiSpeechModels.isTinyAsr(model.id)
+            || TaiSpeechModels.isEnglishOnly(model)) {
             return VoiceLanguage.Choice.NONE;
         }
         Locale locale = Locale.getDefault();
@@ -174,6 +176,20 @@ final class AssistantDictation {
             heard.append(text.trim());
             main.removeCallbacks(silence);
             if (callback != null) callback.onText(heard.toString());
+        }
+
+        /** The words of the phrase being spoken stand after what was heard before it. */
+        @Override public void onDraft(@NonNull String text, int settled) {
+            if (cancelled || callback == null) return;
+            if (!text.isEmpty() && !text.equals(VoiceTextSanitizer.GAP)) {
+                main.removeCallbacks(silence);
+                wordsSeen = true;
+            } else if (wordsSeen && heard.length() == 0) {
+                // They came to nothing: the wait for the first words starts again.
+                main.postDelayed(silence, SILENCE_MS);
+                wordsSeen = false;
+            }
+            callback.onText(text.isEmpty() || heard.length() == 0 ? heard + text : heard + " " + text);
         }
 
         @Override public void onDraining() { }

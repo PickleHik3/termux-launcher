@@ -263,6 +263,7 @@ public final class TerminalActionDispatcher {
             case TOOL_WALL_TERMINAL:
             case TOOL_WALL_DISPLAY:
             case TOOL_WALL_ASSISTANT:
+            case TOOL_ASSISTANT_CALL:
             case TOOL_ASSISTANT_CHATS:
             case TOOL_ASSISTANT_NEW_CHAT:
             case TOOL_ASSISTANT_SHARE_TERMINAL:
@@ -329,7 +330,7 @@ public final class TerminalActionDispatcher {
     public LauncherToolRegistry.ActionContext actionContext() {
         TerminalHost host = currentHost();
         final boolean splits = host != null && host.isSplitPanesEnabled();
-        final boolean session = host != null && host.currentSession() != null;
+        final boolean session = host != null && host.typingShell() != null;
         final boolean selection = host != null && hasSelectedText(host);
         final boolean inAppKeyboard = host != null && host.isInAppKeyboardEnabled();
         return new LauncherToolRegistry.ActionContext() {
@@ -367,7 +368,7 @@ public final class TerminalActionDispatcher {
     }
 
     private static boolean hasSelectedText(@NonNull TerminalHost host) {
-        com.termux.view.TerminalView view = host.focusedView();
+        com.termux.view.TerminalView view = host.typingView();
         if (view == null) return false;
         String selected = view.getStoredSelectedText();
         return selected != null && !selected.isEmpty();
@@ -523,6 +524,7 @@ public final class TerminalActionDispatcher {
                     }
                     return ok().put("page", page);
                 }
+                case TOOL_ASSISTANT_CALL:
                 case TOOL_ASSISTANT_CHATS:
                 case TOOL_ASSISTANT_NEW_CHAT:
                 case TOOL_ASSISTANT_SHARE_TERMINAL:
@@ -684,7 +686,7 @@ public final class TerminalActionDispatcher {
 
                 case TOOL_TERMINAL_JUMP_PREVIOUS_PROMPT:
                 case TOOL_TERMINAL_JUMP_NEXT_PROMPT: {
-                    com.termux.view.TerminalView view = host.focusedView();
+                    com.termux.view.TerminalView view = host.typingView();
                     if (view == null || view.mEmulator == null) return noSession(toolName);
                     boolean backwards = TOOL_TERMINAL_JUMP_PREVIOUS_PROMPT.equals(toolName);
                     if (!view.jumpToPrompt(backwards)) {
@@ -820,7 +822,7 @@ public final class TerminalActionDispatcher {
 
                 case TOOL_TERMINAL_SHARE_SELECTED:
                 case TOOL_CLIPBOARD_COPY_SELECTED: {
-                    com.termux.view.TerminalView view = host.focusedView();
+                    com.termux.view.TerminalView view = host.typingView();
                     String selected = view == null ? null : view.getStoredSelectedText();
                     if (selected == null || selected.isEmpty()) {
                         return error(409, "no_selection",
@@ -903,9 +905,9 @@ public final class TerminalActionDispatcher {
                 case TOOL_TERMINAL_SELECT_ALL: {
                     // Selection lives on the view, not the view client: it has no session-level
                     // side effects, and the view is the only thing that knows the cursor cell.
-                    com.termux.view.TerminalView selectView = host.focusedView();
+                    if (host.typingShell() == null) return noSession(toolName);
+                    com.termux.view.TerminalView selectView = host.typingView();
                     if (selectView == null) return error(503, "unavailable", "Terminal view is not ready");
-                    if (host.currentSession() == null) return noSession(toolName);
                     if (TOOL_TERMINAL_SELECT_ALL.equals(toolName)) {
                         selectView.selectAllText();
                     } else {
@@ -1021,7 +1023,11 @@ public final class TerminalActionDispatcher {
                 case TOOL_CLIPBOARD_PASTE: {
                     TermuxTerminalViewClient viewClient = host.viewClient();
                     if (viewClient == null) return error(503, "unavailable", "Terminal view client is not ready");
-                    if (host.currentSession() == null) return noSession(toolName);
+                    // A keyboard comes and goes on every place, the phone's own by way of the terminal used last, and
+                    // a paste goes where typing goes; the rest act on a terminal in front.
+                    if (TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD.equals(toolName)
+                        ? !host.isInAppKeyboardEnabled() && host.currentSession() == null
+                        : !TOOL_CLIPBOARD_PASTE.equals(toolName) && host.typingShell() == null) return noSession(toolName);
                     switch (toolName) {
                         case TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD:
                             viewClient.onToggleSoftKeyboardRequest();
@@ -1241,7 +1247,7 @@ public final class TerminalActionDispatcher {
 
     /** Whether {@code target} is the focused pane and on screen: the only one whose fields move the keyboard. */
     private static boolean paneInFront(@NonNull TerminalHost host, @NonNull TerminalSession target) {
-        if (host.currentSession() != target) return false;
+        if (host.typingShell() != target) return false;
         TerminalView view = host.viewForSession(target);
         return view != null && view.isPaneOnScreen();
     }
@@ -1413,7 +1419,7 @@ public final class TerminalActionDispatcher {
 
     @NonNull
     private static JSONObject noSession(@NonNull String toolName) {
-        return error(409, "no_session", "There is no active terminal session, so '" + toolName + "' cannot run");
+        return error(409, "no_session", "No terminal is in front, so '" + toolName + "' cannot run");
     }
 
     @NonNull

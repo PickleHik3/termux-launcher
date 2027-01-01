@@ -39,7 +39,7 @@ public final class NamedTerminals implements TerminalsByName {
     private static final long START_MS = 1_500L;
     /** Of a command's output, what an answer brings: the end, where the error is. */
     private static final int LINES = 300, CHARS = 16_000;
-    private static final int READ_LINES = 60, READ_LINES_MOST = AssistantShells.PRINTED_ROWS, READ_CHARS = 64_000;
+    private static final int READ_LINES = 60, READ_LINES_MOST = CommandShell.PRINTED_ROWS, READ_CHARS = 64_000;
     private static final int NAME_MOST = 32;
 
     private static final NamedTerminals SHARED = new NamedTerminals(AssistantShells.shared());
@@ -99,7 +99,7 @@ public final class NamedTerminals implements TerminalsByName {
         boolean opened = false, again = false;
         synchronized (locks.computeIfAbsent(owner + " " + name, key -> new Object())) {
             pane = shells.paneCalled(owner, name);
-            AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
+            CommandShell.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
             if (seen == null && pane != 0) {
                 String wrong = wrongName(name);
                 if (wrong != null) return refused("bad_name", wrong);
@@ -125,7 +125,7 @@ public final class NamedTerminals implements TerminalsByName {
         AssistantTerminal.Result result = ran.result;
         // Whoever waited for it was stopped, by the user or by its time: what a chat runs stops with it.
         if (result.running && !start && owner > 0 && gone.getAsBoolean()) shells.interrupt(owner, pane);
-        AssistantShells.Seen seen = ran.seen;
+        CommandShell.Seen seen = ran.seen;
         if (result.problem != null && !result.closed) return problem(name, result);
         if (result.closed || seen == null) {
             AssistantTerminal.Result ending = result.closed ? null : shells.goneWith(owner, name);
@@ -148,9 +148,9 @@ public final class NamedTerminals implements TerminalsByName {
                 : refused("bad_request", "--for is for what a terminal prints, and " + name + " is an agent: launcherctl wait " + name);
         }
         int pane = shells.paneCalled(owner, name);
-        AssistantShells.Came came = pane < 0 ? AssistantShells.Came.GONE : shells.awaitCalled(owner, pane, text, waitMs, gone);
-        AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
-        if (came == AssistantShells.Came.GONE || seen == null) {
+        CommandShell.Came came = pane < 0 ? CommandShell.Came.GONE : shells.awaitCalled(owner, pane, text, waitMs, gone);
+        CommandShell.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
+        if (came == CommandShell.Came.GONE || seen == null) {
             AssistantTerminal.Result ending = shells.goneWith(owner, name);
             if (ending == null) return pane < 0 ? none(owner, name) : closed(name, AssistantTerminal.Result.closed());
             if (text == null) return closed(name, ending);
@@ -161,16 +161,16 @@ public final class NamedTerminals implements TerminalsByName {
                 + (ending.exitCode == null ? "" : ": exit " + ending.exitCode));
         }
         String printed = shells.printedBy(owner, pane, READ_LINES);
-        if (came == AssistantShells.Came.SAID && text != null) {
+        if (came == CommandShell.Came.SAID && text != null) {
             for (String line : printed.split("\n")) {
                 if (line.contains(text)) return answer(name, "said", 0, line, name + " printed it");
             }
             return answer(name, "said", 0, "", name + " printed it");
         }
-        if (came == AssistantShells.Came.ENDED && text != null && seen.command != null) {
+        if (came == CommandShell.Came.ENDED && text != null && seen.command != null) {
             return answer(name, "ended", 1, cut(printed, name), name + " ended without printing that: " + how(seen));
         }
-        return came == AssistantShells.Came.ENDED ? ended(name, seen, cut(printed, name), "", "") : goesOn(name, seen, cut(printed, name), "");
+        return came == CommandShell.Came.ENDED ? ended(name, seen, cut(printed, name), "", "") : goesOn(name, seen, cut(printed, name), "");
     }
 
     // ---- looking ----
@@ -182,7 +182,7 @@ public final class NamedTerminals implements TerminalsByName {
         StartedAgent agent = agents.called(owner, name);
         if (agent != null) return agents.read(agent);
         int pane = shells.paneCalled(owner, name);
-        AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
+        CommandShell.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
         int most = Math.max(1, Math.min(READ_LINES_MOST, lines <= 0 ? READ_LINES : lines));
         AssistantTerminal.Result ending = seen == null ? shells.goneWith(owner, name) : null;
         if (ending != null && ending.exitCode != null) {
@@ -196,13 +196,13 @@ public final class NamedTerminals implements TerminalsByName {
     @Override
     public Answer status(@NonNull String caller, @NonNull String front) throws JSONException {
         long owner = owner(caller);
-        List<AssistantShells.Seen> all = shells.seen(owner);
+        List<CommandShell.Seen> all = shells.seen(owner);
         JSONArray terminals = new JSONArray(), working = new JSONArray();
         List<String[]> rows = new ArrayList<>();
         for (StartedAgent each : agents.of(owner)) rows.add(agents.row(each, working));
         StringBuilder text = new StringBuilder("In front: ").append(front.isEmpty() ? "another app" : front).append('\n');
         int names = 0, states = 0;
-        for (AssistantShells.Seen each : all) {
+        for (CommandShell.Seen each : all) {
             names = Math.max(names, each.name.length());
             states = Math.max(states, how(each).length());
         }
@@ -210,7 +210,7 @@ public final class NamedTerminals implements TerminalsByName {
             names = Math.max(names, row[0].length());
             states = Math.max(states, row[1].length());
         }
-        for (AssistantShells.Seen each : all) {
+        for (CommandShell.Seen each : all) {
             terminals.put(fields(each));
             text.append(padded(each.name, names)).append("  ").append(padded(how(each), states)).append("  ")
                 .append(each.command == null ? "" : brief(each.command));
@@ -239,7 +239,7 @@ public final class NamedTerminals implements TerminalsByName {
                 : refused("bad_request", name + " is an agent, which takes no keys: launcherctl stop " + name + " stops it");
         }
         int pane = shells.paneCalled(owner, name);
-        AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
+        CommandShell.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
         if (seen == null) return none(owner, name);
         if (seen.shared) return refused("not_yours", "Terminal " + name + " is the person's: only the Assistant's own terminal tools ask them before typing in it");
         if (owner > 0 && seen.reaches) {
@@ -248,7 +248,7 @@ public final class NamedTerminals implements TerminalsByName {
         if (!seen.running) return refused("not_running", "Nothing runs in " + name + " to send it to: launcherctl run " + name + " -- CMD runs a command");
         AssistantTerminal.Result result = shells.type(owner, pane, AssistantTerminalTools.keys(key != null ? key : text), gone);
         if (result.problem != null && !result.closed) return problem(name, result);
-        AssistantShells.Seen now = shells.seen(owner, pane);
+        CommandShell.Seen now = shells.seen(owner, pane);
         if (now == null) return answer(name, "closed", 0, "", name + " closed");
         String shows = result.output.trim();
         // Back at its prompt, which is no output.
@@ -268,7 +268,7 @@ public final class NamedTerminals implements TerminalsByName {
         StartedAgent agent = agents.called(owner, name);
         if (agent != null) return agents.stop(agent);
         int pane = shells.paneCalled(owner, name);
-        AssistantShells.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
+        CommandShell.Seen seen = pane < 0 ? null : shells.seen(owner, pane);
         if (seen == null) return none(owner, name);
         if (!shells.stop(owner, pane)) {
             return refused("not_yours", seen.shared ? "Terminal " + name + " is the person's: they close it"
@@ -343,7 +343,7 @@ public final class NamedTerminals implements TerminalsByName {
     @NonNull
     private Answer none(long owner, @NonNull String name) throws JSONException {
         List<String> names = new ArrayList<>();
-        for (AssistantShells.Seen each : shells.seen(owner)) names.add(each.name);
+        for (CommandShell.Seen each : shells.seen(owner)) names.add(each.name);
         for (StartedAgent each : agents.of(owner)) names.add(each.name);
         return refused("no_such_terminal", "You have no terminal called " + name
             + (names.isEmpty() ? "" : ", only " + String.join(", ", names)) + ". launcherctl run " + name + " -- CMD opens one");
@@ -352,9 +352,9 @@ public final class NamedTerminals implements TerminalsByName {
     @NonNull
     private static Answer problem(@NonNull String name, @NonNull AssistantTerminal.Result result) throws JSONException {
         String why = result.problem == null ? "" : result.problem;
-        if (why.equals(AssistantShells.BUSY)) return refused("busy", name + " is busy: launcherctl wait " + name + ", stop it, or use another name");
-        if (why.equals(AssistantShells.UNFINISHED)) return refused("unfinished", "Nothing ran: a quote, a bracket or a heredoc is still open in that command");
-        if (why.startsWith(AssistantShells.REFUSED)) return refused("refused", "Nothing ran: " + why);
+        if (why.equals(CommandShell.BUSY)) return refused("busy", name + " is busy: launcherctl wait " + name + ", stop it, or use another name");
+        if (why.equals(CommandShell.UNFINISHED)) return refused("unfinished", "Nothing ran: a quote, a bracket or a heredoc is still open in that command");
+        if (why.startsWith(CommandShell.REFUSED)) return refused("refused", "Nothing ran: " + why);
         return refused("not_ready", name + " did not take the command, and nothing ran: try again in a moment");
     }
 
@@ -380,7 +380,7 @@ public final class NamedTerminals implements TerminalsByName {
     }
 
     @NonNull
-    private static Answer ended(@NonNull String name, @NonNull AssistantShells.Seen seen, @NonNull String text, @NonNull String lead,
+    private static Answer ended(@NonNull String name, @NonNull CommandShell.Seen seen, @NonNull String text, @NonNull String lead,
                                 @NonNull String in) throws JSONException {
         if (seen.command == null) return answer(name, "idle", 0, text, "nothing has run in " + name + " yet");
         String how = seen.exit == null ? "ended after " + time(seen.ranMs) + "; its shell gives no exit code" : "exit " + seen.exit + (seen.ranMs < 1_000L ? "" : " after " + time(seen.ranMs));
@@ -390,7 +390,7 @@ public final class NamedTerminals implements TerminalsByName {
     }
 
     @NonNull
-    private static Answer goesOn(@NonNull String name, @NonNull AssistantShells.Seen seen, @NonNull String text, @NonNull String in) throws JSONException {
+    private static Answer goesOn(@NonNull String name, @NonNull CommandShell.Seen seen, @NonNull String text, @NonNull String in) throws JSONException {
         String note = seen.asks ? "it waits for an answer: launcherctl send " + name + " TEXT" + in
             : "still running after " + time(seen.ranMs) + in + ": launcherctl wait " + name + " goes on waiting, launcherctl stop " + name + " ends it";
         Answer answer = answer(name, state(seen), GOES_ON, text, note);
@@ -399,13 +399,13 @@ public final class NamedTerminals implements TerminalsByName {
     }
 
     @NonNull
-    private static String state(@NonNull AssistantShells.Seen seen) {
+    private static String state(@NonNull CommandShell.Seen seen) {
         return seen.asks ? "asks" : seen.running ? "running" : seen.command == null || seen.shared ? "idle" : "ended";
     }
 
     /** "running 12 min", "asks something", "exit 2, 3 min ago". */
     @NonNull
-    private static String how(@NonNull AssistantShells.Seen seen) {
+    private static String how(@NonNull CommandShell.Seen seen) {
         switch (state(seen)) {
             case "asks": return "waits for an answer";
             case "running": return seen.shared ? "running, shared by the person" : "running " + time(seen.ranMs);
@@ -415,7 +415,7 @@ public final class NamedTerminals implements TerminalsByName {
     }
 
     @NonNull
-    private static JSONObject fields(@NonNull AssistantShells.Seen seen) throws JSONException {
+    private static JSONObject fields(@NonNull CommandShell.Seen seen) throws JSONException {
         JSONObject out = new JSONObject().put("name", seen.name).put("state", state(seen))
             .put("command", seen.command == null ? JSONObject.NULL : seen.command)
             .put("exit", seen.exit == null ? JSONObject.NULL : seen.exit).put("seconds", seen.ranMs / 1000d)

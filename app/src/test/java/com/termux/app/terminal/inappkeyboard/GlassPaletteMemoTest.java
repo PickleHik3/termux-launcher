@@ -36,8 +36,15 @@ public class GlassPaletteMemoTest {
         return roles;
     }
 
+    /** A key on glass, at the Contrast a new install has. */
+    private static GlassInputs key(String variant, GlassLook look, int[] faces, int keyOpacityPercent, int tone,
+                                   boolean night, float density, int glassBase, int[] roles) {
+        return new GlassInputs(variant, look, faces, keyOpacityPercent, tone, night, density, glassBase, roles,
+            false, 0, InAppKeyboardPaletteFactory.TEXT_CONTRAST);
+    }
+
     private static GlassInputs base() {
-        return new GlassInputs("system", GlassLook.SCHEME, FACES.clone(), 80, TONE, true, 2.75f,
+        return key("system", GlassLook.SCHEME, FACES.clone(), 80, TONE, true, 2.75f,
             GLASS_BASE, roles());
     }
 
@@ -46,9 +53,9 @@ public class GlassPaletteMemoTest {
         assertEquals(base(), base());
         assertEquals(base().hashCode(), base().hashCode());
         // The legacy dock variant and null are the system theme's glass.
-        assertEquals(base(), new GlassInputs(null, GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f,
+        assertEquals(base(), key(null, GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f,
             GLASS_BASE, roles()));
-        assertEquals(base(), new GlassInputs("dock", GlassLook.SCHEME, FACES, 80, TONE, true,
+        assertEquals(base(), key("dock", GlassLook.SCHEME, FACES, 80, TONE, true,
             2.75f, GLASS_BASE, roles()));
     }
 
@@ -56,7 +63,7 @@ public class GlassPaletteMemoTest {
     public void theKeyKeepsItsOwnCopies() {
         int[] faces = FACES.clone();
         int[] roles = roles();
-        GlassInputs key = new GlassInputs("system", GlassLook.SCHEME, faces, 80, TONE, true,
+        GlassInputs key = key("system", GlassLook.SCHEME, faces, 80, TONE, true,
             2.75f, GLASS_BASE, roles);
         faces[0] = 0xFFFFFFFF;
         roles[3] = 0xFFFFFFFF;
@@ -69,27 +76,29 @@ public class GlassPaletteMemoTest {
         int[] r = roles();
         GlassInputs[] moved = {
             // Keyboard theme.
-            new GlassInputs("dark", GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f, GLASS_BASE, r),
+            key("dark", GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f, GLASS_BASE, r),
             // Glass Look.
-            new GlassInputs("system", obsidian, FACES, 80, TONE, true, 2.75f, GLASS_BASE, r),
+            key("system", obsidian, FACES, 80, TONE, true, 2.75f, GLASS_BASE, r),
             // Measured faces, and none measured yet.
-            new GlassInputs("system", GlassLook.SCHEME, new int[] {0xFF203040, 0xFF102031}, 80,
+            key("system", GlassLook.SCHEME, new int[] {0xFF203040, 0xFF102031}, 80,
                 TONE, true, 2.75f, GLASS_BASE, r),
-            new GlassInputs("system", GlassLook.SCHEME, new int[0], 80, TONE, true, 2.75f,
+            key("system", GlassLook.SCHEME, new int[0], 80, TONE, true, 2.75f,
                 GLASS_BASE, r),
             // Key opacity, and the theme's own.
-            new GlassInputs("system", GlassLook.SCHEME, FACES, 81, TONE, true, 2.75f, GLASS_BASE, r),
-            new GlassInputs("system", GlassLook.SCHEME, FACES, -1, TONE, true, 2.75f, GLASS_BASE, r),
+            key("system", GlassLook.SCHEME, FACES, 81, TONE, true, 2.75f, GLASS_BASE, r),
+            key("system", GlassLook.SCHEME, FACES, -1, TONE, true, 2.75f, GLASS_BASE, r),
             // Legend tone.
-            new GlassInputs("system", GlassLook.SCHEME, FACES, 80,
+            key("system", GlassLook.SCHEME, FACES, 80,
                 InAppKeyboardPaletteFactory.TONE_DARK, true, 2.75f, GLASS_BASE, r),
             // Night mode (the configuration's uiMode).
-            new GlassInputs("system", GlassLook.SCHEME, FACES, 80, TONE, false, 2.75f, GLASS_BASE,
+            key("system", GlassLook.SCHEME, FACES, 80, TONE, false, 2.75f, GLASS_BASE,
                 r),
             // Density.
-            new GlassInputs("system", GlassLook.SCHEME, FACES, 80, TONE, true, 3f, GLASS_BASE, r),
+            key("system", GlassLook.SCHEME, FACES, 80, TONE, true, 3f, GLASS_BASE, r),
             // Glass base: the scheme chrome, an app-only picture or the system neutral moved.
-            new GlassInputs("system", GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f, 0xFF2B2930, r),
+            key("system", GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f, 0xFF2B2930, r),
+            // Contrast.
+            new GlassInputs("system", GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f, GLASS_BASE, r, false, 0, 7d),
         };
         for (GlassInputs key : moved) assertNotEquals(base(), key);
     }
@@ -101,7 +110,7 @@ public class GlassPaletteMemoTest {
         for (int i = 0; i < InAppKeyboardPaletteFactory.ROLE_COUNT; i++) {
             int[] r = roles();
             r[i] ^= 0x000001;
-            assertNotEquals("role " + i, base(), new GlassInputs("system", GlassLook.SCHEME,
+            assertNotEquals("role " + i, base(), key("system", GlassLook.SCHEME,
                 FACES, 80, TONE, true, 2.75f, GLASS_BASE, r));
         }
     }
@@ -113,9 +122,9 @@ public class GlassPaletteMemoTest {
         memo.put(base(), palette);
         assertSame(palette, memo.get(base()));
 
-        GlassInputs dark = new GlassInputs("dark", GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f,
+        GlassInputs dark = key("dark", GlassLook.SCHEME, FACES, 80, TONE, true, 2.75f,
             GLASS_BASE, roles());
-        GlassInputs light = new GlassInputs("light", GlassLook.SCHEME, FACES, 80, TONE, true,
+        GlassInputs light = key("light", GlassLook.SCHEME, FACES, 80, TONE, true,
             2.75f, GLASS_BASE, roles());
         memo.put(dark, InAppKeyboardPaletteFactory.createGlass(dark));
         memo.get(base());
@@ -129,11 +138,11 @@ public class GlassPaletteMemoTest {
     public void inputsReadFromOneContextTwiceHitAndBuildTheContextsPalette() {
         Context context = RuntimeEnvironment.getApplication().getApplicationContext();
         GlassInputs a = InAppKeyboardPaletteFactory.glassInputs(context, "system",
-            GlassLook.SCHEME, FACES, 80, TONE);
+            GlassLook.SCHEME, FACES, 80, TONE, InAppKeyboardPaletteFactory.TEXT_CONTRAST);
         GlassInputs b = InAppKeyboardPaletteFactory.glassInputs(context, "system",
-            GlassLook.SCHEME, FACES.clone(), 80, TONE);
+            GlassLook.SCHEME, FACES.clone(), 80, TONE, InAppKeyboardPaletteFactory.TEXT_CONTRAST);
         assertEquals(a, b);
-        Theme.Palette fromContext = InAppKeyboardPaletteFactory.createGlass(context, "system",
+        Theme.Palette fromContext = GlassKeys.palette(context, "system",
             GlassLook.SCHEME, FACES, 80, TONE);
         Theme.Palette fromInputs = InAppKeyboardPaletteFactory.createGlass(a);
         assertEquals(fromContext.labelColor, fromInputs.labelColor);

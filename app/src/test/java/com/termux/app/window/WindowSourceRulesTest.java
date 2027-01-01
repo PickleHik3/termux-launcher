@@ -245,7 +245,7 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:54"
+        "app/TermuxActivity.java:53"
     );
 
     /** Host interfaces over the cap, as path#Name (listed until under the cap, then deleted). */
@@ -440,6 +440,17 @@ public class WindowSourceRulesTest {
         }
         assertTrue("the landing re-reads the pages at every commit",
             !activity.substring(open, end).contains("refreshPages()"));
+    }
+
+    /**
+     * The Dock hears of the front from who changes it: the desktop as it renders, the wall as it commits and lands (#564).
+     * The activity once told it by hand in eight places. Two are left: the wall's word passed on, and a setting it reads.
+     */
+    @Test
+    public void theActivityDoesNotTellTheDockByHandThatTheFrontChanged() throws IOException {
+        String activity = sources().get("app/TermuxActivity.java");
+        int told = activity.split("mControlBar\\.onFrontChanged\\(\\)", -1).length - 1;
+        assertTrue("told by hand " + told + " times", told <= 2);
     }
 
     /**

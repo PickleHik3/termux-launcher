@@ -63,7 +63,8 @@ says that a product that runs Claude Code needs its commercial terms, which is t
 on the app server (read the same day) describes it for use inside other products. It says that signing in through it was
 never permitted for commercial or hosted services, that a local or open-source app that does so may go on, and that
 "Sign in with ChatGPT" is recommended instead. The launcher does none of this: the user has signed in with Codex itself.
-Whether that covers a ChatGPT plan used from here is not said there. Names stand in plain text, without logos.
+Whether that covers a ChatGPT plan used from here is not said there. Names stand in plain text, without logos (replaced by
+[ADR 0098](0098-every-model-stands-in-one-list.md)).
 
 ## Limits
 

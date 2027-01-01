@@ -47,6 +47,7 @@ public final class EffectsPresetAdapter implements SettingAdapter {
         void reset();
     }
 
+    // Both presets stay a reload: each writes many settings at once, and some of those (Live blur) need one.
     private static final SettingDeclaration LOW_MEMORY = SettingDeclaration.bool(LOW_MEMORY_ID,
         SettingDeclaration.Store.APP_PREFERENCES, "low_memory_preset", false, SettingRefresh.RESTYLE)
         .notExported().notOffered();

@@ -26,8 +26,8 @@ public interface CompositionSink {
 
     /**
      * Each frame the row moves, after {@link #holdComposition}: the layers stand as {@code now}
-     * says. Glass glides toward the kept frame of the rest they head for, so it lands on it as the
-     * row does.
+     * says, with {@code behind} of the widget behind the subject there (0 to 1). Glass glides toward
+     * the kept frame of the rest they head for, so it lands on it as the row does.
      */
-    void glide(long now);
+    void glide(long now, float behind);
 }

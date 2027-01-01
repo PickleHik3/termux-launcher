@@ -1,5 +1,6 @@
 package com.termux.ai;
 
+import org.json.JSONObject;
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -9,6 +10,8 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -55,6 +58,26 @@ public class TaiTtsWiringTest {
             new LinkedHashSet<>(Collections.singletonList(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH)),
             "/models/kittentts-nano-0.8/kitten_predictor.tflite");
         assertEquals(Collections.singleton(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH), endpoint);
+    }
+
+    @Test
+    public void aRequestForAVoiceAnotherInstalledModelHasGetsThatModel() throws Exception {
+        TaiModelSpec kitten = voiceModel(TaiModelCatalog.KITTEN_TTS_NANO_ID);
+        TaiModelSpec phonon = voiceModel(TaiModelCatalog.PHONON_TTS_ID);
+        List<TaiModelSpec> both = Arrays.asList(kitten, phonon);
+        assertSame(kitten, TaiTtsModels.withVoice(phonon, both, "rosie"));
+        assertSame(phonon, TaiTtsModels.withVoice(kitten, both, "Freya"));
+        assertSame(phonon, TaiTtsModels.withVoice(phonon, both, ""));
+        // An OpenAI name is a voice of every model, and an unknown one is refused by the one that speaks.
+        assertSame(phonon, TaiTtsModels.withVoice(phonon, both, "nova"));
+        assertSame(phonon, TaiTtsModels.withVoice(phonon, both, "Bella"));
+        assertSame(phonon, TaiTtsModels.withVoice(phonon, Collections.singletonList(phonon), "Rosie"));
+        assertNull(TaiTtsModels.withVoice(null, Collections.<TaiModelSpec>emptyList(), "Rosie"));
+    }
+
+    static TaiModelSpec voiceModel(String id) throws Exception {
+        return TaiModelSpec.fromJson(new JSONObject().put("id", id).put("localPath", "/models/" + id)
+            .put("architecture", TaiModelCatalog.get(id).architecture));
     }
 
     private static TaiResidency.Entry entry(String id, TaiResidency.Kind kind, long lastUsedMs) {

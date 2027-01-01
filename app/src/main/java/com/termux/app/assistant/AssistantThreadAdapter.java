@@ -20,7 +20,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
-import com.termux.app.assistant.agent.tools.PlanTool;
 import com.termux.app.fragments.settings.trmx.TrmxSettings;
 
 import java.util.ArrayList;
@@ -114,12 +113,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             return null;
         }
 
-        /** Shows a file in the user's app for it. */
-        default void openFile(@NonNull java.io.File file) {
+        /** All that the answer {@code messageId} changed, from the file at {@code path} on. */
+        default void showChanges(long messageId, @NonNull String path) {
         }
 
-        /** Goes to a terminal in the folder {@code file} is in. */
-        default void openFolderOf(@NonNull java.io.File file) {
+        /** What else can be done with a file is wanted. */
+        default void onFile(@NonNull View at, @NonNull java.io.File file) {
+        }
+
+        /** Shows a file in the user's app for it. */
+        default void openFile(@NonNull java.io.File file) {
         }
 
         /** The chat's terminal opens in a Workspace. */
@@ -154,23 +157,26 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         void keep(@NonNull String key, @NonNull Runnable change);
     }
 
-    private static final float USER_MAX_FRACTION = 0.84f;
+    /** As wide as a bubble gets, dp; in a wide thread this part of it. */
+    private static final float BUBBLE_WIDE_DP = 330f, BUBBLE_WIDE = .8f;
     /** Words that stand with no bubble are this far in from the thread's edge, dp. */
     private static final int ANSWER_INSET_DP = AssistantRail.TEXT_INSET_DP;
     /** Where the words beside an icon begin, on a line with no card, dp. */
     private static final int BESIDE_ICON_DP = AssistantRail.WORDS_DP;
-    /** The corners of a bubble and a card, and of either where it stands close to the next of its answer, dp. */
-    static final int BUBBLE_DP = 20;
-    private static final int CLOSE_DP = 6;
-    /** Between what stands close together, dp. */
-    private static final int CLOSE_GAP_DP = 3;
+    /** The corners of a bubble and a card, the one a bubble has at the side of who says it, and those of a line that folds, dp. */
+    static final int BUBBLE_DP = 22, PILL_DP = 18;
+    private static final int OWN_DP = 8;
+    /** Between what is of one answer, and between two bubbles of the user's, dp. */
+    private static final int CLOSE_GAP_DP = 8, SAME_GAP_DP = 4;
     /** The room over what the user says. */
     static final int ASKED_GAP_DP = 16;
     /** Around a bubble's words, dp. */
-    static final int WORDS_SIDE_DP = 14, WORDS_OVER_DP = 9;
+    static final int WORDS_SIDE_DP = 16, WORDS_OVER_DP = 10;
     /** A card's icon, where it begins and the room after it, and where that puts the words, dp. */
     private static final int CARD_ICON_DP = 20, CARD_START_DP = 12, CARD_AFTER_ICON_DP = 10,
         CARD_WORDS_DP = CARD_START_DP + CARD_ICON_DP + CARD_AFTER_ICON_DP;
+    /** A line that folds: from its words to its edge, from its arrow to that, the arrow, and between the two, dp. */
+    static final int FOLD_SIDE_DP = 14, FOLD_END_DP = 11, FOLD_SIGN_DP = 18, FOLD_GAP_DP = 6;
     /** An app's icon on a summary's card, dp. */
     static final int APP_ICON_DP = 28;
 
@@ -178,8 +184,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     private final InPlace inPlace;
     private AssistantUi.Palette palette;
     private List<AssistantRows.Row> rows = new ArrayList<>();
-    /** The answers of which every file they made is shown. */
-    private final Set<Long> allFiles = new HashSet<>();
     /** Answers whose thinking is seen; not saved, so a chat opens with every one closed. */
     private final Set<Long> expandedThinking = new HashSet<>();
     /** The same for what they ran in the terminal. */
@@ -358,7 +362,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         switch (type) {
             case USER: return new UserHolder(context, actions);
             case QUEUED: return new QueuedHolder(context, actions);
-            case ANSWER: return new AnswerHolder(context, actions, expandedThinking, allFiles);
+            case ANSWER: return new AnswerHolder(context, actions, expandedThinking);
             case WAITING: return new StatusHolder(context, actions);
             case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
@@ -410,7 +414,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 terminal.setLayoutParams(lp);
             }
             terminal.setInk(p.onSurfaceVariant);
-            float[] radii = corners(terminal, row.starts, row.ends, false);
+            float[] radii = corners(terminal, false, false);
             // Its command's row says what ground they stand on.
             if (row.goesOn) java.util.Arrays.fill(radii, 0, 4, 0f);
             else terminal.setGround(p.stepLook);
@@ -442,11 +446,18 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     /** The room over a row, dp: what is one answer stands close, what the user says a little further off. */
     static int roomAbove(@NonNull List<AssistantRows.Row> list, int position) {
         if (position == 0) return 0;
-        if (isLaterInUserGroup(list, position)) return CLOSE_GAP_DP;
+        if (isLaterInUserGroup(list, position)) return SAME_GAP_DP;
         AssistantRows.Row row = list.get(position), above = list.get(position - 1);
         if (row.type == AssistantRows.Type.QUEUED && above.type == AssistantRows.Type.QUEUED) return 4;
         if (row.goesOn) return above.opensUnder ? 0 : CLOSE_GAP_DP;
         return belongsToAbove(list, position) ? 8 : row.type == AssistantRows.Type.USER || row.asks ? ASKED_GAP_DP : 12;
+    }
+
+    /** What the answer {@code messageId} changed; empty for nothing. */
+    @NonNull
+    List<AssistantJob.Change> changesOf(long messageId) {
+        for (AssistantRows.Row row : rows) if (row.messageId == messageId && !row.changes.isEmpty()) return row.changes;
+        return java.util.Collections.emptyList();
     }
 
     /** The room between rows. */
@@ -457,8 +468,26 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             int position = parent.getChildAdapterPosition(view);
             if (position < 0 || !(parent.getAdapter() instanceof AssistantThreadAdapter)) return;
             List<AssistantRows.Row> rows = ((AssistantThreadAdapter) parent.getAdapter()).rows;
-            if (position < rows.size()) outRect.top = AssistantUi.dp(parent.getContext(), roomAbove(rows, position));
+            if (position >= rows.size()) return;
+            outRect.top = AssistantUi.dp(parent.getContext(), roomAbove(rows, position));
+            // In the Dock a button stands at the thread's lower corner: beside what an answer ends with, else under it.
+            if (!((AssistantThreadAdapter) parent.getAdapter()).palette.plain || position != rows.size() - 1) return;
+            AssistantRows.Row last = rows.get(position);
+            if (!leavesCorner(last)) outRect.bottom = AssistantUi.dp(parent.getContext(), UNDER_LAST_DP);
+            // The steps' one line ends before it, however long the command in it is.
+            else if (!last.hasActions()) {
+                int side = AssistantUi.dp(parent.getContext(), CORNER_DP - 9);
+                if (AssistantRail.isRtl(parent)) outRect.left = side;
+                else outRect.right = side;
+            }
         }
+    }
+
+    /** The room the button at the thread's lower corner takes in the Dock, beside what stands there; and under it all, as high as it reaches. */
+    static final int CORNER_DP = 40, UNDER_LAST_DP = 50;
+
+    private static boolean leavesCorner(@NonNull AssistantRows.Row last) {
+        return last.hasActions() || last.type == AssistantRows.Type.JOB && last.hides();
     }
 
     static void ground(@NonNull View view, int fill, @NonNull float[] radii) {
@@ -467,14 +496,40 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         if (view.getBackground() != ground) view.setBackground(ground);
     }
 
-    /** The corners of a bubble or a card, smaller where it stands close to another of its answer; {@code opens}: the terminal goes on from its lower end. */
+    /** The corners of a card, or of the pill that is {@code folded}; {@code opens}: the terminal goes on from its lower end. */
     @NonNull
-    static float[] corners(@NonNull View view, boolean starts, boolean ends, boolean opens) {
-        float top = AssistantUi.dp(view.getContext(), starts ? BUBBLE_DP : CLOSE_DP),
-            bottom = opens ? 0f : AssistantUi.dp(view.getContext(), ends ? BUBBLE_DP : CLOSE_DP);
+    static float[] corners(@NonNull View view, boolean folded, boolean opens) {
+        float all = AssistantUi.dp(view.getContext(), folded ? PILL_DP : BUBBLE_DP), bottom = opens ? 0f : all;
         float[] radii = new float[8];
-        setRadii(radii, top, top, bottom, bottom);
+        setRadii(radii, all, all, bottom, bottom);
         return radii;
+    }
+
+    /** The corners of a bubble, with the one at the side of who says it, the {@code end} for the user; {@code later}: under another of theirs. */
+    @NonNull
+    private static float[] bubble(@NonNull View view, boolean end, boolean later) {
+        float big = AssistantUi.dp(view.getContext(), BUBBLE_DP), own = AssistantUi.dp(view.getContext(), OWN_DP), over = later ? own : big;
+        float[] radii = new float[8];
+        if (end != AssistantRail.isRtl(view)) setRadii(radii, big, over, own, big);
+        else setRadii(radii, over, big, big, own);
+        return radii;
+    }
+
+    /** What a bubble is measured with where {@code widthSpec} is offered. */
+    static int bubbleWidth(@NonNull View view, int widthSpec) {
+        if (View.MeasureSpec.getMode(widthSpec) == View.MeasureSpec.UNSPECIFIED) return widthSpec;
+        int offered = View.MeasureSpec.getSize(widthSpec);
+        return View.MeasureSpec.makeMeasureSpec(Math.min(offered, Math.max(AssistantUi.dp(view.getContext(), BUBBLE_WIDE_DP), Math.round(offered * BUBBLE_WIDE))),
+            View.MeasureSpec.AT_MOST);
+    }
+
+    /** {@code view} is as wide as what stands on it, or as the thread. */
+    static void wrap(@NonNull View view, boolean wraps) {
+        ViewGroup.LayoutParams lp = view.getLayoutParams();
+        int wide = wraps ? ViewGroup.LayoutParams.WRAP_CONTENT : ViewGroup.LayoutParams.MATCH_PARENT;
+        if (lp == null || lp.width == wide) return;
+        lp.width = wide;
+        view.setLayoutParams(lp);
     }
 
     /** Where a finger lights {@code view}, in its own corners. */
@@ -485,9 +540,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         return AssistantUi.ripple(view.getContext(), mask);
     }
 
-    /**
-     * The line that folds a part of an answer: an arrow and a few quiet words. What it opens stands under it.
-     */
+    /** The line that folds a part of an answer: a few quiet words and an arrow. What it opens stands under it. */
     private static final class FoldLine extends LinearLayout {
         private final ImageView chevron;
         private final TextView label;
@@ -497,29 +550,27 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             super(context);
             setOrientation(HORIZONTAL);
             setGravity(Gravity.CENTER_VERTICAL);
-            setMinimumHeight(AssistantUi.dp(context, 40));
-            setPaddingRelative(AssistantUi.dp(context, CARD_START_DP), 0, AssistantUi.dp(context, WORDS_SIDE_DP), 0);
+            setMinimumHeight(AssistantUi.dp(context, 2 * PILL_DP));
+            setPaddingRelative(AssistantUi.dp(context, FOLD_SIDE_DP), 0, AssistantUi.dp(context, FOLD_END_DP), 0);
+            label = AssistantUi.text(context);
+            addView(label, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             chevron = new ImageView(context);
             chevron.setImageResource(R.drawable.ic_assistant_chevron);
             chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LayoutParams cp = new LayoutParams(AssistantUi.dp(context, CARD_ICON_DP), AssistantUi.dp(context, CARD_ICON_DP));
-            cp.setMarginEnd(AssistantUi.dp(context, CARD_AFTER_ICON_DP));
+            LayoutParams cp = new LayoutParams(AssistantUi.dp(context, FOLD_SIGN_DP), AssistantUi.dp(context, FOLD_SIGN_DP));
+            cp.setMarginStart(AssistantUi.dp(context, FOLD_GAP_DP));
             addView(chevron, cp);
-            label = AssistantUi.text(context);
-            addView(label, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
-        void show(@NonNull String words, boolean starts, boolean ends, @NonNull AssistantUi.Palette p) {
-            AssistantUi.meta(label, p.onSurfaceVariant);
+        void show(@NonNull String words, boolean open, @NonNull AssistantUi.Palette p) {
+            setPaddingRelative(p.plain && !open ? 0 : AssistantUi.dp(getContext(), FOLD_SIDE_DP), 0, AssistantUi.dp(getContext(), FOLD_END_DP), 0);
+            AssistantUi.rowSmall(label, p.onSurfaceVariant);
             chevron.setColorFilter(p.onSurfaceVariant);
             label.setText(words);
-            float[] radii = corners(this, starts, ends, false);
-            ground(this, p.stepLook, radii);
-            setForeground(pressed(this, radii));
-        }
-
-        void setOpen(boolean open) {
-            chevron.setRotation(open ? 0f : -90f);
+            float[] radii = corners(this, !open, false);
+            if (open) java.util.Arrays.fill(radii, 4, 8, 0f);
+            setBackground(pressed(this, radii));
+            chevron.setRotation(open ? 180f : 0f);
             this.open = open;
         }
 
@@ -542,32 +593,28 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     // ------------------------------------------------------------------------------- you
 
-    /** A text view that never grows wider than a fraction of the width it is offered. */
+    /** Words that are no wider than a bubble gets. */
     private static final class CappedTextView extends TextView {
+        /** It is as wide as the thread: it has no bubble. */
+        boolean wide;
+
         CappedTextView(Context context) {
             super(context);
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int offered = MeasureSpec.getSize(widthMeasureSpec);
-            int cap = Math.round(offered * USER_MAX_FRACTION);
-            int mode = MeasureSpec.getMode(widthMeasureSpec);
-            if (mode == MeasureSpec.UNSPECIFIED) {
-                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-                return;
-            }
-            super.onMeasure(MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST), heightMeasureSpec);
+            super.onMeasure(wide ? widthMeasureSpec : bubbleWidth(this, widthMeasureSpec), heightMeasureSpec);
         }
     }
 
+    /** A question that is read as a heading is no longer than this; of more, a pasted log, the letters are smaller. */
+    private static final int HEADING_MOST = 90;
+
     private static final class UserHolder extends Holder {
-        private final TextView text;
+        private final CappedTextView text;
         private final GradientDrawable bubble = new GradientDrawable();
-        private final float[] radii = new float[8];
-        private final float big;
-        private final float small;
-        private final AssistantPictures.Strip pictures;
+        private final AssistantAttachments.Strip pictures;
         private final Actions actions;
         private boolean grouped;
         @Nullable private AssistantRows.Row row;
@@ -578,14 +625,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             LinearLayout column = (LinearLayout) itemView;
             column.setOrientation(LinearLayout.VERTICAL);
             column.setGravity(Gravity.END);
-            pictures = new AssistantPictures.Strip(context);
-            column.addView(pictures, AssistantPictures.Strip.under(context));
-            big = AssistantUi.dp(context, 20);
-            small = AssistantUi.dp(context, 6);
+            pictures = new AssistantAttachments.Strip(context);
+            column.addView(pictures, AssistantAttachments.Strip.under(context));
             text = new CappedTextView(context);
             AssistantUi.body(text, 0);
-            int h = AssistantUi.dp(context, 14);
-            int v = AssistantUi.dp(context, 9);
+            int h = AssistantUi.dp(context, WORDS_SIDE_DP), v = AssistantUi.dp(context, WORDS_OVER_DP);
             text.setPadding(h, v, h, v);
             text.setTextIsSelectable(false);
             text.setBackground(bubble);
@@ -607,16 +651,28 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         @Override
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
             this.row = row;
-            pictures.bind(row.pictures, actions::showPicture, p.surfaceHigh);
-            // Close at its own side, where the next one stands: 20 20 6 20; later in a group 20 6 6 20.
-            boolean rtl = AssistantRail.isRtl(itemView);
-            if (rtl) setRadii(radii, grouped ? small : big, big, big, small);
-            else setRadii(radii, big, grouped ? small : big, small, big);
-            bubble.setCornerRadii(radii);
-            bubble.setColor(p.primaryContainer);
-            text.setTextColor(p.onPrimaryContainer);
+            pictures.bind(row.pictures, actions::showPicture, actions::openFile, p);
+            bubble.setCornerRadii(bubble(itemView, true, grouped));
+            bubble.setColor(p.plain ? android.graphics.Color.TRANSPARENT : p.primary);
+            dress(p);
             text.setText(row.text);
             text.setContentDescription(itemView.getContext().getString(R.string.assistant_you, row.text));
+        }
+
+        /** In the bubble, or read as a text the heading of its answer. */
+        private void dress(@NonNull AssistantUi.Palette p) {
+            Context c = itemView.getContext();
+            int side = p.plain ? 0 : AssistantUi.dp(c, WORDS_SIDE_DP), over = p.plain ? 0 : AssistantUi.dp(c, WORDS_OVER_DP);
+            text.wide = p.plain;
+            text.setPadding(side, over, side, over);
+            ((LinearLayout) itemView).setGravity(p.plain ? Gravity.START : Gravity.END);
+            if (!p.plain) {
+                AssistantUi.body(text, p.onPrimary);
+                text.setTypeface(android.graphics.Typeface.DEFAULT);
+                return;
+            }
+            boolean heading = row != null && row.text.length() <= HEADING_MOST;
+            AssistantUi.serif(text, heading ? 25f : 19f, heading ? 32f : 26f, p.onSurface);
         }
     }
 
@@ -625,7 +681,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final TextView text;
         private final TextView when;
         private final ImageButton back;
-        private final AssistantPictures.Strip pictures;
+        private final AssistantAttachments.Strip pictures;
         private final Actions actions;
         private final GradientDrawable bubble = new GradientDrawable();
         @Nullable private AssistantRows.Row row;
@@ -636,16 +692,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             column.setOrientation(LinearLayout.VERTICAL);
             column.setGravity(Gravity.END);
             this.actions = actions;
-            pictures = new AssistantPictures.Strip(context);
-            column.addView(pictures, AssistantPictures.Strip.under(context));
+            pictures = new AssistantAttachments.Strip(context);
+            column.addView(pictures, AssistantAttachments.Strip.under(context));
             text = new CappedTextView(context);
             AssistantUi.body(text, 0);
-            int h = AssistantUi.dp(context, 14), v = AssistantUi.dp(context, 9);
+            int h = AssistantUi.dp(context, WORDS_SIDE_DP), v = AssistantUi.dp(context, WORDS_OVER_DP);
             text.setPadding(h, v, h, v);
-            float[] radii = new float[8];
-            float big = AssistantUi.dp(context, 20);
-            setRadii(radii, big, big, AssistantUi.dp(context, 6), big);
-            bubble.setCornerRadii(radii);
             text.setBackground(bubble);
             column.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout line = new LinearLayout(context);
@@ -668,7 +720,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
             this.row = row;
             Context context = itemView.getContext();
-            pictures.bind(row.pictures, actions::showPicture, p.surfaceHigh);
+            pictures.bind(row.pictures, actions::showPicture, actions::openFile, p);
+            bubble.setCornerRadii(bubble(itemView, true, false));
             bubble.setColor(p.bubble);
             bubble.setStroke(AssistantUi.dp(context, 1.5f), androidx.core.graphics.ColorUtils.setAlphaComponent(p.primary, 150));
             text.setTextColor(p.onSurface);
@@ -721,6 +774,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final AssistantMarkdownViews.CodeActions codeActions;
         private final Actions actions;
         private final Set<Long> expanded;
+        /** The files it changed, and what it ends with: how long it took, Copy, and its menu. */
+        private final AssistantFilesView made;
+        private static final int END_DP = 40;
+        private final LinearLayout end;
+        private final TextView took;
+        private final ImageButton copy, more;
         /** What it thought, in a card of its own over the words while it is open: the line that closes it, and the thoughts. */
         private final LinearLayout thinkingCard;
         private final FoldLine thinkingHeader;
@@ -729,7 +788,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private AssistantRows.Row row;
         private AssistantUi.Palette palette;
 
-        AnswerHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded, @NonNull Set<Long> allFiles) {
+        AnswerHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded) {
             super(new LinearLayout(context));
             this.actions = actions;
             this.expanded = expanded;
@@ -740,7 +799,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
                 /** One that is still to be written may be named before it is there. */
                 @Nullable @Override public java.io.File file(@NonNull String said) {
-                    return row == null || row.streaming ? null : actions.fileNamed(said, row.files.keySet());
+                    return row == null || row.streaming ? null : actions.fileNamed(said, paths(row.changes));
                 }
             };
             LinearLayout root = (LinearLayout) itemView;
@@ -752,7 +811,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             thinkingCard.addView(thinkingHeader, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             thinkingText = AssistantUi.text(context);
-            thinkingText.setPaddingRelative(AssistantUi.dp(context, CARD_WORDS_DP), 0, AssistantUi.dp(context, WORDS_SIDE_DP),
+            thinkingText.setPaddingRelative(AssistantUi.dp(context, FOLD_SIDE_DP), 0, AssistantUi.dp(context, FOLD_SIDE_DP),
                 AssistantUi.dp(context, 10));
             thinkingCard.addView(thinkingText, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -764,15 +823,39 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             bubble = new AssistantAnswerBubble(context, new AssistantAnswerBubble.Touched() {
                 @Override public void held(int block, float x, float y) { open(block, AssistantPopupCard.Anchor.of(bubble, x, y)); }
                 @Override public void ask(@NonNull String words) { actions.askAbout(words); }
-            }, new AssistantFilesView(context, allFiles, new AssistantFilesView.Actions() {
-                @Override public void open(@NonNull java.io.File file) { actions.openFile(file); }
-                @Override public void openFolderOf(@NonNull java.io.File file) { actions.openFolderOf(file); }
-            }));
+            });
             root.addView(bubble, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            bubble.copy.setOnClickListener(v -> {
+            made = new AssistantFilesView(context, new AssistantFilesView.Actions() {
+                @Override public void show(@NonNull String path) {
+                    if (row != null) actions.showChanges(row.messageId, path);
+                }
+                @Override public void held(@NonNull View at, @NonNull java.io.File file) { actions.onFile(at, file); }
+            });
+            // It is pushed under the screen's edges.
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            int out = AssistantUi.dp(context, AssistantChatView.SIDE_DP);
+            mp.setMarginStart(-out);
+            mp.setMarginEnd(-out);
+            made.setPadding(out, 0, out, 0);
+            root.addView(made, mp);
+            end = new LinearLayout(context);
+            end.setGravity(Gravity.CENTER_VERTICAL);
+            took = AssistantUi.text(context);
+            took.setSingleLine(true);
+            took.setPaddingRelative(AssistantUi.dp(context, FOLD_SIDE_DP), 0, 0, 0);
+            end.addView(took, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            copy = AssistantUi.iconButton(context, R.drawable.ic_assistant_copy, R.string.assistant_copy, 0, 17f, END_DP);
+            more = AssistantUi.iconButton(context, R.drawable.ic_assistant_more, R.string.assistant_answer_actions, 0, 20f, END_DP);
+            end.addView(copy);
+            end.addView(more);
+            LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            // The dots end near where the thread does.
+            ep.setMarginEnd(-AssistantUi.dp(context, 9));
+            root.addView(end, ep);
+            copy.setOnClickListener(v -> {
                 if (row != null) actions.copy(row.copies);
             });
-            bubble.more.setOnClickListener(v -> open(-1, AssistantPopupCard.Anchor.of(bubble.more)));
+            more.setOnClickListener(v -> open(-1, AssistantPopupCard.Anchor.of(more)));
         }
 
         private void open(int block, @NonNull AssistantPopupCard.Anchor at) {
@@ -784,16 +867,31 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }));
         }
 
+        /** {@code stands}: something of the answer is over {@code view}. */
+        private void over(@NonNull View view, boolean stands) {
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) view.getLayoutParams();
+            int gap = stands ? AssistantUi.dp(itemView.getContext(), CLOSE_GAP_DP) : 0;
+            if (lp.topMargin == gap) return;
+            lp.topMargin = gap;
+            view.setLayoutParams(lp);
+        }
+
+        @NonNull
+        private static List<String> paths(@NonNull List<AssistantJob.Change> changes) {
+            List<String> paths = new ArrayList<>();
+            for (AssistantJob.Change each : changes) paths.add(each.path);
+            return paths;
+        }
+
         private void bindThinking(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
             boolean open = r.hasThinking() && expanded.contains(r.messageId), stands = open || r.hasOnlyThoughts();
             AssistantUi.setVisible(thinkingCard, stands);
             if (!stands) return;
             Context c = thinkingHeader.getContext();
-            boolean ends = r.ends && bubble.getVisibility() != View.VISIBLE;
-            ground(thinkingCard, p.stepLook, corners(thinkingCard, r.starts, ends, false));
-            thinkingHeader.show(thinkingLabel(c, r), r.starts, ends, p);
-            thinkingHeader.setBackground(null);
-            thinkingHeader.setOpen(open);
+            wrap(thinkingCard, !open);
+            wrap(thinkingHeader, !open);
+            ground(thinkingCard, p.plain && !open ? android.graphics.Color.TRANSPARENT : p.stepLook, corners(thinkingCard, !open, false));
+            thinkingHeader.show(thinkingLabel(c, r), open, p);
             thinkingHeader.setContentDescription(c.getString(open ? R.string.assistant_thinking_hide : R.string.assistant_thinking_show));
             AssistantUi.bodySmall(thinkingText, p.onSurfaceVariant);
             AssistantUi.setVisible(thinkingText, open);
@@ -802,9 +900,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         /** What an answer ends with: that it was stopped, how long it took, Copy and its menu. */
         private void bindEnd(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
-            Context c = bubble.getContext();
+            Context c = end.getContext();
             boolean ends = r.hasActions(), timed = r.durationMs > 0L;
-            AssistantUi.setVisible(bubble.end, ends);
+            AssistantUi.setVisible(end, ends);
             if (!ends) return;
             String time = timed ? AssistantSpeed.timeWithUnit(r.durationMs, c.getString(R.string.assistant_speed_seconds)) : "",
                 spoken = timed ? c.getString(R.string.assistant_speed_desc_time, AssistantSpeed.spokenSeconds(r.durationMs)) : "";
@@ -813,13 +911,20 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 time = timed ? c.getString(R.string.assistant_speed_both, stopped, time) : stopped;
                 spoken = timed ? stopped + ", " + spoken : stopped;
             }
-            AssistantUi.setVisible(bubble.took, !time.isEmpty());
-            AssistantUi.meta(bubble.took, p.onSurfaceVariant);
-            AssistantUi.setText(bubble.took, time);
-            bubble.took.setContentDescription(spoken);
-            AssistantUi.setVisible(bubble.copy, r.copyShare);
-            AssistantUi.tint(bubble.copy, p.onSurfaceVariant);
-            AssistantUi.tint(bubble.more, p.onSurfaceVariant);
+            AssistantUi.rowSmall(took, p.onSurfaceVariant);
+            took.setPaddingRelative(p.plain ? 0 : AssistantUi.dp(c, FOLD_SIDE_DP), 0, 0, 0);
+            LinearLayout.LayoutParams ep = (LinearLayout.LayoutParams) end.getLayoutParams();
+            // In the Dock the button that opens the page is beside them.
+            int after = AssistantUi.dp(c, p.plain ? CORNER_DP - 9 : -9);
+            if (ep.getMarginEnd() != after) {
+                ep.setMarginEnd(after);
+                end.setLayoutParams(ep);
+            }
+            AssistantUi.setText(took, time);
+            took.setContentDescription(spoken);
+            AssistantUi.setVisible(copy, r.copyShare);
+            AssistantUi.tint(copy, p.onSurfaceVariant);
+            AssistantUi.tint(more, p.onSurfaceVariant);
         }
 
         @Override
@@ -829,22 +934,23 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             palette = p;
             AssistantThreadRide.name(thinkingCard, "t" + r.piece);
             AssistantThreadRide.name(bubble, r.piece);
+            AssistantThreadRide.name(made, "f" + r.piece);
+            AssistantThreadRide.name(end, "e" + r.piece);
             boolean says = !r.text.isEmpty();
             blocks = says ? AssistantMarkdown.parse(r.text) : new ArrayList<>();
-            AssistantUi.setVisible(bubble, says || r.hasActions());
+            AssistantUi.setVisible(bubble, says);
             if (!bubble.isSelecting()) AssistantUi.setVisible(bubble.column, says);
             bindEnd(r, p);
             bindThinking(r, p);
             boolean thoughts = thinkingCard.getVisibility() == View.VISIBLE;
-            AssistantUi.setVisible(bubble.made, r.hasActions() && bubble.made.show(r.messageId, r.files, p));
-            if (says) AssistantMarkdownViews.bind(bubble.column, blocks, p, false, r.hasActions(), codeActions);
-            ground(bubble, p.bubble, corners(bubble, r.starts && !thoughts, r.ends, false));
-            LinearLayout.LayoutParams under = (LinearLayout.LayoutParams) bubble.getLayoutParams();
-            int gap = thoughts ? AssistantUi.dp(itemView.getContext(), CLOSE_GAP_DP) : 0;
-            if (under.topMargin != gap) {
-                under.topMargin = gap;
-                bubble.setLayoutParams(under);
-            }
+            boolean files = r.hasActions() && !r.changes.isEmpty();
+            AssistantUi.setVisible(made, files);
+            if (files) made.show(r.changes, p);
+            if (says) AssistantMarkdownViews.bind(bubble.column, blocks, p, false, codeActions);
+            ground(bubble, p.plain ? android.graphics.Color.TRANSPARENT : p.bubble, bubble(bubble, false, false));
+            bubble.setPlain(p.plain);
+            over(bubble, thoughts);
+            over(made, thoughts || says);
             itemView.setContentDescription(null);
             itemView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_NONE);
         }
@@ -1056,7 +1162,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             row = r;
             SettingsCard c = r.card;
             Context context = itemView.getContext();
-            GradientDrawable bg = AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(context, 24));
+            GradientDrawable bg = AssistantUi.fill(p.bubble, AssistantUi.dp(context, BUBBLE_DP));
             bg.setStroke(AssistantUi.dp(context, 1), p.outlineVariant);
             card.setBackground(bg);
             lines.removeAllViews();
@@ -1072,6 +1178,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
             boolean first = true;
             for (SettingsCard.Item item : c.items) {
+                if (item.along) continue;
                 addChange(context, p, item, first);
                 first = false;
             }
@@ -1214,7 +1321,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             if (missed == null) return;
             boolean summary = missed.kind == AssistantMissed.Kind.SUMMARY, asks = missed.kind == AssistantMissed.Kind.ASKS;
             if (summary) {
-                GradientDrawable bg = AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(context, 24));
+                GradientDrawable bg = AssistantUi.fill(p.bubble, AssistantUi.dp(context, BUBBLE_DP));
                 bg.setStroke(AssistantUi.dp(context, 1), p.outlineVariant);
                 card.setBackground(bg);
             } else {

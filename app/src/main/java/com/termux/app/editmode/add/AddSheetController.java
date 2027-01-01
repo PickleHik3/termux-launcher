@@ -216,6 +216,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
             else widgetNotice();
         });
         view.setOnCloseListener(this::released);
+        view.setOnInked(this::inkEntries);
         layer.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         AddEntryAdapter.Listener entryListener = new AddEntryAdapter.Listener() {
@@ -266,9 +267,31 @@ public final class AddSheetController implements EditModeController.AddSheet {
             com.termux.app.editmode.ChipFit.apply(chip, CHIP_MIN_SP, CHIP_MAX_SP);
             chip.setOnClickListener(v -> showSection(section));
             chip.setTag(section);
+            mChipInk = WidgetPickerSheetView.themeInk(chip.getTextColors());
+            mChipOutline = WidgetPickerSheetView.themeInk(chip.getStrokeColor());
             mChips.add(chip);
             bar.addView(chip, new android.widget.LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+    }
+
+    /** A chip's own ink and outline, as the theme has them. */
+    @androidx.annotation.ColorInt private int mChipInk, mChipOutline;
+    /** How strong the chips are that are not chosen. */
+    private static final int CHIP_REST_ALPHA = 0xB3;
+
+    /** The chips and the entries stand on the sheet's glass: they are written in what reads there. */
+    private void inkEntries() {
+        WidgetPickerSheetView view = mView;
+        if (view == null) return;
+        for (MaterialButton chip : mChips) {
+            int alpha = chip.getTag() == mSection ? 0xFF : CHIP_REST_ALPHA;
+            chip.setTextColor(view.ink(androidx.core.graphics.ColorUtils.setAlphaComponent(mChipInk, alpha)));
+            chip.setStrokeColor(android.content.res.ColorStateList.valueOf(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(mChipOutline, alpha)));
+        }
+        if (mEntries != null) {
+            mEntries.setInk(view.ink(com.termux.app.material.M3.onSurface(view.getContext())));
         }
     }
 
@@ -299,8 +322,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
         view.setSearchShown(AddSheetPolicy.searchable(section));
         for (MaterialButton chip : mChips) {
             chip.setChecked(chip.getTag() == section);
-            chip.setAlpha(chip.getTag() == section ? 1f : 0.7f);
         }
+        inkEntries();
         WidgetAddSource widgets = mHost.widgets();
         if (widgets != null && mWidgetCatalogue) widgets.cancelCatalog();
         if (section == AddSheetPolicy.Section.WIDGETS && widgets != null) {

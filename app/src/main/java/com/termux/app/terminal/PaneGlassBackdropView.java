@@ -52,22 +52,16 @@ import com.termux.app.chrome.scene.LiveSceneFrame;
  * pane's own press), so a tipping slab displaces the picture through it as a tipped plate of
  * glass does, though the aim keeps that picture fixed to the screen.
  *
- * <p>A terminal pane is also a legibility band ({@link #setVeilSource}): over the tint it draws the
- * veil that keeps the palette's foreground readable on whatever wallpaper is under it, under the
- * grain and the rim, in addition to the user's own terminal opacity — the order
- * {@code GlassSurfaceFactory} gives a chrome band's veil.
- *
  * <p>A floating window's slab may show Live blur's picture of what is drawn beneath it instead
  * of the stored frame ({@link #setLivePicture}). A picture is a node, which a paint's program
  * cannot sample, so the live slab takes the effect route: the picture is drawn into a node of the
  * slab's own that carries the refraction as a {@code RenderEffect} ({@link LiveGlassEffect}), and
- * that node is drawn where the frame would have been. Only the picture is bent: the tint, the
- * veil, the grain and the rim are drawn over the node, on the slab's own canvas, as on the stored
+ * that node is drawn where the frame would have been. Only the picture is bent: the tint,
+ * the grain and the rim are drawn over the node, on the slab's own canvas, as on the stored
  * frame.</p>
  */
 public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdge, LiveSceneFrame.Surface,
     com.termux.app.chrome.FrameGlide.Surface {
-
 
     /**
      * What this draw reads ({@link GlassSource}): the live picture, the scene's live frame or the
@@ -202,19 +196,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     @Nullable private Runnable mOnEdgeChanged;
     /** {@link #drawsEdge} as last told. */
     private boolean mEdgeTold;
-    /** Answers this slab's veil; null for a slab nobody measures. See {@link #setVeilSource}. */
-    @Nullable private PaneSurfaceStyle mVeilSource;
-    /**
-     * The terminal pane's veil: the terminal's own background at the smallest alpha that lets the
-     * palette's worst foreground clear its target here. Drawn over the tint, under the grain and
-     * the rim — where it was measured, and in addition to the user's opacity.
-     */
-    private int mVeilColor = android.graphics.Color.TRANSPARENT;
-    /** The laid-out rect {@link #mVeilColor} was asked for. */
-    private final Rect mVeilRect = new Rect();
-    private final int[] mVeilLocation = new int[2];
-    private final int[] mVeilRootLocation = new int[2];
-
     /** Live blur's picture of what is beneath this slab, or null for the stored frame. */
     @Nullable private LivePicture mLivePicture;
     /** The picture's drawable this view shows: its own, or the aimed one. */
@@ -410,7 +391,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         if (!showsLive() || !(canvas instanceof android.graphics.RecordingCanvas)) return false;
         // A scene on: the recording holds its frame, so this slab is redrawn at each publish and
         // the recorder (a pre-draw of that frame) records the new one.
-        if (LiveSceneFrame.current() != null) LiveSceneFrame.noteDrawn(this);
+        // Its picture asks for the blur ({@code LivePicture.followScene}).
+        if (LiveSceneFrame.current() != null) LiveSceneFrame.noteDrawn(this, 0);
         LivePicture picture = mLivePicture;
         GlassRefraction.Look look = mLook;
         float density = getResources().getDisplayMetrics().density;
@@ -435,9 +417,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 look, density);
         }
         builder.setCurve(mCurveBend, mCurveRect);
-        android.graphics.RenderEffect effect = builder.effect(width, height, margin,
-            slabRadiusPx(mRadiusPx, mCapRadius, width, height),
-            look, mPose);
+        float radius = slabRadiusPx(mRadiusPx, mCapRadius, width, height);
+        builder.setOutlineOut(outlineOutPx(radius));
+        android.graphics.RenderEffect effect = builder.effect(width, height, margin, radius, look, mPose);
         if (effect == null) return false;
         android.graphics.RenderNode node = mLiveNode;
         if (node == null) {
@@ -552,6 +534,18 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                                  @Nullable android.util.AttributeSet attrs) {
         super(context, attrs);
         setWillNotDraw(false);
+    }
+
+    /** The blur this slab wears, dp: what it asks of the wallpaper scene's frame when it draws that. */
+    private int mBlurDp;
+
+    public void setBlurDp(int blurDp) {
+        mBlurDp = blurDp;
+    }
+
+    @androidx.annotation.VisibleForTesting
+    public int blurDp() {
+        return mBlurDp;
     }
 
     /**
@@ -676,22 +670,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
-     * Who says how much veil this slab needs, or null for a slab nobody measures (a wall page's).
-     * Set by {@link PaneGlass#apply(PaneSurfaceStyle, View, PaneGlassBackdropView, float, boolean)}
-     * for a terminal pane, whose ink is the palette's and has to read on this glass whatever the
-     * wallpaper does; asked again at once, so a dress after a wallpaper, palette or legibility
-     * change lands its new veil in the same pass.
-     */
-    public void setVeilSource(@Nullable PaneSurfaceStyle source) {
-        if (mVeilSource != null && mVeilSource != source) mVeilSource.paneGlassForget(this);
-        mVeilSource = source;
-        if (refreshVeil()) invalidate();
-    }
-
-    /**
-     * Sets the even-out matrix of a slab with no veil source (a Home widget's card): the frame is
-     * drawn through it ahead of the frost. Re-dressed only when the numbers moved. While a veil
-     * source is set, that source owns the matrix and this is overwritten on its next refresh.
+     * Sets the slab's even-out matrix (a Home widget's card): the frame is drawn through it ahead
+     * of the frost. Re-dressed only when the numbers moved.
      */
     public void setEvenOut(@Nullable android.graphics.ColorMatrix matrix) {
         if (java.util.Arrays.equals(matrix == null ? null : matrix.getArray(),
@@ -704,15 +684,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
-     * Re-asks the veil for where this slab is laid out now. The rect is the laid-out one, which
-     * ignores every transform — the root's editor scale among them — and the wall page's slide
-     * too: a page sliding keeps the veil it had until it settles, rather than re-sampling the
-     * wallpaper on every frame of the slide.
-     *
-     * @return true when the veil changed
-     */
-    /**
-     * The frame's filter: the pane's even-out matrix ahead of the frost, then lifted by what the
+     * The frame's filter: the even-out matrix ahead of the frost, then lifted by what the
      * page's sink will take away. Even-out acts on the blurred wallpaper, then frost, then tint,
      * opacity and grain as before.
      */
@@ -732,123 +704,17 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return mFramePaint.getColorFilter();
     }
 
-    /** The even-out matrix last asked of the veil source, or null. */
+    /** The even-out matrix ({@link #setEvenOut}), or null. */
     @Nullable private android.graphics.ColorMatrix mEvenOut;
 
-    /** The source's generation as of the last refresh; see {@link PaneSurfaceStyle#paneGlassGeneration}. */
-    private int mVeilGeneration;
-
-    /** True when the source says its answers may have changed since this slab last asked. */
-    private boolean veilGenerationMoved() {
-        return mVeilSource.paneGlassGeneration() != mVeilGeneration;
-    }
-
-    private boolean refreshVeil() {
-        boolean moved = refreshVeilNow();
-        // Read after asking: asking may itself measure the pane and move the generation.
-        if (mVeilSource != null) mVeilGeneration = mVeilSource.paneGlassGeneration();
-        return moved;
-    }
-
-    private boolean refreshVeilNow() {
-        int veil = android.graphics.Color.TRANSPARENT;
-        android.graphics.ColorMatrix evenOut = null;
-        if (mVeilSource != null && getWidth() > 0 && getHeight() > 0) {
-            restingOriginOnScreen(mVeilLocation, mVeilRootLocation);
-            mVeilRect.set(mVeilLocation[0], mVeilLocation[1],
-                mVeilLocation[0] + getWidth(), mVeilLocation[1] + getHeight());
-            veil = mVeilSource.paneGlassVeil(mVeilRect, this);
-            evenOut = mVeilSource.paneGlassEvenOut(mVeilRect, this);
-        } else {
-            mVeilRect.setEmpty();
-            // No source: a matrix set by hand (setEvenOut) stands.
-            if (mVeilSource == null) evenOut = mEvenOut;
-        }
-        boolean evenOutMoved = !java.util.Arrays.equals(
-            evenOut == null ? null : evenOut.getArray(), mEvenOut == null ? null : mEvenOut.getArray());
-        if (evenOutMoved) {
-            mEvenOut = evenOut;
-            applyFrameFilter(mFilterKeptBrightness);
-        }
-        if (veil == mVeilColor) return evenOutMoved;
-        mVeilColor = veil;
-        return true;
-    }
-
-    /**
-     * Where this slab rests on screen: the laid-out position, without the wall page's slide
-     * and without any carrier's ({@link GlassAnchor#markCarrier}). The veil and the even-out matrix belong to the resting rect, so a slide asks
-     * once and draws with that answer on every frame, rather than treating each position as a new
-     * pane and sampling the wallpaper for it.
-     */
-    private void restingOriginOnScreen(@NonNull int[] out, @NonNull int[] rootScratch) {
-        float x = 0f;
-        float y = 0f;
-        android.view.View current = this;
-        while (true) {
-            x += current.getLeft();
-            y += current.getTop();
-            android.view.ViewParent parent = current.getParent();
-            if (!(parent instanceof android.view.View)) break;
-            android.view.View parentView = (android.view.View) parent;
-            x -= parentView.getScrollX();
-            y -= parentView.getScrollY();
-            current = parentView;
-        }
-        current.getLocationOnScreen(rootScratch);
-        out[0] = Math.round(x) + rootScratch[0];
-        out[1] = Math.round(y) + rootScratch[1];
-    }
-
-    /**
-     * A slab shown by a window switch is asked for its veil and even-out matrix as soon as it is
-     * laid out, so its first drawn frame already wears the matrix its pane band has.
-     */
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         android.os.Trace.beginSection("Pane.glass.layout");
         try {
-            onLayoutImpl(changed, left, top, right, bottom);
+            super.onLayout(changed, left, top, right, bottom);
         } finally {
             android.os.Trace.endSection();
         }
-    }
-
-    private boolean mVeilHeld;
-
-    /**
-     * Hold the veil while a gesture moves this slab: a move or resize alone no longer asks the
-     * source for a veil, so the ink is not re-solved per move. A generation move still refreshes
-     * at once. Releasing asks once if the slab moved meanwhile. The glass itself keeps tracking.
-     */
-    public void setVeilHeld(boolean held) {
-        if (mVeilHeld == held) return;
-        mVeilHeld = held;
-        if (!held && mVeilSource != null && mCornerMaskRadiusPx <= 0f
-                && getWidth() > 0 && getHeight() > 0
-                && (veilRectMoved() || veilGenerationMoved())) {
-            refreshVeil();
-            invalidate();
-        }
-    }
-
-    /** True when the veil is due: the generation moved, or the rect did and it is not held. */
-    private boolean veilDue() {
-        return veilGenerationMoved() || (!mVeilHeld && veilRectMoved());
-    }
-
-    private void onLayoutImpl(boolean changed, int left, int top, int right, int bottom) {
-        super.onLayout(changed, left, top, right, bottom);
-        if (mVeilSource != null && mCornerMaskRadiusPx <= 0f && veilDue()) {
-            if (refreshVeil()) invalidate();
-        }
-    }
-
-    /** True when this slab has moved or resized since its veil was asked for. */
-    private boolean veilRectMoved() {
-        restingOriginOnScreen(mVeilLocation, mVeilRootLocation);
-        return mVeilRect.left != mVeilLocation[0] || mVeilRect.top != mVeilLocation[1]
-            || mVeilRect.width() != getWidth() || mVeilRect.height() != getHeight();
     }
 
     /**
@@ -884,6 +750,27 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         // first use, the shader's matrix after the program cleared it.
         mAimStale = true;
         invalidate();
+    }
+
+    /** Whether this slab has no outline to bend and light the picture along ({@link #setOpen}). */
+    private boolean mOpen;
+
+    /**
+     * An open slab is a sheet that goes on past its bounds: its outline is pushed out as a seam's is
+     * ({@link GlassRefraction#seamReachPx}), so the picture is neither bent nor lit where the sheet
+     * is cut by the screen. It keeps its look, which the live picture is drawn with. Idempotent.
+     */
+    public void setOpen(boolean open) {
+        if (open == mOpen) return;
+        mOpen = open;
+        mAimStale = true;
+        invalidate();
+    }
+
+    /** How far past the slab its outline is drawn, px, at the corner {@code radiusPx}: none but for an open one. */
+    float outlineOutPx(float radiusPx) {
+        return mOpen && mLook != null
+            ? GlassRefraction.seamReachPx(mLook, getResources().getDisplayMetrics().density, radiusPx) : 0f;
     }
 
     /**
@@ -1010,34 +897,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         invalidate();
     }
 
-    /**
-     * A finger came down on this slab: its pane's press rig starts to tip it, and the slab follows
-     * the pose ({@link #followPose}). The glass itself does not dent: a rigid slab does not deform
-     * under a finger, and the dent it once had read as a ripple (the user, 2026-10-20). Nothing on
-     * a slab drawn plain.
-     */
-    public void pressGlass() {
-        if (!mPrograms.drawn() || getWidth() <= 0 || getHeight() <= 0) return;
-        followPose();
-    }
-
-    /** The finger lifted or the gesture went elsewhere: the rig tips back. Safe to repeat. */
-    public void releaseGlass() {
-        followPose();
-    }
-
-    /**
-     * A press or a release sets the press rig's tilt moving: ask for frames to follow it again,
-     * even where it had held still long enough for the slab to stop asking.
-     */
-    private void followPose() {
-        mPoseStillDraws = 0;
-        if (mPrograms.drawn() && !mPose.isRest()) {
-            PANEGLASS_POSE.tick();
-            postInvalidateOnAnimation();
-        }
-    }
-
     @NonNull
     private GlassMotionGate.Gate motionGate() {
         GlassMotionGate.Gate gate = mMotionGate;
@@ -1087,10 +946,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         super.onAttachedToWindow();
         mSlabAim.attach();
         if (mCornerMaskGround != null) mCornerMaskGround.attach();
-        if (mVeilSource == null) return;
-        mVeilSource.paneGlassPark(this, false);
-        // Asked again only when its rect or the generation moved; else the kept answer stands.
-        if (getWidth() > 0 && veilDue() && refreshVeil()) invalidate();
     }
 
     @Override
@@ -1098,8 +953,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         super.onDetachedFromWindow();
         mSlabAim.detach();
         if (mCornerMaskGround != null) mCornerMaskGround.detach();
-        // The pane stops counting but keeps its answer for its return (onAttachedToWindow).
-        if (mVeilSource != null) mVeilSource.paneGlassPark(this, true);
         // A slab that comes back starts from rest, never from the pose it left with.
         mPose.reset();
         mPoseAllowed = POSE_UNASKED;
@@ -1236,7 +1089,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         }
     }
 
-
     /**
      * True when this draw is a software canvas (the window-switch card is one) and the slab wears
      * a refraction program: AGSL needs the GPU, so the card shows the slab as the plain frosted
@@ -1315,7 +1167,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return skipsFrame(liveFrame, hardwareCanvas) && !cornerMask && readable;
     }
 
-    /** What goes over the frame: tint, veil, grain, rim; the corner mask's own colour instead. */
+    /** What goes over the frame: tint, grain, rim; the corner mask's own colour instead. */
     private void drawDressing(@NonNull Canvas canvas, int width, int height, boolean live) {
         // A corner mask stands in for what is behind the page, so it takes neither the pane
         // tint nor the grain: those belong to a pane's own slab, and the page has none. It takes
@@ -1331,13 +1183,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         } else {
             if (android.graphics.Color.alpha(mTintColor) > 0) {
                 mTintPaint.setColor(mTintColor);
-                canvas.drawRect(0f, 0f, width, height, mTintPaint);
-            }
-            // A pane that moved or resized (a split, a divider drag, the keyboard) re-asks for its
-            // veil here: none of those re-dress it, and the veil is memoised per rect, so a pane
-            // that did not move costs one walk up the tree.
-            if (android.graphics.Color.alpha(mVeilColor) > 0) {
-                mTintPaint.setColor(mVeilColor);
                 canvas.drawRect(0f, 0f, width, height, mTintPaint);
             }
             if (mGrain != null) {
@@ -1371,11 +1216,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         int width = getWidth();
         int height = getHeight();
         if (width <= 0 || height <= 0) return;
-        // Before the frame is drawn, so a pane moved or newly shown draws its first frame with
-        // the even-out matrix its rect already has.
-        if (mCornerMaskRadiusPx <= 0f && mVeilSource != null && veilDue()) {
-            refreshVeil();
-        }
         int save = canvas.save();
         if (mCornerMaskRadiusPx > 0f) {
             // Everything outside the rounded page, which is exactly the four arcs: the round
@@ -1407,7 +1247,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             storedParallax, storedParallaxY);
         // The live frame is a hardware bitmap, which a software canvas refuses outright.
         if (kind == GlassSource.SCENE && skipsFrame(true, canvas.isHardwareAccelerated())) {
-            // Only the frame sits out: the tint, veil, grain and rim still go over the ground the
+            // Only the frame sits out: the tint, grain and rim still go over the ground the
             // departure card painted, so the card is as dark as the pane it replaces. The frame
             // goes under them plain, through the slab's own filter, aimed as the live frame is.
             // The live frame's software copy, the one the departure card's ground was drawn from.
@@ -1455,7 +1295,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     if (!mPrograms.rebind(aimShader)) mFramePaint.setShader(aimShader);
                 }
                 mAimStale = true;
-                LiveSceneFrame.noteDrawn(this);
+                LiveSceneFrame.noteDrawn(this, mBlurDp);
             }
             // Where this slab is on screen through its page's slide, sink and tilt: the frame is
             // aimed past all of it, so the wallpaper in the slab stays where the wallpaper behind
@@ -1502,7 +1342,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     // the light move with the page while the wallpaper they bend stays put. The
                     // picture it crossfades from stands on the same slab.
                     mPrograms.aim(aim, aimFrame.getWidth(), aimFrame.getHeight(), mAim.local);
-                    mPrograms.rect(0f, 0f, width, height, rectRadius);
+                    float out = outlineOutPx(rectRadius);
+                    mPrograms.rect(0f - out, 0f - out, width + out, height + out, rectRadius);
                     if (!mPrograms.crossfading() && mPreviousFrameShader != null) {
                         // No program for the retiring frame: it fades out drawn plain.
                         mAim.shaderMatrix(mFrameMatrix);

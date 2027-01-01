@@ -64,7 +64,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -257,8 +256,6 @@ public final class WallpaperLiveHost {
     @Nullable private ActivityResultLauncher<WallpaperFramingActivity.Request> mPhotoFramingLauncher;
     @Nullable private Uri mFramingPhoto;
     @Nullable private String mFramingPhotoId;
-    /** Whether a page sits left of Home page 1 now (the framing's left reach); false until the activity says. */
-    @NonNull private BooleanSupplier mPageLeftOfHome = () -> false;
     @Nullable private String mTextureTarget;
     @Nullable private String mDepthTarget;
 
@@ -405,9 +402,7 @@ public final class WallpaperLiveHost {
                 }
 
                 @Override public void onRate(int hz) {
-                    SharedPreferences prefs = prefs();
-                    if (prefs != null) ShaderStore.writeVideoRate(prefs, hz);
-                    onVideoRate(hz);
+                    chooseRate(hz);
                 }
             });
             mVideo.setContentChangedListener(() -> {
@@ -500,11 +495,6 @@ public final class WallpaperLiveHost {
     /** Whether this host was let go: a framing answer then goes to the next one. */
     public boolean isReleased() {
         return mReleased;
-    }
-
-    /** Whether a page sits left of Home page 1 now: a video's framing then keeps a quarter screen of left reach. */
-    public void setPageLeftOfHomeSource(@NonNull BooleanSupplier source) {
-        mPageLeftOfHome = source;
     }
 
     /** The running shader's hold reason (the scene controller's), read when the editor opens. */
@@ -703,8 +693,8 @@ public final class WallpaperLiveHost {
 
     /**
      * Closing without Done: the tries of the visit stop playing and their staged files go; the
-     * stored choice was never written, so only what a non-card pick wrote (and the rate an
-     * import moved) goes back. The preview copies go too.
+     * stored choice was never written, so only what a non-card pick wrote (and a rate
+     * tapped or moved by an import) goes back. The preview copies go too.
      */
     private void revertPreview() {
         final SharedPreferences prefs = prefs();
@@ -1117,6 +1107,30 @@ public final class WallpaperLiveHost {
         mVideo.setHint(videoStatus(stored.id, videoHint(prefs)) + " \u00b7 " + suffix);
     }
 
+    /**
+     * A rate pill: the rate is written at once, so what plays draws at it. In edit mode's card that
+     * is one Undo step; Done keeps the rate, and closing without it puts the opened one back.
+     */
+    private void chooseRate(int hz) {
+        SharedPreferences prefs = prefs();
+        if (prefs != null) {
+            final int was = ShaderStore.readVideoRate(prefs);
+            ShaderStore.writeVideoRate(prefs, hz);
+            if (mOtherSteps != null && was != hz) mOtherSteps.accept(() -> rateBack(was));
+        }
+        onVideoRate(hz);
+    }
+
+    /** The journal's Undo of a rate: also with the card let go, as the rate is stored by then. */
+    private boolean rateBack(int hz) {
+        SharedPreferences prefs = prefs();
+        if (prefs == null) return false;
+        ShaderStore.writeVideoRate(prefs, hz);
+        if (!mReleased && mVideo != null) mVideo.selectRate(hz);
+        onVideoRate(hz);
+        return true;
+    }
+
     /** A rate pill was tapped (the draw rate is already written): make that version when it is missing. */
     private void onVideoRate(int hz) {
         if (mVideo == null || mReleased) return;
@@ -1322,8 +1336,8 @@ public final class WallpaperLiveHost {
     }
 
     /**
-     * The notification made {@code motion} the wallpaper (a paste or its Undo), the one apply
-     * outside Done. It becomes what this sheet opened with, so neither Done nor closing without it
+     * {@code motion} became the wallpaper outside Done: from the notification (a paste or its
+     * Undo), or a photo set by command. It becomes what this sheet opened with, so neither Done nor closing without it
      * writes the old choice back; an editor open on the pasted shader goes to the list, as after
      * Apply, so no stale draft is left to save over it.
      */
@@ -1589,10 +1603,17 @@ public final class WallpaperLiveHost {
 
     /** Where each previewed video or shader is recorded as one Undo step (edit mode's journal); null for none. */
     @Nullable private Consumer<WallpaperSteps.Back> mSteps;
+    /** The same for a change that is not the choice of what plays: the video's frame rate. */
+    @Nullable private Consumer<WallpaperSteps.Back> mOtherSteps;
 
-    /** Each preview of a video or shader goes to {@code recorder} with the way back to what it replaced. */
-    public void setStepRecorder(@Nullable Consumer<WallpaperSteps.Back> recorder) {
-        mSteps = recorder;
+    /**
+     * Each preview of a video or shader goes to {@code motion} with the way back to what it
+     * replaced, and a change that leaves the choice alone (the frame rate) to {@code other}.
+     */
+    public void setStepRecorder(@Nullable Consumer<WallpaperSteps.Back> motion,
+                                @Nullable Consumer<WallpaperSteps.Back> other) {
+        mSteps = motion;
+        mOtherSteps = other;
     }
 
     /** The activity's system-keyboard hooks, for a field in one of the editor's dialogs. */
@@ -1619,6 +1640,12 @@ public final class WallpaperLiveHost {
 
             @Override public void putOpeningBack() {
                 playOpening();
+                if (!mReleased && mOtherSteps != null) chooseRate(mOpenedRate);
+            }
+
+            @Override public void done() {
+                SharedPreferences prefs = prefs();
+                if (prefs != null) mOpenedRate = ShaderStore.readVideoRate(prefs);
             }
         };
     }
@@ -2133,7 +2160,7 @@ public final class WallpaperLiveHost {
                 mFramingPhotoId = id;
                 mAwaitingResult = true;
                 framing.launch(WallpaperFramingActivity.Request.shaderPhoto(uri, size[0], size[1],
-                    mPageLeftOfHome.getAsBoolean(), ShaderStore.pendingPhoto(app, id)));
+                    ShaderStore.pendingPhoto(app, id)));
             });
         });
     }
@@ -2257,7 +2284,7 @@ public final class WallpaperLiveHost {
                 int[] size = ManagedWallpaper.portraitSize(app);
                 if (!door.launch(uri, WallpaperFramingActivity.Request.video(
                         Uri.fromFile(VideoFramingStore.frameFile(app)), size[0], size[1],
-                        mPageLeftOfHome.getAsBoolean(), VideoFramingStore.pending(app)))) {
+                        VideoFramingStore.pending(app)))) {
                     importPicked(uri);
                 }
             });
@@ -2386,11 +2413,14 @@ public final class WallpaperLiveHost {
         return null;
     }
 
-    /** What plays: the newest try of edit mode's card, else the stored choice. */
+    /**
+     * What plays: the newest try of edit mode's card, else the stored choice. A Revert plays the
+     * stored choice too, which a command may have changed since the card opened.
+     */
     @NonNull
     private WallpaperMotion readStored() {
         Tried newest = newestTried();
-        if (newest != null) return newest.motion;
+        if (newest != null && !newest.opening) return newest.motion;
         SharedPreferences prefs = prefs();
         return prefs == null ? WallpaperMotion.photo() : ShaderStore.readMotion(prefs);
     }

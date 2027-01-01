@@ -21,6 +21,8 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.LongFunction;
 import java.util.function.LongPredicate;
 
 /**
@@ -128,6 +130,7 @@ public final class AssistantStorage {
     @Nullable private volatile Runnable webDeletes;
     @Nullable private final File earlier;
     @Nullable private volatile OtherAgents.Git git;
+    @Nullable private volatile AttachedCopies attached;
 
     /** {@code earlier}: where {@code EarlierFiles} keeps its own; {@code works}: whether the chat of that id writes an answer now. */
     AssistantStorage(@NonNull AssistantChatStore store, @NonNull File home, @Nullable File pictures, @Nullable File earlier, @NonNull LongPredicate works) {
@@ -136,7 +139,7 @@ public final class AssistantStorage {
         this.works = works;
         sandbox = AssistantSandbox.folder(home);
         web = AssistantWeb.folder(home);
-        roots.put(Kind.FILES, new File(home, ".assistant/chats"));
+        roots.put(Kind.FILES, new File(home, AssistantAgent.CHATS));
         roots.put(Kind.OUTPUT, new File(home, ".assistant/output"));
         if (pictures != null) roots.put(Kind.PICTURES, pictures);
     }
@@ -144,6 +147,11 @@ public final class AssistantStorage {
     /** What tells a project that an agent's copy of it was deleted. */
     void setGit(@NonNull OtherAgents.Git git) {
         this.git = git;
+    }
+
+    /** What was sent with a question is in the chat's folder too, and was not made there. */
+    void setAttached(@NonNull AttachedCopies copies) {
+        attached = copies;
     }
 
     void setWeb(@NonNull Runnable deletes) {
@@ -197,27 +205,43 @@ public final class AssistantStorage {
         kept.items.put(kind, items);
     }
 
-    /** What was made in {@code chats} and by the agents they started, null for all there ever were; counted for {@code mostMs} at most. */
+    /**
+     * What was made in {@code chats} and by the agents they started, null for all there ever were; counted for {@code mostMs} at
+     * most. Copies of what the user sent there are not: they go with their chat.
+     */
     @NonNull
     public Tally files(@Nullable Collection<Long> chats, long mostMs) {
-        return count(Kind.FILES, chats == null ? folders(Kind.FILES) : store.withAgents(chats), mostMs);
+        AttachedCopies attached = this.attached;
+        return count(Kind.FILES, chats == null ? folders(Kind.FILES) : store.withAgents(chats), mostMs,
+            chat -> attached == null ? Collections.emptySet() : attached.unchanged(chat));
     }
 
     @NonNull
     private Tally count(Kind kind, Collection<Long> chats, long mostMs) {
+        return count(kind, chats, mostMs, chat -> Collections.emptySet());
+    }
+
+    /** {@code but}: those of a chat's files that are left out. */
+    @NonNull
+    private Tally count(Kind kind, Collection<Long> chats, long mostMs, LongFunction<Set<File>> but) {
         Tally tally = new Tally();
         long until = mostMs == Long.MAX_VALUE ? Long.MAX_VALUE : System.nanoTime() / 1_000_000L + mostMs;
         for (long chat : chats) {
-            count(tally, new File(roots.get(kind), String.valueOf(chat)).toPath(), until);
+            count(tally, new File(roots.get(kind), String.valueOf(chat)).toPath(), until, but.apply(chat));
             if (!tally.whole) break;
         }
         return tally;
     }
 
-    /** Adds what is in {@code folder}, until that time. */
     private static void count(Tally tally, Path folder, long until) {
+        count(tally, folder, until, Collections.emptySet());
+    }
+
+    /** Adds what is in {@code folder} but for {@code out}, until that time. */
+    private static void count(Tally tally, Path folder, long until, Set<File> out) {
         walk(folder, new SimpleFileVisitor<Path>() {
             @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
+                if (out.contains(file.toFile())) return FileVisitResult.CONTINUE;
                 tally.add(folder.relativize(file).toString(), attributes.size());
                 if (until == Long.MAX_VALUE || System.nanoTime() / 1_000_000L < until) return FileVisitResult.CONTINUE;
                 tally.whole = false;

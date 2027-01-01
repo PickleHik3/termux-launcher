@@ -15,7 +15,6 @@ and in the source files' own headers. The same texts are in the app's
 | `LICENSE` | GPLv3-only | the project as a whole, including the Termux, Termux:Monet, Unexpected-Keyboard, kitty and termux-x11 code |
 | `LICENSES/Apache-2.0.txt` | Apache-2.0 | `terminal-emulator/`, `terminal-view/`, `termux-am-library/`, and the Apache-2.0 entries below |
 | `LICENSES/MIT-Termux.txt` | MIT | the MIT parts of `termux-shared/` (see [`termux-shared/LICENSE.md`](termux-shared/LICENSE.md)) |
-| `LICENSES/MIT-Kindalive.txt` | MIT | the Assistant page's bot, ported from Kindalive (`assistant/face/`, `assistant/mood/`) |
 | `LICENSES/GPL-2.0-with-Classpath-exception.txt` | GPLv2-only with the Classpath exception | `termux-shared/.../file/filesystem/` (libcore/ojluni) |
 | `LICENSES/BSD-2-Clause-commonmark.txt` | BSD-2-Clause | commonmark-java, used through Markwon |
 | `THIRD_PARTY_LICENSES.txt` | various | the notices of bundled native libraries, fonts and data |
@@ -50,6 +49,19 @@ and in the source files' own headers. The same texts are in the app's
   `scripts/tts-eval/` and `scripts/parakeet_replay_server.py` use the same upstream work.
   The adaptations change language, runtime integration, chunking and decoding; their comments
   describe the changes. This code ships in the APK; the model weights described below do not.
+- **[Phonon engine](https://github.com/gradium-ai/xn-ptts)** (`ptts` 0.10.2, with `xn` 0.2.17 by Laurent
+  Mazare) — MIT OR Apache-2.0 — by Gradium. `libtlphonon.so` is built from the unmodified crates and the
+  small binding in `phonon-host/`; it ships in the APK for arm64-v8a and x86_64. It statically links the
+  Rust standard library and the crates pinned in `phonon-host/Cargo.lock`, whose license texts are in
+  THIRD_PARTY_LICENSES.txt.
+- **[LiteRT-Models, TinyASR sample](https://github.com/john-rocky/LiteRT-Models)** — Apache-2.0.
+  `TinyAsrFeatures.java`, `TinyAsrPack.java`, `TinyAsrSearch.java` and `TinyAsrSttRuntime.java`
+  adapt the sample's `Mel.kt` and `TinyAsr.kt`, as the headers of the files say. The adaptations
+  change language, runtime integration and the search's bookkeeping. This code ships in the APK;
+  no TinyASR model does.
+- **[TinyASR](https://github.com/dkaraush/tinyasr)** — Apache-2.0. `TinyAsrWords.java` (the lean towards
+  the user's own words) follows the method of its `context.rs`; it was written anew in Java and takes only
+  phrases the user listed.
 - **[LiquidGlass](https://github.com/shayann07/liquidglass)** — Apache-2.0 — LiquidGlass
   contributors. The glass slab's superellipse lens profile and its self-bounding Snell shift (the
   tangent-difference form of `snellShift`) in `app/.../chrome/GlassSlab.java` and the AGSL in
@@ -88,13 +100,6 @@ and in the source files' own headers. The same texts are in the app's
 - **Tinted Theming schemes** — MIT — imported on demand from
   [tinted-theming/schemes](https://github.com/tinted-theming/schemes); palette authors remain
   credited in the downloaded scheme metadata.
-- **[Kindalive](https://github.com/smithandrewjohn/kindalive)** — MIT — Copyright (c) 2026 Andrew
-  Smith. The Assistant page's bot is ported from Kindalive, read at commit `a29bcf7`. The face
-  comes from `expression/web_assets/face3d.js` and `expression/face.py`, and the mood model from
-  `engine/chemicals.py`, `engine/neurochemical_engine.py`, `engine/interactions.py`,
-  `engine/impulse.py` and `emotions/projection.py`. The Java classes that port them, under
-  `assistant/face/` and `assistant/mood/`, each start with a header that names Kindalive and the
-  file it adapts. The full notice is in "MIT notice for Kindalive" below.
 - **[noctalia shell](https://github.com/noctalia-dev/noctalia-shell)** — MIT — Copyright (c) 2026 noctalia-dev.
   The full upstream notice is reproduced in THIRD_PARTY_LICENSES.txt. The `starship` and `helix`
   theme templates under
@@ -119,6 +124,9 @@ and in the source files' own headers. The same texts are in the app's
 - **[Simple Icons](https://simpleicons.org)** — CC0-1.0 — distro logos (version 13.21.0) in
   `app/src/main/res/drawable/ic_distro_*.xml`, drawn as a badge on a distro app's icon. The marks
   belong to their owners and are used only to name the distro.
+- **[LobeHub icons](https://github.com/lobehub/lobe-icons)** — MIT — Copyright (c) 2023 LobeHub. The marks of
+  Claude Code, Codex, OpenCode and pi (version 1.107.0) in `app/src/main/res/drawable/ic_agent_*.xml`. The marks belong to
+  their owners and are used only to say which agent a model comes from.
 
 - **[Symbols Nerd Font Mono](https://github.com/ryanoasis/nerd-fonts)** — MIT for the Symbols-only font,
   with additional licenses for its constituent glyphs — Copyright 2014 Ryan L McIntyre and
@@ -133,6 +141,10 @@ and in the source files' own headers. The same texts are in the app's
   Authors). Version 0.31. The Bold face is shipped unmodified and under its own name as
   `app/src/main/assets/fonts/Libron-Bold.ttf`, drawn by the Clock widget's Analog and Numerals
   faces. The license text is reproduced in THIRD_PARTY_LICENSES.txt.
+- **[Caladea](https://github.com/huertatipografica/Caladea)** — SIL OFL 1.1 — Copyright 2012 The
+  Caladea Project Authors. The Regular face is shipped unmodified as
+  `app/src/main/assets/fonts/Caladea-Regular.ttf`, drawn by the Assistant's empty page and by a
+  question in a chat opened in the Dock. The license text is reproduced in THIRD_PARTY_LICENSES.txt.
 - **[Maple Mono](https://github.com/subframe7536/maple-font)**,
   **[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)** and
   **[Fira Code](https://github.com/tonsky/FiraCode)** — SIL OFL 1.1 — Copyright 2022 The Maple Mono
@@ -313,11 +325,19 @@ by URL or from a file remain under the terms of their own model cards.
 
 ### Speech input models
 
+- **[TinyASR](https://huggingface.co/litert-community/TinyASR)** — Apache-2.0 — the language packs by
+  [dkaraush](https://github.com/dkaraush/tinyasr), converted for LiteRT by litert-community. They were
+  trained mainly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet,
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), whose dataset card credits the sources.
+- **[Parakeet Redux](https://huggingface.co/litert-community/parakeet-redux)** — CC-BY-4.0 — NVIDIA's
+  Parakeet, licensed under
+  [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/), converted
+  for LiteRT and quantized by litert-community, with its tokenizer.
 - **[Whisper ACFT](https://huggingface.co/litert-community/whisper-acft)** (base, base.en, small,
   small.en) — Apache-2.0 — the audio-context fine-tuned checkpoints by
   [FUTO](https://github.com/futo-org/whisper-acft) of OpenAI's Whisper (Copyright (c) 2022 OpenAI),
   converted for LiteRT by litert-community. Their `tokenizer.json` files come from the matching
-  `openai/whisper-*` repositories, Apache-2.0.
+  `openai/whisper-*` repositories, Apache-2.0. The page offers small; the others serve phones that have them.
 - **[Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)** — CC-BY-4.0 —
   by NVIDIA, licensed under
   [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
@@ -325,7 +345,7 @@ by URL or from a file remain under the terms of their own model cards.
   [litert-community](https://huggingface.co/litert-community/parakeet-tdt-0.6b-v3), which changes
   the format and quantization of NVIDIA's weights, and the tokenizer from NVIDIA's own repository.
   That conversion's model card says Apache-2.0, but the CC-BY-4.0 terms of NVIDIA's weights still
-  apply.
+  apply. The page no longer offers it; it serves phones that have it.
 
 ### Speech output model
 
@@ -341,6 +361,11 @@ by URL or from a file remain under the terms of their own model cards.
   and `g2p_meta.json`, OpenPhonemizer's checkpoint converted for LiteRT) — MIT — Copyright (c) 2021
   Axel Springer News Media & Tech GmbH & Co. KG - Ideas Engineering. The MIT terms are those of the
   nlohmann/json notice below with this copyright line.
+
+- **[Phonon 31M](https://huggingface.co/gradium/phonon-31m-en)** and four of the
+  **[Phonon voices](https://huggingface.co/gradium/phonon-voices)** — Apache-2.0 — by Gradium. The app
+  downloads the q8 weights, the configuration, the tokenizer and the voice files as Gradium publishes
+  them. The bundled engine that runs them is credited under Vendored and adapted code above.
 
 No GPL phonemizer (espeak-ng) is used or downloaded.
 
@@ -391,33 +416,11 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## MIT notice for Kindalive
-
-Copyright (c) 2026 Andrew Smith
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
 ## Additional full license texts
 
 [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) reproduces the individual license notices
 from the pinned X11 dependencies, Noctalia, Nerd Fonts and its glyph sources, Chromium, DrJava,
-OpenAI CLIP, and the `tlstore-ui` crates and font. It is bundled
+OpenAI CLIP, the `tlstore-ui` crates and font, and the Phonon engine's crates. It is bundled
 with this document in the app's Open-source licenses screen. Source URLs identify each notice's
 origin; the X11 revisions are those pinned by termux-x11 at
 `9df8b767645aa0d0a2f2576767449df55b41962f`.

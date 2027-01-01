@@ -3,9 +3,6 @@
     <string name="assistant_sandbox_title">Sandbox</string>
     <string name="assistant_sandbox_line">Chats können in einem eigenen Linux-Ordner arbeiten.</string>
     <string name="assistant_add_sandbox">In einer Sandbox arbeiten</string>
-    <string name="assistant_add_sandbox_note">In einem eigenen Linux-Ordner</string>
-    <string name="assistant_add_sandbox_missing">Noch nicht eingerichtet</string>
-    <string name="assistant_add_sandbox_coming">Wird eingerichtet</string>
     <string name="assistant_add_terminal_sandbox">Nicht in einer Sandbox</string>
     <string name="assistant_sandbox_about">Die Befehle dieses Chats laufen in einem eigenen Linux-Ordner. Sie sehen den Ordner dieses Chats und seinen Projektordner, sonst nichts in deinem Home. Was sie installieren, bleibt dort, für jeden Chat, der in der Sandbox arbeitet.\n\nSie ist getrennt, nicht geschützt: Verlass dich nicht darauf, dass sie ein schädliches Programm aufhält.</string>
     <string name="assistant_sandbox_set_up">Einrichten</string>

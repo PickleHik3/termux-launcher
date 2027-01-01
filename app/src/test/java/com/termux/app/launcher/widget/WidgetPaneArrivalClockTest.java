@@ -5,6 +5,7 @@ import android.app.Application;
 import android.os.Build;
 import android.os.Looper;
 
+import com.termux.app.AnimationSpeed;
 import com.termux.app.wall.FirstDrawGate;
 
 import org.junit.Test;
@@ -31,7 +32,6 @@ public class WidgetPaneArrivalClockTest {
         activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         WidgetPaneView pane = new WidgetPaneView(activity);
         activity.setContentView(pane);
-        pane.setPageMotion(1f);
         shadowOf(Looper.getMainLooper()).idle();
         assertTrue(pane.getWidth() > 0);
         return pane;
@@ -50,6 +50,18 @@ public class WidgetPaneArrivalClockTest {
         assertFalse(pane.isContentSettling());
         assertEquals(0f, pane.contentShiftFraction(), 1e-4f);
         assertEquals("what waited runs once, on landing", 1, landed[0]);
+    }
+
+    /** The speed is asked as a page turns: it can be written while Home stands, by a command or the Assistant. */
+    @Test public void theAnimationSpeedIsTheOneSavedNow() {
+        WidgetPaneView pane = pane();
+        AnimationSpeed.set(activity, AnimationSpeed.OFF);
+        pane.slideInFrom(1);
+        assertFalse("Off: the page lands at once", pane.isContentSettling());
+        assertEquals(0f, pane.contentShiftFraction(), 0f);
+        AnimationSpeed.set(activity, AnimationSpeed.NORMAL);
+        pane.slideInFrom(1);
+        assertTrue("Normal again: it slides in", pane.isContentSettling());
     }
 
     @Test public void aSettleCutShortStillLetsWhatWaitedRun() {

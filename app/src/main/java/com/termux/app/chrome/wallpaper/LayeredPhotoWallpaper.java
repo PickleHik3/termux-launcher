@@ -28,6 +28,7 @@ import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.page.PageKind;
 import com.termux.app.chrome.FramedPicture;
+import com.termux.app.chrome.HomeViewPolicy;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.LayeredTiltMotion;
@@ -35,8 +36,6 @@ import com.termux.app.window.FramePipeline;
 import com.termux.app.window.FrameStep;
 import com.termux.app.wall.WallCanvas;
 import com.termux.app.wall.WallFraming;
-import com.termux.app.wall.WallPages;
-import com.termux.app.wall.WallPagesStore;
 import com.termux.app.wall.WallpaperTiltRule;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -232,13 +231,11 @@ public final class LayeredPhotoWallpaper {
         File framed = new File(app.getCacheDir(), FRAMED_FILE);
         try {
             int[] portrait = ManagedWallpaper.portraitSize(app);
-            if (!frame(photo, framed, portrait[0], portrait[1], pageLeftOfHomeOne(app),
-                new File(dir, HOME_VIEW_NAME))) {
+            if (!frame(photo, framed, portrait[0], portrait[1], new File(dir, HOME_VIEW_NAME))) {
                 return "stage_failed";
             }
-            // From the set to the id, one wallpaper mutation: Home may read the cut as soon as it
-            // lands, and a re-fit decided before the id is recorded would take it for a plain
-            // photo (WallCanvasRefit decides under this lock).
+            // From the set to the id, one wallpaper mutation: nothing else may change the wallpaper
+            // before the id says whose layers this picture has.
             WallpaperMutationLock.lock();
             try {
                 // Marked before the set: a removal of old ones running beside this set leaves it be.
@@ -350,11 +347,12 @@ public final class LayeredPhotoWallpaper {
     static final String FRAMED_FILE = "layered-framed.png";
 
     /**
-     * Cuts {@code to} from the photo with the canvas's default framing for a screen
-     * {@code screenWidth} x {@code screenHeight}: the home view, the standard reach to the right,
-     * a quarter screen to the left when a page sits left of Home page 1, and the layer policy's
-     * margins for that reach. The picture is scaled so the home view is the screen's height (never
-     * up), and its home view record, with its rectangle in the photo, is written beside it.
+     * Cuts {@code to} from the photo for a screen {@code screenWidth} x {@code screenHeight}, and writes the home view
+     * beside it as a record, with the cut's rectangle in the photo. The home view stays the one the user framed
+     * ({@code homeView}'s record, where it fits the photo; else what the photo shows with no framing), so Home works
+     * out the same view from the cut as from the photo ({@link HomeViewPolicy#shown}). The cut holds what both need
+     * around them: the reach, the rows below and the layers' margins, as far as the photo goes. It is scaled so that
+     * the home view is the screen's height where it stands largest (never up).
      * Blocking; never on the main thread.
      *
      * @return false when the photo could not be read or the picture written
@@ -362,20 +360,7 @@ public final class LayeredPhotoWallpaper {
     @VisibleForTesting
     @WorkerThread
     static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
-                         boolean pageLeftOfHome) {
-        return frame(photo, to, screenWidth, screenHeight, pageLeftOfHome, null);
-    }
-
-    /**
-     * As {@link #frame(File, File, int, int, boolean)}, but around the home view the user framed
-     * when {@code homeView}'s record fits the photo ({@link #HOME_VIEW_NAME}): the canvas is that
-     * home view grown by the same reach and margins, as far as the photo goes
-     * ({@link WallFraming#canvasAroundHomeInto}).
-     */
-    @VisibleForTesting
-    @WorkerThread
-    static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
-                         boolean pageLeftOfHome, @Nullable File homeView) {
+                         @Nullable File homeView) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(photo.getPath(), bounds);
@@ -384,29 +369,26 @@ public final class LayeredPhotoWallpaper {
         if (photoWidth <= 0 || photoHeight <= 0 || screenWidth <= 0 || screenHeight <= 0) {
             return false;
         }
-        float reachLeft = pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f;
-        float reachRight = WallCanvas.STANDARD_REACH_RIGHT;
-        float[] margins = new float[4];
-        LayeredPhotoLayers.marginsInto(reachLeft, reachRight, margins);
-        int[] canvas = new int[4];
+        WallCanvasRecord framed = homeView == null ? null : WallCanvasRecord.read(homeView, photoWidth, photoHeight);
         int[] home = new int[4];
-        WallCanvasRecord framedHome = homeView == null ? null
-            : WallCanvasRecord.read(homeView, photoWidth, photoHeight);
-        if (framedHome != null && framedHome.home[WallCanvas.RIGHT] > framedHome.home[WallCanvas.LEFT]
-            && framedHome.home[WallCanvas.BOTTOM] > framedHome.home[WallCanvas.TOP]) {
-            System.arraycopy(framedHome.home, 0, home, 0, 4);
-            WallFraming.canvasAroundHomeInto(home, photoWidth, photoHeight, screenWidth, screenHeight,
-                reachLeft, reachRight, margins, canvas);
-        } else {
-            // The layers' canvas keeps its own margins above and below and no stack reach: its
-            // cut is the canvas around the home view, as a framed one is (canvasAroundHomeInto).
-            WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
-                reachRight, com.termux.app.chrome.HomeViewPolicy.reachBelow(
-                com.termux.app.chrome.HomeViewPolicy.Kind.LAYERED_PHOTO, true), margins, canvas, home);
+        if (framed != null) System.arraycopy(framed.home, 0, home, 0, 4);
+        else WallCanvas.legacyHomeInto(photoWidth, photoHeight, screenWidth, screenHeight, new float[4], home);
+        int[] canvas = new int[4];
+        aroundInto(home, 0f, photoWidth, photoHeight, screenWidth, screenHeight, canvas);
+        int homeHeight = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
+        WallCanvasRecord moving = HomeViewPolicy.shown(HomeViewPolicy.Kind.LAYERED_PHOTO, true, framed,
+            photoWidth, photoHeight, screenWidth, screenHeight);
+        if (moving != null) {
+            int[] around = new int[4];
+            aroundInto(moving.home, WallCanvas.ROOM_ABOVE, photoWidth, photoHeight, screenWidth, screenHeight, around);
+            canvas[WallCanvas.LEFT] = Math.min(canvas[WallCanvas.LEFT], around[WallCanvas.LEFT]);
+            canvas[WallCanvas.TOP] = Math.min(canvas[WallCanvas.TOP], around[WallCanvas.TOP]);
+            canvas[WallCanvas.RIGHT] = Math.max(canvas[WallCanvas.RIGHT], around[WallCanvas.RIGHT]);
+            canvas[WallCanvas.BOTTOM] = Math.max(canvas[WallCanvas.BOTTOM], around[WallCanvas.BOTTOM]);
+            homeHeight = Math.min(homeHeight, moving.home[WallCanvas.BOTTOM] - moving.home[WallCanvas.TOP]);
         }
         int canvasWidth = canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT];
         int canvasHeight = canvas[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP];
-        int homeHeight = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
         if (canvasWidth <= 0 || canvasHeight <= 0 || homeHeight <= 0) return false;
         float scale = Math.min(1f, (float) screenHeight / homeHeight);
         int width = Math.max(1, Math.round(canvasWidth * scale));
@@ -445,28 +427,24 @@ public final class LayeredPhotoWallpaper {
             clamp(Math.round((home[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT]) * scale), width),
             clamp(Math.round((home[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP]) * scale), height)};
         return WallCanvasRecord.write(to, new WallCanvasRecord(width, height, homeInPicture,
-            photoWidth, photoHeight, canvas));
+            photoWidth, photoHeight, canvas, framed != null && framed.roomChosen));
+    }
+
+    /**
+     * The part of the photo that {@code home} needs around it: its reach, the layers' margins for that reach, and
+     * {@code above} screens over it, which no place shows but {@link WallCanvas#roomInto} reckons with.
+     */
+    private static void aroundInto(@NonNull int[] home, float above, int photoWidth, int photoHeight, int screenWidth,
+                                   int screenHeight, @NonNull int[] out) {
+        float[] margins = new float[4];
+        LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, margins);
+        margins[WallCanvas.TOP] += above;
+        WallFraming.canvasAroundHomeInto(home, photoWidth, photoHeight, screenWidth, screenHeight,
+            WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, WallCanvas.STANDARD_REACH_BELOW, margins, out);
     }
 
     private static int clamp(int value, int high) {
         return Math.max(0, Math.min(high, value));
-    }
-
-    /**
-     * Whether a page sits left of Home page 1 on the wallpaper's row now: Home page 1 is not the
-     * first stop of the wall's pages (v1's Assistant page, a Display page or the Terminal placed
-     * before it).
-     */
-    @WorkerThread
-    static boolean pageLeftOfHomeOne(@NonNull Context app) {
-        try {
-            WallPages pages = WallPagesStore.open(app).current();
-            java.util.List<WallPages.Page> homes = pages.homePages();
-            if (homes.isEmpty()) return false;
-            return pages.indexOf(WallPages.Stop.of(homes.get(0).id), 1) > 0;
-        } catch (RuntimeException e) {
-            return false;
-        }
     }
 
     // ---- The pictures: main thread -------------------------------------------------------------
@@ -952,12 +930,25 @@ public final class LayeredPhotoWallpaper {
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_Y]);
         backdrop.setBehindPlacement(mOffsets[LayeredPhotoLayers.OUT_BEHIND_X],
             mOffsets[LayeredPhotoLayers.OUT_BEHIND_Y],
-            mOffsets[LayeredPhotoLayers.OUT_BEHIND_ALPHA]);
+            mOffsets[LayeredPhotoLayers.OUT_BEHIND_ALPHA] * mBehindShare);
         if (mEntranceProgress < 1f && !mEntranceFrameLogged) {
             mEntranceFrameLogged = true;
             Logger.logInfo(LOG_TAG, "Entrance: first frame");
         }
         noteGlassPlacement();
+    }
+
+    /** How much of the widget behind the subject shows, 0 to 1; the next {@link #place} draws it. */
+    private float mBehindShare = 1f;
+
+    /**
+     * The widget behind the subject is Home's and the Assistant's: {@code share} of it shows, 1 there and none in a
+     * Workspace, between two while the stack moves. In a Workspace glass is cut without it. Called before
+     * {@link #place}, on every frame of a slide.
+     */
+    @MainThread
+    public void setBehindShare(float share) {
+        mBehindShare = share;
     }
 
     private static void holdToFrame(@NonNull float[] out, float panPx, @NonNull int[] extents) {
@@ -1834,7 +1825,7 @@ public final class LayeredPhotoWallpaper {
     /** The composed frame the rest now wants: the layers' offsets and the widget's picture. */
     private long restKey() {
         if (!drawsLayers()) return LayeredGlassFrame.FLAT;
-        return LayeredGlassFrame.keyFor(mRestOffsets, mAnimationsOn, mBehindStamp);
+        return LayeredGlassFrame.keyFor(mRestOffsets, mAnimationsOn, mBehindShare < 1f ? 0 : mBehindStamp);
     }
 
     /** True while the re-cut tick is posted. For tests. */
@@ -1871,12 +1862,14 @@ public final class LayeredPhotoWallpaper {
         if (host == null) return;
         CompositionSink sink = host.glassFrame();
         long now = restKey();
+        // How much of the widget glass has to show: part of it only while the stack moves.
+        float behind = mBehindStamp == 0 ? 0f : mBehindShare;
         if (!mGlassMoving) {
-            if (now == mToldKey) return;
+            if (now == mToldKey && (behind == 0f || behind == 1f)) return;
             mGlassMoving = true;
             if (sink != null) sink.holdComposition();
         }
-        if (sink != null) sink.glide(now);
+        if (sink != null) sink.glide(now, behind);
         mLastMovedMs = host.uptimeMs();
         if (!mRestCheckPosted) {
             mRestCheckPosted = true;

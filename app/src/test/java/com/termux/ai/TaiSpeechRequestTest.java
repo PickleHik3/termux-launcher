@@ -13,7 +13,31 @@ import static org.junit.Assert.assertTrue;
 public class TaiSpeechRequestTest {
 
     private static TaiSpeechRequest parse(JSONObject body) {
-        return TaiSpeechRequest.parse(body, TaiTtsVoices.ROSIE, 1.0f, 100);
+        return TaiSpeechRequest.parse(body, TaiTtsVoices.KITTEN, TaiTtsVoices.ROSIE, 1.0f, 100);
+    }
+
+    @Test
+    public void eachModelHasItsOwnVoices() throws Exception {
+        TaiTtsVoices phonon = TaiTtsVoices.PHONON;
+        assertEquals(TaiTtsVoices.MILES, TaiSpeechRequest.parse(new JSONObject().put("input", "x").put("voice", "miles"),
+            phonon, phonon.defaultVoice, 1.0f, 100).voice);
+        // What OpenAI clients send when nobody picked a voice is this model's own default.
+        assertEquals(TaiTtsVoices.FREYA, TaiSpeechRequest.parse(new JSONObject().put("input", "x").put("voice", "alloy"),
+            phonon, TaiTtsVoices.MILES, 1.0f, 100).voice);
+        TaiSpeechRequest kitten = TaiSpeechRequest.parse(new JSONObject().put("input", "x").put("voice", "Rosie"),
+            phonon, phonon.defaultVoice, 1.0f, 100);
+        assertEquals(TaiSpeechRequest.VOICE_NOT_FOUND, kitten.errorCode);
+        assertEquals("Unknown voice 'Rosie'. Choose Edwin, Freya, Harper or Miles.", kitten.errorMessage);
+    }
+
+    @Test
+    public void everyOpenAiVoiceNameIsAVoiceOfEveryModel() {
+        for (TaiTtsVoices voices : new TaiTtsVoices[] {TaiTtsVoices.KITTEN, TaiTtsVoices.PHONON}) {
+            for (String name : new String[] {"alloy", "sage", "verse", "echo", "onyx", "ballad", "fable", "ash", "nova", "shimmer", "coral"}) {
+                String voice = voices.resolve(name, voices.defaultVoice);
+                assertTrue(name, voice != null && voice.equals(voices.canonical(voice)));
+            }
+        }
     }
 
     @Test
@@ -24,7 +48,6 @@ public class TaiSpeechRequestTest {
         assertEquals(TaiTtsVoices.ROSIE, request.voice);
         assertEquals(1.0f, request.speed, 0f);
         assertEquals(TaiSpeechRequest.FORMAT_WAV, request.format);
-        assertEquals("", request.model);
     }
 
     @Test
@@ -79,8 +102,8 @@ public class TaiSpeechRequestTest {
 
     @Test
     public void voiceLookupsRefuseUnknownNamesAndClampBadSpeeds() {
-        assertNull(TaiTtsVoices.canonical("Leo"));
-        assertEquals(TaiTtsVoices.JASPER, TaiTtsVoices.resolve(null, "not a voice"));
+        assertNull(TaiTtsVoices.KITTEN.canonical("Leo"));
+        assertEquals(TaiTtsVoices.JASPER, TaiTtsVoices.KITTEN.resolve(null, "not a voice"));
         assertEquals(1.0f, TaiTtsVoices.clampSpeed(Double.NaN), 0f);
     }
 

@@ -58,12 +58,12 @@ public class ConfigCommandTest {
 
     @Test
     public void setSavesAppliesAndAnswersOldAndNew() throws Exception {
-        JSONObject answer = handle("{\"op\":\"set\",\"id\":\"terminal.contrast\",\"value\":\"harder\"}");
+        JSONObject answer = handle("{\"op\":\"set\",\"id\":\"theme.mode\",\"value\":\"dark\"}");
         assertTrue(answer.toString(), answer.getBoolean("ok"));
-        assertEquals("default", answer.getString("old"));
-        assertEquals("harder", answer.getString("value"));
-        assertEquals("harder", store.getString("terminal_contrast_level"));
-        assertEquals(Collections.singletonList(SettingRefresh.RESTYLE), refreshed);
+        assertEquals("system", answer.getString("old"));
+        assertEquals("dark", answer.getString("value"));
+        assertEquals("true", store.getString("night-mode"));
+        assertEquals(Collections.singletonList(SettingRefresh.THEME), refreshed);
     }
 
     @Test
@@ -246,15 +246,20 @@ public class ConfigCommandTest {
     @Test
     public void exportAnswersTheFileAsTextAndApplyingItBackChangesNothing() throws Exception {
         store.putInt("status_bar_cutout_margin", 12);
+        store.putString("terminal_contrast_level", "harder");
+        store.putString("night-mode", "true");
         String file = handle("{\"op\":\"export\"}").getString(ConfigCommand.TEXT);
         assertTrue(file, file.contains("cutout.inset = 12"));
 
         store.putInt("status_bar_cutout_margin", 9);
+        store.putString("terminal_contrast_level", "softer");
+        store.putString("night-mode", "false");
         JSONObject applied = handle(new JSONObject().put("op", "apply").put("text", file).toString());
         assertTrue(applied.toString(), applied.getBoolean("ok"));
         assertEquals("12", registry.get("cutout.inset"));
-        assertEquals(1, applied.getInt("changed"));
-        assertTrue(refreshed.contains(SettingRefresh.RESTYLE));
+        assertEquals("harder", registry.get("terminal.contrast"));
+        assertEquals(3, applied.getInt("changed"));
+        assertEquals(Collections.singletonList(SettingRefresh.THEME), refreshed);
     }
 
     @Test

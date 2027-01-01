@@ -117,8 +117,18 @@ final class SttGraphChooser {
     /** The real loaders: InterpreterGraph, and CompiledModelGraph on CPU and GPU. */
     @NonNull
     static SttGraphChooser standard() {
-        return new SttGraphChooser(InterpreterGraph.LOADER,
-            CompiledModelGraph.loader(Accelerator.CPU), CompiledModelGraph.loader(Accelerator.GPU),
+        return with(CompiledModelGraph.loader(Accelerator.CPU));
+    }
+
+    /** As {@link #standard()}, for a graph whose signatures are one network at several lengths. */
+    @NonNull
+    static SttGraphChooser sharedWeights() {
+        return with(CompiledModelGraph.cpuWithSharedWeights());
+    }
+
+    @NonNull
+    private static SttGraphChooser with(@NonNull LiteRtGraph.Loader cpu) {
+        return new SttGraphChooser(InterpreterGraph.LOADER, cpu, CompiledModelGraph.loader(Accelerator.GPU),
             CompiledModelGraph.loader(Accelerator.GPU, true));
     }
 

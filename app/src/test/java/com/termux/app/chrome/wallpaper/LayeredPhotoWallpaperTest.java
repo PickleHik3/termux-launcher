@@ -4,7 +4,6 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -21,13 +20,10 @@ import android.os.Build;
 import com.termux.ai.LayeredStore;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.chrome.FramedPicture;
-import com.termux.app.chrome.HomeViewPolicy;
-import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.page.PageKind;
 import com.termux.app.chrome.WallCanvasRecord;
-import com.termux.app.chrome.WallCanvasRefit;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.WallCanvas;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -47,9 +43,6 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 /**
  * The active Layered photo's rules: what records the id, what clears it, what a cold start does
@@ -154,114 +147,80 @@ public class LayeredPhotoWallpaperTest {
             new File(app.getCacheDir(), LayeredPhotoWallpaper.FRAMED_FILE).exists());
     }
 
-    @Test
-    public void homeReadDuringTheSetKeepsTheLayeredHomeViewAsFramed() throws Exception {
-        madeFolder(ID);
-        File exact = new File(filesDir, "exact.png");
-        ExecutorService worker = Executors.newSingleThreadExecutor();
-        WallCanvasRefit refit = new WallCanvasRefit(worker);
-        int[] portrait = ManagedWallpaper.portraitSize(app);
-        int[] size = new int[2];
-        WallCanvasRecord[] landed = new WallCanvasRecord[1];
-        // The Workspaces are below Home: a plain photo is re-fitted to the reach below, a Layered
-        // photo never is. Home reads the new picture as soon as it lands, before the set returns.
-        assertNull(LayeredPhotoWallpaper.applyNow(app, ID, (context, framed, recentAs) -> {
-            LayeredPhotoWallpaper.forget(sharedPrefs());
-            try {
-                FramedPicture.copy(framed, exact);
-            } catch (IOException e) {
-                return "wallpaper_failed";
-            }
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(exact.getPath(), o);
-            size[0] = o.outWidth;
-            size[1] = o.outHeight;
-            landed[0] = WallCanvasRecord.read(exact, size[0], size[1]);
-            assertNotSame("a plain photo framed so would be re-fitted", landed[0],
-                HomeViewPolicy.shown(
-                    HomeViewPolicy.Kind.PLAIN_PHOTO, true, landed[0],
-                    size[0], size[1], portrait[0], portrait[1], new float[4]));
-            refit.request(exact, size[0], size[1], landed[0],
-                () -> HomeViewPolicy.kindOf(
-                    !LayeredPhotoWallpaper.activeId(sharedPrefs()).isEmpty(), false),
-                true, portrait[0], portrait[1], new float[4], () -> { });
-            return null;
-        }));
-        worker.shutdown();
-        assertTrue(worker.awaitTermination(5, TimeUnit.SECONDS));
-        assertNotNull(landed[0]);
-        WallCanvasRecord now = WallCanvasRecord.read(exact, size[0], size[1]);
-        assertNotNull(now);
-        assertEquals("the home view stays where the Layered cut put it", landed[0].format(),
-            now.format());
+    /** The cut of {@code photo} for a 100 x 200 screen, framed as {@code home} ({@code null}: not framed). */
+    private WallCanvasRecord cut(int photoWidth, int photoHeight, int[] home) throws IOException {
+        return cut(photoWidth, photoHeight, home, false);
     }
 
-    @Test
-    public void framingCutsTheDefaultCanvasWithTheLayersMarginsAndRecordsTheHomeView()
-            throws IOException {
-        // A wide photo, 4000 x 2000, for a 100 x 200 screen: room for every margin and reach.
-        File photo = new File(filesDir, "wide.png");
-        writePng(photo, 4000, 2000);
+    private WallCanvasRecord cut(int photoWidth, int photoHeight, int[] home, boolean chosen) throws IOException {
+        File photo = new File(filesDir, "photo.png");
+        writePng(photo, photoWidth, photoHeight);
+        File homeView = new File(filesDir, "homeview");
+        WallCanvasRecord.fileFor(homeView).delete();
+        if (home != null) {
+            assertTrue(WallCanvasRecord.write(photo, new WallCanvasRecord(photoWidth, photoHeight, home, photoWidth,
+                photoHeight, new int[] {0, 0, photoWidth, photoHeight}, chosen)));
+            com.termux.app.chrome.FramedPicture.carryFraming(photo, homeView);
+        }
         File to = new File(filesDir, "framed.png");
-        assertTrue(LayeredPhotoWallpaper.frame(photo, to, 100, 200, true));
-        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-        o.inJustDecodeBounds = true;
-        android.graphics.BitmapFactory.decodeFile(to.getPath(), o);
-        WallCanvasRecord record = WallCanvasRecord.read(to, o.outWidth, o.outHeight);
-        assertNotNull(record);
-        // Scaled so the home view is the screen's height.
-        assertEquals(200f, record.home[WallCanvas.BOTTOM] - record.home[WallCanvas.TOP], 1f);
-        float[] margins = new float[4];
-        LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT,
-            WallCanvas.STANDARD_REACH_RIGHT, margins);
-        WallCanvas.Layout layout = new WallCanvas.Layout();
-        WallCanvas.layout(record.pictureWidth, record.pictureHeight, record.home, 100, 200,
-            LayeredPhotoLayers::marginsInto, new float[4], layout);
-        assertEquals(25, layout.reach[WallCanvas.LEFT], 1);
-        assertEquals(50, layout.reach[WallCanvas.RIGHT], 1);
-        assertEquals(Math.round(margins[WallCanvas.TOP] * 200), layout.margin[WallCanvas.TOP], 1);
-        assertTrue(layout.margin[WallCanvas.RIGHT] >= 5);
-    }
-
-    @Test
-    public void framingFollowsTheHomeViewTheUserFramed() throws IOException {
-        File photo = new File(filesDir, "wide.png");
-        writePng(photo, 4000, 2000);
-        // The framing step's whole photo and its record: a home view zoomed in at the left.
-        int[] home = {800, 400, 1300, 1400};
-        assertTrue(WallCanvasRecord.write(photo, new WallCanvasRecord(4000, 2000, home, 4000, 2000,
-            new int[] {0, 0, 4000, 2000})));
-        File dir = new File(filesDir, "made");
-        assertTrue(dir.mkdirs());
-        com.termux.app.chrome.FramedPicture.carryFraming(photo, new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME));
-        assertTrue(WallCanvasRecord.fileFor(new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)).isFile());
-        File to = new File(filesDir, "framed.png");
-        assertTrue(LayeredPhotoWallpaper.frame(photo, to, 100, 200, true,
-            new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)));
+        assertTrue(LayeredPhotoWallpaper.frame(photo, to, 100, 200, homeView));
         android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         android.graphics.BitmapFactory.decodeFile(to.getPath(), o);
         WallCanvasRecord record = WallCanvasRecord.read(to, o.outWidth, o.outHeight);
         assertNotNull(record);
         assertNotNull(record.source);
-        // The home view sits where it was framed: 1000 photo px tall, five per screen pixel.
-        int[] canvas = record.source;
-        float scale = (float) record.pictureWidth / (canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT]);
-        assertEquals(800, canvas[WallCanvas.LEFT] + record.home[WallCanvas.LEFT] / scale, 6f);
-        assertEquals(400, canvas[WallCanvas.TOP] + record.home[WallCanvas.TOP] / scale, 6f);
-        assertEquals(200f, record.home[WallCanvas.BOTTOM] - record.home[WallCanvas.TOP], 1f);
-        // Reach and margins around it, inside the photo.
-        assertTrue(canvas[WallCanvas.LEFT] < 800 && canvas[WallCanvas.RIGHT] > 1300);
-        assertTrue(canvas[WallCanvas.TOP] < 400 && canvas[WallCanvas.BOTTOM] > 1400);
-        // Without the record the default framing is used.
-        File other = new File(filesDir, "framed2.png");
-        assertTrue(LayeredPhotoWallpaper.frame(photo, other, 100, 200, true,
-            new File(filesDir, "missing")));
-        android.graphics.BitmapFactory.decodeFile(other.getPath(), o);
-        WallCanvasRecord plain = WallCanvasRecord.read(other, o.outWidth, o.outHeight);
-        assertNotNull(plain);
-        assertEquals(0, plain.source[WallCanvas.TOP]);
+        return record;
+    }
+
+    /** A rectangle in the cut, in the photo's pixels. */
+    private static int[] inPhoto(WallCanvasRecord cut, int[] rect) {
+        double scale = (double) (cut.source[WallCanvas.RIGHT] - cut.source[WallCanvas.LEFT]) / cut.pictureWidth;
+        int[] out = new int[4];
+        for (int side = 0; side < 4; side++)
+            out[side] = (int) Math.round(cut.source[side == WallCanvas.LEFT || side == WallCanvas.RIGHT ? WallCanvas.LEFT
+                : WallCanvas.TOP] + rect[side] * scale);
+        return out;
+    }
+
+    private static WallCanvasRecord shown(boolean moves, WallCanvasRecord record, int width, int height) {
+        return com.termux.app.chrome.HomeViewPolicy.shown(com.termux.app.chrome.HomeViewPolicy.Kind.LAYERED_PHOTO, moves,
+            record, width, height, 100, 200);
+    }
+
+    /**
+     * Whatever the photo and its framing, Home shows of the cut what the framing says of the whole photo: with
+     * Parallax off the home view as it was framed, with it on the larger view with its room. So neither the switch nor
+     * an update has to cut it again.
+     */
+    @Test
+    public void homeShowsTheSameOfTheCutAsOfThePhoto() throws IOException {
+        int[][] photos = {
+            // The screen's shape, as the app's own; framed from edge to edge; framed small in the middle.
+            {500, 1000}, {500, 1000, 0, 0, 500, 1000}, {500, 1000, 150, 200, 350, 600},
+            // Wide, framed at its left, its right and at the bottom; and one that is tall.
+            {2000, 1000}, {2000, 1000, 0, 0, 500, 1000}, {2000, 1000, 1500, 0, 2000, 1000}, {2000, 1000, 900, 600, 1100, 1000},
+            {600, 2000, 0, 500, 600, 1700}};
+        for (boolean chosen : new boolean[] {false, true}) for (int[] photo : photos) {
+            if (chosen && photo.length == 2) continue;
+            String why = java.util.Arrays.toString(photo) + (chosen ? " as chosen" : "");
+            int w = photo[0], h = photo[1];
+            int[] home = photo.length == 2 ? null : java.util.Arrays.copyOfRange(photo, 2, 6);
+            WallCanvasRecord framed = home == null ? null : new WallCanvasRecord(w, h, home, w, h, null, chosen);
+            WallCanvasRecord cut = cut(w, h, home, chosen);
+            if (home != null) assertNear(why + " still", home, inPhoto(cut, cut.home));
+            WallCanvasRecord moving = shown(true, cut, cut.pictureWidth, cut.pictureHeight);
+            assertNear(why + " moving", shown(true, framed, w, h).home, inPhoto(cut, moving.home));
+            // Sharp where it stands largest: a pixel of the photo for each of the screen, or all the photo has.
+            int height = moving.home[WallCanvas.BOTTOM] - moving.home[WallCanvas.TOP];
+            assertEquals(why, 200, height, 3);
+        }
+    }
+
+    private static void assertNear(String why, int[] expected, int[] actual) {
+        for (int side = 0; side < 4; side++)
+            assertEquals(why + " " + java.util.Arrays.toString(expected) + " " + java.util.Arrays.toString(actual),
+                expected[side], actual[side], 12);
     }
 
     private static void writePng(File file, int width, int height) throws IOException {
@@ -571,8 +530,12 @@ public class LayeredPhotoWallpaperTest {
         @Override public void layersChanged() {
         }
 
-        @Override public void glide(long now) {
+        @Override public void glide(long now, float behind) {
+            glided = behind;
         }
+
+        /** How much of the widget behind glass was last told to show on the way. */
+        float glided = Float.NaN;
 
         @Override public void wantComposition(long key,
                                               com.termux.app.chrome.WallpaperBlurCache.Composer composer) {
@@ -661,6 +624,24 @@ public class LayeredPhotoWallpaperTest {
         assertEquals("still one hold", java.util.Arrays.asList("hold"), glass.calls);
         glass.quiet();
         assertEquals(java.util.Arrays.asList("hold", "want"), glass.calls);
+    }
+
+    /** The picture comes to its edge a third of the way through a step, and the page slides on. */
+    @Test
+    public void aPictureThatEndsBeforeThePageDoesStillGetsItsGlass() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = layeredWithGlass(glass);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        int[] extents = {0, 0, 1000, 0};
+        glass.atRest = false;
+        module.place(view, 43f, PageKind.HOME, 1080, 2400, extents);
+        glass.quiet();
+        // Every frame places the layers, moved or not; the last one lands the page.
+        module.place(view, 43f, PageKind.HOME, 1080, 2400, extents);
+        glass.atRest = true;
+        glass.quiet();
+        assertEquals(java.util.Arrays.asList("hold", "want"), glass.calls);
+        assertEquals(module.toldGlassKey(), glass.lastWanted());
     }
 
     @Test
@@ -899,6 +880,39 @@ public class LayeredPhotoWallpaperTest {
         assertTrue(com.termux.app.wall.LayeredGlassFrame.hasBehind(glass.lastWanted()));
         assertTrue("the rest names the newest picture", com.termux.app.wall.LayeredGlassFrame.behindStamp(beforeRest)
             != com.termux.app.wall.LayeredGlassFrame.behindStamp(glass.lastWanted()));
+    }
+
+    /** The widget behind the subject is Home's: in a Workspace neither the picture nor the glass over it has it. */
+    @Test
+    public void inAWorkspaceTheWidgetIsGoneFromThePictureAndFromGlass() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = behindModule(glass, madeLoader(), new long[] {600_000L}, stage());
+        module.setInFront(true);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        module.dress(view);
+        int[] extents = {0, 0, 1000, 0};
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+        assertTrue(com.termux.app.wall.LayeredGlassFrame.hasBehind(glass.lastWanted()));
+        for (float share = 0.9f; share > 0f; share -= 0.2f) {
+            module.setBehindShare(share);
+            module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+            assertEquals(share, view.behindAlpha(), 1e-3f);
+            assertEquals("glass goes with it", share, glass.glided, 1e-3f);
+        }
+        module.setBehindShare(0f);
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+        assertEquals(0f, view.behindAlpha(), 0f);
+        glass.quiet();
+        assertFalse(com.termux.app.wall.LayeredGlassFrame.hasBehind(glass.lastWanted()));
+        module.setBehindShare(0.3f);
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+        assertEquals("on the way back from the first step", 0.3f, glass.glided, 1e-3f);
+        module.setBehindShare(1f);
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+        glass.quiet();
+        assertEquals(1f, view.behindAlpha(), 0f);
+        assertTrue("back on Home it is there again",
+            com.termux.app.wall.LayeredGlassFrame.hasBehind(glass.lastWanted()));
     }
 
     @Test

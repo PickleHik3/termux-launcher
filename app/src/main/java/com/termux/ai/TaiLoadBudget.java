@@ -816,7 +816,18 @@ public final class TaiLoadBudget {
     public static Plan planFixed(@NonNull Estimate estimate, @NonNull String accelerator, long physicalBytes,
                                  long availableBytes, @NonNull List<TaiResidency.Entry> evictable,
                                  @NonNull Conditions conditions) {
-        long reserve = floorBytes(false, conditions, physicalBytes);
+        return planFixed(estimate, accelerator, physicalBytes, availableBytes, evictable, conditions, false);
+    }
+
+    /**
+     * {@link #planFixed(Estimate, String, long, long, List, Conditions)} for a load that is unloaded within
+     * {@link #MOMENTARY_DEADLINE_MS} of its last use when {@code momentary}: it leaves the peak floor free.
+     */
+    @NonNull
+    public static Plan planFixed(@NonNull Estimate estimate, @NonNull String accelerator, long physicalBytes,
+                                 long availableBytes, @NonNull List<TaiResidency.Entry> evictable,
+                                 @NonNull Conditions conditions, boolean momentary) {
+        long reserve = floorBytes(momentary, conditions, physicalBytes);
         List<TaiResidency.Entry> none = Collections.emptyList();
         if (availableBytes <= 0L || physicalBytes <= 0L) {
             return new Plan(true, accelerator, 0, estimate, availableBytes, reserve, false, none);

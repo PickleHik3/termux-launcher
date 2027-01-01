@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.haptics.Haptics;
+import com.termux.app.touch.ScreenDrag;
 
 /**
  * One finger moving the screen ({@link ScreenDrag}) from a view that keeps its touch: the Dock, its

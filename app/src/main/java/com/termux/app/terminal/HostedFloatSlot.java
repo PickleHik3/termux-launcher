@@ -130,6 +130,14 @@ public interface HostedFloatSlot {
      */
     default void tinted(int tint) {}
 
+    /**
+     * What lies behind that ground where text in {@code foreground} is to read on it, opaque; transparent where a
+     * see-through ground has nothing measured behind it.
+     */
+    default int behindGround(int foreground) {
+        return android.graphics.Color.TRANSPARENT;
+    }
+
     /** The terminal's ground as it now wears it (ARGB), {@link #groundColour} at {@link #groundAlpha}. */
     default void woreGround(int argb) {}
 }

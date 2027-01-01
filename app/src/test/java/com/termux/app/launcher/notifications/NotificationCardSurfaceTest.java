@@ -173,6 +173,64 @@ public class NotificationCardSurfaceTest {
     }
 
     @Test
+    public void swipe_aSecondFingerDoesNotThrowTheCardAway() {
+        int[] fired = new int[1];
+        SwipeDismissFrame frame = layoutCard(300, 100);
+        frame.setOnDismiss(() -> fired[0]++);
+
+        new com.termux.app.touch.Fingers(frame).down(0, 10f, 50f).move(0, 40f, 50f).move(0, 60f, 50f)
+            .down(1, 250f, 50f).up(0).move(1, 260f, 50f).up(1);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(0, fired[0]);
+        assertEquals("back where it was", 0f, frame.getTranslationX(), 0f);
+    }
+
+    @Test
+    public void swipe_takenAwayPastTheThresholdBringsTheCardBack() {
+        int[] fired = new int[1];
+        SwipeDismissFrame frame = layoutCard(300, 100);
+        frame.setOnDismiss(() -> fired[0]++);
+
+        new com.termux.app.touch.Fingers(frame).down(0, 10f, 50f).move(0, 60f, 50f).move(0, 210f, 50f).cancel();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(0, fired[0]);
+        assertEquals(0f, frame.getTranslationX(), 0f);
+    }
+
+    @Test
+    public void swipe_aCardWithNothingToTapGoesToo() {
+        int[] fired = new int[1];
+        SwipeDismissFrame frame = layoutFrame(300, 100);
+        frame.setOnDismiss(() -> fired[0]++);
+
+        new com.termux.app.touch.Fingers(frame).down(0, 10f, 50f).move(0, 60f, 50f).move(0, 210f, 50f).up(0);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(1, fired[0]);
+    }
+
+    @Test
+    public void swipe_aThumbDriftingInAListThatScrollsStillThrowsTheCardAway() {
+        int[] fired = new int[1];
+        SwipeDismissFrame frame = layoutCard(300, 100);
+        frame.setOnDismiss(() -> fired[0]++);
+        android.widget.LinearLayout cards = new android.widget.LinearLayout(context);
+        cards.setOrientation(android.widget.LinearLayout.VERTICAL);
+        cards.addView(frame, 300, 100);
+        cards.addView(new View(context), 300, 2000);
+        android.widget.ScrollView list = new android.widget.ScrollView(context);
+        list.addView(cards);
+        list.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
+        list.layout(0, 0, 300, 400);
+
+        new com.termux.app.touch.Fingers(list).down(0, 10f, 50f).move(0, 60f, 50f).move(0, 210f, 50f)
+            .move(0, 212f, 120f).up(0);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(1, fired[0]);
+        assertEquals("the list stayed", 0, list.getScrollY());
+    }
+
+    @Test
     public void swipe_ignoresAVerticalDrag() {
         SwipeDismissFrame frame = layoutFrame(300, 100);
         frame.onInterceptTouchEvent(down(0f, 0f));
@@ -396,6 +454,18 @@ public class NotificationCardSurfaceTest {
         List<Intent> broadcasts =
             org.robolectric.shadows.ShadowApplication.getInstance().getBroadcastIntents();
         return broadcasts.isEmpty() ? null : broadcasts.get(broadcasts.size() - 1);
+    }
+
+    /** A frame round a card that can be tapped: the swipe is taken from the tap. */
+    private SwipeDismissFrame layoutCard(int width, int height) {
+        SwipeDismissFrame frame = layoutFrame(width, height);
+        View card = new View(context);
+        card.setClickable(true);
+        frame.addView(card);
+        frame.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        frame.layout(0, 0, width, height);
+        return frame;
     }
 
     private SwipeDismissFrame layoutFrame(int width, int height) {

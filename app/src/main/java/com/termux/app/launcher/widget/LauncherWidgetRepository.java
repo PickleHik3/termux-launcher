@@ -37,6 +37,11 @@ public final class LauncherWidgetRepository {
     public interface Storage {
         @Nullable String read();
         boolean write(@NonNull String value);
+        /**
+         * Puts aside a saved Home that could not be read. Home stands empty then and its first save, which comes without
+         * anybody touching it, writes over the text. Only the newest is kept; nothing reads it yet.
+         */
+        default void keepRefused(@NonNull String value) { }
     }
 
     private static final int SCHEMA_VERSION = 4;
@@ -72,6 +77,8 @@ public final class LauncherWidgetRepository {
     private static final int LEGACY_PAGED_VERSION = 3;
     private static final String PREFS = "launcher_widget_repository";
     private static final String KEY_STATE = "state";
+    /** The last saved Home that could not be read ({@link Storage#keepRefused}). In no export: none takes this store. */
+    private static final String KEY_REFUSED = "refused_state";
 
     /**
      * Who owns the Home pages: the ordered Home page ids, and the changes to them. The repository
@@ -88,6 +95,17 @@ public final class LauncherWidgetRepository {
         void removeHomePages(@NonNull Collection<Integer> ids);
         /** Puts the same Home pages in this order. */
         void reorderHomePages(@NonNull List<Integer> order);
+    }
+
+    /** Hears that Home's pages are other ones or stand in another order. */
+    interface PagesListener {
+        /**
+         * Told as soon as the new pages can be read, before the owner is asked to drop the ones that go.
+         *
+         * @param before      the page ids as they were
+         * @param fromOutside the owner changed them, not a write of this repository
+         */
+        void onPagesChanged(@NonNull List<Integer> before, boolean fromOutside);
     }
 
     /** The owner a repository built without one keeps for itself. */
@@ -124,6 +142,7 @@ public final class LauncherWidgetRepository {
     @NonNull private LinkedHashMap<Integer, LauncherWidgetRecord> orphans = new LinkedHashMap<>();
     /** Set while this repository is itself calling the owner, so the owner's echo is ignored. */
     private boolean ownerBusy;
+    @Nullable private PagesListener pagesListener;
     /** The ids the next commit leaves the pages with, when it removes or reorders them. */
     @Nullable private List<Integer> plannedIds;
     /** Ids the owner grew for the commit in flight, taken back if the write fails. */
@@ -132,7 +151,6 @@ public final class LauncherWidgetRepository {
     private LinkedHashMap<Integer, LauncherWidgetRecord> records = new LinkedHashMap<>();
     @Nullable private WidgetAddTransaction pending;
     @NonNull private WidgetGridDefinition grid = WidgetGridDefinition.DEFAULT;
-    private int pageCount = 1;
     /** The pages added by hand that have not held a widget yet; empty, and still not trimmed. */
     @NonNull private LinkedHashSet<Integer> freshPages = new LinkedHashSet<>();
     /** The orientation the live records belong to, or null before one has been named. */
@@ -174,7 +192,6 @@ public final class LauncherWidgetRepository {
         this.owner = homeOwner != null ? homeOwner : selfOwner;
         ids = new ArrayList<>(owner.homePageIds());
         if (ids.isEmpty()) ids = new ArrayList<>(owner.addHomePages(1));
-        pageCount = ids.size();
         load(storage.read());
         if (legacyWriteBack && !migrationWritePending && !readOnlyUnknownVersion) {
             // An index-keyed wall is written back keyed by id at once: the owner may reorder the
@@ -186,7 +203,7 @@ public final class LauncherWidgetRepository {
         // dimensions so a stale persisted grid (e.g. the old 6x4) cannot outlive its widgets.
         if (records.isEmpty() && pending == null
             && !grid.equals(WidgetGridDefinition.DEFAULT)) {
-            commitValidated(records, null, WidgetGridDefinition.DEFAULT, pageCount, revision + 1);
+            commitValidated(records, null, WidgetGridDefinition.DEFAULT, pageCount(), revision + 1);
         }
     }
 
@@ -201,6 +218,9 @@ public final class LauncherWidgetRepository {
             @Override public String read() { return preferences.getString(KEY_STATE, null); }
             @Override public boolean write(@NonNull String value) {
                 return preferences.edit().putString(KEY_STATE, value).commit();
+            }
+            @Override public void keepRefused(@NonNull String value) {
+                preferences.edit().putString(KEY_REFUSED, value).commit();
             }
         }, homeOwner);
     }
@@ -257,8 +277,15 @@ public final class LauncherWidgetRepository {
         freshPages = nextFresh;
         records = live;
         orphans = aside;
+        setIds(now, true);
+    }
+
+    void setPagesListener(@Nullable PagesListener listener) { pagesListener = listener; }
+
+    private void setIds(@NonNull List<Integer> now, boolean fromOutside) {
+        List<Integer> before = ids;
         ids = new ArrayList<>(now);
-        pageCount = ids.size();
+        if (pagesListener != null && !before.equals(ids)) pagesListener.onPagesChanged(before, fromOutside);
     }
 
     /**
@@ -284,7 +311,7 @@ public final class LauncherWidgetRepository {
         if (!changed) return;
         LinkedHashMap<Integer, LauncherWidgetRecord> was = orphans;
         orphans = keptAside;
-        if (!commitValidated(records, pending, grid, pageCount, freshPages, orientation, shelf,
+        if (!commitValidated(records, pending, grid, pageCount(), freshPages, orientation, shelf,
             cutSnapshot, cutCaps, revision + 1)) {
             orphans = was;
         }
@@ -372,14 +399,14 @@ public final class LauncherWidgetRepository {
     @Nullable
     public synchronized LauncherWidgetRecord addApp(@NonNull com.termux.app.launcher.model.AppRef app,
                                                     int preferredPage, @Nullable Bundle options) {
-        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(grid, pageCount,
+        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(grid, pageCount(),
             preferredPage, this::occupancyOnPage, 1, 1);
         if (choice == null) return null;
         LauncherWidgetRecord record = LauncherWidgetRecord.app(allocateBuiltinId(), app,
             choice.cell, choice.page, options);
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(record.appWidgetId, record);
-        int nextPages = choice.appendsPage ? pageCount + 1 : pageCount;
+        int nextPages = choice.appendsPage ? pageCount() + 1 : pageCount();
         return commitValidated(next, pending, grid, nextPages, revision + 1) ? record : null;
     }
 
@@ -392,14 +419,14 @@ public final class LauncherWidgetRepository {
     public synchronized LauncherWidgetRecord addShortcut(@NonNull String owner, long profileSerial,
                                                          int preferredPage,
                                                          @Nullable Bundle options) {
-        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(grid, pageCount,
+        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(grid, pageCount(),
             preferredPage, this::occupancyOnPage, 1, 1);
         if (choice == null) return null;
         LauncherWidgetRecord record = LauncherWidgetRecord.shortcut(allocateBuiltinId(), owner,
             profileSerial, choice.cell, choice.page, options);
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(record.appWidgetId, record);
-        int nextPages = choice.appendsPage ? pageCount + 1 : pageCount;
+        int nextPages = choice.appendsPage ? pageCount() + 1 : pageCount();
         return commitValidated(next, pending, grid, nextPages, revision + 1) ? record : null;
     }
 
@@ -414,12 +441,12 @@ public final class LauncherWidgetRepository {
                                                            long profileSerial, int page,
                                                            @NonNull WidgetCellRect cell,
                                                            @Nullable Bundle options) {
-        if (page < 0 || page >= pageCount) return null;
+        if (page < 0 || page >= pageCount()) return null;
         LauncherWidgetRecord record = LauncherWidgetRecord.shortcut(allocateBuiltinId(), owner,
             profileSerial, cell, page, options);
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(record.appWidgetId, record);
-        return commitValidated(next, pending, grid, pageCount, revision + 1) ? record : null;
+        return commitValidated(next, pending, grid, pageCount(), revision + 1) ? record : null;
     }
 
     /**
@@ -431,12 +458,12 @@ public final class LauncherWidgetRepository {
     public synchronized LauncherWidgetRecord addAppAt(@NonNull com.termux.app.launcher.model.AppRef app,
                                                       int page, @NonNull WidgetCellRect cell,
                                                       @Nullable Bundle options) {
-        if (page < 0 || page >= pageCount) return null;
+        if (page < 0 || page >= pageCount()) return null;
         LauncherWidgetRecord record = LauncherWidgetRecord.app(allocateBuiltinId(), app, cell, page,
             options);
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(record.appWidgetId, record);
-        return commitValidated(next, pending, grid, pageCount, revision + 1) ? record : null;
+        return commitValidated(next, pending, grid, pageCount(), revision + 1) ? record : null;
     }
 
     /**
@@ -448,12 +475,12 @@ public final class LauncherWidgetRepository {
                                                          @NonNull List<LauncherWidgetRecord.FolderApp> apps,
                                                          int page, @NonNull WidgetCellRect cell,
                                                          @Nullable Bundle options) {
-        if (page < 0 || page >= pageCount || apps.isEmpty()) return null;
+        if (page < 0 || page >= pageCount() || apps.isEmpty()) return null;
         LauncherWidgetRecord record = LauncherWidgetRecord.folder(allocateBuiltinId(), name,
             new ArrayList<>(apps), cell, page, options);
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(record.appWidgetId, record);
-        return commitValidated(next, pending, grid, pageCount, revision + 1) ? record : null;
+        return commitValidated(next, pending, grid, pageCount(), revision + 1) ? record : null;
     }
 
     /**
@@ -467,14 +494,14 @@ public final class LauncherWidgetRepository {
                                                        @NonNull List<LauncherWidgetRecord.FolderApp> apps,
                                                        int preferredPage, @Nullable Bundle options) {
         if (apps.isEmpty()) return null;
-        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(grid, pageCount,
+        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(grid, pageCount(),
             preferredPage, this::occupancyOnPage, 1, 1);
         if (choice == null) return null;
         LauncherWidgetRecord record = LauncherWidgetRecord.folder(allocateBuiltinId(), name,
             new ArrayList<>(apps), choice.cell, choice.page, options);
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(record.appWidgetId, record);
-        int nextPages = choice.appendsPage ? pageCount + 1 : pageCount;
+        int nextPages = choice.appendsPage ? pageCount() + 1 : pageCount();
         return commitValidated(next, pending, grid, nextPages, revision + 1) ? record : null;
     }
 
@@ -520,7 +547,7 @@ public final class LauncherWidgetRepository {
         next.remove(draggedId);
         next.remove(targetId);
         next.put(folder.appWidgetId, folder);
-        return commitValidated(next, pending, grid, pageCount, revision + 1) ? folder : null;
+        return commitValidated(next, pending, grid, pageCount(), revision + 1) ? folder : null;
     }
 
     /**
@@ -536,7 +563,7 @@ public final class LauncherWidgetRepository {
         if (settledName.equals(folder.folderName())) return true;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(folderId, folder.withFolder(settledName, folder.folderApps()));
-        return commitValidated(next, pending, grid, pageCount, revision + 1);
+        return commitValidated(next, pending, grid, pageCount(), revision + 1);
     }
 
     @NonNull
@@ -570,7 +597,7 @@ public final class LauncherWidgetRepository {
     @Nullable public synchronized WidgetAddTransaction pending() { return pending; }
     @NonNull public synchronized WidgetGridDefinition gridDefinition() { return grid; }
     public synchronized long revision() { return revision; }
-    public synchronized int pageCount() { return pageCount; }
+    public synchronized int pageCount() { return ids.size(); }
     /** The orientation the live records belong to, or null before {@link #applyOrientation}. */
     @Nullable public synchronized String orientation() { return orientation; }
     /** The orientations with a layout on the shelf, in the order they were last left. */
@@ -595,7 +622,7 @@ public final class LauncherWidgetRepository {
     public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell,
                                            int page, int replacesId) {
         return pending == null && expectedRevision == revision
-            && page >= 0 && page < pageCount
+            && page >= 0 && page < pageCount()
             && WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(page), cell, replacesId);
     }
 
@@ -628,7 +655,7 @@ public final class LauncherWidgetRepository {
         if (held != null && next.equals(held.before.grid)) {
             return replay(held.before, rowSnapshot, null);
         }
-        int[] pages = { pageCount };
+        int[] pages = { pageCount() };
         LinkedHashMap<Integer, LauncherWidgetRecord> relaid = reflow(records, next, pages);
         if (relaid == null) return false;
         boolean shrinks = next.rows < grid.rows || next.columns < grid.columns;
@@ -667,7 +694,7 @@ public final class LauncherWidgetRepository {
         if (held.isUntouched(this)) return replay(held.before, null, capSnapshot);
         int rows = Math.min(WidgetGridDefinition.MAX_ROWS, grid.rows + held.rows);
         WidgetGridDefinition grown = new WidgetGridDefinition(rows, grid.columns);
-        commitValidated(records, null, grown, pageCount, freshPages, orientation, layouts, null,
+        commitValidated(records, null, grown, pageCount(), freshPages, orientation, layouts, null,
             revision + 1);
         return false;
     }
@@ -687,7 +714,7 @@ public final class LauncherWidgetRepository {
                 at < 0 ? record : record.withPage(at).withCell(placed.cell));
         }
         // The pages the shrink added at the end go again; any other page change stands.
-        int count = pageCount;
+        int count = pageCount();
         if (before.pageIds != null && before.pageIds.size() <= ids.size()
             && ids.subList(0, before.pageIds.size()).equals(before.pageIds)) {
             count = before.pageIds.size();
@@ -749,7 +776,7 @@ public final class LauncherWidgetRepository {
         if (orientation == null) {
             // Nothing has ever been shelved, so there is nothing to restore and nothing to move.
             // The grid stays the caller's to apply; all that is recorded is whose layout this is.
-            commitValidated(records, pending, grid, pageCount, freshPages, key, layouts,
+            commitValidated(records, pending, grid, pageCount(), freshPages, key, layouts,
                 revision + 1);
             return false;
         }
@@ -759,7 +786,7 @@ public final class LauncherWidgetRepository {
         // shelves nothing, so a landscape arrangement is never stored again.
         if (!KEPT_ORIENTATION.equals(key)) shelf.put(orientation, snapshot());
         OrientationLayout incoming = shelf.remove(key);
-        int[] pages = { pageCount };
+        int[] pages = { pageCount() };
         LinkedHashMap<Integer, LauncherWidgetRecord> desired = new LinkedHashMap<>();
         for (LauncherWidgetRecord record : records.values()) {
             Placement placed = incoming == null ? null : incoming.cells.get(record.appWidgetId);
@@ -962,10 +989,10 @@ public final class LauncherWidgetRepository {
     }
 
     private int appendPage(boolean fresh) {
-        int appended = pageCount;
+        int appended = pageCount();
         LinkedHashSet<Integer> nextFresh = new LinkedHashSet<>(freshPages);
         if (fresh) nextFresh.add(appended);
-        return commitValidated(records, pending, grid, pageCount + 1, nextFresh, revision + 1)
+        return commitValidated(records, pending, grid, pageCount() + 1, nextFresh, revision + 1)
             ? appended : -1;
     }
 
@@ -998,20 +1025,20 @@ public final class LauncherWidgetRepository {
     @NonNull
     public synchronized List<Integer> trimEmptyPageIds() {
         trimFailed = false;
-        boolean[] keep = new boolean[pageCount];
+        boolean[] keep = new boolean[pageCount()];
         for (LauncherWidgetRecord record : records.values()) {
-            if (record.page >= 0 && record.page < pageCount) keep[record.page] = true;
+            if (record.page >= 0 && record.page < pageCount()) keep[record.page] = true;
         }
-        if (pending != null && pending.page >= 0 && pending.page < pageCount) {
+        if (pending != null && pending.page >= 0 && pending.page < pageCount()) {
             keep[pending.page] = true;
         }
-        for (Integer page : freshPages) if (page >= 0 && page < pageCount) keep[page] = true;
-        int[] renumbered = new int[pageCount];
+        for (Integer page : freshPages) if (page >= 0 && page < pageCount()) keep[page] = true;
+        int[] renumbered = new int[pageCount()];
         int kept = 0;
-        for (int page = 0; page < pageCount; page++) {
+        for (int page = 0; page < pageCount(); page++) {
             renumbered[page] = keep[page] ? kept++ : -1;
         }
-        if (kept == pageCount) return Collections.emptyList();
+        if (kept == pageCount()) return Collections.emptyList();
         // Nothing to keep means nothing to renumber either: one empty page is what is left.
         int target = Math.max(1, kept);
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>();
@@ -1022,14 +1049,14 @@ public final class LauncherWidgetRepository {
             : pending.withPage(renumbered[pending.page]);
         LinkedHashSet<Integer> nextFresh = new LinkedHashSet<>();
         for (Integer page : freshPages) {
-            if (page >= 0 && page < pageCount && renumbered[page] >= 0) {
+            if (page >= 0 && page < pageCount() && renumbered[page] >= 0) {
                 nextFresh.add(renumbered[page]);
             }
         }
         List<Integer> before = new ArrayList<>(ids);
         if (kept > 0) {
             ArrayList<Integer> plan = new ArrayList<>();
-            for (int page = 0; page < pageCount; page++) if (keep[page]) plan.add(ids.get(page));
+            for (int page = 0; page < pageCount(); page++) if (keep[page]) plan.add(ids.get(page));
             plannedIds = plan;
         }
         if (!commitValidated(next, nextPending, grid, target, nextFresh, revision + 1)) {
@@ -1054,7 +1081,7 @@ public final class LauncherWidgetRepository {
         if (count < 1) return false;
         LinkedHashSet<Integer> nextFresh = new LinkedHashSet<>();
         for (Integer page : fresh) if (page >= 0 && page < count) nextFresh.add(page);
-        if (count == pageCount && nextFresh.equals(freshPages)) return true;
+        if (count == pageCount() && nextFresh.equals(freshPages)) return true;
         return commitValidated(records, pending, grid, count, nextFresh, revision + 1);
     }
 
@@ -1063,7 +1090,7 @@ public final class LauncherWidgetRepository {
      * the last remaining page, or a page holding the pending reservation.
      */
     public synchronized boolean removePage(int page) {
-        if (page < 0 || page >= pageCount || pageCount <= 1) return false;
+        if (page < 0 || page >= pageCount() || pageCount() <= 1) return false;
         if (!recordsOnPage(page).isEmpty()) return false;
         if (pending != null && pending.page == page) return false;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>();
@@ -1081,7 +1108,7 @@ public final class LauncherWidgetRepository {
         ArrayList<Integer> plan = new ArrayList<>(ids);
         plan.remove(page);
         plannedIds = plan;
-        return commitValidated(next, nextPending, grid, pageCount - 1, nextFresh, revision + 1);
+        return commitValidated(next, nextPending, grid, pageCount() - 1, nextFresh, revision + 1);
     }
 
     /**
@@ -1090,24 +1117,24 @@ public final class LauncherWidgetRepository {
      * commit; refused for a page that is not there or a move that goes nowhere.
      */
     public synchronized boolean movePage(int from, int to) {
-        if (!com.termux.app.launcher.home.HomePageEdits.canMove(pageCount, from, to)) return false;
-        int[] mapping = com.termux.app.launcher.home.HomePageEdits.moveMapping(pageCount, from, to);
+        if (!com.termux.app.launcher.home.HomePageEdits.canMove(pageCount(), from, to)) return false;
+        int[] mapping = com.termux.app.launcher.home.HomePageEdits.moveMapping(pageCount(), from, to);
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>();
         for (LauncherWidgetRecord record : records.values()) {
-            boolean onPage = record.page >= 0 && record.page < pageCount;
+            boolean onPage = record.page >= 0 && record.page < pageCount();
             next.put(record.appWidgetId, onPage ? record.withPage(mapping[record.page]) : record);
         }
-        WidgetAddTransaction nextPending = pending != null && pending.page >= 0 && pending.page < pageCount
+        WidgetAddTransaction nextPending = pending != null && pending.page >= 0 && pending.page < pageCount()
             ? pending.withPage(mapping[pending.page]) : pending;
         LinkedHashSet<Integer> nextFresh = new LinkedHashSet<>();
         for (Integer fresh : freshPages) {
-            if (fresh >= 0 && fresh < pageCount) nextFresh.add(mapping[fresh]);
+            if (fresh >= 0 && fresh < pageCount()) nextFresh.add(mapping[fresh]);
         }
         // The shelved orientations name pages by id, so they follow the move on their own.
         ArrayList<Integer> order = new ArrayList<>(ids);
-        for (int i = 0; i < pageCount; i++) order.set(mapping[i], ids.get(i));
+        for (int i = 0; i < pageCount(); i++) order.set(mapping[i], ids.get(i));
         plannedIds = order;
-        return commitValidated(next, nextPending, grid, pageCount, nextFresh, revision + 1);
+        return commitValidated(next, nextPending, grid, pageCount(), nextFresh, revision + 1);
     }
 
     public synchronized boolean putRecord(@NonNull LauncherWidgetRecord record) {
@@ -1124,7 +1151,7 @@ public final class LauncherWidgetRepository {
             waiting.remove(record.appWidgetId);
             stagedReleasing = waiting;
         }
-        return commitValidated(next, pending, grid, pageCount, revision + 1);
+        return commitValidated(next, pending, grid, pageCount(), revision + 1);
     }
 
     /**
@@ -1144,7 +1171,7 @@ public final class LauncherWidgetRepository {
             }
             next.put(record.appWidgetId, record);
         }
-        return commitValidated(next, pending, grid, pageCount, revision + 1);
+        return commitValidated(next, pending, grid, pageCount(), revision + 1);
     }
 
     /**
@@ -1188,7 +1215,7 @@ public final class LauncherWidgetRepository {
         LauncherWidgetRecord replaced = next.remove(replacedId);
         next.put(record.appWidgetId, record);
         if (replaced != null) stageRelease(Collections.singletonList(replaced));
-        return commitValidated(next, pending, grid, pageCount, revision + 1);
+        return commitValidated(next, pending, grid, pageCount(), revision + 1);
     }
 
     /** The lowest key an item has had, for a repository read anew under the same Undo history. */
@@ -1216,7 +1243,7 @@ public final class LauncherWidgetRepository {
         if (!pages.containsAll(ids)) return false;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>();
         for (LauncherWidgetRecord record : records.values()) {
-            boolean onPage = record.page >= 0 && record.page < pageCount;
+            boolean onPage = record.page >= 0 && record.page < pageCount();
             next.put(record.appWidgetId,
                 onPage ? record.withPage(pages.indexOf(ids.get(record.page))) : record);
         }
@@ -1237,7 +1264,7 @@ public final class LauncherWidgetRepository {
         boolean returned = false;
         for (LauncherWidgetRecord record : put) returned |= waiting.remove(record.appWidgetId);
         if (returned) stagedReleasing = waiting;
-        WidgetAddTransaction nextPending = pending != null && pending.page >= 0 && pending.page < pageCount
+        WidgetAddTransaction nextPending = pending != null && pending.page >= 0 && pending.page < pageCount()
             ? pending.withPage(pages.indexOf(ids.get(pending.page))) : pending;
         List<Integer> plan = new ArrayList<>(pages);
         List<Integer> gone = new ArrayList<>(pages);
@@ -1266,14 +1293,14 @@ public final class LauncherWidgetRepository {
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.remove(appWidgetId);
         stageRelease(java.util.Collections.singletonList(gone));
-        return commitValidated(next, pending, grid, pageCount, revision + 1);
+        return commitValidated(next, pending, grid, pageCount(), revision + 1);
     }
 
     public synchronized boolean removeRecord(int appWidgetId) {
         if (!records.containsKey(appWidgetId)) return true;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.remove(appWidgetId);
-        return commitValidated(next, pending, grid, pageCount, revision + 1);
+        return commitValidated(next, pending, grid, pageCount(), revision + 1);
     }
 
     /**
@@ -1317,7 +1344,7 @@ public final class LauncherWidgetRepository {
             }
         }
         if (removed == 0) return 0;
-        return commitValidated(next, pending, grid, pageCount, revision + 1) ? removed : -1;
+        return commitValidated(next, pending, grid, pageCount(), revision + 1) ? removed : -1;
     }
 
     /** Compatibility/stage-update API. Initial A-3 reservations use reservePending(). */
@@ -1337,7 +1364,7 @@ public final class LauncherWidgetRepository {
             if (fallback.outcome != WidgetGridPlacementPolicy.Outcome.PLACED) return false;
             transaction = transaction.withCell(fallback.rect);
         }
-        return commitValidated(records, transaction, grid, pageCount, revision + 1);
+        return commitValidated(records, transaction, grid, pageCount(), revision + 1);
     }
 
     /** Compare-and-commit reservation used by the real picker path before any external launch. */
@@ -1345,10 +1372,10 @@ public final class LauncherWidgetRepository {
                                                @NonNull WidgetAddTransaction transaction) {
         if (pending != null || expectedRevision != revision
             || transaction.gridRevision != expectedRevision) return false;
-        if (transaction.page >= pageCount) return false;
+        if (transaction.page >= pageCount()) return false;
         if (!WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(transaction.page),
             transaction.cell, transaction.replacesId)) return false;
-        return commitValidated(records, transaction, grid, pageCount, revision + 1);
+        return commitValidated(records, transaction, grid, pageCount(), revision + 1);
     }
 
     /** Atomically makes the configured widget active in its exact reservation. */
@@ -1362,7 +1389,7 @@ public final class LauncherWidgetRepository {
         LauncherWidgetRecord replaced = pending.replacesId == 0 ? null : next.remove(pending.replacesId);
         next.put(record.appWidgetId, record);
         if (replaced != null) stageRelease(Collections.singletonList(replaced));
-        return commitValidated(next, null, grid, pageCount, revision + 1);
+        return commitValidated(next, null, grid, pageCount(), revision + 1);
     }
 
     public synchronized boolean beginPendingDeletion(@NonNull WidgetAddTransaction transaction) {
@@ -1371,7 +1398,7 @@ public final class LauncherWidgetRepository {
             transaction.cell, transaction.page, transaction.requestedOptions(), null);
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(deleting.appWidgetId, deleting);
-        return commitValidated(next, pending, grid, pageCount, revision + 1);
+        return commitValidated(next, pending, grid, pageCount(), revision + 1);
     }
 
     /** Durable first half of per-ID deletion for an already placed widget. */
@@ -1381,7 +1408,7 @@ public final class LauncherWidgetRepository {
         if (record.state == LauncherWidgetRecord.State.DELETING) return true;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(appWidgetId, record.withState(LauncherWidgetRecord.State.DELETING));
-        return commitValidated(next, pending, grid, pageCount, revision + 1);
+        return commitValidated(next, pending, grid, pageCount(), revision + 1);
     }
 
     public synchronized boolean completeDeletion(int appWidgetId, @Nullable String token) {
@@ -1390,7 +1417,7 @@ public final class LauncherWidgetRepository {
         WidgetAddTransaction nextPending = pending;
         if (pending != null && pending.appWidgetId == appWidgetId
             && (token == null || pending.token.equals(token))) nextPending = null;
-        return commitValidated(next, nextPending, grid, pageCount, revision + 1);
+        return commitValidated(next, nextPending, grid, pageCount(), revision + 1);
     }
 
     /** Atomic A-4/A-5 seam; A-3 only consumes its validation and revision semantics. */
@@ -1402,7 +1429,7 @@ public final class LauncherWidgetRepository {
         for (LauncherWidgetRecord record : values) {
             if (next.put(record.appWidgetId, record) != null) return false;
         }
-        return commitValidated(next, pending, definition, pageCount, revision + 1);
+        return commitValidated(next, pending, definition, pageCount(), revision + 1);
     }
 
     /**
@@ -1459,7 +1486,7 @@ public final class LauncherWidgetRepository {
         LinkedHashSet<Integer> next = new LinkedHashSet<>(releasing);
         next.remove(appWidgetId);
         stagedReleasing = next;
-        return commitValidated(records, pending, grid, pageCount, revision + 1);
+        return commitValidated(records, pending, grid, pageCount(), revision + 1);
     }
 
     /**
@@ -1472,7 +1499,7 @@ public final class LauncherWidgetRepository {
         LinkedHashSet<Integer> next = new LinkedHashSet<>(releasing);
         next.add(transaction.appWidgetId);
         stagedReleasing = next;
-        return commitValidated(records, null, grid, pageCount, revision + 1);
+        return commitValidated(records, null, grid, pageCount(), revision + 1);
     }
 
     /** {@link #releasing} with the host IDs of {@code gone} added, staged for the next commit. */
@@ -1584,8 +1611,6 @@ public final class LauncherWidgetRepository {
         records = new LinkedHashMap<>(next);
         pending = nextPending;
         grid = nextGrid;
-        ids = nextIds;
-        pageCount = nextIds.size();
         freshPages = fresh;
         orientation = nextOrientation;
         layouts = shelf;
@@ -1593,6 +1618,7 @@ public final class LauncherWidgetRepository {
         capSnapshot = nextCapSnapshot;
         releasing = nextReleasing;
         revision = nextRevision;
+        setIds(nextIds, false);
         if (!removed.isEmpty()) {
             ownerRemove(removed);
         } else {
@@ -1741,13 +1767,13 @@ public final class LauncherWidgetRepository {
                 android.util.Log.e("LauncherWidgets", "stored wall refused: " + loaded.size()
                     + " records on " + loadedPages + " page(s), grid " + loadedGrid);
                 legacyWriteBack = false;
+                storage.keepRefused(encoded);
                 return;
             }
             records = loaded;
             orphans = loadedAside;
             pending = loadedPending;
             grid = loadedGrid;
-            pageCount = loadedPages;
             // A save written before hand-added pages existed simply has none of them.
             freshPages = settledFresh(loadedFresh, loaded, loadedPages);
             String loadedOrientation = root.optString("orientation", null);
@@ -1762,7 +1788,8 @@ public final class LauncherWidgetRepository {
             revision = Math.max(0, root.optLong("revision", 0));
         } catch (JSONException | IllegalArgumentException exception) {
             android.util.Log.e("LauncherWidgets", "stored wall unreadable", exception);
-            // Preserve an empty in-memory recovery target; never overwrite an unknown/corrupt value.
+            // Home stands empty from here on, and its first save writes over this.
+            storage.keepRefused(encoded);
         }
     }
 
@@ -1778,7 +1805,6 @@ public final class LauncherWidgetRepository {
         pending = loadedPending;
         grid = loadedGrid;
         ids = new ArrayList<>(owner.homePageIds());
-        pageCount = ids.size();
         revision = Math.max(0, root.optLong("revision", 0));
         migrationWritePending = !storage.write(encode(loaded, orphans, ids, loadedPending,
             loadedGrid, Collections.emptySet(), null, Collections.emptyMap(), null, null, revision));
@@ -1811,7 +1837,6 @@ public final class LauncherWidgetRepository {
         pending = migratedPending;
         grid = migratedGrid;
         ids = new ArrayList<>(owner.homePageIds());
-        pageCount = ids.size();
         revision = 0;
         migrationWritePending = !storage.write(encode(migrated, orphans, ids, migratedPending,
             migratedGrid, Collections.emptySet(), null, Collections.emptyMap(), null, null, 0));
@@ -2247,7 +2272,6 @@ public final class LauncherWidgetRepository {
         out.put("cell", encodeCell(value.cell));
         out.put("page", value.page);
         out.put("gridRevision", value.gridRevision);
-        if (value.originToken != null) out.put("origin", value.originToken);
         out.put("options", encodeBundle(value.requestedOptions()));
         out.put("started", value.startedAtMillis);
         if (value.replacesId != 0) out.put("replaces", value.replacesId);
@@ -2265,7 +2289,7 @@ public final class LauncherWidgetRepository {
             value.getLong("profile"), WidgetAddTransaction.Stage.valueOf(value.getString("stage")),
             cell, Math.max(0, value.optInt("page", 0)),
             hasCell ? value.optLong("gridRevision", 0) : 0,
-            value.optString("origin", null), decodeBundle(value.optJSONObject("options")),
+            decodeBundle(value.optJSONObject("options")),
             value.getLong("started"), value.optInt("replaces", 0));
     }
 

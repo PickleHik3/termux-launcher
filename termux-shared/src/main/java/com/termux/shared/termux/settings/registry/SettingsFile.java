@@ -32,7 +32,8 @@ public final class SettingsFile {
      * the older look's Global blur, grain, rim and edge and its Dock (the Dock wears {@code
      * look.control-bar.*}, the grain is {@code look.film_grain}), Global's opacity and tint colour
      * (each surface wears its own opacity, the colour is {@code look.tint}), Home's page transition,
-     * the Dock's height, the indicators' percentages and the extra keys row.
+     * the Dock's height, the indicators' percentages and the extra keys row. {@code assistant.moods}
+     * went with the Assistant's face, 2026-12-31.
      */
     static final List<String> RETIRED = Collections.unmodifiableList(
         Arrays.asList("text.size", "drawer.most_used_page", "bar.app_rows", "motion.live_windows",
@@ -41,7 +42,8 @@ public final class SettingsFile {
             "look.blur", "look.grain", "look.rim", "look.edge", "look.dock.opacity", "look.dock.blur",
             "look.opacity", "look.colour",
             "motion.page_transition", "bar.reading_detail", "terl.extra_keys",
-            "layout.sizes.portrait.dock_height", "layout.sizes.landscape.dock_height"));
+            "layout.sizes.portrait.dock_height", "layout.sizes.landscape.dock_height",
+            "assistant.moods"));
 
     /**
      * Whether {@code id} is one the launcher no longer has: one of {@link #RETIRED}, or a layout
@@ -230,7 +232,7 @@ public final class SettingsFile {
             SettingsRegistry.Refusal refusal;
             SettingsRegistry.Outcome outcome;
             try {
-                outcome = registry.set(each.id, each.value);
+                outcome = registry.setAlone(each.id, each.value);
                 refusal = outcome.refusal();
             } catch (RuntimeException e) {
                 outcome = null;
@@ -274,8 +276,8 @@ public final class SettingsFile {
             boolean wasAbsent = change.declaration.kind == SettingDeclaration.Kind.TEXT
                 && change.oldValue.isEmpty();
             SettingsRegistry.Outcome back = followed.get(i)
-                ? registry.set(change.id, SettingsRegistry.FOLLOW)
-                : registry.set(change.id, wasAbsent ? SettingsRegistry.DEFAULT
+                ? registry.setAlone(change.id, SettingsRegistry.FOLLOW)
+                : registry.setAlone(change.id, wasAbsent ? SettingsRegistry.DEFAULT
                     : change.oldValue);
             if (back.refusal() != null) {
                 errors.add(change.id + " could not be put back: " + back.refusal().reason);

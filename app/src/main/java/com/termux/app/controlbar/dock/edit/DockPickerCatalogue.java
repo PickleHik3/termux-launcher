@@ -44,7 +44,7 @@ public final class DockPickerCatalogue {
         "action:terminal.search_scrollback", "key:left", "key:right"));
 
     private static final List<String> SUGGESTED_ASSISTANT = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
-        "block:" + DockBlock.MODEL.id(), "action:assistant.chats", "action:assistant.new_chat", "action:assistant.share_terminal", "action:search",
+        "block:" + DockBlock.MODEL.id(), "action:assistant.chats", "action:assistant.share_terminal", "action:assistant.new_chat", "action:search",
         "block:apps", "block:marks", "action:voice.dictate", "action:keyboard", "block:clock", "block:battery",
         "action:wall.widgets", "action:wall.terminal"));
 

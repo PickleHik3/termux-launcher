@@ -122,7 +122,7 @@ public final class TermuxInAppKeyboard {
      * Runs a show or hide as the keyboard's one move (#490): asked before a show or hide whose
      * {@link KeyboardMoveRoute} way is a move; answering true takes it, and the mover calls
      * {@link #show}/{@link #hide} again with the same reason when the move lands (it answers
-     * false then). Null: every show and hide happens at once.
+     * false then), also a hide that turned a show round. Null: every show and hide happens at once.
      */
     public interface Mover {
         boolean move(boolean show, @NonNull Enum<?> reason);
@@ -392,8 +392,11 @@ public final class TermuxInAppKeyboard {
      * never going down here, whichever way the finger moves, until its settle lands.
      */
     public boolean isGoingDown() {
-        return isVisible() && mMover != null && mMover.moving() && !mMover.held()
-            && !mMover.opening();
+        return isVisible() && closes();
+    }
+
+    private boolean closes() {
+        return mMover != null && mMover.moving() && !mMover.held() && !mMover.opening();
     }
 
     public boolean isSystemImeSuppressed() {
@@ -907,9 +910,12 @@ public final class TermuxInAppKeyboard {
         return !exempt && mMover != null && mMover.held();
     }
 
-    /** Whether the keyboard is up only as a travel's preview, which the owner has not been told of. */
+    /**
+     * Whether the keyboard is up only as a travel's preview, which the owner has not been told of. One a hide turned
+     * round on its way is none, also while a field has the phone's keyboard: the owner has it down already.
+     */
     public boolean isShownForTravel() {
-        return mVisible && mShownForTravel;
+        return mVisible && mShownForTravel && !closes();
     }
 
     /**
@@ -975,7 +981,10 @@ public final class TermuxInAppKeyboard {
             confirmHide(reason, KeyboardOwner.Outcome.REFUSED);
             return;
         }
+        boolean wasUp = mVisible;
         if (mMover != null && (isVisible() || mMover.moving()) && mMover.move(false, reason)) {
+            // Landed inside the ask: the owner has heard it, and a second time would end what it gave back to.
+            if (wasUp && !mVisible) return;
             // A hide turns a pending show's move round: that show will not land.
             forgetMoveShow();
             confirmHide(reason, KeyboardOwner.Outcome.DEFERRED);
@@ -1956,6 +1965,13 @@ public final class TermuxInAppKeyboard {
     @NonNull private int[] mGlassFaces = new int[0];
     /** The legend tone the launcher chose ({@link #setGlassFaces(int[], int)}); any until told. */
     private int mGlassTone = InAppKeyboardPaletteFactory.TONE_ANY;
+    /** What the legends were held to when the faces were last given ({@link #textContrast}). */
+    private double mGlassContrast;
+
+    /** What the user's Contrast holds every legend to. */
+    private double textContrast() {
+        return InAppKeyboardPaletteFactory.textContrast(com.termux.app.chrome.LegibilityLevel.of(mPreferences));
+    }
 
     /**
      * The faces under the keys moved (an opacity, Shade, Tint, hue or Glass change, a new
@@ -1973,10 +1989,12 @@ public final class TermuxInAppKeyboard {
      * ({@code ChromeInk#bandTone}): the letters and function legends are held to it.
      */
     public void setGlassFaces(@NonNull int[] faces, int tone) {
-        if (java.util.Arrays.equals(faces, mGlassFaces) && tone == mGlassTone)
+        double contrast = textContrast();
+        if (java.util.Arrays.equals(faces, mGlassFaces) && tone == mGlassTone && contrast == mGlassContrast)
             return;
         mGlassFaces = faces.clone();
         mGlassTone = tone;
+        mGlassContrast = contrast;
         if (mDestroyed || mKeyboardView == null)
             return;
         juloo.keyboard2.Theme.Palette next = createPalette();
@@ -2183,10 +2201,10 @@ public final class TermuxInAppKeyboard {
         ScreenColours screen = mScreenColours;
         try {
             InAppKeyboardPaletteFactory.GlassInputs inputs = screen != null
-                ? screen.inputs(mKeyOpacity, context.getResources().getDisplayMetrics().density)
+                ? screen.inputs(mKeyOpacity, context.getResources().getDisplayMetrics().density, textContrast())
                 : InAppKeyboardPaletteFactory.glassInputs(context, theme,
                     glassLook(), glassFaces, mKeyOpacity,
-                    glassTone);
+                    glassTone, textContrast());
             palette = mGlassMemo.get(inputs);
             if (palette == null) {
                 android.os.Trace.beginSection("Keyboard.palette.glass.build");
@@ -2332,7 +2350,7 @@ public final class TermuxInAppKeyboard {
     @NonNull
     private String paletteInputsSignature() {
         return mPreferences.getInAppKeyboardTheme() + "|" + mPreferences.getInAppKeyboardColorScheme()
-            + "|" + mPreferences.getSurfaceGlassTint() + "|" + glassLook().hue
+            + "|" + mPreferences.getSurfaceGlassTint() + "|" + glassLook().hue + "|" + textContrast()
             + "|" + InAppKeyboardPaletteFactory.signature(requireContainer().getContext());
     }
 

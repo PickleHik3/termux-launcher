@@ -288,7 +288,7 @@ final class ReviewSection implements SetupSection {
             }
         }
         if (jobs.model != null) {
-            long size = ModelSize.catalog().bytesOf(jobs.model);
+            long size = ModelSize.catalog(context).bytesOf(jobs.model);
             sized++;
             bytes += size;
             change(state, FlowRows.row(rows, R.string.flow_ai_name, 0).withNote(ModelSize.text(size)),

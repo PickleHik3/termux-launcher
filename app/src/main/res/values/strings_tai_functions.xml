@@ -34,7 +34,7 @@
     <string name="tai_fn_name_app_categories">App categories</string>
     <string name="tai_fn_name_embeddings">Search by meaning</string>
     <!-- What you get from each, under its name on Settings › AI. -->
-    <string name="tai_fn_line_assistant">A chat page to the left of Home</string>
+    <string name="tai_fn_line_assistant">A chat page to the left of Home and your Workspaces</string>
     <string name="tai_fn_line_voice_typing">Speak instead of typing</string>
     <string name="tai_fn_line_tidy_dictation">Cleans up what you said</string>
     <string name="tai_fn_line_read_aloud">Reads text out loud</string>
@@ -97,6 +97,5 @@
     <string name="tai_fn_gpu_check">Check the GPU</string>
     <string name="tai_fn_gpu_check_summary">It may run models 3 to 4 times faster than the CPU. The check takes a few minutes.</string>
     <string name="tai_fn_speed_value">%1$s×</string>
-    <string name="tai_fn_window_value">%1$d seconds</string>
     <string name="tai_fn_device_tier">Tier %1$d</string>
 </resources>

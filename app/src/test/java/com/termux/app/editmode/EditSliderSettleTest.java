@@ -61,6 +61,8 @@ public class EditSliderSettleTest {
     private final Map<String, Integer> keyedWrites = new HashMap<>();
     /** Look store notifications: each reaches every glass surface in the app. */
     private int lookWrites;
+    /** What the legibility meter reads, or null for no meter. */
+    @Nullable private LegibilityMeter.Reading reading;
 
     private final EditSession.Keyed panes = new EditSession.Keyed() {
         @Nullable @Override public Object get(@NonNull String key) { return keyed.get(key); }
@@ -122,7 +124,7 @@ public class EditSliderSettleTest {
         @Override public void warmIconPack(@NonNull String pack) { }
         @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
         @Nullable @Override public EditSession.Home home() { return null; }
-        @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
+        @Nullable @Override public LegibilityMeter.Reading legibility() { return reading; }
         @Override public void onLeft() { }
         @Nullable @Override public EditSession.Bar bar() { return null; }
         @Nullable @Override public View barView() { return null; }
@@ -276,6 +278,44 @@ public class EditSliderSettleTest {
         assertEquals("the lift leaves the last stop's radius", lastStop, looks.global(TrmxProperty.BLUR));
         assertEquals("the whole drag cost one look write", 1, lookWrites - writesAtStart);
         assertEquals("the drag is one step", stepsAfterKeyStep + 1, controller.journalSize());
+    }
+
+    private boolean meterShown() {
+        LegibilityMeter.State state = LegibilityMeter.of(reading);
+        String text = layer.getContext().getString(state.readable ? R.string.edit_mode_legible_ok : R.string.edit_mode_legible_poor,
+            String.format(java.util.Locale.getDefault(), "%.1f", state.ratio));
+        for (View view : allViews(layer)) {
+            if (view instanceof android.widget.TextView && view.isShown()
+                && text.contentEquals(((android.widget.TextView) view).getText())) return true;
+        }
+        return false;
+    }
+
+    /** The lift's own write comes back from the store a moment later: the amber meter and its Dim wallpaper stay for it. */
+    @Test public void anAmberMeterStaysAfterTheLiftsOwnWrite() {
+        android.os.Handler main = new android.os.Handler(Looper.getMainLooper());
+        looks.addListener(() -> main.post(controller::refreshFromOutside));
+        reading = new LegibilityMeter.Reading(0xFFFFFFFF, new int[] {0xFFBBBBBB}, 0);
+        controller.open(Card.GLOBAL);
+        idle();
+        SeekBar blur = bar(layer, layer.getContext().getString(R.string.edit_mode_blur));
+        assertNotNull(blur);
+        SeekBar.OnSeekBarChangeListener drag = dragOf(blur);
+        drag.onStartTrackingTouch(blur);
+        drag.onProgressChanged(blur, TrmxBlurStops.TRACK_MAX, true);
+        int before = lookWrites;
+        drag.onStopTrackingTouch(blur);
+        assertTrue("the lift wrote", lookWrites > before);
+        assertTrue("amber at the lift", meterShown());
+        pause(1000);
+        assertTrue("and after its write came back", meterShown());
+        LegibilityMeter.Reading poor = reading;
+        reading = new LegibilityMeter.Reading(0xFFFFFFFF, new int[] {0xFF000000}, 0);
+        controller.refreshFromOutside();
+        pause(1000);
+        assertTrue("a write from outside that makes it readable puts it away", !meterShown());
+        reading = poor;
+        assertTrue("and does not leave the old reading up", !meterShown());
     }
 
     @Test public void aKeyStepOnTheSliderWritesAtOnce() {

@@ -9,6 +9,9 @@ import android.content.Context;
 import android.graphics.Color;
 
 import com.google.android.material.color.MaterialColors;
+import com.termux.app.chrome.RetroCase;
+import com.termux.app.chrome.RetroCases;
+import com.termux.app.terminal.PaneRetroStyle;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -49,6 +52,17 @@ public class KeyPopupPaletteTest {
             com.google.android.material.R.attr.colorOnSurface, 0);
         assertEquals(onSurface | 0xFF000000, palette.ink);
         assertEquals(255, Color.alpha(palette.ink));
+    }
+
+    /** Stone's keys stay pale where its slab is printed in pale: a glyph over them is as dark as their own letters. */
+    @Test
+    public void overAPaleCasesKeysTheGlyphIsDarkHoweverItsSlabIsPrinted() {
+        RetroCase stone = RetroCase.of(PaneRetroStyle.CRT_GREEN, RetroCase.Finish.STONE, 0);
+        RetroCase pale = RetroCases.paleStone();
+        assertNotEquals(stone.ink, pale.ink);
+        assertEquals(stone.letter | 0xFF000000, KeyPopupPalette.of(ScreenColours.of(pale, 30)).ink);
+        RetroCase dark = RetroCase.of(PaneRetroStyle.CRT, RetroCase.Finish.INK, 0);
+        assertEquals(dark.ink | 0xFF000000, KeyPopupPalette.of(ScreenColours.of(dark, 30)).ink);
     }
 
     @Test

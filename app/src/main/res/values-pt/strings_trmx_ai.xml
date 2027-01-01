@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="trmx_ai_page_offer_title">Ligar a página de IA?</string>
-    <string name="trmx_ai_page_offer_message">O Assistente ganha uma página própria, à esquerda da primeira página do Início.</string>
+    <string name="trmx_ai_page_offer_message">O Assistente ganha uma página própria, à esquerda do Início e dos seus Workspaces.</string>
     <string name="trmx_ai_page_offer_turn_on">Ligar</string>
     <string name="switcher_ai_page">IA</string>
 </resources>

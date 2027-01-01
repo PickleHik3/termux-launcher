@@ -6,7 +6,6 @@
     <string name="assistant_title">Ассистент</string>
     <string name="assistant_chip_ready">Модель чата: %1$s, готова</string>
     <string name="assistant_chip_full">Модель чата: %1$s, готова. Контекст занят на %2$d%%</string>
-    <string name="assistant_context">Контекст</string>
     <string name="assistant_ai_settings">Настройки ИИ</string>
     <string name="assistant_context_of">%1$s из %2$s токенов</string>
     <string name="assistant_cost_about">Около %1$s</string>
@@ -16,8 +15,9 @@
     <string name="assistant_chip_none">Модель чата: нет</string>
     <string name="assistant_chip_no_model">Нет модели</string>
     <string name="assistant_empty_heading">Чем помочь?</string>
-    <string name="assistant_recent_chats">Недавние чаты</string>
     <string name="assistant_composer_hint">Спросите что угодно</string>
+    <string name="assistant_composer_hint_changes">Скажите, что изменить</string>
+    <string name="assistant_back_to_chat">Назад к чату</string>
     <string name="assistant_send">Отправить</string>
     <string name="assistant_stop">Остановить</string>
     <string name="assistant_dictate">Диктовка</string>
@@ -49,7 +49,6 @@
     <string name="assistant_thinking_hide">Скрыть размышление</string>
     <string name="assistant_copy">Копировать</string>
     <string name="assistant_try_again">Повторить</string>
-    <string name="assistant_face_ready">Ассистент готов</string>
     <string name="assistant_card_not_now">Не сейчас</string>
     <string name="assistant_card_not_applied">Не применено</string>
     <string name="assistant_idle_subline">Работает на этом телефоне. Данные его не покидают.</string>
@@ -66,30 +65,24 @@
     <string name="assistant_share_none">Других открытых терминалов нет.</string>
     <string name="assistant_share_chip">%1$s · %2$s</string>
     <string name="assistant_share_stop">Больше не делиться: %1$s</string>
-    <string name="assistant_add_title">Добавить в этот чат</string>
-    <string name="assistant_add_words_only">%1$s читает только то, что вы пишете. Онлайн-модель может использовать и терминалы, изображения и папки.</string>
+    <string name="assistant_add_title">Прикрепить</string>
     <string name="assistant_add_terminal">Терминал</string>
-    <string name="assistant_add_terminal_note">Спросит, прежде чем печатать в нём</string>
-    <string name="assistant_add_picture">Изображение</string>
-    <string name="assistant_add_picture_blind">%1$s не принимает изображения</string>
+    <string name="assistant_add_file">Файл</string>
+    <string name="assistant_add_file_blind">%1$s не принимает файлы</string>
     <string name="assistant_add_folder">Папка проекта</string>
-    <string name="assistant_add_folder_note">Команды запускаются в ней</string>
     <string name="assistant_add_folder_later">Когда закончится этот ответ</string>
-    <string name="assistant_folder_own">Собственная папка чата</string>
-    <string name="assistant_folder_other">Другая папка</string>
-    <string name="assistant_folder_here">Работать в этой папке</string>
-    <string name="assistant_folder_up">На папку выше</string>
-    <string name="assistant_folder_none">Здесь нет папок</string>
+    <string name="assistant_folder_search">Поиск папок</string>
+    <string name="assistant_folder_inside">Что внутри %1$s</string>
+    <string name="assistant_folder_none">Нет папок</string>
     <string name="assistant_folder_refused">Чат не может работать в этой папке</string>
-    <string name="assistant_folder_off">Больше не работать в %1$s</string>
+    <string name="assistant_folder_pill">Папка проекта, %1$s</string>
     <string name="assistant_picture">Изображение</string>
-    <string name="assistant_picture_off">Убрать изображение</string>
-    <string name="assistant_pictures_failed">Не удалось прочитать изображение</string>
-    <string name="assistant_pictures_most">С сообщением можно отправить не больше %1$d изображений</string>
-    <string name="assistant_pictures_coming">Изображение ещё читается</string>
+    <string name="assistant_file_off">Убрать %1$s</string>
+    <string name="assistant_files_failed">Не удалось прочитать файл</string>
+    <string name="assistant_files_most">С сообщением можно отправить не больше %1$d файлов</string>
+    <string name="assistant_files_coming">Файл ещё читается</string>
     <string name="assistant_message_actions">Действия с сообщением</string>
     <string name="assistant_work_step">%1$s из %2$s</string>
-    <string name="assistant_work_asks">Ждёт вас</string>
     <string name="assistant_select_text">Выделить текст</string>
     <string name="assistant_ask_about">Спросить об этом</string>
     <string name="assistant_answer_actions">Действия с этим ответом</string>
@@ -109,9 +102,7 @@
     <string name="assistant_project_ignore">Не использовать</string>
     <string name="assistant_project_skills">навыки</string>
     <string name="assistant_project_prompts">промпты</string>
-    <string name="assistant_composer_hint_picture">Спросите об этом изображении</string>
     <string name="assistant_composer_hint_choice">Или ответьте сами</string>
-    <string name="assistant_composer_hint_pictures">Спросите об этих изображениях</string>
     <string name="assistant_terminal">Терминал Ассистента</string>
     <string name="assistant_job_ask">Выполнить это в терминале?</string>
     <string name="assistant_job_ask_build">Собрать Workspace «%1$s»?</string>
@@ -154,18 +145,6 @@
     <string name="assistant_work_lines">Добавлено строк: %1$d, удалено: %2$d</string>
     <string name="assistant_work_changed_since">Файл %1$s с тех пор изменился. «Применить» вернёт эти изменения.</string>
     <string name="assistant_work_not_put_back">Не удалось вернуть %1$s</string>
-    <plurals name="assistant_file_lines">
-        <item quantity="one">%1$d строка</item>
-        <item quantity="few">%1$d строки</item>
-        <item quantity="many">%1$d строк</item>
-        <item quantity="other">%1$d строки</item>
-    </plurals>
-    <plurals name="assistant_files_more">
-        <item quantity="one">Ещё %1$d файл</item>
-        <item quantity="few">Ещё %1$d файла</item>
-        <item quantity="many">Ещё %1$d файлов</item>
-        <item quantity="other">Ещё %1$d файла</item>
-    </plurals>
     <string name="assistant_file_folder">Терминал в его папке</string>
     <string name="assistant_file_no_app">Здесь нечем открыть %1$s</string>
     <string name="assistant_file_gone">Файла %1$s больше нет</string>
@@ -211,9 +190,6 @@
         <item quantity="many">%1$d с ошибкой</item>
         <item quantity="other">%1$d с ошибкой</item>
     </plurals>
-    <string name="assistant_status_asking">Ждёт вашего ответа</string>
-    <string name="assistant_away_working">Работаю над этим</string>
-    <string name="assistant_away_done">Посмотреть ответ</string>
     <string name="assistant_code">Код</string>
     <string name="assistant_code_to_terminal">Ввести в терминале</string>
     <string name="assistant_copied">Скопировано</string>
@@ -301,8 +277,6 @@
     <string name="assistant_search_clear">Очистить поиск</string>
     <string name="assistant_group_today">Сегодня</string>
     <string name="assistant_group_yesterday">Вчера</string>
-    <string name="assistant_group_week">На этой неделе</string>
-    <string name="assistant_group_earlier">Ранее</string>
     <string name="assistant_current_chat">Текущий чат</string>
     <string name="assistant_delete">Удалить</string>
     <string name="assistant_delete_title">Удалить этот чат?</string>
@@ -365,4 +339,13 @@
     <string name="assistant_missed_keep">Не отправлять</string>
     <string name="assistant_missed_kept">Ваши уведомления не отправляются в %1$s, поэтому обобщить их нельзя.</string>
     <string name="assistant_missed_change">Изменить</string>
+    <string name="assistant_sees_screen">Этот экран</string>
+    <string name="assistant_sees_screen_off">Не показывать этот экран</string>
+    <string name="assistant_open_page">Открыть на странице</string>
+    <plurals name="assistant_files_changed">
+        <item quantity="one">Изменён %1$d файл</item>
+        <item quantity="few">Изменено %1$d файла</item>
+        <item quantity="many">Изменено %1$d файлов</item>
+        <item quantity="other">Изменено %1$d файла</item>
+    </plurals>
 </resources>

@@ -2152,7 +2152,7 @@ public class LauncherCtlApiServer {
         supportedEndpoints.put("/api/embeddings");
         data.put("supportedEndpoints", supportedEndpoints);
         data.put("embeddingsNote", "Embeddings support is model-capability dependent; check /v1/models _capabilities for text_embeddings.");
-        data.put("audioOutputNote", "/v1/audio/speech speaks with the installed voice model (KittenTTS nano, on the CPU in :tai_runtime): input (up to 4096 characters), voice (Bruno, Hugo, Jasper, Rosie or an OpenAI voice name), speed (0.5-2.0), response_format wav (whole file) or pcm (24 kHz 16-bit mono, streamed per sentence).");
+        data.put("audioOutputNote", "/v1/audio/speech speaks with the installed voice model (KittenTTS nano or Phonon, on the CPU in :tai_runtime): input (up to 4096 characters), voice (KittenTTS: Bruno, Hugo, Jasper, Rosie; Phonon: Edwin, Freya, Harper, Miles; or an OpenAI voice name), speed (0.5-2.0), response_format wav (whole file) or pcm (24 kHz 16-bit mono, streamed as it is made).");
         data.put("audioInputNote", "/v1/audio/transcriptions runs the installed speech model (Parakeet or Whisper ACFT, the one Dictation uses) on the CPU; multipart file (WAV or raw PCM16 16 kHz mono), model, language, prompt, response_format json|text.");
         data.put("imageGenerationNote", "/v1/ai/images/generations makes one image per request with an MNN diffusion model (Stable Diffusion 1.5 and Taiyi at 512x512, Sana at 256-2048 in multiples of 32): model or model_path, prompt, size, steps, seed, cfg_scale (Sana), image (Sana edit), backend opencl|cpu, memory_mode 0|1|2, output (a .png path) or b64_json, stream for progress events. The engine cannot stop mid-run; /v1/ai/images/cancel discards the result.");
         data.put("modelFormatNote", "On-device AI supports LiteRT-LM and MNN model packages only; GGUF/raw weights are not supported by this APK.");
@@ -2223,7 +2223,7 @@ public class LauncherCtlApiServer {
             "  tai benchmark --results | --clear [model] | --skip-wait\n" +
             "  tai benchmark --native [model] [--gpu|--cpu] [--prefill N] [--decode N] [--runs N] [--force]\n" +
             "  tai transcribe <file.wav> [--model id] [--language xx] [--prompt \"words\"]\n" +
-            "  tai speak [--voice Bruno|Hugo|Jasper|Rosie] [--speed N] [--out file.wav] [text]\n" +
+            "  tai speak [--voice NAME] [--speed N] [--out file.wav] [text]\n" +
             "  agent | tai speak [--whole|--stream]\n" +
             "  tai speak --stop\n" +
             "  tai image \"prompt\" [--model ID | --model-dir DIR] [--type sd15|taiyi|sana] [--out FILE.png] [--steps N]\n" +
@@ -2658,7 +2658,7 @@ public class LauncherCtlApiServer {
             "    out=\"\"\n" +
             "    stream=0\n" +
             "    whole=0\n" +
-            "    usage_speak() { echo \"usage: tai speak [--voice Bruno|Hugo|Jasper|Rosie] [--speed N] [--out file.wav] [--whole|--stream] [text...]  (reads stdin when no text is given and speaks piped lines as they arrive; tai speak --stop stops)\" >&2; exit 2; }\n" +
+            "    usage_speak() { echo \"usage: tai speak [--voice NAME] [--speed N] [--out file.wav] [--whole|--stream] [text...]  (reads stdin when no text is given and speaks piped lines as they arrive; tai speak --stop stops)\" >&2; exit 2; }\n" +
             "    while [ \"$#\" -gt 0 ]; do\n" +
             "      case \"$1\" in\n" +
             "        --voice) shift; [ \"$#\" -gt 0 ] || usage_speak; voice=\"$1\" ;;\n" +
@@ -3800,7 +3800,7 @@ public class LauncherCtlApiServer {
         }
         String error = LayeredPhotoWallpaper.applyNow(context, id);
         if (error == null) {
-            DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+            DeviceControlRoutes.photoLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
             return new JSONObject().put("ok", true).put("applied", true).put("code", "").put("message", "");
         }
         String message;

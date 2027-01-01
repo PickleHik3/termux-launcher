@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.WindowManager;
 
@@ -20,7 +19,7 @@ import com.termux.R;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.app.assistant.phone.PhoneControl;
-import com.termux.app.theme.AppOnlyWallpaperColors;
+import com.termux.app.theme.TermuxThemeManager;
 
 import java.util.concurrent.Executor;
 
@@ -29,7 +28,7 @@ import java.util.concurrent.Executor;
  * question it has, and the way back to the chat at the end. A touch of the user's anywhere else stops it until they
  * let it go on. Main thread, but for what {@link PhoneControl} tells.
  */
-final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.Listener, AssistantEngine.Listener {
+final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.Listener, AssistantAnswers.Listener {
     /** The way back to the chat goes by itself; the chat is on the phone's notifications as well. */
     private static final long DONE_MS = 15_000L;
     private static final int WIDEST_DP = 480, BESIDE_DP = 8, TITLE_DP = 64, TALL_DP = 600;
@@ -44,7 +43,7 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
     private final Runnable seen;
     private PhoneControl.State state = PhoneControl.State.NONE;
     private long chat;
-    /** How its answer ended. */
+    /** How the answer that worked here ended: the chat may be at its next one by then. */
     private boolean failed;
     @Nullable private AssistantPhoneView view;
     /**
@@ -61,15 +60,16 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
         if (app instanceof Application) ((Application) app).registerActivityLifecycleCallbacks(fronts);
     }
 
-    /** It watches the engine from then on. */
+    /** It hears how the answers stand from then on. */
     @NonNull
     static synchronized AssistantPhone getInstance(@NonNull Context app) {
         if (sInstance == null) {
             AssistantPhone phone = new AssistantPhone(app.getApplicationContext());
             sInstance = phone;
             phone.main.post(() -> {
-                AssistantEngine.watch(phone);
+                // The list first: what it says of an end is read at the same news.
                 AssistantInbox.shared().addListener(phone);
+                AssistantAnswers.shared().addListener(phone);
             });
         }
         return sInstance;
@@ -102,25 +102,53 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
     }
 
     @Override
-    public void onMessageChanged(long chatId, long messageId) {
+    public void onAnswers(@Nullable AssistantAnswers.Ended ended) {
+        if (ended != null) onEnded(ended);
+        // Told with every word.
+        if (view == null || filling || AssistantAnswers.shared().in(chat) == null) return;
+        filling = true;
+        main.postDelayed(fill, FILL_MS);
     }
 
-    @Override
-    public void onChatsChanged() {
+    private static final long FILL_MS = 200L;
+    private boolean filling;
+    private final Runnable fill = () -> {
+        filling = false;
+        fill();
+    };
+
+    private void fill() {
+        AssistantAnswers.Running answer = view == null ? null : AssistantAnswers.shared().in(chat);
+        if (answer == null) return;
+        AssistantJob job = answer.live.job;
+        view.fill(done(AssistantStatus.does(chat, answer.live).plan, job == null ? 0 : job.steps.size()));
     }
 
-    @Override
-    public void onEnded(long chatId, long messageId, @NonNull String state) {
-        if (!control.ended(chatId)) return;
-        failed = AssistantMessage.STATE_ERROR.equals(state);
+    /**
+     * How much of the work is done, 0 to 1: by its checklist, on which the step it is at counts half, and with none a
+     * part of what is left with every step, as nobody knows then how many there will be.
+     */
+    static float done(@Nullable String plan, int steps) {
+        String[] at = plan == null ? new String[0] : AssistantPlanView.at(plan);
+        try {
+            if (at.length == 2 && Integer.parseInt(at[1]) > 0) return (Integer.parseInt(at[0]) - .5f) / Integer.parseInt(at[1]);
+        } catch (NumberFormatException e) {
+            // A list that does not count is none.
+        }
+        return steps / (steps + 3f);
+    }
+
+    private void onEnded(@NonNull AssistantAnswers.Ended ended) {
+        if (!control.ended(ended.chatId)) return;
+        failed = ended.failed();
         away.execute(control::letGo);
         // Who stopped it knows.
-        if (AssistantMessage.STATE_STOPPED.equals(state)) control.seen();
+        if (ended.stopped()) control.seen();
     }
 
     @Nullable
     private AssistantAskView.Question question() {
-        for (AssistantStatus.Asked each : AssistantInbox.shared().asking()) {
+        for (AssistantAnswers.Asked each : AssistantInbox.shared().asking()) {
             if (each.chatId == chat && state != PhoneControl.State.DONE) {
                 return new AssistantAskView.Question(each.messageId, each.step, each.what, AssistantModelPresenter.nameOf(app,
                     TaiFeaturePlans.modelOf(app, TaiFunction.ASSISTANT), false));
@@ -143,9 +171,10 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
         boolean first = view == null;
         if (view == null) {
             // The launcher's own colours, as its page has them.
-            view = new AssistantPhoneView(AppOnlyWallpaperColors.wrap(new ContextThemeWrapper(app, R.style.Theme_TermuxActivity_DayNight_NoActionBar)), actions);
+            view = new AssistantPhoneView(TermuxThemeManager.launcherTheme(app), actions);
         }
         view.show(state, failed, question);
+        fill();
         WindowManager.LayoutParams params = params(question != null);
         try {
             AssistantPhoneView shown = view;
@@ -256,12 +285,12 @@ final class AssistantPhone implements PhoneControl.Listener, AssistantInbox.List
 
         @Override
         public void answer(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
-            AssistantApprovals.shared().answer(messageId, step, answer);
+            AssistantAnswers.shared().answer(messageId, step, answer);
         }
 
         @Override
         public void choose(long messageId, int step, @NonNull String choice) {
-            AssistantApprovals.shared().choose(messageId, step, choice);
+            AssistantAnswers.shared().choose(messageId, step, choice);
         }
     };
 }

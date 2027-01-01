@@ -9,7 +9,6 @@ import android.os.Looper;
 import android.view.ContextThemeWrapper;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.VisibleForTesting;
 
 import com.jakewharton.processphoenix.ProcessPhoenix;
 import com.termux.BuildConfig;
@@ -53,8 +52,8 @@ public class TermuxApplication extends Application {
      */
     private volatile boolean mReady;
 
-    /** {@code UI_MODE_NIGHT_MASK} bits last seen, so only an actual day/night flip does anything. */
-    private volatile int mLastNightModeMask;
+    /** The phone's own day or night, last seen, so only an actual flip does anything. */
+    private volatile boolean mPhoneWasNight;
     /** The screen scale (dpi) the icon artwork was last sized for. */
     private volatile int mLastDensityDpi;
 
@@ -277,8 +276,7 @@ public class TermuxApplication extends Application {
             TermuxLauncherConfigInstaller.ensureInstalled(this);
         }
         mLastDensityDpi = context.getResources().getConfiguration().densityDpi;
-        mLastNightModeMask = context.getResources().getConfiguration().uiMode
-            & Configuration.UI_MODE_NIGHT_MASK;
+        mPhoneWasNight = NightMode.isNight(context);
         mReady = true;
     }
 
@@ -316,9 +314,9 @@ public class TermuxApplication extends Application {
             LauncherAppDataProvider scaled = LauncherAppDataProvider.peekInstance();
             if (scaled != null) scaled.onDisplayScaleChanged();
         }
-        int nightModeMask = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        if (nightModeMask == mLastNightModeMask) return;
-        mLastNightModeMask = nightModeMask;
+        boolean night = NightMode.isNight(newConfig);
+        if (night == mPhoneWasNight) return;
+        mPhoneWasNight = night;
         // An app or an icon pack can ship a night version of an icon, and no package changes to tell of it.
         LauncherAppDataProvider apps = LauncherAppDataProvider.peekInstance();
         if (apps != null && apps.hasLoadedApps()) apps.refreshAfterPackageChange(null, null);
@@ -347,7 +345,7 @@ public class TermuxApplication extends Application {
         if (preferences == null || !preferences.isTerminalDynamicColorsEnabled()) return;
         TerminalContrastLevel level =
             com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences);
-        Configuration effectiveConfig = withPinnedNightMode(newConfig);
+        Configuration effectiveConfig = NightMode.worn(newConfig);
         ThemeTemplates.exportPaletteAndRunPassAsync(context, () -> {
             Context configuredContext = context.createConfigurationContext(effectiveConfig);
             // In the app-only picture's colours while the launcher wears them (ADR 0011).
@@ -361,30 +359,6 @@ public class TermuxApplication extends Application {
         }, palettes -> new Handler(Looper.getMainLooper()).post(
             () -> TerminalPalette.shared().wearExported(
                 palettes.active())));
-    }
-
-    /**
-     * {@code config} with the day/night bits the app is actually wearing.
-     *
-     * <p>{@code termux.properties}' {@code night-mode} can pin the app to day or night, and the
-     * activity pins it with {@code setLocalNightMode} — so a system flip moves the configuration
-     * delivered here without moving a single colour the app displays. Deriving from the raw
-     * configuration exported the opposite palette to every shell, and nothing undid it: the activity
-     * is not recreated by a flip it does not follow, and its resume check finds an unchanged
-     * signature and stops. The flip is still worth following through — the wallpaper may have
-     * changed with it — but it has to be followed in the mode the app is pinned to.
-     */
-    @NonNull
-    @VisibleForTesting
-    static Configuration withPinnedNightMode(@NonNull Configuration config) {
-        NightMode nightMode = NightMode.getAppNightMode();
-        if (nightMode == NightMode.SYSTEM) return config;
-        Configuration pinned = new Configuration(config);
-        pinned.uiMode = (pinned.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
-            | (nightMode.forcesNight()
-                ? Configuration.UI_MODE_NIGHT_YES
-                : Configuration.UI_MODE_NIGHT_NO);
-        return pinned;
     }
 
     public static void setLogConfig(Context context) {

@@ -46,6 +46,7 @@ import com.termux.app.launcher.icon.PackageIcons;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.launcher.notifications.LauncherNotificationBadgeStore;
 import com.termux.app.launcher.notifications.NotificationCardSurface;
+import com.termux.app.touch.OneFinger;
 import com.termux.launcherctl.LauncherCtlNotificationEvent;
 import com.termux.launcherctl.LauncherCtlNotificationListener;
 import com.termux.launcherctl.LauncherCtlNotificationStore;
@@ -729,6 +730,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         private final float radiusPx;
         private final int primary, containerHigh, dismissGround;
         private float downX, downY;
+        private final OneFinger finger = new OneFinger();
         private boolean claimed, vertical;
 
         RowLayer(@NonNull Context context, @NonNull BuiltinWidgetUi ui,
@@ -952,14 +954,15 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
 
         @Override public boolean onTouchEvent(@NonNull MotionEvent e) {
             if (isPreview()) return false;
-            switch (e.getActionMasked()) {
+            int action = finger.read(e);
+            switch (action) {
                 case MotionEvent.ACTION_DOWN:
-                    downX = e.getX(); downY = e.getY();
+                    downX = finger.x(); downY = finger.y();
                     claimed = false; vertical = false;
                     content.animate().cancel();
                     break;
                 case MotionEvent.ACTION_MOVE: {
-                    float dx = e.getX() - downX, dy = e.getY() - downY;
+                    float dx = finger.x() - downX, dy = finger.y() - downY;
                     if (!claimed && !vertical) {
                         float across = Math.abs(dx), down = Math.abs(dy);
                         if (across > touchSlop / 2f && across > down) allowParent(true);
@@ -984,7 +987,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
                 case MotionEvent.ACTION_CANCEL:
                     if (claimed) {
                         claimed = false;
-                        release(dragDp(e.getX() - downX), e.getActionMasked() == MotionEvent.ACTION_UP);
+                        release(dragDp(finger.x() - downX), action == MotionEvent.ACTION_UP);
                         return true;
                     }
                     break;

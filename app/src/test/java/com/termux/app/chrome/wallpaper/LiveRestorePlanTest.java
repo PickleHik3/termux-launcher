@@ -140,6 +140,36 @@ public class LiveRestorePlanTest {
         assertEquals(LiveRestorePlan.Step.Kind.LOCK_PHONE, steps.get(0).kind);
     }
 
+    /** The other way round the launcher showed the phone's photo for as long as its new colours took. */
+    @Test
+    public void steps_aPhotoTheLauncherWoreSinceComesFirst_andThePhonesGoesBehindIt() {
+        List<LiveRestorePlan.Step> steps = LiveRestorePlan.steps(mem(true, false, PHOTO, true).withLauncherFile(true));
+        assertEquals(3, steps.size());
+        assertEquals(LiveRestorePlan.Step.Kind.LAUNCHER_ONLY, steps.get(0).kind);
+        assertEquals(LiveRestorePlan.Step.Kind.HOME_BEHIND, steps.get(1).kind);
+        assertEquals(LiveRestorePlan.Step.Kind.LOCK_PHONE, steps.get(2).kind);
+    }
+
+    @Test
+    public void steps_aPhotoTheLauncherWoreSinceTakesThePlaceOfItsOlderOne() {
+        List<LiveRestorePlan.Step> steps = LiveRestorePlan.steps(mem(true, true, SAME, true).withLauncherFile(true));
+        assertEquals(2, steps.size());
+        assertEquals(LiveRestorePlan.Step.Kind.LAUNCHER_ONLY, steps.get(0).kind);
+        assertEquals(LiveRestorePlan.Step.Kind.LOCK_PHONE, steps.get(1).kind);
+    }
+
+    @Test
+    public void memory_keepsTheLaunchersPhotoThroughTheFile_andAnOlderFileHasNone() {
+        LiveRestorePlan.Memory with = mem(true, false, SAME, false).withLauncherFile(true).withStillIds(9, 10);
+        LiveRestorePlan.Memory read = LiveRestorePlan.Memory.parse(with.serialize());
+        assertNotNull(read);
+        assertTrue(read.hasLauncherFile);
+        assertEquals(9, read.stillHomeId);
+        LiveRestorePlan.Memory older = LiveRestorePlan.Memory.parse("home=true\nhomeAppOnly=false\nstillHomeId=7\n");
+        assertNotNull(older);
+        assertFalse(older.hasLauncherFile);
+    }
+
     @Test
     public void steps_nothingKnown_isEmpty() {
         assertTrue(LiveRestorePlan.steps(mem(false, false, SAME, false)).isEmpty());

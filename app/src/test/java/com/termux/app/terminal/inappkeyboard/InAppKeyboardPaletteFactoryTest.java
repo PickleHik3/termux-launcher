@@ -99,7 +99,7 @@ public class InAppKeyboardPaletteFactoryTest {
     public void glassVariantsAreTransparentWithReadableComposedLabels() {
         int base = InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(context);
         for (String variant : new String[] {"system", "light", "dark"}) {
-            Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, variant);
+            Theme.Palette palette = GlassKeys.palette(context, variant);
 
             assertEquals(variant, Color.TRANSPARENT, palette.keyboardBackground);
             assertTrue(variant + " keys are translucent chips",
@@ -135,7 +135,7 @@ public class InAppKeyboardPaletteFactoryTest {
     @Test
     @Config(sdk = 28, application = Application.class, qualifiers = "night")
     public void glassSystemThemeUsesDarkChipsInNightMode() {
-        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, "system");
+        Theme.Palette palette = GlassKeys.palette(context, "system");
         int base = InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(context);
         int keyOnBase = ColorUtils.compositeColors(palette.keyBackground, base);
 
@@ -176,8 +176,8 @@ public class InAppKeyboardPaletteFactoryTest {
     @Test
     public void aSchemeLookLeavesTheGlassPaletteAsItWas() {
         for (String variant : new String[] {"system", "light", "dark"}) {
-            Theme.Palette before = InAppKeyboardPaletteFactory.createGlass(context, variant);
-            Theme.Palette after = InAppKeyboardPaletteFactory.createGlass(context, variant,
+            Theme.Palette before = GlassKeys.palette(context, variant);
+            Theme.Palette after = GlassKeys.palette(context, variant,
                 com.termux.app.chrome.GlassLook.SCHEME);
 
             assertEquals(variant, before.keyBackground, after.keyBackground);
@@ -192,7 +192,7 @@ public class InAppKeyboardPaletteFactoryTest {
         com.termux.app.chrome.GlassLook mist = new com.termux.app.chrome.GlassLook(true, true);
         int obsidian = mist.flatTint(0xFF000000 | com.termux.app.chrome.GlassLook.OBSIDIAN_DARK);
 
-        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, "system", mist);
+        Theme.Palette palette = GlassKeys.palette(context, "system", mist);
 
         // The chip is the capsule's own colour moved toward its ink, at the glass alpha: its hue
         // is the obsidian navy's (blue leads), never the theme's neutral.
@@ -207,5 +207,36 @@ public class InAppKeyboardPaletteFactoryTest {
         assertTrue(ColorUtils.calculateContrast(palette.functionLabelColor,
             ColorUtils.compositeColors(palette.functionKeyBackground, obsidian | 0xFF000000))
             >= 4.5d);
+    }
+
+    /** A higher Contrast writes the keys' names stronger and leaves the keys themselves as they are; Softer changes nothing. */
+    @Test
+    @Config(sdk = 28, qualifiers = "night", application = Application.class)
+    public void aHigherContrastMovesTheLegendsAndNeverTheKeys() {
+        for (int face : new int[] {0xFF101010, 0xFF585858, 0xFFB8B8B8}) {
+            Theme.Palette plain = at(com.termux.app.chrome.LegibilityLevel.DEFAULT, face);
+            Theme.Palette harder = at(com.termux.app.chrome.LegibilityLevel.HARDER, face);
+            Theme.Palette softer = at(com.termux.app.chrome.LegibilityLevel.SOFTER, face);
+            assertEquals(plain.keyBackground, harder.keyBackground);
+            assertEquals(plain.functionKeyBackground, harder.functionKeyBackground);
+            assertEquals(plain.functionLabelColor, softer.functionLabelColor);
+            assertEquals(plain.subLabelColor, softer.subLabelColor);
+        }
+        int dark = 0xFF101010;
+        assertTrue("Ctrl reads better on a dark face, where it had room to", drawn(
+            at(com.termux.app.chrome.LegibilityLevel.HARDER, dark), dark) >= 7d
+            && drawn(at(com.termux.app.chrome.LegibilityLevel.DEFAULT, dark), dark) < 7d);
+    }
+
+    /** What Ctrl, as the keyboard draws it, has on its key. */
+    private static double drawn(Theme.Palette keys, int face) {
+        return ColorUtils.calculateContrast(InAppKeyboardPaletteFactory.secondaryOf(keys.functionLabelColor),
+            ColorUtils.compositeColors(keys.functionKeyBackground, face));
+    }
+
+    private Theme.Palette at(com.termux.app.chrome.LegibilityLevel level, int face) {
+        return InAppKeyboardPaletteFactory.createGlass(InAppKeyboardPaletteFactory.glassInputs(context, "system",
+            com.termux.app.chrome.GlassLook.SCHEME, new int[] {face}, -1, InAppKeyboardPaletteFactory.TONE_ANY,
+            InAppKeyboardPaletteFactory.textContrast(level)));
     }
 }

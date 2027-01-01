@@ -130,15 +130,16 @@ public final class WorkspaceGround {
      * Fills {@code into} with the tint along the stack's axis across the Workspaces' view, {@code
      * extentPx} long from its start: Home's own {@code home} on Home's side, {@code color} on the
      * Workspace's, the seam {@code featherPx} wide on the Workspace's leading edge, which stands at
-     * {@code (1 - share) * extentPx}. At rest it is one band. Allocates nothing.
+     * {@code (1 - share) * extentPx}, or with the Workspace coming from the start ({@code fromStart}: from above)
+     * at {@code share * extentPx}. At rest it is one band. Allocates nothing.
      *
      * @param grounds a two-slot scratch array the bands are cut from
      */
     public static void bands(@NonNull GroundBands into, @NonNull int[] grounds, int home, int color,
-                             float share, float extentPx, float featherPx) {
-        grounds[0] = home;
-        grounds[1] = color;
-        into.set(grounds, 2, 0, extentPx, -share * extentPx, featherPx);
+                             boolean fromStart, float share, float extentPx, float featherPx) {
+        grounds[0] = fromStart ? color : home;
+        grounds[1] = fromStart ? home : color;
+        into.set(grounds, 2, 0, extentPx, (fromStart ? share - 1f : -share) * extentPx, featherPx);
     }
 
     /** {@code top} laid over {@code under}, both ARGB: what the ink stands on where both are drawn. */

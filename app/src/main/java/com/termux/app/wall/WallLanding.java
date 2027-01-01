@@ -9,6 +9,9 @@ import com.termux.app.page.PageKind;
  */
 public interface WallLanding {
 
+    /** The row's pages, or the one in front, may have changed: heard before {@link #committed} and {@link #landed} too. */
+    default void frontChanged() { }
+
     /** The wall committed to {@code page}, before the slide finishes. */
     default void committed(@NonNull PageKind page) { }
 

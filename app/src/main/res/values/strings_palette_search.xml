@@ -34,9 +34,10 @@
     <string name="palette_words_wall_terminal">command line|console</string>
     <string name="palette_words_wall_display">linux desktop|graphical apps</string>
     <string name="palette_words_wall_assistant">chat bot|ask ai</string>
+    <string name="palette_words_assistant_call">ask ai|about this screen|help with this</string>
     <string name="palette_words_assistant_chats">history|past chats</string>
     <string name="palette_words_assistant_new_chat">ask something new|start over</string>
-    <string name="palette_words_assistant_share_terminal">let the ai see a terminal, picture or folder</string>
+    <string name="palette_words_assistant_share_terminal">add a file, picture or document, let the ai see a terminal</string>
     <string name="palette_words_assistant_model">choose ai|switch model|llm</string>
     <string name="palette_words_pane_rename_prompt">name terminal|change title</string>
     <string name="palette_words_pane_separate">pop out|detach|split screen|recents|own window|activity|standalone|side by side</string>

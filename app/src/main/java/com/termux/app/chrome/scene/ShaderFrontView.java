@@ -100,6 +100,15 @@ final class ShaderFrontView extends View {
         if (mFollowsPan.getAsBoolean() && hasContent()) invalidate();
     }
 
+    /** How much of the widget behind the subject shows, 0 to 1: all on Home, none in a Workspace. */
+    private float mBehindShare = 1f;
+
+    void setBehindShare(float share) {
+        if (share == mBehindShare) return;
+        mBehindShare = share;
+        if (mBehind != null) invalidate();
+    }
+
     private boolean hasContent() {
         return mFront != null || mBehind != null;
     }
@@ -180,9 +189,12 @@ final class ShaderFrontView extends View {
         int save = canvas.save();
         if (pans) canvas.translate(-mPanPx, -mPanDownPx);
         Picture picture = mClient == null || mBehind == null ? null : mClient.picture();
-        if (picture != null && !mBehindBox.isEmpty()
+        if (picture != null && !mBehindBox.isEmpty() && mBehindShare > 0f
             && com.termux.app.chrome.wallpaper.BehindLayer.drawsOn(canvas, picture)) {
+            int layer = mBehindShare < 1f ? canvas.saveLayerAlpha(mBehindBox, Math.round(255f * mBehindShare))
+                : canvas.save();
             canvas.drawPicture(picture, mBehindBox);
+            canvas.restoreToCount(layer);
         }
         Bitmap front = mFront;
         if (front != null && !front.isRecycled()) {

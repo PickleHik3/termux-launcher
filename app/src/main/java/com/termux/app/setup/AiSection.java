@@ -96,7 +96,7 @@ final class AiSection implements SetupSection {
             ? R.string.flow_ai_phone_memory : R.string.first_setup_unavailable_models);
         if (FirstTimeSetupPlan.assistantHere(facts)) return context.getString(R.string.flow_ai_phone_here);
         return context.getString(R.string.flow_ai_phone_line,
-            ModelSize.text(ModelSize.catalog().bytesOf(facts.assistantModel)));
+            ModelSize.text(ModelSize.catalog(context).bytesOf(facts.assistantModel)));
     }
 
     // ---- the key ------------------------------------------------------------------------------

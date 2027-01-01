@@ -101,13 +101,12 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 scheduleTermuxActivityStylingSync(true);
                 break;
             case "widgets_on_glass":
-                // Each widget page re-dresses its widgets on the styling pass.
+                // A reload: each widget page re-dresses its widgets on that pass.
                 mPreferences.setWidgetsOnGlassEnabled(value);
                 scheduleTermuxActivityStylingSync(false);
                 break;
             case "app_launcher_bw_icons":
                 mPreferences.setAppLauncherBwIconsEnabled(value);
-                scheduleTermuxActivityStylingSync(false);
                 break;
             case "show_in_recents_when_not_default":
                 mPreferences.setShowInRecentsWhenNotDefaultEnabled(value);
@@ -118,7 +117,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 break;
             case "app_launcher_quick_reply_swipe":
                 mPreferences.setAppLauncherQuickReplySwipeEnabled(value);
-                scheduleTermuxActivityStylingSync(false);
                 break;
             case "app_launcher_drawer_search_on_open":
                 // Read fresh every time the drawer commits open, so nothing has to be re-styled.
@@ -138,15 +136,12 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 break;
             case "app_launcher_row_haptics":
                 mPreferences.setAppLauncherRowHapticsEnabled(value);
-                scheduleTermuxActivityStylingSync(false);
                 break;
             case "app_launcher_az_double_tap_lock":
                 mPreferences.setAppLauncherAzDoubleTapLockEnabled(value);
                 break;
             case "app_launcher_input_char_enabled":
-                // The running terminals take the new prefix (or none) with the styling sync.
                 mPreferences.setAppLauncherInputCharEnabled(value);
-                scheduleTermuxActivityStylingSync(false);
                 break;
             default:
                 break;
@@ -251,7 +246,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
         switch (key) {
             case "terminal_contrast_level":
                 mPreferences.setTerminalContrastLevel(value);
-                scheduleTermuxActivityStylingSync(false);
                 break;
             case "theme_mode":
                 writeTermuxPropertyToProperties(TermuxPropertyConstants.KEY_NIGHT_MODE, value);
@@ -260,7 +254,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 break;
             case "app_launcher_input_char":
                 mPreferences.setAppLauncherInputChar(value);
-                scheduleTermuxActivityStylingSync(false);
                 break;
             case "app_launcher_az_lock_method":
                 mPreferences.setAppLauncherAzLockMethod(value);
@@ -304,7 +297,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 break;
             case "app_launcher_builtin_widget_style":
                 mPreferences.setAppLauncherBuiltinWidgetStyle(value);
-                scheduleTermuxActivityStylingSync(false);
                 break;
             case "app_launcher_default_buttons":
                 mPreferences.setAppLauncherDefaultButtons(value);

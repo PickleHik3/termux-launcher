@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="setting_home_ai_page_name">Página de IA</string>
-    <string name="setting_home_ai_page_line">Añade el Asistente como página a la izquierda de tu primera página de Inicio.</string>
+    <string name="setting_home_ai_page_line">Añade el Asistente como página a la izquierda de Inicio y de tus Workspaces.</string>
     <string name="setting_home_label_size_line">El tamaño de los nombres debajo de los iconos y carpetas de Inicio.</string>
     <string name="setting_home_label_two_lines_line">Permite que un nombre largo debajo de un icono de Inicio ocupe una segunda línea.</string>
     <string name="setting_home_label_shadow_line">Pone una sombra suave en los nombres de Inicio para que se lean sobre un fondo claro.</string>

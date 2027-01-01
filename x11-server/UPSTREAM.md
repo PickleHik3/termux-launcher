@@ -304,6 +304,8 @@ stays off so the two fingers belong to the X client.
   no `instanceof` in that file had to change. The separate type is what keeps the two modes
   distinguishable — in the log line below, and for anything the launcher later adds on top of
   touch without adding it to Direct touch as well.
+- **`input/InputStrategyInterface.endsTouch` (new)**: the button a hold pressed comes up at a cancel as
+  at a lift, in `SimulatedTouchInputStrategy` and `TrackpadInputStrategy`. Upstream reads the lift only.
 - **`input/TouchInputHandler.setInputMode`** builds that strategy for `InputMode.SIMULATED_TOUCH`.
   `InputMode` itself, the preference and its stored values are untouched: the mode a user picks is
   still 2. `SimulatedTouchInputStrategy` is kept in `InputStrategyInterface`, unused, so the file

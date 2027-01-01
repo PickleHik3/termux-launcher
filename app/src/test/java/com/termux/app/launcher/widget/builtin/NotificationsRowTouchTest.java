@@ -148,6 +148,20 @@ public class NotificationsRowTouchTest {
         send(MotionEvent.ACTION_CANCEL, -slop * 3f, 0f);
     }
 
+    /** The first finger's lift settles the row; one still on it does not drag it on. */
+    @Test public void aSecondFingerDoesNotTakeTheRow() {
+        com.termux.app.touch.Fingers fingers = new com.termux.app.touch.Fingers(row)
+            .down(0, 200f, 40f).move(0, 200f - slop * 2f, 40f).down(1, 20f, 40f);
+        float held = row.contentTranslation();
+        assertTrue("the row follows the first", held < 0f);
+        fingers.up(0).move(1, 10f, 40f);
+        assertTrue("and goes no further with the second: " + held + " to " + row.contentTranslation(),
+            row.contentTranslation() >= held);
+        fingers.up(1);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals("it is back", 0f, row.contentTranslation(), 0f);
+    }
+
     @Test public void aVerticalDragIsGivenBackToTheParent() throws Exception {
         send(MotionEvent.ACTION_DOWN, 0f, 0f);
         send(MotionEvent.ACTION_MOVE, slop * 0.6f, slop * 0.4f);

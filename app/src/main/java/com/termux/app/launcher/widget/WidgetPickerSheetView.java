@@ -59,6 +59,9 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     private final ModalSheetSlide slide;
     private final android.graphics.Rect cardBounds = new android.graphics.Rect();
     private final TextView title;
+    private final MaterialButton closeButton;
+    /** The close button's cross as the theme draws it. */
+    @androidx.annotation.ColorInt private final int closeInk;
     private final EditText search;
     private final TextView notice;
     private final RecyclerView list;
@@ -96,12 +99,50 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         if (open) undressSheet();
         sheetGlass = glass;
         // Worn only while open (a closed sheet holds no Live slot): the next open() dresses it.
-        if (open) dressSheet();
+        redress();
     }
 
     /** The Look changed while the sheet is open: it asks for its glass again at the new numbers. */
     public void redress() {
-        if (open) dressSheet();
+        if (!open) return;
+        dressSheet();
+        inkSheet();
+    }
+
+    /** The colour {@code colors} gives a button that can be tapped: their default is a disabled one's. */
+    @androidx.annotation.ColorInt
+    public static int themeInk(@NonNull android.content.res.ColorStateList colors) {
+        return colors.getColorForState(new int[] {android.R.attr.state_enabled}, colors.getDefaultColor());
+    }
+
+    @Nullable private Runnable onInked;
+
+    /** Told when the sheet's words may read in other inks ({@link #ink}): what stands in it follows. */
+    public void setOnInked(@Nullable Runnable listener) { onInked = listener; }
+
+    /**
+     * {@code themeInk} as words on the sheet's glass wear it. Asked over the picker's own frame, which the
+     * sheet fills once it stands open: the sheet itself is on its way there while it slides.
+     */
+    @androidx.annotation.ColorInt
+    public int ink(@androidx.annotation.ColorInt int themeInk) {
+        return sheetGlass == null ? themeInk : sheetGlass.ink(this, themeInk);
+    }
+
+    /** The sheet's own words, and the rows', in the inks that read on its glass where it stands. */
+    private void inkSheet() {
+        int plain = M3.onSurfaceVariant(getContext());
+        title.setTextColor(ink(M3.onSurface(getContext())));
+        notice.setTextColor(ink(plain));
+        closeButton.setIconTint(android.content.res.ColorStateList.valueOf(ink(closeInk)));
+        adapter.setInks(ink(plain), ink(WidgetPickerAdapter.quiet(plain)));
+        if (onInked != null) onInked.run();
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        super.onSizeChanged(w, h, oldW, oldH);
+        // The first opening is laid out only now, and a turned screen has another picture under the sheet.
+        if (open) com.termux.app.window.FirstLayout.beforeNextDraw(this, this::inkSheet);
     }
 
     private void dressSheet() {
@@ -131,13 +172,14 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         title.setTextColor(M3.onSurface(context));
         header.addView(title, new LinearLayout.LayoutParams(0,
             LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        MaterialButton close = new MaterialButton(context, null,
+        closeButton = new MaterialButton(context, null,
             com.google.android.material.R.attr.materialIconButtonStyle);
-        close.setIconResource(android.R.drawable.ic_menu_close_clear_cancel);
-        close.setContentDescription(context.getString(R.string.widget_picker_close));
-        close.setFocusable(true); close.setFocusableInTouchMode(false);
-        close.setOnClickListener(view -> close());
-        header.addView(close, new LinearLayout.LayoutParams(
+        closeInk = themeInk(closeButton.getIconTint());
+        closeButton.setIconResource(android.R.drawable.ic_menu_close_clear_cancel);
+        closeButton.setContentDescription(context.getString(R.string.widget_picker_close));
+        closeButton.setFocusable(true); closeButton.setFocusableInTouchMode(false);
+        closeButton.setOnClickListener(view -> close());
+        header.addView(closeButton, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         sheet.addView(header);
         // The editor's one search bar: a pill, its hint inside, as the Layout tab's table has.
@@ -457,6 +499,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         previousFocus = current != null && !isInside(current)
             ? new java.lang.ref.WeakReference<>(current) : null;
         open = true;
+        inkSheet();
         behavior = ModalSheetSlide.armExpanded(sheet, behavior, behaviorCallback);
         setVisibility(VISIBLE); com.termux.app.window.WindowLayers.raiseWithin(this);
         if (slide.isRunning()) {

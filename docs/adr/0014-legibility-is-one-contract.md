@@ -117,3 +117,28 @@ Amendment (2026-12-17): **Contrast and Adaptive legibility change ink only.** Ne
 glass: Contrast sets the ink's targets and the even-out width, Adaptive legibility where the ground
 is measured. Only **Thicker glass behind text** changes glass, by lifting Opacity floors (ADR 0031,
 "Glass tiers").
+
+Amendment (2026-12-31, #564): **The terminals' windows had neither measurement, and now have both.** Since the panes
+became windows nothing measured what their text stands on: the palette and the contrast floor used Android's
+description of the wallpaper, kept from an earlier start and perhaps of another wallpaper, and Adaptive legibility
+changed no terminal at all. `WindowWallpaper` is the one place that answers it now, and a window tells its terminal
+as it puts on its ground. The developer chose:
+
+- **Off, one measurement**, as decided on 2026-11-20: a terminal's colours are the same in every window and wherever
+  it is moved. The sentence above that "the floors still hold" is wrong for a wallpaper with bright and dark parts:
+  the measurement is a mean, and coloured text over a part far from it falls short. The switch is the answer to that.
+- **On, each window measures behind itself**, where it stands with its place in front and nothing moving, so the
+  known gap about the wallpaper's scroll is closed for windows (it stays for widgets on Home's later pages). The
+  text is held to the darkest or the lightest of its window, whichever plain text reads worse on (a fiftieth of the
+  window at either end left out); the lift of Thicker glass behind text takes the
+  window's mean, as a lift sized by the brightest part was rejected above. The palette stays one for all terminals and
+  is always built on the one measurement.
+- **What is not promised:** over a window with both bright and dark parts, in a see-through Look by day, no ink may
+  read on all of them (`TerminalTextReadsOnGlassTest`).
+
+Amendment (2026-12-31, #564, second): **A terminal is no longer an even-out surface.** Every terminal is a window or a
+Float now, and the even-out, the veil and the shared ink the terminal panes had were asked for by nothing: a build that
+logged them ran them no time in two walks through the app, by day and by night. That code is gone, so where the text
+above says "pane" or "panes" about the even-out or the veil, read the surfaces that still have it: Home's widgets, the
+keyboard and the app drawer. A terminal's legibility is its palette and the floor its text is held to, both on what
+`WindowWallpaper` answers.

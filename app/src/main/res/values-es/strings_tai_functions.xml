@@ -28,7 +28,7 @@
     <string name="tai_fn_name_read_aloud">Leer en voz alta</string>
     <string name="tai_fn_name_app_categories">Categorías de apps</string>
     <string name="tai_fn_name_embeddings">Búsqueda por significado</string>
-    <string name="tai_fn_line_assistant">Una página de chat a la izquierda de Inicio</string>
+    <string name="tai_fn_line_assistant">Una página de chat a la izquierda de Inicio y de tus Workspaces</string>
     <string name="tai_fn_line_voice_typing">Habla en vez de escribir</string>
     <string name="tai_fn_line_tidy_dictation">Pule lo que has dicho</string>
     <string name="tai_fn_line_read_aloud">Lee texto en voz alta</string>
@@ -78,6 +78,5 @@
     <string name="tai_fn_gpu_retry">Probar otra vez la GPU</string>
     <string name="tai_fn_gpu_check">Comprobar la GPU</string>
     <string name="tai_fn_gpu_check_summary">Puede ejecutar los modelos de 3 a 4 veces más rápido que la CPU. La comprobación tarda unos minutos.</string>
-    <string name="tai_fn_window_value">%1$d segundos</string>
     <string name="tai_fn_device_tier">Nivel %1$d</string>
 </resources>

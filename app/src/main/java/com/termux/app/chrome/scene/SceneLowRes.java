@@ -36,8 +36,8 @@ import java.time.Duration;
  * frame's texture horizontally into a low-res texture, then vertically onto this surface, and the
  * swap queues the image. Scene thread only (its handler is the scene thread's).
  *
- * <p>Blur: separable Gaussian on the GPU at 1/divisor size, keyed to the radius glass currently
- * asks the blur cache for ({@link LiveSceneFrame#blurRadiusDp()}): sigma is half the radius in
+ * <p>Blur: separable Gaussian on the GPU at 1/divisor size, keyed to the blur of the glass that
+ * draws the frame ({@link LiveSceneFrame#blurRadiusDp()}): sigma is half the radius in
  * pixels of this pass, the same number the {@code RenderEffect} blur of the AGSL scenes used. The
  * 8x bilinear upscale in the glass draw softens it further.</p>
  *

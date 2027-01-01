@@ -421,6 +421,41 @@ public class EditWallpaperTest {
         assertEquals(java.util.Arrays.asList("tried", "gone"), told);
     }
 
+    /** Done tells the scene's page first, whatever it goes on to set: the page keeps its frame rate then. */
+    @Test public void doneIsToldToTheCardsScene_beforeAnythingIsSet() throws IOException {
+        for (boolean video : new boolean[] {false, true}) {
+            for (boolean done : new boolean[] {true, false}) {
+                List<String> told = new ArrayList<>();
+                wallpaper.setPhotoTries(new EditWallpaper.PhotoTries() {
+                    @Override public void tried(@NonNull File photo) {
+                    }
+
+                    @Override public void gone(@NonNull File photo) {
+                    }
+
+                    @Override public void done() {
+                        told.add("done");
+                    }
+                });
+                wallpaper.setMotion(new EditWallpaper.Motion() {
+                    @Override public boolean pending() {
+                        return video;
+                    }
+
+                    @Override public void commit() {
+                        told.add("set");
+                    }
+                });
+                wallpaper.attach(new EditJournal());
+                wallpaper.leaving(done);
+                env.drain();
+                assertEquals("video " + video + ", done " + done,
+                    !done ? java.util.Collections.emptyList()
+                        : video ? java.util.Arrays.asList("done", "set") : java.util.Collections.singletonList("done"), told);
+            }
+        }
+    }
+
     @Test public void failedUndoKeepsJournalEntry() throws IOException {
         wallpaper.show(picked("a.png"), false, null);
         env.drain();

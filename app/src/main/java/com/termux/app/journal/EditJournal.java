@@ -127,6 +127,26 @@ public final class EditJournal {
     private boolean mReverting;
     /** What the Revert under way has recorded. */
     private final List<Entry> mRevertEntries = new ArrayList<>();
+    /** Runs when the steps change; see {@link #listen}. */
+    @Nullable private Runnable mListener;
+
+    /**
+     * {@code changed} runs each time the steps Undo can take change: one was made, taken back or
+     * reverted, or went on its own. It may run in the middle of the edit that made the step, so it
+     * reads the journal only once that edit is over. Null for nobody.
+     */
+    public void listen(@Nullable Runnable changed) {
+        mListener = changed;
+    }
+
+    /** A domain's steps went on their own, by no Undo or Revert of the journal's ({@link Domain#hasStep}). */
+    public void stepsWent() {
+        tell();
+    }
+
+    private void tell() {
+        if (mListener != null) mListener.run();
+    }
 
     /**
      * Makes the domain known. A domain with the id of one registered before replaces it (a session
@@ -155,6 +175,7 @@ public final class EditJournal {
             }
         }
         if (mPendingTouched.remove(domain.id()) && !mTouched.contains(domain)) mTouched.add(domain);
+        tell();
     }
 
     /**
@@ -167,6 +188,7 @@ public final class EditJournal {
         for (int i = mEntries.size() - 1; i >= 0; i--) {
             if (mEntries.get(i).domain == domain) mEntries.remove(i);
         }
+        tell();
     }
 
     /** Whether the newest live entry is this domain's step {@code token}. */
@@ -216,6 +238,7 @@ public final class EditJournal {
         }
         mEntries.add(entry);
         if (!mReverting) bound();
+        tell();
     }
 
     /**
@@ -320,6 +343,7 @@ public final class EditJournal {
             partner = partner.partner;
         }
         for (Domain d : new ArrayList<>(mDomains)) d.undone();
+        tell();
         return true;
     }
 
@@ -357,6 +381,7 @@ public final class EditJournal {
             mRevertEntries.clear();
         }
         bound(refusing);
+        tell();
         return refusing.isEmpty() ? RevertResult.DONE : RevertResult.REFUSED;
     }
 
@@ -461,6 +486,7 @@ public final class EditJournal {
             mRevertEntries.clear();
         }
         bound(refusing);
+        tell();
         return refusing.isEmpty() ? RevertResult.DONE : RevertResult.REFUSED;
     }
 

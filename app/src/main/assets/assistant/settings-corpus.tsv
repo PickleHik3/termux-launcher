@@ -20,8 +20,8 @@ status.weather	Weather in the status bar. The old status bar's weather. It never
 status.clock_am_pm	AM and PM on a new clock. Whether a Clock you add to Home starts on 12 hours. Each Clock has its own setting after that. People say: the clock should show am/pm; I can't tell morning from evening; remove am/pm from the clock
 dock.style	Dock style. Whether the dock and bars sit on the screen's edge or float as cards. People say: the dock should float; the dock touches the edge of the screen; I want rounded cards; make the dock square
 notifications.dots	Notification dots. Marks app icons that have notifications. People say: I can't tell which apps have messages; show a dot on apps with notifications
-notifications.badge_style	Notification badge. Whether an app icon shows a dot or the number of notifications. People say: I want to see how many notifications; the dot is not enough
-home.quick_reply_swipe	Quick reply swipe. Swipe up on an app icon that has a notification to reply from the dock. People say: I swipe up by accident; icons open a reply when I swipe
+notifications.badge_style	Notification badge. The old menu's badge. It changes nothing: Notification dots decides whether app icons show a dot. People say: I want to see how many notifications; the dot is not enough
+home.quick_reply_swipe	Quick reply swipe. The old menu's switch. It changes nothing: a swipe up on a Dock app with a dot works without it. People say: I swipe up by accident; icons open a reply when I swipe
 drawer.search_on_open	Auto-open keyboard. Automatically show the keyboard when opening the app drawer. People say: the keyboard pops up by itself when I open the drawer; I want to search as soon as the drawer opens
 drawer.open_only_match	Open the only match. Opens the app by itself when a search finds just one. People say: I have to press enter to open the app I searched for; open the app when only one matches
 search.glance	Glance in search. Shows the date, the weather and what is next when search opens. People say: I do not want the date and weather in search; show my next event when I open search
@@ -64,7 +64,7 @@ home.label_shadow	Label shadow. Puts a soft shadow under Home's names, so they r
 home.label_two_lines	Two-line labels. Lets a long name under a Home icon take a second line. People say: app names are cut off; show the whole app name
 home.folders	Folders. How tightly a Home folder packs its apps. People say: folders are too crowded; fit more apps in a folder
 home.numerals	Widget numerals. Whether Home's clock and widgets draw their numbers in a sans or a monospaced face. People say: change the clock's font; use monospaced numbers on the widgets
-home.ai_page	AI page. Adds the Assistant as a page to the left of your first Home page. People say: where is the assistant; add the AI page; I want to chat with the assistant; remove the assistant page
+home.ai_page	AI page. Adds the Assistant as a page to the left of Home and your Workspaces. People say: where is the assistant; add the AI page; I want to chat with the assistant; remove the assistant page
 home.lock_layout	Lock Home layout. Stops icons and widgets from being moved by accident. Taps still open them. People say: unlock Home; I can't move the icons on Home; Home is locked; stop my icons from moving by accident
 home.monochrome_icons	Monochrome icons. Draws every app icon in grey. People say: make the icons black and white; the icons are too colourful
 windows.gap	Margin. The air around the dock at the screen's edges, in dp. 0 stands the dock flush. People say: make the bar flush; the bar floats too far from the edge
@@ -82,7 +82,6 @@ workspaces.place	Workspaces. Whether Workspaces stand below Home's pages, or bes
 dock.clock_face	Dock clock face. The face the clock in the dock wears when it is two or three rows tall. People say: change the dock clock; analog clock in the dock
 dock.navigation_look	Navigation button look. Whether the navigation button in the dock is four arrows or a line; both point the way you are heading as you swipe. People say: make the dock arrows a line; change the four arrows in the dock
 assistant.ask_before	Ask before. What the Assistant asks you about before it does it, with an online model. People say: stop the assistant asking before every command; the assistant asks too often; ask me before the assistant changes anything
-assistant.moods	Moods on the face. The Assistant's face shows how the chat feels to an online model. Adds a few lines to its instructions. People say: the assistant's face shows no emotions; stop the face from changing its mood
 assistant.temperature	Temperature. How varied an online model's answers are: low is steady, high is surprising. People say: make the assistant more creative; make the assistant more predictable
 assistant.thinking	Thinking. How long an online model thinks before it answers. People say: the assistant thinks too long; make the assistant think harder
 assistant.context_window	Context window. How much of a chat your online model can take at once, in tokens. People say: the chat is too long for the model; my model has a larger context window

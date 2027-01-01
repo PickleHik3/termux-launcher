@@ -708,16 +708,14 @@ public class DockLayoutTextTest {
         assertEquals(old.layouts().of(DockLayoutKind.HOME), own.layouts().of(DockLayoutKind.HOME));
     }
 
-    /** A stored Dock with a button of the user's own called "search" is still read, and theirs stands in the new one. */
+    /** A Dock that ships beside a button of the user's own called as one of its words: theirs stands in it. */
     @Test
-    public void aWordTheUserGaveAButtonIsThatButtonInTheAssistantsShippedDock() {
-        DockLayouts layouts = parsed(lines("bar.home.row.1", "search", "bar.button.search", "type \"s\""));
-        int own = 0;
-        for (DockItem item : layouts.of(DockLayoutKind.ASSISTANT).itemsOf(0, 0)) {
-            if (item.button() != null && "search".equals(item.button().name())) own++;
-        }
-        assertEquals(1, own);
-        assertEquals(layouts, parsed(DockLayoutText.format(layouts, null)));
+    public void aWordTheUserGaveAButtonIsThatButtonInADockThatShipsToo() {
+        DockLayouts theirs = parsed(lines("bar.home.row.1", "search", "bar.button.search", "type \"s\""));
+        DockLayout ships = parsed(lines("bar.home.row.1", "search")).of(DockLayoutKind.HOME);
+        DockButton own = theirs.of(DockLayoutKind.HOME).itemsOf(0, 0).get(0).button();
+        assertEquals("search", own.name());
+        assertEquals(own, DockLayouts.beside(ships, theirs.buttons()).itemsOf(0, 0).get(0).button());
     }
 
     @Test

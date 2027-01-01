@@ -2,7 +2,6 @@ package com.termux.app.terminal;
 
 import android.graphics.Bitmap;
 import android.graphics.ColorFilter;
-import android.graphics.ColorMatrix;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 
@@ -43,10 +42,6 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
          * null when that Blur asks for none or it is not baked yet.
          */
         @Nullable default Bitmap clearFrame(int blurDp) { return null; }
-        /** The legibility veil of the terminal pane {@code key} names over a ground tinted {@code tint}. */
-        int veil(@NonNull Rect rootRect, int tint, int opacityPercent);
-        /** The even-out matrix the float at {@code rootRect} is drawn through, solved by {@link #veil}; null for none. */
-        @Nullable ColorMatrix evenOut(@NonNull Rect rootRect);
     }
 
     @NonNull private final PaneSurfaceStyle mBase;
@@ -70,6 +65,10 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
         TrmxGlass.Worn w = mSource.windows();
         if (w == null) return mBase.paneGlassBlurFrame();
         return mSource.wallpaperMode() ? mSource.frame(HomeFloatGlass.blurDp(w, 0)) : null;
+    }
+
+    @Override public int paneGlassBlurDp() {
+        return HomeFloatGlass.blurDp(mSource.windows(), mBase.paneGlassBlurDp());
     }
 
     @Override public boolean paneGlassCrossfade() {
@@ -106,21 +105,6 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
         return w == null ? mBase.paneGlassFrostFilter()
             : com.termux.app.chrome.GlassFilters.frost(w.opacityPercent);
     }
-    @Override public int paneGlassVeil(@NonNull Rect r) { return paneGlassVeil(r, new Rect(r)); }
-    @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) {
-        TrmxGlass.Worn w = mSource.windows();
-        return w == null || !mSource.wallpaperMode() ? mBase.paneGlassVeil(r, key)
-            : mSource.veil(r, tintColour(w), w.opacityPercent);
-    }
-    @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r) { return paneGlassEvenOut(r, new Rect(r)); }
-    /** The matrix solved with the Windows Opacity (by {@link #paneGlassVeil}, asked just before). */
-    @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
-        return mSource.windows() == null || !mSource.wallpaperMode() ? mBase.paneGlassEvenOut(r, key)
-            : mSource.evenOut(r);
-    }
-    @Override public void paneGlassPark(@NonNull Object key, boolean parked) { mBase.paneGlassPark(key, parked); }
-    @Override public void paneGlassForget(@NonNull Object key) { mBase.paneGlassForget(key); }
-    @Override public int paneGlassGeneration() { return mBase.paneGlassGeneration(); }
     @Nullable @Override public Drawable paneGlassRim(float radiusPx) { return mBase.paneGlassRim(radiusPx); }
     @Nullable @Override public Drawable paneRimDrawable(float radiusPx) { return mBase.paneRimDrawable(radiusPx); }
     @Override public boolean paneDocked() { return mBase.paneDocked(); }

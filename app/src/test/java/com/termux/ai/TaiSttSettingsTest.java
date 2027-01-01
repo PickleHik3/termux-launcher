@@ -12,6 +12,7 @@ import org.robolectric.RobolectricTestRunner;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import org.robolectric.annotation.Config;
 
@@ -32,24 +33,23 @@ public class TaiSttSettingsTest {
     }
 
     @Test
-    public void sttWindowSeconds_defaultsTo10AndOnlyAccepts5Or10() {
-        assertEquals(TaiSettings.DEFAULT_STT_WINDOW_SECONDS, settings.getSttWindowSeconds());
-        assertEquals(10, settings.getSttWindowSeconds());
-
-        settings.setSttWindowSeconds(5);
-        assertEquals(5, settings.getSttWindowSeconds());
-
-        // The plan offers only 5s/10s (no 30s window — it hallucinates on short speech); any other
-        // stored value must fall back to the 10s default rather than silently propagate.
-        preferences.edit().putInt(TaiSettings.KEY_STT_WINDOW_SECONDS, 30).commit();
-        assertEquals(10, settings.getSttWindowSeconds());
+    public void ownWordsAreOneALineTrimmedOnceEachAndAtMostTheLimit() {
+        assertTrue(settings.getSttOwnWords().isEmpty());
+        settings.setSttOwnWords("  Termux \n\nVajdan\r\nTermux\n two words ");
+        assertEquals(java.util.Arrays.asList("Termux", "Vajdan", "two words"), settings.getSttOwnWords());
+        StringBuilder many = new StringBuilder();
+        for (int i = 0; i < TaiSettings.MAX_OWN_WORDS + 5; i++) many.append("word").append(i).append('\n');
+        settings.setSttOwnWords(many.toString());
+        assertEquals(TaiSettings.MAX_OWN_WORDS, settings.getSttOwnWords().size());
+        settings.setSttOwnWords("");
+        assertTrue(settings.getSttOwnWords().isEmpty());
     }
 
     @Test
     public void sttPendingDownload_isEmptyByDefaultAndClearsOnEmpty() {
         assertEquals("", settings.getSttPendingDownloadJson());
-        settings.setSttPendingDownloadJson("{\"modelId\":\"whisper-acft-base-en\",\"windowSeconds\":5}");
-        assertEquals("{\"modelId\":\"whisper-acft-base-en\",\"windowSeconds\":5}", settings.getSttPendingDownloadJson());
+        settings.setSttPendingDownloadJson("{\"modelId\":\"whisper-acft-base-en\"}");
+        assertEquals("{\"modelId\":\"whisper-acft-base-en\"}", settings.getSttPendingDownloadJson());
         settings.setSttPendingDownloadJson("");
         assertEquals("", settings.getSttPendingDownloadJson());
         assertFalse(preferences.contains(TaiSettings.KEY_STT_PENDING_DOWNLOAD));

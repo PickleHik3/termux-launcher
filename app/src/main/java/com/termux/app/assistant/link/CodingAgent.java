@@ -100,9 +100,9 @@ public enum CodingAgent {
         return out;
     }
 
-    /** {@code own}: a folder of the launcher's for what an agent is given of it. */
+    /** {@code own}: a folder of the launcher's for what an agent is given of it. {@code home}: the user's, null for unknown. */
     @NonNull
-    AgentWire wire(@NonNull AgentWire.Start start, @NonNull File own) {
+    AgentWire wire(@NonNull AgentWire.Start start, @NonNull File own, @Nullable File home) {
         switch (this) {
             case CLAUDE:
                 return new ClaudeWire(start);
@@ -111,7 +111,7 @@ public enum CodingAgent {
             case OPENCODE:
                 return new OpenCodeWire(start, new File(own, OpenCodeWire.TELLS));
             default:
-                return new PiWire(start, new File(own, ASKS), new File(own, TELLS));
+                return new PiWire(start, new File(own, ASKS), new File(own, TELLS), home);
         }
     }
 }

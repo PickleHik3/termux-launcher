@@ -12,10 +12,9 @@ import androidx.annotation.VisibleForTesting;
  * <p>The budget covers what a Layered photo holds beyond a plain photo: a patch of the filled
  * background over the subject's bounds (four bytes a frame pixel) and the subject mask cropped to
  * the same bounds (one byte a mask pixel); the photo itself is the wallpaper frame already held.
- * Memory follows the subject's size: a subject a third of a 1080 x 2400 screen holds about 3.5 MB,
- * and only a subject filling the whole frame of a Layered canvas (about 1.6 x 1.03 screens, some
- * 17 MB) comes near the budget. The figure is to be confirmed against a measurement on pong
- * (project-docs/device-checks.md).</p>
+ * Memory follows the subject's size: a subject a third of a 1080 x 2400 screen holds about 3.5 MB.
+ * One that would not fit (it fills most of a frame up to 1.7 x 1.4 screens, on a large screen or a
+ * phone with little memory) gets a smaller patch ({@link LayeredPhotoPictures#patchScale}).</p>
  *
  * <p>Main thread only.</p>
  */

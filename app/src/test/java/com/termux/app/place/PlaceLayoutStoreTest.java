@@ -84,8 +84,7 @@ public class PlaceLayoutStoreTest {
         assertFalse(store.layout(PORTRAIT, true, null).keyboardShown);
         assertTrue(store.layout(PORTRAIT, false, null).keyboardShown);
 
-        store.setKeyboardShown(false);
-        assertTrue(launcher.isKeyboardTurnedOff());
+        launcher.setKeyboardTurnedOff(true);
         assertFalse(store.layout(PORTRAIT, false, null).keyboardShown);
     }
 

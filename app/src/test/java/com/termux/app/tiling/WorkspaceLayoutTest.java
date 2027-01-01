@@ -10,6 +10,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 
+import java.util.List;
+
 /** Auto is the one layout (ADR 0045): every stored word reads as Auto; a Dwindle Workspace keeps its tabs. */
 @RunWith(RobolectricTestRunner.class)
 public class WorkspaceLayoutTest {
@@ -85,20 +87,15 @@ public class WorkspaceLayoutTest {
         ScrollingLayoutPolicy.Viewport v = new ScrollingLayoutPolicy.Viewport(1000f, 2000f, 10f, false);
         Windows.Metrics m = new Windows.Metrics(v.width, v.height, v.gap, 1f, 0f, 0f);
         ScrollingLayoutPolicy.Layout layout = Windows.arrange(Windows.sync(Windows.tilesOf(workspace), null, -1L, m), m).layout();
-        ScrollingColumns.Tabbed tabbed = ScrollingColumns.withTabStrips(workspace, layout, 26f);
-        assertEquals(1, tabbed.strips.size());
-        ScrollingColumns.TabStrip strip = tabbed.strips.get(0);
+        List<ScrollingColumns.TabStrip> strips = ScrollingColumns.tabStrips(workspace, layout, 26f);
+        assertEquals(1, strips.size());
+        ScrollingColumns.TabStrip strip = strips.get(0);
         assertEquals(2, strip.panes.length);
         long shown = workspace.groups().get(1).active().id();
         assertEquals(shown, strip.shown);
-        assertEquals(layout.placements.size(), tabbed.layout.placements.size());
         boolean found = false;
-        for (int i = 0; i < tabbed.layout.placements.size(); i++) {
-            ScrollingLayoutPolicy.Placement p = tabbed.layout.placements.get(i);
-            ScrollingLayoutPolicy.Placement before = layout.placements.get(i);
-            // One shape: the pane keeps its place, and the strip is the top of its frame.
-            assertEquals(before.top, p.top, 0.01f);
-            assertEquals(before.bottom, p.bottom, 0.01f);
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            // One shape: the strip is the top of its pane's frame.
             if (p.paneId != shown) continue;
             found = true;
             assertEquals(p.top, strip.top, 0.01f);

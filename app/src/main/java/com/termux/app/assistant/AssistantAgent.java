@@ -79,7 +79,6 @@ final class AssistantAgent {
     @NonNull private Supplier<AgentCompaction.Settings> compaction = () -> AgentCompaction.Settings.DEFAULT;
     /** What the user set for the model, as a request carries it. */
     @NonNull private Supplier<Map<String, Object>> options = java.util.Collections::emptyMap;
-    @NonNull private BooleanSupplier moods = () -> true;
     /** Whether the served model takes images now. */
     @NonNull private BooleanSupplier sees = () -> false;
     /** The deferred tools each chat has brought in; gone with the process, found again in a step. */
@@ -147,7 +146,7 @@ final class AssistantAgent {
                 TermuxConstants.TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, folder.getPath(),
                 new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()), model),
             model -> settings.window() > 0 ? Integer.valueOf(settings.window()) : known.apply(model))
-            .asking(settings::compaction, settings::options).feeling(settings::moods).seeing(sees).knowing(knowledge, chats)
+            .asking(settings::compaction, settings::options).seeing(sees).knowing(knowledge, chats)
             .sandboxed(new AssistantSandbox(app), inSandbox)
             .with(boxed -> docs(guide, boxed), () -> AssistantGuideFiles.keep(app));
     }
@@ -243,13 +242,6 @@ final class AssistantAgent {
         return knowledge;
     }
 
-    /** {@code moods}: whether the face wears the model's mood. */
-    @NonNull
-    AssistantAgent feeling(@NonNull BooleanSupplier moods) {
-        this.moods = moods;
-        return this;
-    }
-
     /** {@code sees}: whether the served model takes images. */
     @NonNull
     AssistantAgent seeing(@NonNull BooleanSupplier sees) {
@@ -259,12 +251,6 @@ final class AssistantAgent {
 
     boolean takesImages() {
         return sees.getAsBoolean();
-    }
-
-    /** What asks an online model for its mood; null when the user wants none. */
-    @Nullable
-    String moods() {
-        return moods.getAsBoolean() ? AgentAnswers.MOODS : null;
     }
 
     @NonNull
@@ -293,10 +279,18 @@ final class AssistantAgent {
         return window.apply(modelId);
     }
 
+    /** Where the chats' own folders are, in home. */
+    static final String CHATS = ".assistant/chats";
+
     /** The chat's own folder, under the Assistant's hidden one in home; made by the first tool that needs it. */
     @NonNull
     File folder(long chatId) {
-        return new File(home, ".assistant/chats/" + chatId);
+        return folder(home, chatId);
+    }
+
+    @NonNull
+    static File folder(@NonNull File home, long chatId) {
+        return new File(home, CHATS + "/" + chatId);
     }
 
     /** The file {@code path} names to the tools of the chat, which works in {@code project} or, for null, in its own folder. */
@@ -360,7 +354,7 @@ final class AssistantAgent {
      * {@code project}: the folder of the user's the chat works in, or null for its own.
      */
     @NonNull
-    String system(long chatId, @Nullable String model, @Nullable String more, @Nullable String project) {
+    String system(long chatId, @Nullable String model, @Nullable String project) {
         Function<Boolean, String> docs = this.docs;
         boolean boxed = inSandbox(chatId);
         List<String> parts = new ArrayList<>();
@@ -378,7 +372,6 @@ final class AssistantAgent {
             }
             parts.add(knowledge.prompt(works));
         }
-        parts.add(more);
         parts.removeIf(part -> part == null || part.isEmpty());
         AgentPrompt.Place where = place.place(works, model);
         return AgentPrompt.build(ownPrompt.get(), boxed ? where.inSandbox() : where,

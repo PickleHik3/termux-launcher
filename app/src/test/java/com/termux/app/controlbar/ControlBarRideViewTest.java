@@ -874,8 +874,14 @@ public class ControlBarRideViewTest {
         bar.setAiPage(new com.termux.app.page.AiPageReach() {
             @Override public boolean shows() { return true; }
             @Override public boolean inFront() { return true; }
+            @Override public boolean behind() { return true; }
             @Override public boolean show() { return true; }
         });
+        // One with a clock in it: with buttons alone the field stands free, over no card (FreeField).
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(false, true, false).with(
+            com.termux.app.controlbar.dock.DockLayoutKind.ASSISTANT, com.termux.app.controlbar.dock.DockLayout.of(java.util.Collections.singletonList(
+                com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true, java.util.Collections.singletonList(
+                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CLOCK, 0, com.termux.app.controlbar.dock.DockLayout.UNITS)))))));
         View field = new View(host.getContext());
         DockFieldHolder holder = new DockFieldHolder(host.getContext(), bar.barView(), bar::fieldSized);
         assertTrue(holder.standIn(host));
@@ -1030,6 +1036,20 @@ public class ControlBarRideViewTest {
             calls.add("reorder " + paneId + " " + targetId);
             return true;
         }
+    }
+
+    /** Docked's keyboard mark stands on the Dock's own slab: printed as the Dock is, not as a keyboard nobody dressed. */
+    @Test public void onDockedsSheetTheKeyboardsMarkIsPrintedAsTheDockIs() {
+        com.termux.app.chrome.RetroCaseSkin skin = com.termux.app.chrome.RetroCases.dockedStone();
+        bar.setRetroCase(skin);
+        bar.retroCaseChanged();
+        KeyboardHandleDrawable mark = ((KeyboardPeekView) bar.keyboardPeekView()).handle();
+        assertEquals("a card of its own", skin.keyboardInFront().ink, mark.ink());
+        bar.setSheetBehindKeyboard(true);
+        assertTrue("the Dock is printed another way", skin.inFront().ink != skin.keyboardInFront().ink);
+        assertEquals("on the sheet", skin.inFront().ink, mark.ink());
+        bar.setSheetBehindKeyboard(false);
+        assertEquals("off it again", skin.keyboardInFront().ink, mark.ink());
     }
 
     private final class FakeHost implements ControlBar.Host {

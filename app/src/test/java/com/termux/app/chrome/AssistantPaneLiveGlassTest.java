@@ -105,9 +105,47 @@ public class AssistantPaneLiveGlassTest {
         assertTrue(look.isWorn());
     }
 
+    /** The card stands left of Home: it is read there also when it is dressed with Home in front. */
+    @Test
+    public void theCardIsReadOnTheAssistantsPartOfThePicture() {
+        theCardIsReadOnItsPart(PageHost.NONE);
+        theCardIsReadOnItsPart(new PageHost() {
+            @Override public void fieldFocusChanged(boolean focused) { }
+            @NonNull @Override public PageEffect effect() { return new PageEffect(com.termux.app.terminal.PaneRetroStyle.CRT_AMBER, 1f, null, null); }
+        });
+    }
+
+    private static void theCardIsReadOnItsPart(@NonNull PageHost host) {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root, new ViewGroup.LayoutParams(1080, 1800));
+        AssistantPageView view = new AssistantPageView(activity, host);
+        root.addView(view, new FrameLayout.LayoutParams(1080, 1800));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertTrue(view.getWidth() > 0);
+        ChromeRenderer chrome = new ChromeRenderer(new FakeChromeSurfaces(activity), null);
+        java.util.List<Rect> asked = new java.util.ArrayList<>();
+        chrome.ink().backdrops().setSampler(rect -> {
+            asked.add(new Rect(rect));
+            return 0xFF202226;
+        });
+        view.applyStyle(style(look(activity, chrome)));
+        int[] at = new int[2];
+        GlassAnchor.layoutOriginOnScreen(view, at, new int[2]);
+        assertFalse(asked.isEmpty());
+        for (Rect rect : asked) {
+            assertEquals(at[0] - 135, rect.left);
+            assertEquals(at[1] + 240, rect.top);
+        }
+    }
+
     @NonNull private static LookGlassStyle look(@NonNull Activity activity) {
-        return new LookGlassStyle(activity,
-            new ChromeRenderer(new FakeChromeSurfaces(activity), null),
+        return look(activity, new ChromeRenderer(new FakeChromeSurfaces(activity), null));
+    }
+
+    @NonNull private static LookGlassStyle look(@NonNull Activity activity, @NonNull ChromeRenderer chrome) {
+        return new LookGlassStyle(activity, chrome,
             new LookGlassStyle.Host() {
                 @Override public TermuxAppSharedPreferences preferences() { return null; }
                 @Override public View wallpaperFrame() { return null; }
@@ -115,6 +153,7 @@ public class AssistantPaneLiveGlassTest {
                 @Override public int glassBaseColor() { return 0xFF1C1B1F; }
                 @Override public GlassRefraction.Look refraction() { return null; }
                 @Override public WallpaperParallax parallax() { return null; }
+                @NonNull @Override public int[] assistantInPicture() { return new int[] {-135, 240}; }
                 // Glass on with no blur frame to wait for, so the slab is worn at once.
                 @Override public LookGlassSpec spec() {
                     return LookGlassSpec.of(true, 0, 40, 0, 20, 24);
@@ -125,6 +164,7 @@ public class AssistantPaneLiveGlassTest {
     @NonNull private static PaneSurfaceStyle style(@NonNull LookGlassStyle look) {
         return new PaneSurfaceStyle() {
             @Override public boolean isPaneGlassActive() { return true; }
+            @Override public int paneGlassBlurDp() { return 0; }
             @Override public Bitmap paneGlassBlurFrame() { return null; }
             @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
             @Override public android.graphics.ColorFilter paneGlassFrostFilter() { return null; }

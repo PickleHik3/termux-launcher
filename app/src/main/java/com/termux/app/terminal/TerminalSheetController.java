@@ -699,6 +699,13 @@ public final class TerminalSheetController
         });
         mPlane = host;
         mStackHost = stack;
+        // The plane lets its children out of their bounds, for a card's shadow; the glass is cut at its own edge, or
+        // the frost, which keeps the plane's full height, goes on over the keyboard.
+        View glass = mHost.findView(R.id.terminal_sheet_glass);
+        if (glass != null) {
+            glass.setOutlineProvider(android.view.ViewOutlineProvider.BOUNDS);
+            glass.setClipToOutline(true);
+        }
         // The keyboard lays out after the sheet asks for it, and it can also be raised or dropped
         // while a sheet is up, so the inset is recomputed on every pass rather than only on show().
         com.termux.app.window.LayoutWatch.follow(host, this::applyPlaneInsets);

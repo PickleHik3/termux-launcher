@@ -54,6 +54,15 @@ public final class EditSurfaceLook {
          * wears none, and asks again as it opens.
          */
         default void release(@NonNull View anchor) { }
+
+        /**
+         * {@code themeInk} as text on this glass over {@code anchor} wears it: itself where it reads, else
+         * the nearest tone that does. A see-through ink is judged, and answered, as it is seen there.
+         */
+        @ColorInt
+        default int ink(@NonNull View anchor, @ColorInt int themeInk) {
+            return themeInk;
+        }
     }
 
     /** A ring's own numbers. */

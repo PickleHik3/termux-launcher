@@ -127,7 +127,9 @@ class Tokens:
         t = json.load(open(path, encoding="utf-8"))
         vocab = t["model"]["vocab"]
         self.pieces = {i: p for p, i in vocab.items()}
-        self.special = {a["id"] for a in t.get("added_tokens", [])}
+        # Only markup is dropped: the list also holds the ten digits, as ParakeetTokenizer says.
+        self.special = {a["id"] for a in t.get("added_tokens", [])
+                        if len(a["content"]) > 2 and a["content"].startswith("<") and a["content"].endswith(">")}
 
     def decode(self, ids):
         text = "".join(self.pieces.get(i, "") for i in ids if i not in self.special and i != BLANK)

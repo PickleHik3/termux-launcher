@@ -89,22 +89,6 @@ public class WallpaperPickerLogicTest {
     }
 
     @Test
-    @SuppressWarnings("ConstantConditions")
-    public void aPhotoIsFramedWithHalfAScreenRightAndAQuarterLeftOnlyWithAPageThere() {
-        java.io.File out = new java.io.File("pending.png");
-        WallpaperFramingActivity.Request alone =
-            WallpaperFramingActivity.Request.photo(null, 1080, 2400, false, out);
-        assertEquals(0f, alone.reachLeft, 0f);
-        assertEquals(com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT, alone.reachRight, 0f);
-        assertEquals(1080, alone.screenWidth);
-        assertEquals(2400, alone.screenHeight);
-        WallpaperFramingActivity.Request withAiPage =
-            WallpaperFramingActivity.Request.photo(null, 1080, 2400, true, out);
-        assertEquals(com.termux.app.wall.WallCanvas.STANDARD_REACH_LEFT, withAiPage.reachLeft, 0f);
-        assertEquals(com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT, withAiPage.reachRight, 0f);
-    }
-
-    @Test
     public void thePreviewIsDecodedUnderTwoScreensOfPixels() {
         WallpaperFramingPictures.Facts big = new WallpaperFramingPictures.Facts(8000, 6000, 90);
         int sample = WallpaperFramingPictures.previewSample(big, 1080, 2400);

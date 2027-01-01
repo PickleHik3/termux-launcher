@@ -83,6 +83,8 @@ class FakeTerminalHost implements TerminalHost {
     int paneFontSize;
     int paneCompactReturn = FontCompactPolicy.NOT_COMPACT;
     boolean overlaysConsume;
+    /** Whether the shell's program gets its pane's sideways swipes; null while there is nothing to choose. */
+    @Nullable Boolean swipesToProgram;
     /** A Terminal widget on Home holds focus (the Home terminal a tap raises the keyboard for). */
     boolean homeTerminalWidgetFocused;
 
@@ -173,7 +175,6 @@ class FakeTerminalHost implements TerminalHost {
         final List<TerminalSession> rows = new ArrayList<>();
         final Map<TerminalSession, Integer> numbers = new LinkedHashMap<>();
         final Map<TerminalSession, String> names = new LinkedHashMap<>();
-        @Nullable TerminalSession currentTabPrimary;
         int currentNumber;
 
         @Override public int count() {
@@ -186,10 +187,6 @@ class FakeTerminalHost implements TerminalHost {
 
         @Override public int indexOf(@Nullable TerminalSession session) {
             return session == null ? -1 : rows.indexOf(session);
-        }
-
-        @Override @Nullable public TerminalSession currentTabPrimary() {
-            return currentTabPrimary;
         }
 
         @Override @Nullable public String nameOf(@Nullable TerminalSession shell) {
@@ -216,6 +213,13 @@ class FakeTerminalHost implements TerminalHost {
 
     @Override @Nullable public TerminalSession currentSession() {
         return currentSession;
+    }
+
+    /** No terminal has the keys: Home, a Linux window. */
+    boolean noneHasKeys;
+
+    @Override @Nullable public TerminalSession typingShell() {
+        return noneHasKeys ? null : currentSession;
     }
 
     private final ExtraKeyModifiers extraKeyModifiers = new ExtraKeyModifiers();
@@ -438,6 +442,14 @@ class FakeTerminalHost implements TerminalHost {
 
     // --- Modal surfaces ---
 
+    @Nullable @Override public Boolean swipesToProgram(@NonNull TerminalSession shell) {
+        return swipesToProgram;
+    }
+
+    @Override public void setSwipesToProgram(@NonNull TerminalSession shell, boolean toProgram) {
+        swipesToProgram = toProgram;
+    }
+
     @Override public boolean overlaysConsumeKeyDown(int keyCode, @NonNull KeyEvent event) {
         return overlaysConsume;
     }
@@ -446,7 +458,11 @@ class FakeTerminalHost implements TerminalHost {
         return overlaysConsume;
     }
 
+    /** The characters offered to what stands over the terminals; on Home the last of it opens Search. */
+    final StringBuilder offered = new StringBuilder();
+
     @Override public boolean overlaysConsumeCodePoint(int codePoint, boolean ctrlDown) {
+        offered.appendCodePoint(codePoint);
         return overlaysConsume;
     }
 

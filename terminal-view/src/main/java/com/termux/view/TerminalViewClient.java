@@ -120,6 +120,18 @@ public interface TerminalViewClient {
     default void onReadAloud(String text) {
     }
 
+    /**
+     * What the selection toolbar offers for {@code view}'s sideways swipes: to send them to its
+     * program, or back to the host that takes them. Null while there is nothing to choose.
+     */
+    default CharSequence swipesActionLabel(TerminalView view) {
+        return null;
+    }
+
+    /** {@link #swipesActionLabel} was tapped: the swipes go the other way. */
+    default void onSwipesAction(TerminalView view) {
+    }
+
     boolean readControlKey();
 
     boolean readAltKey();

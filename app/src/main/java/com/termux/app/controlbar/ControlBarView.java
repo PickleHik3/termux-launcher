@@ -122,6 +122,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         /** A tap on mark {@code index}, or a slide reaching it. */
         void onMark(int index);
 
+        /** A tap on the Assistant's icon before a Workspace's window marks. */
+        default void onAssistantMark() {
+        }
+
         void onTool(@NonNull ControlBarTool tool);
 
         /**
@@ -215,14 +219,29 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return false;
         }
 
-        /** A face for the Assistant's widget; null while nobody gives one, and it is asked again. */
+        /** A sign for the Assistant's widget; null while nobody gives one, and it is asked again. */
         @Nullable
-        default DockAssistantFace assistantFace(float density) {
+        default DockAssistantSign assistantSign() {
             return null;
         }
 
-        /** A tap on the Assistant's widget of {@code from}. */
-        default void onAssistant(@NonNull ControlBarView from) {
+        /** The Dock says over its rows what the Assistant does, and calls it out itself. */
+        default boolean assistantLineSays() {
+            return false;
+        }
+
+        /** The bar is as wide as it never was before. */
+        default void onDockWidth() {
+        }
+
+        /** What the Assistant writes a title in. */
+        @NonNull
+        default android.graphics.Typeface assistantSerif() {
+            return android.graphics.Typeface.SERIF;
+        }
+
+        /** A tap on {@code tap} of the Assistant's widget of {@code from}, which shows {@code shown}. */
+        default void onAssistant(@NonNull ControlBarView from, @NonNull DockAssistant.Tap tap, @NonNull DockAssistant shown) {
         }
 
         /** The Notifications item was tapped: on the line of notification {@code key}, or elsewhere (null). */
@@ -337,7 +356,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
 
         /** The screen a swipe on the Dock moves with the finger; null where a swipe only steps. */
-        @Nullable default com.termux.app.tiling.ScreenDrag screenDrag() {
+        @Nullable default com.termux.app.touch.ScreenDrag screenDrag() {
             return null;
         }
 
@@ -583,15 +602,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull final ReadingDrawer mReadingDrawer;
     private final int mTouchSlop;
     @NonNull private final MarkSlide mSlide;
-    @NonNull private final BarGesture mGesture;
     /** Whether the badge's tap and its More open Overview ({@link #setOverviewTapEnabled}). */
     private boolean mOverviewTap;
-    /** The press began on the four-arrow button: a tap or a flick ({@link ThumbGesture}); its hold is the bar's. */
-    private boolean mDownOnNav;
-    private float mNavDownRawX;
-    private float mNavDownRawY;
-    private float mNavRawX;
-    private float mNavRawY;
     /** The navigation glyph and its lean: the way a swipe anywhere on the Dock is taking the user. */
     @NonNull private final NavigationMotion mNavMotion = new NavigationMotion();
     @NonNull private final NavigationGlyph mNavGlyph;
@@ -609,35 +621,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private boolean mSwipeNavigates;
     /** A swipe on the Dock moves the screen with the finger rather than the way it points. */
     private boolean mSwipeFollows = true;
-    /** Where the press went down, for {@link DockSwipePolicy}; and whether its key has a swipe-up. */
-    @NonNull private DockSwipePolicy.Start mDownStart = DockSwipePolicy.Start.OPEN;
-    /** This finger's swipe is what it began on's own: it never moves the screen ({@link DockSwipePolicy}). */
-    private boolean mSwipeOwned;
-    /** This finger has left its spot without saying which way it goes yet ({@link DockSwipePolicy#undecided}). */
-    private boolean mStrayed;
-    /** This finger swipes sideways on a run of apps with more pages: it turns one, once. */
-    private boolean mRunSwipe;
+    /** The finger down now, or the last one: what it landed on and who has it. */
+    @NonNull private DockFinger mFinger = DockFinger.none();
     /** The finger moving the screen from this Dock. */
     @NonNull private final com.termux.app.tiling.ScreenDragFinger mScreenFinger =
         new com.termux.app.tiling.ScreenDragFinger(this);
-    private boolean mDownKeyUp;
-    /** The press ran its hold (a repeat, a lock, a menu): a move after it never navigates. */
-    private boolean mDownHeld;
     /** Whether a slide up from a dotted pinned icon opens the quick reply. */
     private boolean mReplyEnabled;
-    /** A slide up past the slop that may still open the quick reply once it travels far enough. */
-    private boolean mReplyArmed;
-    /** A slide up from Search has raised the A–Z rail, and the finger now belongs to it. */
-    private boolean mAzUp;
-    /** Whether the slide's claim by the quick reply was asked this press, and its answer. */
-    private boolean mReplyChecked;
-    private boolean mReplyClaimed;
-    /**
-     * The pinned app the press landed on when its icon showed a notification dot at that moment;
-     * null off the icons, on an icon without a dot and on a search match. Read at the down, so a
-     * dot or a pin that arrives under a resting finger starts no Quick reply.
-     */
-    @Nullable private String mDownPackage;
     /** The pinned apps whose icons show a notification dot now, reused. */
     @NonNull private final Set<String> mDockDots = new HashSet<>();
 
@@ -664,18 +654,48 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mDockDots;
     }
 
-    /** Whether this press's slide up is the quick reply's: asked once per press. */
-    private boolean replyClaims() {
-        if (!mReplyChecked) {
-            mReplyChecked = true;
-            mReplyClaimed = mListener.onQuickReplyClaims(dockDots(), mDownPackage);
+    /** What {@link DockFinger} asks of this Dock as the finger moves. */
+    @NonNull private final DockFinger.Dock mAsks = new DockFinger.Dock() {
+        @Override public boolean swipeMoves() {
+            return mSwipeNavigates;
         }
-        return mReplyClaimed;
-    }
 
-    /** Whether the press landed on the Search tool. */
-    private boolean mDownOnSearch;
-    private float mDownRawX;
+        @Override public boolean scrolls() {
+            return mRail.scrolls();
+        }
+
+        @Override public boolean moreBelow() {
+            return mRail.moreBelow();
+        }
+
+        @Override public boolean marksGoDown() {
+            return mStripRail;
+        }
+
+        @Override public boolean numbersScroll() {
+            return mPageScroll.scrolls();
+        }
+
+        @Override public int deckPages() {
+            return mDeckShown ? mDeck.pages : 0;
+        }
+
+        @Override public int runPages() {
+            return mDeckShown ? 0 : mRunPages;
+        }
+
+        @Override public boolean raiseLetters(float rawX) {
+            return mAzEnabled && mListener.onAzRaise(rawX);
+        }
+
+        @Override public boolean dotted(@NonNull String app) {
+            return mReplyEnabled && QuickReplyGesture.startsOn(app, dockDots());
+        }
+
+        @Override public boolean replyWaits(@NonNull String app) {
+            return mListener.onQuickReplyClaims(dockDots(), app);
+        }
+    };
     @NonNull private final Map<ControlBarTool, Drawable> mToolIcons = new EnumMap<>(ControlBarTool.class);
     @NonNull private final Map<PaneKind, Drawable> mKindIcons = new EnumMap<>(PaneKind.class);
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
@@ -729,6 +749,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private int mPipFirst;
     /** A Dock item's window marks that did not fit: the "+n" after the pips, and how many it stands for. */
     @NonNull private final RectF mMarksMore = new RectF();
+    /** The Assistant's icon before a Workspace's window marks; empty for none. */
+    @NonNull private final RectF mAssistantMark = new RectF();
     private int mMarksHidden;
     /** The "+n" as written for {@link #mMarksHidden}, kept so a draw builds no string. */
     @NonNull private String mMarksMoreLabel = "";
@@ -776,10 +798,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull final FrequentDeck mFrequent;
     /** The pressed icon is a Frequent app: {@link #mPressIndex} counts that item's icons. */
     private boolean mPressFrequent;
-    /** The app of the Frequent apps item the press landed on, held through a new ranking; null for none. */
-    @Nullable private PinnedApp mDownFrequent;
-    /** The held icon is a Frequent app: {@link #mHeldPin} counts that item's icons. */
-    private boolean mHeldFrequent;
     /** Apps a deck page holds as the Dock card chose (#501); 0 is as many as fit. */
     private int mAppsPerPage;
     @androidx.annotation.VisibleForTesting
@@ -808,12 +826,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private float mPagePos;
     /** The first pinned app on the page in front: {@link #mPinnedCells}' index 0. */
     private int mPinnedFirst;
-    /** The press landed on the deck; a sideways swipe now flips its pages ({@link BarGesture#ownerFor}). */
-    private boolean mDownOnDeck;
-    /** A swipe on the deck owns the finger. */
-    private boolean mPaging;
     private float mPageStartX;
-    private long mDownTime;
     // An app carried over the deck (Trmx's dock): one from Home or the drawer, or a lifted pin.
     @NonNull private final DeckDropModel mDrop = new DeckDropModel();
     /**
@@ -825,7 +838,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         new com.termux.app.launcher.items.carry.Carry();
     private float mTurnDownX;
     private long mTurnDownTime;
-    private int mHeldPin = -1;
     /** The lifted pin (absolute index), hidden in its slot while it is carried; -1 for none. */
     private int mLiftSource = -1;
     /** The carried icon is over the deck now, its gap open. */
@@ -934,20 +946,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidate();
     }
 
-    // The finger.
-    private static final int TOUCH_NONE = 0;
-    private static final int TOUCH_MARKS = 1;
-    private static final int TOUCH_TOOL = 2;
-    private static final int TOUCH_PINNED = 3;
-    private static final int TOUCH_READING = 4;
     /** What a tap on the Text size item runs. */
     static final String MODEL_ACTION = com.termux.launcherctl.LauncherToolRegistry.TOOL_ASSISTANT_MODEL;
     private static final String TEXT_SIZE_ACTION = com.termux.app.controlbar.dock.DockLayoutText.TEXT_SIZE_ACTION;
-    /** The readings card page of the status item touched; null for an item with none (#494). */
-    @Nullable private ReadingKind mReadingGlyph;
-    private static final int TOUCH_BADGE = 5;
-    /** The press began on the place badge. */
-    private boolean mDownOnBadge;
 
     // ---- the Workspaces reel: the place block alone in the Dock (WorkspaceReelGeometry) ----------
 
@@ -969,36 +970,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The time of the settle's last drawn frame (-1 before the first): the draw advances the reel by it. */
     private long mReelLastMs = -1L;
     @NonNull private final RectF mReelBlock = new RectF();
-    /** The bar's free room: a tap does nothing, a hold opens Overview. */
-    private static final int TOUCH_BAR = 6;
-    /**
-     * The marks' row beside the marks: a sideways swipe goes to the pane before or after the
-     * focused one (developer decision, pong round 4); a tap does nothing, a hold opens Overview.
-     */
-    private static final int TOUCH_MARK_ROW = 7;
-    /** The run's next-apps cell (one row or the rail, with more pins than fit). */
-    private static final int TOUCH_RUN_MORE = 8;
-    /** Another Workspace's number in the Workspaces capsule: a tap goes there, a hold opens Overview. */
-    private static final int TOUCH_WORKSPACE = 9;
-    /** The "+n" after a Dock item's window marks. */
-    private static final int TOUCH_MARKS_MORE = 10;
-    /** An icon of the Frequent apps item: a tap opens it, a hold its menu, a held move carries it. */
-    private static final int TOUCH_FREQUENT = 11;
-    /** The Workspace {@link #TOUCH_WORKSPACE} went down on. */
-    private long mTouchTarget = -1L;
-    private int mTouch = TOUCH_NONE;
-    private int mTouchIndex = -1;
-    /** A mark's hold ran (#425): its menu opened, and a move now carries the mark. */
-    private boolean mMarkHeld;
     /** The carried mark's pane, and the mark it stands at now; -1 while nothing is carried. */
     private long mCarried = -1L;
     private int mCarriedIndex = -1;
     /** The last mark a reorder was asked onto, so a refused one is not asked again on every move. */
     private int mReorderAsked = -1;
-    private float mDownX;
-    private float mDownY;
-    /** A finger rested on Search (the A–Z rail's door): its tap is spent, a slide up still raises the rail. */
-    private boolean mSearchHeld;
 
     public ControlBarView(@NonNull Context context, @NonNull Listener listener) {
         this(context, listener, false);
@@ -1024,7 +1000,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mRestInk = mKit.ownInk;
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
-        mGesture = new BarGesture(mTouchSlop);
         mKit.text.setTextAlign(Paint.Align.LEFT);
         mKit.fontScale = getResources().getConfiguration().fontScale;
         mKit.text.setTypeface(mKit.labelFace);
@@ -1044,7 +1019,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mKindIcons.put(PaneKind.SHELL, icon(R.drawable.ic_ms_terminal));
         mKindIcons.put(PaneKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
         mKindIcons.put(PaneKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
-        mKindIcons.put(PaneKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
+        mKindIcons.put(PaneKind.ASSISTANT, icon(R.drawable.ic_rl_assistant));
         mReadingIcons.put(ReadingKind.CPU, icon(R.drawable.ic_ms_speed));
         mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
@@ -1084,8 +1059,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             icon(R.drawable.ic_ms_speed));
         mModelDrawer = new DockModelDrawer(mKit, mTools, icon(R.drawable.ic_assistant_chevron));
         mReadingDrawer.setModelArt(mModelDrawer, icon(R.drawable.ic_ms_smart_toy));
-        mAssistantDrawer = new DockAssistantDrawer(mKit, DockAssistant.REST.words(context), listener::assistantFace);
-        mReadingDrawer.setAssistantArt(mAssistantDrawer);
+        mAssistantDrawer = new DockAssistantDrawer(mKit, context, mTools, new DockAssistantDrawer.Art(icon(R.drawable.ic_assistant_mic),
+            icon(R.drawable.ic_assistant_stop), icon(R.drawable.ic_assistant_up), icon(R.drawable.ic_assistant_chats), icon(R.drawable.ic_symbol_folder)),
+            mModelDrawer, listener::assistantSerif, listener::assistantSign);
         mReadingDrawer.setNoWeatherWords(context.getString(R.string.bw_feeds_weather_empty));
         mReadingDrawer.setItemNames(context.getString(R.string.dock_item_cpu), context.getString(R.string.dock_item_memory),
             context.getString(R.string.dock_item_gpu), context.getString(R.string.dock_item_battery));
@@ -1526,7 +1502,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Brings the numbers back to the page in front, but not from under a finger or a screen reader. */
     private void returnPages() {
-        if (mTouch == TOUCH_MARKS || scrollingPageNumber(mAccess.getAccessibilityFocusedVirtualViewId())) {
+        if (mFinger.has(DockFinger.On.MARKS) || scrollingPageNumber(mAccess.getAccessibilityFocusedVirtualViewId())) {
             returnPagesLater();
             return;
         }
@@ -1973,6 +1949,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             else mStatusMarks.set(mStripStart, mStripBandFrom, end, mStripBandTo);
             any = grow(out, mStatusMarks, any);
         }
+        if (!mAssistantMark.isEmpty()) any = grow(out, mAssistantMark, any);
         return any;
     }
 
@@ -2016,8 +1993,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private final List<RectF> mTurnDividers = new ArrayList<>();
     /** The band the layout's rows stand in on the grid (a rail's columns, all along it), px; empty when none. */
     @NonNull final RectF mButtonsBand = new RectF();
-    /** The press went down on a button row: the gesture is the rows' (nothing yet), no one else's. */
-    private boolean mDownOnButtons;
     /** The press on a Dock button under way, or null ({@link DockButtonPress}). */
     @Nullable private DockButtonPress mButtonPress;
     /** The index in {@link #mButtonItems} drawn pressed, or -1. */
@@ -2059,7 +2034,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         cancelGestures();
         boolean frequentComes = frequentPageComes(rows);
         mFieldRides = mPageFolds;
-        mFieldGrows = mPageFolds || rows.fieldDp() > 0f && mButtonRows.fieldDp() > 0f && rows.fieldDp() != mButtonRows.fieldDp();
+        float had = mButtonRows.fieldDp(mTyping), has = rows.fieldDp(mTyping);
+        mFieldGrows = mPageFolds || has > 0f && had > 0f && has != had;
+        mFieldAsks = has != had;
         mButtonRows = rows;
         mReadingDrawer.setPlayerLeaves(rows.playerLeaves());
         mRail.toStart();
@@ -2071,6 +2048,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mDockPage = DockPages.pageOf(mDockPage, mDockPages);
         retargetMorph(false);
         mFieldGrows = false;
+        mFieldAsks = false;
         place();
         turnFrequentPage(frequentComes);
         if (glide && mGlide.begin(before, gridPieces(), plates, mButtonPills, rules, mButtonDividers)) startGlide();
@@ -2381,7 +2359,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     void cancelItemCarry() {
         if (!mItemCarried) return;
         endItemCarry(true);
-        mTouchSpent = true;
+        mFinger.spend();
     }
 
     /** The next rows set hold {@code item}, let go at {@code box} (the stage's coordinates): it slides in from there. */
@@ -2423,8 +2401,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * key's, so only a move more along the Dock than across it lifts.
      */
     private boolean liftItem(@NonNull MotionEvent event) {
-        float dx = event.getX() - mDownX;
-        float dy = event.getY() - mDownY;
+        float dx = event.getX() - mFinger.x;
+        float dy = event.getY() - mFinger.y;
         if (mStaged || mTopSpot != null || mSearchShown || mKit.form.isRail() || Math.abs(dx) <= Math.abs(dy)
             || !com.termux.app.launcher.widget.HomeIconLift.pastLiftDistance(dx, dy,
                 com.termux.app.launcher.widget.HomeIconLift.liftDistancePx(mTouchSlop))) return false;
@@ -2441,20 +2419,19 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             held.bounds.right - mStageViewX, held.bounds.bottom - mStageViewY - top);
         android.graphics.Picture picture = itemPicture(cell);
         // The press ends with nothing sent before the rows change under it.
-        mDownOnButtons = false;
-        mTouch = TOUCH_NONE;
+        mFinger.letGo();
         cancelButton();
         dropHint();
         if (!mListener.onItemLift(this, geometry, held, event.getX() + mStageViewX,
             event.getY() + top + mStageViewY)) {
-            mTouchSpent = true;
+            mFinger.spend();
             return true;
         }
         mItemCarried = true;
         mItemPicture = picture;
         mItemBox.set(cell);
-        mItemGrabX = mDownX - cell.left;
-        mItemGrabY = mDownY - cell.top;
+        mItemGrabX = mFinger.x - cell.left;
+        mItemGrabY = mFinger.y - cell.top;
         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         android.view.ViewParent parent = getParent();
         if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
@@ -2536,7 +2513,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mArtFeed.holdDensity(mDeckShown);
         mFrequent.holdArt(mFrequent.onDeck());
         mPicturing = true;
-        mAssistantDrawer.setPicturing(block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT);
         if (block == com.termux.app.controlbar.dock.DockBlock.MEDIA) {
             // With nothing playing the list still shows what the widget looks like.
             mReadingDrawer.setSampleMedia(new com.termux.app.statusbar.TopPaneMediaState("",
@@ -2566,7 +2542,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mArtFeed.holdDensity(false);
             mFrequent.holdArt(false);
             mPicturing = false;
-            mAssistantDrawer.setPicturing(false);
             mReadingDrawer.setSampleMedia(null);
             placeCells();
         }
@@ -2612,7 +2587,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             case MotionEvent.ACTION_CANCEL:
             case MotionEvent.ACTION_POINTER_DOWN:
                 endItemCarry(true);
-                mTouchSpent = true;
+                mFinger.spend();
                 break;
             default:
                 break;
@@ -2817,7 +2792,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             : mButtonRows.placement(typing);
     }
 
-    // ---- a page's field over the rows (PageDock) --------------------------------------------------
+    // ---- what stands over the rows: a page's field (PageDock), or the line of what the Assistant does --------------
 
     /** The field over the rows, as the bar sees it. */
     interface FieldOver {
@@ -2825,8 +2800,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         void edgeMoved();
         /** Its height, px; 0 with nothing lent. */
         int heightPx();
-        /** How far it shows, 0 to 1. */
-        float shown();
+        /** How far the plate under it shows, 0 to 1; 0 for one that stands on the card itself. */
+        float plate();
     }
 
     /** Null without a field. */
@@ -2839,6 +2814,27 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Whether the card is on its way to another height because the field took one. */
     boolean fieldMoves() {
         return mFieldMoves && morphing();
+    }
+
+    /** The field came, went or took another height; and the card is on its way for that, in the place it was in. */
+    private boolean mFieldAsks, mFieldSets;
+
+    /** Whether the card is on its way to the height its field asked for: what ends on it waits for it to grow. */
+    boolean fieldSets() {
+        return mFieldSets && morphing();
+    }
+
+    private boolean mSetAwaited;
+
+    /** {@link #fieldSets} holds: what ends on the card is told once it no longer does, however the way ended. */
+    void awaitSet() {
+        mSetAwaited = true;
+    }
+
+    private void tellSet() {
+        if (!mSetAwaited || fieldSets()) return;
+        mSetAwaited = false;
+        notifyMorphBounds();
     }
 
     /** Whether the card shows no row under the page's field, as while typing. */
@@ -2856,7 +2852,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * height the plate goes with it, over a field that is that tall already.
      */
     private void drawFieldPlate(@NonNull Canvas canvas) {
-        float shown = mField == null || mKit.form.isRail() ? 0f : mField.shown();
+        float shown = mField == null || mKit.form.isRail() ? 0f : mField.plate();
         if (shown <= 0f || mField.heightPx() <= 0) return;
         float top = fieldEdgePx(), side = dp(SIDE_PAD_DP);
         float foot = Math.min(fieldTopPx(mField.heightPx()) + mField.heightPx(), fieldFootMostPx());
@@ -2943,12 +2939,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             || placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
             return outlineTopPx() + dp(ControlBarPlacement.PAD_DP);
         }
-        return roomTopPx() + dp(ControlBarPlacement.PAD_DP + mButtonRows.fieldDp()) - heightPx;
+        return roomTopPx() + dp(ControlBarPlacement.PAD_DP + mButtonRows.fieldDp(placedTyping())) - heightPx;
     }
 
     /** The rows show under the field alone, which hangs over them as the card opens or closes. */
     private void cutUnderField(@NonNull Canvas canvas, float top) {
-        float field = dp(mButtonRows.fieldDp());
+        float field = dp(mButtonRows.fieldDp(placedTyping()));
         if (field <= 0f || mStaged) return;
         canvas.clipRect(0f, fieldTopPx(Math.round(field)) + field - top, getWidth(), getHeight() - top);
     }
@@ -3391,7 +3387,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * layout on the grid, else the front's. A rail keeps today's rail and the front's rows.
      */
     @Nullable
-    private ControlBarRows placedRows() {
+    ControlBarRows placedRows() {
         return mStaged && mStageRows != null && !mKit.form.isRail() ? mStageRows : mRows;
     }
 
@@ -3825,7 +3821,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 return mBadge.isEmpty() ? Float.NaN : mBadge.right;
             case MARKS:
                 // Beside a Workspace's capsule the pips stand in it: the marks' span draws nothing.
-                if (capsule || mStrip.count() <= 0) return Float.NaN;
+                if (capsule) return Float.NaN;
+                if (mStrip.count() <= 0) return mAssistantMark.isEmpty() ? Float.NaN : mAssistantMark.right;
                 // A folded item ends at its "+n".
                 return mMarksMore.isEmpty() ? mStripStart + stripShownPx() : mMarksMore.right;
             default:
@@ -3909,6 +3906,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     if (shown > 0) cell = Math.max(cell, Math.min(dp(WindowPips.TAB_MOST_DP), (room - markGap * (shown - 1)) / shown));
                     mStrip = pagesStrip(shown, cell, cell, markGap);
                 } else {
+                    // The Assistant's icon stands first, in a cell of its own: it keeps its place however many
+                    // windows share the rest.
+                    float lead = rows.assistantFirst ? WindowPips.leadPx(room, pipCell(), cell, markGap) : 0f;
+                    if (lead > 0f) {
+                        mAssistantMark.set(from, top, from + pipCell(), bottom);
+                        room -= lead;
+                        mStripStart = from + lead;
+                        mStripRoom = room;
+                    }
                     // A Workspace's window marks: as many as the item holds, the rest a "+n" after them.
                     WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room, cell, markGap);
                     mPipFirst = fold.first;
@@ -3942,9 +3948,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
                     }
                     if (fold.hidden > 0) {
-                        float at = from + mStrip.packedLength() + markGap;
+                        float at = mStripStart + mStrip.packedLength() + markGap;
                         mMarksMore.set(at, top, Math.min(to, at + pipCell()), bottom);
-                        mStripRoom = Math.max(0f, at - markGap - from);
+                        mStripRoom = Math.max(0f, at - markGap - mStripStart);
                     }
                 }
                 break;
@@ -4507,8 +4513,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (index < 0 || index >= mButtonItems.size()) return;
         com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
         if (item.isBlock()) return;
-        mDownStart = DockSwipePolicy.Start.KEY;
-        mDownKeyUp = item.button().up() != null;
+        mFinger.onButton(item.button().up() != null);
         DockButtonPress press = new DockButtonPress(item.button(),
             !DockButtonLook.dimmed(item.button(), mKeyTarget), mHints);
         if (!press.usable()) {
@@ -4534,7 +4539,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void moveButton(float x, float y) {
         DockButtonPress press = mButtonPress;
         if (press == null) {
-            if (Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) mMainHandler.removeCallbacks(mDimmedHold);
+            if (mFinger.moved(x, y)) mMainHandler.removeCallbacks(mDimmedHold);
             return;
         }
         if (!press.move(x - mButtonDownX, y - mButtonDownY, mTouchSlop,
@@ -4566,11 +4571,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
             if (!item.isBlock() && item.button() == press.button()) {
                 mButtonPressed = index;
-                if (mGrabbed) mHeldCell.set(mButtonCells.get(index));
+                if (mFinger.grabs) mHeldCell.set(mButtonCells.get(index));
                 return;
             }
         }
-        mGrabbed = false;
+        mFinger.grabs = false;
         cancelButton();
     }
 
@@ -4600,7 +4605,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void onButtonHold() {
         DockButtonPress press = mButtonPress;
         if (press == null) return;
-        mDownHeld = true;
+        mFinger.held = true;
         DockButtonPress.Fire fire = press.hold();
         if (fire == DockButtonPress.Fire.HINT) {
             if (mButtonPressed < 0 || mButtonPressed >= mButtonCells.size()) return;
@@ -4634,10 +4639,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The cell of the button that is held, and for a hint its tool cell's index (-1 for a button's). */
     @NonNull private final RectF mHeldCell = new RectF();
     private int mHintTool = -1;
-    /** The finger down has held a button with nothing to say or do: slid along the Dock, it moves. */
-    private boolean mGrabbed;
     @NonNull private final Runnable mDimmedHold = () -> {
-        mDownHeld = true;
+        mFinger.held = true;
         grab();
     };
 
@@ -4648,13 +4651,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The button in {@link #mHeldCell} is the finger's to move. */
     private void grab() {
-        mGrabbed = true;
+        mFinger.grabs = true;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
     }
 
     /** Whether the finger holds a key or a button of the rows, so its moves turn no page. */
     private boolean holdsButton() {
-        return mGrabbed || (mButtonPress != null && mButtonPress.held());
+        return mFinger.grabs || (mButtonPress != null && mButtonPress.held());
     }
 
     /** Asks for the hint of {@code button}, which stands in {@link #mHeldCell}; the press's lift sends nothing. */
@@ -4774,8 +4777,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private float mTurnLeft;
     private float mTurnRight;
     private float mTurnDotsY;
-    /** The press went down on a turning row: a sideways move past the slop turns the pages. */
-    private boolean mDownOnTurning;
     /** A swipe turns the rows: their pages around the one in front stand in the lists below. */
     private boolean mTurning;
     /** Where the turning rows stand now, in pages. */
@@ -5604,7 +5605,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     void setEditing(boolean editing) {
         mEditing = editing;
-        mTouch = TOUCH_NONE;
+        // A slide under way (pages turning, the letters up) is the finger's to finish; a press is not.
+        DockFinger.Owner had = mFinger.owner();
+        if (had == DockFinger.Owner.MARK || had == DockFinger.Owner.ITEM && !mFinger.on(DockFinger.On.BUTTONS)) mFinger.letGo();
+        if (had == DockFinger.Owner.MARK) endCarry();
         removeCallbacks(mHold);
     }
 
@@ -5713,6 +5717,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 invalidateOutline();
                 notifyMorphBounds();
             }
+            tellSet();
             return;
         }
         ControlBarRows rows = mRows;
@@ -5752,18 +5757,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     appRowRoomPx(), mFold));
             }
             // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
+            boolean onItsWay = !mMorph.doneAt(now);
             boolean jump = fold || ridesRows() || !isAttachedToWindow() || getHeight() <= 0
                 || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext())
                 || (moving && mPlaceFade);
             // Between Home and a Workspace the dock's height runs on the emphasized curve (#489).
             mMorph.retarget(target, now, jump, moving ? PlaceMorph.CURVE : null);
             mFieldMoves = !jump && (mFieldGrows || mFieldMoves);
+            mFieldSets = !jump && (mFieldAsks && !moving || mFieldSets && onItsWay);
             if (jump) endMorphDrawing();
             if (!mMorph.doneAt(now)) postMorphFrame();
         }
         invalidateOutline();
         // Riding the keyboard the bounds hold either end's rows: nothing to lay out.
         if (!ridesRows()) notifyMorphBounds();
+        tellSet();
     }
 
     /**
@@ -5983,6 +5991,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidateOutline();
         invalidate();
         if (shrinks) notifyMorphBounds();
+        tellSet();
     }
 
     /** Lands any morph at once: the fail-safe when frames stop (detached). */
@@ -5995,6 +6004,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         endMorphDrawing();
         invalidateOutline();
         if (was) notifyMorphBounds();
+        tellSet();
     }
 
     private void endMorphDrawing() {
@@ -6202,6 +6212,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // A new height may round the top spot's corner differently: its glass is dressed again.
         if (mTopSpot != null) mTopSpot.dressGlass();
         place();
+        // After this pass: what the Dock says over its rows is asked for by how wide an item is.
+        if (w != oldw) post(mListener::onDockWidth);
     }
 
     @Nullable private Runnable mPlacedListener;
@@ -6273,7 +6285,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         int pressed = mButtonPressed;
         placeCells();
         if (press != null) keepButtonPress(press, pressed);
-        else mGrabbed = false;
+        else mFinger.grabs = false;
         wantButtonArt();
         // The page actions follow what was placed: a turning row shown, a page either side.
         syncPageActions();
@@ -6320,6 +6332,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mCapsule.clear();
         mPipFirst = 0;
         mMarksMore.setEmpty();
+        mAssistantMark.setEmpty();
         mMarksHidden = 0;
         mMarksMoreState = WindowStateMark.NONE;
         mPillGapPx = 0f;
@@ -6614,7 +6627,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mAppPage = last;
             stopPageAnimation();
             mPagePos = mAppPage;
-        } else if (!mPaging && !pageSettling()) {
+        } else if (mFinger.owner() != DockFinger.Owner.PAGES && !pageSettling()) {
             mPagePos = mAppPage;
         }
         mPagePos = Math.max(0f, Math.min(last, mPagePos));
@@ -6786,6 +6799,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mStripStart = stripFrom;
                     mStripRoom = Math.max(0f, stripTo - stripFrom);
                     mStripRail = vertical;
+                    float first = rows.assistantFirst
+                        ? WindowPips.leadPx(mStripRoom, pipCell(), pipCell(), dp(MARK_GAP_DP)) : 0f;
+                    if (first > 0f) {
+                        // Down the rail the Assistant's icon stands over the windows'.
+                        float until = stripFrom + pipCell();
+                        if (vertical) mAssistantMark.set(mStripBandFrom, stripFrom, mStripBandTo, until);
+                        else mAssistantMark.set(stripFrom, mStripBandFrom, until, mStripBandTo);
+                        mStripStart += first;
+                        mStripRoom -= first;
+                    }
                     // Home's numbered segments show only with more than one Home page.
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     // A Workspace's window pips are round, as tall as the Home pages' track (#486).
@@ -7356,6 +7379,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mCarried, mPillChrome, mPillLitInk, mWindowThumb.slotAt(now));
             if (mWindowThumb.movingAt(now)) invalidateMarks(true);
             if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
+            if (!mAssistantMark.isEmpty()) mMarks.drawAssistant(canvas, mAssistantMark, mStripBandTo - mStripBandFrom);
         }
         boolean live = !mPicturing && !mLeaves;
         if (live) mPlayer.beginDraw();
@@ -7379,14 +7403,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 }
                 if (scrollsTitle(cell)) {
                     drawPlayer(canvas, cell);
+                } else if (cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                    // In the editor the board is the Dock as it is with nothing going on.
+                    mAssistantDrawer.draw(canvas, cell.drawn, DockItemForm.of(cell.block, cell.widthDp, cell.lines), cell.onPlate || glows,
+                        mPicturing || mStaged, android.os.SystemClock.uptimeMillis());
                 } else {
                     mReadingDrawer.drawItem(canvas, cell.block, cell.drawn, cell.widthDp, cell.lines, mGlyphs, time,
                         mDotPackages.size(), cell.paired ? cell.line : null);
                 }
                 if (glows) mKit.endDisplay();
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
-                if (live && cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT
-                    && mAssistantDrawer.movingAt(android.os.SystemClock.uptimeMillis())) postInvalidateOnAnimation();
+                if (live && !mStaged && cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                    long wait = mAssistantDrawer.waitAt(android.os.SystemClock.uptimeMillis());
+                    if (wait <= 0L) postInvalidateOnAnimation();
+                    else if (wait != DockAssistantSign.STILL) postInvalidateDelayed(wait);
+                }
             }
             mReadingDrawer.endItems();
         } else {
@@ -7511,22 +7542,68 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     @NonNull private final DockAssistantDrawer mAssistantDrawer;
 
-    /** What the Assistant's widget shows: it turns to it, and is still again. */
+    /** What the Assistant's widget shows. */
     void setAssistant(@NonNull DockAssistant now) {
         if (now.equals(mAssistantDrawer.value())) return;
         boolean here = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.ASSISTANT);
-        boolean still = !here || !isShown() || ReducedMotion.isEnabled(getContext()) || !ValueAnimator.areAnimatorsEnabled()
+        // Out of sight it goes on too: it is drawn as far as it is then.
+        boolean still = ReducedMotion.isEnabled(getContext()) || !ValueAnimator.areAnimatorsEnabled()
             || com.termux.app.AnimationSpeed.isOff(getContext());
-        boolean rail = mKit.form.isRail(), right = rail && centreOnScreenX() > getRootView().getWidth() / 2f;
-        mAssistantDrawer.setCardAt(mTopSpot != null, right, rail && !right);
-        mAssistantDrawer.set(now, now.words(getContext()), android.os.SystemClock.uptimeMillis(), still);
-        if (here) invalidate();
+        boolean another = now.state != mAssistantDrawer.value().state;
+        mAssistantDrawer.set(now, android.os.SystemClock.uptimeMillis(), still);
+        if (!here) return;
+        invalidate();
+        // Another state has other buttons. Its steps are not called out one by one; that it ended, or asks, is.
+        mAccess.invalidateRoot();
+        if (another && mTopSpot == null && isShown() && now.state != DockAssistant.State.REST && now.state != DockAssistant.State.WORKS
+            && !mListener.assistantLineSays()) announceForAccessibility(now.spoken(getContext()));
     }
 
-    private float centreOnScreenX() {
-        int[] at = new int[2];
-        getLocationInWindow(at);
-        return at[0] + getWidth() / 2f;
+    /** The Assistant's widget, where the bar has one with buttons; null else. */
+    @Nullable
+    private StatusItemCells.Cell assistantCell() {
+        for (int i = 0; i < mStatusItems.count(); i++) {
+            StatusItemCells.Cell cell = mStatusItems.get(i);
+            if (cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) return cell;
+        }
+        return null;
+    }
+
+    /** The buttons of the Assistant's widget now, in the order they are read. */
+    @NonNull
+    private List<DockAssistant.Tap> assistantTaps() {
+        StatusItemCells.Cell cell = assistantCell();
+        return cell == null || mStaged ? Collections.emptyList() : mAssistantDrawer.taps(cell.drawn, cell.widthDp, cell.lines);
+    }
+
+    @Nullable
+    private DockAssistant.Tap assistantTapOf(int id) {
+        int index = id - ASSISTANT_BASE;
+        if (index < 0 || index >= DockAssistant.Tap.values().length) return null;
+        DockAssistant.Tap tap = DockAssistant.Tap.values()[index];
+        return assistantTaps().contains(tap) ? tap : null;
+    }
+
+    /**
+     * What an Assistant's widget {@code item} of the Dock's {@code row} says by itself of {@code now}: the step or the answer, and
+     * a question only where all of that is there to read and to answer. What it cannot say the Dock says over its rows.
+     */
+    boolean assistantSays(@NonNull com.termux.app.controlbar.dock.DockRow row, @NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull DockAssistant now) {
+        if (mKit.form.isRail() || getWidth() <= 0) return false;
+        com.termux.app.controlbar.dock.DockGrid.Span span = new com.termux.app.controlbar.dock.DockGrid(dp(SIDE_PAD_DP), getWidth() - dp(SIDE_PAD_DP),
+            dp(DockButtonRows.CELL_GAP_DP), com.termux.app.controlbar.dock.DockLayout.UNITS).span(item);
+        float air = dp(DockButtonRows.ITEM_AIR_DP), high = DockBands.linesDp(Math.max(1, item.height()), DockBands.STANDARD_DP, DockButtonRows.ROW_GAP_DP);
+        mAssistantRoom.set(0f, 0f, span.to - span.from - 2f * air, dp(high) - 2f * air);
+        DockItemForm.Form form = DockItemForm.of(item.block(), mAssistantRoom.width() / mKit.density, Math.max(1, item.height()));
+        if (now.ask != null) return mAssistantDrawer.holds(now, form, mAssistantRoom);
+        return form != DockItemForm.Form.ASSISTANT_SIGN && form != DockItemForm.Form.ASSISTANT_TALL;
+    }
+
+    @NonNull private final RectF mAssistantRoom = new RectF();
+
+    /** The finger is on this part of the Assistant's widget, or on none. */
+    private void pressAssistant(@Nullable DockAssistant.Tap tap) {
+        if (mAssistantDrawer.press(tap)) invalidate();
     }
 
     /** What the Notifications item lists beyond the bell, as last read. */
@@ -7641,7 +7718,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The tool the finger is on wears the press plate for as long as a lift would still tap it. */
     private void syncToolPress() {
-        int pressed = mHintUp ? mHintTool : mTouch == TOUCH_TOOL && !mAzUp ? mTouchIndex : -1;
+        if (!mFinger.hasItem()) pressAssistant(null);
+        int pressed = mHintUp ? mHintTool : mFinger.hasTool() ? mFinger.index : -1;
         if (mToolPressed == pressed) return;
         mToolPressed = pressed;
         invalidate();
@@ -7650,8 +7728,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private boolean takeTouch(@NonNull MotionEvent event) {
         mLastRawX = event.getRawX();
         mLastRawY = event.getRawY();
+        int action = event.getActionMasked();
         if (mItemCarried) {
-            if (event.getActionMasked() != MotionEvent.ACTION_DOWN) {
+            if (action != MotionEvent.ACTION_DOWN) {
                 itemTouch(event);
                 return true;
             }
@@ -7659,26 +7738,22 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             endItemCarry(true);
         }
         // Any lean ends with the finger, lifted or taken away; a step this lift takes is shown after it.
-        if (event.getActionMasked() == MotionEvent.ACTION_UP
-            || event.getActionMasked() == MotionEvent.ACTION_CANCEL) navRelease();
-        // A stream whose gestures the placement ended ({@link #cancelGestures}) is swallowed to its end.
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) navRelease();
+        float x = event.getX();
+        float y = event.getY();
+        // A finger that is spent (its gestures ended with the placement, say) does nothing to its end.
+        if (action == MotionEvent.ACTION_DOWN) {
+            // What a finger whose stream was lost still had ends before the new one's press.
+            if (mFinger.live() || mHintUp || mPinCarry.held() || mPinCarry.lifted()) cancelGestures();
             navDown();
             mScreenFinger.down(event);
-            mTouchSpent = false;
-            mSwipeOwned = false;
-            mStrayed = false;
-            mRunSwipe = false;
-            mDownHeld = false;
-            mGrabbed = false;
-            mDownStart = DockSwipePolicy.Start.OPEN;
-            mDownKeyUp = false;
+            mFinger = new DockFinger(x, y, event.getRawX(), event.getRawY(), event.getEventTime(), mTouchSlop);
         } else if (mScreenFinger.dragging()) {
             mScreenFinger.onTouch(event);
             return true;
-        } else if (mTouchSpent) {
+        } else if (mFinger.spent()) {
             return true;
-        } else if (mStrayed && event.getActionMasked() == MotionEvent.ACTION_UP) {
+        } else if (mFinger.strayed() && action == MotionEvent.ACTION_UP) {
             cancelGestures();
             return true;
         } else {
@@ -7686,521 +7761,443 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         // An empty Dock takes no touch.
         if (placement() == DockPlacement.Case.EMPTY) return false;
-        float x = event.getX();
-        float y = event.getY();
-        // A press on a button row is the rows' alone (the button under it, or nothing between
-        // buttons) and never falls through to the bar's other gestures; one beside them falls through.
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            // The grid's band holds blocks too: only a button takes the press.
-            // A tool's cell there is the tool's, with its gestures.
-            // A turning row's empty cells are the rows' too, so a swipe can start anywhere on it
-            // but on a tool, which keeps its own gestures.
-            // A swipe still settling is caught where it is, as the deck's is, before the press is
-            // tested: a tool of a turning row rejoins the cells only once the settle is placed.
-            if (mTurning) settleNow();
-            mDownOnTurning = onTurningRow(x, y) && hit(mToolCells, x, y) < 0;
-            mDownOnButtons = mDownOnTurning || onButtonRows(y) && hit(mButtonCells, x, y) >= 0;
-            if (mDownOnButtons) {
-                mDownX = x;
-                mDownY = y;
-                mDownTime = event.getEventTime();
-                beginButton(x, y);
-            }
-        }
-        // Held and slid along, Search moves as any button does; up is still its rail's.
-        if (mHintUp && mDownOnSearch && !mDownOnButtons && event.getActionMasked() == MotionEvent.ACTION_MOVE
-            && liftItem(event)) return true;
-        // Search's own slide up is the A–Z rail's, so its press goes on below.
-        if (mHintUp && (mDownOnButtons || !mDownOnSearch)) {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_MOVE:
-                    moveHint(event);
-                    break;
-                case MotionEvent.ACTION_UP:
-                    mDownOnButtons = false;
-                    liftHint();
-                    break;
-                case MotionEvent.ACTION_CANCEL:
-                    mDownOnButtons = false;
-                    cancelButton();
-                    dropHint();
-                    break;
-                default:
-                    break;
-            }
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (!landOnButtons(x, y)) land(event, x, y);
+            // The bar keeps every touch that lands on it, so nothing under it moves.
             return true;
         }
-        if (mDownOnButtons) {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_MOVE:
-                    if (mGrabbed && liftItem(event)) break;
-                    if (mTurning) {
-                        trackTurn(x);
-                    } else if (swipeNavigates(event, x, y)) {
-                        // The swipe moves the screen, or has not said yet which way it goes.
-                    } else if (mDownOnTurning && !holdsButton() && Math.abs(x - mDownX) > mTouchSlop
-                            && Math.abs(x - mDownX) >= Math.abs(y - mDownY)) {
-                        // Sideways past the slop on a turning row: the press ends, the rows turn.
-                        startTurn(mDownX, mDownTime);
-                        trackTurn(x);
-                    } else {
-                        moveButton(x, y);
-                    }
-                    break;
-                case MotionEvent.ACTION_UP:
-                    mDownOnButtons = false;
-                    if (mTurning) endTurn(x, event.getEventTime());
-                    else endButton();
-                    break;
-                case MotionEvent.ACTION_CANCEL:
-                    mDownOnButtons = false;
-                    cancelButton();
-                    // A cancelled swipe goes back to the page it left.
-                    if (mTurning) settleTurn(mDockPage);
-                    break;
-                default:
-                    break;
-            }
+        if (mHintUp && !mFinger.on(DockFinger.On.SEARCH)) {
+            hintTouch(event, action);
             return true;
         }
-        if (event.getActionMasked() != MotionEvent.ACTION_DOWN) {
-            if (mPinCarry.swallowing()) {
-                int action = event.getActionMasked();
-                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                    mPinCarry.streamEnded();
-                }
-                return true;
-            }
-            if (mPinCarry.lifted() && carryPointers(event)) return true;
+        // Held and slid along, Search moves as any button does. Its own slide up is the A–Z rail's, so its
+        // press goes on below.
+        if (mHintUp && action == MotionEvent.ACTION_MOVE && liftItem(event)) return true;
+        if (mFinger.has(DockFinger.On.BUTTONS)) {
+            buttonsTouch(event, action, x, y);
+            return true;
         }
-        switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                mDownX = x;
-                mDownY = y;
-                mTouch = TOUCH_NONE;
-                mTouchIndex = -1;
-                mGesture.down(x, y);
-                mMarkHeld = false;
-                endCarry();
-                // A carry whose stream was lost goes back before the new press starts.
-                if (mPinCarry.lifted()) mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), true);
-                mPinCarry.ended();
-                mPinCarry.down(event.getPointerId(0), false, false, true);
-                mHeldPin = -1;
-                mHeldFrequent = false;
-                mDownFrequent = null;
-                mAzUp = false;
-                mReplyArmed = false;
-                mReplyChecked = false;
-                mDownPackage = null;
-                mDownRawX = event.getRawX();
-                mDownOnSearch = false;
-                mDownOnBadge = false;
-                mReelTouch = false;
-                mDownOnNav = false;
-                mSearchHeld = false;
-                mPaging = false;
-                mDownTime = event.getEventTime();
-                mDownOnDeck = mDeckShown && x >= mDeck.deckLeft && x <= mDeck.deckRight
-                    && y >= mDeck.deckTop && y <= mDeck.deckBottom;
-                if (mStrip.count() > 0 && onStrip(x, y)
-                        && mSlide.down(mStrip, alongStrip(x, y))) {
-                    if (mPageScroll.scrolls()) beginPagesDrag(event);
-                    mTouch = TOUCH_MARKS;
-                    mTouchIndex = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
-                    // A Workspace's mark holds for its pane's menu; Home's dots have no hold.
-                    if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (!mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
-                    // The "+n" after a Dock item's window marks: the Switcher lists them all.
-                    mTouch = TOUCH_MARKS_MORE;
-                    mListener.onOverviewPressed();
-                } else if (!mSwipeNavigates && onMarkRow(x, y)) {
-                    // The marks' empty room steps panes sideways only while a swipe on the Dock
-                    // does not move: with it on, empty room is the Dock's like any other.
-                    mTouch = TOUCH_MARK_ROW;
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if ((mTouchTarget = mCapsule.numberAt(x, y)) >= 0L) {
-                    mTouch = TOUCH_WORKSPACE;
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if ((mTouchIndex = hit(mToolCells, x, y)) >= 0) {
-                    mTouch = TOUCH_TOOL;
-                    mDownOnSearch = mTouchIndex < mToolOrder.size()
-                        && mToolOrder.get(mTouchIndex) == ControlBarTool.SEARCH;
-                    // Search's swipe-up is the rail's only when the rail can rise (DockSwipePolicy).
-                    mDownKeyUp = mDownOnSearch && mAzEnabled && (mSwipeNavigates || mRail.scrolls())
-                        && mListener.onAzCanRaise();
-                    mDownOnNav = mTouchIndex < mToolOrder.size()
-                        && mToolOrder.get(mTouchIndex) == ControlBarTool.NAVIGATION;
-                    if (mDownOnNav) {
-                        mNavDownRawX = mNavRawX = event.getRawX();
-                        mNavDownRawY = mNavRawY = event.getRawY();
-                    }
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (!mRunMore.isEmpty() && mRunMore.contains(x, y)) {
-                    mTouch = TOUCH_RUN_MORE;
-                } else if ((mTouchIndex = hit(mPinnedCells, x, y)) >= 0) {
-                    mTouch = TOUCH_PINNED;
-                    mPinCarry.down(event.getPointerId(0), true, false, true);
-                    int pinned = mPinnedFirst + mTouchIndex;
-                    if (pinned < mPinned.size()) {
-                        String pkg = mPinned.get(pinned).packageName;
-                        if (dockDots().contains(pkg)) mDownPackage = pkg;
-                    }
-                    if (mDeckShown) pressIn(mPinnedFirst + mTouchIndex, false);
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if ((mTouchIndex = hit(mFrequent.cells, x, y)) >= 0) {
-                    mTouch = TOUCH_FREQUENT;
-                    mPinCarry.down(event.getPointerId(0), true, false, true);
-                    mDownFrequent = mFrequent.app(mTouchIndex);
-                    if (mDownFrequent != null && dockDots().contains(mDownFrequent.packageName)) {
-                        mDownPackage = mDownFrequent.packageName;
-                    }
-                    if (mFrequent.onDeck()) pressIn(mTouchIndex, true);
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (!mStaged && mStatusItems.at(x, y) != null) {
-                    // A status item of its own: a reading's tap opens its page of the popover.
-                    mItemTouched = mStatusItems.at(x, y);
-                    mTouch = TOUCH_READING;
-                    mReadingGlyph = StatusItemCells.kindOf(mItemTouched.block);
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
-                    // Home's badge too: its tap opens Overview (review of round 3). The
-                    // Workspaces reel is the badge's rectangle: its drag and neighbour taps are its
-                    // own, its hold and its tap on the front station are the badge's.
-                    mTouch = TOUCH_BADGE;
-                    mDownOnBadge = true;
-                    if (mOverviewTap) mListener.onOverviewPressed();
-                    if (mReelOn) reelDown(x, y);
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else {
-                    mTouch = TOUCH_BAR;
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                }
-                // Only the pins' run is the apps row's: the empty room after the last pin is the
-                // Dock's, as every item's empty room is (developer, 12-11).
-                mDownStart = DockSwipePolicy.inAppsRow(swipeStartOf(mTouch),
-                    (mDeckShown && onPinsRun(x, y)) || (mFrequent.onDeck() && mFrequent.onRun(x, y)));
-                // The bar keeps every touch that lands on it, so nothing under it moves.
-                return true;
-            case MotionEvent.ACTION_MOVE:
-                // A held pinned app's finger lifts it past the lift distance, then carries it.
-                if (mPinCarry.held() || mPinCarry.lifted()) {
-                    pinHeldMove(event, x, y);
-                    return true;
-                }
-                // The four-arrow button keeps its finger until it lifts (tap or flick) or holds.
-                if (mDownOnNav && mTouch == TOUCH_TOOL) {
-                    if (railTakes(event, DockSwipePolicy.intentOf(x - mDownX, y - mDownY, mTouchSlop))) return true;
-                    mNavRawX = event.getRawX();
-                    mNavRawY = event.getRawY();
-                    // A finger that has travelled a flick's length before the hold is a flick, now:
-                    // its way is where the finger went, whatever it crosses, and a slow flick
-                    // never becomes a hold.
-                    float flickDx = mNavRawX - mNavDownRawX;
-                    float flickDy = mNavRawY - mNavDownRawY;
-                    if (ThumbGesture.flicks(flickDx, flickDy,
-                            ThumbGesture.FLICK_DP * getResources().getDisplayMetrics().density)) {
-                        removeCallbacks(mHold);
-                        mTouch = TOUCH_NONE;
-                        pressOut();
-                        step(ThumbGesture.direction(flickDx, flickDy));
-                    } else {
-                        navLean(ThumbGesture.direction(flickDx, flickDy), navShare(
-                            (float) Math.hypot(flickDx, flickDy), dp(ThumbGesture.TAP_SLOP_DP), dp(ThumbGesture.FLICK_DP)));
-                    }
-                    return true;
-                }
-                // A held mark's finger carries the mark (#425): up is toward the list as a drop.
-                if (mTouch == TOUCH_MARKS && mMarkHeld) {
-                    carry(event, x, y);
-                    return true;
-                }
-                if (mAzUp) {
-                    mListener.onAzTrack(event.getRawX(), event.getRawY());
-                    return true;
-                }
-                if (mPaging) {
-                    trackPages(x);
-                    return true;
-                }
-                // A finger on the Workspaces reel is the reel's alone: its drag is not a swipe between places.
-                if (mReelTouch && mTouch == TOUCH_BADGE && !(mSwipeNavigates && mReelDrawer.flat())) {
-                    reelMove(x, y);
-                    return true;
-                }
-                // The first movement past the slop says which it is: up from Search raises the A–Z
-                // rail, sideways is the marks' slide, so a finger is never both.
-                if (swipeNavigates(event, x, y)) return true;
-                BarGesture.Kind kind = mGesture.move(x, y);
-                // A slide up that started on Search raises the A–Z rail, and only it: when the rail
-                // cannot rise the slide raises nothing (review of round 2). Elsewhere a slide up
-                // raises nothing: the Switcher lives on the four-arrow button (Trmx spec B).
-                if (mAzEnabled && kind == BarGesture.Kind.SLIDE_UP && mTouch != TOUCH_NONE
-                        && BarGesture.targetFor(mDownOnSearch) == BarGesture.Target.AZ_RAIL
-                        && mListener.onAzRaise(mDownRawX)) {
-                    removeCallbacks(mHold);
-                    dropHint();
-                    mSlide.cancel();
-                    mTouch = TOUCH_NONE;
-                    pressOut();
-                    mAzUp = true;
-                    com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
-                    mListener.onAzTrack(event.getRawX(), event.getRawY());
-                    return true;
-                }
-                // A slide up that began on a pinned icon showing a notification dot is the quick
-                // reply's: armed past the slop, it opens once it has travelled far enough up. From
-                // anywhere else on the bar it is not claimed. Search's slide is the A-Z rail's alone.
-                // Down the rail a slide up the window pips is their own slide, never the quick reply's.
-                boolean railStrip = mStripRail && (mTouch == TOUCH_MARKS || mTouch == TOUCH_MARK_ROW);
-                if (mReplyEnabled && !mReplyArmed && kind == BarGesture.Kind.SLIDE_UP
-                        && mTouch != TOUCH_NONE && !mDownOnSearch && !railStrip
-                        && QuickReplyGesture.startsOn(mDownPackage, dockDots()) && replyClaims()) {
-                    removeCallbacks(mHold);
-                    mSlide.cancel();
-                    mTouch = TOUCH_NONE;
-                    pressOut();
-                    mReplyArmed = true;
-                }
-                if (mReplyArmed) {
-                    if (QuickReplyGesture.opens(x - mDownX, y - mDownY,
-                            getResources().getDisplayMetrics().density)) {
-                        mReplyArmed = false;
-                        if (mListener.onQuickReplyOpen(dockDots(), mDownPackage)) {
-                            com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
-                        }
-                    }
-                    return true;
-                }
-                // A sideways swipe that began on the deck flips app pages; off it, the bar's own.
-                if (mTouch != TOUCH_NONE && BarGesture.ownerFor(kind, x - mDownX, y - mDownY,
-                        mDownOnDeck, mDeckShown ? mDeck.pages : 1) == BarGesture.Owner.APP_PAGES) {
-                    removeCallbacks(mHold);
-                    mTouch = TOUCH_NONE;
-                    pressOut();
-                    startPaging(x);
-                    return true;
-                }
-                if (mTouch == TOUCH_MARK_ROW && (kind == BarGesture.Kind.OTHER
-                        || railStrip && kind == BarGesture.Kind.SLIDE_UP)) {
-                    // Along the strip past the slop (sideways on a row, up or down the rail): one
-                    // pane along, once; the finger is spent.
-                    removeCallbacks(mHold);
-                    mTouch = TOUCH_NONE;
-                    float along = mStripRail ? y - mDownY : x - mDownX;
-                    float across = mStripRail ? x - mDownX : y - mDownY;
-                    if (Math.abs(along) >= Math.abs(across)) stepMark(along > 0f ? 1 : -1);
-                    return true;
-                }
-                if (mTouch == TOUCH_MARKS && mPageScroll.scrolls()) {
-                    // Page numbers with more past an end: a slide brings those in, it does not turn pages.
-                    dragPages(event);
-                } else if (mTouch == TOUCH_MARKS) {
-                    int index = markOfStrip(mSlide.move(alongStrip(x, y)));
-                    // A slide along the marks is no hold.
-                    if (mSlide.sliding()) removeCallbacks(mHold);
-                    // A minimised window's mark is passed over: only a tap shows it again (#425).
-                    if (index >= 0 && !markDim(index)) {
-                        com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
-                        navWentPages(index - litMark());
-                        mListener.onMark(index);
-                        mListener.onMarksSlid();
-                    }
-                } else if (mTouch != TOUCH_NONE
-                    && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) {
-                    mTouch = TOUCH_NONE;
-                    removeCallbacks(mHold);
-                    pressOut();
-                }
-                return true;
-            case MotionEvent.ACTION_UP: {
-                removeCallbacks(mHold);
-                pressOut();
-                mReplyArmed = false;
-                // Search's own hint let the slide up through; a lift leaves it standing a while.
-                if (mHintUp) {
-                    mTouch = TOUCH_NONE;
-                    liftHint();
-                    return true;
-                }
-                if (mPinCarry.held() || mPinCarry.lifted()) {
-                    // A hold without a move leaves the menu up; a lifted app goes where it is let go
-                    // (the carry it rides decides where: IconCarry's targets, the deck, Home).
-                    boolean lifted = mPinCarry.lifted();
-                    mPinCarry.ended();
-                    mTouch = TOUCH_NONE;
-                    if (lifted) mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), false);
-                    return true;
-                }
-                mPinCarry.ended();
-                if (mPaging) {
-                    mPaging = false;
-                    mTouch = TOUCH_NONE;
-                    int page = AppDeckLayout.settlePage(mAppPage, x - mPageStartX, mDeck.pageWidth(),
-                        event.getEventTime() - mDownTime, mTouchSlop, mDeck.pages);
-                    navWentPages(page - mAppPage);
-                    setAppPage(page, true);
-                    return true;
-                }
-                if (mDownOnNav && mTouch == TOUCH_TOOL) {
-                    // Lifted before the hold: a tap toggles navigation mode, a flick steps.
-                    mTouch = TOUCH_NONE;
-                    float density = getResources().getDisplayMetrics().density;
-                    float dx = event.getRawX() - mNavDownRawX;
-                    float dy = event.getRawY() - mNavDownRawY;
-                    ThumbGesture.Kind press = ThumbGesture.onLift(dx, dy,
-                        ThumbGesture.TAP_SLOP_DP * density, ThumbGesture.FLICK_DP * density);
-                    if (press == ThumbGesture.Kind.TAP) {
-                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                        mListener.onTool(this, ControlBarTool.NAVIGATION);
-                    } else if (press == ThumbGesture.Kind.FLICK && !(mRail.scrolls()
-                            && !DockSwipePolicy.sideways(ThumbGesture.direction(dx, dy)))) {
-                        // Heard of only as it lifts, a flick along a Dock that scrolls still goes nowhere.
-                        step(ThumbGesture.direction(dx, dy));
-                    }
-                    return true;
-                }
-                if (mAzUp) {
-                    mAzUp = false;
-                    mTouch = TOUCH_NONE;
-                    mListener.onAzRelease(event.getRawX(), event.getRawY());
-                    return true;
-                }
-                int touch = mTouch;
-                int index = mTouchIndex;
-                mTouch = TOUCH_NONE;
-                if (touch == TOUCH_MARKS && mMarkHeld) {
-                    mMarkHeld = false;
-                    endCarry();
-                } else if (touch == TOUCH_MARKS && mPagesDragged) {
-                    releasePages(event);
-                } else if (touch == TOUCH_MARKS) {
-                    // A swipe that reached no other mark (from the row's last one outward, say)
-                    // still goes one pane along its way.
-                    int swipe = mSlide.swipe(alongStrip(x, y));
-                    int tap = markOfStrip(mSlide.up());
-                    if (tap >= 0) mListener.onMark(tap);
-                    else if (swipe != 0) stepMark(swipe);
-                    endPagesDrag(0f);
-                } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onTool(this, mToolOrder.get(index));
-                } else if (touch == TOUCH_MARKS_MORE) {
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onOverviewAsked();
-                } else if (touch == TOUCH_RUN_MORE) {
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    nextRunPage();
-                } else if (touch == TOUCH_WORKSPACE && mTouchTarget >= 0L) {
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    placeTapped((int) mTouchTarget);
-                    mListener.onWorkspace((int) mTouchTarget);
-                } else if (touch == TOUCH_PINNED) {
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    if (mSearchShown) mListener.onSearchResult(mPinnedFirst + index);
-                    else mListener.onPinnedApp(this, mPinnedFirst + index);
-                } else if (touch == TOUCH_FREQUENT) {
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    if (mDownFrequent != null && mDownFrequent.entry != null) mListener.onFrequentApp(mDownFrequent.entry);
-                } else if (touch == TOUCH_READING) {
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    if (mItemTouched != null) tapItem(mItemTouched, x, y);
-                } else if (touch == TOUCH_BADGE && mReelTouch && reelUp()) {
-                    // The Workspaces reel took the finger: a drag it snapped, or a tap on a neighbour.
-                } else if (touch == TOUCH_BADGE && mOverviewTap) {
-                    // A tap on the Workspace chip opens Overview, which stays for a tap.
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onOverviewAsked();
-                }
-                return true;
+        if (mPinCarry.swallowing()) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mPinCarry.streamEnded();
+            return true;
+        }
+        if (mPinCarry.lifted() && carryPointers(event)) return true;
+        if (action == MotionEvent.ACTION_MOVE) moved(event, x, y);
+        else if (action == MotionEvent.ACTION_UP) lifted(event, x, y);
+        else if (action == MotionEvent.ACTION_CANCEL) endGestures();
+        return true;
+    }
+
+    // ---- where a finger lands ----------------------------------------------------------------------
+
+    /**
+     * A press on a button row is the rows' alone (the button under it, or nothing between buttons) and never falls
+     * through to the bar's other gestures; one beside them does: false.
+     */
+    private boolean landOnButtons(float x, float y) {
+        // A swipe still settling is caught where it is, as the deck's is, before the press is tested: a tool of a
+        // turning row rejoins the cells only once the settle is placed.
+        if (mTurning) settleNow();
+        // A turning row's empty cells are the rows' too, so a swipe can start anywhere on it but on a tool, which
+        // keeps its own gestures. The grid's band holds blocks as well: there only a button takes the press.
+        boolean turning = onTurningRow(x, y) && hit(mToolCells, x, y) < 0;
+        if (!turning && !(onButtonRows(y) && hit(mButtonCells, x, y) >= 0)) return false;
+        mFinger.land(DockFinger.On.BUTTONS, -1);
+        mFinger.onTurningRow = turning;
+        beginButton(x, y);
+        return true;
+    }
+
+    /** The finger landed beside the button rows: what stands there has it. */
+    private void land(@NonNull MotionEvent event, float x, float y) {
+        DockFinger finger = mFinger;
+        mPinCarry.ended();
+        mPinCarry.down(event.getPointerId(0), false, false, true);
+        mReelTouch = false;
+        finger.onDeck = mDeckShown && x >= mDeck.deckLeft && x <= mDeck.deckRight
+            && y >= mDeck.deckTop && y <= mDeck.deckBottom;
+        int at;
+        boolean holds = true;
+        if (mStrip.count() > 0 && onStrip(x, y) && mSlide.down(mStrip, alongStrip(x, y))) {
+            if (mPageScroll.scrolls()) beginPagesDrag(event);
+            finger.land(DockFinger.On.MARKS, markOfStrip(mStrip.indexAt(alongStrip(x, y))));
+            // A Workspace's mark holds for its pane's menu; Home's dots have no hold.
+            holds = mRows != null && !mRows.home;
+        } else if (mAssistantMark.contains(x, y)) {
+            finger.land(DockFinger.On.ASSISTANT, -1);
+            holds = false;
+        } else if (!mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
+            // The Switcher lists them all.
+            finger.land(DockFinger.On.MARKS_MORE, -1);
+            mListener.onOverviewPressed();
+            holds = false;
+        } else if (!mSwipeNavigates && onMarkRow(x, y)) {
+            // The marks' empty room steps panes sideways only while a swipe on the Dock does not move: with it
+            // on, empty room is the Dock's like any other.
+            finger.land(DockFinger.On.MARK_ROW, -1);
+        } else if ((at = mCapsule.numberAt(x, y)) >= 0) {
+            finger.land(DockFinger.On.WORKSPACE, -1);
+            finger.workspace = at;
+        } else if ((at = hit(mToolCells, x, y)) >= 0) {
+            ControlBarTool tool = at < mToolOrder.size() ? mToolOrder.get(at) : null;
+            finger.land(tool == ControlBarTool.SEARCH ? DockFinger.On.SEARCH
+                : tool == ControlBarTool.NAVIGATION ? DockFinger.On.NAVIGATION : DockFinger.On.TOOL, at);
+            if (tool == ControlBarTool.SEARCH && mAzEnabled && (mSwipeNavigates || mRail.scrolls())
+                && mListener.onAzCanRaise()) finger.lettersCanRise();
+        } else if (!mRunMore.isEmpty() && mRunMore.contains(x, y)) {
+            finger.land(DockFinger.On.RUN_MORE, -1);
+            holds = false;
+        } else if ((at = hit(mPinnedCells, x, y)) >= 0) {
+            finger.land(DockFinger.On.PINNED, at);
+            mPinCarry.down(event.getPointerId(0), true, false, true);
+            int pinned = mPinnedFirst + at;
+            if (pinned < mPinned.size()) finger.dottedApp = dotted(mPinned.get(pinned));
+            if (mDeckShown) pressIn(pinned, false);
+        } else if ((at = hit(mFrequent.cells, x, y)) >= 0) {
+            finger.land(DockFinger.On.FREQUENT, at);
+            mPinCarry.down(event.getPointerId(0), true, false, true);
+            finger.frequent = mFrequent.app(at);
+            if (finger.frequent != null) finger.dottedApp = dotted(finger.frequent);
+            if (mFrequent.onDeck()) pressIn(at, true);
+        } else if (!mStaged && mStatusItems.at(x, y) != null) {
+            // A status item of its own: a reading's tap opens its page of the popover.
+            mItemTouched = mStatusItems.at(x, y);
+            finger.land(DockFinger.On.READING, -1);
+            if (mItemTouched.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                pressAssistant(mAssistantDrawer.tapAt(mItemTouched.drawn, mItemTouched.widthDp, mItemTouched.lines, x, y));
             }
-            case MotionEvent.ACTION_CANCEL:
-                endGestures();
-                return true;
-            default:
-                return true;
+        } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
+            // Home's badge too: its tap opens Overview (review of round 3). The Workspaces reel is the badge's
+            // rectangle: its drag and neighbour taps are its own, its hold and its tap on the front station are
+            // the badge's.
+            finger.land(DockFinger.On.BADGE, -1);
+            if (mOverviewTap) mListener.onOverviewPressed();
+            if (mReelOn) reelDown(x, y);
+        } else {
+            finger.land(DockFinger.On.BAR, -1);
+        }
+        if (holds) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+        // Only the pins' run is the apps row's: the empty room after the last pin is the Dock's, as every item's
+        // empty room is (developer, 12-11).
+        finger.inAppsRow(mDeckShown && onPinsRun(x, y) || mFrequent.onDeck() && mFrequent.onRun(x, y));
+    }
+
+    /** The package of {@code app} while its icon shows a notification dot, else null. */
+    @Nullable
+    private String dotted(@NonNull PinnedApp app) {
+        return dockDots().contains(app.packageName) ? app.packageName : null;
+    }
+
+    // ---- where it goes -----------------------------------------------------------------------------
+
+    /** The finger under a button's hint. */
+    private void hintTouch(@NonNull MotionEvent event, int action) {
+        if (action == MotionEvent.ACTION_MOVE) {
+            moveHint(event);
+        } else if (action == MotionEvent.ACTION_UP) {
+            mFinger.letGo();
+            liftHint();
+        } else if (action == MotionEvent.ACTION_CANCEL) {
+            mFinger.letGo();
+            cancelButton();
+            dropHint();
         }
     }
 
-    /** Where a press that landed as {@code touch} started, for {@link DockSwipePolicy}. */
-    @NonNull
-    private DockSwipePolicy.Start swipeStartOf(int touch) {
-        switch (touch) {
-            case TOUCH_PINNED:
-            case TOUCH_FREQUENT:
-            case TOUCH_RUN_MORE:
-                return DockSwipePolicy.Start.APPS_ROW;
-            case TOUCH_TOOL:
-                return mDownOnNav ? DockSwipePolicy.Start.OWN_TOUCH
-                    : mDownOnSearch ? DockSwipePolicy.Start.SEARCH : DockSwipePolicy.Start.OPEN;
-            case TOUCH_BAR:
-            case TOUCH_READING:
-            case TOUCH_BADGE:
-            case TOUCH_WORKSPACE:
-            case TOUCH_MARKS_MORE:
-                return DockSwipePolicy.Start.OPEN;
-            case TOUCH_MARKS:
-                return DockSwipePolicy.Start.MARKS;
+    /** The finger that landed on the button rows. */
+    private void buttonsTouch(@NonNull MotionEvent event, int action, float x, float y) {
+        if (action == MotionEvent.ACTION_MOVE) {
+            if (mFinger.grabs && liftItem(event)) return;
+            if (mTurning) {
+                trackTurn(x);
+            } else if (swiped(event, x, y)) {
+                // The swipe moves the screen, or has not said yet which way it goes.
+            } else if (mFinger.onTurningRow && !holdsButton() && Math.abs(x - mFinger.x) > mTouchSlop
+                    && Math.abs(x - mFinger.x) >= Math.abs(y - mFinger.y)) {
+                // Sideways past the slop on a turning row: the press ends, the rows turn.
+                startTurn(mFinger.x, mFinger.time);
+                trackTurn(x);
+            } else {
+                moveButton(x, y);
+            }
+        } else if (action == MotionEvent.ACTION_UP) {
+            mFinger.letGo();
+            if (mTurning) endTurn(x, event.getEventTime());
+            else endButton();
+        } else if (action == MotionEvent.ACTION_CANCEL) {
+            mFinger.letGo();
+            cancelButton();
+            // A cancelled swipe goes back to the page it left.
+            if (mTurning) settleTurn(mDockPage);
+        }
+    }
+
+    /** The finger moved: whoever has it follows, or something takes it ({@link DockFinger}). */
+    private void moved(@NonNull MotionEvent event, float x, float y) {
+        // A held pinned app's finger lifts it past the lift distance, then carries it.
+        if (mPinCarry.held() || mPinCarry.lifted()) {
+            pinHeldMove(event, x, y);
+            return;
+        }
+        switch (mFinger.owner()) {
+            case MARK:
+                // Up is toward the list as a drop (#425).
+                carry(event, x, y);
+                return;
+            case LETTERS:
+                mListener.onAzTrack(event.getRawX(), event.getRawY());
+                return;
+            case PAGES:
+                trackPages(x);
+                return;
             default:
-                return DockSwipePolicy.Start.OWN_TOUCH;
+                break;
+        }
+        // The four-arrow button keeps its finger until it lifts (tap or flick) or holds.
+        if (mFinger.has(DockFinger.On.NAVIGATION)) {
+            moveNavigation(event, x, y);
+            return;
+        }
+        // A finger on the Workspaces reel is the reel's alone: its drag is not a swipe between places.
+        if (mReelTouch && mFinger.has(DockFinger.On.BADGE) && !(mSwipeNavigates && mReelDrawer.flat())) {
+            reelMove(x, y);
+            return;
+        }
+        if (swiped(event, x, y)) return;
+        DockFinger.Claim claim = mFinger.claim(x, y, getResources().getDisplayMetrics().density, mAsks);
+        if (claim == DockFinger.Claim.NONE) {
+            if (mFinger.has(DockFinger.On.MARKS)) slideMarks(event, x, y);
+            return;
+        }
+        // What it landed on has it no more.
+        removeCallbacks(mHold);
+        mSlide.cancel();
+        pressOut();
+        switch (claim) {
+            case LETTERS:
+                dropHint();
+                com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+                mListener.onAzTrack(event.getRawX(), event.getRawY());
+                break;
+            case REPLY_OPENS:
+                if (mFinger.dottedApp != null && mListener.onQuickReplyOpen(dockDots(), mFinger.dottedApp)) {
+                    com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+                }
+                break;
+            case PAGES:
+                startPaging(x);
+                break;
+            case STEPS_ON:
+                stepMark(1);
+                break;
+            case STEPS_BACK:
+                stepMark(-1);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** The finger moved on the four-arrow button: the glyph leans its way, and a flick's length steps. */
+    private void moveNavigation(@NonNull MotionEvent event, float x, float y) {
+        if (railTakes(event, mFinger.way(x, y))) return;
+        // Its way is where the finger went on the screen, whatever it crosses. One that has travelled a flick's
+        // length before the hold is a flick, now: a slow flick never becomes a hold.
+        float dx = event.getRawX() - mFinger.rawX;
+        float dy = event.getRawY() - mFinger.rawY;
+        if (ThumbGesture.flicks(dx, dy, ThumbGesture.FLICK_DP * getResources().getDisplayMetrics().density)) {
+            removeCallbacks(mHold);
+            mFinger.letGo();
+            pressOut();
+            step(ThumbGesture.direction(dx, dy));
+        } else {
+            navLean(ThumbGesture.direction(dx, dy), navShare(
+                (float) Math.hypot(dx, dy), dp(ThumbGesture.TAP_SLOP_DP), dp(ThumbGesture.FLICK_DP)));
+        }
+    }
+
+    /** The finger moved along the marks. */
+    private void slideMarks(@NonNull MotionEvent event, float x, float y) {
+        if (mPageScroll.scrolls()) {
+            // Page numbers with more past an end: a slide brings those in, it does not turn pages.
+            dragPages(event);
+            return;
+        }
+        int index = markOfStrip(mSlide.move(alongStrip(x, y)));
+        // A slide along the marks is no hold.
+        if (mSlide.sliding()) removeCallbacks(mHold);
+        // A minimised window's mark is passed over: only a tap shows it again (#425).
+        if (index < 0 || markDim(index)) return;
+        com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+        navWentPages(index - litMark());
+        mListener.onMark(index);
+        mListener.onMarksSlid();
+    }
+
+    /** The finger lifted: whoever has it lets it go, or it was a tap on what it landed on. */
+    private void lifted(@NonNull MotionEvent event, float x, float y) {
+        removeCallbacks(mHold);
+        pressOut();
+        // Search's own hint let the slide up through; a lift leaves it standing a while.
+        if (mHintUp) {
+            mFinger.letGo();
+            liftHint();
+            return;
+        }
+        DockFinger finger = mFinger;
+        DockFinger.Owner had = finger.owner();
+        finger.letGo();
+        if (mPinCarry.held() || mPinCarry.lifted()) {
+            // A hold without a move leaves the menu up; a lifted app goes where it is let go
+            // (the carry it rides decides where: IconCarry's targets, the deck, Home).
+            boolean carried = mPinCarry.lifted();
+            mPinCarry.ended();
+            if (carried) mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), false);
+            return;
+        }
+        mPinCarry.ended();
+        switch (had) {
+            case ITEM:
+                tapped(finger, event, x, y);
+                break;
+            case MARK:
+                endCarry();
+                break;
+            case PAGES: {
+                int page = AppDeckLayout.settlePage(mAppPage, x - mPageStartX, mDeck.pageWidth(),
+                    event.getEventTime() - finger.time, mTouchSlop, mDeck.pages);
+                navWentPages(page - mAppPage);
+                setAppPage(page, true);
+                break;
+            }
+            case LETTERS:
+                mListener.onAzRelease(event.getRawX(), event.getRawY());
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** The finger lifted on what it landed on. */
+    private void tapped(@NonNull DockFinger finger, @NonNull MotionEvent event, float x, float y) {
+        if (finger.on(DockFinger.On.NAVIGATION)) {
+            liftNavigation(event, finger);
+            return;
+        }
+        if (finger.on(DockFinger.On.MARKS)) {
+            if (mPagesDragged) {
+                releasePages(event);
+                return;
+            }
+            // A swipe that reached no other mark (from the row's last one outward, say) still goes one pane
+            // along its way.
+            int swipe = mSlide.swipe(alongStrip(x, y));
+            int tap = markOfStrip(mSlide.up());
+            if (tap >= 0) mListener.onMark(tap);
+            else if (swipe != 0) stepMark(swipe);
+            endPagesDrag(0f);
+            return;
+        }
+        // The Workspaces reel took the finger: a drag it snapped, or a tap on a neighbour.
+        if (finger.on(DockFinger.On.BADGE) && (mReelTouch && reelUp() || !mOverviewTap)) return;
+        if (finger.on(DockFinger.On.BAR) || finger.on(DockFinger.On.MARK_ROW)) return;
+        // The tools may have been placed anew under it.
+        if ((finger.on(DockFinger.On.TOOL) || finger.on(DockFinger.On.SEARCH)) && finger.index >= mToolOrder.size()) return;
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        switch (finger.on()) {
+            case TOOL:
+            case SEARCH:
+                mListener.onTool(this, mToolOrder.get(finger.index));
+                break;
+            case ASSISTANT:
+                mListener.onAssistantMark();
+                break;
+            case MARKS_MORE:
+            case BADGE:
+                // Overview stays for a tap.
+                mListener.onOverviewAsked();
+                break;
+            case RUN_MORE:
+                nextRunPage();
+                break;
+            case WORKSPACE:
+                placeTapped(finger.workspace);
+                mListener.onWorkspace(finger.workspace);
+                break;
+            case PINNED:
+                if (mSearchShown) mListener.onSearchResult(mPinnedFirst + finger.index);
+                else mListener.onPinnedApp(this, mPinnedFirst + finger.index);
+                break;
+            case FREQUENT:
+                if (finger.frequent != null && finger.frequent.entry != null) mListener.onFrequentApp(finger.frequent.entry);
+                break;
+            case READING:
+                if (mItemTouched != null) tapItem(mItemTouched, x, y);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** The finger lifted off the four-arrow button before its hold: a tap toggles navigation mode, a flick steps. */
+    private void liftNavigation(@NonNull MotionEvent event, @NonNull DockFinger finger) {
+        float density = getResources().getDisplayMetrics().density;
+        float dx = event.getRawX() - finger.rawX;
+        float dy = event.getRawY() - finger.rawY;
+        ThumbGesture.Kind press = ThumbGesture.onLift(dx, dy,
+            ThumbGesture.TAP_SLOP_DP * density, ThumbGesture.FLICK_DP * density);
+        if (press == ThumbGesture.Kind.TAP) {
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            mListener.onTool(this, ControlBarTool.NAVIGATION);
+        } else if (press == ThumbGesture.Kind.FLICK && !(mRail.scrolls()
+                && !DockSwipePolicy.sideways(ThumbGesture.direction(dx, dy)))) {
+            // Heard of only as it lifts, a flick along a Dock that scrolls still goes nowhere.
+            step(ThumbGesture.direction(dx, dy));
         }
     }
 
     /**
-     * Whether the finger, now at ({@code x}, {@code y}), is the screen's rather than what it began on's
-     * ({@link DockSwipePolicy}, asked once its way is clear). Following the finger, the screen moves
-     * with it from here to its lift; pointing the way ({@link #setSwipeFollows}), it takes one step at
-     * {@link DockSwipePolicy#FIRE_DP}. On a side Dock that scrolls, up and down scroll it instead
-     * ({@link DockSwipePolicy#scrolls}). True keeps the move from today's code.
+     * Carries out what the finger's swipe, now at ({@code x}, {@code y}), comes to ({@link DockFinger#swipe}).
+     * Following the finger, the screen moves with it from here to its lift; pointing the way
+     * ({@link #setSwipeFollows}), it takes one step at {@link DockSwipePolicy#FIRE_DP}. False leaves the move to
+     * what it began on.
      */
-    private boolean swipeNavigates(@NonNull MotionEvent event, float x, float y) {
-        if (!mSwipeNavigates && !mRail.scrolls() || mDownHeld || mSwipeOwned) return false;
-        float dx = x - mDownX;
-        float dy = y - mDownY;
-        JoystickSteps.Dir way = DockSwipePolicy.intentOf(dx, dy, mTouchSlop);
-        if (way == JoystickSteps.Dir.NONE) {
-            if (!DockSwipePolicy.undecided(dx, dy, mTouchSlop)) return false;
-            // It moves, whichever way: no hold comes of it, nor a tap should it lift here.
-            mStrayed = true;
-            removeCallbacks(mHold);
-            mMainHandler.removeCallbacks(mButtonHold);
-            mMainHandler.removeCallbacks(mDimmedHold);
-            return true;
+    private boolean swiped(@NonNull MotionEvent event, float x, float y) {
+        float dx = x - mFinger.x;
+        float dy = y - mFinger.y;
+        JoystickSteps.Dir way = mFinger.way(x, y);
+        switch (mFinger.swipe(x, y, mAsks)) {
+            case WAITS:
+                // It moves, whichever way: no hold comes of it, nor a tap should it lift here.
+                removeCallbacks(mHold);
+                mMainHandler.removeCallbacks(mButtonHold);
+                mMainHandler.removeCallbacks(mDimmedHold);
+                return true;
+            case ITS_OWN:
+                navRelease();
+                return false;
+            case SCROLLS:
+                scrollRail(event);
+                return true;
+            case TURNS_RUN:
+                // The run shows one page of apps at a time and has no motion: a swipe along it turns one.
+                if (mFinger.owner() != DockFinger.Owner.RUN) cancelGestures();
+                mFinger.takeRun();
+                if (Math.abs(dx) >= dp(DockSwipePolicy.FIRE_DP)) {
+                    mFinger.spend();
+                    showRunPage(RunPages.stepped(mRunPage, dx < 0f ? 1 : -1, mRunPages));
+                }
+                return true;
+            case MOVES:
+                break;
+            default:
+                return false;
         }
-        mStrayed = false;
         boolean sideways = DockSwipePolicy.sideways(way);
-        if (railTakes(event, way)) return true;
-        if (!mSwipeNavigates || mRail.scrolls() && !sideways) {
-            // What it began on has this swipe: up and down never move the screen on a Dock that scrolls.
-            mSwipeOwned = true;
-            navRelease();
-            return false;
-        }
-        if (mRunSwipe || sideways && mDownStart == DockSwipePolicy.Start.APPS_ROW && !mDeckShown && mRunPages > 1) {
-            // The run shows one page of apps at a time and has no motion: a swipe along it turns one.
-            if (!mRunSwipe) cancelGestures();
-            mRunSwipe = true;
-            if (Math.abs(dx) >= dp(DockSwipePolicy.FIRE_DP)) {
-                mTouchSpent = true;
-                showRunPage(RunPages.stepped(mRunPage, dx < 0f ? 1 : -1, mRunPages));
-            } else {
-                mTouchSpent = false;
-            }
-            return true;
-        }
-        // Sideways on what turns pages is its own: the turning button rows, and the apps deck with more
-        // than one page (its empty room too), however fast the flick.
-        boolean paged = mDownOnTurning || (!mDownOnButtons && mDownOnDeck && mDeckShown && mDeck.pages > 1);
-        if (DockSwipePolicy.decide(true, mDownStart, ownSwipeUp(way), paged, sideways != mStripRail, way)
-                != DockSwipePolicy.Answer.NAVIGATE) {
-            mSwipeOwned = true;
-            navRelease();
-            return false;
-        }
-        com.termux.app.tiling.ScreenDrag screen = mSwipeFollows ? mListener.screenDrag() : null;
+        com.termux.app.touch.ScreenDrag screen = mSwipeFollows ? mListener.screenDrag() : null;
         if (screen != null) {
             cancelGestures();
-            mTouchSpent = true;
+            mFinger.spend();
             mScreenFinger.claim(screen, sideways, event);
             return true;
         }
@@ -8211,7 +8208,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return false;
         }
         cancelGestures();
-        mTouchSpent = true;
+        mFinger.spend();
         if (!sideways) mListener.onPlaceSwiped();
         step(DockSwipePolicy.step(way, mSwipeFollows));
         return true;
@@ -8219,23 +8216,19 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** A finger going {@code way} on a side Dock that scrolls: up and down it has it from here ({@link DockSwipePolicy#scrolls}). */
     private boolean railTakes(@NonNull MotionEvent event, @NonNull JoystickSteps.Dir way) {
-        if (!mRail.scrolls() || !DockSwipePolicy.scrolls(mTouch == TOUCH_MARKS && mPageScroll.scrolls(),
-            ownSwipeUp(way), mRail.moreBelow(), way)) return false;
+        if (!mFinger.scrolls(way, mAsks)) return false;
+        scrollRail(event);
+        return true;
+    }
+
+    private void scrollRail(@NonNull MotionEvent event) {
         cancelGestures();
-        mTouchSpent = true;
+        mFinger.spend();
         navRelease();
         float top = contentTopPx();
         event.offsetLocation(0f, top);
         mRail.take(event);
         event.offsetLocation(0f, -top);
-        return true;
-    }
-
-    /** Whether what the finger went down on has a swipe-up of its own now; asked only of a swipe going up. */
-    private boolean ownSwipeUp(@NonNull JoystickSteps.Dir way) {
-        if (way != JoystickSteps.Dir.UP) return false;
-        if (mDownStart != DockSwipePolicy.Start.APPS_ROW) return mDownKeyUp;
-        return mReplyEnabled && QuickReplyGesture.startsOn(mDownPackage, dockDots()) && replyClaims();
     }
 
     /** Which way {@code step} on a drag's axis goes, as the navigation glyph points. */
@@ -8287,8 +8280,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The last touch's raw position, for a carry that flies back when the placement ends it. */
     private float mLastRawX;
     private float mLastRawY;
-    /** The placement changed under the finger: the rest of its stream is swallowed. */
-    private boolean mTouchSpent;
 
     /**
      * The placement changed (another layout, another keyboard state, an empty Dock): every gesture
@@ -8297,12 +8288,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     private void cancelGestures() {
         cancelButton();
-        boolean live = mItemCarried && !mItemRows || mDownOnButtons || mTurning || mTouch != TOUCH_NONE || mPaging || mAzUp
-            || mMarkHeld || mPinCarry.held() || mPinCarry.lifted();
-        mDownOnButtons = false;
+        boolean live = mItemCarried && !mItemRows || mFinger.live() || mTurning || mPinCarry.held() || mPinCarry.lifted();
         if (!mItemRows) endItemCarry(true);
         endGestures();
-        if (live) mTouchSpent = true;
+        if (live) mFinger.spend();
     }
 
     /** Ends every gesture of the bar's own touch: a cancelled stream, or a placement that changed. */
@@ -8310,27 +8299,20 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         navRelease();
         removeCallbacks(mHold);
         dropHint();
-        mReplyArmed = false;
+        DockFinger.Owner had = mFinger.owner();
+        mFinger.letGo();
         if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
             mListener.onPinnedAppCarryEnd(mLastRawX, mLastRawY, true);
         }
         mPinCarry.ended();
         mSlide.cancel();
         endPagesDrag(0f);
-        mTouch = TOUCH_NONE;
         reelCancel();
         pressOut();
-        if (mPaging) {
-            // A cancelled swipe goes back to the page it left.
-            mPaging = false;
-            setAppPage(mAppPage, true);
-        }
-        mMarkHeld = false;
+        // A cancelled swipe goes back to the page it left.
+        if (had == DockFinger.Owner.PAGES) setAppPage(mAppPage, true);
         endCarry();
-        if (mAzUp) {
-            mAzUp = false;
-            mListener.onAzCancel();
-        }
+        if (had == DockFinger.Owner.LETTERS) mListener.onAzCancel();
     }
 
     /**
@@ -8338,90 +8320,92 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * hold it, and the tap that would follow is spent.
      */
     private void fireHold() {
-        mDownHeld = true;
+        DockFinger finger = mFinger;
+        finger.held = true;
         navRelease();
-        if (mTouch == TOUCH_MARKS) {
-            int index = mTouchIndex;
+        if (finger.owner() != DockFinger.Owner.ITEM) return;
+        if (finger.on(DockFinger.On.MARKS)) {
+            int index = finger.index;
             if (!pipShown(index) || mSlide.sliding()) return;
             if (!mListener.markCarries(index)) {
                 // A window's mark: its hold opens its card and the rest of the touch is spent.
-                mTouch = TOUCH_NONE;
+                finger.letGo();
                 mSlide.cancel();
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 mListener.onMarkHeld(this, index, markCell(index));
                 return;
             }
-            mMarkHeld = true;
+            finger.takeMark();
             // The tap that would follow is spent; the finger now carries the mark if it moves.
             mSlide.cancel();
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             mListener.onMarkHeld(this, index, markCell(index));
             return;
         }
-        if (mTouch == TOUCH_TOOL) {
+        if (finger.hasTool()) {
             // With the hints off a tool has no hold: a late lift still taps it.
-            if (!mHints || mTouchIndex >= mToolOrder.size()) {
-                mDownHeld = false;
+            if (!mHints || finger.index >= mToolOrder.size()) {
+                finger.held = false;
                 return;
             }
-            mHintTool = mTouchIndex;
-            mHeldCell.set(mToolCells.get(mTouchIndex));
-            raiseHint(toolButton(mTouchIndex));
+            mHintTool = finger.index;
+            mHeldCell.set(mToolCells.get(finger.index));
+            raiseHint(toolButton(finger.index));
             if (!mHintUp) {
                 mHintTool = -1;
                 return;
             }
             // Pressing Search is the A–Z rail's door too: a finger that rests there before it slides
             // up still raises the rail, so its press goes on under the hint.
-            if (mDownOnSearch) mSearchHeld = true;
-            else mTouch = TOUCH_NONE;
+            if (!finger.on(DockFinger.On.SEARCH)) finger.letGo();
             syncToolPress();
             return;
         }
         // The Dock's empty room, the marks', another Workspace's number and Home's badge have no hold
         // of their own: theirs is the Dock's, Overview.
-        if (mTouch == TOUCH_BAR || mTouch == TOUCH_MARK_ROW || mTouch == TOUCH_WORKSPACE
-                || (mTouch == TOUCH_BADGE && !badgeHoldable())) {
+        if (finger.on(DockFinger.On.BAR) || finger.on(DockFinger.On.MARK_ROW) || finger.on(DockFinger.On.WORKSPACE)
+                || (finger.on(DockFinger.On.BADGE) && !badgeHoldable())) {
             if (!mOverviewTap) {
-                mDownHeld = false;
+                finger.held = false;
                 return;
             }
-            mTouch = TOUCH_NONE;
+            finger.letGo();
             mReelTouch = false;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             mListener.onOverviewAsked();
             return;
         }
-        if (mTouch == TOUCH_BADGE) {
-            mTouch = TOUCH_NONE;
+        if (finger.on(DockFinger.On.BADGE)) {
+            finger.letGo();
             mReelTouch = false;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             mListener.onPlaceHeld(this);
             return;
         }
-        if (mTouch == TOUCH_READING) {
-            mTouch = TOUCH_NONE;
+        if (finger.on(DockFinger.On.READING)) {
+            finger.letGo();
             // The clock, the notifications mark and the text size have no popover.
-            if (mReadingGlyph == null) return;
+            ReadingKind kind = mItemTouched == null ? null : StatusItemCells.kindOf(mItemTouched.block);
+            if (kind == null) return;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            holdItem(mItemTouched, mReadingGlyph);
+            holdItem(mItemTouched, kind);
             return;
         }
-        if (mTouch == TOUCH_FREQUENT) {
+        if (finger.on(DockFinger.On.FREQUENT)) {
             holdFrequent();
             return;
         }
-        if (mTouch != TOUCH_PINNED || mTouchIndex < 0) return;
+        if (!finger.on(DockFinger.On.PINNED)) return;
         // A match is not a pin: its hold has no card, and it is never lifted.
         if (mSearchShown) return;
-        int index = mTouchIndex;
-        mTouch = TOUCH_NONE;
+        int index = finger.index;
+        finger.letGo();
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         // On the deck the finger stays the icon's: a move past the lift distance lifts it. On the
         // top row the hold is the pin's menu alone: a carry belongs to the Dock's own deck.
         if (mDeckShown && mTopSpot == null) mPinCarry.longPress();
         else mPinCarry.cancel();
-        mHeldPin = mPinnedFirst + index;
+        finger.heldApp = mPinnedFirst + index;
         Rect held = new Rect();
         heldRect(mPinnedCells.get(index), held);
         mListener.onPinnedAppHeld(this, mPinnedFirst + index, held);
@@ -8429,15 +8413,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The hold on a frequent app lasted: its menu opens, and in the Dock a move now carries it. */
     private void holdFrequent() {
-        int index = mTouchIndex;
-        PinnedApp app = mDownFrequent;
-        mTouch = TOUCH_NONE;
+        int index = mFinger.index;
+        PinnedApp app = mFinger.frequent;
+        mFinger.letGo();
         if (app == null || app.entry == null || index < 0 || index >= mFrequent.cells.size()) return;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         if (mFrequent.onDeck() && mTopSpot == null) mPinCarry.longPress();
         else mPinCarry.cancel();
-        mHeldPin = index;
-        mHeldFrequent = true;
+        mFinger.heldApp = index;
         Rect held = new Rect();
         heldRect(mFrequent.cells.get(index), held);
         mListener.onFrequentAppHeld(this, app.entry, held);
@@ -8450,12 +8433,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     private void carry(@NonNull MotionEvent event, float x, float y) {
         if (mCarried < 0) {
-            if (Math.hypot(x - mDownX, y - mDownY) <= mTouchSlop) return;
+            if (!mFinger.moved(x, y)) return;
             ControlBarRows rows = mRows;
-            if (rows == null || mTouchIndex < 0 || mTouchIndex >= rows.marks.size()) return;
-            mCarried = rows.marks.get(mTouchIndex).target;
-            mCarriedIndex = mTouchIndex;
-            mReorderAsked = mTouchIndex;
+            if (rows == null || mFinger.index < 0 || mFinger.index >= rows.marks.size()) return;
+            mCarried = rows.marks.get(mFinger.index).target;
+            mCarriedIndex = mFinger.index;
+            mReorderAsked = mFinger.index;
             mListener.onMarkDragStart(mCarriedIndex);
             invalidate();
         }
@@ -8544,7 +8527,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /**
      * A tap on status item {@code item} at {@code (x, y)}: Now playing's buttons act and elsewhere
      * play or pause, and with its scrolling title it opens its card; a notification line opens its notification and elsewhere the notifications;
-     * Text size steps the text; the Assistant's opens its page or its question; a reading opens its page of the popover. The clock does nothing.
+     * Text size steps the text; the Assistant's has buttons of its own; a reading opens its page of the popover. The clock does nothing.
      */
     private void tapItem(@NonNull StatusItemCells.Cell item, float x, float y) {
         com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
@@ -8558,7 +8541,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.MODEL) {
             mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(MODEL_ACTION), false);
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
-            mListener.onAssistant(this);
+            mListener.onAssistant(this, mAssistantDrawer.tapAt(item.drawn, item.widthDp, item.lines, x, y), mAssistantDrawer.value());
         } else if (kind != null) {
             mListener.onReading(this, kind);
         }
@@ -9161,7 +9144,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // The carrying finger lifted first: the pin goes where it is, the rest is swallowed.
             mPinCarry.release(com.termux.app.launcher.items.carry.Carry.Release.NOWHERE, true);
             mPinCarry.ended();
-            mTouch = TOUCH_NONE;
             mListener.onPinnedAppCarryEnd(rawXOf(event, index), rawYOf(event, index), false);
         }
         return true;
@@ -9197,18 +9179,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return;
         }
         int distance = com.termux.app.launcher.widget.HomeIconLift.liftDistancePx(mTouchSlop);
-        boolean past = com.termux.app.launcher.widget.HomeIconLift.pastLiftDistance(x - mDownX,
-            y - mDownY, distance);
+        boolean past = com.termux.app.launcher.widget.HomeIconLift.pastLiftDistance(x - mFinger.x,
+            y - mFinger.y, distance);
         if (mPinCarry.move(true, past) != com.termux.app.launcher.items.carry.Carry.Effect.LIFT) {
             return;
         }
-        if (mHeldFrequent) {
+        if (mFinger.on(DockFinger.On.FREQUENT)) {
             liftFrequent(event, x, y);
             return;
         }
-        int local = mHeldPin - mPinnedFirst;
-        Drawable picture = local >= 0 && local < mPinnedCells.size() && mHeldPin < mPinned.size()
-            ? liftPicture(mHeldPin) : null;
+        int local = mFinger.heldApp - mPinnedFirst;
+        Drawable picture = local >= 0 && local < mPinnedCells.size() && mFinger.heldApp < mPinned.size()
+            ? liftPicture(mFinger.heldApp) : null;
         if (picture == null) {
             mPinCarry.liftFailed();
             return;
@@ -9220,7 +9202,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float dy = cell.centerY() - size / 2f - y;
         pressOut();
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-        if (!mListener.onPinnedAppLift(mHeldPin, picture, size, dx, dy, event.getRawX(),
+        if (!mListener.onPinnedAppLift(mFinger.heldApp, picture, size, dx, dy, event.getRawX(),
                 event.getRawY())) {
             mPinCarry.liftFailed();
         }
@@ -9228,19 +9210,19 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The held frequent app's finger went past the lift distance: a copy of it is carried. */
     private void liftFrequent(@NonNull MotionEvent event, float x, float y) {
-        PinnedApp app = mFrequent.app(mHeldPin);
+        PinnedApp app = mFrequent.app(mFinger.heldApp);
         // A new ranking under the finger may have put another app there: that one is not carried.
-        Drawable picture = app == null || mDownFrequent == null
-            || !java.util.Objects.equals(app.key(), mDownFrequent.key()) ? null : mFrequent.picture(mHeldPin);
+        Drawable picture = app == null || mFinger.frequent == null
+            || !java.util.Objects.equals(app.key(), mFinger.frequent.key()) ? null : mFrequent.picture(mFinger.heldApp);
         if (picture == null) {
             mPinCarry.liftFailed();
             return;
         }
-        RectF cell = mFrequent.cells.get(mHeldPin);
+        RectF cell = mFrequent.cells.get(mFinger.heldApp);
         int size = mFrequent.iconPx();
         pressOut();
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-        if (!mListener.onFrequentAppLift(mHeldPin, picture, size, cell.centerX() - size / 2f - x,
+        if (!mListener.onFrequentAppLift(mFinger.heldApp, picture, size, cell.centerX() - size / 2f - x,
                 cell.centerY() - size / 2f - y, event.getRawX(), event.getRawY())) {
             mPinCarry.liftFailed();
         }
@@ -9468,7 +9450,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void startPaging(float x) {
         stopPageAnimation();
         mPagePos = mAppPage;
-        mPaging = true;
         mPageLineLight.hold();
         mPageStartX = x;
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
@@ -9604,10 +9585,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     static final int WORKSPACE_BASE = 7000;
     /** The capsule's "..." cell for Workspaces that did not fit: the Switcher's tap. */
     static final int WORKSPACES_MORE_NODE = 6001;
+    /** The Assistant's icon before a Workspace's window marks. */
+    static final int ASSISTANT_NODE = 6002;
     /** How many ids each of those bases spans. */
     static final int NODE_SPAN = 1000;
     /** A status item (a reading, the clock, Now playing...), from this id on, in placed order. */
     static final int ITEM_BASE = 8000;
+    /** A button of the Assistant's widget, which is one of those items: this id and which {@link DockAssistant.Tap} it is. */
+    static final int ASSISTANT_BASE = 8500;
     /** A Dock button of the button rows (ADR 0051), from this id on, in placed order. */
     static final int BUTTON_BASE = 9000;
     /** An app of the Frequent apps item, from this id on, in its places' order. */
@@ -9718,11 +9703,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             int mark = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
             if (mark >= 0) return mark;
         }
+        if (mAssistantMark.contains(x, y)) return ASSISTANT_NODE;
         // The capsule's own node: what is left of it once its pips and numbers have answered.
         if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
         if (!mStaged) {
             for (int i = 0; i < mStatusItems.count() && i < NODE_SPAN; i++) {
-                if (mStatusItems.get(i).rect.contains(x, y)) return ITEM_BASE + i;
+                StatusItemCells.Cell cell = mStatusItems.get(i);
+                if (!cell.rect.contains(x, y)) continue;
+                if (cell.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                    DockAssistant.Tap tap = mAssistantDrawer.tapAt(cell.drawn, cell.widthDp, cell.lines, x, y);
+                    if (assistantTaps().contains(tap)) return ASSISTANT_BASE + tap.ordinal();
+                }
+                return ITEM_BASE + i;
             }
         }
         int button = hit(mButtonCells, x, y);
@@ -9758,6 +9750,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return getContext().getString(R.string.dock_button_text_field);
         }
         return nameOf(tap);
+    }
+
+    /** The icon of the app {@code act} opens ({@link DockButtonArt#elsewhere}). */
+    @Nullable
+    android.graphics.drawable.Drawable appIcon(@NonNull com.termux.app.controlbar.dock.DockAct act, @NonNull Runnable loaded) {
+        return mButtonArt.elsewhere(act, loaded);
     }
 
     /** What {@code act} is called, in a hint and aloud: an app by its own name, a key in words. */
@@ -9916,6 +9914,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (id == RUN_MORE_NODE) {
             return mRunMore.isEmpty() ? null : context.getString(R.string.control_bar_more_apps);
         }
+        if (id == ASSISTANT_NODE) {
+            return mAssistantMark.isEmpty() ? null : context.getString(R.string.control_bar_assistant_page);
+        }
         if (id == WORKSPACES_MORE_NODE) {
             return mCapsule.hiddenNumbers <= 0 ? null : context.getResources().getQuantityString(
                 R.plurals.control_bar_workspaces_hidden, mCapsule.hiddenNumbers, mCapsule.hiddenNumbers);
@@ -9930,6 +9931,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 state == com.termux.app.terminal.WindowStateMark.FINISHED
                     ? R.string.window_state_finished : R.string.window_state_attention));
         }
+        DockAssistant.Tap tap = assistantTapOf(id);
+        if (tap != null) return mAssistantDrawer.nameOf(tap);
         if (isItemNode(id)) {
             StatusItemCells.Cell item = itemOfNode(id);
             if (item == null) return null;
@@ -9976,11 +9979,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mListener.onOverviewAsked();
             return true;
         }
+        if (id == ASSISTANT_NODE) {
+            mListener.onAssistantMark();
+            return true;
+        }
         if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
             mListener.onWorkspace(mCapsule.numberOf(id - WORKSPACE_BASE));
             return true;
         }
         if (isButtonNode(id)) return performButton(id - BUTTON_BASE, false, false);
+        DockAssistant.Tap tap = assistantTapOf(id);
+        if (tap != null) {
+            mItemTouched = assistantCell();
+            mListener.onAssistant(this, tap, mAssistantDrawer.value());
+            return true;
+        }
         if (isItemNode(id)) {
             StatusItemCells.Cell item = itemOfNode(id);
             if (item == null) return false;
@@ -9992,6 +10005,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 DockMediaActs.run(DockMediaLayout.Target.ELSEWHERE, playing);
             } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
                 mListener.onNotifications(null);
+            } else if (item.block == com.termux.app.controlbar.dock.DockBlock.ASSISTANT) {
+                mListener.onAssistant(this, mAssistantDrawer.main(item.drawn, item.widthDp, item.lines), mAssistantDrawer.value());
             } else {
                 tapItem(item, item.rect.centerX(), item.rect.centerY());
             }
@@ -10018,6 +10033,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Nullable
     private RectF boundsOf(int id) {
         if (isButtonNode(id)) return id - BUTTON_BASE < mButtonCells.size() ? mButtonCells.get(id - BUTTON_BASE) : null;
+        DockAssistant.Tap tap = assistantTapOf(id);
+        if (tap != null) return mAssistantDrawer.rectOf(tap);
         if (isItemNode(id)) {
             StatusItemCells.Cell item = itemOfNode(id);
             return item == null ? null : item.rect;
@@ -10029,6 +10046,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         if (id == RUN_MORE_NODE) return mRunMore.isEmpty() ? null : mRunMore;
         if (id == WORKSPACES_MORE_NODE) return mCapsule.hiddenNumbers > 0 ? mCapsule.ellipsis : null;
+        if (id == ASSISTANT_NODE) return mAssistantMark.isEmpty() ? null : mAssistantMark;
         if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
             int index = id - WORKSPACE_BASE;
             return index < mCapsule.cells.size() ? mCapsule.cells.get(index) : null;
@@ -10106,6 +10124,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         protected void getVisibleVirtualViews(List<Integer> ids) {
             // Staged for the Dock editor: its overlay stands over the bar, which has no nodes.
             if (mStaged) return;
+            if (!mAssistantMark.isEmpty()) ids.add(ASSISTANT_NODE);
             for (int i = 0; i < mStrip.count(); i++) ids.add(mPipFirst + i);
             for (int i = 0; i < mCapsule.cells.size(); i++) ids.add(WORKSPACE_BASE + i);
             if (mCapsule.hiddenNumbers > 0) ids.add(WORKSPACES_MORE_NODE);
@@ -10114,6 +10133,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             for (int i = 0; i < mFrequent.cells.size(); i++) ids.add(FREQUENT_BASE + i);
             for (int i = 0; i < mButtonItems.size() && i < NODE_SPAN; i++) ids.add(BUTTON_BASE + i);
             for (int i = 0; i < mStatusItems.count() && i < NODE_SPAN; i++) ids.add(ITEM_BASE + i);
+            for (DockAssistant.Tap each : assistantTaps()) ids.add(ASSISTANT_BASE + each.ordinal());
             if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
             if (deckNodeShown()) ids.add(DECK_NODE);
             if ((badgeHoldable() || badgeTappable())) ids.add(BADGE_NODE);

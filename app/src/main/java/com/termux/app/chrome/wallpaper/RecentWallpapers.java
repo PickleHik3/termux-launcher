@@ -13,7 +13,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
@@ -246,16 +245,6 @@ public final class RecentWallpapers {
             }
             //noinspection ResultOfMethodCallIgnored
             f.delete();
-        }
-    }
-
-    /** Copies {@code from} to {@code to}, replacing it. */
-    static void copy(@NonNull File from, @NonNull File to) throws IOException {
-        try (InputStream in = new FileInputStream(from); OutputStream out = new FileOutputStream(to, false)) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
-            out.flush();
         }
     }
 

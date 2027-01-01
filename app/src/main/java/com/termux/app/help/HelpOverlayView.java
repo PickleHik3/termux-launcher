@@ -2,7 +2,6 @@ package com.termux.app.help;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.DashPathEffect;
@@ -37,6 +36,7 @@ import com.termux.R;
 import com.termux.app.ReducedMotion;
 import com.termux.app.notice.TerminalDress;
 import com.termux.app.page.PageAccent;
+import com.termux.shared.theme.NightMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -1029,8 +1029,7 @@ public final class HelpOverlayView extends FrameLayout {
      * their own screen — and the wash is light on a light screen and dark on a dark one.
      */
     private boolean lightMode() {
-        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-            != Configuration.UI_MODE_NIGHT_YES;
+        return !NightMode.isNight(getContext());
     }
 
     /** The room the toolbar and the card may use: the screen, less the system bars. */

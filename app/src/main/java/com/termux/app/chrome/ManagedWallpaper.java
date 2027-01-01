@@ -80,24 +80,45 @@ public final class ManagedWallpaper {
      * id is stored after a set that touched the lock screen, and after a Home-only set while the
      * lock screen was still ours, so a lock wallpaper set by another app is told apart from ours
      * and stays told apart until a Lock choice is applied.
+     *
+     * @param kind what the picture is on Home: Android then gets the part Home page 1 shows ({@link HomeViewPolicy}).
+     *             Null for one that is the lock screen's alone, which gets it as it was framed
      */
     public static boolean apply(@NonNull Context context, @NonNull WallpaperManager wallpaperManager,
                                 @NonNull Uri source, int wallpaperFlags, int portraitWidth,
-                                int portraitHeight, @Nullable TermuxAppSharedPreferences preferences) {
+                                int portraitHeight, @Nullable TermuxAppSharedPreferences preferences,
+                                @Nullable HomeViewPolicy.Kind kind) {
+        return apply(context, wallpaperManager, source, wallpaperFlags, portraitWidth, portraitHeight, preferences,
+            kind, true);
+    }
+
+    /**
+     * As {@link #apply}, for a photo on the phone's Home while the launcher goes on wearing one of
+     * its own: the launcher's copies, its mark and its colours stay as they are.
+     */
+    public static boolean applyBehind(@NonNull Context context, @NonNull WallpaperManager wallpaperManager,
+                                      @NonNull Uri source, int wallpaperFlags, int portraitWidth,
+                                      int portraitHeight, @Nullable TermuxAppSharedPreferences preferences) {
+        return apply(context, wallpaperManager, source, wallpaperFlags, portraitWidth, portraitHeight, preferences,
+            HomeViewPolicy.Kind.PLAIN_PHOTO, false);
+    }
+
+    private static boolean apply(@NonNull Context context, @NonNull WallpaperManager wallpaperManager,
+                                 @NonNull Uri source, int wallpaperFlags, int portraitWidth,
+                                 int portraitHeight, @Nullable TermuxAppSharedPreferences preferences,
+                                 @Nullable HomeViewPolicy.Kind kind, boolean onLauncherToo) {
         Rect fullImage = fullImageBounds(context, source);
-        // The home view when the picture has a record, so the lock screen shows what Home page 1
-        // shows; a picture with none keeps getting its centre (ADR 0047).
-        Rect centre = systemPart(fullImage, recordOf(source, fullImage), portraitWidth,
-            portraitHeight);
         TermuxAppSharedPreferences lockPrefs = preferences != null ? preferences
             : TermuxAppSharedPreferences.build(context, false);
+        Rect centre = systemPart(fullImage, recordOf(source, fullImage), kind, kind != null && HomeViewPolicy.moves(context),
+            portraitWidth, portraitHeight);
         boolean lockWasOurs = lockPrefs == null
             || lockIdUnchanged(lockPrefs.getManagedWallpaperLockId(), currentLockWallpaperId(context));
         try {
             if (!setCentre(context, wallpaperManager, source, fullImage, centre, wallpaperFlags)) {
                 return false;
             }
-            if ((wallpaperFlags & WallpaperManager.FLAG_SYSTEM) != 0) {
+            if (onLauncherToo && (wallpaperFlags & WallpaperManager.FLAG_SYSTEM) != 0) {
                 // The exported and exact copies are the home screen's picture; a lock-only set
                 // (the Lock slot) leaves them alone. A Layered photo ends before its picture is
                 // replaced; applying one records its id again once this returns.
@@ -124,10 +145,10 @@ public final class ManagedWallpaper {
     /**
      * The launcher's own picture only: {@code source} (a picture {@link #stageSource} staged)
      * becomes the exact copy and the exported copy, exactly as a Home set makes them, and is
-     * marked app-only. Android's home and lock wallpapers are not touched. The stored system id is
-     * cleared, since the exact copy is no longer the phone's picture, and the picture's Material
-     * seed is stored; the mark is written last, so a reader that sees it finds the copy (and the
-     * seed) already there. Blocking; call it off the main thread.
+     * marked app-only. Android's home and lock wallpapers are not touched. The picture's Material
+     * seed is stored before the mark, so a reader that sees it finds the copy (and the seed)
+     * already there, and the stored system id is cleared, since the exact copy is no longer the
+     * phone's picture. Blocking; call it off the main thread.
      *
      * @return false when the staged picture could not become the exact copy
      */
@@ -143,12 +164,11 @@ public final class ManagedWallpaper {
                 Logger.logError(LOG_TAG, "The app-only picture did not become the exact copy");
                 return false;
             }
-            preferences.setManagedWallpaperSystemId(TERMUX_APP.DEFAULT_VALUE_MANAGED_WALLPAPER_SYSTEM_ID);
             // The picture's Material seed, taken here on the worker from a small decode so no
             // activity creation ever decodes it; before the mark, so a theme that sees the mark
             // finds the seed beside it.
             com.termux.app.theme.AppOnlyWallpaperColors.takeAndStoreSeed(context, preferences);
-            preferences.setWallpaperAppOnly(true);
+            markAppOnly(preferences);
             return true;
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to keep the app-only wallpaper", e);
@@ -157,11 +177,21 @@ public final class ManagedWallpaper {
     }
 
     /**
+     * The exact copy is the launcher's own from here on: the mark first, then the phone's id goes. A
+     * redraw between the two in the other order found the picture to be neither's, and asked the
+     * phone for its wallpaper, with the card that offers to allow it (2026-12-31).
+     */
+    private static void markAppOnly(@NonNull TermuxAppSharedPreferences preferences) {
+        preferences.setWallpaperAppOnly(true);
+        preferences.setManagedWallpaperSystemId(TERMUX_APP.DEFAULT_VALUE_MANAGED_WALLPAPER_SYSTEM_ID);
+    }
+
+    /**
      * A picture tried on the launcher's own screen before it is set ({@code PendingWallpaper}):
      * the staged {@code source} becomes the exact copy and is marked app-only, as {@link
      * #applyAppOnly} does, but nothing else moves: no exported background copy, no end to a Layered
-     * photo, and the Android wallpaper is not touched. The caller keeps what it must put back. The
-     * mark is written last. Blocking; call it off the main thread.
+     * photo, and the Android wallpaper is not touched. The caller keeps what it must put back.
+     * Blocking; call it off the main thread.
      *
      * @return false when the staged picture could not become the exact copy
      */
@@ -175,9 +205,8 @@ public final class ManagedWallpaper {
                 Logger.logError(LOG_TAG, "The previewed picture did not become the exact copy");
                 return false;
             }
-            preferences.setManagedWallpaperSystemId(TERMUX_APP.DEFAULT_VALUE_MANAGED_WALLPAPER_SYSTEM_ID);
             com.termux.app.theme.AppOnlyWallpaperColors.takeAndStoreSeed(context, preferences);
-            preferences.setWallpaperAppOnly(true);
+            markAppOnly(preferences);
             return true;
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to preview the wallpaper in the launcher", e);
@@ -199,8 +228,10 @@ public final class ManagedWallpaper {
         Uri staged = stageSource(context, exact);
         if (staged == null) return false;
         int[] portrait = portraitSize(context);
-        return apply(context, WallpaperManager.getInstance(context), staged, FLAGS_LOCK,
-            portrait[0], portrait[1], null);
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
+        // As Home shows it, so unlocking does not shift it.
+        return apply(context, WallpaperManager.getInstance(context), staged, FLAGS_LOCK, portrait[0], portrait[1],
+            null, prefs == null ? HomeViewPolicy.Kind.PLAIN_PHOTO : HomeViewPolicy.kindOf(prefs.getSharedPreferences()));
     }
 
     /**
@@ -272,6 +303,17 @@ public final class ManagedWallpaper {
             record == null ? null : record.home, portraitWidth, portraitHeight, part);
         Rect out = new Rect(part[0], part[1], part[2], part[3]);
         return out.equals(fullImage) ? fullImage : out;
+    }
+
+    /**
+     * {@link #systemPart(Rect, WallCanvasRecord, int, int)} for a picture that becomes Home's: the part Home page 1
+     * shows of it, larger where it {@code moves} ({@link HomeViewPolicy#shown}), so unlocking does not shift it.
+     */
+    @Nullable
+    static Rect systemPart(@Nullable Rect fullImage, @Nullable WallCanvasRecord record, @Nullable HomeViewPolicy.Kind kind,
+                           boolean moves, int portraitWidth, int portraitHeight) {
+        return systemPart(fullImage, fullImage == null || kind == null ? record : HomeViewPolicy.shown(kind, moves, record,
+            fullImage.width(), fullImage.height(), portraitWidth, portraitHeight), portraitWidth, portraitHeight);
     }
 
     /** The record beside a staged picture, when the source is a file that has one that fits. */

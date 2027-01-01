@@ -2,6 +2,7 @@ package com.termux.app.assistant.link;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
@@ -75,7 +76,7 @@ public class AgentLinkTest {
     }
 
     private AgentLink link(CodingAgent agent, TapedAgent tape, @Nullable String model) throws Exception {
-        return AgentLink.start(agent, new File("/bin/" + agent.program), new File("/work"), model, null, own.getRoot(), null, tape, Process::destroy);
+        return AgentLink.start(agent, new File("/bin/" + agent.program), new File("/work"), model, null, null, own.getRoot(), null, tape, Process::destroy);
     }
 
     /** As the tapes have it: a look, a command, a file, and the last words. */
@@ -145,10 +146,22 @@ public class AgentLinkTest {
         isRefused(CodingAgent.CODEX, null, "Deleted, or not.");
     }
 
+    /** A quick one gives its conversation's name before the first message goes out. It was lost then, and the chat began anew later. */
+    @Test
+    public void aNameGivenBeforeTheFirstMessageIsKept() throws Exception {
+        TapedAgent tape = new TapedAgent("codex-make");
+        AgentLink link = link(CodingAgent.CODEX, tape, null);
+        Thread.sleep(300);
+        Notes notes = new Notes(true);
+        assertEquals(AgentEnd.How.DONE, link.turn("MAKE the files", notes).how);
+        assertFalse(notes.session.isEmpty());
+        link.close();
+    }
+
     /** Keys for a program that runs come with that program's command: allowing it again would allow whatever they say. */
     @Test
     public void codexTypesNothingIntoWhatRuns() throws Exception {
-        CodexWire wire = new CodexWire(new AgentWire.Start(new File("/work"), null, null, 0, null));
+        CodexWire wire = new CodexWire(new AgentWire.Start(new File("/work"), null, null, null, 0, null));
         List<JSONObject> told = new ArrayList<>();
         wire.out = told::add;
         Notes notes = new Notes(true);
@@ -225,10 +238,10 @@ public class AgentLinkTest {
     @Test
     public void theyAreStartedSoThatTheyAsk() throws Exception {
         TapedAgent claude = new TapedAgent("claude-make");
-        AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/work"), "opus", "s1", own.getRoot(), null, claude, Process::destroy).close();
+        AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/work"), "opus", "xhigh", "s1", own.getRoot(), null, claude, Process::destroy).close();
         String said = String.join(" ", claude.argv);
         assertTrue(said, said.startsWith("/bin/claude -p ") && said.contains("--permission-prompt-tool stdio --permission-mode default")
-            && said.contains("{\"permissions\":{\"ask\":[\"Bash\",\"Write\",\"Edit\",\"MultiEdit\",\"NotebookEdit\",\"mcp__*\"]}}") && said.endsWith("--model opus --resume s1"));
+            && said.contains("{\"permissions\":{\"ask\":[\"Bash\",\"Write\",\"Edit\",\"MultiEdit\",\"NotebookEdit\",\"mcp__*\"]}}") && said.endsWith("--model opus --effort xhigh --resume s1"));
         // In a terminal it would type into a program that runs, unasked.
         TapedAgent codex = new TapedAgent("codex-make");
         link(CodingAgent.CODEX, codex, null).close();
@@ -269,13 +282,13 @@ public class AgentLinkTest {
 
     private TapedAgent started(CodingAgent agent, @Nullable String told) throws Exception {
         TapedAgent tape = new TapedAgent(agent.program + "-make");
-        AgentLink.start(agent, new File("/bin/" + agent.program), new File("/work"), null, null, own.getRoot(), told, tape, Process::destroy).close();
+        AgentLink.start(agent, new File("/bin/" + agent.program), new File("/work"), null, null, null, own.getRoot(), told, tape, Process::destroy).close();
         return tape;
     }
 
     /** What Codex's conversation begins with, once it has said {@code settings} of the user's. */
     private static String codexIsTold(@Nullable String told, @Nullable String settings) throws Exception {
-        CodexWire wire = new CodexWire(new AgentWire.Start(new File("/work"), null, null, 0, told));
+        CodexWire wire = new CodexWire(new AgentWire.Start(new File("/work"), null, null, null, 0, told));
         List<JSONObject> sent = new ArrayList<>();
         wire.out = sent::add;
         wire.open();
@@ -292,17 +305,40 @@ public class AgentLinkTest {
     @Test
     public void aProgramThatEndsAtOnceSaysWhy() throws Exception {
         Process dies = new ProcessBuilder("sh", "-c", "echo 'Please sign in first' >&2; exit 1").start();
-        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, own.getRoot(), null, (argv, folder, more) -> dies, Process::destroy);
+        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, null, own.getRoot(), null, (argv, folder, more) -> dies, Process::destroy);
         AgentEnd end = link.turn("Hello", new Notes(true));
         assertEquals(AgentEnd.How.FAILED, end.how);
         assertEquals("Please sign in first", end.why);
         assertFalse(link.alive());
     }
 
+    /** Its output stays open: what it started still holds it. */
+    @Test
+    public void oneThatEndedAndLeftSomethingRunningIsNotAlive() throws Exception {
+        Process leaves = new ProcessBuilder("sh", "-c", "sleep 20 & exit 0").start();
+        List<Process> killed = new java.util.concurrent.CopyOnWriteArrayList<>();
+        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, null, own.getRoot(), null, (argv, folder, more) -> leaves, killed::add);
+        assertTrue(leaves.waitFor(10, java.util.concurrent.TimeUnit.SECONDS));
+        assertFalse(link.alive());
+        assertEquals("what it left ends too", Collections.singletonList(leaves), killed);
+    }
+
+    /** Its output has ended before anybody asks: what it started does not hold it. */
+    @Test
+    public void whatAnEndedOneLeftEndsAlsoOnceItsEndWasRead() throws Exception {
+        Process leaves = new ProcessBuilder("sh", "-c", "sleep 20 >/dev/null 2>&1 & exit 0").start();
+        List<Process> killed = new java.util.concurrent.CopyOnWriteArrayList<>();
+        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, null, own.getRoot(), null, (argv, folder, more) -> leaves, killed::add);
+        assertEquals(AgentEnd.How.FAILED, link.turn("Hello", new Notes(true)).how);
+        killed.clear();
+        assertFalse(link.alive());
+        assertEquals(Collections.singletonList(leaves), killed);
+    }
+
     @Test
     public void oneThatDoesNotStopIsEnded() throws Exception {
         Process deaf = new ProcessBuilder("sh", "-c", "cat >/dev/null").start();
-        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, own.getRoot(), null, (argv, folder, more) -> deaf, Process::destroy);
+        AgentLink link = AgentLink.start(CodingAgent.CLAUDE, new File("/bin/claude"), new File("/"), null, null, null, own.getRoot(), null, (argv, folder, more) -> deaf, Process::destroy);
         new Thread(() -> {
             try {
                 Thread.sleep(300L);
@@ -314,5 +350,136 @@ public class AgentLinkTest {
         assertEquals(AgentEnd.How.STOPPED, link.turn("Hello", new Notes(true)).how);
         assertFalse(link.alive());
         assertEquals(Collections.emptyList(), new Notes(true).heard());
+    }
+
+    /** Told to it once its conversation stands, before the question; what it does not know of an effort changes nothing. */
+    @Test
+    public void openCodeIsToldItsModelAndEffortInTheConversation() throws Exception {
+        OpenCodeWire wire = new OpenCodeWire(new AgentWire.Start(new File("/work"), "a/two", "high", "s1", 0, null), own.getRoot());
+        List<JSONObject> sent = new ArrayList<>();
+        wire.out = sent::add;
+        wire.open();
+        Notes notes = new Notes(true);
+        wire.ask("Hello");
+        assertNull(wire.read(answer(2, "result", "{}"), notes));
+        assertEquals("s1", notes.session);
+        JSONObject told = sent.get(sent.size() - 1);
+        assertEquals("session/set_config_option", told.getString("method"));
+        assertEquals("{\"configId\":\"model\",\"sessionId\":\"s1\",\"value\":\"a/two\"}", option(told));
+        assertNull(wire.read(answer(told.getInt("id"), "result", "{}"), notes));
+        told = sent.get(sent.size() - 1);
+        assertEquals("{\"configId\":\"effort\",\"sessionId\":\"s1\",\"value\":\"high\"}", option(told));
+        assertNull("it answers all the same", wire.read(answer(told.getInt("id"), "error", "{\"code\":-32602,\"message\":\"Invalid\"}"), notes));
+        assertEquals("session/prompt", sent.get(sent.size() - 1).getString("method"));
+    }
+
+    @Test
+    public void openCodeDoesNotGoOnWithAnotherModelThanTheOneChosen() throws Exception {
+        OpenCodeWire wire = new OpenCodeWire(new AgentWire.Start(new File("/work"), "a/gone", null, "s1", 0, null), own.getRoot());
+        List<JSONObject> sent = new ArrayList<>();
+        wire.out = sent::add;
+        wire.open();
+        wire.ask("Hello");
+        wire.read(answer(2, "result", "{}"), new Notes(true));
+        int said = sent.size();
+        AgentEnd end = wire.read(answer(sent.get(said - 1).getInt("id"), "error", "{\"code\":-32602,\"message\":\"No such model\"}"), new Notes(true));
+        assertEquals(AgentEnd.How.FAILED, end.how);
+        assertEquals("No such model", end.why);
+        assertEquals("and nothing was asked", said, sent.size());
+    }
+
+    /** A new one would begin at the lowest, and one that goes on would keep what was chosen before. */
+    @Test
+    public void openCodeIsToldThatNoEffortIsChosen() throws Exception {
+        for (String session : new String[] {null, "s1"}) {
+            OpenCodeWire wire = new OpenCodeWire(new AgentWire.Start(new File("/work"), "a/two", null, session, 0, null), own.getRoot());
+            List<JSONObject> sent = new ArrayList<>();
+            wire.out = sent::add;
+            wire.open();
+            // Its conversation may stand before anything is asked.
+            wire.read(answer(2, "result", "{\"sessionId\":\"s1\"}"), new Notes(true));
+            int said = sent.size();
+            wire.ask("Hello");
+            assertEquals("not said twice", said, sent.size());
+            if (session != null) wire.read(answer(sent.get(said - 1).getInt("id"), "result", "{}"), new Notes(true));
+            JSONObject told = sent.get(sent.size() - 1);
+            assertEquals("{\"configId\":\"effort\",\"sessionId\":\"s1\",\"value\":\"default\"}", option(told));
+            wire.read(answer(told.getInt("id"), "result", "{}"), new Notes(true));
+            assertEquals("session/prompt", sent.get(sent.size() - 1).getString("method"));
+        }
+    }
+
+    /** Its program is kept, and has not heard what it is to answer with. */
+    @Test
+    public void openCodeStoppedWhileItOpensAnswersTheNextMessage() throws Exception {
+        OpenCodeWire wire = new OpenCodeWire(new AgentWire.Start(new File("/work"), "a/two", "high", "s1", 0, null), own.getRoot());
+        List<JSONObject> sent = new ArrayList<>();
+        wire.out = sent::add;
+        wire.open();
+        wire.ask("Hello");
+        wire.interrupt();
+        assertEquals(AgentEnd.How.STOPPED, wire.read(answer(2, "result", "{}"), new Notes(true)).how);
+        wire.ask("Again");
+        assertEquals("a/two", sent.get(sent.size() - 1).getJSONObject("params").getString("value"));
+        wire.interrupt();
+        assertEquals(AgentEnd.How.STOPPED, wire.read(answer(sent.get(sent.size() - 1).getInt("id"), "result", "{}"), new Notes(true)).how);
+        wire.ask("Once more");
+        assertEquals("high", sent.get(sent.size() - 1).getJSONObject("params").getString("value"));
+        assertNull(wire.read(answer(sent.get(sent.size() - 1).getInt("id"), "result", "{}"), new Notes(true)));
+        JSONObject asked = sent.get(sent.size() - 1);
+        assertEquals("session/prompt", asked.getString("method"));
+        assertTrue(asked + "", asked.toString().contains("Once more"));
+    }
+
+    /** It would keep the level that was chosen before. */
+    @Test
+    public void piGoesBackToItsOwnEffort() throws Exception {
+        File home = own.newFolder("home"), settings = new File(home, ".pi/agent/settings.json");
+        assertFalse("a new one begins with its own", pi(null, null, home).contains("--thinking"));
+        assertEquals("medium", effort(pi(null, "s1", home)));
+        assertTrue(settings.getParentFile().mkdirs());
+        java.nio.file.Files.write(settings.toPath(), "{\"defaultThinkingLevel\":\"low\",\"modelThinkingLevels\":{\"a/two\":\"xhigh\"}}".getBytes());
+        assertEquals("xhigh", effort(pi(null, "s1", home)));
+        java.nio.file.Files.write(settings.toPath(), "{\"defaultThinkingLevel\":\"low\"}".getBytes());
+        assertEquals("low", effort(pi(null, "s1", home)));
+        java.nio.file.Files.write(settings.toPath(), "{\"defaultThinkingLevel\":\"--so\"}".getBytes());
+        assertEquals("medium", effort(pi(null, "s1", home)));
+        assertEquals("high", effort(pi("high", "s1", home)));
+    }
+
+    private static List<String> pi(@Nullable String effort, @Nullable String session, File home) {
+        return new PiWire(new AgentWire.Start(new File("/work"), "a/two", effort, session, 0, null), new File("/asks"), new File("/tells"), home).words();
+    }
+
+    private static String effort(List<String> words) {
+        return words.get(words.indexOf("--thinking") + 1);
+    }
+
+    private static JSONObject answer(int id, String what, String said) throws Exception {
+        return new JSONObject().put("id", id).put(what, new JSONObject(said));
+    }
+
+    private static String option(JSONObject told) throws Exception {
+        JSONObject has = told.getJSONObject("params"), out = new JSONObject();
+        for (String key : new java.util.TreeSet<>(Arrays.asList("configId", "sessionId", "value"))) out.put(key, has.get(key));
+        return out.toString().replace("\\/", "/");
+    }
+
+    @Test
+    public void howHardToThinkIsToldInEachOnesWay() throws Exception {
+        TapedAgent pi = new TapedAgent("pi-make");
+        AgentLink link = AgentLink.start(CodingAgent.PI, new File("/bin/pi"), new File("/work"), "openai/gpt", "minimal", null, own.getRoot(), null, pi, Process::destroy);
+        assertEquals("minimal", pi.argv.get(pi.argv.indexOf("--thinking") + 1));
+        assertTrue(link.answersWith("openai/gpt", "minimal"));
+        assertFalse("another takes another start", link.answersWith("openai/gpt", null));
+        link.close();
+        CodexWire codex = new CodexWire(new AgentWire.Start(new File("/work"), "gpt", "max", null, 0, null));
+        List<JSONObject> sent = new ArrayList<>();
+        codex.out = sent::add;
+        codex.open();
+        codex.read(new JSONObject("{\"id\":" + sent.get(sent.size() - 1).getInt("id") + ",\"result\":{\"thread\":{\"id\":\"t\"}}}"), new Notes(true));
+        codex.ask("Hello");
+        assertEquals("turn/start", sent.get(sent.size() - 1).getString("method"));
+        assertEquals("max", sent.get(sent.size() - 1).getJSONObject("params").getString("effort"));
     }
 }

@@ -43,6 +43,12 @@ public class WidgetEvenOutTest {
     private static final int GRAPHIC = 0xFF88AAFF;
     private static final TerminalContrastLevel LEVEL = TerminalContrastLevel.DEFAULT;
 
+    /** Half a tone for the matrix's affine-in-sRGB error, plus rounding. */
+    private static final double TOLERANCE = 0.75d;
+
+    /** What the light side of the wallpaper spans. */
+    private GlassBackdropCache.Lightness wide = new GlassBackdropCache.Lightness(5d, 50d, 95d,
+        Hct.from(250d, 6d, 50d).toInt());
     private FakeChromeSurfaces surfaces;
     private ChromeInk ink;
 
@@ -64,13 +70,12 @@ public class WidgetEvenOutTest {
                     return new GlassBackdropCache.Lightness(7d, 12d, 17d,
                         Hct.from(250d, 6d, 12d).toInt());
                 }
-                return new GlassBackdropCache.Lightness(5d, 50d, 95d,
-                    Hct.from(250d, 6d, 50d).toInt());
+                return wide;
             }
         });
         EvenOut.Ceiling[] ceilings = MaterialTerminalColorScheme.evenOutCeilings(
             RuntimeEnvironment.getApplication(), LEVEL);
-        ink.setEvenOutPolicy(new ChromeInk.EvenOutPolicy(LEVEL, ceilings[0], ceilings[1],
+        ink.setEvenOutStage(new ChromeInk.EvenOutPolicy(LEVEL, ceilings[0], ceilings[1],
             ChromeInk.Polarity.PALE_INK));
     }
 
@@ -118,7 +123,7 @@ public class WidgetEvenOutTest {
 
     @Test
     public void noTerminalStageNoMatrix() {
-        ink.setEvenOutPolicy(null);
+        ink.setEvenOutStage(null);
         widget(RIGHT, 100);
         assertNull(ink.widgetEvenOutMatrix(RIGHT));
     }
@@ -143,6 +148,39 @@ public class WidgetEvenOutTest {
         ColorMatrix right = ink.widgetEvenOutMatrix(RIGHT);
         assertFalse(java.util.Arrays.equals(left == null ? null : left.getArray(),
             right == null ? null : right.getArray()));
+    }
+
+    /**
+     * The limit holds for the wallpaper as drawn: after the frost, Home's dim and the widget's own tint. Placed
+     * without them (2026-10-27) the band was lifted into the zone where neither ink reads.
+     */
+    @Test
+    public void darkTextReadsOnTheDarkEndWithHomeDimmed() {
+        double end = drawnEnd(0x4D000000, 0x10E8ECF2, false);
+        double limit = EvenOut.ceilingForTarget(OnGlass.TARGET_BODY_TEXT, ChromeInk.Polarity.DARK_INK).tone;
+        assertTrue(end + " over " + limit, end >= limit + EvenOut.BAND_MARGIN - TOLERANCE);
+    }
+
+    /** {@link #darkTextReadsOnTheDarkEndWithHomeDimmed}, for the tint. */
+    @Test
+    public void paleTextReadsOnTheLightEndUnderALightTint() {
+        ink.voteDock(0xFF101418);
+        double end = drawnEnd(android.graphics.Color.TRANSPARENT, 0x40E8ECF2, true);
+        double limit = EvenOut.ceilingForTarget(OnGlass.TARGET_BODY_TEXT, ChromeInk.Polarity.PALE_INK).tone;
+        assertTrue(end + " under " + limit, end <= limit - EvenOut.BAND_MARGIN + TOLERANCE);
+    }
+
+    /** The tone a widget in {@code tint} over {@code dim} shows of the wallpaper's lightest or darkest part. */
+    private double drawnEnd(int dim, int tint, boolean lightest) {
+        Hct mean = Hct.from(250d, 16d, 63.8d);
+        wide = new GlassBackdropCache.Lightness(13.4d, 63.8d, 94.7d, mean.toInt());
+        surfaces.dim = dim;
+        ink.widget(RIGHT, tint, VEIL, TEXT, GRAPHIC, 100);
+        ColorMatrix matrix = ink.widgetEvenOutMatrix(RIGHT);
+        assertNotNull(matrix);
+        int part = Hct.from(mean.getHue(), mean.getChroma(), lightest ? 94.7d : 13.4d).toInt();
+        return com.google.android.material.color.utilities.ColorUtils.lstarFromArgb(OnGlass.backdrop(
+            ChromeInk.frostColor(EvenOutMatrix.applyTo(matrix, part)), dim, tint));
     }
 
     @Test

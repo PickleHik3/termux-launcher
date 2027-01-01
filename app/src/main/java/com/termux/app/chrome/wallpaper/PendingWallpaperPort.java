@@ -198,6 +198,30 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         }
     }
 
+    /**
+     * The photo that was set for the launcher alone; null when Home's picture is the phone's. A
+     * photo that is only being tried is not one: the set picture is then the copy kept aside. The
+     * caller holds the wallpaper lock.
+     */
+    @Nullable
+    File launchersOwnPhoto() {
+        TermuxAppSharedPreferences prefs = prefs();
+        if (prefs == null) return null;
+        File stateFile = new File(previousDir(), STATE);
+        if (!stateFile.isFile()) {
+            return WallpaperPictureReader.appOnlyPictureOnDisk(mApp, prefs)
+                ? WallpaperPictureReader.managedWallpaperExactFile(mApp) : null;
+        }
+        try {
+            String[] s = new String(Files.readAllBytes(stateFile.toPath()), StandardCharsets.UTF_8).trim().split(" ");
+            File copy = new File(previousDir(), COPY);
+            return "1".equals(s[0]) && "1".equals(s[2]) && copy.isFile() ? copy : null;
+        } catch (IOException | RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Reading the previous picture's state failed", e);
+            return null;
+        }
+    }
+
     @Override
     public void dropPrevious() {
         File dir = previousDir();

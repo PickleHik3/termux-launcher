@@ -65,7 +65,6 @@ public final class RegistryPreferenceDataStore extends PreferenceDataStore {
         // AI › Assistant
         rows.put("terl_ai_page", SettingDeclarations.HOME_AI_PAGE.id);
         rows.put("assistant_ask_before", SettingDeclarations.ASSISTANT_ASK_BEFORE.id);
-        rows.put("assistant_moods", SettingDeclarations.ASSISTANT_MOODS.id);
         rows.put("assistant_temperature", SettingDeclarations.ASSISTANT_TEMPERATURE.id);
         rows.put("assistant_thinking", SettingDeclarations.ASSISTANT_THINKING.id);
         rows.put("assistant_context_window", SettingDeclarations.ASSISTANT_CONTEXT_WINDOW.id);
@@ -139,14 +138,22 @@ public final class RegistryPreferenceDataStore extends PreferenceDataStore {
         return false;
     }
 
-    /** Puts {@link #accepts} on each migrated row of {@code screen}, in front of its own listener. */
+    /**
+     * Puts {@link #accepts} on each migrated row of {@code screen}, in front of its own listener. A
+     * row may show less than is stored (Glass refraction while Reduce idle activity holds it off):
+     * Android then saves nothing on a flip, as the value is there already, so it is saved here.
+     */
     public void bind(@NonNull PreferenceScreen screen) {
         for (String key : mRows.keySet()) {
             Preference row = screen.findPreference(key);
             if (row == null) continue;
             Preference.OnPreferenceChangeListener own = row.getOnPreferenceChangeListener();
-            row.setOnPreferenceChangeListener((preference, value) ->
-                accepts(key, value) && (own == null || own.onPreferenceChange(preference, value)));
+            row.setOnPreferenceChangeListener((preference, value) -> {
+                if (!accepts(key, value) || own != null && !own.onPreferenceChange(preference, value)) return false;
+                String id = mRows.get(key), flipped = String.valueOf(value);
+                if (flipped.equals(mRegistry.get(id)) && !flipped.equals(mRegistry.shown(id))) save(id, flipped);
+                return true;
+            });
         }
     }
 

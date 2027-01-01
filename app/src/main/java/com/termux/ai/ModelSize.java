@@ -17,9 +17,11 @@ public final class ModelSize {
         long bytesOf(@NonNull String modelId);
     }
 
+    /** The catalogue's sizes; TinyASR's is what its chosen languages would download. */
     @NonNull
-    public static Of catalog() {
+    public static Of catalog(@NonNull android.content.Context context) {
         return modelId -> {
+            if (TinyAsrPacks.MODEL_ID.equals(modelId)) return TinyAsrLanguages.entry(context).sizeBytes;
             TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(modelId);
             return entry == null ? 0L : entry.sizeBytes;
         };

@@ -254,8 +254,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
   **Microphone access denied**. To allow it later, open Android's app settings for Termux
   Launcher → **Permissions** → **Microphone**.
 - **Nothing heard.** Start speaking just after the sound, hold the phone nearer, and avoid single
-  very short words. If you speak softly, set **Mic sensitivity** to **High**. In a noisy room try a
-  **Small** Whisper model.
+  very short words. If you speak softly, set **Mic sensitivity** to **High**. In a noisy room try
+  **Parakeet**.
 - **Phrases appear that you did not say.** On **Mic sensitivity: High**, a TV or people nearby can
   be heard. Set it back to **Normal**.
 - **Media playing.** Dictation does not pause music or videos, and the microphone hears them, so
@@ -263,8 +263,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 - **The dictation stops when the keyboard hides.** A dictation from the voice key belongs to the
   keyboard. Use the **Dictation** key to dictate with the keyboard down.
 - **Memory.** A speech model and a cleanup model can be loaded at once. If the runtime runs short,
-  the dictation stops with **Dictation stopped: …**. Close other apps, use a **Base** Whisper
-  model, or turn **Tidy dictation** off. A shorter **Unload after** frees the speech model sooner
+  the dictation stops with **Dictation stopped: …**. Close other apps, use
+  **TinyASR**, the smallest model, or turn **Tidy dictation** off. A shorter **Unload after** frees the speech model sooner
   between dictations.
 - **The text is "Kept as heard" every time.** Check that **Tidy dictation** is on and that the tick under
   **Runs on** on its page is before a model (on a phone with 6 GB of RAM or less, Automatic means **Raw
@@ -275,18 +275,19 @@ More in [Dictation](Voice_Input.md).
 ## Text to speech is silent or refuses
 <!-- asked: how do I install a voice output model | text to speech is completely silent | voice model missing -->
 
-- **No Read aloud in the selection toolbar.** This phone cannot run the voice model. Where it can,
+- **No Read aloud in the selection toolbar.** This phone cannot run a voice model. Where it can,
   Read aloud is always there, and offers the download the first time.
 - **`tts_model_not_installed`.** No voice model is installed. Get it from **Add a model
   → Read aloud**.
 - **`tts_audio_busy`.** A call or another app holds the phone's audio. Try again in a moment.
-- **`tts_voice_not_found`.** Use one of the four voices or an OpenAI voice name.
+- **`tts_voice_not_found`.** Use a [voice](Text_To_Speech.md#the-voice-models) of a model you have installed, or an
+  OpenAI voice name.
 - **`tts_input_too_long`.** `/v1/audio/speech` takes up to 4,096 characters; split the text, or use
   `tai speak`, which takes up to 20,000.
 - **`tts_files_missing` or `tts_load_failed`.** The download is incomplete or damaged. Delete the
   voice model on its page under **Models** and download it again.
 - **Nothing is heard.** Check the media volume; the voice follows it, not the ringer volume.
-- **Non-English text sounds wrong.** The voice model reads English only.
+- **Non-English text sounds wrong.** The voice models read English only.
 
 More in [Text to speech](Text_To_Speech.md).
 

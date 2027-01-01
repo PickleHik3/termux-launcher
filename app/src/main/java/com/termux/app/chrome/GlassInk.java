@@ -186,7 +186,7 @@ public final class GlassInk {
     /**
      * Of two candidate role colours, the darker one — the on-light ink. Its partner is
      * {@link #paleOf}. Which of a theme's two primaries is the dark one is a fact about the
-     * colours, so it is read off them rather than off {@code isNightThemeActive()}: the mode does
+     * colours, so it is read off them rather than off {@code NightMode#isNight}: the mode does
      * not choose the ink here, {@link ChromeInk#polarity()} does, and it needs both candidates
      * labelled the same way in either mode.
      */
@@ -256,12 +256,14 @@ public final class GlassInk {
      * ({@link ChromeInk#faceUnder}): {@code themeInk} itself wherever it already clears
      * {@code target}; otherwise the nearest tone of it that does, on whichever side of the face
      * reads (dark on a pale face, pale on a dark one), and black or white at worst. The extra keys.
+     * A see-through {@code themeInk} (a muted label) is judged as it is seen on the face, and so answered.
      *
      * @param target the tier the labels are held to, at the user's legibility level already
      */
     @ColorInt
     public static int faceInk(@ColorInt int face, @ColorInt int themeInk, double target) {
-        return OnGlass.resolveBare(OnGlass.opaque(face), OnGlass.opaque(themeInk), target, null).ink;
+        int surface = OnGlass.opaque(face);
+        return OnGlass.resolveBare(surface, OnGlass.composite(themeInk, surface), target, null).ink;
     }
 
     // ---------------------------------------------------------------- the halo
