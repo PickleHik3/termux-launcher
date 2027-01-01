@@ -2181,7 +2181,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         boolean pages = syncHomePages();
         if (!syncHomePage() && !pages) return;
         if (!pages && isWorkspaceInFront()) {
-            // Nothing of it is in sight: the render that brings Home in front shows that page's Floats.
+            // The render that brings Home in front shows that page's Floats; a drag toward Home, until it lands, the page's before.
             scheduleSave();
             return;
         }
