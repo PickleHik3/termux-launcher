@@ -58,6 +58,7 @@
     <string name="assistant_card_undone">Rückgängig gemacht</string>
     <string name="assistant_card_changed_since">Seit dem Anwenden geändert</string>
     <string name="assistant_card_no_match">Keine passende Einstellung</string>
+    <string name="assistant_card_dots_access">Punkte erscheinen erst mit Zugriff auf Benachrichtigungen</string>
     <string name="assistant_card_search_settings">Einstellungen durchsuchen</string>
     <string name="assistant_card_find_setting">%1$s in den Einstellungen finden</string>
     <string name="assistant_share_terminal">Ein Terminal teilen</string>

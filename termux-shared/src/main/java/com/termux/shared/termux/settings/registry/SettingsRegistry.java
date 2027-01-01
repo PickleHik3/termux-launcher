@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -60,6 +61,12 @@ public final class SettingsRegistry {
         @NonNull
         default String shown(@NonNull SettingDeclaration declaration, @NonNull String held) {
             return held;
+        }
+
+        /** The settings that may read otherwise in Settings once this one changes, whether or not they are saved with it. */
+        @NonNull
+        default List<String> shownWith(@NonNull SettingDeclaration declaration) {
+            return Collections.emptyList();
         }
 
         /**
@@ -202,6 +209,13 @@ public final class SettingsRegistry {
             : new Change(change.declaration, change.oldValue, change.newValue, moved, missing);
     }
 
+    /** What the phone still has to give before what {@code id} holds shows, as {@link ByHand#missing} says it; null for nothing. */
+    @Nullable
+    public String missing(@Nullable String id) {
+        SettingDeclaration declaration = mByHand == null ? null : declaration(id);
+        return declaration == null ? null : mByHand.missing(declaration, valueOf(declaration));
+    }
+
     /**
      * The value of {@code id} as Settings shows it: what it holds ({@link #get}), or off where
      * another setting holds it off. Null for an unknown id.
@@ -212,6 +226,15 @@ public final class SettingsRegistry {
         if (declaration == null) return null;
         String held = valueOf(declaration);
         return mByHand == null ? held : mByHand.shown(declaration, held);
+    }
+
+    /** What the settings that may move on the screen with {@code id} read as in Settings now, by id, in the order of that page. */
+    @NonNull
+    public Map<String, String> shownWith(@Nullable String id) {
+        SettingDeclaration declaration = mByHand == null ? null : declaration(id);
+        Map<String, String> shown = new LinkedHashMap<>();
+        if (declaration != null) for (String each : mByHand.shownWith(declaration)) shown.put(each, shown(each));
+        return shown;
     }
 
     /** What {@link #set} would move besides {@code id} itself, without saving. */

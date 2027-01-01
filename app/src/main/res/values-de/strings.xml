@@ -42,7 +42,7 @@
     <string name="widget_storage_failure">Widget konnte nicht gespeichert werden</string>
     <string name="widget_add_failed">Widget wurde nicht hinzugefügt</string>
     <string name="widget_grid_full">Das Raster ist voll</string>
-    <string name="widget_wall_reset">Deine Widgets sind weg. Füge sie neu hinzu</string>
+    <string name="widget_wall_reset">Einige Widgets sind weg. Füge sie neu hinzu.</string>
     <string name="widget_no_room_on_page">Kein Platz auf dieser Seite.</string>
     <string name="widget_picker_search_hint">Widgets suchen</string>
     <string name="widget_picker_no_matches">Keine Widgets passen zu dieser Suche.</string>

@@ -115,6 +115,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @NonNull private List<java.io.File> attached = java.util.Collections.emptyList();
     /** The answer whose summary needs something the user went to allow; 0 for none. */
     private long allowsFor;
+    /** The user went to give notification access for the dots: the card that says they show nothing may be out of date. */
+    private boolean allowsDots;
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "assistant-page");
         t.setDaemon(true);
@@ -313,6 +315,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** The window regained focus: a permission dialog this page raised may have been answered. */
     void onWindowFocusGained() {
         sumUpOnceAllowed();
+        if (allowsDots) {
+            allowsDots = false;
+            render();
+        }
         if (!micRequestPending) return;
         micRequestPending = false;
         composerNotice = null;
@@ -531,14 +537,31 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Override
     public void allowNotifications(long messageId, @NonNull AssistantMissed.Kind missing) {
         allowsFor = messageId;
-        boolean access = missing == AssistantMissed.Kind.NO_ACCESS;
-        try {
-            open(access ? LauncherNotificationAccess.detailSettingsIntent(context)
-                : SettingsActivity.createFragmentIntent(context, TaiRemotePreferencesFragment.class, R.string.tai_remote_screen_title));
-        } catch (RuntimeException e) {
-            // Android 9 and 10 know only the list of every app.
-            if (access) open(LauncherNotificationAccess.listSettingsIntent());
+        if (missing == AssistantMissed.Kind.NO_ACCESS) {
+            openNotificationAccess();
+            return;
         }
+        open(SettingsActivity.createFragmentIntent(context, TaiRemotePreferencesFragment.class, R.string.tai_remote_screen_title));
+    }
+
+    @Override
+    public void allowDots() {
+        allowsDots = true;
+        openNotificationAccess();
+    }
+
+    private void openNotificationAccess() {
+        // Android 9 and 10 know only the list of every app.
+        for (Intent intent : new Intent[] {LauncherNotificationAccess.detailSettingsIntent(context),
+                LauncherNotificationAccess.listSettingsIntent()}) {
+            try {
+                open(intent);
+                return;
+            } catch (RuntimeException ignored) {
+                // The next one, then the notice.
+            }
+        }
+        AppNotice.show(context, R.string.termux_app_launcher_notification_access_unavailable);
     }
 
     private void open(@NonNull Intent intent) {

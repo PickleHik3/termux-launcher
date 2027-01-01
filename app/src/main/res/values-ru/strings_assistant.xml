@@ -58,6 +58,7 @@
     <string name="assistant_card_undone">Отменено</string>
     <string name="assistant_card_changed_since">Изменилось после применения</string>
     <string name="assistant_card_no_match">Такой настройки нет</string>
+    <string name="assistant_card_dots_access">Точек не будет, пока нет доступа к уведомлениям</string>
     <string name="assistant_card_search_settings">Искать в настройках</string>
     <string name="assistant_card_find_setting">Найти в настройках: %1$s</string>
     <string name="assistant_share_terminal">Поделиться терминалом</string>
