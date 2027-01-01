@@ -4001,7 +4001,10 @@ public final class AppDrawerContentView extends FrameLayout
         }
         if (mGestureViewType == AppDrawerViewType.CATEGORIES && !mGestureCategorySearch) {
             if (mGestureCategoryPart == AppDrawerCategoryTouchRegions.Part.DETAIL_LIST) {
-                if (mCategoryView.claimDetailPreScroll(target, dy, mLastRawY)) consumed[1] = dy;
+                // The gesture ends once, with the finger that began it. A pull after that, beside a finger
+                // still resting elsewhere, has no end that would let the folder go; and that finger's lift is no tap.
+                if (!mGestureActive) mCategoryView.suppressClicks();
+                else if (mCategoryView.claimDetailPreScroll(target, dy, mLastRawY)) consumed[1] = dy;
                 return;
             }
             if (mGestureCategoryPart != AppDrawerCategoryTouchRegions.Part.OVERVIEW_LIST
