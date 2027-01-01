@@ -3,7 +3,7 @@
 Decided by the developer on 2026-11-29 after daily use of Terl on pong (the decision note behind this
 spec; the parts it settles are marked **decided** below). Builds on the Terl spec
 ([`tiling-desktop-2026-11-27.md`](tiling-desktop-2026-11-27.md), #413) and its rounds
-([`terl-decisions-2026-11-28.md`](terl-decisions-2026-11-28.md)); where they differ, this file wins.
+(`terl-decisions-2026-11-28.md`); where they differ, this file wins.
 Records: [ADR 0045](../../docs/adr/0045-auto-is-the-one-layout.md) (Auto replaces Scrolling and
 Dwindle), [ADR 0046](../../docs/adr/0046-trackpad-is-a-workspace-mode.md) (Trackpad is a Workspace
 mode). Words (**Auto**, **tab group**, **Switcher**, **window picture**, **Workspace Trackpad mode**)

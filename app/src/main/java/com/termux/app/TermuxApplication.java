@@ -349,7 +349,7 @@ public class TermuxApplication extends Application {
         Configuration effectiveConfig = NightMode.worn(newConfig);
         ThemeTemplates.exportPaletteAndRunPassAsync(context, () -> {
             Context configuredContext = context.createConfigurationContext(effectiveConfig);
-            // In the app-only picture's colours while the launcher wears them (ADR 0011).
+            // In the app-only picture's colours while the launcher wears them (ADR 0102).
             Context themedContext = com.termux.app.theme.AppOnlyWallpaperColors.wrap(
                 new ContextThemeWrapper(configuredContext,
                     R.style.Theme_TermuxActivity_DayNight_NoActionBar));

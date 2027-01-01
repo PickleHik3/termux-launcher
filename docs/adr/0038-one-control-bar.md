@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-11-27
+amended-by: 0042 (the leader), 0051 (the extra keys are Dock buttons), 0073 (the border hold retires)
 ---
 
 # One control bar; windows keep every touch

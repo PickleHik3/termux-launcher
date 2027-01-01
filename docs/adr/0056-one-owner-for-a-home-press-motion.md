@@ -1,6 +1,11 @@
+---
+status: accepted (the developer, 2026-12-15)
+date: 2026-12-15
+---
+
 # 0056. One owner for a home press's motion
 
-Date: 2026-12-15. Status: accepted (the developer, 2026-12-15). Amends ADR 0034 §3.
+Amends ADR 0034 §3.
 
 ## Context
 

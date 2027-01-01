@@ -1,8 +1,8 @@
 # Linux windows baseline, 2026-11-30
 
 The first measured baseline of Linux GUI windows on the Wayland Display, taken before any
-optimisation. Raw tables: [the data file](linux-window-baseline-2026-11-30-data.md). Options and
-sources: [presentation research](linux-window-presentation-2026-11-30.md).
+optimisation. Raw tables: the data file (`linux-window-baseline-2026-11-30-data.md`). Options and
+sources: presentation research (`linux-window-presentation-2026-11-30.md`).
 
 ## How it was measured
 

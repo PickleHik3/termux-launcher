@@ -63,11 +63,6 @@ whatever a frame needs is the module's answer, and the landing has nothing left 
 rest, the Looks and One layout are unchanged. A scene's wallpaper surface is left alone. The spec
 is #139; this ticket is #140.
 
-Related: docs/adr holds two accepted ADRs numbered 0011, `0011-one-owner-for-the-docks-measurements.md`
-and `0011-the-launcher-can-wear-a-wallpaper-of-its-own.md` (the second was ported from 1.3.0-pre.2,
-where it is 0009). Neither is renamed or rewritten; cite them by file name. There is no ADR index to
-carry this note.
-
 ## Amendment (2026-11-17): the pipeline's writers act on a crossing
 
 [ADR 0028](0028-one-frame-pipeline-a-view-property-has-one-writer.md) amends §1 and §6. A crossing's

@@ -1,6 +1,10 @@
+---
+status: accepted (built and merged 2026-12-17; no phone check is on record)
+date: 2026-12-17
+---
+
 # 0062. Windows with shadows, rounded corners or a content subsurface stand on their own layers
 
-Date: 2026-12-17. Status: proposed (built on `feat/layers-for-csd-apps`; awaits the phone check).
 Builds on ADR 0058 (own layers) and ADR 0059 and 0060 (lent buffers).
 
 ## Context

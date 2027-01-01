@@ -1,6 +1,11 @@
+---
+status: accepted (the developer, 2026-12-10)
+date: 2026-12-10
+---
+
 # 0055. The Display can have a place of its own
 
-Date: 2026-12-10. Status: accepted (the developer, 2026-12-10). Amends ADR 0037 §1.
+Amends ADR 0037 §1.
 
 ## Context
 

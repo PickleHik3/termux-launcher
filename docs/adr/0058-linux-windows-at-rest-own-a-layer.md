@@ -1,6 +1,11 @@
+---
+status: accepted (the developer, 2026-12-17)
+date: 2026-12-17
+---
+
 # 0058. A Linux window at rest stands on its own layer
 
-Date: 2026-12-17. Status: accepted (the developer, 2026-12-17). Replaces the debug-only "promote
+Replaces the debug-only "promote
 at rest" of 2026-12-01 (`docs/research/linux-window-surface-layer-2026-12-01.md`, option B) with
 that note's option D.
 

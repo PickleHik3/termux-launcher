@@ -1,6 +1,7 @@
 ---
-status: proposed
+status: accepted in part (the elements it names are gone since 2026-12-24)
 date: 2026-10-31
+amended-by: 0029 (§1 for glass), 0028 (§4's guards), 0038 (one Dock holds what the elements showed), 0063 (glass is handed out per wearer)
 amends: 0017 (a page-kind tier joins the grid), 0012 (a crossing lays out nothing), 0009 (one glass surface per element), 0016 §2 (the stack picture is a capture of the element's own view), 0004 (every sheet samples the shared frame)
 supersedes: the Floating rule in `project-docs/active/home-dock-styles-2026-10-20.md` (no foot under Floating)
 ---

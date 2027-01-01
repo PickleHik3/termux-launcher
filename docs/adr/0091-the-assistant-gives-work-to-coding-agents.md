@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-12-30
+amended-by: 0094 (how the user signs in), 0098 (the agents' own marks are used)
 ---
 
 # The Assistant gives work to the coding agents that are installed
