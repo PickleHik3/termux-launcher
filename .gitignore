@@ -112,3 +112,6 @@ skills-lock.json
 
 # The developer's own todo list (local, never committed)
 /todo.md
+
+# Written by scripts/device-checks.sh: what was looked at on a device, kept for the developer.
+project-docs/device-checks-done.md
