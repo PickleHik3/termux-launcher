@@ -60,12 +60,6 @@ public final class TapedAgent extends Process implements AgentLink.Starter {
         };
     }
 
-    /** The tape as it was made, while nothing of it was said. */
-    @NonNull
-    List<String> lines() {
-        return new ArrayList<>(tape);
-    }
-
     /** What the launcher told the real one, in order. */
     @NonNull
     public List<String> shouldBeTold() {
@@ -85,13 +79,6 @@ public final class TapedAgent extends Process implements AgentLink.Starter {
             says0.write((line.substring(2) + "\n").getBytes(StandardCharsets.UTF_8));
             says0.flush();
         }
-    }
-
-    /** Has the real one say {@code other} for {@code words}. */
-    @NonNull
-    TapedAgent with(@NonNull String words, @NonNull String other) {
-        tape.replaceAll(line -> line.replace(words, other));
-        return this;
     }
 
     /** Leaves out what the real one said, and was told, with {@code words} in it. */

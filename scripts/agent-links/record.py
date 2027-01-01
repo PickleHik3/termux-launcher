@@ -26,7 +26,8 @@ LEFT_OUT = {"commands", "tools", "slash_commands", "skills", "agents", "mcp_serv
 SCRIPTS = {
     "MAKE": ["I look first.", ("sh", "ls -la"), ("sh", "echo hi > made.txt && rm -f gone.txt"), ("write", "note.txt", "one\ntwo\n"), "The files are made."],
     "PATCH": [("patch", "*** Begin Patch\n*** Update File: kept.txt\n@@\n one\n-two\n+2\n*** Add File: new.txt\n+three\n*** Delete File: gone.txt\n*** End Patch"),
-        ("patch", "*** Begin Patch\n*** Update File: kept.txt\n@@\n-one\n+1\n*** End Patch"), "The files are changed."],
+        ("patch", "*** Begin Patch\n*** Update File: kept.txt\n@@\n-one\n+1\n*** End Patch"),
+        ("patch", "*** Begin Patch\n*** Update File: kept.txt\n*** Move to: moved.txt\n@@\n-2\n+two\n*** End Patch"), "The files are changed."],
     "DELETE": [("sh", "rm -rf ../other"), "Deleted, or not."],
 }
 
