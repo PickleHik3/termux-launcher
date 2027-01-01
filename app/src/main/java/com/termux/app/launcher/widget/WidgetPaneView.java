@@ -337,7 +337,7 @@ public final class WidgetPaneView extends FrameLayout
             if (seen != null) seen.run();
         };
         noticeDrawn = () -> {
-            if (!notice.isShown()) return true;
+            if (!notice.isShown() || seenThrough(notice)) return true;
             stopWaitingForNotice();
             notice.postDelayed(hideNotice, NOTICE_MS);
             return true;
@@ -1103,6 +1103,14 @@ public final class WidgetPaneView extends FrameLayout
         noticeSeen = null;
         notice.removeCallbacks(hideNotice);
         notice.setVisibility(GONE);
+    }
+
+    /** Whether {@code view} or what it stands in is fully transparent, as the pages are behind the setup pages. */
+    private static boolean seenThrough(@NonNull View view) {
+        for (Object at = view; at instanceof View; at = ((View) at).getParent()) {
+            if (((View) at).getAlpha() == 0f) return true;
+        }
+        return false;
     }
 
     private void stopWaitingForNotice() {

@@ -45,7 +45,9 @@ public class LostWidgetsNoticeTest {
     private boolean homeInFront;
 
     /** Two widgets of Android's whose numbers this phone does not know, and the launcher starting. */
-    private void start(boolean onHome, long firstLayoutMs) {
+    private void start(boolean onHome, long firstLayoutMs) { start(onHome, firstLayoutMs, 1f); }
+
+    private void start(boolean onHome, long firstLayoutMs, float alpha) {
         if (storage.value == null) {
             LauncherWidgetRepository before = new LauncherWidgetRepository(storage);
             for (int id = 5; id < 7; id++) {
@@ -63,6 +65,7 @@ public class LostWidgetsNoticeTest {
         pane.addView(new SlowOnce(activity, firstLayoutMs));
         activity.setContentView(pane);
         pane.setVisibility(onHome ? View.VISIBLE : View.INVISIBLE);
+        pane.setAlpha(alpha);
         home = new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
             @Override public boolean reducedMotion() { return true; }
             @Override public boolean isWidgetSurfaceShowing() { return homeInFront; }
@@ -77,6 +80,7 @@ public class LostWidgetsNoticeTest {
     }
 
     @After public void tearDown() {
+        if (home == null) return;
         home.destroy();
         window.pause().stop().destroy();
     }
@@ -126,6 +130,31 @@ public class LostWidgetsNoticeTest {
         restart(false);
         goHome();
         assertSaid(true);
+    }
+
+    @Test public void behindTheSetupPagesItWaits() {
+        start(true, 0, 0f);
+        pass(60_000);
+        pane.setAlpha(1f);
+        frame();
+        assertSaid(true);
+        pass(3000);
+        assertSaid(true);
+        pass(1000);
+        assertSaid(false);
+    }
+
+    @Test public void thePhonesOwnStoreKeepsItOwed() {
+        Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+        LauncherWidgetRepository before = LauncherWidgetRepository.create(context);
+        before.putRecord(new LauncherWidgetRecord(5, WidgetTestFixtures.PROVIDER, 0,
+            LauncherWidgetRecord.State.ACTIVE, new WidgetCellRect(0, 0, 1, 1), new Bundle(), null));
+        assertFalse(before.lossUntold());
+        assertTrue(before.removeAppWidgets());
+        LauncherWidgetRepository after = LauncherWidgetRepository.create(context);
+        assertTrue(after.lossUntold());
+        after.lossTold();
+        assertFalse(LauncherWidgetRepository.create(context).lossUntold());
     }
 
     @Test public void anotherMessageDoesNotTakeItsPlaceForGood() {
