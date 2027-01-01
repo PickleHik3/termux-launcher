@@ -1048,6 +1048,7 @@ public final class EditModeController {
             return true;
         }
         if (closeCard()) return true;
+        if (backInCard()) return true;
         if (mArranging && mBoardFromCard) {
             setDockTab(0);
             return true;
@@ -1071,6 +1072,17 @@ public final class EditModeController {
         }
         if (hasChanges()) askBeforeLeaving();
         else leave();
+        return true;
+    }
+
+    /** What opened inside the card that is up, and stands over its rows: a Look's question is answered no, a colour's field shut. */
+    private boolean backInCard() {
+        if (mAsk != null && mAsk.isShown()) {
+            dismissAsk(true);
+            return true;
+        }
+        if (mRimFieldRow == null || !mRimFieldRow.isShown()) return false;
+        closeRimField();
         return true;
     }
 
