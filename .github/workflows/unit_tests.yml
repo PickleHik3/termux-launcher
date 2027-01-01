@@ -72,11 +72,13 @@ jobs:
       - name: Download the Android jars for the tests
         run: ./.github/scripts/fetch_robolectric_jars.sh
 
+      # Three test workers: the suite then needs up to 13 GB, and this machine has 16. Four need 16, and as
+      # many as Gradle starts by itself 18: GitHub then lost contact with the machine now and then.
       - name: Run unit tests
         shell: bash {0}
         env:
           GRADLE_MAX_ATTEMPTS: "1"
-        run: ./.github/scripts/gradle_retry.sh ./gradlew --no-daemon testDebugUnitTest --continue
+        run: ./.github/scripts/gradle_retry.sh ./gradlew --no-daemon --max-workers=3 testDebugUnitTest --continue
 
       # A red test must not hide a lint error, or the other way round: each says its own.
       - name: Run Android lint
