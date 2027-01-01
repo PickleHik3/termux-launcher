@@ -56,7 +56,7 @@ def mod(path):
     if d=='ai' and AIW.match(n): return 'feature:wallpaper'
     return next((m for p,m in R if p!='app' and (d==p or d.startswith(p+'/'))),None)
 pat=re.compile(r'com\.termux\.(?:app|ai|launcherctl|privileged|filepicker)(?:\.[a-z0-9_]+)*\.[A-Z]\w+')
-wildcard=re.compile(r'^import (?:static )?com\.termux\.(?:app|ai|launcherctl|privileged|filepicker)(?:\.[a-z0-9_]+)*\.\*;',re.M)
+wildcard=re.compile(r'^import (?:static )?com\.termux\.(?:app|ai|launcherctl|privileged|filepicker)(?:\.[a-z0-9_]+)*\.\*;?',re.M)
 coreok={("ui:glass","ui:look"),('core:settings','core:model'),('core:settings','core:platform'),('core:model','core:platform'),('core:notice','core:platform'),('core:notice','core:model')}
 def bad(a,b,target):
     """Whether module a may not name the class target of module b: it sees the layers under it, nothing beside it."""
