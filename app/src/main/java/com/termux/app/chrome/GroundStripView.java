@@ -741,6 +741,17 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
+     * How far over the stack's view a Workspace's ground goes, px: to the top of what the strip paints, so
+     * that on a step up or down what shows over the view, behind Android's icons, comes in and goes out with
+     * the Workspace's edge too. Finds {@link #mStackAt}.
+     */
+    private float groundOver(@NonNull View stack) {
+        stack.getLocationOnScreen(mStackAt);
+        getLocationOnScreen(mBareAt);
+        return Math.max(0, mStackAt[1] - (mCover.isEmpty() ? mBareAt[1] : mCover.top));
+    }
+
+    /**
      * How much of the bands shows (0..255): whole on Home, none once the stack moves and its bands
      * carry Home's tint ({@link WorkspaceGround#pageAlpha}); whole without a Workspaces' view.
      */
@@ -1064,11 +1075,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float x = screenX - mStackAt[0];
         float y = screenY - mStackAt[1];
         int tint;
-        if (x < 0f || y < 0f || x >= stack.getWidth() || y >= stackReach(stack)) {
+        float over = groundOver(stack);
+        if (x < 0f || x >= stack.getWidth() || !stackSideways() && (y < -over || y >= stackReach(stack))) {
             tint = WorkspaceGround.outside(homeGround(), color, mStackShare);
         } else {
             float extent = stackBands(stack, color);
-            tint = extent <= 0f ? 0 : GlassGround.groundAt(mStackBands, stackSideways() ? x : y);
+            tint = extent <= 0f ? 0 : GlassGround.groundAt(mStackBands, stackSideways() ? x : y + over);
         }
         return seesGlass ? WorkspaceGround.over(tint, bareGlassInk(glassAlpha)) : tint;
     }
@@ -1104,7 +1116,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     /** {@link #stackBands(View)} with {@code color} where the Workspace stands. */
     private float stackBands(@NonNull View stack, int color) {
-        float extent = stackSideways() ? stack.getWidth() : stackReach(stack);
+        float extent = stackSideways() ? stack.getWidth() : groundOver(stack) + stackReach(stack);
         if (extent > 0f) {
             WorkspaceGround.bands(mStackBands, mStackGrounds, homeGround(), color,
                 mStackSide == PlaceSide.ABOVE, mStackShare, extent, mFeatherPx);
@@ -1437,8 +1449,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /**
      * The Wallpaper tint ({@link WorkspaceGround}) over the screen rect {@code coverLeft..}, drawn
      * into {@code canvas} whose origin stands at ({@code originX}, {@code originY}) on screen, at
-     * {@code alpha} of its own: inside the Workspaces' view Home's where Home stands and the
-     * Workspace's where the Workspace stands, outside it one turning into the other by the share,
+     * {@code alpha} of its own: inside the Workspaces' view and over it, and under it on a step
+     * sideways, Home's where Home stands and the Workspace's where the Workspace stands, outside that
+     * one turning into the other by the share,
      * the windows cut out when {@code holes}. Under it, a bare window's glass at {@code glassAlpha}
      * (0 for none) where the Workspace stands. Allocates nothing.
      */
@@ -1497,11 +1510,16 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             canvas.restore();
             return;
         }
-        stack.getLocationOnScreen(mStackAt);
+        float over = groundOver(stack);
+        float sy0 = mStackAt[1] - over;
         float sx0 = mStackAt[0];
-        float sy0 = mStackAt[1];
         float sx1 = sx0 + stack.getWidth();
-        float sy1 = sy0 + stackReach(stack);
+        float sy1 = mStackAt[1] + stackReach(stack);
+        if (stackSideways()) {
+            // What lies over and under its view comes in with the Workspace, along the same seam.
+            sy0 = Math.min(sy0, coverTop);
+            sy1 = Math.max(sy1, coverBottom);
+        }
         canvas.save();
         canvas.translate(-originX, -originY);
         if (mBareGlass != null && glassAlpha > 0) {

@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.view.View;
 
 import androidx.annotation.ColorInt;
@@ -65,6 +66,9 @@ public final class ScreenGround {
 
         /** Writes where the control bar stands on screen; false without one. Allocates nothing. */
         boolean barRect(@NonNull Rect into);
+
+        /** How long the Workspaces take to fade in where one is gone to without a slide, ms. */
+        long arrivalFadeMs();
 
         /** The window in front turned bare or got its frame back. */
         void onBareTurned();
@@ -270,12 +274,29 @@ public final class ScreenGround {
         strip.setPosition(cell(), mWall.getWidth(), offsetPx);
     }
 
+    /** Until when a Workspace gone to without a slide fades in, in {@link SystemClock#uptimeMillis}. */
+    private long mArrivingUntil;
+
     /** Per frame of a stack move: the Wallpaper tint follows the Workspace; nothing is allocated. */
     public void onStackMoved(float position, @NonNull PlaceSide side) {
         mStackPosition = position;
         mStackSide = side;
         GroundStripView strip = shown();
-        if (strip != null) strip.setStackPosition(position, side);
+        if (strip != null) {
+            boolean away = strip.stackShare() <= 0f;
+            strip.setStackPosition(position, side);
+            // Gone to without a slide, the Workspace fades in, and what its bare window wears with it.
+            if (away && strip.stackShare() >= 1f) {
+                mArrivingUntil = SystemClock.uptimeMillis() + mHost.arrivalFadeMs();
+                if (mBare != null && ValueAnimator.areAnimatorsEnabled()) {
+                    strip.setStackBareAmount(0f);
+                    strip.setStackGround(workspaceTint());
+                    strip.setBareGlassAlpha(0);
+                    strip.setChromeSeesWindow(false, 0);
+                    fade(strip, true, mHost.arrivalFadeMs());
+                }
+            }
+        }
         arm();
         if (strip != null) read();
     }
@@ -313,7 +334,8 @@ public final class ScreenGround {
 
     /**
      * The window in front wears {@code ground}, and stands {@code bare}; null for no window. Turning
-     * bare or framed takes the {@code moveMs} the window's own motion does.
+     * bare or framed takes the {@code moveMs} the window's own motion does. One that comes or goes with
+     * its Workspace is worn whole: how much of it shows is how far the stack has gone.
      */
     public void setWindow(@Nullable BareGround ground, boolean bare, long moveMs) {
         BareGround nowBare = bare ? ground : null;
@@ -324,8 +346,10 @@ public final class ScreenGround {
         if (turned) mHost.onBareTurned();
         GroundStripView strip = shown();
         if (strip == null) return;
-        if (turned && ValueAnimator.areAnimatorsEnabled()) {
-            fade(strip, nowBare != null, moveMs);
+        if (turned && strip.stackShare() >= 1f && ValueAnimator.areAnimatorsEnabled()) {
+            // A window whose page was made only as its Workspace came tells what it wears a moment later.
+            fade(strip, nowBare != null,
+                SystemClock.uptimeMillis() < mArrivingUntil ? mHost.arrivalFadeMs() : moveMs);
             return;
         }
         if (!turned && ground != null && mFade != null) {
@@ -365,7 +389,6 @@ public final class ScreenGround {
         mFade = null;
         if (running != null) running.cancel();
         int from = strip.stackGround();
-        int to = mBare != null ? mBare.ground : workspaceTint();
         // Fading in, the window's glass is put on at none; fading out, the one worn now thins away.
         int glassFrom = running != null ? strip.bareGlassAlpha() : (in ? 0 : 255);
         // The window's glass stays dressed through a split, under the chrome; one that goes keeps
@@ -386,7 +409,8 @@ public final class ScreenGround {
         fade.setDuration(ms);
         fade.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
-            strip.setStackGround(GroundBands.lerp(from, to, t));
+            // Read now: a terminal's own ground is known only once its shell is dressed, as the fade runs.
+            strip.setStackGround(GroundBands.lerp(from, mBare != null ? mBare.ground : workspaceTint(), t));
             strip.setBareGlassAlpha(Math.round(glassFrom + (glassTo - glassFrom) * t));
             // The bars across the top lay the ground whole for a bare window, lighter otherwise.
             strip.setStackBareAmount(barsFrom + (barsTo - barsFrom) * t);
