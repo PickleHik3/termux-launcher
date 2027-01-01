@@ -1,9 +1,13 @@
 package com.termux.app.terminal;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
+import android.util.TypedValue;
+import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.RemoteViews;
@@ -25,12 +29,22 @@ public class OpenTerminalsWidgetLayoutTest {
     @Test
     public void everyLayoutOpensOnEveryAndroid() {
         open();
+        assertTouchesShowOn(true);
     }
 
     @Test
     @Config(qualifiers = "night")
     public void everyLayoutOpensInTheDark() {
         open();
+        assertTouchesShowOn(false);
+    }
+
+    /** Its theme is a light or a dark one, by the phone: what a touch is drawn with. */
+    private static void assertTouchesShowOn(boolean light) {
+        TypedValue value = new TypedValue();
+        assertTrue(new ContextThemeWrapper(ApplicationProvider.getApplicationContext(), R.style.Theme_TermuxApp_Widget)
+            .getTheme().resolveAttribute(android.R.attr.isLightTheme, value, true));
+        assertEquals(light, value.data != 0);
     }
 
     private static void open() {
