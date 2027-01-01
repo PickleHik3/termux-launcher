@@ -42,13 +42,6 @@ public class AppDrawerSectionSwitchGeometryTest {
         assertEquals(l.segmentLeft[1], AppDrawerSectionSwitchGeometry.capsuleLeft(l, 7f), EPS);
     }
 
-    @Test public void labelWeightsCrossFade() {
-        assertEquals(1f, AppDrawerSectionSwitchGeometry.labelWeight(0, 0f), EPS);
-        assertEquals(0f, AppDrawerSectionSwitchGeometry.labelWeight(1, 0f), EPS);
-        assertEquals(0.5f, AppDrawerSectionSwitchGeometry.labelWeight(1, 0.5f), EPS);
-        assertEquals(1f, AppDrawerSectionSwitchGeometry.labelWeight(1, 1f), EPS);
-    }
-
     @Test public void hitPicksTheLabelAndRejectsOutside() {
         AppDrawerSectionSwitchGeometry.Layout l = layout(100f, 160f, 0f, false);
         assertEquals(0, AppDrawerSectionSwitchGeometry.hit(l, 1f, 10f));

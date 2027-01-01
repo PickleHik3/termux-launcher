@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.TextPaint;
@@ -14,6 +15,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
@@ -78,6 +80,7 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF mRect = new RectF();
+    private final Path mSegment = new Path();
     private final AppDrawerSectionSwitchGeometry.Layout mLayout =
         new AppDrawerSectionSwitchGeometry.Layout();
     private final String[] mLabels = new String[2];
@@ -320,12 +323,28 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
         mText.setTextSize(AppDrawerSectionSwitchGeometry.TEXT_SP * mScaledDensity);
         int other = otherInk();
         int chosen = chosenInk();
-        for (int i = 0; i < 2; i++) {
-            float weight = AppDrawerSectionSwitchGeometry.labelWeight(i, mPosition);
-            mText.setColor(ColorUtils.blendARGB(other, chosen, weight));
-            float x = layout.segmentLeft[i] + layout.padding;
-            canvas.drawText(mShown[i], x, mBaseline, mText);
+        if (mPosition <= 0f || mPosition >= 1f) {
+            int at = mPosition <= 0f ? 0 : 1;
+            drawLabel(canvas, at, chosen);
+            drawLabel(canvas, 1 - at, other);
+            return;
         }
+        // On its way the segment lies under parts of both words: each part is in the ink that reads there.
+        mSegment.rewind();
+        mSegment.addRoundRect(mRect, capsuleRadius, capsuleRadius, Path.Direction.CW);
+        int save = canvas.save();
+        canvas.clipOutPath(mSegment);
+        for (int i = 0; i < 2; i++) drawLabel(canvas, i, other);
+        canvas.restoreToCount(save);
+        save = canvas.save();
+        canvas.clipPath(mSegment);
+        for (int i = 0; i < 2; i++) drawLabel(canvas, i, chosen);
+        canvas.restoreToCount(save);
+    }
+
+    private void drawLabel(@NonNull Canvas canvas, int index, @ColorInt int ink) {
+        mText.setColor(ink);
+        canvas.drawText(mShown[index], mLayout.segmentLeft[index] + mLayout.padding, mBaseline, mText);
     }
 
     /** The ink of the label that is not selected. */

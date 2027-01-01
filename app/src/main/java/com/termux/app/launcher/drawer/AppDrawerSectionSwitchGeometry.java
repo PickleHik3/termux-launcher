@@ -116,15 +116,6 @@ public final class AppDrawerSectionSwitchGeometry {
     }
 
     /**
-     * How much of the selected ink label {@code index} wears at {@code position}: 1 on its own
-     * page, 0 on the other, between as the pages move.
-     */
-    public static float labelWeight(int index, float position) {
-        float p = clamp(position);
-        return index == 0 ? 1f - p : p;
-    }
-
-    /**
      * The section index a point on the control hit, or -1 outside the body. The body's inset and the
      * seam between the segments go to the nearer segment.
      */

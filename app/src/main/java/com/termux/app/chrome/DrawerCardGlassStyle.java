@@ -96,7 +96,7 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         Bitmap frame = paneGlassBlurFrame();
         return Arrays.asList(mWanted, isPaneGlassActive(), mHost.cardBlurDp(), paneGlassTintColor(),
             identity(frame), identity(paneGlassClearFrame()), new Rect(paneGlassBlurFrameRect()),
-            paneGlassGrainStrength(), paneGlassRefraction());
+            paneGlassGrainStrength(), paneGlassRefraction(), textTarget());
     }
 
     /** Bitmaps compare by identity: a new blur frame is a new bitmap. */
