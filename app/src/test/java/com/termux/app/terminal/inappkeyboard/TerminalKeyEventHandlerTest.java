@@ -149,6 +149,15 @@ public class TerminalKeyEventHandlerTest {
     }
 
     @Test
+    public void aStringWithNoTerminalInFrontIsTypedLetterByLetter() {
+        mTerminal.inFront = false;
+        mHandler.key_up(KeyValue.makeStringKey("A\ud83d\ude00z"), Pointers.Modifiers.EMPTY);
+
+        assertEquals(Arrays.asList((int) 'A', 0x1F600, (int) 'z'), mTerminal.codePoints);
+        assertTrue("nothing is written past what stands in front", mTerminal.writes.isEmpty());
+    }
+
+    @Test
     public void stringWithCtrlIteratesUnicodeCodePointsIncludingAstralCharacters() {
         mHandler.key_up(KeyValue.makeStringKey("A\ud83d\ude00z"),
             mods(KeyValue.Modifier.CTRL, KeyValue.Modifier.ALT));
@@ -423,6 +432,19 @@ public class TerminalKeyEventHandlerTest {
             TerminalKeyEventHandler.MACRO_DELAY_MS, TimeUnit.MILLISECONDS);
 
         assertTrue(mTerminal.codePoints.isEmpty());
+    }
+
+    /** A macro that goes to a Workspace, or to Home, and types there: the terminal used last is the same one. */
+    @Test
+    public void aMacroThatChangesPlaceTypesOn() {
+        mTerminal.inFront = false;
+        mHandler.key_up(KeyValue.makeMacro("M", new KeyValue[] {
+            KeyValue.makeLauncherToolKey("workspace.go.2", "2", 0), KeyValue.makeStringKey("ls") }, 0),
+            Pointers.Modifiers.EMPTY);
+        shadowOf(Looper.getMainLooper()).idle();
+        mTerminal.inFront = true;
+        shadowOf(Looper.getMainLooper()).idleFor(TerminalKeyEventHandler.MACRO_DELAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(Arrays.asList("ls"), mTerminal.writes);
     }
 
     @Test
@@ -1178,6 +1200,7 @@ public class TerminalKeyEventHandlerTest {
         private int selectionStops;
         private Object sessionIdentity = new Object();
         private boolean reaches = true;
+        private boolean inFront = true;
 
         @Override
         public boolean reachesClient() {
@@ -1210,6 +1233,11 @@ public class TerminalKeyEventHandlerTest {
         public void stopTextSelectionMode() {
             selectionStops++;
             selecting = false;
+        }
+
+        @Override
+        public boolean terminalInFront() {
+            return inFront;
         }
 
         @Override

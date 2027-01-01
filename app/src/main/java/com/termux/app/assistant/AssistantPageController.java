@@ -115,8 +115,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @NonNull private List<java.io.File> attached = java.util.Collections.emptyList();
     /** The answer whose summary needs something the user went to allow; 0 for none. */
     private long allowsFor;
-    /** The page as last drawn had a command waiting for the user's word. */
-    private boolean askedBefore;
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "assistant-page");
         t.setDaemon(true);
@@ -178,7 +176,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         dictation = new AssistantDictation(app);
         window = new AssistantContextWindow(app);
         this.conversation = conversation != null ? conversation
-            : new Conversation(AssistantChatStore.getInstance(app), engine, Conversation.memoryIn(prefs()),
+            : new Conversation(AssistantChatStore.getInstance(app), engine, AssistantAnswers.shared(), Conversation.memoryIn(prefs()),
                 window::servingWindowTokens, io, main::post, System::currentTimeMillis);
         this.conversation.setObserver(this);
         agentSettings = new OtherAgentSettings(app);
@@ -198,8 +196,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void onCard() { AssistantPageController.this.onCard(); }
             @Override public void cardLies(@Nullable android.graphics.RectF at, float cornerPx) { shade.setCardLies(at, cornerPx); }
         };
-        popup = new AssistantPopupCard(page, under);
         chatsPopup = new AssistantPopupCard(page, under);
+        popup = new AssistantPopupCard(page, chatsPopup.over(under));
         sharePicker = new AssistantSharePicker(popup);
         modelMenu = new AssistantModelMenu(popup, this);
         notifications = new AssistantMissedSource(app);
@@ -377,8 +375,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** The cards of work the user opened or folded; not saved, so a chat opens with each folded. */
     private final java.util.Map<String, Boolean> opened = new java.util.HashMap<>();
-    /** The answer that was being written at the last render, 0 for none, and the chat that was open then. */
-    private long written, writtenIn;
     /** The page just came: what it asks stood there already. */
     private boolean arrives;
     /** The questions that were felt, or stood there already: going from one chat to another and back is no news. */
@@ -425,10 +421,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.day = ms -> dayName(ms, now);
         rc.today = dayName(now, now);
         boolean follow = !staysPut && (forceFollow || chatView.followsEnd());
-        // The last count of an answer can come before its end is stored.
-        if (written != 0L && writtenIn == snap.chatId && written != snap.generatingId) meter.stale(snap.chatId);
-        written = snap.generatingId;
-        writtenIn = snap.chatId;
+        meter.writes(snap.chatId, snap.generatingId);
         rc.opened = opened;
         answerNotice = answerNotice(snap, rc.offerE2b);
         rc.thoughts = chatView.openThoughts();
@@ -456,18 +449,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         renderExtras(snap);
         // An agent asks about its project's files itself.
         projectAsk.folder(snap.agent == null ? snap.folder : null);
-        AssistantJob.Step asked = snap.generatingHere && snap.job != null && snap.job.asks() ? snap.job.last() : null;
+        AssistantAnswers.Asked asked = snap.asked;
+        boolean askedBefore = chatView.composer().isAsking();
         chatView.composer().setQuestion(asked == null ? null
-            : new AssistantAskView.Question(snap.generatingId, snap.job.steps.size(), asked, rc.modelName,
-                snap.agent == null ? null : StartedAgent.title(snap.agent.kind, snap.agent.name)));
+            : new AssistantAskView.Question(asked.messageId, asked.step, asked.what, rc.modelName, asked.agent));
         if (asked != null) {
-            chatView.setAsked(snap.generatingId);
-            String question = snap.generatingId + "." + snap.job.steps.size();
+            chatView.setAsked(asked.messageId);
+            String question = asked.messageId + "." + asked.step;
             // Felt once, by who has the page before them.
             if (ticked.add(question) && shown && !arrives && page.hasWindowFocus()) page.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
         }
         arrives = false;
-        makeRoomToAnswer(snap);
+        if (asked != null && !askedBefore) makeRoomToAnswer();
         updateChip();
         updateNotice();
         tellOnDevice(snap);
@@ -476,14 +469,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     /** A command waits for the user's word: with nothing being typed the keyboard goes, which would cover the buttons. */
-    private void makeRoomToAnswer(@NonNull Conversation.Snapshot snap) {
-        boolean asks = snap.generatingHere && snap.job != null && snap.job.asks();
-        if (asks && !askedBefore && screen.fieldFocused() && chatView.composer().text().isEmpty()) {
-            hideKeyboard();
-            // Also one that was up before the field was tapped.
-            host.lowerKeyboard();
-        }
-        askedBefore = asks;
+    private void makeRoomToAnswer() {
+        if (!screen.fieldFocused() || !chatView.composer().text().isEmpty()) return;
+        hideKeyboard();
+        // Also one that was up before the field was tapped.
+        host.lowerKeyboard();
     }
 
     // --------------------------------------------------------------------- notifications
@@ -1019,9 +1009,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         AssistantJob.Step step = snap.job == null ? null : snap.job.plan();
         String plan = step == null || step.command.trim().isEmpty() ? null : step.command.trim();
         String[] at = plan == null ? new String[0] : AssistantPlanView.at(plan);
-        boolean asks = snap.job != null && snap.job.asks();
         // The question has the foot, or the field asks for their own words then.
-        if (asks) return new AssistantComposer.Work("", "", false, plan, 0L, "");
+        if (snap.asked != null) return new AssistantComposer.Work("", "", false, plan, 0L, "");
         String count = at.length == 0 ? "" : context.getString(R.string.assistant_work_step, at[0], at[1]);
         String named = plan == null ? "" : AssistantPlanView.name(plan), status = named.isEmpty() ? answerStatus(snap) : named;
         AssistantJob.Step last = snap.job == null ? null : snap.job.last();
@@ -1140,9 +1129,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             else if (p.match) says.put(e.getKey(), AssistantChatsView.highlight(p.text, list.query, palette.primary));
         }
         Map<Long, String> does = new java.util.LinkedHashMap<>();
-        for (Map.Entry<Long, Conversation.Work> e : conversation.work().entrySet()) {
-            if (whole) does.put(e.getKey(), AssistantDock.does(context, engine, e.getKey()));
-            else says.put(e.getKey(), says(e.getValue()));
+        for (AssistantAnswers.Running each : AssistantAnswers.shared().running()) {
+            if (whole) does.put(each.chatId, AssistantDock.does(context, each));
+            else says.put(each.chatId, says(each.asked != null ? Conversation.Work.ASKS : Conversation.Work.WORKS));
         }
         chatsCard.bind(new AssistantChatsView.Data(AssistantChatGroups.list(waiting(list), does, list.chats, list.found, list.older), says,
             list.anyChats, list.query, list.history), conversation.openChatId());

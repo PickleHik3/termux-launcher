@@ -1,9 +1,16 @@
 package com.termux.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 
+import android.app.Activity;
 import android.app.Application;
+import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ResolveInfo;
+import android.speech.RecognizerIntent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -18,8 +25,10 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
+import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.util.ArrayList;
@@ -54,6 +63,28 @@ public class TermuxActivityDictationNotStartedTest {
         String why = activity.getString(R.string.voice_input_mic_unavailable);
         activity.dictationNotStarted(R.string.voice_input_mic_unavailable);
         assertEquals(List.of(activity.getString(R.string.voice_input_fallback, why)), said(why));
+    }
+
+    /** On Home no terminal is in front: Android's recognizer opens all the same, and what it heard is not lost. */
+    @Test
+    public void withNoTerminalInFrontTheRecognizerOpensAndItsWordsAreKept() {
+        Intent ask = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(
+            RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        ActivityInfo recognizer = new ActivityInfo();
+        recognizer.packageName = "speech";
+        recognizer.name = "speech.Recognizer";
+        ResolveInfo found = new ResolveInfo();
+        found.activityInfo = recognizer;
+        Shadows.shadowOf(activity.getPackageManager()).addResolveInfoForIntent(ask, found);
+
+        activity.dictationNotStarted(R.string.voice_input_mic_unavailable);
+
+        ShadowActivity.IntentForResult opened = Shadows.shadowOf(activity).getNextStartedActivityForResult();
+        assertNotNull("the recognizer opened", opened);
+        activity.onActivityResult(opened.requestCode, Activity.RESULT_OK, new Intent().putStringArrayListExtra(
+            RecognizerIntent.EXTRA_RESULTS, new ArrayList<>(List.of("open the maps"))));
+        ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+        assertEquals("open the maps", clipboard.getPrimaryClip().getItemAt(0).getText().toString());
     }
 
     /** The texts on the activity's window that begin with {@code start}. */

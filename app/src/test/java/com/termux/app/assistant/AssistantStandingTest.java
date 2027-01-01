@@ -165,7 +165,7 @@ public class AssistantStandingTest {
 
     private Conversation newPage() {
         ConversationFakes.Queue work = new ConversationFakes.Queue();
-        return new Conversation(store, engine, new ConversationFakes.Memory(), () -> 4096, work, work, () -> now);
+        return new Conversation(store, engine, answers, new ConversationFakes.Memory(), () -> 4096, work, work, () -> now);
     }
 
     private DockAssistant.State dockSays() {
@@ -357,7 +357,7 @@ public class AssistantStandingTest {
                     continue;
                 }
                 (it.waits() ? asking : working).add(it.id);
-                onChats.put(it.id, it.asks ? Conversation.Work.ASKS : Conversation.Work.WORKS);
+                onChats.put(it.id, it.waits() ? Conversation.Work.ASKS : Conversation.Work.WORKS);
                 if (!it.waits() || it.aside == it.steps) continue;
                 rows.add(it.id + " asks " + it.steps);
                 shade.add(it.id + " step " + it.steps);
@@ -381,7 +381,8 @@ public class AssistantStandingTest {
             Chat open = page.openChatId() > 0L ? chat(page.openChatId()) : null;
             assertEquals(how + " the page writes", open != null && open.runs, shown.generatingHere);
             assertEquals(how + " the page's answer", open != null && open.runs ? open.message : 0L, shown.generatingId);
-            assertEquals(how + " the page asks", open != null && open.runs && open.asks, shown.job != null && shown.job.asks());
+            assertEquals(how + " the page asks", open != null && open.runs && open.waits() ? open.message + " " + open.steps : "",
+                shown.asked == null ? "" : shown.asked.messageId + " " + shown.asked.step);
         }
 
         @NonNull

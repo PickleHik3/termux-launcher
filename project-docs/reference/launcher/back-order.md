@@ -14,8 +14,8 @@ policy or the registry disagrees with it. To change the order, change this list 
 1. **Keyboard** (`KEYBOARD`): the launcher's keyboard goes down (its own hold menu with it), and
    nothing else moves. Search, a sheet, a rename or a Linux app it was typing into stays open for
    the next press. On Home with the keyboard always on, Back leaves the keyboard up and goes on
-   down the list. Under the wallpaper picker, which covers it, the keyboard is passed over too,
-   and in edit mode, where it is part of the miniature.
+   down the list. Under the wallpaper picker and the terminal's menu, which cover it, the keyboard
+   is passed over too, and in edit mode, where it is part of the miniature.
 2. **Popup** (`POPUP`): the newest popup in the layer closes (a menu card, a status card, the
    reply composer). A popup opened from another layer, the palette or the drawer, closes before
    that layer.

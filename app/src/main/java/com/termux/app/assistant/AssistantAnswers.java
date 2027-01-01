@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 
@@ -19,7 +20,7 @@ import java.util.function.Supplier;
  * is its own, as what was put off, put aside or seen. What an answer does comes from the engine, and whether its question still
  * waits from {@link AssistantApprovals}, which has the user's word before the engine goes on; kept here is what neither knows
  * afterwards: how an answer ended, and that the user said no in it. An answer goes from what it does to its end in one
- * step. It makes no engine. Main thread.
+ * step. It makes no engine. Main thread, but for {@link #now}.
  */
 final class AssistantAnswers implements AssistantEngine.Listener {
 
@@ -107,7 +108,7 @@ final class AssistantAnswers implements AssistantEngine.Listener {
     /** By chat, until its next answer begins. */
     private final Map<Long, Ended> ended = new HashMap<>();
     /** The step the user said no to last, by answer. */
-    private final Map<Long, Integer> refused = new HashMap<>();
+    private final Map<Long, Integer> refused = new ConcurrentHashMap<>();
 
     @VisibleForTesting
     AssistantAnswers(@NonNull Supplier<? extends Conversation.Runner> engine, @NonNull AssistantApprovals approvals) {
@@ -134,6 +135,14 @@ final class AssistantAnswers implements AssistantEngine.Listener {
     Running in(long chatId) {
         for (Running each : running) if (each.chatId == chatId) return each;
         return null;
+    }
+
+    /** As {@link #in}, as the engine has it at this moment, which may be a moment before its news is told. Any thread. */
+    @Nullable
+    Running now(long chatId) {
+        Conversation.Runner runner = engine.get();
+        Conversation.Live live = runner == null ? null : runner.live(chatId);
+        return live == null ? null : stands(chatId, live);
     }
 
     /** How the chat's last answer ended; null while it makes one, and for one this process has not heard end. */

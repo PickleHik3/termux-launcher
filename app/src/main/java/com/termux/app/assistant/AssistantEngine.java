@@ -113,16 +113,6 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** Who hears of every answer from the first on ({@link #watch}). */
-    private static final List<Listener> WATCHERS = new java.util.concurrent.CopyOnWriteArrayList<>();
-
-    /** {@code watcher} hears this engine once there is one: asking does not make it, which reads the chats. */
-    static synchronized void watch(@NonNull Listener watcher) {
-        if (WATCHERS.contains(watcher)) return;
-        WATCHERS.add(watcher);
-        if (sInstance != null) sInstance.addListener(watcher);
-    }
-
     /** The engine if something has needed it; null before. */
     @Nullable
     static synchronized AssistantEngine started() {
@@ -266,7 +256,6 @@ public final class AssistantEngine implements Conversation.Runner {
                     AssistantChat its = store.chat(chat);
                     return its == null ? null : its.title;
                 })));
-            for (Listener watcher : WATCHERS) sInstance.addListener(watcher);
         }
         return sInstance;
     }
@@ -311,7 +300,7 @@ public final class AssistantEngine implements Conversation.Runner {
             return bash.failure(argv, folder, gone);
         };
         storage().setGit(git);
-        OtherAgents agents = new OtherAgents(this, store, agent, links, new OtherAgentSettings(app)::isOn, git);
+        OtherAgents agents = new OtherAgents(this, AssistantAnswers.shared(), store, agent, links, new OtherAgentSettings(app)::isOn, git);
         OtherAgentTools.addTo(agent.tools, agents);
         others = agents;
     }
@@ -578,8 +567,8 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     @Nullable
-    @Override
-    public AssistantJob liveJob(long chatId) {
+    @androidx.annotation.VisibleForTesting
+    AssistantJob liveJob(long chatId) {
         Generation g = turns.in(chatId);
         return g == null ? null : g.live.job();
     }
@@ -1338,7 +1327,24 @@ public final class AssistantEngine implements Conversation.Runner {
     @NonNull
     @Override
     public java.util.Map<Long, Conversation.Work> offWork(long parent) {
-        return store.offWork(parent);
+        // Asked before the store is read: of one that is not written by then the end is stored.
+        java.util.Set<Long> written = turns.working();
+        java.util.Map<Long, Conversation.Work> off = new java.util.HashMap<>();
+        for (java.util.Map.Entry<Long, String> each : store.agentStates(parent).entrySet()) {
+            long chat = each.getKey();
+            switch (AssistantMessage.standing(each.getValue(), written.contains(chat) || turns.works(chat))) {
+                case AssistantMessage.STATE_WAITING: off.put(chat, Conversation.Work.WAITS); break;
+                case AssistantMessage.STATE_STOPPED: off.put(chat, Conversation.Work.STOPPED); break;
+                case AssistantMessage.STATE_ERROR: off.put(chat, Conversation.Work.FAILED); break;
+                default: break;
+            }
+        }
+        return off;
+    }
+
+    /** Whether the chat's answer is being written: also one that was stopped, until its end is stored. */
+    boolean writes(long chatId) {
+        return turns.works(chatId);
     }
 
     /** The folders of the user's that chats work in, the one of the newest chat first. Off the main thread. */

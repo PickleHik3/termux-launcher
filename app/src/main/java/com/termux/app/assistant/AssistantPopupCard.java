@@ -86,6 +86,25 @@ public final class AssistantPopupCard {
         void cardLies(@Nullable RectF at, float cornerPx);
     }
 
+    /**
+     * What a card stands on that may open over this one. While this one is up, that is this one's words, which nothing
+     * blurs: it is solid, and the page still hears where this one lies.
+     */
+    @NonNull
+    Under over(@NonNull Under page) {
+        return new Under() {
+            @NonNull @Override public AssistantGlass.Body body() {
+                return isShowing() ? AssistantGlass.Body.SOLID : page.body();
+            }
+
+            @Override public void onCard() { page.onCard(); }
+
+            @Override public void cardLies(@Nullable RectF at, float cornerPx) {
+                if (!isShowing()) page.cardLies(at, cornerPx);
+            }
+        };
+    }
+
     /** Holds the cards in itself, as the chat open in the Dock does: they are no windows there, and have no ground of their own. */
     interface Shelf {
         /** {@code covers}: also in the place of the line the user types in; {@code most}: as tall as it may be, px. */

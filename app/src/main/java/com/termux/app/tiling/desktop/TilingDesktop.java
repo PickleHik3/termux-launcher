@@ -7079,8 +7079,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mBareGroundTold = null;
         mView.setWornGroundListener(sink == null ? null : this::tellBareGround);
         mView.setCurveListener(sink == null ? null : this::tellBareCurve);
-        // A window that turned bare in a split's motion shows its line and ground once it lands.
-        mView.setSplitLanded((frame, pane) -> {
+        // A window that turned bare as it slid shows its line and ground once it lands.
+        mView.setLookLanded((frame, pane) -> {
             redressShell(frame, pane);
             tellTitleLine(bareFrontPage(), mBareFront, true);
             tellTitleLineShare();

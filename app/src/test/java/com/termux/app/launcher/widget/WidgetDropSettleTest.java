@@ -14,6 +14,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.launcher.items.ItemTarget;
 import com.termux.app.launcher.model.AppRef;
 
 import org.junit.Test;
@@ -141,15 +142,28 @@ public class WidgetDropSettleTest {
             assertNotNull("edit mode opened", ReflectionHelpers.getField(controller, "edit"));
         }
 
-        /** The finger moves over {@code target} on the page the drag is over. */
-        void dragTo(@NonNull WidgetCellRect target) {
+        /** The icon {@code id} leaves its cell with the finger: the lift of a hold at rest. */
+        void lift(int id) {
+            float[] at = centreOf(id);
+            ReflectionHelpers.callInstanceMethod(controller, "liftIcon", ClassParameter.from(int.class, id),
+                ClassParameter.from(float.class, at[0]), ClassParameter.from(float.class, at[1]),
+                ClassParameter.from(float.class, at[0]), ClassParameter.from(float.class, at[1]));
+        }
+
+        /** Where the middle of {@code target} is on screen. */
+        float[] screenCentreOf(@NonNull WidgetCellRect target) {
             android.graphics.Rect bounds = pane.grid().metrics().boundsFor(target);
             int[] at = new int[2];
             pane.getLocationOnScreen(at);
-            float x = at[0] + pane.grid().getLeft() + bounds.exactCenterX();
-            float y = at[1] + pane.grid().getTop() + bounds.exactCenterY();
+            return new float[] {at[0] + pane.grid().getLeft() + bounds.exactCenterX(),
+                at[1] + pane.grid().getTop() + bounds.exactCenterY()};
+        }
+
+        /** The finger moves over {@code target} on the page the drag is over. */
+        void dragTo(@NonNull WidgetCellRect target) {
+            float[] at = screenCentreOf(target);
             ReflectionHelpers.callInstanceMethod(controller, "moveDrag",
-                ClassParameter.from(float.class, x), ClassParameter.from(float.class, y));
+                ClassParameter.from(float.class, at[0]), ClassParameter.from(float.class, at[1]));
         }
 
         /** The finger rests in the trailing edge band until the page turns. */
@@ -157,10 +171,9 @@ public class WidgetDropSettleTest {
 
         /** The finger rests in an edge band, -1 or 1; whether a page came in. */
         boolean turn(int direction) {
-            Object edit = ReflectionHelpers.getField(controller, "edit");
-            Object turn = ReflectionHelpers.getField(edit, "turn");
-            ReflectionHelpers.setField(turn, "armed", true);
-            ReflectionHelpers.setField(turn, "edgeDirection", direction);
+            HomeDrag drag = ReflectionHelpers.getField(controller, "inHand");
+            drag.turn.armed = true;
+            drag.turn.edgeDirection = direction;
             return ReflectionHelpers.callInstanceMethod(controller, "turnDragPage");
         }
 
@@ -182,7 +195,9 @@ public class WidgetDropSettleTest {
         final int chromeId;
         final int mapsId;
 
-        Fixture(boolean withMaps) {
+        Fixture(boolean withMaps) { this(withMaps, null); }
+
+        Fixture(boolean withMaps, @androidx.annotation.Nullable ItemTarget dock) {
             activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
             assertNotNull(repository.addAppAt(CLOCK, 0, cell(1, 1), label("Clock")));
             repository.setPages(3, Collections.emptyList());
@@ -204,6 +219,7 @@ public class WidgetDropSettleTest {
                 @Override public void captureWidgetSurfaceOrigin() { }
                 @Override public void restoreWidgetSurfaceOrigin() { }
                 @Override public boolean multiPickOn() { return true; }
+                @Override public ItemTarget dockTarget() { return dock; }
             });
             controller.setCurrentPage(1);
             controller.onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
