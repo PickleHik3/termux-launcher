@@ -1514,6 +1514,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return Math.max(getWidth(), getRootView().getWidth());
     }
 
+    /**
+     * Where the place at {@code level} stands along x now: on a whole pixel, as the ground ends on one. Between two, a
+     * window half covers a column of the ground beside it, which shows as a line (Omen 2, 01-01).
+     */
+    private float acrossAt(int level) {
+        return Math.round(mStep.offsetXPx(level, mPosition, acrossPx(), mAxis));
+    }
+
     /** How far {@code there} stands from the place at {@code level}, px, once the stack is on its step. */
     private float extentPx(int level, @NonNull Beyond there) {
         float at = there.step.positionOf(level, mAxis);
@@ -1760,7 +1768,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float x = 0f;
         float y = 0f;
         if (mHasHome && mPosition < 1f) {
-            x = mStep.offsetXPx(mStep.level, mPosition, acrossPx(), mAxis);
+            x = acrossAt(mStep.level);
             y = mStep.offsetYPx(mStep.level, mPosition, reachPx(), mAxis);
         }
         if (mPinnedHost.getTranslationX() != x) mPinnedHost.setTranslationX(x);
@@ -1795,7 +1803,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private void placePage(@NonNull Page page) {
         int level = page.mLevel;
         if (level == GONE_LEVEL) return;
-        float x = mStep.offsetXPx(level, mPosition, acrossPx(), mAxis);
+        float x = acrossAt(level);
         float y = mStep.offsetYPx(level, mPosition, reachPx(), mAxis);
         if (page.getTranslationX() != x) page.setTranslationX(x);
         if (page.getTranslationY() != y) page.setTranslationY(y);
