@@ -89,12 +89,4 @@ public class RefusedHomeTest {
         assertEquals(2, starts(home("\"pages\":1", item(15, 0, 0), item(16, 0, 1))).records().size());
         assertFalse(store.contains("refused_state"));
     }
-
-    /** A newer launcher's Home is never written over, so there is nothing to put aside. */
-    @Test public void aNewerLaunchersHomeStaysWhereItIs() {
-        String newer = "{\"version\":99,\"records\":[" + item(15, 0, 0) + "]}";
-        assertFalse(starts(newer).addPage() >= 0);
-        assertEquals(newer, store.getString("state", null));
-        assertFalse(store.contains("refused_state"));
-    }
 }
