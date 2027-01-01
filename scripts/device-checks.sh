@@ -92,6 +92,7 @@ case "${1:-}" in
             shift
         done
         [ ${#ids[@]} -gt 0 ] || usage
+        exec 9> "$(git rev-parse --git-common-dir)/device-checks.lock"; flock 9   # one session after the other
         range; list=$(left); lines=
         for id in "${ids[@]}"; do
             line=$(awk -F "$S" -v id="$id" '$3 == id' <<< "$list")
@@ -107,18 +108,22 @@ case "${1:-}" in
         if [ -n "$oldest" ]; then next=$(commit "${oldest%.*}^1"); else next=$to; fi
         git update-ref "$start" "$next" "$from"
         echo "${#ids[@]} done, $(left | grep -c .) left"
+        [ "$seen_as" = "as it should be" ] || echo "Something was wrong, and no list holds it now: repair it, or open an issue for it, before you stop."
         exit ;;
     -*) usage ;;
     ?*) only=$(place "$1" "${devices[@]}") && [ $# -eq 1 ] || usage ;;
 esac
 range
-list=$(left | sort -s -t "$S" -k1,1n -k2,2n)
-[ -z "$only" ] || list=$(awk -F "$S" -v d="$only" '$1 == d' <<< "$list")
-[ -n "$list" ] || { echo "Nothing is left to look at${only:+ on ${devices[$only]}}, up to ${to:0:10}."; exit; }
+list=$(left | sort -s -t "$S" -k1,1n -k2,2n) bare=
+if [ -n "$only" ]; then
+    bare=$(awk -F "$S" '$1 == 9' <<< "$list" | grep -c .); [ "$bare" = 0 ] && bare= || bare=" $bare merged without a check: see the whole list."
+    list=$(awk -F "$S" -v d="$only" '$1 == d' <<< "$list")
+fi
+[ -n "$list" ] || { echo "Nothing is left to look at${only:+ on ${devices[$only]}}, up to ${to:0:10}.$bare"; exit; }
 before=
 while IFS=$S read -r d l id text; do
     [ "$d" = "$before" ] || echo "${titles[$d]:-Merged without a check: walk through what they touched, after the rest}"
     before=$d
     printf '  %-8s  %s  %s\n' "${levels[$l]:-}" "$id" "$text"
 done <<< "$list"
-echo "$(grep -c . <<< "$list") left, $(awk -F "$S" '$2 == 0' <<< "$list" | grep -c .) critical, up to ${to:0:10}. Seen one? scripts/device-checks.sh --done ID... [-m 'what was wrong']"
+echo "$(grep -c . <<< "$list") left, $(awk -F "$S" '$2 == 0' <<< "$list" | grep -c .) critical, up to ${to:0:10}. Seen one? scripts/device-checks.sh --done ID... [-m 'what was wrong']$bare"

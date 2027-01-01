@@ -87,8 +87,8 @@ HTC
 4 left, 1 critical"
     out=$(scripts/device-checks.sh htc); has "one device" "$out" "1 left, 0 critical"; hasnt "and no other" "$out" "Local 1"
     out=$(scripts/device-checks.sh --done "$ma.3" "$ma.9" 2>&1); is "one that is not in the list: exit" $? 64; is "nothing written down" "$([ -e $H ] && echo yes)" ""
-    out=$(scripts/device-checks.sh --done "$ma.3" "$ma.2"); is "two are done" "$out" "2 done, 2 left"
-    out=$(cd scripts && ./device-checks.sh --done "$mb.1" -m 'the Dock was gone'); has "with what was wrong" "$(tail -1 $H)" "$mb.1 · local normal · by hand · the Dock was gone"
+    out=$(scripts/device-checks.sh --done "$ma.3" "$ma.2"); is "two are done, and nothing more is said" "$out" "2 done, 2 left"
+    out=$(cd scripts && ./device-checks.sh --done "$mb.1" -m 'the Dock was gone'); has "what was wrong has to go somewhere" "$out" "open an issue"; has "with what was wrong" "$(tail -1 $H)" "$mb.1 · local normal · by hand · the Dock was gone"
     has "the history tells agents to leave it" "$(cat $H)" "Agents: don't read this"; is "a line for each" "$(grep -c '^- ' $H)" 3
     out=$(scripts/device-checks.sh); has "the HTC's is still there" "$out" "$ma.1"; hasnt "what is done is not" "$out" "$ma.3"; hasnt "nor shown from the history" "$out" "by hand"
     is "the list still starts before the oldest" "$(at refs/device-checked)" "$n"
@@ -96,6 +96,7 @@ HTC
     out=$(scripts/device-checks.sh); has "an empty list" "$out" "Nothing is left"
     git checkout -q -b d main; echo d > app/src/main/d.java; git add -A; git commit -qm d; git config --add claude.noReviewBranch d; git checkout -q main
     out=$(mg d); has "without one it says so" "$out" "no --check was given"; out=$(scripts/device-checks.sh); has "and the list names the files" "$out" ".0  Merge d: 1 files, d.java"
+    out=$(scripts/device-checks.sh htc); has "the list of one device says there are such" "$out" "Nothing is left to look at on htc, up to $(git rev-parse --short=10 main). 1 merged without a check"
     for b in e f; do git checkout -q -b "$b" main; mkdir -p wayland-host scripts; echo "$b" > "$([ "$b" = e ] && echo wayland-host/lib.rs || echo scripts/f.sh)"; git add -A; git commit -qm "$b"; git config --add claude.noReviewBranch "$b"; git checkout -q main; done
     out=$(mg e); has "a library built into the app counts as the app" "$out" "no --check was given"
     out=$(mg f -m $'Merge f\n\n--- as before\n\nmore' --check 'omen normal: fixes #7: the list stays'); is "a script with a check: no reminder" "$(grep -c 'no --check' <<< "$out")" 0
