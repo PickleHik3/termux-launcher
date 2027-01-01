@@ -306,7 +306,11 @@ final class ConversationFakes {
 
     /** How the answers of {@code runner} stand now, its question open. */
     static AssistantAnswers answers(@NonNull Runner runner) {
-        AssistantApprovals word = new AssistantApprovals();
+        return answers(runner, new AssistantApprovals());
+    }
+
+    @NonNull
+    static AssistantAnswers answers(@NonNull Runner runner, @NonNull AssistantApprovals word) {
         if (runner.job != null && runner.job.asks()) word.open(runner.generatingMessage, runner.job.steps.size());
         AssistantAnswers answers = new AssistantAnswers(() -> runner, word);
         answers.onChatsChanged();

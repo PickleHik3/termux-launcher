@@ -19921,11 +19921,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mInAppKeyboard != null ? reason : null, mKeyboardLands);
                 if (open && mDisplayServer.controller() != null && !mTouchpad.isRaisingDisplayFrameKeyboard())
                     mDisplayServer.controller().onUserKeyboardIntent(true);
-            } else if (keyboardPreRolled && mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
+            } else if (keyboardPreRolled && mInAppKeyboard != null
+                    && (mInAppKeyboard.isVisible() || mInAppKeyboard.isShownForTravel())) {
                 mQuietKeyboardChange = true;
                 try {
-                    mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                        .HideReason.WALL_PAGE);
+                    // A hide that turned a rise round lands as itself; a swipe that came back was nobody's hide.
+                    mInAppKeyboard.hide(mKeyboardMoveReason
+                        instanceof com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason
+                        ? (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason) mKeyboardMoveReason
+                        : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.WALL_PAGE);
                 } finally {
                     mQuietKeyboardChange = false;
                 }
@@ -20103,7 +20107,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         stopKeyboardMoveTicker();
         mKeyboardMoveDragging = false;
         boolean jump = isReducedMotionEnabled() || !android.animation.ValueAnimator.areAnimatorsEnabled();
-        mKeyboardMove.start(open, 0L, jump);
+        mKeyboardMove.start(open, jump);
         long duration = mKeyboardMove.durationMs();
         if (duration <= 0L) {
             finishKeyboardMove(open);
@@ -20222,8 +20226,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.wall.KeyboardReveal.revealVelocity(vyPxPerSec, mKeyboardMoveTravelPx),
             com.termux.app.wall.KeyboardReveal.FLING_DP_PER_SEC * getResources().getDisplayMetrics().density
                 / mKeyboardMoveTravelPx);
-        // Landing as the handle's own show or hide (KEYBOARD_ACTION), whichever way it settles.
-        mKeyboardMoveReason = open
+        // Landing as the handle's own show or hide (KEYBOARD_ACTION); let go back where it was, as neither.
+        mKeyboardMoveReason = open == fromOpen ? null : open
             ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION
             : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION;
         if (MotionLog.enabled) {
@@ -21488,7 +21492,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * 2026-12-03: a close is not focus let go).
      */
     private void raiseKeyboardForNewFloat() {
-        if (mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isVisible()) {
+        if (mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isHeadingUp()) {
             mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
                 .ShowReason.TEXT_ENTRY);
         }
@@ -22073,20 +22077,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mDisplayServer.setController(new com.termux.app.x11.X11DisplayHostController(this,
             new com.termux.x11.LorieHost.Callbacks() {
                 @Override public void toggleKeyboardVisibility() {
-                    if (toggleDisplayFrameKeyboard()) return;
-                    if (mInAppKeyboard == null) return;
-                    // The keyboard key is the way back from "off", here as on the terminal.
-                    if (mInAppKeyboard.isTurnedOff()) {
-                        mInAppKeyboard.setTurnedOff(false);
-                        return;
-                    }
-                    if (mInAppKeyboard.isVisible()) {
-                        mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard
-                            .TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
-                    } else {
-                        mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard
-                            .TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
-                    }
+                    if (!toggleDisplayFrameKeyboard()) toggleLauncherKeyboard();
                 }
                 // Hardware keys reach the view before the page sees them when the server's scancode
                 // workaround is off; the same answer either way.
@@ -26664,8 +26655,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean toggleLauncherKeyboard() {
         if (mInAppKeyboard == null) return false;
         if (mInAppKeyboard.isTurnedOff()) {
+            // The keyboard key is the way back from "off", here as on the terminal.
             mInAppKeyboard.setTurnedOff(false);
-        } else if (mInAppKeyboard.isVisible()) {
+        } else if (mInAppKeyboard.isHeadingUp()) {
             mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         } else {
             mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);

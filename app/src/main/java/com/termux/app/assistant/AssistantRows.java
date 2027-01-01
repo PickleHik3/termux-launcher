@@ -369,9 +369,7 @@ public final class AssistantRows {
             }
             boolean live = m.id == context.generatingId && context.generatingId != 0L;
             String text = live && context.liveText != null ? context.liveText : m.text;
-            String state = m.state;
-            // Still "streaming" in the store with nobody writing it: the process went away mid-answer.
-            if (AssistantMessage.STATE_STREAMING.equals(state) && !live) state = AssistantMessage.STATE_STOPPED;
+            String state = AssistantMessage.standing(m.state, live);
             boolean newest = i == last;
             String key = "a" + m.id;
             String thinking = live && !context.liveThinking.isEmpty() ? context.liveThinking : m.thinking == null ? "" : m.thinking;
