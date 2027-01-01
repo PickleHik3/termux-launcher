@@ -4588,6 +4588,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * {@link #inkHomeOnWallpaper} with Home on the screen: on the Assistant's ground or a Workspace's its words would
+     * come out wrong. Asked of the screen, as a drag all the way Home is Home's in the model only once the finger lets go.
+     */
+    private void inkHomeWhereItStands() {
+        if (mStackPosition <= 0f && mPaneWallController != null
+            && mPaneWallController.currentPage() == com.termux.app.page.PageKind.HOME) inkHomeOnWallpaper();
+    }
+
+    /**
      * Trmx's Workspaces moved to {@code axis} ({@code workspaces.place}): the desktop is placed
      * again on it at once, and the wallpaper follows to where the place in front stands now.
      */
@@ -4893,9 +4902,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (underBar && mControlBar != null) mControlBar.reink();
             else mRetro.skin().readGround();
             syncStatusIcons();
-            // Home's words are first read before its ground is known, or while a Workspace is in front: read again on theirs.
-            // Asked of the screen: a drag all the way Home is Home's in the model only once the finger lets go.
-            if (mStackPosition <= 0f && !mPageSlide.running()) inkHomeOnWallpaper();
+            // Home's words are first read before its ground is known, or while another place is in front: read again on theirs.
+            if (!mPageSlide.running()) inkHomeWhereItStands();
         }
 
         @Override public void onGroundRead() {
@@ -19341,6 +19349,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             Trace.beginSection("Settle.tail");
             syncLegibilityCrossing();
+            // A slide hears of the arriving page's ground while nothing may be measured.
+            inkHomeWhereItStands();
             // What waits for the landed frame (the even-out's settle) runs just after it.
             postLandingSettle();
             // A store that moved under the slide (its readers read the held arrangements till

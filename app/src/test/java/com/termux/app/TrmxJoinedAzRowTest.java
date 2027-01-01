@@ -221,8 +221,9 @@ public class TrmxJoinedAzRowTest {
                 names[0]++;
                 return ReflectionHelpers.defaultValueForType(method.getReturnType().getName());
             }));
+        com.termux.app.wall.PaneWallLayout row = new com.termux.app.wall.PaneWallLayout(screen);
         com.termux.app.wall.PaneWallController wall = new com.termux.app.wall.PaneWallController(
-            new com.termux.app.wall.PaneWallLayout(screen), com.termux.app.wall.WallFacts.NONE);
+            row, com.termux.app.wall.WallFacts.NONE);
         ReflectionHelpers.setField(wall, "mWidgetsPage", home);
         DockLayoutStore docks = DockLayoutStore.shared(screen);
         try {
@@ -244,9 +245,20 @@ public class TrmxJoinedAzRowTest {
             assertEquals(0, names[0]);
 
             ReflectionHelpers.setField(screen, "mStackPosition", 0f);
+            ReflectionHelpers.setField(row, "mCurrent", PageKind.ASSISTANT);
+            ground.onGroundChanged(false);
+            assertEquals("nor the Assistant's", android.graphics.Color.RED, column.getCurrentTextColor());
+            assertEquals(0, names[0]);
+
+            ReflectionHelpers.setField(row, "mCurrent", PageKind.HOME);
             ground.onGroundChanged(false);
             assertNotEquals("Home's is", android.graphics.Color.RED, column.getCurrentTextColor());
             assertTrue(names[0] > 0);
+
+            names[0] = 0;
+            ReflectionHelpers.callInstanceMethod(screen, "doSettlePlaceChrome",
+                ReflectionHelpers.ClassParameter.from(PageKind.class, PageKind.HOME));
+            assertTrue("a slide hears of its ground before it may be read", names[0] > 0);
         } finally {
             docks.placeAz("bottom");
         }
