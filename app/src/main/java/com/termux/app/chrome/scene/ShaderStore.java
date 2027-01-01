@@ -536,23 +536,18 @@ public final class ShaderStore {
     public static void apply(@NonNull Context context, @NonNull SharedPreferences prefs,
                              @NonNull WallpaperMotion motion) {
         if (motion.moves()) {
-            putOnTrial(context, motion);
+            String key = proofKey(context, motion);
+            synchronized (PENDING_LOCK) {
+                // A marker left by another choice guards what is no longer active: it goes too.
+                if (readProven(context).contains(key)) clearPending(context);
+                else writePending(context, key);
+            }
             LayeredPhotoWallpaper.forget(prefs);
         } else {
             clearPending(context);
         }
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_MOTION, motion.format())
             .putLong(KEY_MOTION_APPLIED_AT, System.currentTimeMillis()).apply();
-    }
-
-    /** Writes the pending marker for what {@code motion} plays now, unless that is proven ({@link #apply}). */
-    static void putOnTrial(@NonNull Context context, @NonNull WallpaperMotion motion) {
-        String key = proofKey(context, motion);
-        synchronized (PENDING_LOCK) {
-            // A marker left by another choice guards what is no longer active: it goes too.
-            if (readProven(context).contains(key)) clearPending(context);
-            else writePending(context, key);
-        }
     }
 
     /** Holds the last {@link #PROVEN_MAX} {@link #proofKey}s a layer drew {@link ShaderSafety#PENDING_CLEAR_MS} with. */

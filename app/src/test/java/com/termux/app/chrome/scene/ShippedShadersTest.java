@@ -2,7 +2,6 @@ package com.termux.app.chrome.scene;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -135,19 +134,26 @@ public class ShippedShadersTest {
         assertEquals(mBundled.source, sourceOf("theirs"));
     }
 
-    /** What played for years as the old text is tried like a fresh choice, and not taken for one that failed. */
+    /** The launcher starts with an earlier text in use: that one is brought up to date before it plays, once. */
     @Test
-    public void theNewTextIsOnTrialBeforeItsFirstStart() throws Exception {
-        WallpaperMotion motion = WallpaperMotion.shader("a");
+    public void theTextInUseIsBroughtUpToDateAsTheLauncherStarts() throws Exception {
         save("a", before(), meta("Slow Burn"));
-        ShaderStore.putOnTrial(mContext, motion);
-        ShaderStore.armPending(mContext);
-        String tried = ShaderStore.proofKey(mContext, motion);
-        assertTrue(ShippedShaders.bringUpToDate(mContext, "a"));
-        ShaderStore.putOnTrial(mContext, motion);
-        assertNotEquals(tried, ShaderStore.proofKey(mContext, motion));
-        assertTrue(ShaderStore.hasPending(mContext));
-        assertFalse(ShaderStore.pendingArmed(mContext));
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(activity);
+        ShaderStore.apply(activity, prefs.getSharedPreferences(), WallpaperMotion.shader("a"));
+        org.robolectric.util.ReflectionHelpers.setStaticField(SceneController.class, "sBroughtUpToDate", false);
+        SceneController scene = new SceneController(activity, new android.widget.FrameLayout(activity), null,
+            new SceneController.Host() {
+                @Override public boolean lazyMode() { return false; }
+                @Override public com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences() {
+                    return prefs;
+                }
+                @Override public com.termux.app.chrome.wallpaper.BehindLayer behindStage() { return null; }
+            });
+        scene.attach();
+        assertEquals(mBundled.source, sourceOf("a"));
+        assertEquals("the same wallpaper", "a", ShaderStore.readMotion(prefs.getSharedPreferences()).id);
     }
 
     /**
