@@ -47,6 +47,38 @@ public class TrmxWallpapersTest {
         assertNull(TrmxWallpapers.of(context, other));
     }
 
+    /**
+     * Set from 2.0.0-pre.17 or before, it stays the person's wallpaper, and turned the phone still draws its landscape
+     * picture. It is not the one offered under that name now, so that one can be picked in its place.
+     */
+    @Test
+    public void aPictureOfAnEarlierReleaseKeepsItsLandscapeAndIsNotTheOneOfferedNow() throws IOException {
+        File managed = new File(tmp.getRoot(), "system-wallpaper-exact.png");
+        try (java.io.InputStream in = getClass().getResourceAsStream("/wallpapers/dusk-of-december-2026.webp")) {
+            Files.copy(in, managed.toPath());
+        }
+        assertNull(TrmxWallpapers.of(context, managed));
+        assertEquals(TrmxWallpapers.landscape(context, TrmxWallpapers.DUSK),
+            new TrmxWallpapers.ForScreen().file(context, managed, true));
+        byte[] bytes = Files.readAllBytes(managed.toPath());
+        bytes[bytes.length - 1]++;
+        Files.write(managed.toPath(), bytes);
+        assertEquals("as long, but another picture", managed, new TrmxWallpapers.ForScreen().file(context, managed, true));
+    }
+
+    /** Parallax shows a photo larger, with room round Home (ADR 0097): these are drawn for it, sharp on a screen 1080 px wide. */
+    @Test
+    public void eachHasTheRoomTheOtherPlacesMoveInto() throws IOException {
+        for (String id : TrmxWallpapers.ids()) {
+            byte[] webp = Files.readAllBytes(TrmxWallpapers.portrait(context, id).toPath());
+            // A lossy WebP says its size in its first frame's header, in 14 bits each.
+            assertEquals(id, "VP8 ", new String(webp, 12, 4, java.nio.charset.StandardCharsets.US_ASCII));
+            int width = (webp[26] & 0xFF) | (webp[27] & 0x3F) << 8;
+            int height = (webp[28] & 0xFF) | (webp[29] & 0x3F) << 8;
+            assertTrue(id + " is " + width + " x " + height, width >= 1485 && height >= 3377);
+        }
+    }
+
     @Test
     public void aCopyThatIsNotTheAppsPictureAnyMoreIsWrittenAgain() throws IOException {
         File picture = TrmxWallpapers.portrait(context, TrmxWallpapers.DUNE);

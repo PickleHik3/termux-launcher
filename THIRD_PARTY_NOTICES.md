@@ -172,8 +172,9 @@ and in the source files' own headers. The same texts are in the app's
 - **[Material Symbols](https://github.com/google/material-design-icons)** — Apache-2.0 — Copyright
   Google LLC. The vector paths of the `ic_symbol_*` drawables.
 - **Trmx wallpapers** (Ridge, Dusk, Dune and Carbon, `app/src/main/assets/wallpapers/`) — made for
-  this project with OpenAI's image generation, a portrait and a landscape picture for each, then
-  resized to WebP. Distributed as part of the project.
+  this project, a portrait and a landscape picture for each. The landscape pictures come from OpenAI's
+  image generation, resized to WebP; the portrait ones are drawn by `tools/wallpapers` after such
+  pictures, and the moons of Ridge and Dusk are taken from them. Distributed as part of the project.
 - **Terminal bell** (`termux-shared/src/main/res/raw/bell.ogg`) — inherited unchanged from Termux.
 - **Terminal colour schemes** — the colour values of the built-in schemes in
   `app/src/main/java/com/termux/app/colours/TerminalSchemes.java`, which the Windows card writes to
