@@ -960,7 +960,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /**
      * What pane {@code paneId} wears on page {@code level}, which the layout makes bare there; null
-     * without the pane. Asked as the layout turns it bare, before a split's motion lets its frame
+     * without the pane. Asked as the layout turns it bare, before a slide lets its frame
      * take the look, so the screen around it changes with that motion rather than after it.
      */
     @Nullable
@@ -4002,12 +4002,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         for (LandingSlide slide : mSlides) if (!slide.ended()) out.addAll(slide.leaving());
     }
 
-    /** Told when a frame held by a split's motion has taken its new look (bare or framed). */
-    @Nullable private java.util.function.ObjLongConsumer<PaneFrame> mSplitLanded;
+    /** Told when a frame held by a slide has taken its new look (bare or framed). */
+    @Nullable private java.util.function.ObjLongConsumer<PaneFrame> mLookLanded;
 
     /** {@code landed} hears each frame (and its pane) that took its new look at the end of the motion. */
-    void setSplitLanded(@Nullable java.util.function.ObjLongConsumer<PaneFrame> landed) {
-        mSplitLanded = landed;
+    void setLookLanded(@Nullable java.util.function.ObjLongConsumer<PaneFrame> landed) {
+        mLookLanded = landed;
     }
 
     /** Told the level of a page whose strip moved: a swipe, its settle, a focus's scroll. */
@@ -4769,8 +4769,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
                 PaneFrame frame = e.getValue();
                 boolean wears = bare.contains(e.getKey());
-                // A frame turning bare or framed, or with other room to keep clear of the camera, in a
-                // split's motion keeps its look until it lands.
+                // A frame turning bare or framed, or with other room to keep clear of the camera, as it
+                // slides keeps its look until it lands.
                 long pane = e.getKey();
                 frame.landsBare(wears);
                 TopClear clear = clears.get(pane);
@@ -4778,7 +4778,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     && slide.holdBare(frame, new LandingSlide.EndLook() {
                         @Override public void wear() {
                             frame.setBare(wears, reachPx, belowPx, history, line, clear);
-                            java.util.function.ObjLongConsumer<PaneFrame> landed = mSplitLanded;
+                            java.util.function.ObjLongConsumer<PaneFrame> landed = mLookLanded;
                             if (landed != null) landed.accept(frame, pane);
                         }
 
@@ -5812,12 +5812,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mBare;
         }
 
-        /** Whether this pane wears a bare window's look now (a split's motion may hold it). */
+        /** Whether this pane wears a bare window's look now (a slide may hold it). */
         boolean bare() {
             return mBare;
         }
 
-        /** The Workspaces, whose room's sides ({@link #roomLeftPx}) are a bare pane's, also while a split's motion holds the look. */
+        /** The Workspaces, whose room's sides ({@link #roomLeftPx}) are a bare pane's, also while a slide holds the look. */
         @Override @Nullable public View bareRoom() {
             return mBare ? TilingDesktopView.this : null;
         }
@@ -5845,7 +5845,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * The title line this pane's own bar is on its way to or from while a split's motion holds
+         * The title line this pane's own bar is on its way to or from while a slide holds
          * its look; null for none. How near it stands to it, 1 on it: {@link #setNearLine}.
          */
         @Nullable private BareLine mBarLine;
@@ -5854,7 +5854,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private float mBarOffLinePx;
 
         /**
-         * The pane's own bar goes along with it in a split's motion: to {@code to}, the title line it
+         * The pane's own bar goes along with it in a slide: to {@code to}, the title line it
          * lands on, or, null, from the one it wears to its place in a framed pane, which keeps
          * {@code clear} of the camera.
          */
