@@ -252,7 +252,9 @@ public final class AssistantCards {
             || (state != SettingsCard.State.APPLIED && state != SettingsCard.State.CHANGED_SINCE)) return false;
         boolean same = true;
         for (SettingsCard.Item item : card.items) {
-            if (item.written != null && !item.written.equals(registry.get(item.id))) same = false;
+            if (item.written == null) continue;
+            if (!item.written.equals(registry.get(item.id))) same = false;
+            item.missing = registry.missing(item.id) != null;
         }
         SettingsCard.State next = same ? SettingsCard.State.APPLIED : SettingsCard.State.CHANGED_SINCE;
         if (next == state) return false;

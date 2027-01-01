@@ -202,6 +202,13 @@ public final class SettingsRegistry {
             : new Change(change.declaration, change.oldValue, change.newValue, moved, missing);
     }
 
+    /** What the phone still has to give before what {@code id} holds shows, as {@link ByHand#missing} says it; null for nothing. */
+    @Nullable
+    public String missing(@Nullable String id) {
+        SettingDeclaration declaration = mByHand == null ? null : declaration(id);
+        return declaration == null ? null : mByHand.missing(declaration, valueOf(declaration));
+    }
+
     /**
      * The value of {@code id} as Settings shows it: what it holds ({@link #get}), or off where
      * another setting holds it off. Null for an unknown id.

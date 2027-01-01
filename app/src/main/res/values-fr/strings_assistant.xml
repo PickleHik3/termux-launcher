@@ -58,6 +58,7 @@
     <string name="assistant_card_undone">Annulé</string>
     <string name="assistant_card_changed_since">Modifié depuis votre application</string>
     <string name="assistant_card_no_match">Aucun paramètre correspondant</string>
+    <string name="assistant_card_dots_access">Aucune pastille ne s’affiche sans l’accès aux notifications</string>
     <string name="assistant_card_search_settings">Rechercher dans les Paramètres</string>
     <string name="assistant_card_find_setting">Trouver %1$s dans les Paramètres</string>
     <string name="assistant_share_terminal">Partager un terminal</string>

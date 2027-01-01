@@ -276,6 +276,31 @@ public class EveryDoorChangesTheSameTest {
         assertEquals("false", registry.shown(REFRACTION));
     }
 
+    @Test
+    public void theCardSaysThatNoDotsShowUntilAndroidAllowsThem() throws Exception {
+        start(new TreeMap<>());
+        AssistantCards cards = new AssistantCards();
+        AssistantCards.Made made = AssistantCards.make(registry, LauncherSettings.applier(), SettingDeclarations.NOTIFICATION_DOTS.id, "true");
+        cards.put(7, SettingsCard.restore(SettingsCard.Kind.CHANGES, SettingsCard.State.APPLIED, made.items, new ArrayList<>()));
+        cards.refreshAll(registry);
+        SettingsCard card = cards.get(7);
+        assertTrue(card.isMissing(card.items.get(0)));
+        String said = card.signature();
+
+        android.app.NotificationManager manager = context.getSystemService(android.app.NotificationManager.class);
+        android.content.ComponentName listener = com.termux.app.launcher.notifications.LauncherNotificationAccess.listenerComponent(context);
+        org.robolectric.Shadows.shadowOf(manager).setNotificationListenerAccessGranted(listener, true);
+        cards.refreshAll(registry);
+        assertFalse(card.isMissing(card.items.get(0)));
+        assertFalse("the row is drawn again", said.equals(card.signature()));
+
+        org.robolectric.Shadows.shadowOf(manager).setNotificationListenerAccessGranted(listener, false);
+        cards.refreshAll(registry);
+        assertTrue(card.isMissing(card.items.get(0)));
+        assertTrue(cards.undo(7, registry, LauncherSettings.applier()));
+        assertFalse("nothing is on that could show", card.isMissing(card.items.get(0)));
+    }
+
     /**
      * Any mix of changes on one card: an offered card applied whole, or an agent's calls, one or two of them. Undo
      * brings back what stood before the first, and the card lists each change that was asked for and happened.

@@ -54,6 +54,8 @@ public final class SettingsCard {
          * refraction): a line of its own under that one, and Undo puts it back.
          */
         public final boolean along;
+        /** It was written, and shows nothing until Android gives what it takes: notification access, for the dots. Not stored. */
+        volatile boolean missing;
 
         Item(@NonNull String id, @NonNull String title, @NonNull String oldValue, @NonNull String newValue,
              @NonNull String oldLabel, @NonNull String newLabel) {
@@ -222,10 +224,17 @@ public final class SettingsCard {
         state = next;
     }
 
-    /** What makes the row draw differently: kind, state and size. */
+    /** What makes the row draw differently: kind, state, size, and what is missing. */
     @NonNull
     public String signature() {
-        return kind + "/" + state + "/" + items.size() + "/" + links.size();
+        StringBuilder out = new StringBuilder(kind + "/" + state + "/" + items.size() + "/" + links.size());
+        for (Item item : items) if (isMissing(item)) out.append("/").append(item.id);
+        return out.toString();
+    }
+
+    /** Whether the card says of {@code item} that it shows nothing yet. */
+    boolean isMissing(@NonNull Item item) {
+        return item.missing && (state == State.APPLIED || state == State.CHANGED_SINCE);
     }
 
     /**

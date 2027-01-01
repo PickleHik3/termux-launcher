@@ -76,6 +76,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void undoCard(long messageId) {
         }
 
+        /** Where the user can give the launcher notification access, for the dots a card switched on. */
+        default void allowDots() {
+        }
+
         /** Not now on an offered settings card: it stays in the thread as "Not applied"; nothing is written. */
         default void declineCard(long messageId) {
         }
@@ -1180,6 +1184,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             for (SettingsCard.Item item : c.items) {
                 if (item.along) addAlong(context, p, item, first);
                 else addChange(context, p, item, first);
+                if (c.isMissing(item)) addMissing(context, p);
                 first = false;
             }
             boolean proposed = changes && state == SettingsCard.State.PROPOSED;
@@ -1283,6 +1288,29 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 ViewGroup.LayoutParams.WRAP_CONTENT);
             if (!first) lp.topMargin = AssistantUi.dp(context, 8);
             lines.addView(line, lp);
+        }
+
+        /** The dots that are on show nothing yet: a line that says so and opens Android's page for it. */
+        private void addMissing(@NonNull Context context, @NonNull AssistantUi.Palette p) {
+            LinearLayout line = new LinearLayout(context);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setMinimumHeight(AssistantUi.dp(context, 48));
+            line.setPadding(0, AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 8));
+            TextView words = AssistantUi.text(context);
+            AssistantUi.type(words, 14f, 20f, false, p.primary);
+            words.setText(R.string.assistant_card_dots_access);
+            line.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            ImageView opens = new ImageView(context);
+            opens.setImageResource(R.drawable.ic_assistant_chevron);
+            opens.setRotation(-90f);
+            opens.setColorFilter(p.primary);
+            LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(AssistantUi.dp(context, 20), AssistantUi.dp(context, 20));
+            op.setMarginStart(AssistantUi.dp(context, 8));
+            line.addView(opens, op);
+            line.setBackgroundResource(AssistantUi.selectable(context));
+            line.setOnClickListener(x -> actions.allowDots());
+            lines.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
         /** The old value struck through, an arrow, the new value. */

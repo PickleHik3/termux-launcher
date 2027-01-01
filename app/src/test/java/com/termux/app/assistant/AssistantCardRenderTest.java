@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 /** The card of what an answer changed, as it is drawn; its pictures with -Preports.renders. */
 @RunWith(RobolectricTestRunner.class)
@@ -46,6 +47,19 @@ public class AssistantCardRenderTest {
 
     /** The chat after "Turn on glass refraction", with what that moved on its card. */
     private AssistantChatView chat(String mode, float fontScale) {
+        return chat(mode, fontScale, "Turn on glass refraction", item("glass.refraction", "Glass refraction", true, false),
+            item("battery.reduce_idle", "Reduce idle activity", false, true), item("glass.live_blur", "Live blur", false, true));
+    }
+
+    private AssistantChatView dots(String mode, float fontScale) {
+        SettingsCard.Item dots = item("notifications.dots", "Notification dots", true, false);
+        dots.missing = true;
+        return chat(mode, fontScale, "Show dots on the apps", dots);
+    }
+
+    private boolean wentToAllow;
+
+    private AssistantChatView chat(String mode, float fontScale, String asked, SettingsCard.Item... items) {
         RuntimeEnvironment.setQualifiers(mode);
         RuntimeEnvironment.setFontScale(fontScale);
         org.robolectric.android.controller.ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
@@ -56,15 +70,15 @@ public class AssistantCardRenderTest {
         AssistantChatView chat = new AssistantChatView(activity, palette, new AssistantThreadAdapter.Actions() {
             @Override public void copy(@NonNull String text) { }
             @Override public void retry(long messageId) { }
+            @Override public void allowDots() { wentToAllow = true; }
         });
         chat.setBackgroundColor(palette.surface);
         activity.setContentView(chat);
         AssistantRows.Context context = new AssistantRows.Context();
         context.cards = Collections.singletonMap(2L, SettingsCard.restore(SettingsCard.Kind.CHANGES, SettingsCard.State.APPLIED,
-            Arrays.asList(item("glass.refraction", "Glass refraction", true, false), item("battery.reduce_idle", "Reduce idle activity", false, true),
-                item("glass.live_blur", "Live blur", false, true)), Collections.emptyList()));
+            Arrays.asList(items), Collections.emptyList()));
         chat.adapter().submit(AssistantRows.build(Arrays.asList(
-            new AssistantMessage(1, 1, AssistantMessage.ROLE_USER, "Turn on glass refraction", AssistantMessage.STATE_COMPLETE, null, 1),
+            new AssistantMessage(1, 1, AssistantMessage.ROLE_USER, asked, AssistantMessage.STATE_COMPLETE, null, 1),
             new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "It is on.", AssistantMessage.STATE_COMPLETE, null, 2)),
             -1, context));
         for (int i = 0; i < 4; i++) ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -79,6 +93,16 @@ public class AssistantCardRenderTest {
             words.subList(words.indexOf("It is on."), words.size()).toString());
     }
 
+    @Test
+    public void theLineUnderTheDotsGoesToAndroidsPage() {
+        AssistantChatView chat = dots("w411dp-h891dp-night-xxhdpi", 1f);
+        ArrayList<View> found = new ArrayList<>();
+        chat.findViewsWithText(found, activity.getString(R.string.assistant_card_dots_access), View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1, found.size());
+        ((View) found.get(0).getParent()).performClick();
+        assertTrue(wentToAllow);
+    }
+
     private static void words(View view, List<String> out) {
         if (view.getVisibility() != View.VISIBLE) return;
         if (view instanceof TextView && ((TextView) view).length() > 0) out.add(((TextView) view).getText().toString());
@@ -87,7 +111,8 @@ public class AssistantCardRenderTest {
 
     private void shoot(String mode, float fontScale, String name) {
         com.termux.app.testing.ReportRenders.assumeRequested();
-        chat(mode, fontScale);
+        if (name.startsWith("dots")) dots(mode, fontScale);
+        else chat(mode, fontScale);
         RoborazziKt.captureRoboImage(activity.getWindow().getDecorView(), "build/reports/assistant-card/" + name + ".png", new RoborazziOptions());
     }
 
@@ -97,5 +122,8 @@ public class AssistantCardRenderTest {
         shoot("w411dp-h891dp-notnight-xxhdpi", 1f, "along-light");
         shoot("de-w360dp-h800dp-night-xxhdpi", 1.5f, "along-de-font150");
         shoot("ar-ldrtl-w411dp-h891dp-night-xxhdpi", 1f, "along-rtl");
+        shoot("w411dp-h891dp-night-xxhdpi", 1f, "dots-dark");
+        shoot("w411dp-h891dp-notnight-xxhdpi", 1f, "dots-light");
+        shoot("de-w360dp-h800dp-night-xxhdpi", 1.5f, "dots-de-font150");
     }
 }
