@@ -75,11 +75,12 @@ on. Any other starts on **Balanced**. Pick another here at any time; an update n
 The Dock, the keyboard and windows may each hold their own **Opacity** and **Blur** instead of
 following Global; set them on that thing's card in edit mode. A link by the row means it follows
 Global, a broken link that the value is its own; tap the broken link for **Follow Global**. The app
-drawer, search and menus match the Dock. Home widgets always wear the Look.
+drawer, search and menus match the Dock. Home widgets always wear the Look. The AI page looks like a
+window: it has the windows' **Opacity** and **Blur** and the terminal's background.
 
 **Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only.
-Home has its own **Wallpaper tint** on the Home card, for a dimmer wallpaper behind Home and the
-AI page; it is off until you set it. The Dock, bars and keyboard show either through their glass.
+Home has its own **Wallpaper tint** on the Home card, for a dimmer wallpaper behind Home; it is off
+until you set it. The Dock, bars and keyboard show either through their glass.
 
 ## Shape and colour
 <!-- asked: how do I turn on dark mode | switch between the light and dark theme | how do I make terminal text sharper | the text is too faint to read | harder contrast -->

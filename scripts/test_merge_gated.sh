@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Cases for scripts/merge-gated.sh and what it leaves to CI (unit-tests-start.sh, full-suite.sh), in
+# Cases for scripts/merge-gated.sh, what it leaves to CI (unit-tests-start.sh, full-suite.sh) and to the
+# next device pass (device-checks.sh), in
 # throwaway repos with stubs for the checks, gh and gradle-slot: no Gradle, no network. Each case has its own repo, so they run side by side.
 #   scripts/test_merge_gated.sh
 set -u
@@ -19,7 +20,7 @@ unset EARLY CI SUITE_EVERY_HOURS
 
 setup() { # a repo on `main` with an origin and the branches a, b, bad (own files) and c1, c2 (one file)
     R=$T/$1/repo; C=$T/$1/wt-merge-check; mkdir -p "$R/scripts"; git init -q -b main "$R"; git init -q --bare "$R.git"; cd "$R" || exit 1
-    cp "$SCRIPTS/merge-gated.sh" "$SCRIPTS/unit-tests-start.sh" "$SCRIPTS/full-suite.sh" scripts/; echo > scripts/suite-summary.py
+    cp "$SCRIPTS/merge-gated.sh" "$SCRIPTS/unit-tests-start.sh" "$SCRIPTS/full-suite.sh" "$SCRIPTS/device-checks.sh" scripts/; echo > scripts/suite-summary.py
     # The stub fails when the tree holds a file "bad", and when the tree changes while it runs.
     cat > scripts/contract-tests.sh <<'S'
 #!/usr/bin/env bash
@@ -52,6 +53,30 @@ case_push() {
     is "so has the checkout" "$(at main) $(cat a)" "$(at origin/main) a"
     has "its build is shared through the cache" "$(cat "$C/build/contract-tests.log")" "share=1"
     out=$(mg a); is "again: exit" $? 0; has "again: nothing to do" "$out" "already in main"
+}
+case_checks_for_the_device_pass() {
+    git config claude.mainBranch main; git config --add claude.noReviewBranch a; git config --add claude.noReviewBranch b; git config --add claude.noReviewBranch words
+    git checkout -q -b words main; mkdir docs; echo w > docs/w.md; git add -A; git commit -qm words; git checkout -q main
+    local b start; start=$(at main)
+    for b in a b; do git checkout -q "$b"; mkdir -p app/src/main; echo "$b" > "app/src/main/$b.java"; git add -A; git commit -qm "$b app"; done; git checkout -q main
+    out=$(mg a --check 'open the chat: it stays still' --check $'turn the phone:\nthe Dock follows'); is "exit" $? 0
+    is "subject as before" "$(git log -1 --format=%s main)" "Merge a"; is "no reminder" "$(grep -c 'no --check' <<< "$out")" 0
+    out=$(mg b -m $'Merge b\n\nDevice-check: by hand'); is "a line written by hand counts" "$(grep -c 'no --check' <<< "$out")" 0
+    out=$(mg words); is "nothing of the app: no reminder" "$(grep -c 'no --check' <<< "$out")" 0
+    out=$(scripts/device-checks.sh "$start")
+    has "both checks, in order, on one line each" "$out" $'Merge a\n  - open the chat: it stays still\n  - turn the phone: the Dock follows'
+    has "the one by hand" "$out" $'Merge b\n  - by hand'; has "the rest is counted" "$out" "1 more changed nothing in the app"
+    out=$(scripts/device-checks.sh); is "no pass yet and no start: usage" $? 64
+    out=$(scripts/device-checks.sh --done main~1); out=$(scripts/device-checks.sh); is "after a pass only what came since" "$(grep -c '^  ' <<< "$out")" 0
+    out=$(scripts/device-checks.sh --done nowhere 2>&1); is "a commit that is not here" $? 64
+    git checkout -q -b d main; echo d > app/src/main/d.java; git add -A; git commit -qm d; git config --add claude.noReviewBranch d; git checkout -q main
+    out=$(mg d); has "without one it says so" "$out" "no --check was given"; out=$(scripts/device-checks.sh); has "and the list names the files" "$out" "files changed: 1, d.java"
+    for b in e f; do git checkout -q -b "$b" main; mkdir -p wayland-host scripts; echo "$b" > "$([ "$b" = e ] && echo wayland-host/lib.rs || echo scripts/f.sh)"; git add -A; git commit -qm "$b"; git config --add claude.noReviewBranch "$b"; git checkout -q main; done
+    out=$(mg e); has "a library built into the app counts as the app" "$out" "no --check was given"
+    out=$(mg f -m $'Merge f\n\n--- as before\n\nmore' --check 'fixes #7: the list stays'); is "a script with a check: no reminder" "$(grep -c 'no --check' <<< "$out")" 0
+    is "a check closes no issue" "$(grep -c 'issue' <<< "$out")" 0
+    out=$(scripts/device-checks.sh); has "a check is listed whatever the merge changed" "$out" $'Merge f\n  - fixes #7: the list stays'; has "the library too" "$out" "files changed: 1, lib.rs"
+    out=$(cd scripts && ./device-checks.sh main); has "up to where it goes" "$out" "up to $(git rev-parse --short=10 main)"
 }
 case_two_at_once() {
     export STUB_SLEEP=1; mg a > out-a & local p=$!; until_checking; mg b > out-b; is "second exit" $? 0

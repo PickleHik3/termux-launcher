@@ -6,7 +6,8 @@ with the developer's go-ahead. An item that needs the developer's hand goes to
 
 **Only the developer adds items.** An agent proposes a check in chat and writes it here only after
 the developer says yes to that item. Nothing else puts an
-item here: not a plan, a handoff, a review or a wrap-up.
+item here: not a plan, a handoff, a review or a wrap-up. What the next pass over everything merged
+looks at is not kept here: it travels with the merges (`scripts/device-checks.sh`).
 
 One line per item: date · commit or PR · what to look at · what passes · how (device, route).
 Seen items are **deleted**, never ticked; the commit or a bug is the record.

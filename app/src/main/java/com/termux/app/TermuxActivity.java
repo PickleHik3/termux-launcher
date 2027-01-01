@@ -1495,6 +1495,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @NonNull @Override public com.termux.app.chrome.PageEffect effect() { return mRetro.assistant(); }
         @Override public void ground(@androidx.annotation.ColorInt int colour) { mGround.setAssistantGround(colour); }
+        @Nullable @Override
+        public com.termux.app.tiling.desktop.WindowGround windowGround(@NonNull Rect onScreen, int surface, int onSurface) {
+            if (mPreferences == null || mChrome == null) return null;
+            int[] palette = com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors;
+            return com.termux.app.tiling.desktop.WindowGround.at(
+                new com.termux.app.glass.WindowSpot(onScreen, com.termux.app.glass.WindowSpot.ASSISTANT, 0), mGlass,
+                paneGroundTint(), trmxLooks().wear(com.termux.app.look.Wearer.TILED_WINDOW),
+                com.termux.app.terminal.TerminalPalette.contrastFloor(mPreferences), paneInkHeldPale(),
+                palette[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND],
+                palette[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND], surface, onSurface);
+        }
         @Override public com.termux.app.chrome.DeclaredSlabs glassSlabs() {
             // Null before the pages and the glass service exist: the page then draws the stored frame.
             final com.termux.app.page.Pages pages = mPages;
@@ -1803,6 +1814,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     || (mChromeGlass != null && mChromeGlass.madeWear() != null
                         && mChromeGlass.madeWear().holds(frame))
                     || (mLookGlass != null && mLookGlass.holds(frame))
+                    || (mWindowGlass != null && mWindowGlass.holds(frame))
                     || (mDrawerCardGlass != null && mDrawerCardGlass.holds(frame))
                     || isSharedWallpaperBlurFrameInUse(frame));
         }
@@ -1817,6 +1829,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mHomeFloatClearFrame = null;
             mWallBehindFrame = null;
             if (mLookGlass != null) mLookGlass.onCacheCleared();
+            if (mWindowGlass != null) mWindowGlass.onCacheCleared();
             if (mDrawerCardGlass != null) mDrawerCardGlass.onCacheCleared();
             // Trmx's glass keeps the frame it draws while the cache blurs its replacement (it
             // keeps answering isFrameInUse for it until then), and is cut again from the next
@@ -4025,6 +4038,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override @NonNull public com.termux.app.chrome.LookGlassStyle lookGlass() {
                 return lookGlassStyle();
             }
+
+            @Override @NonNull public com.termux.app.chrome.LookGlassStyle windowGlass() {
+                return windowGlassStyle();
+            }
         };
     }
 
@@ -4038,8 +4055,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @NonNull
     private com.termux.app.chrome.LookGlassStyle lookGlassStyle() {
-        if (mLookGlass == null) {
-            mLookGlass = new com.termux.app.chrome.LookGlassStyle(this, mChrome,
+        if (mLookGlass == null) mLookGlass = new com.termux.app.chrome.LookGlassStyle(this, mChrome, mLookGlassHost);
+        return mLookGlass;
+    }
+
+    /** The same with a Workspace window's numbers, for the Assistant's page; see {@link #windowGlassStyle}. */
+    @Nullable private com.termux.app.chrome.LookGlassStyle mWindowGlass;
+
+    /** A Workspace window's glass as a page's style (ADR 0099). */
+    @NonNull
+    private com.termux.app.chrome.LookGlassStyle windowGlassStyle() {
+        if (mWindowGlass == null) mWindowGlass = new com.termux.app.chrome.LookGlassStyle(this, mChrome, mLookGlassHost,
+            com.termux.app.look.Wearer.TILED_WINDOW);
+        return mWindowGlass;
+    }
+
+    private final com.termux.app.chrome.LookGlassStyle.Host mLookGlassHost =
                 new com.termux.app.chrome.LookGlassStyle.Host() {
                     @Override public TermuxAppSharedPreferences preferences() { return mPreferences; }
                     @Override public View wallpaperFrame() {
@@ -4057,9 +4088,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull @Override public int[] assistantInPicture() {
                         return pictureAt(com.termux.app.wall.PageRef.of(com.termux.app.page.PageKind.ASSISTANT));
                     }
-                });
-        }
-        return mLookGlass;
+                };
+
+    /** The Assistant's page while the wall has it. */
+    @Nullable
+    private com.termux.app.assistant.AssistantPageView assistantPage() {
+        View page = mPaneWallController == null ? null : mPaneWallController.assistantView();
+        return page instanceof com.termux.app.assistant.AssistantPageView
+            ? (com.termux.app.assistant.AssistantPageView) page : null;
+    }
+
+    /** What the windows' grounds are made of moved, or may be read again: the Assistant's page wears one too. */
+    private void assistantGroundMayHaveMoved() {
+        com.termux.app.assistant.AssistantPageView page = assistantPage();
+        if (page != null) page.groundMayHaveMoved();
     }
 
     /** The open drawer card's own glass the section switch wears; see {@link #drawerCardGlassStyle}. */
@@ -4210,6 +4252,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.terminal.PaneStyleKey key =
             com.termux.app.terminal.PaneStyleKey.of(style, false);
         com.termux.app.terminal.PaneStyleKey previousKey = mAppliedPaneStyleKey;
+        // The one page in a window's glass: what moves only that dresses only the page.
+        Object windowKey = windowGlassStyle().key();
+        boolean windowMoved = !windowKey.equals(mAppliedWindowGlassKey);
+        mAppliedWindowGlassKey = windowKey;
+        if (windowMoved && (key.equals(previousKey) || key.sameButWallGround(previousKey))) {
+            com.termux.app.assistant.AssistantPageView page = assistantPage();
+            if (page != null) page.applyStyle(style);
+        }
         if (key.equals(previousKey)) return;
         mAppliedPaneStyleKey = key;
         if (key.sameButWallGround(previousKey)) {
@@ -4234,6 +4284,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What {@link #updateTerminalGlassFrost} last dressed the panes with; null forces a pass. */
     @Nullable private com.termux.app.terminal.PaneStyleKey mAppliedPaneStyleKey;
+    /** The same of {@link #windowGlassStyle}, which only the Assistant's page wears. */
+    @Nullable private Object mAppliedWindowGlassKey;
 
     /**
      * Fancier Glass as it stands this instant: the switch, the three knobs, Android 13, and a
@@ -18713,6 +18765,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void toPicture(@NonNull com.termux.app.glass.WindowSpot spot, @NonNull Rect out) {
+                if (spot.level == com.termux.app.glass.WindowSpot.ASSISTANT) {
+                    int[] at = mLookGlassHost.assistantInPicture();
+                    out.set(spot.onScreen);
+                    out.offset(at[0], at[1]);
+                    return;
+                }
                 getWallpaperCaptureFrameRect();
                 float column = com.termux.app.wall.WallMap.columnOf(spot.level, spot.column, homePagesInRow(),
                     mStackAxis.sideways());
@@ -19418,6 +19476,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             syncLegibilityCrossing();
             // A slide hears of the arriving page's ground while nothing may be measured.
             inkHomeWhereItStands();
+            if (page == com.termux.app.page.PageKind.ASSISTANT) assistantGroundMayHaveMoved();
             // What waits for the landed frame (the even-out's settle) runs just after it.
             postLandingSettle();
             // A store that moved under the slide (its readers read the held arrangements till
@@ -24182,6 +24241,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPaneLook.setGlassService(mGlass);
         }
         mTilingDesktop.setPaneLook(mPaneLook);
+        assistantGroundMayHaveMoved();
         // The folded tabs' capsules wear the panes' Corners (spec dock-folders-workspace-view-2026-12-16).
         if (mControlBar != null) mControlBar.setPaneCornerPx(windowsCornersDp() * getResources().getDisplayMetrics().density);
     }
@@ -27780,6 +27840,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : windowTextGround().surface;
         }
 
+        @Override public void textGroundsLaid() { assistantGroundMayHaveMoved(); }
         @Override public boolean terminalInkHeldPale() {
             return paneInkHeldPale();
         }

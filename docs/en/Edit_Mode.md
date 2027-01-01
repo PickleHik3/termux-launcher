@@ -88,7 +88,7 @@ at once and is kept only on **Done**; Back puts the old wallpaper back. See
 <!-- asked: how do I change icon size | home screen grid is wrong | home layout icons -->
 
 **Layout** (**Columns**, **Rows**, **A–Z letters** along an edge of Home, and **Wallpaper tint**, which
-shades the wallpaper behind Home and the AI page) and **Icons** (**Show app labels**, **Icon size**,
+shades the wallpaper behind Home) and **Icons** (**Show app labels**, **Icon size**,
 **Icon pack** and **Monochrome icons**). Tap a widget,
 icon or folder on a Home page for its own card.
 

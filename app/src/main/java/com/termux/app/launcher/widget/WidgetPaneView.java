@@ -218,11 +218,15 @@ public final class WidgetPaneView extends FrameLayout
     private final WidgetGridView grid;
     private final LinearLayout empty;
     private final TextView emptyMessage;
+    private static final int NOTICE_MS = 3500;
     private final TextView notice;
     private final WidgetPickerSheetView picker;
     /** The empty page's hint stands on the wallpaper: its ink follows it. */
     private final HomeLabelInk hintInk = new HomeLabelInk();
     private final Runnable hideNotice;
+    /** What waits for the notice on show to have been seen for its time, or null. */
+    @Nullable private Runnable noticeSeen;
+    private boolean noticeTimeRuns;
     private final int touchSlop;
     private final int doubleTapSlop;
     private Listener listener;
@@ -326,7 +330,13 @@ public final class WidgetPaneView extends FrameLayout
         empty.setVisibility(GONE);
 
         notice = new TextView(context); notice.setId(R.id.widget_pane_notice); notice.setGravity(Gravity.CENTER);
-        hideNotice = () -> notice.setVisibility(GONE);
+        hideNotice = () -> {
+            notice.setVisibility(GONE);
+            noticeTimeRuns = false;
+            Runnable seen = noticeSeen;
+            noticeSeen = null;
+            if (seen != null) seen.run();
+        };
         notice.setVisibility(GONE); notice.setPadding(dp(16), dp(10), dp(16), dp(10));
         notice.setMaxLines(2); notice.setEllipsize(android.text.TextUtils.TruncateAt.END);
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(notice, 9, 15, 1,
@@ -437,6 +447,7 @@ public final class WidgetPaneView extends FrameLayout
     /** A few boolean reads a frame; only a change touches the hint. */
     private final ViewTreeObserver.OnPreDrawListener hintCoverCheck = () -> {
         syncEmptyHint();
+        startNoticeTime();
         return true;
     };
 
@@ -1066,11 +1077,52 @@ public final class WidgetPaneView extends FrameLayout
      * stands over the wallpaper or over whatever is in the first row, light or dark.
      */
     public void showNotice(@NonNull String message) {
+        standNotice(message);
+        notice.postDelayed(hideNotice, NOTICE_MS);
+    }
+
+    /**
+     * Says {@code message} the same way to somebody who has to see it: its time runs from the first picture it is in,
+     * and {@code seen} runs at the end of it. Not when another message took its place or {@link #dropUnseenNotice} did.
+     */
+    public void showNotice(@NonNull String message, @NonNull Runnable seen) {
+        standNotice(message);
+        noticeSeen = seen;
+        notice.invalidate();
+    }
+
+    /** The page goes out of sight: a notice that has to be seen and was not for its whole time comes down. */
+    public void dropUnseenNotice() {
+        if (noticeSeen == null) return;
+        noticeSeen = null;
+        noticeTimeRuns = false;
+        notice.removeCallbacks(hideNotice);
+        notice.setVisibility(GONE);
+    }
+
+    /** Whether {@code view} or what it stands in is fully transparent, as the pages are behind the setup pages. */
+    private static boolean seenThrough(@NonNull View view) {
+        for (Object at = view; at instanceof View; at = ((View) at).getParent()) {
+            if (((View) at).getAlpha() == 0f) return true;
+        }
+        return false;
+    }
+
+    /** Asked before every picture of this window: a notice that has to be seen counts its time from the first it is in. */
+    private void startNoticeTime() {
+        if (noticeSeen == null || noticeTimeRuns || !notice.isShown() || seenThrough(notice)) return;
+        noticeTimeRuns = true;
+        notice.postDelayed(hideNotice, NOTICE_MS);
+    }
+
+    private void standNotice(@NonNull String message) {
+        noticeSeen = null;
+        noticeTimeRuns = false;
+        notice.removeCallbacks(hideNotice);
         clearNoticeOfBars();
         notice.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(getContext(), false, dp(24)));
         notice.setTextColor(com.termux.app.surfaces.EditSurfaceLook.ink(getContext()));
         notice.setText(message); notice.setContentDescription(message); notice.setVisibility(VISIBLE);
-        notice.removeCallbacks(hideNotice); notice.postDelayed(hideNotice, 3500);
     }
 
     // ---- Horizontal page swipe -------------------------------------------------------------

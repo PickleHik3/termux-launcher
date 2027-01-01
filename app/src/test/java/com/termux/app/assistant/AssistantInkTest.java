@@ -208,4 +208,23 @@ public class AssistantInkTest {
         double is = ColorUtils.calculateContrast(OnGlass.opaque(ink), OnGlass.opaque(ground));
         assertTrue(what + " reads at " + is, is >= least);
     }
+
+    /** The page's words on a window's ground, however clear: on the side that reads, each reaches its contrast where it stands. */
+    @Test
+    public void wordsReadOnAWindowsGround() {
+        // White in a bubble on the middle greys comes to 4.2 at most.
+        for (int grey : new int[] {34, 70, 110, 150, 200, 240}) {
+            int face = Color.rgb(grey, grey, grey);
+            boolean pale = grey < 117;
+            AssistantUi.Palette p = AssistantInk.onSide(light(), pale);
+            AssistantInk.reads(p, face, pale, 4.5d);
+            int bubble = OnGlass.composite(p.bubble, face);
+            String on = "on grey " + grey;
+            reads(on + ", an answer", p.onSurface, bubble, 4.2);
+            reads(on + ", beside it", p.onSurface, face, 4.2);
+            reads(on + ", a small word", p.onSurfaceVariant, bubble, 4.2);
+            reads(on + ", a small word beside it", p.onSurfaceVariant, face, 4.2);
+            reads(on + ", a message of the user's", p.onPrimary, p.primary, 4.2);
+        }
+    }
 }

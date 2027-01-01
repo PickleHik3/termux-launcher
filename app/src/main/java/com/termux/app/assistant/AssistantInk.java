@@ -234,14 +234,25 @@ final class AssistantInk {
     /** How far a role steps toward the ink to leave the card (a tenth of the way). */
     private static final float STEP = 0.1f;
 
-    /** What the page lays over the blurred wallpaper: deeper than its cards on the dark side, near white on the light one. */
-    private static final double SCRIM_DARK = 4d, SCRIM_LIGHT = 97d;
-    /** The least of it, of 255, at the top, a little under the middle and at the foot. */
-    private static final int[] SCRIM_DARK_ALPHAS = {158, 128, 168}, SCRIM_LIGHT_ALPHAS = {214, 204, 209};
+    /**
+     * Holds the words of {@code palette} to {@code target} on {@code face}, which the page shows of its glass: a window's
+     * glass is as clear as the user set it, so the ink moves and not the ground, as in a terminal. Changes
+     * {@code palette} in place.
+     */
+    static void reads(@NonNull AssistantUi.Palette palette, @ColorInt int face, boolean pale, double target) {
+        // Pale words read worst in a bubble, which is lighter than the page; dark ones on the page itself.
+        int ground = pale ? OnGlass.composite(palette.bubble, face) : face;
+        double graphic = Math.min(OnGlass.TARGET_LARGE_TEXT, target);
+        palette.onSurface = held(palette.onSurface, ground, pale, target);
+        palette.onSurfaceVariant = held(palette.onSurfaceVariant, ground, pale, target);
+        palette.error = held(palette.error, ground, pale, target);
+        palette.primary = held(palette.primary, ground, pale, graphic);
+    }
 
     @ColorInt
-    static int scrim(@NonNull AssistantUi.Palette palette) {
-        return BuiltinWidgetStyle.atTone(palette.surface, AssistantGlass.isDark(palette) ? SCRIM_DARK : SCRIM_LIGHT);
+    private static int held(@ColorInt int ink, @ColorInt int ground, boolean pale, double target) {
+        return pale ? com.termux.view.ContrastFloor.atLeastPale(ink, ground, target)
+            : com.termux.view.ContrastFloor.atLeast(ink, ground, target);
     }
 
     /** What darkens the page under a card, on both sides: the page's hue, near black. */
@@ -249,25 +260,6 @@ final class AssistantInk {
     static int shade(@NonNull AssistantUi.Palette palette) {
         boolean dark = AssistantGlass.isDark(palette);
         return ColorUtils.setAlphaComponent(BuiltinWidgetStyle.atTone(palette.surface, dark ? 1d : 13d), dark ? 140 : 72);
-    }
-
-    /** What stands on it reads this much of it: its least. */
-    static int scrimAlpha(boolean dark) {
-        return dark ? SCRIM_DARK_ALPHAS[1] : SCRIM_LIGHT_ALPHAS[1];
-    }
-
-    /** {@code colour} from the screen's top to its foot, never less than {@code least} of 255 of it. */
-    @NonNull
-    static android.graphics.drawable.Drawable scrim(@ColorInt int colour, boolean dark, int least) {
-        int[] alphas = dark ? SCRIM_DARK_ALPHAS : SCRIM_LIGHT_ALPHAS;
-        int top = Math.max(least, alphas[0]), middle = Math.max(least, alphas[1]), foot = Math.max(least, alphas[2]);
-        // The middle stands three fifths down. Android 9 has no way to say where a colour stands, so there is one at each fifth.
-        int[] colours = {top, (2 * top + middle) / 3, (top + 2 * middle) / 3, middle, (middle + foot) / 2, foot};
-        for (int i = 0; i < colours.length; i++) colours[i] = ColorUtils.setAlphaComponent(colour, colours[i]);
-        android.graphics.drawable.GradientDrawable ground = new android.graphics.drawable.GradientDrawable();
-        ground.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
-        ground.setColors(colours);
-        return ground;
     }
 
     /** No veil: what a pane with no glass, or nothing to measure, lays. */

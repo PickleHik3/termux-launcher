@@ -2,9 +2,11 @@
 # Merges a worker's branch into the branch checked out here and pushes it, once the merge builds
 # and the contract tests pass.
 #
-#   scripts/merge-gated.sh BRANCH [-m MESSAGE] [--no-push] [PATTERN...]
+#   scripts/merge-gated.sh BRANCH [-m MESSAGE] [--check TEXT]... [--no-push] [PATTERN...]
 #
 #   MESSAGE   merge commit subject (default: "Merge BRANCH")
+#   --check   what to look at on a device after the merge: what to do, and what is seen when it is
+#             right. One session goes through these in one pass (scripts/device-checks.sh).
 #   --no-push hold the merge here because the developer asked. Later merges are then held with it,
 #             until someone pushes by hand on the developer's word.
 #   PATTERN   extra :app test filters for what the branch touched, e.g. 'com.termux.app.tiling.*'
@@ -47,10 +49,12 @@ usage() { sed -n '2,/^set -u/p' "$SELF" | sed '$d'; exit 64; }
 branch=
 message=
 push=1
+checks=()
 patterns=()
 while [ $# -gt 0 ]; do
     case "$1" in
         -m) [ $# -ge 2 ] || usage; message=$2; shift ;;
+        --check) [ $# -ge 2 ] && [ -n "$2" ] || usage; checks+=(--trailer "Device-check: ${2//$'\n'/ }"); shift ;;
         --no-push) push=0 ;;
         -*) usage ;;
         *) if [ -z "$branch" ]; then branch=$1; else patterns+=("$1"); fi ;;
@@ -59,6 +63,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$branch" ] || usage
 message=${message:-Merge $branch}
+[ ${#checks[@]} -eq 0 ] || message=$(printf '%s\n' "$message" | git interpret-trailers --no-divider "${checks[@]}")
 sha=$(git rev-parse --verify --quiet "$branch^{commit}") || { echo "no branch $branch here" >&2; exit 64; }
 here=$(git symbolic-ref --quiet --short HEAD) || { echo "no branch is checked out here to merge into" >&2; exit 64; }
 if [ "$branch" = "$here" ]; then
@@ -214,7 +219,7 @@ closed_by_merge() {
         [ "$ref" != "$here" ] && git rev-parse -q --verify "origin/$ref" > /dev/null && skip+=("^origin/$ref")
     done
     git log --format=%B "$base..$after" "${skip[@]}" --not --remotes=upstream \
-        | grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+(PickleHik3/termux-launcher)?#[0-9]+' \
+        | grep -v '^Device-check:' | grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+(PickleHik3/termux-launcher)?#[0-9]+' \
         | grep -oE '[0-9]+$' | sort -un
 }
 fixed=$(closed_by_merge | sed "s/^/#/" | tr "\n" " ")
@@ -237,6 +242,10 @@ close_issues() {
             echo "could not close issue #$n; close it by hand"
         fi
     done
+}
+
+remind() { # a merge that left nothing for the next pass over a device
+    [ "$here" != "$(git config --get claude.mainBranch)" ] || "$CHECK/scripts/device-checks.sh" --missing "$after"
 }
 
 # Merges the developer asked to hold that a push from here would send. One leaves the list only once
@@ -262,6 +271,7 @@ if [ "$push" = 1 ] && [ -z "$held" ]; then
         exit 1
     fi
     echo "merged $branch into $here at ${after:0:10} and pushed"
+    remind
     [ -z "$earlier" ] || printf 'the push also sent what was merged here earlier:\n%s\n' "$earlier"
     if ! advance "$after"; then
         echo "origin has it, but $here in this checkout is behind and could not follow. The next merge tries again;"
@@ -283,6 +293,7 @@ else
     fi
     [ "$push" = 1 ] || echo "$after $here $branch" >> "$STATE.held"
     echo "merged $branch into $here at ${after:0:10} (not pushed)"
+    remind
     [ "$push" = 0 ] || echo "the developer asked to hold$held, and a push would send it too. On their word: git push origin $here"
     [ -z "$fixed" ] || echo "issues left open (a later git push does not close them): $fixed"
 fi

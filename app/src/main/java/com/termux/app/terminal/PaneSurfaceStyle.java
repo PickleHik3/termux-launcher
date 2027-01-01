@@ -135,6 +135,9 @@ public interface PaneSurfaceStyle {
      */
     @Nullable default com.termux.app.chrome.LookGlassStyle lookGlass() { return null; }
 
+    /** A Workspace window's glass in the same shape, which the Assistant's page wears (ADR 0099). */
+    @Nullable default com.termux.app.chrome.LookGlassStyle windowGlass() { return lookGlass(); }
+
     /**
      * The style a Home float is dressed with: the app's gives a Workspace pane's
      * ({@link HomeFloatStyle}), any other this one.

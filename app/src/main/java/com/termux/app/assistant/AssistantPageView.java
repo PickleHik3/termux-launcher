@@ -88,7 +88,10 @@ public class AssistantPageView extends PaneContentFrame
         });
         setClipChildren(false);
         glass = new PaneGlassBackdropView(context);
-        glass.wearAs(com.termux.app.look.Wearer.HOME_WIDGET);
+        glass.wearAs(com.termux.app.look.Wearer.TILED_WINDOW);
+        glass.setOnHidesGroundChanged(() -> {
+            if (!framed && inDock == null) layVeil();
+        });
         glass.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         glass.setVisibility(GONE);
         addView(glass, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -361,10 +364,11 @@ public class AssistantPageView extends PaneContentFrame
     }
 
     /**
-     * Dress the page from the wall's surface style: the pane wears the look a Home widget card
-     * reads from it ({@link com.termux.app.chrome.HomeCardSkin#look}), not the terminal's. Run
-     * again on every style change; it also reads the colour roles again, so a scheme change
-     * reaches the chat.
+     * Dress the page from the wall's surface style: it wears a Workspace window's glass
+     * ({@link PaneSurfaceStyle#windowGlass}) and a terminal's ground over it
+     * ({@link PageHost#windowGround}), so it is as clear, as blurred and as dark as the windows are
+     * set to be (ADR 0099). Run again on every style change; it also reads the colour roles again,
+     * so a scheme change reaches the chat.
      */
     @Override
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
@@ -375,9 +379,11 @@ public class AssistantPageView extends PaneContentFrame
             wearDock(inDock);
             return;
         }
-        com.termux.app.chrome.LookGlassStyle look = com.termux.app.chrome.HomeCardSkin.look(style);
+        com.termux.app.chrome.LookGlassStyle look = style == null ? null : style.windowGlass();
         com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemAsks asks =
             com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemAsks.current(getContext());
+        // A window keeps its glass in battery saver, where a widget's card goes solid.
+        asks = new com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemAsks(false, asks.outlineText, asks.highContrast);
         // Held and declared only while the page is shown: the wall keeps off-screen pages attached.
         skin.holdFrame(com.termux.app.chrome.HomeCardSkin.frameWanted(isAttachedToWindow(),
             isShown(), asks) ? look : null);
@@ -395,11 +401,12 @@ public class AssistantPageView extends PaneContentFrame
         if (look != null) liveBlurDp = look.spec().blurDp;
         syncLiveGlass();
         themePalette = AssistantUi.Palette.read(this);
-        // The pane's roles on the page's ink polarity, as a Home widget's card takes them.
+        window = framed ? null : windowGround();
+        // The pane's roles on the page's ink polarity: a terminal's, or in a frame a Home widget's card's.
         // An effect's screen is a dark one, as its case is the same in light and dark.
         com.termux.app.chrome.PageEffect effect = host.effect();
-        boolean dark = !effect.isNone() || AssistantInk.darkSide(themePalette,
-            look == null ? null : look.widgetPolarity());
+        boolean dark = !effect.isNone() || (window != null ? window.pale
+            : AssistantInk.darkSide(themePalette, look == null ? null : look.widgetPolarity()));
         AssistantUi.Palette dressed = AssistantInk.onScreen(AssistantInk.onSide(themePalette, dark), effect);
         screen.wear(effect.style, effect.amount);
         cabinet.wear(effect, radiusPx);
@@ -410,7 +417,7 @@ public class AssistantPageView extends PaneContentFrame
             host.ground(android.graphics.Color.TRANSPARENT);
             measureInk(look, slab, dark, radiusPx, dressed);
         } else {
-            layGround(look, slab, dark, dressed);
+            layGround(!PaneGlass.isActive(look) || asks.outlineText || asks.highContrast, dark, dressed);
         }
         if (!AssistantInk.same(palette, dressed)) {
             palette = dressed;
@@ -418,6 +425,24 @@ public class AssistantPageView extends PaneContentFrame
         }
         // Also for the theme's own roles, which the Dock's ink is laid over.
         if (controller != null) dressField();
+    }
+
+    /** A terminal's ground where the page lies, as last asked; null in a frame, and where there are no windows. */
+    @Nullable private com.termux.app.tiling.desktop.WindowGround window;
+
+    @Nullable
+    private com.termux.app.tiling.desktop.WindowGround windowGround() {
+        skin.place(this);
+        return host.windowGround(new android.graphics.Rect(skin.rect()), themePalette.surface, themePalette.onSurface);
+    }
+
+    /**
+     * What a window's ground is made of may have moved: the wallpaper, the terminals' colours, or what nobody may read
+     * while the page slides in. Asks for it again, and dresses the page only where it did.
+     */
+    public void groundMayHaveMoved() {
+        if (inDock != null || framed || themePalette == null) return;
+        if (!java.util.Objects.equals(window, windowGround())) applyStyle(style);
     }
 
     /**
@@ -433,6 +458,45 @@ public class AssistantPageView extends PaneContentFrame
     /** {@code attached} is false from onDetachedFromWindow, where the view still reads attached. */
     private void syncLiveGlass(boolean attached) {
         skin.syncLive(glass, slabWorn, attached && isShown(), liveBlurDp);
+        if (!framed && inDock == null) layVeil();
+    }
+
+    /**
+     * The ground of the page as a sheet: a window's, or whole ({@code solid}) where no wallpaper shows and for who asked
+     * Android for contrast. Its words are held to read on it ({@link AssistantInk#reads}).
+     */
+    private void layGround(boolean solid, boolean dark, @NonNull AssistantUi.Palette dressed) {
+        int ground = window != null ? window.colour : com.termux.app.chrome.HomeCardSkin.card(getContext(), dark);
+        if (solid || window == null) ground |= 0xFF000000;
+        if (android.graphics.Color.alpha(ground) == 255) AssistantInk.apart(dressed, ground);
+        if (window != null) AssistantInk.reads(dressed, solid ? ground : window.face, dark, window.target);
+        if (solidColor != android.graphics.Color.TRANSPARENT || solidEdge || getBackground() != null) {
+            solidColor = android.graphics.Color.TRANSPARENT;
+            solidEdge = false;
+            solidRadiusPx = -1f;
+            setBackground(null);
+        }
+        glass.setEvenOut(null);
+        if (ground != veilColor || veilRadiusPx != 0f) {
+            veilColor = ground;
+            veilRadiusPx = 0f;
+            veil.setBackgroundColor(ground);
+        }
+        layVeil();
+        // All clear is a ground too, where the host takes transparent for none.
+        host.ground(android.graphics.Color.alpha(ground) == 0 ? 0x00FFFFFF : ground);
+    }
+
+    /**
+     * The screen lays the page's ground under the page too ({@link PageHost#ground}): where the glass lets that through,
+     * without Blur or with Live blur's picture, it is there already, and a second one would make the page darker than a
+     * window.
+     */
+    private void layVeil() {
+        boolean shown = android.graphics.Color.alpha(veilColor) == 255 || slabWorn && glass.hidesGround();
+        // Not gone: a live picture is ready inside a pre-draw, and the veil leaves in that same frame, without a layout.
+        int visibility = shown ? VISIBLE : INVISIBLE;
+        if (veil.getVisibility() != visibility) veil.setVisibility(visibility);
     }
 
     /**
@@ -443,27 +507,6 @@ public class AssistantPageView extends PaneContentFrame
      * Memoised by the band on the rect; asked on a dress pass and when the pane moves, never per
      * frame.
      */
-    private void layGround(@Nullable com.termux.app.chrome.LookGlassStyle look, boolean slab, boolean dark, @NonNull AssistantUi.Palette dressed) {
-        int card = slab ? AssistantInk.scrim(dressed) : com.termux.app.chrome.HomeCardSkin.card(getContext(), dark);
-        AssistantInk.apart(dressed, card);
-        skin.solve(this, look == null ? null : look.onAssistant(), glass, slab, card, android.graphics.Color.TRANSPARENT, dressed.onSurfaceVariant, dressed.primary);
-        int least = slab ? android.graphics.Color.alpha(skin.fill()) : 255;
-        if (solidColor != android.graphics.Color.TRANSPARENT || solidEdge || getBackground() != null) {
-            solidColor = android.graphics.Color.TRANSPARENT;
-            solidEdge = false;
-            solidRadiusPx = -1f;
-            setBackground(null);
-        }
-        int ground = androidx.core.graphics.ColorUtils.setAlphaComponent(card, Math.max(least, AssistantInk.scrimAlpha(dark)));
-        if (ground != veilColor || veilRadiusPx != 0f) {
-            veilColor = ground;
-            veilRadiusPx = 0f;
-            veil.setBackground(AssistantInk.scrim(card, dark, least));
-            AssistantUi.setVisible(veil, true);
-        }
-        host.ground(ground);
-    }
-
     private void measureInk(@Nullable com.termux.app.chrome.LookGlassStyle look, boolean slab,
                             boolean dark, float radiusPx, @NonNull AssistantUi.Palette dressed) {
         int card = com.termux.app.chrome.HomeCardSkin.card(getContext(), dark);

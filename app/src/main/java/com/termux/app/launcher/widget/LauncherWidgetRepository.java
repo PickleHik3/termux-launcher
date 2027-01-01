@@ -42,6 +42,9 @@ public final class LauncherWidgetRepository {
          * anybody touching it, writes over the text. Only the newest is kept; nothing reads it yet.
          */
         default void keepRefused(@NonNull String value) { }
+        /** Whether widgets went that the user has not been told of: kept until they have seen it said. */
+        default boolean lossUntold() { return false; }
+        default void setLossUntold(boolean untold) { }
     }
 
     private static final int SCHEMA_VERSION = 4;
@@ -79,6 +82,7 @@ public final class LauncherWidgetRepository {
     private static final String KEY_STATE = "state";
     /** The last saved Home that could not be read ({@link Storage#keepRefused}). In no export: none takes this store. */
     private static final String KEY_REFUSED = "refused_state";
+    private static final String KEY_LOSS_UNTOLD = "loss_untold";
 
     /**
      * Who owns the Home pages: the ordered Home page ids, and the changes to them. The repository
@@ -221,6 +225,11 @@ public final class LauncherWidgetRepository {
             }
             @Override public void keepRefused(@NonNull String value) {
                 preferences.edit().putString(KEY_REFUSED, value).commit();
+            }
+            @Override public boolean lossUntold() { return preferences.getBoolean(KEY_LOSS_UNTOLD, false); }
+            @Override public void setLossUntold(boolean untold) {
+                if (untold) preferences.edit().putBoolean(KEY_LOSS_UNTOLD, true).apply();
+                else preferences.edit().remove(KEY_LOSS_UNTOLD).apply();
             }
         }, homeOwner);
     }
@@ -1448,8 +1457,15 @@ public final class LauncherWidgetRepository {
         boolean whole = capSnapshot != null && capSnapshot.isUntouched(this) && setGridDefinition(capSnapshot.before.grid);
         boolean gone = withoutAppWidgets();
         if (whole) setGridDefinition(cut, true);
+        if (gone) storage.setLossUntold(true);
         return gone;
     }
+
+    /** Whether {@link #removeAppWidgets} took widgets the user has not been told of yet, in this run or an earlier one. */
+    public synchronized boolean lossUntold() { return storage.lossUntold(); }
+
+    /** The user has seen it said. */
+    public synchronized void lossTold() { storage.setLossUntold(false); }
 
     private boolean withoutAppWidgets() {
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>();

@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -25,6 +26,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import java.util.concurrent.TimeUnit;
 import android.app.Application;
+import android.graphics.Bitmap;
 
 /**
  * The hand-off between a slab's stored frame and Live blur's picture: the stored frame stays up
@@ -76,6 +78,26 @@ public class LiveGlassHandoffTest {
         shadowOf(mSlab).clearWasInvalidated();
         LivePictureTestAccess.recorded(picture);
         assertFalse(shadowOf(mSlab).wasInvalidated());
+    }
+
+    /** The Assistant's page lays its ground over the stored frame, and not over a picture that holds the ground itself. */
+    @Test
+    public void whoeverStandsOnTheSlabHearsWhenItsPictureHidesTheGround() {
+        Bitmap frame = Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888);
+        mSlab.setGlass(frame, new android.graphics.Rect(0, 0, 200, 100), 0, null, 0, 0f, true, null, false);
+        assertTrue(mSlab.hidesGround());
+        java.util.List<Boolean> told = new java.util.ArrayList<>();
+        mSlab.setOnHidesGroundChanged(() -> told.add(mSlab.hidesGround()));
+        LivePicture picture = mRecorder.attach(mSlab, 20f);
+        mSlab.setLivePicture(picture);
+        assertTrue("not before it is recorded", told.isEmpty());
+        LivePictureTestAccess.recorded(picture);
+        assertEquals(java.util.List.of(false), told);
+        // Let go by the recorder, with nobody dressing the slab: its next draw says so.
+        mRecorder.releaseAll();
+        mSlab.layout(0, 0, 200, 100);
+        mSlab.draw(new android.graphics.Canvas(Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888)));
+        assertEquals(java.util.List.of(false, true), told);
     }
 
     @Test
