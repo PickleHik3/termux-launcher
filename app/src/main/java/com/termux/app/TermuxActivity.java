@@ -1465,13 +1465,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public boolean lowerKeyboard() {
             if (mInAppKeyboard == null || !mInAppKeyboard.isVisible()) return false;
-            if (aiPagePlace().besideWorkspace() && keyboardIsYours()) {
-                // It came along from the Workspace: away as Home's arrival puts it away, so the Workspace gets it back.
-                mInAppKeyboard.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED,
-                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
-                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
-                return true;
-            }
             mInAppKeyboard.hide(
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
             return true;
@@ -26873,8 +26866,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // so unplugging on Home brings nothing back until the Workspace returns.
         boolean up = mInAppKeyboard.isVisible() || mInAppKeyboard.owner().away()
             == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away.HARDWARE;
-        if (com.termux.app.controlbar.TrmxKeyboardRest.downOnHomeCommitted(fromHome, home, up,
-                aiPagePlace().besideWorkspace() && keyboardIsYours())) {
+        boolean assistantKeeps = aiPagePlace().besideWorkspace() && keyboardIsYours();
+        if (com.termux.app.controlbar.TrmxKeyboardRest.downOnHomeCommitted(fromHome, home, up, assistantKeeps)) {
             mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_ARRIVED,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
@@ -26882,6 +26875,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_LEFT,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
+        } else if (home && !fromHome && assistantKeeps) {
+            mInAppKeyboard.onOwnerEvent(KeyboardOwner.Event.ASSISTANT_ARRIVED, TermuxInAppKeyboard.ShowReason.RETURN,
+                TermuxInAppKeyboard.HideReason.USER_EVENT);
         }
     }
 

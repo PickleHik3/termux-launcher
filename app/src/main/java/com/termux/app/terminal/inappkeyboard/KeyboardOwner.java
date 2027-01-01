@@ -118,7 +118,9 @@ public final class KeyboardOwner {
         DRAWER_CLOSED,
         /** Home came in front of a Workspace (and does not want the keyboard itself). */
         HOME_ARRIVED,
-        /** A Workspace came back in front of Home. */
+        /** The Assistant beside a Workspace came in front of it, and your keyboard came along. */
+        ASSISTANT_ARRIVED,
+        /** A Workspace came back in front of Home, or of the Assistant beside it. */
         HOME_LEFT,
         /** The hardware keyboard went (or the setting stopped asking this one to step aside). */
         HARDWARE_KEYBOARD_GONE,
@@ -188,9 +190,9 @@ public final class KeyboardOwner {
     @NonNull private Away mAway = Away.NONE;
     /** Up, or heading up in a move; the keyboard confirms every change of it. */
     private boolean mUp;
-    /** The Workspace's, away for Home, lent to what raised it there ({@link #mOwner}, which may be you). */
+    /** The Workspace's, lent to what raised it on Home ({@link #mOwner}, which may be you) or to the Assistant beside it. */
     private boolean mLent;
-    /** The hide that gave a lent keyboard back as a move still to land; its landing is no hide of its own. */
+    /** The hide that put a keyboard away for Home as a move still to land; its landing is no hide of its own. */
     @Nullable private TermuxInAppKeyboard.HideReason mGivingBack;
 
     /** Whether the keyboard is the Workspace's, away for Home, lent to what raised it there. */
@@ -268,6 +270,10 @@ public final class KeyboardOwner {
                     if (mLent) endRaise();
                     else mAway = Away.HOME;
                 }
+                return Do.NOTHING;
+            case ASSISTANT_ARRIVED:
+                // It stays as it stands, only lent: what puts it down there gives the Workspace its own back.
+                if (mOwner == Raiser.USER && (mUp || mAway == Away.HARDWARE)) mLent = true;
                 return Do.NOTHING;
             case HOME_TERMINAL_PUT_AWAY:
                 // Whoever raised it: the keyboard follows the focus you ended. Down already (or
@@ -527,7 +533,7 @@ public final class KeyboardOwner {
                          @NonNull Outcome outcome) {
         if (outcome != Outcome.APPLIED && outcome != Outcome.DEFERRED) return;
         if (!mUp) {
-            if (mGivingBack != null && handsBack(reason)) {
+            if (mGivingBack != null && (reason == mGivingBack || handsBack(reason))) {
                 // Its landing, or asked for once more on the way down (Back twice).
                 mGivingBack = outcome == Outcome.DEFERRED ? reason : null;
                 return;
@@ -543,6 +549,7 @@ public final class KeyboardOwner {
             else forget();
             return;
         }
+        if (parkTo == Away.HOME && outcome == Outcome.DEFERRED) mGivingBack = reason;
         if (parkTo == Away.HOME && mLent) {
             endRaise();
             return;

@@ -292,6 +292,36 @@ public class KeyboardOwnerTest {
         assertEquals(Do.NOTHING, key.on(Event.HOME_LEFT));
     }
 
+    /** It comes along to the Assistant beside a Workspace, lent: what puts it down there, the Workspace gets it back. */
+    @Test public void theAssistantBesideAWorkspaceOnlyBorrowsTheKeyboardItComesWith() {
+        for (HideReason lower : new HideReason[] {HideReason.USER_EVENT, HideReason.TOOL, HideReason.FOCUS, HideReason.WALL_PAGE}) {
+            Board b = raisedByYou();
+            assertEquals(Do.NOTHING, b.on(Event.ASSISTANT_ARRIVED));
+            assertTrue("it stays up", b.up());
+            b.hide(lower);
+            assertEquals(lower.name(), Do.SHOW, b.on(Event.HOME_LEFT));
+        }
+        // Left with it up, it is the Workspace's as before; Home in between parks it.
+        Board up = raisedByYou();
+        up.on(Event.ASSISTANT_ARRIVED);
+        assertEquals(Do.NOTHING, up.on(Event.HOME_LEFT));
+        assertFalse(up.owner.lent());
+        Board home = raisedByYou();
+        home.on(Event.ASSISTANT_ARRIVED);
+        assertEquals(Do.HIDE, home.on(Event.HOME_ARRIVED));
+        assertEquals(Do.SHOW, home.on(Event.HOME_LEFT));
+        // The keyboard key there, and one that was down or a field's: nothing comes back.
+        Board key = raisedByYou();
+        key.on(Event.ASSISTANT_ARRIVED);
+        key.on(Event.PUT_AWAY);
+        assertEquals(Do.NOTHING, key.on(Event.HOME_LEFT));
+        Board field = new Board();
+        field.on(Event.ASSISTANT_ARRIVED);
+        field.on(Event.FIELD_FOCUSED);
+        field.hide(HideReason.USER_EVENT);
+        assertEquals(Do.NOTHING, field.on(Event.HOME_LEFT));
+    }
+
     /** What you raise on Home is Home's: whatever puts it down there, the Workspace gets its own back. */
     @Test public void whatYouRaiseOnHomeGoesDownThereAndTheWorkspaceGetsItsOwnBack() {
         Event[][] raises = {{Event.TERMINAL_TAP}, {Event.PULL_UP}, {Event.FIELD_FOCUSED, Event.TERMINAL_TAP},
@@ -336,6 +366,18 @@ public class KeyboardOwnerTest {
             quick.hide(again);
             assertEquals(again.name(), Do.SHOW, quick.on(Event.HOME_LEFT));
         }
+        // And Back while it still slides down for Home's arrival.
+        Board early = raisedByYou();
+        early.on(Event.HOME_ARRIVED, Outcome.DEFERRED);
+        early.hide(HideReason.USER_EVENT, Away.NONE, Outcome.DEFERRED);
+        early.hide(HideReason.USER_EVENT);
+        assertEquals(Do.SHOW, early.on(Event.HOME_LEFT));
+        // Landed, a hide by you is one of its own, and ends the park.
+        Board landed = raisedByYou();
+        landed.on(Event.HOME_ARRIVED, Outcome.DEFERRED);
+        landed.hide(HideReason.PARKED, Away.HOME, Outcome.APPLIED);
+        landed.hide(HideReason.USER_EVENT);
+        assertEquals(Do.NOTHING, landed.on(Event.HOME_LEFT));
         // Home left with it up: the Workspace's from then on, and down for good when it goes down there.
         Board left = raisedByYou();
         left.on(Event.HOME_ARRIVED);

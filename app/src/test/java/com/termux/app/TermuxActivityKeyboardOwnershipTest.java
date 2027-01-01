@@ -571,21 +571,28 @@ public class TermuxActivityKeyboardOwnershipTest {
             @Override public boolean goToPage(boolean animate) { return true; }
             @Override public void offerToTurnOn(Runnable turnOn) { }
         }));
-        for (boolean field : new boolean[]{false, true}) {
+        java.util.function.BooleanSupplier[] ways = {page::lowerKeyboard,
+            () -> ReflectionHelpers.<Boolean>callInstanceMethod(mActivity, "closeKeyboardForBack")};
+        for (java.util.function.BooleanSupplier putDown : ways) for (boolean field : new boolean[]{false, true}) {
             mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
             mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
             frontCommitted(com.termux.app.tiling.Place.home(0), false);
             assertTrue("it comes along", mKeyboard.isVisible());
-            assertTrue(page.lowerKeyboard());
+            assertTrue(putDown.getAsBoolean());
             assertFalse(mKeyboard.isVisible());
             if (field) {
                 mKeyboard.show(TermuxInAppKeyboard.ShowReason.FOCUS);
-                assertTrue(page.lowerKeyboard());
+                assertTrue(putDown.getAsBoolean());
                 assertFalse(mKeyboard.isVisible());
             }
             frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
             assertTrue("back with the Workspace, field " + field, mKeyboard.isVisible());
         }
+        // The keyboard key there puts it away for good.
+        frontCommitted(com.termux.app.tiling.Place.home(0), false);
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
+        assertFalse(mKeyboard.isVisible());
     }
 
     /** A terminal on Home gives its focus up as its page leaves; by then the keyboard is the Assistant's. */
