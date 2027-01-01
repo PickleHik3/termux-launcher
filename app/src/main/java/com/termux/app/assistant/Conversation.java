@@ -178,6 +178,11 @@ final class Conversation {
 
         boolean isGenerating(long chatId);
 
+        /** Whether the chat's answer has ended, and the listeners are about to hear how. */
+        default boolean isEnding(long chatId) {
+            return false;
+        }
+
         /** The message being written in the chat, or 0. */
         long generatingMessageId(long chatId);
 

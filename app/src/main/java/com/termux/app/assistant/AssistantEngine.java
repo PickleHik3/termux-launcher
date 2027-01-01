@@ -123,11 +123,6 @@ public final class AssistantEngine implements Conversation.Runner {
         if (sInstance != null) sInstance.addListener(watcher);
     }
 
-    static synchronized void unwatch(@NonNull Listener watcher) {
-        WATCHERS.remove(watcher);
-        if (sInstance != null) sInstance.removeListener(watcher);
-    }
-
     /** The engine if something has needed it; null before. */
     @Nullable
     static synchronized AssistantEngine started() {
@@ -265,7 +260,7 @@ public final class AssistantEngine implements Conversation.Runner {
                     });
                 }
             });
-            sInstance.addListener(AssistantInbox.shared());
+            sInstance.addListener(AssistantAnswers.shared());
             main.post(() -> AssistantInbox.shared().addListener(new AssistantNotices(AssistantInbox.shared(), new AssistantNotices.Phone(app), control,
                 chat -> {
                     AssistantChat its = store.chat(chat);
@@ -505,6 +500,11 @@ public final class AssistantEngine implements Conversation.Runner {
     @Override
     public boolean isGenerating(long chatId) {
         return turns.in(chatId) != null;
+    }
+
+    @Override
+    public boolean isEnding(long chatId) {
+        return turns.isEnding(chatId);
     }
 
     /** Lets online models work in {@code terminal}, asking {@code approvals} first; null for none. */
@@ -1514,9 +1514,13 @@ public final class AssistantEngine implements Conversation.Runner {
         });
         if (ended == null) return;
         g.sent.end();
-        clear(g);
         // One that ends while the chat that started it is at work is that chat's to hear of, and not the user's yet.
-        if (!started || !isGenerating(other.parent)) notifier.execute(() -> {
+        boolean told = !started || !isGenerating(other.parent);
+        // Who stopped it sees it gone at once.
+        if (told && !AssistantMessage.STATE_STOPPED.equals(ended)) turns.ending(g);
+        clear(g);
+        if (told) notifier.execute(() -> {
+            turns.told(g);
             for (Listener l : listeners) l.onEnded(g.chatId, g.live.messageId(), ended, g.live.saidLast());
         });
         notifyMessage(g.chatId, g.live.messageId());
