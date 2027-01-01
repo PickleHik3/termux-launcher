@@ -17,6 +17,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -40,6 +42,29 @@ public final class TrmxWallpapers {
 
     private static final List<String> IDS =
         Collections.unmodifiableList(Arrays.asList(RIDGE, DUSK, DUNE, CARBON));
+
+    /**
+     * The portrait pictures released before these, up to 2.0.0-pre.17: whoever set one keeps it, and it
+     * is still one of the app's own, with its landscape picture.
+     */
+    private static final Earlier[] EARLIER = {
+        new Earlier(RIDGE, 117676L, "ce371f21c7e9f4c99d1d7fc497d3da35c19fd1a6bf239d5954c18b6edea84506"),
+        new Earlier(DUSK, 114656L, "42d41d2fc156c327d977283ffc12a037fd0563db8db80bc9eb5fea80fdfd65b5"),
+        new Earlier(DUNE, 206890L, "ebeee4f88029aa32c96b50e5e3b5ecf7754282898268f3fb34a4d20be0549cdd"),
+        new Earlier(CARBON, 118586L, "cca796a30d9da18091824b9d0d5749b5be55bfa118d485d5660a0ed50cab4212"),
+    };
+
+    private static final class Earlier {
+        final String id;
+        final long length;
+        final String sha256;
+
+        Earlier(String id, long length, String sha256) {
+            this.id = id;
+            this.length = length;
+            this.sha256 = sha256;
+        }
+    }
 
     private TrmxWallpapers() {
     }
@@ -95,8 +120,9 @@ public final class TrmxWallpapers {
     }
 
     /**
-     * Which one {@code picture} is, by its bytes; null for any other. Any other picture differs
-     * within the first bytes (a WebP says its length there), so only one of these is read through.
+     * Which one {@code picture} is, by its bytes, one released before ({@link #EARLIER}) included; null
+     * for any other. Any other picture differs within the first bytes (a WebP says its length there), or in
+     * its length, so only one of these is read through.
      */
     @Nullable
     public static String of(@NonNull Context context, @NonNull File picture) {
@@ -104,7 +130,27 @@ public final class TrmxWallpapers {
         for (String id : IDS) {
             if (same(context, asset(id, "portrait.webp"), picture)) return id;
         }
+        long length = picture.length();
+        for (Earlier earlier : EARLIER) {
+            if (earlier.length == length && earlier.sha256.equals(sha256(picture))) return earlier.id;
+        }
         return null;
+    }
+
+    /** The file's SHA-256 in lower-case hex; empty when it cannot be read. */
+    @NonNull
+    private static String sha256(@NonNull File file) {
+        try (InputStream in = new FileInputStream(file)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[16384];
+            int read;
+            while ((read = in.read(buffer)) != -1) digest.update(buffer, 0, read);
+            StringBuilder hex = new StringBuilder(64);
+            for (byte b : digest.digest()) hex.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+            return hex.toString();
+        } catch (IOException | NoSuchAlgorithmException e) {
+            return "";
+        }
     }
 
     @NonNull
