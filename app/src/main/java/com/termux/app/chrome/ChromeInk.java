@@ -708,11 +708,22 @@ public final class ChromeInk {
     public OnGlass.Resolution widget(@NonNull Rect rootRect, @ColorInt int body,
                                      @ColorInt int veilColor, @ColorInt int textInk,
                                      @ColorInt int graphicInk, int ownOpacityPercent) {
+        return widget(rootRect, mAcrossPx, mDownPx, body, veilColor, textInk, graphicInk, ownOpacityPercent);
+    }
+
+    /**
+     * {@link #widget(Rect, int, int, int, int, int)} for a page that rests with the screen's corner at
+     * {@code acrossPx}, {@code downPx} of the picture, in front or not; the others here read the place in front's.
+     */
+    @NonNull
+    OnGlass.Resolution widget(@NonNull Rect rootRect, int acrossPx, int downPx, @ColorInt int body,
+                              @ColorInt int veilColor, @ColorInt int textInk,
+                              @ColorInt int graphicInk, int ownOpacityPercent) {
         readMode();
         int dim = dimUnder(rootRect);
         double textTarget = mLevel.target(OnGlass.TARGET_BODY_TEXT);
         double graphicTarget = mLevel.target(OnGlass.TARGET_LARGE_TEXT);
-        WidgetAnswer answer = widgetSample(rootRect);
+        WidgetAnswer answer = widgetSample(inPicture(rootRect, acrossPx, downPx));
         EvenOutPolicy terminal = mEvenOutStage;
         int strength = terminal == null ? 0 : evenOutStrengthPercent(ownOpacityPercent);
         Polarity current = strength > 0 ? polarity() : null;
@@ -731,7 +742,7 @@ public final class ChromeInk {
             matrix = mapEvenOut(null, new EvenOutPolicy(terminal.level,
                 EvenOut.ceilingForTarget(target, Polarity.PALE_INK),
                 EvenOut.ceilingForTarget(target, Polarity.DARK_INK), current, strength),
-                rootRect, dim, body, false);
+                inPicture(rootRect, acrossPx, downPx), dim, body, false);
         }
         int wallpaper = matrix == null || Color.alpha(answer.wallpaper) == 0 ? answer.wallpaper
             : EvenOutMatrix.applyTo(matrix, answer.wallpaper);
@@ -762,7 +773,12 @@ public final class ChromeInk {
      */
     @Nullable
     public android.graphics.ColorMatrix widgetEvenOutMatrix(@NonNull Rect rootRect) {
-        WidgetAnswer answer = mWidgets.get(rootRect);
+        return widgetEvenOutMatrix(rootRect, mAcrossPx, mDownPx);
+    }
+
+    @Nullable
+    android.graphics.ColorMatrix widgetEvenOutMatrix(@NonNull Rect rootRect, int acrossPx, int downPx) {
+        WidgetAnswer answer = mWidgets.get(inPicture(rootRect, acrossPx, downPx));
         return answer == null ? null : answer.evenOut;
     }
 
@@ -777,8 +793,13 @@ public final class ChromeInk {
      */
     @ColorInt
     public int widgetWallpaper(@NonNull Rect rootRect) {
+        return widgetWallpaper(rootRect, mAcrossPx, mDownPx);
+    }
+
+    @ColorInt
+    int widgetWallpaper(@NonNull Rect rootRect, int acrossPx, int downPx) {
         readMode();
-        return OnGlass.backdrop(widgetSample(rootRect).wallpaper, mSurfaces.homeGround(),
+        return OnGlass.backdrop(widgetSample(inPicture(rootRect, acrossPx, downPx)).wallpaper, mSurfaces.homeGround(),
             Color.TRANSPARENT);
     }
 
@@ -788,9 +809,14 @@ public final class ChromeInk {
      */
     @ColorInt
     public int widgetTextWallpaper(@NonNull Rect rootRect, @ColorInt int foreground) {
-        if (!isAdaptive()) return widgetWallpaper(rootRect);
-        int worst = windowTextWallpaper(rootRect, foreground);
-        return Color.alpha(worst) == 0 ? widgetWallpaper(rootRect)
+        return widgetTextWallpaper(rootRect, mAcrossPx, mDownPx, foreground);
+    }
+
+    @ColorInt
+    int widgetTextWallpaper(@NonNull Rect rootRect, int acrossPx, int downPx, @ColorInt int foreground) {
+        if (!isAdaptive()) return widgetWallpaper(rootRect, acrossPx, downPx);
+        int worst = windowTextWallpaper(inPicture(rootRect, acrossPx, downPx), foreground);
+        return Color.alpha(worst) == 0 ? widgetWallpaper(rootRect, acrossPx, downPx)
             : OnGlass.backdrop(worst, mSurfaces.homeGround(), Color.TRANSPARENT);
     }
 
@@ -974,8 +1000,13 @@ public final class ChromeInk {
      */
     @ColorInt
     public int wallpaperSample(@NonNull Rect rootRect) {
+        return wallpaperSample(rootRect, mAcrossPx, mDownPx);
+    }
+
+    @ColorInt
+    int wallpaperSample(@NonNull Rect rootRect, int acrossPx, int downPx) {
         readMode();
-        int read = mCache.sampleUncached(rootRect);
+        int read = mCache.sampleUncached(inPicture(rootRect, acrossPx, downPx));
         if (Color.alpha(read) == 0) return Color.TRANSPARENT;
         return OnGlass.backdrop(read, windowDimUnder(rootRect), Color.TRANSPARENT);
     }
@@ -1041,10 +1072,10 @@ public final class ChromeInk {
         return mCache.generation();
     }
 
-    /** The widget's remembered entry at {@code rootRect}, sampled when it has not been read yet. */
+    /** The widget's remembered entry at {@code inPicture}, sampled when it has not been read yet. */
     @NonNull
-    private WidgetAnswer widgetSample(@NonNull Rect rootRect) {
-        return sampleIn(mWidgets, MAX_WIDGET_ANSWERS, rootRect);
+    private WidgetAnswer widgetSample(@NonNull Rect inPicture) {
+        return sampleIn(mWidgets, MAX_WIDGET_ANSWERS, inPicture);
     }
 
     @NonNull

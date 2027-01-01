@@ -445,7 +445,7 @@ public class AssistantPageView extends PaneContentFrame
     private void layGround(@Nullable com.termux.app.chrome.LookGlassStyle look, boolean slab, boolean dark, @NonNull AssistantUi.Palette dressed) {
         int card = slab ? AssistantInk.scrim(dressed) : com.termux.app.chrome.HomeCardSkin.card(getContext(), dark);
         AssistantInk.apart(dressed, card);
-        skin.solve(this, look, glass, slab, card, android.graphics.Color.TRANSPARENT, dressed.onSurfaceVariant, dressed.primary);
+        skin.solve(this, look == null ? null : look.onAssistant(), glass, slab, card, android.graphics.Color.TRANSPARENT, dressed.onSurfaceVariant, dressed.primary);
         int least = slab ? android.graphics.Color.alpha(skin.fill()) : 255;
         if (solidColor != android.graphics.Color.TRANSPARENT || solidEdge || getBackground() != null) {
             solidColor = android.graphics.Color.TRANSPARENT;
@@ -468,7 +468,7 @@ public class AssistantPageView extends PaneContentFrame
         int card = com.termux.app.chrome.HomeCardSkin.card(getContext(), dark);
         // On the solid card the bubbles must read apart from it; the dress below rebinds on change.
         AssistantInk.apart(dressed, card);
-        skin.solve(this, look, glass, slab, card,
+        skin.solve(this, look == null ? null : look.onAssistant(), glass, slab, card,
             look == null ? android.graphics.Color.TRANSPARENT : look.paneGlassTintColor(),
             dressed.onSurfaceVariant, dressed.primary);
         int fill = host.effect().isNone() || AssistantInk.isNight(themePalette) ? skin.fill()

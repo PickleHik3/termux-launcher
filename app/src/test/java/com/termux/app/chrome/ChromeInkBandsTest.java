@@ -208,6 +208,32 @@ public class ChromeInkBandsTest {
         for (Rect rect : asked) assertTrue(rect + " in " + there, there.contains(rect));
     }
 
+    /** A widget stands on its own page's part, whichever place is in front: page 2's while page 1 still shows. */
+    @Test
+    public void aWidgetIsReadOnThePartItsOwnPageRestsOn() {
+        List<Rect> asked = new ArrayList<>();
+        ink.backdrops().setSampler(rect -> {
+            asked.add(new Rect(rect));
+            return rect.left == WIDGET_A.left + 135 ? LIGHT_WALLPAPER : DARK_WALLPAPER;
+        });
+        ink.standOn(0, 480);
+        assertEquals(LIGHT_WALLPAPER, ink.widgetWallpaper(WIDGET_A, 135, 0));
+        assertEquals(LIGHT_WALLPAPER, ink.widgetTextWallpaper(WIDGET_A, 135, 0, NIGHT_INK));
+        assertEquals(LIGHT_WALLPAPER, ink.wallpaperSample(WIDGET_A, 135, 0));
+        int body = glassBody(DAY_CARD);
+        assertTrue("bare on the light part", ink.widget(WIDGET_A, 135, 0, body, DAY_CARD, DAY_CARD_TEXT,
+            LIGHT_INK, 100).isBare());
+        for (Rect rect : asked) assertEquals("Home's row", WIDGET_A.top, rect.top);
+        assertFalse(surfaces.groundAsked.isEmpty());
+        for (Rect rect : surfaces.groundAsked) assertEquals("the tint is the screen's", WIDGET_A, rect);
+        assertFalse("veiled on the dark one", ink.widget(WIDGET_A, 0, 0, body, DAY_CARD, DAY_CARD_TEXT,
+            LIGHT_INK, 100).isBare());
+        assertEquals("and page 1's is kept apart", DARK_WALLPAPER, ink.widgetWallpaper(WIDGET_A, 0, 0));
+        asked.clear();
+        ink.widgetWallpaper(WIDGET_B);
+        assertEquals("with no page named, the place in front's", WIDGET_B.top + 480, asked.get(0).top);
+    }
+
     // ------------------------------------------------------------------ the coherence rule
 
     /** And so does the keyboard. */

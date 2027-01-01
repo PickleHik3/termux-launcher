@@ -153,6 +153,90 @@ public class WidgetPaneNeighbourPageTest {
         assertNull(pane.neighbourGrid());
     }
 
+    /** A page's names and widgets are read where that page rests, also while it is still coming in. */
+    @Test public void whatStandsOnAPageIsReadWhereThatPageRests() {
+        setUp();
+        com.termux.app.wall.WidgetPaneFrame frame = new com.termux.app.wall.WidgetPaneFrame(activity);
+        ((android.view.ViewGroup) pane.getParent()).removeView(pane);
+        frame.addView(pane);
+        activity.setContentView(frame);
+        com.termux.app.chrome.LookGlassStyle look =
+            new com.termux.app.chrome.LookGlassStyle(activity, null, null);
+        org.robolectric.util.ReflectionHelpers.setField(frame, "mGrid", pane);
+        org.robolectric.util.ReflectionHelpers.setField(frame, "mStyle", answering(
+            com.termux.app.terminal.PaneSurfaceStyle.class, "lookGlass", args -> look));
+        org.robolectric.util.ReflectionHelpers.setField(frame, "mHost", answering(
+            com.termux.app.wall.WidgetPaneFrame.Host.class, "acrossPx", args -> (int) args[0] * 135));
+        shadowOf(Looper.getMainLooper()).idle();
+        int w = pane.getWidth();
+        float y = pane.getHeight() / 2f;
+        float x0 = w * 7f / 8f;
+        assertEquals(0, acrossOf(pane.grid().cellForId(20)));
+        // A widget that is made for a page takes its colours as it comes in.
+        java.util.List<Integer> cameIn = new java.util.ArrayList<>();
+        android.view.ViewGroup.OnHierarchyChangeListener cells = onAdded(cell -> cameIn.add(acrossOf(cell)));
+        pane.setOnHierarchyChangeListener(onAdded(layer -> ((android.view.ViewGroup) layer).setOnHierarchyChangeListener(cells)));
+        touch(MotionEvent.ACTION_DOWN, 1000L, x0, y);
+        for (int i = 1; i <= 8; i++) touch(MotionEvent.ACTION_MOVE, 1000L + i * 16L, x0 - w * i / 12f, y + 1);
+        assertEquals("the page coming in", 135, acrossOf(pane.neighbourGrid().cellForId(21)));
+        assertEquals("as its widget was made", java.util.Collections.singletonList(135), cameIn);
+        assertEquals("the page still in front", 0, acrossOf(pane.grid().cellForId(20)));
+        assertEquals("the hint is the page in front's", 0, acrossOf(pane.grid()));
+        touch(MotionEvent.ACTION_UP, 1210L, x0 - w * 8f / 12f, y + 1);
+        assertEquals(1, controller.currentPage());
+        assertEquals("landed", 135, acrossOf(pane.grid().cellForId(21)));
+        assertEquals("the page that left", 0, acrossOf(pane.neighbourGrid().cellForId(20)));
+        assertEquals(135, frame.acrossPx(pane));
+        // A page turned to without a swipe is made in front.
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        cameIn.clear();
+        pane.grid().setOnHierarchyChangeListener(cells);
+        controller.setCurrentPage(0);
+        assertEquals(java.util.Collections.singletonList(0), cameIn);
+    }
+
+    private static android.view.ViewGroup.OnHierarchyChangeListener onAdded(java.util.function.Consumer<View> then) {
+        return new android.view.ViewGroup.OnHierarchyChangeListener() {
+            @Override public void onChildViewAdded(View parent, View child) { then.accept(child); }
+            @Override public void onChildViewRemoved(View parent, View child) { }
+        };
+    }
+
+    private static int acrossOf(View view) {
+        return HomeLabelInk.sourceFor(view).acrossPx();
+    }
+
+    private interface Answer { Object to(Object[] args); }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T answering(Class<T> type, String name, Answer answer) {
+        return (T) java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+            (proxy, method, args) -> method.getName().equals(name) ? answer.to(args)
+                : org.robolectric.util.ReflectionHelpers.defaultValueForType(method.getReturnType().getName()));
+    }
+
+    /** The same spot on the screen is another part of the picture on another page. */
+    @Test public void aNameIsReadAgainOnceItsPageRestsElsewhere() {
+        View name = new View(activity);
+        activity.setContentView(name);
+        shadowOf(Looper.getMainLooper()).idle();
+        int[] across = {0};
+        int[] reads = {0};
+        com.termux.app.chrome.WidgetInkSource source = answering(com.termux.app.chrome.WidgetInkSource.class,
+            "acrossPx", args -> across[0]);
+        com.termux.app.chrome.WidgetInkSource counting = (com.termux.app.chrome.WidgetInkSource)
+            java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {com.termux.app.chrome.WidgetInkSource.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("wallpaperSample")) return 0xFF000000 | ++reads[0];
+                    return method.invoke(source, args);
+                });
+        HomeLabelInk ink = new HomeLabelInk();
+        assertEquals(0xFF000001, ink.wallpaperUnder(name, counting));
+        assertEquals("kept", 0xFF000001, ink.wallpaperUnder(name, counting));
+        across[0] = 135;
+        assertEquals(0xFF000002, ink.wallpaperUnder(name, counting));
+    }
+
     /**
      * After a turn the page that leaves is held aside in the second layer, shown or hidden, until
      * the layer lets its cells go: what Home's glass tells the glass service as off screen.
