@@ -1,19 +1,15 @@
 ---
 status: accepted
 date: 2026-12-30
-renumbered: 2027-01-01 from 0088, a number another ADR has
 ---
 
 # A chat can work in a separate Linux folder
-
-Decided with the developer on 2026-12-30, from a proposal page with measurements: "dedicated proot vased sandbox for
-agents". They chose "a proot folder, described as separate but not protected".
 
 ## Decision
 
 1. **Alpine, started with Termux's `proot` package**, in `~/.assistant/sandbox`. One folder for all chats that work
    there: a language installed once is there for the next chat. The download is checked against the checksum Alpine lists.
-2. **It is a property of a chat**, set from its Add menu as its project folder is, and shown at the text field. It
+2. **It is a property of a chat**, set from Attach, and shown at the text field. It
    takes hold from the next question on. A branch of the chat has it too. A chat that is in it never runs a command outside:
    with the sandbox switched off, missing or being set up, the command is refused and the model says why.
 3. **A command sees** the Linux folder, `/dev` and `/proc`, the chat's own folder, its long outputs, and the project the

@@ -1,5 +1,5 @@
 ---
-status: accepted (the developer, 2026-12-17)
+status: accepted
 date: 2026-12-17
 ---
 

@@ -1,18 +1,16 @@
 ---
 status: accepted
 date: 2026-12-30
-amended-by: 0094 (how the user signs in), 0098 (the agents' own marks are used)
 ---
 
 # The Assistant gives work to the coding agents that are installed
 
-Users have Claude Code, Codex, OpenCode or pi in Termux, each with an account and strengths of its own. An agent in a
-pane, and the Assistant, could only start another as a terminal program and read its screen: whether it was done, or
-waited for a yes, was a guess. t3code shows the other way: each of these agents has a mode without a window, in which it
-says what it does as messages and asks its client before each step.
+Users have Claude Code, Codex, OpenCode or pi in Termux, each with an account and strengths of its own. Started as a terminal program, whether one is done
+or waits for a yes is a guess from its screen. But each has a mode without a window, in which it says what it does as messages and asks its client
+before each step.
 
-The developer chose on 2026-12-30: a started agent runs in the chat, with "Open in terminal"; its questions go to the
-user; two at once on phones with up to 6 GB, four above; behind a switch on the Experimental page.
+A started agent runs in the chat, with "Open in terminal". Two run at once on phones with up to 6 GB, four above. All of it is behind a switch on the
+Experimental page.
 
 ## Decision
 
@@ -52,20 +50,7 @@ user; two at once on phones with up to 6 GB, four above; behind a switch on the 
     are refused, and Claude Code runs its helpers and commands inside its turn: what they did would otherwise be asked about
     nowhere, or go on after Stop.
 
-## Accounts
-
-*Replaced by [ADR 0094](0094-the-user-talks-with-a-coding-agent-and-signs-in-from-the-page.md), which has the user sign in from
-the page, by the agent's own command.*
-
-The launcher starts the program the user installed, as they would. It never reads, asks for or passes on a sign-in: the
-agent does that itself, in a terminal. Anthropic's page on this (read 2026-12-30) allows an unmodified Claude Code in which
-each user signs in through Anthropic's own way, and rules out offering that sign-in or sending requests with it. It also
-says that a product that runs Claude Code needs its commercial terms, which is the developer's to settle. OpenAI's page
-on the app server (read the same day) describes it for use inside other products. It says that signing in through it was
-never permitted for commercial or hosted services, that a local or open-source app that does so may go on, and that
-"Sign in with ChatGPT" is recommended instead. The launcher does none of this: the user has signed in with Codex itself.
-Whether that covers a ChatGPT plan used from here is not said there. Names stand in plain text, without logos (replaced by
-[ADR 0098](0098-every-model-stands-in-one-list.md)).
+How the user signs in is [ADR 0094](0094-the-user-talks-with-a-coding-agent-and-signs-in-from-the-page.md).
 
 ## Limits
 

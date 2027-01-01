@@ -1,7 +1,6 @@
 ---
 status: accepted
 date: 2026-12-30
-amended-by: 0098 (point 1: the agents' place in the model list)
 ---
 
 # The user talks with a coding agent on the Assistant page, and signs in there
@@ -10,19 +9,11 @@ amended-by: 0098 (point 1: the agents' place in the model list)
 and pi. It needs an online model, which most users who have a Claude or ChatGPT subscription have no key for, and each agent
 had to be signed in to in a terminal first.
 
-The developer chose on 2026-12-30: the agents stand in the model list; the sign-in is done as t3code does it, from a button
-and the user's browser, by one way for all agents; the ways with an API key stay; what else an agent has (memory, skills,
-settings) is as in t3code, its own.
-
 ## Decision
 
-*Point 1's place in the list, and "a pick in one that has begun opens a new chat" for another model of the same agent, are replaced by
-[ADR 0098](0098-every-model-stands-in-one-list.md).*
-
-1. **The agents stand in the model list**, above the models, while "Other agents" is on, and only those that are installed.
-   What is picked answers in new chats from then on, also after a restart. A chat stays with whom it began: a pick in one that
-   has begun opens a new chat. The model in use, or used before an agent, is the first one under them: in its own place among a
-   service's hundreds, the list went there as soon as it was known, away from the agents and under the finger.
+1. **The agents' models stand in the model list** ([ADR 0098](0098-every-model-stands-in-one-list.md)) while "Other agents" is on,
+   and only those of agents that are installed. What is picked answers in new chats from then on, also after a restart. A chat
+   stays with the agent it began with.
 2. **It is a chat like any other.** It is an `agent_runs` row with no name and no parent. So its chat is called by its first
    question, stands in the Chats list and counts for the folders used last. The agent gets the user's words, and nothing
    besides but point 11: what 0091 tells an agent that works in the background is left out. All of 0091's rules on questions, Stop and "Open in
@@ -66,7 +57,7 @@ settings) is as in t3code, its own.
 
 ## Accounts
 
-This replaces what 0091 said on sign-ins. The launcher starts the unmodified program the user installed, and the user signs in
+The launcher starts the unmodified program the user installed, and the user signs in
 on Anthropic's or OpenAI's own page. Anthropic's page on this (read 2026-12-30) says that others may not offer Claude.ai login
 in their own applications, that users may sign in to an unmodified Claude Code, and that running Claude Code in a product needs
 its commercial terms. Its help pages say that `claude -p`, which the link uses, draws from the subscription, and that Anthropic

@@ -49,5 +49,5 @@ first, and nothing moves until the user says so. A move the rules are sure is wr
 |---|---|
 | One item model | [0049](../adr/0049-one-item-model.md) |
 | The launcher's own widgets | [0010](../adr/0010-home-widgets-one-clock-measured-ink-smaller-set.md) |
-| Home's pages | [0015](../adr/0015-the-wall-is-a-list-of-pages.md), [0020](../adr/0020-one-layout-per-page-kind.md) |
+| Home's pages | [0015](../adr/0015-home-is-a-list-of-pages.md), [0020](../adr/0020-what-the-launcher-keeps-about-its-layout.md) |
 | A home press | [0034](../adr/0034-a-home-press-clears-then-goes-home.md), [0056](../adr/0056-one-owner-for-a-home-press-motion.md) |

@@ -1,7 +1,6 @@
 ---
 status: accepted
 date: 2026-12-29
-amends: 0078 §2 and §8 (the tool list of a chat may grow; extension tools and hooks join the loop)
 ---
 
 # pi's extensions run in a Node process of their own

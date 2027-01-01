@@ -128,8 +128,8 @@ They are in `app/src/test/java/com/termux/app/controlbar/`. Start with `DockLimi
 
 | For | Read |
 |---|---|
-| One bar in place of dock, status row and extra keys | [0038](../adr/0038-one-control-bar.md) |
-| The layouts are the user's. Its amendments are the history of this page | [0051](../adr/0051-the-dock-is-three-layouts-of-buttons.md) |
+| One bar in place of dock, status row and extra keys | [0038](../adr/0038-one-dock.md) |
+| The layouts are the user's. Its amendments are the history of this page | [0051](../adr/0051-the-dock-is-layouts-of-buttons.md) |
 | Edit mode, and the Dock's place in it | [0052](../adr/0052-one-edit-mode.md), [0053](../adr/0053-edit-mode-shows-a-miniature.md) |
 | One design for the pinned apps | [0057](../adr/0057-the-pinned-apps-have-one-design.md) |
 | The Dock is how you move | [0073](../adr/0073-the-dock-is-how-you-move.md) |

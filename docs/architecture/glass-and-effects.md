@@ -85,7 +85,7 @@ Packages are under `app/src/main/java/com/termux/app/`.
 | One stored frame, and its bend | [0004](../adr/0004-every-glass-surface-samples-the-shared-frame.md), [0005](../adr/0005-fancier-glass-refracts-the-shared-frame.md) |
 | One picture for life, and the kinds | [0029](../adr/0029-each-glass-surface-keeps-one-picture.md) |
 | Glass as a physical slab, and its numbers | [0033](../adr/0033-glass-is-a-physical-material.md) |
-| One look, and the tiers | [0031](../adr/0031-the-chrome-wears-one-look-a-page-carries-what-differs.md) |
+| One look, and the tiers | [0031](../adr/0031-one-look-and-what-may-differ.md) |
 | Wearers, and one way in | [0063](../adr/0063-glass-is-resolved-per-wearer-and-handed-out-by-the-service.md) |
 | Live only where it shows something | [0067](../adr/0067-glass-goes-live-only-where-something-is-beneath-it.md) |
 | Words that stay readable | [0014](../adr/0014-legibility-is-one-contract.md) |

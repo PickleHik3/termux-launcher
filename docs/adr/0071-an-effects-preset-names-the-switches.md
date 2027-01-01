@@ -5,9 +5,10 @@ date: 2026-12-24
 
 # An effects preset names where the switches stand, and never locks one
 
-Low memory preset was a mode over the other settings: while it was on, the glass switches went grey,
-and a weak phone was put in it at the first launch. The developer turned both down. Nothing a person
-can choose is taken from them, on any phone, and an update never moves anyone's settings.
+Nothing a person can choose is taken from them, on any phone, and an update never moves anyone's settings. So a preset is no mode over
+the other settings.
+
+## Decision
 
 1. **A preset is a name.** Low memory, Balanced and Full are three columns over the effects' own
    switches (`EffectsPreset.Effect`). Picking one writes the switches; the Effects row reads its name
@@ -25,9 +26,7 @@ can choose is taken from them, on any phone, and an update never moves anyone's 
    goes back whole or not at all. An older build's record lacks what it wrote, but that never varied, so a
    change made by hand is still told apart; its Look counts as changed once another one is worn.
 5. **The first launch starts gently.** A phone with 8 GB or more and a strong GPU (`DeviceTier`)
-   starts on Full. Any other starts on Balanced. Nobody is started on Low memory. Setup's last page
-   asked for the choice at first; the developer took the question off it on 2026-12-25, and Settings
-   has it.
+   starts on Full. Any other starts on Balanced. Nobody is started on Low memory. Setup does not ask; Settings has the choice.
 
 A new glass, battery or motion setting gets a line in the table, or a reason in `EffectsPresetTest`
 why it has none. The Settings rows make room for a switch; `launcherctl config set` and a settings

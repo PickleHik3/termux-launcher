@@ -57,9 +57,9 @@ Each fact has one home:
 | [`project-docs/active/`](project-docs/README.md) | Specs for open work. Delete one when its work is merged |
 | `docs/research/` | Dated measurements. Not updated later, so one may name a spec that is deleted since: `git log --all -- <path>` finds it |
 
-- **New ADR:** take the next free number and start with `status` and `date`, as the others do. To change a
-  decision, write a new ADR with `amends:` and the old one's number (remarks in brackets); the index then says so beside the old one.
-  When nothing of the old one holds, set its status to `superseded by` and the new number.
+- **New ADR:** take the number after the highest and start with `status` and `date`, as the others do.
+- **A decision changes:** rewrite its record so that it says what holds now and why, with what was turned down. Delete a record of
+  which nothing holds. Don't write what was true before: git history has it.
 - **New term:** add it to the glossary file for its area.
-- **After either:** run `scripts/check-docs.py --write`. It rewrites the ADR index and the glossary map; don't edit those by hand.
+- **After any of these:** run `scripts/check-docs.py --write`. It rewrites the ADR index and the glossary map; don't edit those by hand.
 - **Deleting a document:** the same script names the links that still lead to it.

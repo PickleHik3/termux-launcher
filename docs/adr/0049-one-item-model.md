@@ -1,70 +1,22 @@
 ---
 status: accepted
 date: 2026-12-02
-amends: 0015 §5 (a carry's drops are one pipeline over one item model; the detail moves to the spec)
 ---
 
-# Home, the dock and folders are one item model
+# Home, the Dock and folders are one item model
 
-Spec: `project-docs/active/one-item-model-2026-12-02.md`. Research:
-`docs/research/dock-implementation-2026-12-02.md`. Decided by the developer in the dock grilling of
-2026-12-02 ("go the full way").
-
-An app icon on a Home page, a pin on the dock and an app inside a folder are the same thing to the
-person holding the phone: something they can pick up and put somewhere else. In the code they are
-three things. Home keeps `LauncherWidgetRecord`s in `LauncherWidgetRepository`; the dock keeps
-`PinnedItem`s in `LauncherConfigRepository`; folders live inside either, in two shapes. Four touch
-streams carry them (Home's pane, the drawer's platform drag, the deck's own touch, v1's dock), three
-writers write them, and each surface has its own TalkBack actions. Every move between surfaces is a
-hand-written bridge (`HomeAppDrop.asFolder`, `addFolderAt`, `DeckPins` index mapping), and the gaps
-users meet come from those bridges: a Home folder cannot be put on the dock, multi-pick cannot pick
-a dock icon, Move to Home's Undo half undoes, a dock drop of a stack has no Undo, TalkBack's
-"Move to dock" guesses a drop point.
-
-Launcher3 has none of these gaps because a hotseat icon is an `ItemInfo` like any other, with a
-container id; one drag controller, one drop-target contract and one model writer serve every
-container (research §1).
+An icon on Home, a pin in the Dock and an app in a folder are the same to the person who holds the phone. In code they were three things, and each move between them was a bridge written by hand, with gaps users met.
 
 ## Decision
 
-1. **One item.** Every placed thing (app, folder, shortcut, widget) is one `LauncherItem` with a
-   stable id and a place. A place is a container and a position in it: a Home page (by page id) and
-   a cell with a span; the dock and a rank in its one order; a folder (by the folder's item id) and
-   a rank. Moving a thing anywhere is a change of its place, never a conversion between types.
-2. **The dock's pages are derived, not stored.** The dock keeps paging (the developer's choice), by
-   what fits the shape in front (`AppDeckLayout`, `RunPages`). The stored position is the rank;
-   "dock page and slot" is computed from the rank for the current shape, so rotating to the rail or
-   folding to one row never reorders anything.
-3. **One store, one writer.** All items live in one store. Nothing but its writer changes it, by
-   commands that name items by id (add, move, remove, merge into a folder, take out of a folder,
-   move a stack). Every command returns its inverse, so Undo is built into the writer: no call site
-   decides whether a move can be undone.
-4. **One drop-target contract.** Home pages, the dock, an open folder and the Remove and Uninstall
-   targets are drop targets of one shape, taking a payload that is an app, a folder or a stack.
-   Which payloads a target takes is one policy table.
-5. **One carry.** One touch state machine runs every carry (lift, carry across pages and
-   containers, multi-pick, drop, cancel with fly-back), whichever surface the finger started on.
-   Surfaces feed it events; a platform drag (the drawer) is bridged into it.
-6. **Accessibility from the model.** The TalkBack actions on an item are derived from the item and
-   its place, and complete through the same target and writer as a drag, at a place computed by the
-   target, not a guessed point.
-7. **The data moves once, automatically.** On the first start of a build that carries the store,
-   today's Home records, dock pins and folders are read into it without loss; the old stores are
-   left in place and kept up to date for one stable release so a downgrade finds its data.
-8. **v1's dock is served by adapter and retired with v1.** Until Terl becomes the default, v1's dock
-   reads and writes the one store through an adapter in the old shape and gets no new features. It
-   is deleted when Terl becomes the default (the switch-over, #444), on every edition.
+1. **One item.** Whatever is placed (an app, a folder, a shortcut, a widget) has an id that stays and a place: a container and a position in it. Moving it changes its place and never its kind.
+2. **The Dock keeps a rank, not a page.** Pages are worked out for the shape in front, so turning the phone reorders nothing.
+3. **One store, one writer.** Changes are commands that name items by id, and each gives back its inverse, so Undo is built in.
+4. **One contract for a place to drop on**: Home pages, the Dock, an open folder, Remove and Uninstall. One table says what each takes. A folder never goes into a folder.
+5. **One carry**, whichever surface the finger began on.
+6. **What TalkBack offers comes from the item and its place**, and ends through the same writer.
+7. **The drawer's folders are apart.** One made on Home or in the Dock never shows in the drawer.
 
-## Consequences
+## What is not built yet
 
-- Moving anything anywhere is the same operation, so features that today need a bridge (folders on
-  the dock, multi-pick of dock icons, Move to Home for a folder tile, Undo for every move) come from
-  the model.
-- `PinnedItem`, `LauncherWidgetRecord`'s placement fields, `DeckPins`' index mapping and
-  `DockDrop` become adapters during the migration and are deleted at its end; the pure layout
-  policies (`DeckDropModel`, `DockReorderPolicy`, `DockDropPolicy`, `HomeMultiPick`, `RunPages`,
-  `AppDeckLayout`) stay.
-- Home pages get stable ids, which the left-edge page insert needs.
-- For one stable release every write goes to the new store and, mirrored, to the old ones.
-- Anything that later reads or writes items (launcherctl, the Assistant, a backup; none does today)
-  goes through the writer, not the stored keys.
+Point 3's one store, and 7's move of the data into it: Home and the Dock still have a store each, behind the one writer, and some paths write them directly ([how it works now](../architecture/home-and-drawer.md)). The plan is `project-docs/active/one-item-model-2026-12-02.md`.

@@ -5,17 +5,9 @@ date: 2026-12-31
 
 # A shell reports to the service, and one activity decides the colours
 
-Glossary: **Shell reports**, **Terminal palette**.
-
-A terminal session has one client, and it was an activity's: the service gave every running shell
-another client as activities opened and closed. That held while there was one activity. With two
-open (Android starts a second one for a second display, and issue discussion #509 asks for a
-terminal beside the launcher) the shells reported to the one opened last, so the other stopped
-drawing what its shells wrote. With none open, a client that did nothing took over, and a
-notification a program sent was lost.
-
-The colours had the same fault. There is one palette for all shells, and every activity built it
-from its own glass.
+A terminal session has one client. Several activities can show shells at once (a second display, a separate terminal), or
+none. If the client were an activity's, the others would stop drawing what their shells write, and with none open a
+notification a program sends would be lost. The colours have the same trouble: there is one palette for all shells.
 
 ## Decision
 

@@ -1,25 +1,18 @@
 ---
 status: accepted
 date: 2026-11-09
-amends: live-wallpapers-2026-11-05 decisions 2-4 (first-party AGSL scenes, pure procedural, no texture inputs)
 ---
 
-# The wallpaper moves in GLSL, fed by the user
+# The wallpaper moves in GLSL, and a user can bring their own
 
+AGSL stands still at GLSL ES 1.0: no derivatives, no loops of a length known only at run time, no feedback. Nothing from Shadertoy or ShaderEditor pasted in.
 
-On 2026-11-09 the developer replaced the first-party AGSL Live scenes. AGSL is pinned at GLSL
-ES 1.0 (no derivatives, bit operations, dynamic loops, preprocessor, cubemaps or feedback), which
-kept the scenes short of what they wanted, and nothing from Shadertoy or ShaderEditor pasted in.
+## Decision
 
-1. **The moving wallpaper is the user's.** Two kinds, Video (a file) and Shader (a fragment
-   shader), replace the scene catalogue. The launcher ships no scenes of its own.
-2. **The renderer is OpenGL ES 3 on the existing back surface.** Its gates, thread, frame
-   policy, still-for-Home-and-Lock and the glass's low-res pass keep their contracts; only the
-   drawing changes. Glass stays on AGSL inside the window: it samples what lies beneath it and
-   gains nothing from GL.
-3. **The shader contract is Shadertoy's**, with ShaderEditor's names as aliases and a few
-   launcher uniforms. A model or a person writes the most documented shader dialect there is,
-   and it compiles unchanged.
-4. **It is still the home screen.** A shader is applied only after it compiles and draws
-   offscreen; context loss and heavy frames step down and then revert to Photo; a pending marker
-   reverts at start if the last apply never ran 3 s.
+1. **Two moving kinds**: Video, and Shader. A shader is the user's own text, a shipped scene or an imported one
+   ([0066](0066-a-shader-wallpaper-rests-until-something-wakes-it.md)).
+2. **Shaders are drawn with OpenGL ES 3** on a surface behind the window. Glass stays in AGSL inside the window.
+3. **The contract is Shadertoy's**, with ShaderEditor's names as aliases and a few of the launcher's own. It is the best documented one there is, and it
+   compiles unchanged.
+4. **It is still the home screen.** A shader is applied only after it has compiled and drawn out of sight. Heavy frames lower its quality, a lost
+   context puts the photo back, and so does a start after one that never ran for 3 s.
