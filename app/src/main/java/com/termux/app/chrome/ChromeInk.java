@@ -1536,7 +1536,7 @@ public final class ChromeInk {
         // colour. No light model, so the polarity vote is the same number whichever ink is
         // asking.
         int flat = OnGlass.composite(OnGlass.withAlpha(baseColor, baseAlpha), under);
-        vote(band, flat);
+        vote(band, flat, mCache.hasSample(band));
         int ink = polarity() == Polarity.DARK_INK ? contract.darkInk : contract.paleInk;
 
         int top = GlassLightModel.topSheenAlpha(glass.opacity);
@@ -1586,7 +1586,7 @@ public final class ChromeInk {
         mRowGround = mProbing ? mProbeGround : dimUnder(band, contract.rect);
         int wallpaper = evened(band, mCache.wallpaperUnder(band, inPicture(contract.rect)));
         int under = OnGlass.backdrop(wallpaper, bandDim(band, contract.rect), Color.TRANSPARENT);
-        vote(band, OnGlass.composite(OnGlass.withAlpha(baseColor, baseAlpha), under));
+        vote(band, OnGlass.composite(OnGlass.withAlpha(baseColor, baseAlpha), under), mCache.hasSample(band));
         int top = GlassLightModel.topSheenAlpha(glass.opacity);
         int mid = GlassLightModel.midSheenAlpha(glass.opacity);
         int foot = GlassLightModel.footAlpha(glass.opacity, glass.withFoot);
@@ -1796,7 +1796,7 @@ public final class ChromeInk {
     public void voteDock(@ColorInt int face) {
         if (Color.alpha(face) == 0) return;
         readMode();
-        vote(GlassBackdropCache.Band.DOCK, OnGlass.opaque(face));
+        vote(GlassBackdropCache.Band.DOCK, OnGlass.opaque(face), true);
     }
 
     /** {@code band}'s content left the chrome's glass: what it voted there no longer counts. */
@@ -1842,8 +1842,7 @@ public final class ChromeInk {
     @NonNull
     public Polarity widgetPolarity() {
         readMode();
-        if (mHomeVotes.isEmpty() || mHomePolarity == null) return polarity();
-        return mHomePolarity;
+        return mHomePolarity == null ? polarity() : mHomePolarity;
     }
 
     // ------------------------------------------------------------------ for the surface builder
@@ -2533,7 +2532,8 @@ public final class ChromeInk {
         return contract;
     }
 
-    private void vote(@NonNull GlassBackdropCache.Band band, @ColorInt int flatGlass) {
+    /** {@code measured}: whether the glass was read off the wallpaper, not off the colour assumed until it can be. */
+    private void vote(@NonNull GlassBackdropCache.Band band, @ColorInt int flatGlass, boolean measured) {
         // A probe measures a page that is not in front: its vote is its own, never counted.
         if (mProbing) {
             mProbeVotes.put(band, flatGlass);
@@ -2542,7 +2542,10 @@ public final class ChromeInk {
         // A crossing casts no vote: the polarity it began with is the one the page lands with.
         if (mLegibility != null && mLegibility.crossing()) return;
         if (mFrontHome != null && mFrontHome.getAsBoolean()) {
-            mHomeVotes.put(band, flatGlass);
+            // Home's votes outlive the wallpaper they were read from, and nobody may ask for this band
+            // again once it can be read: an assumed colour would stay, and turn the cards to its side.
+            if (measured) mHomeVotes.put(band, flatGlass);
+            else mHomeVotes.remove(band);
             decideHome();
         }
         Integer previous = mVotes.put(band, flatGlass);
