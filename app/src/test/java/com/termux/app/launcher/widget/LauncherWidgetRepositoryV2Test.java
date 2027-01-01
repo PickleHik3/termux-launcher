@@ -79,7 +79,7 @@ public class LauncherWidgetRepositoryV2Test {
 
     private static WidgetAddTransaction transaction(int id, WidgetCellRect cell, long revision) {
         return new WidgetAddTransaction("token-" + id, id, new ComponentName("pkg", "P"), 0,
-            WidgetAddTransaction.Stage.ALLOCATED, cell, revision, "origin", new Bundle(), 10);
+            WidgetAddTransaction.Stage.ALLOCATED, cell, revision, new Bundle(), 10);
     }
     private static LauncherWidgetRecord record(int id, WidgetCellRect cell) {
         return new LauncherWidgetRecord(id, new ComponentName("pkg", "P" + id), 0,
