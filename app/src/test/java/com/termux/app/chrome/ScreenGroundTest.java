@@ -54,6 +54,7 @@ public class ScreenGroundTest {
     private final FramePipeline frames = new FramePipeline();
     private final ScreenGround ground = new ScreenGround(window, window, frames);
     private GroundStripView strip;
+    private View stack;
 
     @Before public void setUp() {
         // The animator's clock moves only as the test moves it: a fade can be met half way.
@@ -66,7 +67,7 @@ public class ScreenGroundTest {
         strip.setVisibility(View.GONE);
         PaneWallLayout wall = new PaneWallLayout(activity);
         wall.setPages(Arrays.asList(PageKind.HOME, PageKind.TERMINAL));
-        View stack = new View(activity);
+        stack = new View(activity);
         for (View view : new View[] {strip, wall, stack}) root.addView(view);
         for (View view : new View[] {strip, wall}) view.layout(0, 0, 400, 800);
         stack.layout(0, 0, 400, 600);
@@ -213,6 +214,17 @@ public class ScreenGroundTest {
         pass(80);
         assertEquals(255, strip.bareGlassAlpha());
         assertEquals(0xC0112233, strip.stackGround());
+
+        // A busy phone: the window is told later than the whole fade should have taken, with the view still clear.
+        ground.onStackMoved(0f, PlaceSide.BELOW);
+        ground.setWindow(null, false, MOVE_MS);
+        ground.onStackMoved(4f, PlaceSide.BELOW);
+        stack.setAlpha(0f);
+        pass(130);
+        ground.setWindow(BareGround.shell(0xC0112233, 12), true, MOVE_MS);
+        pass(140);
+        assertEquals("with the Workspace, not after it", 255, strip.bareGlassAlpha());
+        stack.setAlpha(1f);
 
         ground.setWindow(BareGround.shell(0xC0112233, 12), false, MOVE_MS);
         pass(130);

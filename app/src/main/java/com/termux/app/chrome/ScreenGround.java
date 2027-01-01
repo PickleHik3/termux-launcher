@@ -274,8 +274,22 @@ public final class ScreenGround {
         strip.setPosition(cell(), mWall.getWidth(), offsetPx);
     }
 
-    /** Until when a Workspace gone to without a slide fades in, in {@link SystemClock#uptimeMillis}. */
+    /** Until when a Workspace gone to without a slide may not have begun its fade yet, in {@link SystemClock#uptimeMillis}. */
     private long mArrivingUntil;
+
+    /**
+     * Whether the Workspace in front is still fading in. Its view says so, not the clock alone: on a busy phone the
+     * first frame of the fade came later than the whole of it should have taken (Local 2 over a shader, 01-01).
+     */
+    private boolean arriving(@NonNull GroundStripView strip) {
+        return strip.stackAlpha() < 1f || SystemClock.uptimeMillis() < mArrivingUntil;
+    }
+
+    /** What is left of that fade, ms. */
+    private long arrivalLeftMs(@NonNull GroundStripView strip) {
+        float alpha = strip.stackAlpha();
+        return alpha < 1f ? Math.round(mHost.arrivalFadeMs() * (1f - alpha)) : mHost.arrivalFadeMs();
+    }
 
     /** Per frame of a stack move: the Wallpaper tint follows the Workspace; nothing is allocated. */
     public void onStackMoved(float position, @NonNull PlaceSide side) {
@@ -348,8 +362,7 @@ public final class ScreenGround {
         if (strip == null) return;
         if (turned && strip.stackShare() >= 1f && ValueAnimator.areAnimatorsEnabled()) {
             // A window whose page was made only as its Workspace came tells what it wears a moment later.
-            fade(strip, nowBare != null,
-                SystemClock.uptimeMillis() < mArrivingUntil ? mHost.arrivalFadeMs() : moveMs);
+            fade(strip, nowBare != null, arriving(strip) ? arrivalLeftMs(strip) : moveMs);
             return;
         }
         if (!turned && ground != null && mFade != null) {
