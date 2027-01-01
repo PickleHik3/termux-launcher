@@ -26,7 +26,7 @@ import java.util.Locale;
  * {@code onChanged} (the chrome re-dress) itself, so the applier adds nothing.
  *
  * <p>Values are text in the verb's own words, trimmed to what a setter takes back: a blur is its
- * stop ({@code 3}, not {@code 3 (8dp)}), a Background blur its dp.</p>
+ * stop ({@code 3}, not {@code 3 (8dp)}).</p>
  */
 public final class LookSettingsAdapter implements SettingAdapter {
     private static final String PREFIX = "look.";

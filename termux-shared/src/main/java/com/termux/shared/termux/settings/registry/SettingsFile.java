@@ -34,7 +34,7 @@ public final class SettingsFile {
      * (each surface wears its own opacity, the colour is {@code look.tint}), Home's page transition,
      * the Dock's height, the indicators' percentages and the extra keys row. {@code assistant.moods}
      * went with the Assistant's face, 2026-12-31; {@code look.background.opacity} and {@code .blur},
-     * which nothing on the screen wore, 2027-01-01.
+     * which the windows' glass no longer wore, 2027-01-01.
      */
     static final List<String> RETIRED = Collections.unmodifiableList(
         Arrays.asList("text.size", "drawer.most_used_page", "bar.app_rows", "motion.live_windows",

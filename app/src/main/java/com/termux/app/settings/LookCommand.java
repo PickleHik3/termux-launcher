@@ -24,7 +24,7 @@ import java.util.Locale;
  * re-dresses the live chrome from there.
  *
  * <p>The Terminal's Background is its wallpaper dim: a preference of its own, which never follows
- * Global. Its opacity and blur went from here on 2027-01-01, as nothing on the screen wore them.</p>
+ * Global. Its opacity and blur went from here on 2027-01-01: the windows' glass wears the Look's.</p>
  *
  * <p>Request: {@code {"op":"get|set|reset","property":"dim","value":"30","element":"background"}};
  * property and element are optional where the CLI makes them so. The chrome wears one look on
@@ -42,7 +42,8 @@ public final class LookCommand {
     static final String DIM_IS_TERMINALS =
         "dim belongs to the Terminal's Background: use --element background";
     static final String BACKGROUND_TAKES_DIM =
-        "the Terminal's Background takes dim: its opacity and blur are gone, nothing on the screen wore them";
+        "the Terminal's Background takes dim: its opacity and blur are gone, use launcherctl config set"
+            + " look.windows.opacity or look.windows.blur";
     static final String ELEMENTS = "'element' must be background or status";
     private static final String TERMINAL = "Terminal";
 
