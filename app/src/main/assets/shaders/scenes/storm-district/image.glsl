@@ -60,6 +60,7 @@ vec3 skyline(vec3 c,vec2 p,float page,float px){
 void mainImage(out vec4 fragColor,in vec2 fragCoord){
     vec2 p=(fragCoord-.5*iResolution.xy)/iResolution.x;
     float t=iTime, px=1./iResolution.x, page=atan(tlViewOffset.x);
+    p.y-=tlViewOffset.y*iResolution.y*px;                // Workspaces further down look lower: more water
     float cycle=floor((t+3.9)/6.7);
     float seed=H(vec2(cycle,34.));
     float age=mod(t+3.9,6.7)-.18-2.86*seed;
