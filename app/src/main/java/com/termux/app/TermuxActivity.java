@@ -19906,7 +19906,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mInAppKeyboard != null ? reason : null, mKeyboardLands);
                 if (open && mDisplayServer.controller() != null && !mTouchpad.isRaisingDisplayFrameKeyboard())
                     mDisplayServer.controller().onUserKeyboardIntent(true);
-            } else if (keyboardPreRolled && mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
+            } else if (keyboardPreRolled && mInAppKeyboard != null
+                    && (mInAppKeyboard.isVisible() || mInAppKeyboard.isShownForTravel())) {
                 mQuietKeyboardChange = true;
                 try {
                     // A hide that turned a rise round lands as itself; a swipe that came back was nobody's hide.
@@ -22065,20 +22066,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mDisplayServer.setController(new com.termux.app.x11.X11DisplayHostController(this,
             new com.termux.x11.LorieHost.Callbacks() {
                 @Override public void toggleKeyboardVisibility() {
-                    if (toggleDisplayFrameKeyboard()) return;
-                    if (mInAppKeyboard == null) return;
-                    // The keyboard key is the way back from "off", here as on the terminal.
-                    if (mInAppKeyboard.isTurnedOff()) {
-                        mInAppKeyboard.setTurnedOff(false);
-                        return;
-                    }
-                    if (mInAppKeyboard.isVisible()) {
-                        mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard
-                            .TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
-                    } else {
-                        mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard
-                            .TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
-                    }
+                    if (!toggleDisplayFrameKeyboard()) toggleLauncherKeyboard();
                 }
                 // Hardware keys reach the view before the page sees them when the server's scancode
                 // workaround is off; the same answer either way.
@@ -26653,8 +26641,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean toggleLauncherKeyboard() {
         if (mInAppKeyboard == null) return false;
         if (mInAppKeyboard.isTurnedOff()) {
+            // The keyboard key is the way back from "off", here as on the terminal.
             mInAppKeyboard.setTurnedOff(false);
-        } else if (mInAppKeyboard.isVisible()) {
+        } else if (mInAppKeyboard.isHeadingUp()) {
             mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         } else {
             mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);

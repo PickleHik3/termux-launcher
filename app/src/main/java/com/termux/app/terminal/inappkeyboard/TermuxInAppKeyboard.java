@@ -907,9 +907,12 @@ public final class TermuxInAppKeyboard {
         return !exempt && mMover != null && mMover.held();
     }
 
-    /** Whether the keyboard is up only as a travel's preview, which the owner has not been told of. */
+    /**
+     * Whether the keyboard is up only as a travel's preview, which the owner has not been told of. One a hide turned
+     * round on its way is none: the owner has it down already.
+     */
     public boolean isShownForTravel() {
-        return mVisible && mShownForTravel;
+        return mVisible && mShownForTravel && !isGoingDown();
     }
 
     /**

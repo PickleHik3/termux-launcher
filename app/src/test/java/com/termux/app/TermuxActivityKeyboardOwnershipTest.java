@@ -383,9 +383,39 @@ public class TermuxActivityKeyboardOwnershipTest {
         rising(0.6f);
         frontCommitted(com.termux.app.tiling.Place.home(0), false);
         assertTrue("still on its way down", mKeyboard.isVisible());
+        // The desktop gives the terminal's focus up in the same step.
+        ReflectionHelpers.callInstanceMethod(mActivity, "feedHomeTerminalKeyboard",
+            ReflectionHelpers.ClassParameter.from(KeyboardOwner.Event.class, KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY));
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
         assertFalse(mKeyboard.isVisible());
         assertEquals(KeyboardOwner.Away.HOME, mKeyboard.owner().away());
+        assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+        frontCommitted(com.termux.app.tiling.Place.workspace(1), true);
+        assertTrue("the Workspace has it again", mKeyboard.isHeadingUp());
+    }
+
+    /** A field takes the phone's keyboard during the fall: when it closes, the launcher's stays down. */
+    @Test
+    public void aFieldDuringATurnedRoundFallDoesNotBringTheKeyboardBack() {
+        rising(0.6f);
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.beginExternalTextInput();
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
+        mKeyboard.endExternalTextInput();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse(mKeyboard.isVisible());
+    }
+
+    /** The Keyboard button of a Linux window or the Display, pressed again while the keyboard goes down. */
+    @Test
+    public void aToggleDuringTheFallTurnsItRound() {
+        rising(0.6f);
+        ReflectionHelpers.callInstanceMethod(mActivity, "toggleLauncherKeyboard");
+        assertFalse("down", mKeyboard.isHeadingUp());
+        ReflectionHelpers.callInstanceMethod(mActivity, "toggleLauncherKeyboard");
+        assertTrue("and up again", mKeyboard.isHeadingUp());
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
+        assertTrue(mKeyboard.isVisible());
         assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
     }
 
