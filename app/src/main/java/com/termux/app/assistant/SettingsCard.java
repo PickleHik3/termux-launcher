@@ -210,7 +210,8 @@ public final class SettingsCard {
         StringBuilder out = new StringBuilder("Applied: ");
         boolean any = false;
         for (Item item : items) {
-            if (item.written == null || !item.moved()) continue;
+            // One that moved along may have nothing written; one that was asked for was refused then.
+            if (item.written == null && !item.along || !item.moved()) continue;
             if (any) out.append("; ");
             out.append(item.line());
             any = true;

@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.settings.registry.SettingsApplier;
+import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import java.util.ArrayList;
@@ -124,7 +125,7 @@ public final class AssistantCards {
     /** One change as the Assistant makes it: what the registry answered, and what it wrote. */
     static final class Made {
         @NonNull final SettingsRegistry.Outcome outcome;
-        /** The setting itself, then what moved along with it, each as Undo needs it; empty when it was refused. */
+        /** The setting itself, then what moved along with it, each as Undo needs it; empty when it was refused. One that only reads otherwise has nothing written. */
         @NonNull final List<SettingsCard.Item> items;
 
         private Made(@NonNull SettingsRegistry.Outcome outcome, @NonNull List<SettingsCard.Item> items) {
@@ -140,9 +141,8 @@ public final class AssistantCards {
         // A value that follows another shows a number it does not hold: Undo has it follow again.
         boolean followed = registry.follows(id);
         String shown = registry.shown(id);
-        Map<String, String> before = new HashMap<>(), looked = new HashMap<>();
+        Map<String, String> before = new HashMap<>(), looked = registry.shownWith(id);
         for (SettingsRegistry.Change each : registry.previewAlong(id, value)) {
-            looked.put(each.id, registry.shown(each.id));
             before.put(each.id, registry.follows(each.id) ? SettingsRegistry.FOLLOW
                 : registry.holdsOwn(each.id) ? each.oldValue : SettingsRegistry.DEFAULT);
         }
@@ -156,6 +156,16 @@ public final class AssistantCards {
         for (SettingsRegistry.Change each : change.along) {
             String held = before.get(each.id), seen = looked.get(each.id);
             items.add(written(each, seen == null ? each.oldValue : seen, held == null ? each.oldValue : held, true));
+            looked.remove(each.id);
+        }
+        // Held off by it, or free again: nothing was written there, and it reads otherwise in Settings all the same.
+        Map<String, String> now = registry.shownWith(id);
+        for (Map.Entry<String, String> each : looked.entrySet()) {
+            String reads = now.get(each.getKey());
+            SettingDeclaration other = registry.declaration(each.getKey());
+            if (other == null || reads == null || reads.equals(each.getValue())) continue;
+            items.add(new SettingsCard.Item(other.id, other.title, each.getValue(), reads,
+                AssistantSettingsTurn.label(other, each.getValue()), AssistantSettingsTurn.label(other, reads), true));
         }
         return new Made(outcome, items);
     }
@@ -183,13 +193,14 @@ public final class AssistantCards {
             SettingsCard.Item first = null;
             for (SettingsCard.Item each : items) if (each.id.equals(next.id)) first = each;
             if (first == null) {
+                if (!next.along) after = items.size();
                 items.add(after++, next);
                 continue;
             }
             SettingsCard.Item both = new SettingsCard.Item(next.id, next.title, first.oldValue, next.newValue,
                 first.oldLabel, next.newLabel, first.along && next.along);
             both.before = first.written == null ? next.before : first.before;
-            both.written = next.written;
+            both.written = next.written == null ? first.written : next.written;
             int at = items.indexOf(first);
             items.set(at, both);
             if (!next.along) after = at + 1;

@@ -11,10 +11,11 @@ import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -25,8 +26,9 @@ import java.util.function.Supplier;
  */
 final class ChangedByHand implements SettingsRegistry.ByHand {
 
-    private static final Set<String> GLASS_SWITCHES = new HashSet<>(Arrays.asList(
-        SettingDeclarations.REDUCE_IDLE.id, SettingDeclarations.GLASS_REFRACTION.id, LiveBlurSettingAdapter.ID));
+    /** In the order of their page. */
+    private static final List<String> GLASS_SWITCHES = Arrays.asList(
+        SettingDeclarations.REDUCE_IDLE.id, SettingDeclarations.GLASS_REFRACTION.id, LiveBlurSettingAdapter.ID);
 
     /** The effects over the preferences as they are now; null when they cannot be read. */
     @NonNull private final Supplier<EffectsPreset> mEffects;
@@ -66,6 +68,15 @@ final class ChangedByHand implements SettingsRegistry.ByHand {
         if (effects == null) return held;
         if (declaration.id.equals(SettingDeclarations.GLASS_REFRACTION.id)) return String.valueOf(effects.isRefractionOn());
         return declaration.id.equals(LiveBlurSettingAdapter.ID) ? String.valueOf(effects.isLiveBlurOn()) : held;
+    }
+
+    @NonNull
+    @Override
+    public List<String> shownWith(@NonNull SettingDeclaration declaration) {
+        if (!GLASS_SWITCHES.contains(declaration.id)) return Collections.emptyList();
+        List<String> others = new ArrayList<>(GLASS_SWITCHES);
+        others.remove(declaration.id);
+        return others;
     }
 
     @Nullable
