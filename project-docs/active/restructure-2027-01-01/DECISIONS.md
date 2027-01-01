@@ -51,3 +51,8 @@ clone on `restructure`; step worktrees and the merge script's own worktree stand
 **2027-01-01 · A step is checked by its kind** (`PROTOCOL.md`, "How much checking a step gets"). The
 developer's changes were taking about four hours each for pictures and emulator passes. A move that
 changes no behaviour needs neither; the device comes in at a phase's end.
+
+**2027-01-01 · Worked with Claude Code.** `CLAUDE.md` is committed on `restructure` as one line that
+loads `AGENTS.md`, because Claude Code reads only the former (the file is in `.gitignore`, so it was
+added by force). The clone's `claude.mainBranch` is `restructure`, which makes the review gate hold
+there. Merges are made with `--no-push`: the developer has not yet said that `restructure` may be pushed.

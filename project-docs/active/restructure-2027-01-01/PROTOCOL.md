@@ -32,6 +32,10 @@ This work has a clone and a folder of its own, apart from the developer's other 
 Every path in this file is inside `~/tl-restructure/`. Nothing is made elsewhere in the home folder,
 and no other checkout of this repository is touched.
 
+The clone names `restructure` as its main working branch (`git config claude.mainBranch`, set in
+`base`, not committed), so a merge into it needs a review stamp, as a merge into `v2-redesign` does
+elsewhere. If the clone is made again, set it again.
+
 - `v2-redesign` is merged into `restructure` at least every second day, and always before a step that
   moves files starts, by the agent about to start that step. Git follows the moved files; a conflict
   is resolved towards `v2-redesign`'s behaviour in the file's new place, and reviewed like any branch.
@@ -65,9 +69,12 @@ and no other checkout of this repository is touched.
    commits are all the next agent has.
 7. **Finish.** The last commit ticks the box in `STATUS.md` with the evidence line, lowers the counts
    files, and deletes the note. Every commit of the step carries the trailer `Restructure: <step>`.
-8. **Hand over.** Review, merge and push follow the rules your harness already has for this repository
-   (`scripts/merge-gated.sh`, run in `~/tl-restructure/base` so that it merges into `restructure`, with the
-   review stamp it asks for; or "commit and stop" where the harness says so). This protocol adds one thing: the reviewer is not the agent that did the work.
+8. **Hand over.** Review and merge follow the rules your harness already has for this repository
+   (`scripts/merge-gated.sh --no-push`, run in `~/tl-restructure/base` so that it merges into
+   `restructure`, with the review stamp it asks for; or "commit and stop" where the harness says so).
+   `--no-push` stays until `DECISIONS.md` says that `restructure` may be pushed. This protocol adds
+   one thing: the reviewer is not the agent that did the work. A reviewing agent that the worker
+   starts for the purpose, as the `pre-merge-review` skill does, counts as another agent.
 
 The evidence line says what was run and what it showed, so that another agent can run it again:
 
