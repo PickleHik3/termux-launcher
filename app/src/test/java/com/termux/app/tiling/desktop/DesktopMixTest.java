@@ -21,7 +21,9 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.HostedOwner;
+import com.termux.app.terminal.TerminalFocus;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.tiling.KeyboardFold;
 import com.termux.app.tiling.PaneKind;
@@ -30,6 +32,7 @@ import com.termux.app.tiling.TilingDesktopStore;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.TilingStack;
+import com.termux.app.tiling.navigation.NavigationDrop;
 import com.termux.app.wayland.ILinuxWindows;
 import com.termux.app.wayland.ILinuxWindowsCallback;
 import com.termux.app.wayland.LinuxWindowIcons;
@@ -69,7 +72,8 @@ import java.util.TreeSet;
  * The view only draws. Panes opened, moved, floated and closed, the keyboard, a turn, another look, in any order:
  * after each step a page made anew from the model shows what the one shows that lived through all of it, so the
  * view knows nothing the model does not, and laying out once more changes nothing. The Linux windows are the app's own
- * controller's, and Home holds Floats too: after each step the focused pane alone says which of them has the keys.
+ * controller's, and Home holds Floats and a Terminal widget too: after each step the focused pane alone says which of them has
+ * the keys, unless the widget was tapped on Home.
  */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -272,6 +276,8 @@ public class DesktopMixTest {
         int search;
         final Apps apps = new Apps(this);
         boolean fold, bottom, off, single = true, alone;
+        /** The Terminal widget on Home, which the stack does not know. */
+        final TerminalPaneController.Window widget;
 
         Run(int seed) throws Exception {
             this.seed = seed;
@@ -297,6 +303,15 @@ public class DesktopMixTest {
             settle();
             apps.start();
             settle();
+            FrameLayout cell = new FrameLayout(mActivity);
+            host.home.addView(cell, 0, new FrameLayout.LayoutParams(600, 400));
+            widget = host.panes.openHostedFloat(host.createShell(null, false), HostedOwner.terminalWidget(-1));
+            host.panes.attachHostedFloat(widget, new HostedFloatSlot() {
+                @NonNull @Override public FrameLayout paneFrame() { return cell; }
+                @NonNull @Override public View liftTarget() { return cell; }
+                @Override public float cornerRadiusPx() { return 24f; }
+                @Override public int groundAlpha() { return 255; }
+            });
             look();
             if (random.nextInt(3) == 0) desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
             if (random.nextBoolean()) desktop.setTitleLineBand(new Rect(0, 60, 1000, 100), 0f, false);
@@ -315,6 +330,7 @@ public class DesktopMixTest {
         }
 
         void settle() {
+            leaveWidget();
             for (int i = 0; i < 3; i++) Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700));
         }
 
@@ -388,7 +404,7 @@ public class DesktopMixTest {
             long id = ids.isEmpty() ? -1 : ids.get(random.nextInt(ids.size()));
             long other = ids.isEmpty() ? -1 : ids.get(random.nextInt(ids.size()));
             int count = desktop.stack().workspaceCount();
-            int pick = ids.size() < 2 ? 0 : random.nextInt(34);
+            int pick = ids.size() < 2 ? 0 : random.nextInt(40);
             if (ids.size() > 8 && pick <= 3) pick = 5;
             switch (pick) {
                 case 0: case 1: run(TilingInput.Command.NEW_PANE); break;
@@ -422,6 +438,9 @@ public class DesktopMixTest {
                 case 28: { int n = desktop.displayPlaceNumber(); did(n > 0 ? "display place goes" : "display place"); if (n > 0) desktop.removeDisplayPlace(); else desktop.addDisplayPlace(1 + random.nextInt(count)); break; }
                 case 29: did("navigation on and off"); desktop.toggleNavigation(); settle(); desktop.toggleNavigation(); break;
                 case 30: alone = !alone; did("linux alone " + alone); look(); break;
+                case 31: case 32: drop(id); break;
+                case 33: case 34: tapWidget(); break;
+                case 35: tapBesideFloats(); break;
                 default: {
                     TilingInput.Command[] all = TilingInput.Command.values();
                     TilingInput.Command c = all[random.nextInt(all.length)];
@@ -429,6 +448,58 @@ public class DesktopMixTest {
                     run(c);
                 }
             }
+        }
+
+        /** Pane {@code id} carried to a point of the Workspace in front and let go, in Navigation or by its header. */
+        private void drop(long id) {
+            Place front = desktop.stack().current();
+            if (front.isHome() || !view().hasPage(front.workspaceNumber())) return;
+            TreeMap<Float, Integer> columns = new TreeMap<>();
+            List<View> frames = new ArrayList<>();
+            List<Long> panes = new ArrayList<>();
+            for (TilingPane pane : desktop.stack().workspace(front.workspaceNumber()).panes()) {
+                View frame = pane.isFloat() ? null : view().frameOf(pane.id());
+                if (frame == null || !frame.isShown()) continue;
+                frames.add(frame);
+                panes.add(pane.id());
+                columns.put((float) frame.getLeft(), 0);
+            }
+            int column = 0;
+            for (Map.Entry<Float, Integer> entry : columns.entrySet()) entry.setValue(column++);
+            List<NavigationDrop.Tile> tiles = new ArrayList<>();
+            for (int i = 0; i < frames.size(); i++) {
+                View frame = frames.get(i);
+                tiles.add(new NavigationDrop.Tile(panes.get(i), columns.get((float) frame.getLeft()), frame.getLeft(), frame.getTop(),
+                    frame.getRight(), frame.getBottom()));
+            }
+            int width = view().getWidth(), height = view().getHeight();
+            NavigationDrop.Drop drop = NavigationDrop.at(tiles, id, random.nextFloat() * width, random.nextFloat() * height, 56f,
+                new float[] {0f, 0f, width, height});
+            boolean header = random.nextBoolean(), whole = random.nextBoolean();
+            did("drop " + id + (header ? whole ? " by its header" : " by its tab" : "") + ", " + drop.type + " " + drop.targetId + " " + drop.side);
+            if (header) desktop.onHeaderDrop(id, whole, front.workspaceNumber(), drop, -1);
+            else desktop.onNavigationDrop(id, front.workspaceNumber(), drop);
+        }
+
+        /** The Terminal widget on Home tapped: beside every Float, as their layer hears it, then on the widget. */
+        private void tapWidget() {
+            if (!desktop.stack().current().isHome()) return;
+            tapBesideFloats();
+            did("tap the widget");
+            host.panes.focusHomeFloat(widget, TerminalFocus.Cause.TAP);
+        }
+
+        private void tapBesideFloats() {
+            if (!desktop.stack().current().isHome()) return;
+            did("tap beside");
+            host.panes.releaseHomeFloatFocus(TerminalFocus.Cause.TAPPED_BESIDE);
+            desktop.onTapBesideHomeFloats();
+        }
+
+        /** Home left behind takes the keys from its widget, as {@link com.termux.app.launcher.home.HomePage#offFront} does. */
+        private void leaveWidget() {
+            if (!desktop.stack().current().isHome() && host.panes.focusedHomeFloat() == widget)
+                host.panes.releaseHomeFloatFocus(TerminalFocus.Cause.HOME_LEFT);
         }
 
         /** Three Workspaces with one to three windows more than they had, the last in front. */
@@ -538,6 +609,7 @@ public class DesktopMixTest {
         long focused;
         final Set<Long> full = new TreeSet<>();
         final Set<Long> drawn = new TreeSet<>();
+        private boolean mWidgetHadKeys;
         /** What the desktop said wrong as a window was told of the keys. */
         final List<String> early = new ArrayList<>();
 
@@ -646,7 +718,17 @@ public class DesktopMixTest {
             TerminalPaneController.Window typed = run.host.panes.focusedHomeFloat();
             TerminalPaneController.Window shell = front == null || front.kind() != PaneKind.SHELL || run.view().frameOf(front.id()) == null
                 ? null : run.host.panes.hostedFloatFor(HostedOwner.workspacePane(front.id()));
-            if (typed != shell) red.add("\n" + when + ": the terminal with the keys is not the focused pane " + (front == null ? "none" : front.id() + " " + front.kind()) + " after " + run.done);
+            boolean onWidget = typed == run.widget;
+            if (onWidget && (!run.desktop.stack().current().isHome() || front != null))
+                red.add("\n" + when + ": the widget has the keys beside pane " + (front == null ? "none" : front.id()) + " on "
+                    + run.desktop.stack().current() + " after " + run.done);
+            // Only a tap or a pane that takes the focus moves the keys from the widget.
+            String last = run.done.isEmpty() ? "" : run.done.get(run.done.size() - 1);
+            if (mWidgetHadKeys && !onWidget && front == null && run.desktop.stack().current().isHome() && !last.equals("tap beside"))
+                red.add("\n" + when + ": the widget lost the keys after " + run.done);
+            if (last.equals("tap the widget") && !onWidget) red.add("\n" + when + ": the widget was tapped and has no keys after " + run.done);
+            mWidgetHadKeys = onWidget;
+            if (!onWidget && typed != shell) red.add("\n" + when + ": the terminal with the keys is not the focused pane " + (front == null ? "none" : front.id() + " " + front.kind()) + " after " + run.done);
             if (owner != keys) red.add("\n" + when + ": the keys are with " + focused + ", the focused pane's window is " + keys + " after " + run.done);
         }
 
