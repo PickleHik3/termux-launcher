@@ -90,6 +90,7 @@ final class DeviceControlRoutes {
                 return "GET".equals(method);
             case "/v1/motion-log/clear":
             case "/v1/motion-log/go":
+            case "/v1/motion-log/probe":
                 return "POST".equals(method);
             case "/v1/volume":
             case "/v1/wallpaper":
@@ -127,6 +128,8 @@ final class DeviceControlRoutes {
             case "/v1/motion-log/places":
             case "/v1/motion-log/go":
                 return motionPlaces(path.endsWith("/go") ? arguments.optString("place", "") : null);
+            case "/v1/motion-log/probe":
+                return motionProbe(arguments.optBoolean("on"));
             case "/v1/look":
                 return look(context, arguments);
             case "/v1/layout":
@@ -306,6 +309,17 @@ final class DeviceControlRoutes {
         if (answer instanceof JSONObject) return ok().put("places", answer);
         return Boolean.TRUE.equals(answer) ? ok().put("place", go)
             : error(404, "no_place", "No such place: " + go);
+    }
+
+    /** {@code launcherctl motion-log probe on|off}: {@link com.termux.app.chrome.MotionProbe}, until the app ends. */
+    @NonNull
+    static JSONObject motionProbe(boolean on) throws JSONException {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+            return error(501, "unsupported", "The probe needs Android 10 or newer");
+        }
+        new android.os.Handler(android.os.Looper.getMainLooper())
+            .post(() -> com.termux.app.chrome.MotionProbe.turn(on));
+        return ok().put("probe", on);
     }
 
     /** {@code {"ok":true,"enabled":bool,"count":N,"lines":[...]}}, oldest line first. */

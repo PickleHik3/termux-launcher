@@ -1975,6 +1975,7 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/motion-log/clear", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/motion-log/places", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/motion-log/go", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/motion-log/probe", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/volume", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/volume", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/toast", new SimpleRateLimiter(60, 60_000));
