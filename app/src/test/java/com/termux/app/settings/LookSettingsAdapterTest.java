@@ -7,9 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.shared.termux.settings.preferences.LookGrid;
-import com.termux.shared.termux.settings.registry.SettingAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
-import com.termux.shared.termux.settings.registry.SettingRefresh;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingsFile;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
@@ -23,11 +21,10 @@ public class LookSettingsAdapterTest {
 
     private final LookGrid grid = new LookGrid(new LookGrid.MemoryStore());
     private final LookCommandTest.MemoryBackground background = new LookCommandTest.MemoryBackground();
-    private int changed;
     private final SettingsRegistry registry = new SettingsRegistry(which -> {
         throw new AssertionError("a look id reads no registry store");
     }, Collections.emptyList(), Collections.singletonList(
-        new LookSettingsAdapter(grid, background, () -> changed++)));
+        new LookSettingsAdapter(grid, background)));
 
     @Test
     public void anElementsOpacityIsReadAndSavedInTheGrid() {
@@ -37,7 +34,6 @@ public class LookSettingsAdapterTest {
         assertEquals(60, grid.value(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
         assertFalse(grid.has(LookGrid.Property.OPACITY, null));
         assertEquals("60", registry.get("look.status.opacity"));
-        assertEquals(1, changed);
     }
 
     @Test
@@ -77,7 +73,6 @@ public class LookSettingsAdapterTest {
             registry.set("look.background.dim", "101").refusal().reason);
         assertEquals("look.shine is 0–100", registry.set("look.shine", "101").refusal().reason);
         assertFalse(grid.has(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
-        assertEquals(0, changed);
     }
 
     @Test
@@ -94,7 +89,6 @@ public class LookSettingsAdapterTest {
             "look.depth = 30\n\nlook.status.opacity = 400\n", registry);
         assertEquals(java.util.Collections.singletonList("line 3: look.status.opacity is 0–100"),
             result.errors);
-        assertEquals(0, changed);
     }
 
     @Test
@@ -103,7 +97,6 @@ public class LookSettingsAdapterTest {
         assertEquals("opacity takes a whole number", refusal.reason);
         assertEquals("0–100", refusal.allowed);
         assertFalse(grid.has(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
-        assertEquals(0, changed);
     }
 
     @Test
@@ -141,7 +134,6 @@ public class LookSettingsAdapterTest {
         assertTrue(registry.check("look.status.depth", "10").reason.contains("Global's only"));
         assertNull(registry.check("look.status.opacity", "60"));
         assertFalse(grid.has(LookGrid.Property.OPACITY, LookGrid.Element.STATUS));
-        assertEquals(0, changed);
     }
 
     @Test
@@ -157,7 +149,7 @@ public class LookSettingsAdapterTest {
         SettingsRegistry other = new SettingsRegistry(which -> {
             throw new AssertionError("a look id reads no registry store");
         }, Collections.emptyList(), Collections.singletonList(new LookSettingsAdapter(fresh,
-            new LookCommandTest.MemoryBackground(), () -> { })));
+            new LookCommandTest.MemoryBackground())));
         SettingsFile.Result result = SettingsFile.check(file, other);
         assertTrue(result.errors.toString(), result.errors.isEmpty());
         for (SettingsFile.Assignment each : result.assignments)
@@ -169,40 +161,18 @@ public class LookSettingsAdapterTest {
     }
 
     @Test
-    public void everyLookIdMarkedListenerRefreshesWhenItIsSet() {
-        // The refresh these ids name is the adapter's own re-dress, the one the look verb runs;
-        // a set that goes through must run it exactly once.
-        SettingAdapter adapter = new LookSettingsAdapter(grid, background, () -> changed++);
-        int checked = 0;
-        for (SettingDeclaration each : adapter.declarations()) {
-            if (each.refresh != SettingRefresh.LISTENER) continue;
-            int before = changed;
-            SettingsRegistry.Outcome outcome = new SettingsRegistry(which -> {
-                throw new AssertionError("a look id reads no registry store");
-            }, Collections.emptyList(), Collections.singletonList(adapter))
-                .set(each.id, adapter.get(each));
-            assertNotNull(each.id + " " + outcome, outcome.change());
-            assertEquals(each.id, before + 1, changed);
-            checked++;
-        }
-        assertTrue(checked > 6);
-    }
-
-    @Test
     public void aConfigSetWritesWhatALauncherctlLookWriteDoesWhetherOrNotTheEditorIsOpen()
             throws Exception {
         // The registry holds no editor state: its look door IS the verb, so both leave the same
-        // keys and re-dress once, and the editor's draft sees them as it sees the verb's write.
+        // keys, and the editor's draft sees them as it sees the verb's write.
         LookGrid verbGrid = new LookGrid(new LookGrid.MemoryStore());
-        int[] verbChanged = {0};
         LookCommand.handle(verbGrid, new LookCommandTest.MemoryBackground(),
             new org.json.JSONObject().put("op", "set").put("property", "opacity")
-                .put("element", "status").put("value", "60"), () -> verbChanged[0]++);
+                .put("element", "status").put("value", "60"));
         registry.set("look.status.opacity", "60");
         assertEquals(verbGrid.store().keys(), grid.store().keys());
         for (String key : grid.store().keys())
             assertEquals(key, verbGrid.store().getInt(key, -1), grid.store().getInt(key, -2));
-        assertEquals(verbChanged[0], changed);
     }
 
     @Test
@@ -237,7 +207,7 @@ public class LookSettingsAdapterTest {
     public void aRegistryWithTheAdapterStillAnswersItsOwnIds() {
         SettingsRegistry both = new SettingsRegistry(which -> new com.termux.shared.termux.settings
             .registry.InMemorySettingStore(), SettingDeclarations.ALL, Collections.singletonList(
-            new LookSettingsAdapter(grid, background, () -> { })));
+            new LookSettingsAdapter(grid, background)));
         SettingDeclaration own = both.declaration("cutout.inset");
         assertNotNull(own);
         assertNotNull(both.get("cutout.inset"));

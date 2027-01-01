@@ -22,8 +22,7 @@ import java.util.Locale;
  * look.background.dim} the Terminal's Background. The Look, the Dock, the keyboard
  * and the windows are {@link TrmxLookSettingsAdapter}'s, which answers first. Nothing is declared per property:
  * every read and save is a {@code launcherctl look} request answered by {@link LookCommand}, so
- * the clamps, the element rules and the refusals are that verb's, word for word. A save runs
- * {@code onChanged} (the chrome re-dress) itself, so the applier adds nothing.
+ * the clamps, the element rules and the refusals are that verb's, word for word.
  *
  * <p>Values are text in the verb's own words, trimmed to what a setter takes back: a blur is its
  * stop ({@code 3}, not {@code 3 (8dp)}).</p>
@@ -36,21 +35,18 @@ public final class LookSettingsAdapter implements SettingAdapter {
 
     @NonNull private final LookGrid mGrid;
     @NonNull private final LookCommand.TerminalBackground mBackground;
-    @NonNull private final Runnable mOnChanged;
     /** Ids another adapter answers for first (Trmx's look under Trmx): left out of the listing. */
     @NonNull private final java.util.function.Predicate<String> mShadowed;
 
-    LookSettingsAdapter(@NonNull LookGrid grid, @NonNull LookCommand.TerminalBackground background,
-                        @NonNull Runnable onChanged) {
-        this(grid, background, onChanged, id -> false);
+    @androidx.annotation.VisibleForTesting
+    LookSettingsAdapter(@NonNull LookGrid grid, @NonNull LookCommand.TerminalBackground background) {
+        this(grid, background, id -> false);
     }
 
     LookSettingsAdapter(@NonNull LookGrid grid, @NonNull LookCommand.TerminalBackground background,
-                        @NonNull Runnable onChanged,
                         @NonNull java.util.function.Predicate<String> shadowed) {
         mGrid = grid;
         mBackground = background;
-        mOnChanged = onChanged;
         mShadowed = shadowed;
     }
 
@@ -157,7 +153,8 @@ public final class LookSettingsAdapter implements SettingAdapter {
         LookGrid.Property property = LookGrid.Property.forKey(LookCommand.gridKey(target.property));
         return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id,
             property.min, property.max, SettingDeclaration.visibleStep(property.min, property.max),
-            property.clamp(property.shipped), SettingRefresh.LISTENER);
+            property.clamp(property.shipped),
+            target.element == null ? SettingRefresh.LISTENER : SettingRefresh.NONE);
     }
 
     @NonNull
@@ -167,7 +164,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
         if (target == null) return "";
         try {
             JSONObject answer = LookCommand.handle(mGrid, mBackground,
-                request("get", target, null), () -> { });
+                request("get", target, null));
             return answer.optBoolean("ok") ? plain(answer.optString("value", "")) : "";
         } catch (JSONException e) {
             return "";
@@ -210,7 +207,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
         String old = get(declaration);
         try {
             JSONObject answer = LookCommand.handle(mGrid, mBackground,
-                request("reset", target, null), mOnChanged);
+                request("reset", target, null));
             if (!answer.optBoolean("ok")) {
                 return new SettingsRegistry.Refusal(answer.optString("message", "refused"), null);
             }
@@ -241,7 +238,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
         // The verb's own answer over a scratch grid: the same refusals, nothing saved or re-dressed.
         LookGrid scratch = new LookGrid(new LookGrid.MemoryStore());
         SettingsRegistry.Outcome outcome = run(declaration, value, scratch,
-            new ScratchBackground(), () -> { });
+            new ScratchBackground());
         return outcome.refusal();
     }
 
@@ -262,14 +259,13 @@ public final class LookSettingsAdapter implements SettingAdapter {
     @Override
     public SettingsRegistry.Outcome set(@NonNull SettingDeclaration declaration,
                                         @NonNull String value) {
-        return run(declaration, value, mGrid, mBackground, mOnChanged);
+        return run(declaration, value, mGrid, mBackground);
     }
 
     @NonNull
     private SettingsRegistry.Outcome run(@NonNull SettingDeclaration declaration,
                                          @NonNull String value, @NonNull LookGrid grid,
-                                         @NonNull LookCommand.TerminalBackground background,
-                                         @NonNull Runnable onChanged) {
+                                         @NonNull LookCommand.TerminalBackground background) {
         Target target = parse(declaration.id);
         if (target == null)
             return SettingsRegistry.unknown(declaration.id);
@@ -278,7 +274,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
         String old = get(declaration);
         try {
             JSONObject answer = LookCommand.handle(grid, background,
-                request("set", target, value), onChanged);
+                request("set", target, value));
             if (!answer.optBoolean("ok")) {
                 String allowed = declaration.kind == SettingDeclaration.Kind.TEXT ? null
                     : declaration.allowed();

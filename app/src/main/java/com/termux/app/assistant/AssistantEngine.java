@@ -21,7 +21,6 @@ import com.termux.app.assistant.agent.ToolContext;
 import com.termux.app.assistant.extensions.AssistantExtensions;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
-import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import com.termux.app.assistant.usage.ContextUsage;
@@ -460,8 +459,7 @@ public final class AssistantEngine implements Conversation.Runner {
     /** The launcher's settings registry, the one every door uses. */
     @NonNull
     static SettingsRegistry deviceRegistry(@NonNull Context app) {
-        return LauncherSettings.registry(app, c -> LauncherSettingsAdapters.forDevice(c,
-            () -> TerminalActionDispatcher.getInstance().redressChrome()));
+        return LauncherSettings.registry(app, LauncherSettingsAdapters::forDevice);
     }
 
     static Thread daemon(Runnable r, String name) {

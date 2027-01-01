@@ -53,7 +53,7 @@ public class TrmxUpgradeFatesTest {
         for (SettingDeclaration each : SettingDeclarations.ALL)
             if (TrmxUpgradeFates.ofSetting(each.id) == null) missing.add(each.id);
         Application app = ApplicationProvider.getApplicationContext();
-        for (SettingAdapter adapter : LauncherSettingsAdapters.forDevice(app, () -> {})) {
+        for (SettingAdapter adapter : LauncherSettingsAdapters.forDevice(app)) {
             for (SettingDeclaration each : adapter.declarations())
                 if (TrmxUpgradeFates.ofSetting(each.id) == null) missing.add(each.id);
         }

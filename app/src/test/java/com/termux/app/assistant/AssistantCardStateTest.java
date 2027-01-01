@@ -168,7 +168,7 @@ public class AssistantCardStateTest {
     public void undoHasAValueThatFollowedFollowAgain() {
         TrmxLookStore look = new StoredTrmxLookStore(new MemoryLookStore());
         SettingsRegistry looks = new SettingsRegistry(which -> new InMemorySettingStore(), Collections.emptyList(),
-            Collections.singletonList(new TrmxLookSettingsAdapter(look, () -> { })));
+            Collections.singletonList(new TrmxLookSettingsAdapter(look)));
         String id = "look.control-bar.opacity", shown = looks.get(id);
         long answer = askBigger(store.createChat(1));
         cards.put(answer, SettingsCard.changes(Collections.singletonList(
@@ -185,7 +185,7 @@ public class AssistantCardStateTest {
     public void undoOfAnAgentsChangeHasTheValueFollowAgain() throws Exception {
         TrmxLookStore look = new StoredTrmxLookStore(new MemoryLookStore());
         SettingsRegistry looks = new SettingsRegistry(which -> new InMemorySettingStore(), Collections.emptyList(),
-            Collections.singletonList(new TrmxLookSettingsAdapter(look, () -> { })));
+            Collections.singletonList(new TrmxLookSettingsAdapter(look)));
         String id = "look.control-bar.opacity", shown = looks.get(id);
         long answer = askBigger(store.createChat(1));
         AssistantLauncherTool tool = new AssistantLauncherTool(() -> looks, () -> applier, cards);

@@ -43,8 +43,6 @@ public final class TrmxConfWatcher {
     private static TrmxConfWatcher sInstance;
 
     @NonNull private final Context mContext;
-    /** Re-dresses the chrome after a saved file changed how it looks (the caller owns the chrome). */
-    @NonNull private final Runnable mRedressChrome;
     @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
     @NonNull private final File mFile;
     /** One background thread does every read, parse and apply; it exits when idle. */
@@ -57,9 +55,8 @@ public final class TrmxConfWatcher {
     @NonNull private final java.util.List<FileObserver> mObservers = new java.util.ArrayList<>();
     @NonNull private final Runnable mSync = () -> mWork.execute(this::sync);
 
-    private TrmxConfWatcher(@NonNull Context app, @NonNull Runnable redressChrome) {
+    private TrmxConfWatcher(@NonNull Context app) {
         mContext = app;
-        mRedressChrome = redressChrome;
         mFile = file();
     }
 
@@ -70,12 +67,11 @@ public final class TrmxConfWatcher {
     }
 
     /** Starts watching, once per process, and checks the file for the next-start case. */
-    public static synchronized void start(@NonNull Context context,
-                                          @NonNull Runnable redressChrome) {
+    public static synchronized void start(@NonNull Context context) {
         if (sInstance != null) return;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext()
             : context;
-        sInstance = new TrmxConfWatcher(app, redressChrome);
+        sInstance = new TrmxConfWatcher(app);
         sInstance.mWork.execute(sInstance::sync);
     }
 
@@ -151,9 +147,7 @@ public final class TrmxConfWatcher {
             }
         };
         try {
-            SettingsRegistry registry = LauncherSettings.registry(mContext,
-                c -> LauncherSettingsAdapters.forDevice(c,
-                    mRedressChrome));
+            SettingsRegistry registry = LauncherSettings.registry(mContext, LauncherSettingsAdapters::forDevice);
             TrmxConf.Prepared prepared = TrmxConf.prepare(text, record, registry);
             TrmxConf.Outcome early = prepared.early();
             if (early != null) {

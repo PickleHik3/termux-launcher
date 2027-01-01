@@ -4,11 +4,13 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.settings.preferences.GlassMaterial;
+import com.termux.shared.termux.settings.preferences.LookGrid;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
 
 /**
  * {@link TrmxLookStore} over a {@link LookStore} key-value adapter: {@link PrefsLookStore} in the
@@ -51,14 +53,13 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     private final LookStore store;
     private final List<TrmxLookSource> sources;
     @NonNull private final Physical physical;
-    /** Whether {@link #physical} keeps its numbers outside this store's keys: its writes are told here. */
-    private final boolean physicalOutside;
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
-    private final LookStore.Listener storeListener = key -> {
-        if (key == null || key.startsWith(PREFIX)) {
-            notifyChanged();
-        }
-    };
+    /** While {@link #asOne} writes, and whether the listeners have something to hear after it. */
+    private boolean writing, heard;
+    /** Whether somebody else wrote one of {@link #physical}'s numbers and the listeners have not heard it yet. */
+    private boolean waiting;
+    private final Executor later;
+    private final LookStore.Listener storeListener = this::onKeyChanged;
 
     public StoredTrmxLookStore(@NonNull LookStore store) {
         this(store, Collections.singletonList(TrmxLooks.shipped()));
@@ -75,9 +76,15 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
      */
     public StoredTrmxLookStore(@NonNull LookStore store, @NonNull List<TrmxLookSource> sources,
                                @Nullable Physical physical) {
+        this(store, sources, physical, Runnable::run);
+    }
+
+    /** {@code later} runs a notice once whoever writes at the moment is through; for the screen's own store. */
+    public StoredTrmxLookStore(@NonNull LookStore store, @NonNull List<TrmxLookSource> sources,
+                               @Nullable Physical physical, @NonNull Executor later) {
         this.store = store;
+        this.later = later;
         this.sources = new ArrayList<>(sources);
-        this.physicalOutside = physical != null;
         this.physical = physical != null ? physical : new Physical() {
             @Override public int bendDp() {
                 return store.getInt(KEY_BEND, GlassMaterial.REALISTIC_BEND_DP);
@@ -89,6 +96,8 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
                 return store.getInt(KEY_EDGE_WIDTH, GlassMaterial.EDGE_WIDTH_DEFAULT);
             }
             @Override public void setEdgeWidth(int percent) { store.putInt(KEY_EDGE_WIDTH, percent); }
+            // Under this store's own keys, which it hears already.
+            @Override public boolean keeps(@NonNull String key) { return false; }
         };
     }
 
@@ -132,8 +141,14 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
             @Override public void setShine(int shine) { preferences.setGlassShine(shine); }
             @Override public int edgeWidth() { return preferences.getGlassEdgeWidth(); }
             @Override public void setEdgeWidth(int percent) { preferences.setGlassEdgeWidth(percent); }
+            @Override public boolean keeps(@NonNull String key) { return PHYSICAL_KEYS.contains(key); }
         };
     }
+
+    /** Where {@link #physicalOver} keeps the three. */
+    private static final java.util.Set<String> PHYSICAL_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
+        LookGrid.key(LookGrid.Property.DEPTH, null), LookGrid.key(LookGrid.Property.SHINE, null),
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_SURFACE_GLASS_EDGE_SHARE));
 
     @NonNull
     private static String ownKey(TrmxSurface surface, TrmxProperty property) {
@@ -217,9 +232,10 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     @Override
     public void setDepth(int depth) {
         int position = Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, depth));
-        physical.setBendDp(GlassMaterial.bendForDepth(position));
-        // This store's own key, written last: its listeners hear the change once, thickness in place.
-        store.putInt(KEY_DEPTH_SET, position);
+        asOne(() -> {
+            physical.setBendDp(GlassMaterial.bendForDepth(position));
+            store.putInt(KEY_DEPTH_SET, position);
+        });
     }
 
     @Override
@@ -229,8 +245,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     @Override
     public void setShine(int shine) {
-        physical.setShine(Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine)));
-        if (physicalOutside) notifyChanged();
+        asOne(() -> physical.setShine(Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine))));
     }
 
     @Override
@@ -240,8 +255,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     @Override
     public void setEdgeWidth(int percent) {
-        physical.setEdgeWidth(GlassMaterial.clampEdgeWidth(percent));
-        if (physicalOutside) notifyChanged();
+        asOne(() -> physical.setEdgeWidth(GlassMaterial.clampEdgeWidth(percent)));
     }
 
     @Override
@@ -285,19 +299,20 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
         if (!lookIds().contains(lookId)) return new Pick(false, Collections.emptyList());
         List<OwnValue> own = ownValues();
         if (!own.isEmpty() && !confirmed) return new Pick(false, own);
-        // A shipped Look is its whole preset (ADR 0033): its slab and its light, app-wide, set
-        // before the Look is written, so whoever the write tells sees them already.
-        TrmxLookSource.Look preset = preset(lookId);
-        if (preset != null) {
-            physical.setBendDp(preset.bendDp);
-            physical.setShine(preset.shine);
-            physical.setEdgeWidth(preset.edgeWidth);
-            store.remove(KEY_DEPTH_SET);
-            // A shipped Look's grain is its Blur's.
-            if (grainSet()) clearGrain();
-        }
-        for (OwnValue value : own) store.remove(ownKey(value.surface, value.property));
-        store.putString(KEY_LOOK, lookId);
+        asOne(() -> {
+            // A shipped Look is its whole preset (ADR 0033): its slab and its light, app-wide.
+            TrmxLookSource.Look preset = preset(lookId);
+            if (preset != null) {
+                physical.setBendDp(preset.bendDp);
+                physical.setShine(preset.shine);
+                physical.setEdgeWidth(preset.edgeWidth);
+                store.remove(KEY_DEPTH_SET);
+                // A shipped Look's grain is its Blur's.
+                if (grainSet()) clearGrain();
+            }
+            for (OwnValue value : own) store.remove(ownKey(value.surface, value.property));
+            store.putString(KEY_LOOK, lookId);
+        });
         return new Pick(true, own);
     }
 
@@ -425,7 +440,37 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
         notifyChanged();
     }
 
+    private void onKeyChanged(@Nullable String key) {
+        boolean own = key == null || key.startsWith(PREFIX);
+        if (!own && !physical.keeps(key)) return;
+        if (writing) {
+            heard = true;
+        } else if (own) {
+            notifyChanged();
+        } else if (!waiting) {
+            // A Look picked elsewhere writes these three first and its own name last: told once, with that.
+            waiting = true;
+            later.execute(() -> {
+                if (waiting) notifyChanged();
+            });
+        }
+    }
+
+    /** One change that writes several keys: the listeners hear it once, when all of them are in place. */
+    private void asOne(@NonNull Runnable writes) {
+        writing = true;
+        try {
+            writes.run();
+        } finally {
+            writing = false;
+        }
+        if (!heard) return;
+        heard = false;
+        notifyChanged();
+    }
+
     private void notifyChanged() {
+        waiting = false;
         for (Listener listener : listeners) listener.onLookChanged();
     }
 }

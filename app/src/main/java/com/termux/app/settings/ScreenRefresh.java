@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.desktop.PaneLookSettings;
+import com.termux.shared.termux.settings.preferences.LookGrid;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
@@ -61,6 +62,8 @@ public final class ScreenRefresh {
         KEYBOARD,
         /** Whether glass bends and shines, on every surface that wears it. */
         GLASS,
+        /** What lies between the wallpaper and every surface: how far it is dimmed, and how much glass lifts its colours. */
+        CHROME,
         /** Whether the launcher stands among the recent apps. */
         RECENTS,
         /** The room kept round the camera: by a bar at the side, and by what stands along the screen's top. */
@@ -121,6 +124,9 @@ public final class ScreenRefresh {
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_SCALE}) on(key, Part.CAMERA);
         on(SettingDeclarations.WALLPAPER_PARALLAX.key, Part.WALLPAPER);
         on(SettingDeclarations.GLASS_REFRACTION.key, Part.GLASS);
+        on(TERMUX_APP.KEY_TERMINAL_WALLPAPER_DIM, Part.CHROME);
+        on(TERMUX_APP.KEY_HOME_WALLPAPER_DIM, Part.CHROME);
+        on(LookGrid.key(LookGrid.Property.VIBRANCY, null), Part.CHROME);
         // Holds still what moves for its own sake: glass, the terminals' glitches, Home's clocks.
         on(SettingDeclarations.REDUCE_IDLE.key, Part.GLASS, Part.TERMINALS, Part.HOME_WIDGETS);
         on(TERMUX_APP.KEY_SHOW_IN_RECENTS_WHEN_NOT_DEFAULT, Part.RECENTS);

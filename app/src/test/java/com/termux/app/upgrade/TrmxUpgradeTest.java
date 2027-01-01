@@ -282,7 +282,7 @@ public class TrmxUpgradeTest {
     public void startInIsRegistered() {
         boolean offered = false;
         for (com.termux.shared.termux.settings.registry.SettingAdapter adapter :
-                com.termux.app.settings.LauncherSettingsAdapters.forDevice(app, () -> {})) {
+                com.termux.app.settings.LauncherSettingsAdapters.forDevice(app)) {
             if (adapter.declaration(com.termux.app.settings.StartInAdapter.ID) != null) offered = true;
         }
         assertTrue(offered);

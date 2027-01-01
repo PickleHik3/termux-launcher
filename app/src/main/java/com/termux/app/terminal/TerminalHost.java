@@ -293,13 +293,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     boolean isVisible();
 
     /**
-     * Re-dresses every glass surface (status bar, dock, keyboard, terminal, Home's widgets, sheets)
-     * from the stored Look, as edit mode does on Done. Main thread only.
-     */
-    default void redressChrome() {
-    }
-
-    /**
      * The shell the user is looking at: the focused pane of the Workspace or Home page in front,
      * while the launcher is on screen. Null when that pane is no terminal, or there is none. The
      * default is the current session, for a host that does not model places.

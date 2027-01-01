@@ -12,8 +12,10 @@ import com.termux.shared.termux.settings.preferences.LookGrid;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class StoredTrmxLookStoreTest {
@@ -293,6 +295,24 @@ public class StoredTrmxLookStoreTest {
         @Override public void setBendDp(int dp) { bend = dp; }
         @Override public int shine() { return shine; }
         @Override public void setShine(int value) { shine = value; }
+        @Override public boolean keeps(String key) { return false; }
+    }
+
+    /** As the app keeps the three: in the same store, under keys that are not the Look's own. */
+    private static final class OutsidePhysical implements TrmxLookStore.Physical {
+        final MemoryLookStore backing;
+
+        OutsidePhysical(MemoryLookStore backing) {
+            this.backing = backing;
+        }
+
+        @Override public int bendDp() { return backing.getInt("outside.bend", 0); }
+        @Override public void setBendDp(int dp) { backing.putInt("outside.bend", dp); }
+        @Override public int shine() { return backing.getInt("outside.shine", 0); }
+        @Override public void setShine(int value) { backing.putInt("outside.shine", value); }
+        @Override public int edgeWidth() { return backing.getInt("outside.edge", 0); }
+        @Override public void setEdgeWidth(int percent) { backing.putInt("outside.edge", percent); }
+        @Override public boolean keeps(String key) { return key.startsWith("outside."); }
     }
 
     /** ADR 0033: a pick of a shipped Look sets its preset's slab and light; Custom keeps them. */
@@ -320,19 +340,62 @@ public class StoredTrmxLookStoreTest {
         assertEquals("wearing (Undo's way) leaves them to the step", 37, looks.depth());
     }
 
-    /** Depth and Shine reach the store's listeners (the bar's restyle) once a write. */
+    /** Depth, Shine, Edge width and a whole Look each reach the listeners (the bar's restyle) once, all of it in place. */
     @Test
-    public void depthAndShineTellTheListenersOnce() {
+    public void everyChangeTellsTheListenersOnce() {
         MemoryLookStore backing = new MemoryLookStore();
         TrmxLookStore looks = new StoredTrmxLookStore(backing,
-            Collections.singletonList(TrmxLooks.shipped()), new CountingPhysical());
+            Collections.singletonList(TrmxLooks.shipped()), new OutsidePhysical(backing));
+        List<String> told = new ArrayList<>();
+        looks.addListener(() -> told.add(looks.look() + " " + looks.depth() + " " + looks.shine() + " " + looks.edgeWidth()));
+        looks.setDepth(70);
+        looks.setShine(20);
+        looks.setEdgeWidth(40);
+        looks.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR, 3);
+        told.clear();
+        looks.setDepth(37);
+        looks.setShine(60);
+        looks.setEdgeWidth(30);
+        looks.pick(TrmxLooks.PRISM, true);
+        assertEquals(Arrays.asList("frost 37 20 40", "frost 37 60 40", "frost 37 60 30", "prism 99 80 40"), told);
+    }
+
+    /** Another door writes the thickness alone, as {@code launcherctl look set depth} does: the screen hears that too. */
+    @Test
+    public void aNumberWrittenPastTheStoreIsHeard() {
+        MemoryLookStore backing = new MemoryLookStore();
+        OutsidePhysical outside = new OutsidePhysical(backing);
+        TrmxLookStore looks = new StoredTrmxLookStore(backing, Collections.singletonList(TrmxLooks.shipped()), outside);
         AtomicInteger told = new AtomicInteger();
         looks.addListener(told::incrementAndGet);
-        looks.setDepth(70);
-        assertEquals(1, told.get());
-        looks.setShine(20);
-        assertEquals(2, told.get());
-        assertEquals(70, looks.depth());
+        outside.setBendDp(9);
+        outside.setShine(30);
+        outside.setEdgeWidth(20);
+        assertEquals(3, told.get());
+        backing.putInt("something.else", 1);
+        assertEquals(3, told.get());
+    }
+
+    /** The Assistant and launcherctl pick through a store of their own: the screen's tells once, when the whole Look is in place. */
+    @Test
+    public void aLookPickedElsewhereIsToldOnce() {
+        MemoryLookStore backing = new MemoryLookStore();
+        List<Runnable> later = new ArrayList<>();
+        TrmxLookStore screen = new StoredTrmxLookStore(backing, Collections.singletonList(TrmxLooks.shipped()),
+            new OutsidePhysical(backing), later::add);
+        TrmxLookStore elsewhere = new StoredTrmxLookStore(backing, Collections.singletonList(TrmxLooks.shipped()),
+            new OutsidePhysical(backing));
+        List<String> told = new ArrayList<>();
+        screen.addListener(() -> told.add(screen.look() + " " + screen.depth() + " " + screen.shine() + " " + screen.edgeWidth()));
+        elsewhere.pick(TrmxLooks.PRISM, true);
+        later.forEach(Runnable::run);
+        assertEquals(Collections.singletonList("prism 99 80 40"), told);
+        later.clear();
+        told.clear();
+        elsewhere.setShine(20);
+        elsewhere.setEdgeWidth(30);
+        later.forEach(Runnable::run);
+        assertEquals(Collections.singletonList("prism 99 20 30"), told);
     }
 
     /** Under Auto the worn Look's own tint mix (Tinted's blend); a colour mixes the same blend. */

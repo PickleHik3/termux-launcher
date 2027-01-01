@@ -12235,7 +12235,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 int value = Math.max(0, Math.min(100, percent));
                 if (value == mPreferences.getTerminalWallpaperDim()) return;
                 mPreferences.setTerminalWallpaperDim(value);
-                redressChromeFromState(false);
             }
 
             @Override public int homeDim() {
@@ -12247,7 +12246,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 int value = Math.max(0, Math.min(100, percent));
                 if (value == mPreferences.getHomeWallpaperDim()) return;
                 mPreferences.setHomeWallpaperDim(value);
-                redressChromeFromState(false);
             }
 
             @Override public boolean drift() {
@@ -12622,9 +12620,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (size == null) break;
                         com.termux.app.place.layout.LayoutStore.shared(TermuxActivity.this)
                             .updateSizes(size::into);
-                        applyHomeSettings();
-                        syncPlaceLayout();
-                        mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
                         break;
                     }
                     case MONOCHROME:
@@ -12988,7 +12983,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences.getSharedPreferences());
             mTrmxLooks = new com.termux.app.look.StoredTrmxLookStore(mTrmxLookBacking,
                 java.util.Collections.singletonList(com.termux.app.look.TrmxLooks.shipped()),
-                com.termux.app.look.StoredTrmxLookStore.physicalOver(mPreferences));
+                com.termux.app.look.StoredTrmxLookStore.physicalOver(mPreferences), mArrangementAutosaveHandler::post);
             mTrmxTintWorn = mTrmxLooks.tint();
             mTrmxCornersWorn = mTrmxLooks.cornerRadiusDp();
             mTrmxLooks.addListener(() -> {
@@ -25091,6 +25086,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 updateTerminalGlassFrost();
                 mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
                 break;
+            case CHROME:
+                redressChromeFromState(false);
+                break;
             case RECENTS:
                 syncRecentsVisibilityPolicy();
                 break;
@@ -27180,12 +27178,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Bridges the terminal clients back into the activity. */
     private final class ActivityTerminalHost implements com.termux.app.terminal.TerminalHost {
-
-        @Override public void redressChrome() {
-            // The editor's Done path: chrome bands, keyboard, sheets, Home's widgets and the
-            // terminal's surface and frost, all from the stored Look.
-            redressChromeFromState();
-        }
 
         @Override @Nullable public TerminalView focusedView() {
             return getTerminalView();

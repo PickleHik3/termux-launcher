@@ -17,7 +17,6 @@ import com.termux.app.fragments.settings.StatusActionPreference;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.settings.UseAsAdapter;
-import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
@@ -54,8 +53,7 @@ public final class TrmxSettings {
     /** The app's one registry, with the device's adapters. */
     @NonNull
     public static SettingsRegistry registry(@NonNull Context context) {
-        return LauncherSettings.registry(context, c -> LauncherSettingsAdapters.forDevice(c,
-            () -> TerminalActionDispatcher.getInstance().redressChrome()));
+        return LauncherSettings.registry(context, LauncherSettingsAdapters::forDevice);
     }
 
     @NonNull

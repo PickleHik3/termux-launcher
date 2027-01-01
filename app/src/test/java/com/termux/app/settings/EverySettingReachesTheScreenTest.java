@@ -13,6 +13,9 @@ import com.termux.app.TermuxActivity;
 import com.termux.app.controlbar.dock.DockShippedLayouts;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.look.PrefsLookStore;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLooks;
+import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.settings.ScreenRefresh.Part;
 import com.termux.app.sound.LauncherSound;
 import com.termux.app.terminal.inappkeyboard.KeyboardLayoutSetting;
@@ -67,7 +70,6 @@ public class EverySettingReachesTheScreenTest {
         OWN_LISTENERS.put("keys\\.leader", new Owner(LeaderSetting.class, "LEADER_KEY.equals(key)"));
         OWN_LISTENERS.put("keys\\.leader_chord", new Owner(LeaderSetting.class, "LeaderChordSettingAdapter.KEY.equals(key)"));
         OWN_LISTENERS.put("linux\\.display_server", new Owner(LinuxAppsMissingOffer.class, ".KEY_LINUX_DISPLAY_BACKEND.equals(key)"));
-        OWN_LISTENERS.put("look(\\..*)?", new Owner(PrefsLookStore.class, "listener.onKeyChanged(key)"));
         OWN_LISTENERS.put("sound\\.enabled", new Owner(LauncherSound.class, "KEY_LAUNCHER_SOUND.equals(key)"));
         OWN_LISTENERS.put("sound\\.media_controls", new Owner(LauncherSound.class, "KEY_LAUNCHER_MEDIA_CONTROLS.equals(key)"));
     }
@@ -84,7 +86,7 @@ public class EverySettingReachesTheScreenTest {
     private static final List<String> READ_WHEN_USED = Arrays.asList("assistant.ask_before", "assistant.context_window",
         "assistant.summarise_at", "assistant.summarise_long_chats", "assistant.temperature",
         "assistant.thinking", "drawer.open_only_match", "drawer.search_on_open", "home.folders", "home.quick_reply_swipe",
-        "linux.one_at_a_time", "motion.animation_speed", "notifications.badge_style", "search.glance", "status.battery",
+        "linux.one_at_a_time", "look.status.blur", "look.status.opacity", "motion.animation_speed", "notifications.badge_style", "search.glance", "status.battery",
         "status.clock_am_pm", "status.media", "status.weather", "terminal.core", "terminal.screen_events");
 
     private static final class Owner {
@@ -100,17 +102,23 @@ public class EverySettingReachesTheScreenTest {
     private final Context app = ApplicationProvider.getApplicationContext();
     private final ArrayDeque<Runnable> later = new ArrayDeque<>();
     private final EnumSet<Part> parts = EnumSet.noneOf(Part.class);
-    private int redressed;
+    /** Whether the Look's store or the layouts' told its listeners, among them the launcher's screen. */
+    private boolean told;
 
     private SettingsRegistry registry() {
-        return LauncherSettings.registry(app, context -> LauncherSettingsAdapters.forDevice(context, () -> redressed++));
+        return LauncherSettings.registry(app, context -> LauncherSettingsAdapters.forDevice(context));
     }
 
     @Test
     public void everySettingLeftToAListenerIsFollowed() {
         SettingsRegistry registry = registry();
-        ScreenRefresh screen = new ScreenRefresh(TermuxAppSharedPreferences.build(app, false).getSharedPreferences(),
-            later::add, parts::add);
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
+        ScreenRefresh screen = new ScreenRefresh(preferences.getSharedPreferences(), later::add, parts::add);
+        StoredTrmxLookStore look = new StoredTrmxLookStore(new PrefsLookStore(preferences.getSharedPreferences()),
+            Collections.singletonList(TrmxLooks.shipped()), StoredTrmxLookStore.physicalOver(preferences));
+        look.addListener(() -> told = true);
+        LayoutStore.Listener layouts = now -> told = true;
+        LayoutStore.shared(app).addListener(layouts);
         List<String> notWritten = new ArrayList<>();
         List<String> notFollowed = new ArrayList<>();
         List<String> followedTwice = new ArrayList<>();
@@ -118,15 +126,16 @@ public class EverySettingReachesTheScreenTest {
             SettingDeclaration each = entry.declaration;
             if (each.refresh != SettingRefresh.LISTENER) continue;
             parts.clear();
-            redressed = 0;
+            told = false;
             if (!write(registry, each)) notWritten.add(each.id);
             while (!later.isEmpty()) later.remove().run();
             parts.remove(Part.EDIT_CARD);
             boolean own = hasOwnListener(each.id);
-            if (parts.isEmpty() && redressed == 0 && !own) notFollowed.add(each.id);
-            if (!parts.isEmpty() && own && !each.id.startsWith("look.")) followedTwice.add(each.id + " " + parts);
+            if (parts.isEmpty() && !told && !own) notFollowed.add(each.id);
+            if (!parts.isEmpty() && own) followedTwice.add(each.id + " " + parts);
         }
         screen.close();
+        LayoutStore.shared(app).removeListener(layouts);
         assertEquals("saved, and nothing on screen follows", Collections.emptyList(), notFollowed);
         assertEquals("have a part now, so they leave OWN_LISTENERS", Collections.emptyList(), followedTwice);
         assertEquals("could not be written here, so this test says nothing about them",
@@ -161,6 +170,15 @@ public class EverySettingReachesTheScreenTest {
             assertTrue(owner.type + " registers no listener", java.contains("registerOnSharedPreferenceChangeListener("));
             assertTrue(owner.type + " no longer hears " + each.getKey(), java.contains(owner.hears));
         }
+    }
+
+    /** The screen is among the listeners of the two stores that tell of their own changes. */
+    @Test
+    public void theScreenHearsTheLookAndTheLayouts() throws IOException {
+        String screen = new String(Files.readAllBytes(Paths.get("src/main/java/com/termux/app/TermuxActivity.java")),
+            StandardCharsets.UTF_8);
+        assertTrue(screen.contains("mTrmxLooks.addListener("));
+        assertTrue(screen.contains("LayoutStore.shared(this).addListener(mLayoutsListener)"));
     }
 
     private static boolean hasOwnListener(@NonNull String id) {
