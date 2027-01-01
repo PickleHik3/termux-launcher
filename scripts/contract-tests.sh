@@ -125,7 +125,8 @@ print('\n'.join(unused), end='\n' if unused else '')
 if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad):
     print('hint: scripts/contract-tests.sh --regenerate, then commit the corpus and reference')
 PY
-grep -a -m3 -E 'error:|What went wrong' "$LOG" || true
+grep -a -m10 -E 'error:|What went wrong' "$LOG" || true
+[ "$code" = 0 ] || grep -aoE "Execution failed for task '[^']+'" "$LOG" | sort -u  # a build step that failed beside a test
 python3 -I scripts/check-translations.py || [ "$code" != 0 ] || code=1
 python3 -I scripts/check-docs.py || [ "$code" != 0 ] || code=1
 # "build" when the app was built too; a run without it does not take that back.

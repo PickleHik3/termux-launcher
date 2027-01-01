@@ -29,7 +29,8 @@ cd "$(dirname "$0")/.." || exit 1
 mkdir -p build; head=$(git rev-parse HEAD); echo "check $head share=${SHARE_BUILD:-0}" >> build/contract-tests.log
 sleep "${STUB_SLEEP:-0}"
 [ "$(git rev-parse HEAD)" = "$head" ] || { echo "the tree moved under the build"; exit 1; }
-code=0; for f in bad*; do [ ! -e "$f" ] || { echo "FAILED $f"; code=1; }; done
+code=0; for f in bad*; do [ ! -e "$f" ] || { echo "FAILED $f"; code=1; }; done; [ $code = 0 ] || echo "$(ls -d bad* | wc -l) unused:"
+[ ! -e step ] || { echo "Execution failed for task ':x:step'"; code=1; }
 [ ! -e broken ] || { echo "X.java:1: error: $(cat broken)"; code=1; }; [ ! -e quiet ] || code=1
 echo "contract tests exit=$code (log here)"; exit $code
 S
@@ -140,6 +141,8 @@ case_repairs_get_in_one_at_a_time() {
     for b in bad bad2; do git checkout -q -b "fix-$b" main; git rm -q "$b"; echo > "fix-$b"; git add -A; git commit -qm "fix $b"; git checkout -q main; done
     out=$(mg fix-bad); is "the first: exit" $? 0; has "the first: says what is left" "$out" "fix-bad breaks nothing. This failed at"; is "the first: only that" "$(grep -c '^FAILED' <<< "$out")" 1
     git checkout -q -b bad3 main; echo x > bad3; git add -A; git commit -qm bad3; git checkout -q main
+    git checkout -q -b step main; echo > step; git add -A; git commit -qm step; git checkout -q main
+    out=$(mg step); is "a build step beside the old one: exit" $? 1; has "names the step" "$out" ":x:step"
     out=$(mg bad3); is "a new failure beside the old one: exit" $? 1; has "names it" "$out" "FAILED bad3"
     out=$(mg fix-bad2); is "the second: exit" $? 0; is "the second: all pass" "$(grep -c '^FAILED' <<< "$out")" 0
 }

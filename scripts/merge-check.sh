@@ -114,7 +114,10 @@ failing() { # <commit>: what is wrong with it, a line each and sorted: failed cl
 before=$(git rev-parse "$commit^1")
 new_failures() { # what fails in COMMIT and not in the commit before it. Nothing to compare with: all of it
     check "$before"
-    comm -23 <(failing "$commit") <(failing "$before") > "$FAILED/new"
+    # A number alone makes no new failure: a count that went down, a line that moved.
+    awk 'function plain(s) { s = " " s; gsub(/[^A-Za-z_0-9][0-9]+/, " #", s); return s }
+         FILENAME == ARGV[1] { old[plain($0)] = 1; next }
+         !(plain($0) in old)' <(failing "$before") <(failing "$commit") > "$FAILED/new"
     [ -s "$FAILED/new" ] && return
     # Failed without a word it can be held to, while the commit before it passed.
     [ -e "$FAILED/$before" ] || cat "$FAILED/$commit" > "$FAILED/new"
