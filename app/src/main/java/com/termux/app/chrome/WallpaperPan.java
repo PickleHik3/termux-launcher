@@ -3,7 +3,6 @@ package com.termux.app.chrome;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
-import android.view.Choreographer;
 import android.view.animation.LinearInterpolator;
 
 import androidx.annotation.NonNull;
@@ -11,6 +10,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.wall.SettleSpring;
 import com.termux.app.wall.WallMap;
+import com.termux.app.window.FrameBeat;
 
 /**
  * Keeps the wallpaper on the part that the place in front shows ({@link WallMap}). A place that slides takes the
@@ -66,12 +66,8 @@ public final class WallpaperPan {
     /** The picture stays where it stands: the activity is going away. */
     private boolean mHeld;
     private int mHomePages = -1;
-    /** Home's pages changed just now: the picture stands until the change is done ({@link #follow}). */
-    private boolean mRenumbering;
-    private final Choreographer.FrameCallback mRenumbered = frameTimeNanos -> {
-        mRenumbering = false;
-        glide();
-    };
+    /** Booked when Home's pages changed just now: until that frame the picture stands ({@link #follow}). */
+    private final FrameBeat mRenumbered = new FrameBeat(frameMs -> glide());
     /** The column the picture stands on. */
     private float mColumn;
     /** The glide that is under way, how many columns it had to go, and the share still to go. */
@@ -90,22 +86,20 @@ public final class WallpaperPan {
         int homePages = mHost.homePages();
         boolean renumbered = mHomePages >= 0 && homePages != mHomePages;
         mHomePages = homePages;
-        if (renumbered && !mRenumbering) {
+        if (renumbered && !mRenumbered.isBooked()) {
             // In the middle of the change the place in front has its old number, or is about to slide in: the way the
             // picture has to go is read in the frame that first shows the new pages.
             stop();
-            mRenumbering = true;
-            Choreographer.getInstance().postFrameCallback(mRenumbered);
+            mRenumbered.book(0L, 0L);
         }
-        if (!mRenumbering) put(pagesReaimed);
+        if (!mRenumbered.isBooked()) put(pagesReaimed);
     }
 
     /** The launcher comes up, in a new window too, on the place it was left on: the picture stands there at once. */
     public void land() {
         if (mHeld) return;
         stop();
-        Choreographer.getInstance().removeFrameCallback(mRenumbered);
-        mRenumbering = false;
+        mRenumbered.cancel();
         mHomePages = mHost.homePages();
         put(false);
     }
@@ -138,7 +132,7 @@ public final class WallpaperPan {
      * itself, on a page's spring over the way a slide would have gone.
      */
     public void glide() {
-        if (mHeld || mRenumbering) return;
+        if (mHeld || mRenumbered.isBooked()) return;
         stop();
         float gap = mColumn - mHost.column();
         // A column is a screen for whoever swipes: the spring is the one a slide would have landed on.
@@ -176,7 +170,7 @@ public final class WallpaperPan {
 
     /** Whether the picture stands still on a place's own part: no slide and no glide under way. */
     public boolean atRest() {
-        if (mHeld || mRenumbering || mGlide != null) return false;
+        if (mHeld || mRenumbered.isBooked() || mGlide != null) return false;
         return whole(mHost.column()) && whole(mHost.row());
     }
 
