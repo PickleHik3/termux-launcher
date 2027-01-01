@@ -1538,18 +1538,17 @@ public final class WallpaperLiveHost {
         final Context app = mContext.getApplicationContext();
         final boolean inCard = mSteps != null;
         final VisitShaders visit = VisitShaders.current();
+        final int applying = inCard ? visit.applying() : 0;
         IO.execute(() -> {
             List<ShaderErrors.Error> errors = ShaderCheck.run(draft.source);
-            if (inCard && visit.letGone()) {
-                mRoot.post(() -> setBusy(false));
-                return;
-            }
-            if (ShaderEditorLogic.applyDecision(errors) == ShaderEditorLogic.Decision.STAY) {
+            final boolean discarded = inCard && visit.discarded(applying);
+            if (discarded || ShaderEditorLogic.applyDecision(errors) == ShaderEditorLogic.Decision.STAY) {
                 // A picked example's folder holds only the photo copied for it: nothing keeps it.
                 if (draft.isExample && listKey != null && draft.texture != null) ShaderStore.delete(app, draft.id);
                 mRoot.post(() -> {
                     if (mReleased || mEditor == null) return;
                     setBusy(false);
+                    if (discarded) return;
                     if (listKey != null) {
                         if (draft.isExample) openExample(listKey);
                         else openShader(listKey, false);

@@ -81,8 +81,12 @@ final class VisitShaders {
     private final Set<String> mOff = new HashSet<>();
     /** The files of a saved shader from before its open editor wrote a first picture, by id. Worker only. */
     private final Map<String, File> mBeforeDraft = new HashMap<>();
-    /** How the visit ended; null while it lasts. */
-    @Nullable private volatile Boolean mKept;
+    /** The visit ended, kept or not: what is written from here on is not taken back. */
+    private volatile boolean mOver;
+    /** How often Discard was chosen in it. */
+    private volatile int mDiscards;
+    /** Has Discard ask this visit too, before its first step; null for none. */
+    @Nullable private Runnable mOnItsWay;
     private final String mName = System.currentTimeMillis() + "-" + SEQ.incrementAndGet();
 
     private VisitShaders() {
@@ -122,9 +126,9 @@ final class VisitShaders {
      */
     @WorkerThread
     void drafts(@NonNull Context context, @NonNull String id) throws IOException {
-        if (mKept != null || beforeDraft(context, id) != null || !ShaderStore.sourceFile(context, id).isFile()) return;
+        if (mOver || beforeDraft(context, id) != null || !ShaderStore.sourceFile(context, id).isFile()) return;
         mContext = context.getApplicationContext();
-        File files = folder(context);
+        File files = folder(context, id);
         copy(ShaderStore.shaderDir(context, id), files);
         mBeforeDraft.put(id, files);
     }
@@ -159,9 +163,29 @@ final class VisitShaders {
         if (files != null) deleteTree(files);
     }
 
-    /** Whether the visit ended without being kept: an Apply still on its way has nothing to change any more. */
-    boolean letGone() {
-        return Boolean.FALSE.equals(mKept);
+    /** Each Apply tells {@code told} that it is on its way. */
+    @MainThread
+    void setOnItsWay(@NonNull Runnable told) {
+        mOnItsWay = told;
+    }
+
+    /** An Apply starts, which waits for its shader to be checked. {@link #discarded} takes what this returns. */
+    @MainThread
+    int applying() {
+        if (mOnItsWay != null) mOnItsWay.run();
+        return mDiscards;
+    }
+
+    /** Whether Discard was chosen since {@link #applying}: that Apply has nothing to write any more. */
+    boolean discarded(int applying) {
+        return mDiscards != applying;
+    }
+
+    /** Discard: every shader as the visit found it. */
+    @MainThread
+    void discard() {
+        mDiscards++;
+        putOpeningBack();
     }
 
     /**
@@ -173,15 +197,17 @@ final class VisitShaders {
     Change applies(@NonNull Context context, @NonNull String id, boolean listed) throws IOException {
         mContext = context.getApplicationContext();
         File files = null;
-        // Once the visit is kept nothing goes back.
-        if (listed && mKept == null) {
+        if (mOver) {
+            forgetDraft(id);
+        } else if (listed) {
             files = beforeDraft(context, id);
-            if (files == null) copy(ShaderStore.shaderDir(context, id), files = folder(context));
+            if (files == null) copy(ShaderStore.shaderDir(context, id), files = folder(context, id));
             else mBeforeDraft.remove(id);
         }
         Change change = new Change(id, listed, files, false);
         synchronized (this) {
             mStanding.add(change);
+            mOff.remove(id);
         }
         return change;
     }
@@ -257,7 +283,7 @@ final class VisitShaders {
                     else if (written == null && each.files != null) written = each;
                 }
                 final File opening = written == null ? null : written.files;
-                final File now = opening == null ? null : folder(app);
+                final File now = opening == null ? null : folder(app, id);
                 Change back = new Change(id, !mOff.contains(id), now, true);
                 if (now != null) write(() -> exchange(app, id, opening, now));
                 list(id, first.listed);
@@ -319,7 +345,7 @@ final class VisitShaders {
      */
     @MainThread
     void keep() {
-        mKept = true;
+        mOver = true;
         final Context app = mContext;
         if (untouched() || app == null) return;
         final WallpaperMotion plays = stored(app);
@@ -337,7 +363,7 @@ final class VisitShaders {
      */
     @MainThread
     void letGo() {
-        mKept = false;
+        mOver = true;
         final Context app = mContext;
         if (untouched() || app == null) return;
         final String held = PhotoShaderNotification.held();
@@ -422,10 +448,18 @@ final class VisitShaders {
         return new Handler(Looper.getMainLooper());
     }
 
-    /** A name for the files as they stand now. */
+    /** A name for the files of {@code id} as they stand now. */
     @NonNull
-    private File folder(@NonNull Context context) {
-        return new File(new File(root(context), mName), String.valueOf(SEQ.incrementAndGet()));
+    private File folder(@NonNull Context context, @NonNull String id) {
+        return new File(new File(root(context), mName), SEQ.incrementAndGet() + "-" + id);
+    }
+
+    /** No copy of {@code id} is left to go back to. */
+    @WorkerThread
+    private void forgetCopies(@NonNull Context context, @NonNull String id) {
+        File[] copies = new File(root(context), mName).listFiles();
+        if (copies == null) return;
+        for (File each : copies) if (each.getName().endsWith("-" + id)) deleteTree(each);
     }
 
     @NonNull
@@ -459,8 +493,9 @@ final class VisitShaders {
             keepOnly(dir, names(opening));
         } catch (IOException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "No copy of a shader that is put back", e);
-            deleteTree(now);
             move(opening, dir);
+            // Nor anything between: Undo would put that over the one shader that is left.
+            forgetCopies(app, id);
         }
         forgetDraft(id);
     }

@@ -490,6 +490,7 @@ public final class EditWallpaper implements ThingProvider {
         mEngine.setListener(mListener);
         if (parked == null) VisitShaders.end().letGo();
         else for (VisitShaders.Change each : VisitShaders.current().rebuilt()) recordShaders(Collections.singletonList(each));
+        VisitShaders.current().setOnItsWay(mSteps::onItsWay);
         settleForeign(parked == null ? null : parked.token);
     }
 
@@ -1219,7 +1220,7 @@ public final class EditWallpaper implements ThingProvider {
      */
     private void revertPhotos() {
         // Their steps are undone; this is for those the history no longer holds.
-        VisitShaders.current().putOpeningBack();
+        VisitShaders.current().discard();
         final int visit = mVisit;
         mEnv.onWorker(() -> {
             boolean wasPending = mEngine.isPending();

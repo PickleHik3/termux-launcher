@@ -168,17 +168,20 @@ public class VisitShadersTest {
         assertEquals(3, read("texture"));
     }
 
-    /** No room for a copy: what the visit found stays, and Undo of the Revert has nothing to bring back. */
+    /** No room for a copy: what the visit found stays, and no Undo puts anything over it. */
     @Test
     public void aPutBackThatCannotCopyLosesNothing() throws Exception {
         apply("Waves", "one");
+        apply("Waves", "two");
         File inTheWay = new File(ShaderStore.shaderDir(mActivity, "0waves"), ShaderStore.SOURCE_FILE + ".tmp");
         assertTrue(inTheWay.mkdir());
         mJournal.revertAsStep();
         mCard.settle();
         assertEquals(mWaves, mCard.saved("0waves"));
-        undo();
-        assertEquals(mWaves, mCard.saved("0waves"));
+        while (mJournal.canUndo()) {
+            undo();
+            assertEquals(mWaves, mCard.saved("0waves"));
+        }
         discard();
         assertEquals(mOpened, mCard.state());
     }
@@ -208,14 +211,28 @@ public class VisitShadersTest {
         return mActivity.getString(R.string.shader_edit_named, name);
     }
 
-    /** Apply waits for the shader to be checked; Discard comes first. */
+    /** Apply waits for the shader to be checked, and the page is left before: only Discard drops it. */
     @Test
-    public void anApplyStillOnItsWayIsDropped() throws Exception {
+    public void anApplyStillOnItsWayIsDroppedByDiscardAlone() throws Exception {
+        applySlowly();
+        discard();
+        assertEquals(mOpened, mCard.state());
+        for (boolean kept : new boolean[] {false, true}) {
+            mCard.close();
+            mJournal = new EditJournal();
+            openCard();
+            applySlowly();
+            mCard.leave(kept);
+            assertTrue(mCard.saved("0waves").endsWith("late"));
+            assertEquals("with the photo picked for it", 7, read("texture"));
+        }
+    }
+
+    private void applySlowly() throws Exception {
         assertTrue(mCard.openEditor("Waves", "late"));
+        mCard.pick("0waves", 7);
         WallpaperLiveHost.IO.execute(() -> SystemClock.sleep(300));
         mCard.controls().get("Apply").performClick();
-        mCard.leave(false);
-        assertEquals(mWaves, mCard.saved("0waves"));
     }
 
     /** It plays, and was not the one that did: one step for both. */
