@@ -27,8 +27,8 @@ public final class HomeFloatLayer extends FrameLayout implements WidgetPaneView.
 
     /** What the layer reports to the controller that fills it. */
     public interface Listener {
-        /** Home page {@code page} is on screen: its floats show, every other page's hide. */
-        void onHomePageShown(int page);
+        /** Home's page was drawn, the same or another one: its floats show, every other page's hide. */
+        void onHomePageShown();
         /** A tap on Home beside every float, lifted at this point on screen. */
         void onPressBesideFloats(float rawX, float rawY);
         /**
@@ -42,7 +42,6 @@ public final class HomeFloatLayer extends FrameLayout implements WidgetPaneView.
     }
 
     @Nullable private Listener mListener;
-    private int mPage;
     private final BesideTap mBesideTap;
 
     public HomeFloatLayer(@NonNull Context context) {
@@ -58,9 +57,8 @@ public final class HomeFloatLayer extends FrameLayout implements WidgetPaneView.
     }
 
     @Override
-    public void onHomePageShown(int page) {
-        mPage = Math.max(0, page);
-        if (mListener != null) mListener.onHomePageShown(mPage);
+    public void onHomePageShown() {
+        if (mListener != null) mListener.onHomePageShown();
     }
 
     /** A float shows on the page in view: the others are gone, and a minimised one is its chip. */

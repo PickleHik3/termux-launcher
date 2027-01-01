@@ -90,6 +90,17 @@ public final class LauncherWidgetRepository {
         void reorderHomePages(@NonNull List<Integer> order);
     }
 
+    /** Hears that Home's pages are other ones or stand in another order. */
+    interface PagesListener {
+        /**
+         * Told as soon as the new pages can be read, before the owner is asked to drop the ones that go.
+         *
+         * @param before      the page ids as they were
+         * @param fromOutside the owner changed them, not a write of this repository
+         */
+        void onPagesChanged(@NonNull List<Integer> before, boolean fromOutside);
+    }
+
     /** The owner a repository built without one keeps for itself. */
     private static final class SelfOwner implements HomePageOwner {
         private List<Integer> list = new ArrayList<>(Collections.singletonList(1));
@@ -124,6 +135,7 @@ public final class LauncherWidgetRepository {
     @NonNull private LinkedHashMap<Integer, LauncherWidgetRecord> orphans = new LinkedHashMap<>();
     /** Set while this repository is itself calling the owner, so the owner's echo is ignored. */
     private boolean ownerBusy;
+    @Nullable private PagesListener pagesListener;
     /** The ids the next commit leaves the pages with, when it removes or reorders them. */
     @Nullable private List<Integer> plannedIds;
     /** Ids the owner grew for the commit in flight, taken back if the write fails. */
@@ -257,8 +269,16 @@ public final class LauncherWidgetRepository {
         freshPages = nextFresh;
         records = live;
         orphans = aside;
+        setIds(now, true);
+    }
+
+    void setPagesListener(@Nullable PagesListener listener) { pagesListener = listener; }
+
+    private void setIds(@NonNull List<Integer> now, boolean fromOutside) {
+        List<Integer> before = ids;
         ids = new ArrayList<>(now);
         pageCount = ids.size();
+        if (pagesListener != null && !before.equals(ids)) pagesListener.onPagesChanged(before, fromOutside);
     }
 
     /**
@@ -1584,8 +1604,6 @@ public final class LauncherWidgetRepository {
         records = new LinkedHashMap<>(next);
         pending = nextPending;
         grid = nextGrid;
-        ids = nextIds;
-        pageCount = nextIds.size();
         freshPages = fresh;
         orientation = nextOrientation;
         layouts = shelf;
@@ -1593,6 +1611,7 @@ public final class LauncherWidgetRepository {
         capSnapshot = nextCapSnapshot;
         releasing = nextReleasing;
         revision = nextRevision;
+        setIds(nextIds, false);
         if (!removed.isEmpty()) {
             ownerRemove(removed);
         } else {

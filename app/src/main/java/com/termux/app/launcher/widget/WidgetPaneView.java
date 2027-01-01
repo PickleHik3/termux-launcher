@@ -165,8 +165,8 @@ public final class WidgetPaneView extends FrameLayout
      * in, and keeps the page's swipe from starting on what it holds.
      */
     public interface PagePinnedLayer {
-        /** The Home page {@code page} is the one on screen now. */
-        void onHomePageShown(int page);
+        /** Home's page was drawn, the same or another one. */
+        void onHomePageShown();
         /** Whether a press at ({@code x}, {@code y}), in the pane's coordinates, lands on the layer. */
         boolean holdsPoint(float x, float y);
         /**
@@ -240,7 +240,8 @@ public final class WidgetPaneView extends FrameLayout
     @Nullable private LauncherWidgetRepository repository;
 
     private int pageCount = 1;
-    private int currentPage;
+    /** The page last drawn, which a swipe goes on from; which one is in front is {@code HomePageInFront}'s. */
+    private int drawnPage;
     private boolean pagingTracking;
     private boolean pagingDragging;
     private float pagingDownX, pagingDownY;
@@ -479,7 +480,7 @@ public final class WidgetPaneView extends FrameLayout
         addView(layer, indexOfChild(empty) + 1,
             new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         layer.setTranslationX(contentTranslationPx());
-        layer.onHomePageShown(currentPage);
+        layer.onHomePageShown();
     }
 
     private boolean pinnedLayerHolds(@NonNull MotionEvent event) {
@@ -1037,12 +1038,12 @@ public final class WidgetPaneView extends FrameLayout
 
     /** Notes the page and, after a committed swipe, slides the new page's content in. */
     public void setPageState(int count, int current) {
-        int previousPage = currentPage;
+        int previousPage = drawnPage;
         pageCount = Math.max(1, count);
-        currentPage = Math.max(0, Math.min(pageCount - 1, current));
+        drawnPage = Math.max(0, Math.min(pageCount - 1, current));
         if (pinnedLayer instanceof PagePinnedLayer)
-            ((PagePinnedLayer) pinnedLayer).onHomePageShown(currentPage);
-        if (pageCommitPending && currentPage != previousPage) {
+            ((PagePinnedLayer) pinnedLayer).onHomePageShown();
+        if (pageCommitPending && drawnPage != previousPage) {
             pageCommitPending = false;
             enterFromSide(pageCommitDirection, pageCommitDragX, pageCommitVelocity);
         } else if (!pagingDragging) {
@@ -1050,7 +1051,7 @@ public final class WidgetPaneView extends FrameLayout
         }
     }
 
-    public int currentPage() { return currentPage; }
+    public int currentPage() { return drawnPage; }
 
     private final int[] noticeAt = new int[2];
 
@@ -1222,7 +1223,7 @@ public final class WidgetPaneView extends FrameLayout
                     verticalCandidate = false;
                     if (!pagingTracking) break;
                     int way = dx < 0 ? 1 : -1;
-                    if (com.termux.app.wall.WallRow.swipeLeavesRun(currentPage,
+                    if (com.termux.app.wall.WallRow.swipeLeavesRun(drawnPage,
                             pageCount, way, way > 0 ? seamOpen() : seamOpenBackward())) {
                         // Off Home's edge page: the swipe goes on into the row.
                         pagingDragging = true;
@@ -1551,8 +1552,8 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     private float resistedDrag(float dx) {
-        boolean pastStart = dx > 0 && currentPage <= 0;
-        boolean pastEnd = dx < 0 && currentPage >= pageCount - 1;
+        boolean pastStart = dx > 0 && drawnPage <= 0;
+        boolean pastEnd = dx < 0 && drawnPage >= pageCount - 1;
         return pastStart || pastEnd ? dx * PAGE_EDGE_RESISTANCE : dx;
     }
 
@@ -1577,7 +1578,7 @@ public final class WidgetPaneView extends FrameLayout
 
     /** Whether a Home page stands {@code step} away. */
     boolean canDragPage(int step) {
-        int to = currentPage + step;
+        int to = drawnPage + step;
         return step != 0 && to >= 0 && to < pageCount;
     }
 
@@ -1603,12 +1604,12 @@ public final class WidgetPaneView extends FrameLayout
 
     /** The drag at {@code dx}, begun with the content {@code fromPx} off its rest, ends on the page {@code direction} away. */
     private void turnPage(int direction, float dx, float fromPx, float velocityX) {
-        int target = Math.max(0, Math.min(pageCount - 1, currentPage + direction));
+        int target = Math.max(0, Math.min(pageCount - 1, drawnPage + direction));
         // The content moved with the finger, at its speed, except into an end, where it only
         // ever took the resistance's share of the travel and so of the speed too.
         float contentVelocity = resistedDrag(dx) != dx ? velocityX * PAGE_EDGE_RESISTANCE
             : velocityX;
-        if (target != currentPage && listener != null) {
+        if (target != drawnPage && listener != null) {
             pageCommitPending = true;
             pageCommitDirection = direction;
             pageCommitDragX = fromPx + resistedDrag(dx);
@@ -1734,8 +1735,8 @@ public final class WidgetPaneView extends FrameLayout
         int width = getWidth();
         float position = width <= 0 ? 0f : contentShiftPx / width;
         // A turn is a page with another page that way; a pull against either end only slides.
-        boolean turning = position < 0f ? currentPage < pageCount - 1
-            : position > 0f && currentPage > 0;
+        boolean turning = position < 0f ? drawnPage < pageCount - 1
+            : position > 0f && drawnPage > 0;
         float x = contentTranslationPx();
         grid.setTranslationX(x);
         empty.setTranslationX(x);
@@ -1750,14 +1751,14 @@ public final class WidgetPaneView extends FrameLayout
 
     /**
      * Keeps the second page layer: while the content is off its rest and a page lies that way,
-     * the layer holds that page ({@code currentPage} + 1 for a drag to the left, - 1 to the right)
+     * the layer holds that page ({@code drawnPage} + 1 for a drag to the left, - 1 to the right)
      * and moves one page width from the page on screen. It is bound when
      * the page it should hold changes, never per frame, and dropped once the content is at rest.
      * Not during the edit mode's page flips, which only slide a single page.
      */
     private void syncNeighbour(float position, int width, boolean turning) {
         int want = turning && repository != null && width > 0 && contentShiftPx != 0f
-            && !widgetEditActive() ? currentPage + (position < 0f ? 1 : -1) : -1;
+            && !widgetEditActive() ? drawnPage + (position < 0f ? 1 : -1) : -1;
         if (want < 0) {
             if (neighbour != null && neighbour.getVisibility() == VISIBLE) dropNeighbour();
             return;
@@ -1824,7 +1825,7 @@ public final class WidgetPaneView extends FrameLayout
     private void swapWithNeighbour(@NonNull LauncherWidgetRepository source, int page,
                                    @NonNull List<LauncherWidgetRecord> pageRecords) {
         WidgetGridView layer = neighbour;
-        int leaving = currentPage;
+        int leaving = drawnPage;
         boolean swap = layer != null && layer.getVisibility() == VISIBLE && neighbourPage == page
             && neighbourRevision == source.revision() && leaving != page
             && leaving >= 0 && leaving < source.pageCount();

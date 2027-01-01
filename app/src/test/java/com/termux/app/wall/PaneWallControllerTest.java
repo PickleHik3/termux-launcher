@@ -422,9 +422,8 @@ public class PaneWallControllerTest {
     }
 
     @Test public void aHomePageTurnTheWallDidNotAskForNeverCarriesTheWallOffIt() {
-        // Resting on Home 1, the frame's page index moves to Home 2 behind the wall's back (a
-        // render, a restored index), and the ground strip reads the current cell (TLHomeCard,
-        // 11-04: groundStop <- onWidgetPageRendered).
+        // Resting on Home 1, the frame's page is Home 2 and the wall has not heard it yet, and the ground
+        // strip reads the current cell (TLHomeCard, 11-04: groundStop <- onWidgetPageRendered).
         aiPageAndHomes(2);
         controller.goHome(false);
         assertEquals(1, controller.wall().currentPageId());
@@ -433,8 +432,8 @@ public class PaneWallControllerTest {
         assertEquals(1, controller.wall().currentPageId());
         assertEquals(PageKind.HOME, controller.kindAt(0));
         assertEquals(1, wall.boundPageId(PageKind.HOME));
-        // Only the user's own swipe moves the wall with the frame.
-        controller.onHomePageTurned();
+        // Told which page came in front, the wall goes with the frame.
+        controller.onHomePageInFront(2);
         assertEquals(2, controller.wall().currentPageId());
         assertEquals(2, controller.currentCellIndex());
     }
@@ -445,7 +444,7 @@ public class PaneWallControllerTest {
         aiPageAndHomes(2);
         controller.goHome(false);
         host.homePage = 1;
-        controller.onHomePageTurned();
+        controller.onHomePageInFront(2);
         controller.goToAssistantPage(false);
         assertEquals(2, wall.boundPageId(PageKind.HOME));
         moving();
