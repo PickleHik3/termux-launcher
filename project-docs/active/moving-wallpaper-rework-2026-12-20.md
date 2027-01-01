@@ -9,7 +9,7 @@ ADR 0024 and the two specs it came with, both deleted in `919f018112` and readab
 - `project-docs/active/photo-shader-wallpapers-2026-11-18.md`: photo and depth channels and the
   AI-tool flow.
 
-Background research: [`docs/research/kitty-custom-shaders-2026-12-20.md`](../../docs/research/kitty-custom-shaders-2026-12-20.md),
+Background research: `docs/research/kitty-custom-shaders-2026-12-20.md`,
 whose event model (an effect that is not woken draws nothing) this follows.
 
 ## What the user gets

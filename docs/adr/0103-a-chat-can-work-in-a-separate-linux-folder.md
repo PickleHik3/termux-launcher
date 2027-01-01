@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-12-30
+renumbered: 2027-01-01 from 0088, a number another ADR has
 ---
 
 # A chat can work in a separate Linux folder

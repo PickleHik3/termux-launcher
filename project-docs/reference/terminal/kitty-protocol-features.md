@@ -8,7 +8,7 @@ Status: delivered through graphics Tier 2 core — stored images, placements, cr
 full delete forms (slice 14), animation with terminal-driven playback (slice 16), and Unicode
 placeholders (slice 17); file/shm media remain excluded. User setup and compatibility guidance are in
 [`docs/en/Terminal_Modernization.md`](../../../docs/en/Terminal_Modernization.md); the cross-project
-status map is [`terminal-modernization-status.md`](terminal-modernization-status.md).
+status map is `terminal-modernization-status.md`.
 
 ## Decision
 

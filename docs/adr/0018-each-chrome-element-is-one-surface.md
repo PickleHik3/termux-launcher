@@ -1,6 +1,7 @@
 ---
-status: proposed
+status: accepted in part (the elements it names are gone since 2026-12-24)
 date: 2026-10-31
+amended-by: 0029 (§1 for glass), 0028 (§4's guards), 0038 (one Dock holds what the elements showed), 0063 (glass is handed out per wearer)
 amends: 0017 (a page-kind tier joins the grid), 0012 (a crossing lays out nothing), 0009 (one glass surface per element), 0016 §2 (the stack picture is a capture of the element's own view), 0004 (every sheet samples the shared frame)
 supersedes: the Floating rule in `project-docs/active/home-dock-styles-2026-10-20.md` (no foot under Floating)
 ---
@@ -98,7 +99,7 @@ combination of style, design, keyboard form and orientation.
   entry per element drawn by its own view, no wallpaper twin, the foot is the slab's own bottom with the
   decor strip deleted. §4's "a crossing lays out nothing" is enforced by
   [ADR 0028](0028-one-frame-pipeline-a-view-property-has-one-writer.md)'s guards and source-scan test.
-  The rest stays proposed.
+  The rest was still a proposal then; what holds of it now is in the status above.
 - **2026-11-21, on Home the keyboard covers the dock ([#309](https://github.com/PickleHik3/termux-launcher/issues/309)):**
   §4's "the dock over the keyboard on a Home page" changes. Whenever a keyboard is up on Home (the
   in-app keyboard in any form, the system keyboard, the command palette, a terminal widget, a Home

@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-11-24
+amended-by: 0056 (§3: the Home exit plays only when the press's motion is the launcher's)
 ---
 
 # A home press clears what is open, then goes home

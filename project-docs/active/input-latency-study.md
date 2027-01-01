@@ -722,7 +722,7 @@ translates it, and the draw cost that motivated it is a cache problem.
 ## Baseline on pong (2026-10-22)
 
 Measured on pong (Nothing Phone 2, 90 Hz) with staging `1.1.0-pre.6+dev.84f71ccab`, which carries the
-round-1 telemetry of [`agsl-effects-and-touch-latency-2026-10-22.md`](agsl-effects-and-touch-latency-2026-10-22.md).
+round-1 telemetry of `agsl-effects-and-touch-latency-2026-10-22.md`.
 The developer typed a paragraph and a few commands in a bare terminal pane. Each run is a 40 s
 Perfetto trace (atrace `view gfx input sched freq` for `com.termux`, frametimeline). Run 1 used the
 gated inline echo redraw (`debug.tl.echo_inline` unset). Run 2 used the old post path

@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-12-28
+amends: 0070 (points 1 and 5 for TFT and Starfield), 0074 (the colours of point 1, and what TFT and Starfield wear)
 amended-by: 0080 (§3: the Assistant's page is a screen too)
 ---
 

@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-11-08
+amended-by: 0057 (Glass tray is the only Dock design)
 amends: 0020 §6 (the status bar's compact or expanded state is global, not per kind; dock design, search field and drawer tile are global), 0018 §4 (a kind's rest no longer holds the dock's design or the status bar's state: those are global; Home-only and Workspace-only elements belong to their page), 0017 (Margin is a Base-only cell)
 ---
 

@@ -42,7 +42,7 @@ colour and always returns it opaque), whatever the pane's glass is doing; the sh
 shows only inside the screen. Before, the band was the pane's own glass and took an opaque fill
 (the surface colour) only while the terminal's glass had no opacity.
 
-Builds on [`agsl-effects-and-touch-latency-2026-10-22.md`](agsl-effects-and-touch-latency-2026-10-22.md)
+Builds on `agsl-effects-and-touch-latency-2026-10-22.md`
 and amends two of its decisions (see "Amendments"). Everything here is built-in AGSL picked in
 settings (its decision 4); nothing reads user shader files.
 

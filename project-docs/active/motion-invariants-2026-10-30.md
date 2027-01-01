@@ -1,6 +1,6 @@
 # Motion invariants: one owner per number, and a log that says so
 
-> Note (2026-11-17, updated 2026-11-18 for #262/#263): section 2 is rewritten against [ADR 0030](../../docs/adr/0030-pages-sides-and-the-bottom-stack.md) in step 3 of [the window restructure](window-restructure-2026-11-17.md).
+> Note (2026-11-17, updated 2026-11-18 for #262/#263): section 2 is rewritten against [ADR 0030](../../docs/adr/0030-pages-sides-and-the-bottom-stack.md) in step 3 of the window restructure (`window-restructure-2026-11-17.md`).
 
 Added to the 2026-10-30 round after the Terminal landing stutter. Its cause was a number owned twice:
 the crossing pre-sized the terminal from one formula (`travelRoomChangePx`, 670 px on pong) and the

@@ -11,9 +11,8 @@ amends: 0009's "nothing resizes on the swipe", by naming who guarantees it
 > answer (ADR 0038), and the keyboard's container has a pure answer of its own
 > (`place/KeyboardRoom`). The rule stands: one owner measures, and a slide is an input to it.
 
-_Two ADRs carry the number 0011. See also
-[0011: The launcher can wear a wallpaper of its own](0011-the-launcher-can-wear-a-wallpaper-of-its-own.md); a citation of
-ADR 0011 means whichever of the two its subject is._
+_Until 2027-01-01 the app-only wallpaper's record had this number too; it is
+[ADR 0102](0102-the-launcher-can-wear-a-wallpaper-of-its-own.md) now. Older commits may still call it 0011._
 
 ADR 0009 made the dock one dock across the wall: one set of rows, one height, and sizes linked to
 the shared layout, so nothing resizes on the swipe. In practice `TermuxActivity` assembled the

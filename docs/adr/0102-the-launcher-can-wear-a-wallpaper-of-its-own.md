@@ -3,13 +3,10 @@ status: accepted
 date: 2026-10-21
 amends: 0005 (Fancier Glass's "wallpaper set from inside the launcher" now includes a picture Android never got)
 ported: 2026-10-23 from 1.3.0-pre.2, where it is ADR 0009 (0009 and 0010 were already taken here)
+renumbered: 2027-01-01 from 0011, a number another ADR has
 ---
 
 # The launcher can wear a wallpaper of its own
-
-_Two ADRs carry the number 0011. See also
-[0011: One owner for the dock's measurements](0011-one-owner-for-the-docks-measurements.md); a citation of
-ADR 0011 means whichever of the two its subject is._
 
 Until now every wallpaper the glass could treat as the launcher's own went through Android: the
 picker set it with `WallpaperManager`, stored the system id, and the glass counted the exact copy

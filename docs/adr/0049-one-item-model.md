@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-02
 amends: 0015 §5 (a carry's drops are one pipeline over one item model; the detail moves to the spec)
 ---

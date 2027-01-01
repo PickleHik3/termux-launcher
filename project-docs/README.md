@@ -1,7 +1,7 @@
 # project-docs
 
 Developer records that code, tests or the release scripts read. User guides live in
-[`../docs/en/`](../docs/en/), decisions in [`../docs/adr/`](../docs/adr/), and the project's words in
+[`../docs/en/`](../docs/en/), decisions in [`../docs/adr/`](../docs/adr/README.md), and the project's words in
 [`../GLOSSARY-MAP.md`](../GLOSSARY-MAP.md).
 
 A finished spec is deleted, not kept: the merged commit is the record, and old specs are in git

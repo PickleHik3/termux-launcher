@@ -1,6 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-27
+amended-by: 0016 (one cell per page; a page may neighbour one of its own kind), 0020 (§3's page layouts)
 supersedes: 0008's two halves and its Start in; 0013 (each half wears its own Look)
 amends: 0009 (one chrome, dressed per page kind), 0012 (a crossing is any slide between neighbouring pages)
 ---

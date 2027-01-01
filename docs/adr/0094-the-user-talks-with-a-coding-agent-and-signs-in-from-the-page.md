@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-12-30
+amended-by: 0098 (point 1: the agents' place in the model list)
 ---
 
 # The user talks with a coding agent on the Assistant page, and signs in there

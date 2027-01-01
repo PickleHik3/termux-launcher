@@ -1,6 +1,11 @@
+---
+status: accepted (the developer, plan approved 2026-12-17)
+date: 2026-12-17
+---
+
 # 0059. Linux apps draw into buffers the host owns
 
-Date: 2026-12-17. Status: accepted (the developer, plan approved 2026-12-17). Builds on ADR 0058;
+Builds on ADR 0058;
 research: `docs/research/gpu-buffers-zero-copy-2026-12-17.md`.
 
 ## Context

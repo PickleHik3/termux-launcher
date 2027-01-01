@@ -7531,7 +7531,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             exact.lastModified(), exact.length(), width, height, storedWallpaperAppOnly());
         mWallpaperSourceFacts = facts;
         // An app-only picture set, replaced, ended or gone moves the theme's colours too (ADR
-        // 0011), and Android sends no configuration change for a picture it never got: the theme
+        // 0102), and Android sends no configuration change for a picture it never got: the theme
         // is checked wherever these are read again, after the pass that asked.
         mAccessoryRenderHandler.removeCallbacks(mWallpaperColorsCheck);
         mAccessoryRenderHandler.post(mWallpaperColorsCheck);

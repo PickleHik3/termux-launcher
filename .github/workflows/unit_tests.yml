@@ -100,6 +100,11 @@ jobs:
           fi
           exit "$code"
 
+      - name: Check the docs
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/check-docs.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
       - name: Summarise
         if: always()
         run: |

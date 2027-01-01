@@ -1,6 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-22
+amended-by: 0074 (points 1, 4 and 5 for the CRT effects), 0077 (points 1 and 5 for TFT and Starfield)
 ---
 
 # A screen effect is one layer over the screen, and each pane bends and lights its own picture

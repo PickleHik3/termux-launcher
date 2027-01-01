@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-01
 supersedes: 0015 §3's page layouts and the shared NORMAL layout
 amended-by: 0023 (status bar state, dock design, search field, drawer tile are global; Home-only and Workspace-only elements travel with their page), 0025 (§4 superseded: Display and Assistant pages wear the Terminal's layout)

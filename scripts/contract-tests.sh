@@ -4,6 +4,7 @@
 # fate, a stale settings corpus). Run them before every handoff and every merge; a scoped test run
 # alone misses them. scripts/check-translations.py runs with them, and after a changed text its list of
 # translations that stayed and places that still say the old words: read it, it fails nothing.
+# scripts/check-docs.py runs too: links, ADR numbers, the ADR index and the glossary map.
 #
 #   scripts/contract-tests.sh [--regenerate] [--build] [PATTERN...]
 #
@@ -117,6 +118,7 @@ if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad)
 PY
 grep -a -m3 -E 'error:|What went wrong' "$LOG" || true
 python3 -I scripts/check-translations.py || [ "$code" != 0 ] || code=1
+python3 -I scripts/check-docs.py || [ "$code" != 0 ] || code=1
 # A head that no longer merges is reviewed twice: before main is merged into it and after.
 if [ "$build" = 0 ] && main=$(git config claude.mainBranch); then
     clash=$(git merge-tree --write-tree --name-only --no-messages HEAD "$main" 2> /dev/null) ||

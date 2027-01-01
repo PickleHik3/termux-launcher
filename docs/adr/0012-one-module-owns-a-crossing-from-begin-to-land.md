@@ -1,6 +1,7 @@
 ---
 status: accepted
 date: 2026-10-23
+amended-by: 0030 (§3: the dock's rows travel with their side and do not morph)
 amends: 0003's amendment (the dock and keyboard travel as transforms of the wall's live offset), by naming who owns that travel; 0011's "a slide is an input", by making the slide's dress a morph
 ---
 
@@ -62,11 +63,6 @@ instead of one. It rules out travel-specific paths in the activity and a settle 
 whatever a frame needs is the module's answer, and the landing has nothing left to change. Sizes at
 rest, the Looks and One layout are unchanged. A scene's wallpaper surface is left alone. The spec
 is #139; this ticket is #140.
-
-Related: docs/adr holds two accepted ADRs numbered 0011, `0011-one-owner-for-the-docks-measurements.md`
-and `0011-the-launcher-can-wear-a-wallpaper-of-its-own.md` (the second was ported from 1.3.0-pre.2,
-where it is 0009). Neither is renamed or rewritten; cite them by file name. There is no ADR index to
-carry this note.
 
 ## Amendment (2026-11-17): the pipeline's writers act on a crossing
 

@@ -1,7 +1,7 @@
 # The keyboard model (2026-12-03)
 
 The developer's decisions from the 12-03 grilling, made against the as-built map in
-[`docs/research/keyboard-behaviour-semantics-2026-12-03.md`](../../docs/research/keyboard-behaviour-semantics-2026-12-03.md)
+`docs/research/keyboard-behaviour-semantics-2026-12-03.md`
 (event ids E*, inconsistencies I*, questions Q*). It replaces the "kept down" state of ADR 0048 section 6 and the
 tiling spec (`tiling-wall-2026-11-30.md`, kept-down text).
 

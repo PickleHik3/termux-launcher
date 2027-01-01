@@ -6,12 +6,8 @@ place drifts — which is exactly the bug that made two registered actions answe
 advertised everywhere else.
 
 Only unfinished work is listed here. For what is built, and why each decision was made, read the
-slice records instead:
-
-- `reference/terminal/terminal-modernization-status.md` — engineering overview, user-file contracts, compatibility
-  decisions, verification summary, and links to every owning record.
-- `../docs/en/Terminal_Modernization.md` — public task-oriented setup and usage guide for all
-  delivered features.
+slice records instead. Those no longer in `reference/terminal/` are in git history
+(`git log --all -- project-docs/<path>`):
 
 - `reference/terminal/action-registry-terminal-actions.md` — the registry, dispatcher, binding resolver, command
   palette, chords, user binding file, hints, search, and modal maps (the study's Phase 1–2).
@@ -98,8 +94,7 @@ Small, deliberate omissions recorded where they happened. Listed here so they ar
   carry an enum argument. `next_layout` cycling is the shipped substitute.
 - `:app:testDebugUnitTest` is green (769 tests, 109 classes, re-measured 2026-08-04). The former "48 environmental failures
   across 12 classes" baseline was a misdiagnosis — nothing in it was environmental, and 9 of the 48
-  were real assertion failures the label concealed. Fixed; see the verification section of
-  `reference/terminal/terminal-modernization-status.md` for the breakdown. Do not reintroduce an accepted-failure
+  were real assertion failures the label concealed. Fixed. Do not reintroduce an accepted-failure
   count: it launders regressions exactly the way a duplicated backlog launders unfinished scope.
 - `powerline_symbols synthesize` has no effect while `box_drawing font` is set, because
   `BoxDrawingPolicy.synthesizes()` gates on the mode before consulting the range. That is the intended

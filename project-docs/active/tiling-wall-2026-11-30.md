@@ -24,11 +24,11 @@ The developer, asked whether the pill and the new layout replace the decisions o
   of columns, two windows stackable in a column) and its consequence that `AutoPlacement` owns
   new-window placement with the halve, stack, new-column rule. §2 (where a dropped window goes) and
   Tab groups stand.
-- [`terl-window-header-2026-11-29.md`](terl-window-header-2026-11-29.md): the 56 dp header with its
+- `terl-window-header-2026-11-29.md`: the 56 dp header with its
   grip and three glass buttons.
 - [ADR 0038](../../docs/adr/0038-one-control-bar.md) §2 where it says windows carry no handles: the
   gap between windows shows a thin handle at rest.
-- [`control-bar-refinement-2026-11-29.md`](control-bar-refinement-2026-11-29.md) for the Workspace
+- `control-bar-refinement-2026-11-29.md` for the Workspace
   bar's contents and its two-row form. Its material rules stand.
 
 ## The principle
@@ -213,7 +213,7 @@ Risks:
 
 - **Memory and drawing.** A partly visible window counts as hot (`WindowResidency`), so pushed
   windows cost as much as visible ones. Whether a clipped Linux window keeps committing frames was
-  inferred, not read. Read [`docs/agents/performance.md`](../../docs/agents/performance.md) first.
+  inferred, not read. Read `docs/agents/performance.md` first.
 - **Per-bay clips** add live-backdrop carriers; measure on pong.
 - **Saved layouts** change form.
 - **Terl is off by default** in the code; the review did not check the developer's daily build.
