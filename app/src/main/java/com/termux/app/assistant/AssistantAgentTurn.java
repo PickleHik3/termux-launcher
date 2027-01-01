@@ -512,7 +512,10 @@ final class AssistantAgentTurn implements AgentLoop.Gate, AgentLoop.Listener {
     @Override
     public void onResult(@NonNull String callId, @NonNull ToolResult result) {
         runs.remove(callId);
-        String[] kept = result.error || result.ran != ToolResult.Ran.YES ? null : writesOver.remove(callId);
+        String[] over = writesOver.get(callId);
+        // A file the step took away as well, as a move does, leaves nothing to change places with.
+        boolean stands = over != null && !result.error && result.ran == ToolResult.Ran.YES && new java.io.File(over[0]).isFile();
+        String[] kept = stands ? writesOver.remove(callId) : null;
         forgetEarlier(callId);
         String left = kept == null ? "" : EarlierFiles.mark(new java.io.File(kept[0]));
         become(job -> {

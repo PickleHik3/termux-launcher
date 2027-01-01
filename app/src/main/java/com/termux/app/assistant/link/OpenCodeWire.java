@@ -297,9 +297,9 @@ final class OpenCodeWire extends AgentWire {
         return json("outcome", "cancelled");
     }
 
-    /** Whether the step is a patch: all that a model of OpenAI's has for files, and one changes several. */
+    /** Whether the step is a patch: all that a model of OpenAI's has for files, and one changes several. Another tool may be given "files" too. */
     private static boolean patches(JSONObject step) {
-        return in(step, "rawInput").has("patchText") || in(step, "rawInput").optJSONArray("files") != null;
+        return text(step, "kind").equals("edit") && (in(step, "rawInput").has("patchText") || in(step, "rawInput").optJSONArray("files") != null);
     }
 
     /**
@@ -310,36 +310,56 @@ final class OpenCodeWire extends AgentWire {
     static List<AgentCall> patch(@NonNull JSONObject asks) {
         List<String> places = new ArrayList<>();
         for (JSONObject each : list(asks.optJSONArray("locations"))) places.add(text(each, "path"));
+        List<JSONObject> files = list(in(asks, "rawInput").optJSONArray("files")), diffs = new ArrayList<>(list(asks.optJSONArray("content")));
         java.util.Set<String> left = new java.util.LinkedHashSet<>(places);
-        // Version 1 has these besides, one for each diff.
-        List<JSONObject> files = list(in(asks, "rawInput").optJSONArray("files")), diffs = list(asks.optJSONArray("content"));
-        for (JSONObject each : files) Collections.addAll(left, text(each, "filePath"), text(each, "movePath"));
+        for (JSONObject each : diffs) left.add(text(each, "path"));
         List<AgentCall> out = new ArrayList<>();
+        // Version 1 says of each file what is done to it, and has no diff of one where that does not fit the file.
+        for (JSONObject each : files) {
+            String from = text(each, "filePath"), moved = text(each, "movePath"), type = text(each, "type");
+            JSONObject diff = null;
+            for (JSONObject its : diffs) if (diff == null && text(its, "path").equals(moved.isEmpty() ? from : moved)) diff = its;
+            diffs.remove(diff);
+            left.removeAll(Arrays.asList(from, moved));
+            if (type.equals("add")) out.add(AgentCall.write(from, added(text(each, "patch"))));
+            else if (type.equals("delete")) out.add(AgentCall.command("rm -- " + AgentCall.quoted(from), null));
+            else changes(from, moved, diff, out);
+        }
         int at = 0;
-        for (int i = 0; i < diffs.size(); i++) {
-            JSONObject diff = diffs.get(i);
-            String path = text(diff, "path"), before = text(diff, "oldText"), after = text(diff, "newText"), from = "";
-            String type = files.size() == diffs.size() ? text(files.get(i), "type") : "";
+        for (JSONObject diff : files.isEmpty() ? diffs : Collections.<JSONObject>emptyList()) {
+            String path = text(diff, "path"), from = "";
             // The place a file is moved from comes before where it goes, and has no diff.
             if (at + 1 < places.size() && !places.get(at).equals(path) && places.get(at + 1).equals(path)) from = places.get(at++);
             if (at < places.size() && places.get(at).equals(path)) at++;
             left.removeAll(Arrays.asList(path, from));
-            if (!from.isEmpty()) {
-                if (!before.equals(after)) out.add(AgentCall.edit(from, changed(before, after)));
-                out.add(AgentCall.command("mv -- " + AgentCall.quoted(from) + " " + AgentCall.quoted(path), null));
-            } else if (type.isEmpty() ? diff.isNull("oldText") : type.equals("add")) {
-                // One that is to be empty is no change to version 1, which then has what stands there as both.
-                out.add(AgentCall.write(path, before.equals(after) ? "" : after));
-            } else if (type.isEmpty() ? after.isEmpty() : type.equals("delete")) {
-                out.add(AgentCall.command("rm -- " + AgentCall.quoted(path), null));
-            } else {
-                out.add(AgentCall.edit(path, changed(before, after)));
-            }
+            if (!from.isEmpty()) changes(from, path, diff, out);
+            else if (diff.isNull("oldText")) out.add(AgentCall.write(path, text(diff, "newText")));
+            else if (text(diff, "newText").isEmpty()) out.add(AgentCall.command("rm -- " + AgentCall.quoted(path), null));
+            else changes(path, "", diff, out);
         }
         // What it does to these is not said, and they are asked about.
         left.remove("");
         for (String path : left) out.add(AgentCall.edit(path, "", ""));
         return out;
+    }
+
+    /** The change of the file at {@code path}, and where it goes, "" for nowhere. {@code diff}: null where nothing is said of it. */
+    private static void changes(String path, String moved, @Nullable JSONObject diff, List<AgentCall> into) {
+        String before = diff == null ? "" : text(diff, "oldText"), after = diff == null ? "" : text(diff, "newText");
+        if (moved.isEmpty() || diff == null || !before.equals(after)) into.add(AgentCall.edit(path, changed(before, after)));
+        if (!moved.isEmpty()) into.add(AgentCall.command("mv -- " + AgentCall.quoted(path) + " " + AgentCall.quoted(moved), null));
+    }
+
+    /** All that a new file has, by its {@code patch}: a diff is made of what stands there, which goes. */
+    private static String added(String patch) {
+        StringBuilder out = new StringBuilder();
+        boolean text = false;
+        for (String line : patch.split("\n", -1)) {
+            text |= line.startsWith("@@");
+            if (text && line.startsWith("+")) out.append(line, 1, line.length()).append('\n');
+            else if (text && line.startsWith("\\") && out.length() > 0) out.setLength(out.length() - 1);
+        }
+        return out.toString();
     }
 
     /** Of two whole texts, the lines from the first that differs to the last. */

@@ -417,6 +417,9 @@ public class OtherAgentsTest {
         word = AssistantApprovals.Answer.REFUSE;
         assertNull("the user said no", writes(own, "write " + file + " four").earlier);
         assertEquals("three", text(file));
+        word = AssistantApprovals.Answer.RUN;
+        assertNull("it stands there no more", writes(own, "write " + file + " away").earlier);
+        assertFalse(file.exists());
         assertEquals("nothing is kept for these", kept, new File(root, String.valueOf(own)).list().length);
     }
 

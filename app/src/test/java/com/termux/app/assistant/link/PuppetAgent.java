@@ -148,7 +148,11 @@ public final class PuppetAgent implements AgentLink.Starter {
                     String[] both = what.split(" ");
                     File file = both[0].startsWith("/") ? new File(both[0]) : new File(folder, both[0]);
                     words(step("Write", new JSONObject().put("file_path", file.getPath()).put("content", both[1]),
-                        () -> Files.write(file.toPath(), both[1].getBytes(StandardCharsets.UTF_8))));
+                        () -> {
+                            // As a step that changes a file and moves it.
+                            if (both[1].equals("away")) Files.delete(file.toPath());
+                            else Files.write(file.toPath(), both[1].getBytes(StandardCharsets.UTF_8));
+                        }));
                     return true;
                 case "slip":
                     String[] slips = what.split(" ");

@@ -260,15 +260,37 @@ public class AgentLinkTest {
         String update = diff("a.txt", "'1\\n2\\n3\\n'", "'1\\ntwo\\n3\\n'"), gone = diff("gone.txt", "'x'", "''");
         assertEquals("a line OpenCode passes over", "edit a.txt 2>two|, bash rm -- gone.txt",
             asks("a.txt gone.txt", "{'filePath':'a.txt','type':'update'},{'filePath':'gone.txt','type':'delete'}", update, gone));
-        assertEquals("version 1 empties the file here", "write a.txt ", asks("a.txt", "{'filePath':'a.txt','type':'add'}", diff("a.txt", "'1'", "'1'")));
+        assertEquals("version 1 empties the file here", "write a.txt ", asks("a.txt", "{'filePath':'a.txt','type':'add','patch':'--- a.txt\\n+++ a.txt\\n'}", diff("a.txt", "'1'", "'1'")));
+        assertEquals("its diff keeps what stood there, and the file does not", "write a.txt over|+2",
+            asks("a.txt", "{'filePath':'a.txt','type':'add','patch':'--- a.txt\\n+++ a.txt\\n@@ -0,0 +1,2 @@\\n+over\\n++2\\n\\\\ No newline at end of file\\n'}", diff("a.txt", "'1'", "'over\\n+21'")));
+        assertEquals("one without a diff is not the old place of the next", "edit x.txt >, edit y.txt 2>two|",
+            asks("x.txt y.txt", "{'filePath':'x.txt','type':'update'},{'filePath':'y.txt','type':'update'}", diff("y.txt", "'1\\n2\\n'", "'1\\ntwo\\n'")));
+        assertEquals("edit a.txt 2>two|, bash mv -- a.txt b.txt", asks("a.txt b.txt", "{'filePath':'a.txt','movePath':'b.txt','type':'move'}", diff("b.txt", "'1\\n2\\n'", "'1\\ntwo\\n'")));
         assertEquals("a new one in the place of another", "write a.txt over|", asks("a.txt", "", diff("a.txt", "null", "'over\\n'")));
         assertEquals("write new.txt , bash rm -- empty.txt", asks("new.txt empty.txt", "", diff("new.txt", "null", "''"), diff("empty.txt", "''", "''")));
         assertEquals("a move among others", "write b.txt 1, bash mv -- a.txt 'c d.txt', bash rm -- gone.txt",
             asks("b.txt,a.txt,c d.txt,gone.txt", "", diff("b.txt", "null", "'1'"), diff("c d.txt", "'1'", "'1'"), gone));
         assertEquals("the same file twice", "edit a.txt 2>two|, edit a.txt 1|>", asks("a.txt", "", update, diff("a.txt", "'1\\n2\\n'", "'2\\n'")));
-        assertEquals("one with no word on what is done to it", "edit a.txt 2>two|, edit b.txt >, edit c.txt >",
-            asks("a.txt b.txt", "{'filePath':'c.txt'}", update).replace("2|>", "2>"));
+        assertEquals("one with no word on what is done to it", "edit c.txt >, edit a.txt >, edit b.txt >", asks("a.txt b.txt", "{'filePath':'c.txt'}", update));
+        assertEquals("edit a.txt 2>two|, edit b.txt >", asks("a.txt b.txt", "", update));
         assertEquals("", asks("", ""));
+    }
+
+    /** A tool of the user's own may be given files as well: it is told and asked about as any other. */
+    @Test
+    public void anotherToolWithFilesIsNoPatch() throws Exception {
+        TapedAgent tape = new TapedAgent("opencode1-patch").with("\"kind\":\"edit\"", "\"kind\":\"other\"").with("\"patchText\":", "\"files\":[{\"path\":\"secret.txt\"}],\"note\":");
+        tape.version = "1.19.4";
+        List<String> told = new ArrayList<>();
+        Notes notes = new Notes(true) {
+            @Override public void begins(@NonNull String id, @NonNull AgentCall call) {
+                super.begins(id, call);
+                told.add(call.line);
+            }
+        };
+        link(CodingAgent.OPENCODE, tape, "fake/gpt-5.2").turn("PATCH the files", notes);
+        assertTrue(told.get(0), told.get(0).contains("secret.txt"));
+        assertEquals("told before it asks", Arrays.asList("begins  ", "asks  ", "ends"), notes.events.subList(0, 3));
     }
 
     private static String diff(String path, String before, String after) {
