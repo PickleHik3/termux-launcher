@@ -20,8 +20,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * The launcher's sound server, decided without running anything: stepping aside for a user's own
- * setup, the restart cap (3), the files it writes and when it may rewrite them
- * (2, 4, 5, 9), and the proot artwork mapping (11).
+ * setup, the restart cap, the files it writes and when it may rewrite them, and the proot artwork mapping.
  */
 public class SoundPolicyTest {
 
