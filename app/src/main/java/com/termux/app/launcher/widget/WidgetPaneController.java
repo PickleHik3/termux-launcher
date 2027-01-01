@@ -2592,10 +2592,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (result == LauncherWidgetHostController.AddResult.REMOVE_FAILED) {
             pane.showNotice(pane.getContext().getString(R.string.widget_remove_failed));
         }
-        // The wall was emptied because nothing on it could be reconnected. One sentence for the
-        // whole wall, and the reconciliation that emptied it cannot say this twice: there is
-        // nothing left to lose.
-        if (result == LauncherWidgetHostController.AddResult.WALL_RESET) {
+        // Android knew none of its widgets any more, so they went together: one sentence for all of them. It is
+        // not said twice, as there is nothing left to lose.
+        if (result == LauncherWidgetHostController.AddResult.WIDGETS_LOST) {
             pane.showNotice(pane.getContext().getString(R.string.widget_wall_reset));
         }
     }
@@ -5293,7 +5292,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             case DECLINED: return pane.getContext().getString(R.string.widget_add_failed);
             case NO_SPACE: return pane.getContext().getString(R.string.widget_grid_full);
             case REMOVE_FAILED: return pane.getContext().getString(R.string.widget_remove_failed);
-            case WALL_RESET: return pane.getContext().getString(R.string.widget_wall_reset);
+            case WIDGETS_LOST: return pane.getContext().getString(R.string.widget_wall_reset);
             default: return pane.getContext().getString(R.string.widget_add_failed);
         }
     }
