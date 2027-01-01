@@ -26859,13 +26859,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!home && mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();
         // The wall never left Home under the Workspace, so its settle does not bring the cards.
         if (home && !fromHome) showNoticesOnHomeArrival();
+        // Nor does it tell of a page Home was turned to out of sight: the keyboard is that page's from here on.
+        if (home && !fromHome) mResting.turnTo(mHomeSeam.pageInFront());
         if (mInAppKeyboard == null) return;
         // Up, or already parked for a hardware keyboard: Home's arrival makes either away for Home,
         // so unplugging on Home brings nothing back until the Workspace returns.
         boolean up = mInAppKeyboard.isVisible() || mInAppKeyboard.owner().away()
             == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away.HARDWARE;
-        if (com.termux.app.controlbar.TrmxKeyboardRest.downOnHomeCommitted(fromHome, home, up,
-                aiPagePlace().besideWorkspace() && keyboardIsYours())) {
+        boolean assistantKeeps = aiPagePlace().besideWorkspace() && keyboardIsYours();
+        if (com.termux.app.controlbar.TrmxKeyboardRest.downOnHomeCommitted(fromHome, home, up, assistantKeeps)) {
             mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_ARRIVED,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
@@ -26873,6 +26875,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_LEFT,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
+        } else if (home && !fromHome && assistantKeeps) {
+            mInAppKeyboard.onOwnerEvent(KeyboardOwner.Event.ASSISTANT_ARRIVED, TermuxInAppKeyboard.ShowReason.RETURN,
+                TermuxInAppKeyboard.HideReason.USER_EVENT);
         }
     }
 
