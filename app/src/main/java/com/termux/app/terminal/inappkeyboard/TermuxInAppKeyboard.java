@@ -825,6 +825,11 @@ public final class TermuxInAppKeyboard {
         show(reason, reason == null ? null : KeyboardOwner.raiserFor(reason));
     }
 
+    /** A terminal you just opened is there to type into: yours, as if you had tapped it. A hardware keyboard keeps it down. */
+    public void showForNewTerminal() {
+        show(ShowReason.TEXT_ENTRY, KeyboardOwner.Raiser.USER);
+    }
+
     /** {@link #show}, naming {@code raiser} to the owner (null: a parked keyboard's own return). */
     private void show(ShowReason reason, @Nullable KeyboardOwner.Raiser raiser) {
         if (!mEnabled || mDestroyed)

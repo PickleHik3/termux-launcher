@@ -13597,6 +13597,31 @@ public class TilingDesktopTest {
         return desktop.assistantStandsBy() == 0 ? "A" : "A" + desktop.assistantStandsBy();
     }
 
+    /** Seen on a phone on 2027-01-01: from the Assistant beside Workspace 2 on, Home came in without its Floats. */
+    @Test public void homesFloatsAreThereWhenTheAssistantBesideAnyWorkspaceTurnsToHome() throws Exception {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        TilingDesktop desktop = besideTheAssistant(4, 3);
+        long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        for (int by = 1; by <= 4; by++) {
+            assertTrue(desktop.goToLevel(by));
+            idle();
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(5));
+            desktop.onRoomChanged();
+            assertTrue(desktop.goToAssistant());
+            idle();
+            assertEquals("A" + by, inFront(desktop));
+            host.turnToHome(true);
+            TilingDesktopView.FloatFrame shown = ((TilingDesktopView) desktop.view()).floatFrameOf(id);
+            assertNotNull("as Home comes in, from beside Workspace " + by, shown);
+            assertSame(host.homeLayer, shown.getParent());
+            idle();
+            assertEquals("H", inFront(desktop));
+            assertNotNull("and stays", ((TilingDesktopView) desktop.view()).floatFrameOf(id));
+        }
+    }
+
     @Test public void theAssistantComesInFromTheLeftOfAWorkspaceAndGoesBackThere() throws Exception {
         TilingDesktop desktop = besideTheAssistant(4, 3);
         TilingDesktopView view = (TilingDesktopView) desktop.view();
