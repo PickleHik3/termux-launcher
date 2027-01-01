@@ -1907,6 +1907,8 @@ public final class WidgetPaneView extends FrameLayout
             @Override public void onAnimationEnd(Animator animation) {
                 if (contentSettle != animation) return;
                 contentSettle = null;
+                // The last frame was still the slide's: whoever follows the page hears that it rests now.
+                if (listener != null) listener.onContentShifted();
                 runAfterSettle();
             }
         });
