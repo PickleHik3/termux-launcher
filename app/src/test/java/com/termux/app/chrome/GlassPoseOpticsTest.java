@@ -8,8 +8,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * How glass answers its page's pose (#318; the maths of the experiment 8bafff2d0's
- * GlassRealOptics, folded in on the physical slab): every term against the turn and the scale,
+ * How glass answers its page's pose (#318): every term against the turn and the scale,
  * nothing at rest, and the debug property's numbers.
  */
 public class GlassPoseOpticsTest {

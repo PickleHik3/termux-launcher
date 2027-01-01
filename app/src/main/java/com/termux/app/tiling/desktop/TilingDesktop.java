@@ -152,8 +152,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
         /**
          * Runs {@code close} at once, or after the user agrees when {@code shell} runs a program
-         * other than itself (v1's pane close prompt), the question standing over {@code over}
-         * (the pane on screen; null: the screen's middle).
+         * other than itself (the pane close prompt), the question standing over {@code over} (the
+         * pane on screen; null: the screen's middle).
          */
         void confirmClose(@NonNull TerminalSession shell, @Nullable android.graphics.Rect over,
                           @NonNull Runnable close);
@@ -372,7 +372,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Nullable private Windows.Edge mGapEdge;
     @Nullable private Windows.Drag mGapDrag;
     /**
-     * The running gap drag, worked out as it began ({@link GapPreview}): each move shows the frames
+     * The running gap drag, worked out as it began: each move shows the frames
      * moved and cut by its travel alone, no state, no allocation, no layout (ADR 0019, round 3);
      * the release makes the change once.
      */
@@ -460,9 +460,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         String copy = sProcessCopy;
         mStartedCold = copy == null;
         TilingDesktopStore.Saved saved = copy != null ? TilingDesktopStore.decode(copy) : store.load();
-        // Home is one level of the stack; paging among its pages stays v1's Home's own, and the
-        // stack keeps a page per Home page, by its id, for their Floats. Pages not known yet keep
-        // the saved ones.
+        // Home is one level of the stack; paging among its pages is the wall's own, and the stack
+        // keeps a page per Home page, by its id, for their Floats. Pages not known yet keep the
+        // saved ones.
         int homePages = !hasHome ? 0 : Math.max(1, saved != null ? saved.stack.homePageCount() : 1);
         if (saved != null) {
             mStack = saved.stack;
@@ -1973,7 +1973,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!pane.isPinned()) toggleFrontPin();
     }
 
-    /** Whether {@code shell} is a pane's of this desktop, shown or parked: v1 leaves it alone. */
+    /** Whether {@code shell} is a pane's of this desktop, shown or parked: nothing else touches it. */
     public boolean claimsShell(@Nullable TerminalSession shell) {
         return shell != null && shell.mHandle != null && mShells.containsValue(shell.mHandle);
     }
@@ -2219,8 +2219,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * A tap on Home beside its Floats (v1's float layer heard it and let the focus go): the
-     * Float that had it keeps none, so nothing gives it back until it is pressed again.
+     * A tap on Home beside its Floats (Home's float layer heard it and let the focus go): the Float
+     * that had it keeps none, so nothing gives it back until it is pressed again.
      */
     public void onTapBesideHomeFloats() {
         if (mDestroyed || isWorkspaceInFront()) return;
@@ -3514,7 +3514,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mPictures.release();
         if (sLive == this) sLive = null;
         mHandler.removeCallbacksAndMessages(null);
-        // The windows' routes and the area budget go with the desktop: v1's glass is unbounded.
+        // The windows' routes and the area budget go with the desktop: the other glass is
+        // unbounded.
         com.termux.app.glass.GlassService glass = com.termux.app.glass.GlassService.of(mView);
         if (glass != null) {
             glass.setRoutes(GLASS_OWNER, Collections.<String, com.termux.app.glass.GlassRegistry.Routing>emptyMap());
@@ -3582,9 +3583,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * A shell ended ({@code TerminalHost.onShellFinished}, before v1 drops anything). A parked
-     * window's shell has no pane for v1's finish path to close, so its window closes here; a
-     * shown pane's closes through {@link #onHostedShellEnded}. True when it was a parked one.
+     * A shell ended ({@code TerminalHost.onShellFinished}, before the terminal host drops
+     * anything). A parked window's shell has no pane for the terminal host's finish path to close,
+     * so its window closes here; a shown pane's closes through {@link #onHostedShellEnded}. True
+     * when it was a parked one.
      */
     public boolean onShellFinished(@NonNull TerminalSession shell) {
         long id = paneOfShell(shell);
@@ -3597,7 +3599,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     // ---- input -----------------------------------------------------------------------------------
 
-    /** One of v1's tools ({@link TilingInput#forTool}); true when the stack took it. */
+    /** One of the tools ({@link TilingInput#forTool}); true when the stack took it. */
     public boolean onTool(@Nullable String tool) {
         // A number past the Workspaces there are, or a send with no pane, is declined, not
         // taken silently: the caller says so (#439).
@@ -5050,8 +5052,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Closes the focused pane and its shell, asking first as v1's pane close does when the
-     * shell runs a program ({@link Host#confirmClose}); an idle or ended shell closes at once.
+     * Closes the focused pane and its shell, asking first when the shell runs a program ({@link
+     * Host#confirmClose}); an idle or ended shell closes at once.
      */
     private void closeFocused() {
         if (!isWorkspaceInFront()) return;

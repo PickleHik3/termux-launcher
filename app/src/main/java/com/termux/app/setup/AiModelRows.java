@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The AI card page's rows, ticks, footer and sizes (moved from the old welcome card).
+ * The AI card page's rows, ticks, footer and sizes.
  *
  * <p>Built on {@link TaiTierPolicy#welcomeRows}, which owns the rows and the fixed preselection;
  * this adds what the card needs around them: names, sizes, the one plain line, what is already

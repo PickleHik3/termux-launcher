@@ -18,11 +18,12 @@ import java.util.Locale;
 
 /**
  * What still reads the older look grid, as registry ids: {@code look.<property>} is Global's value
- * ({@code look.depth}), {@code look.status.<opacity|blur>} the old status bar's own, and {@code
- * look.background.dim} the Terminal's Background. The Look, the Dock, the keyboard
- * and the windows are {@link TrmxLookSettingsAdapter}'s, which answers first. Nothing is declared per property:
- * every read and save is a {@code launcherctl look} request answered by {@link LookCommand}, so
- * the clamps, the element rules and the refusals are that verb's, word for word.
+ * ({@code look.depth}), {@code look.status.<opacity|blur>} the status bar's own, which nothing
+ * draws, and {@code look.background.dim} the Terminal's Background. The Look, the Dock, the
+ * keyboard and the windows are {@link TrmxLookSettingsAdapter}'s, which answers first. Nothing is
+ * declared per property: every read and save is a {@code launcherctl look} request answered by
+ * {@link LookCommand}, so the clamps, the element rules and the refusals are that verb's, word for
+ * word.
  *
  * <p>Values are text in the verb's own words, trimmed to what a setter takes back: a blur is its
  * stop ({@code 3}, not {@code 3 (8dp)}).</p>

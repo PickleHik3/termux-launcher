@@ -9,12 +9,11 @@ import java.util.List;
 /**
  * Which Home terminal has focus, and why it changed, pure. One record, one writer: everything that
  * moves focus asks here with a {@link Cause}, and every reader hears one {@link Change} that
- * carries it (the pattern of ADR 0056, applied to focus). A terminal of a Classic window holds
- * none of this: while {@link #focused()} is null, Home or a window has the keyboard.
+ * carries it (the pattern of ADR 0056, applied to focus). While {@link #focused()} is null, Home or
+ * a window has the keyboard.
  *
  * <p>The record names a terminal by its {@link Target}: the {@link HostedOwner} of a hosted
- * terminal (a Workspace pane, a Terminal widget), or the token of a free Home Float (Classic,
- * retiring). Nothing here reads a view or a window.</p>
+ * terminal (a Workspace pane, a Terminal widget), or the token of a free Home Float. Nothing here reads a view or a window.</p>
  *
  * <p>What the in-app keyboard does when focus is given up is not decided here: the host feeds the
  * release to the keyboard's owner as the event {@code KeyboardOwner.eventFor(cause)} names, and

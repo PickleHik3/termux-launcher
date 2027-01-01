@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * The sizes are one document shared by every kind (ADR 0020 §1), so a page change never resizes
- * the keyboard, the dock or the strip. Replaces PlaceLayoutLinkedKeysTest.
+ * the keyboard, the dock or the strip.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)

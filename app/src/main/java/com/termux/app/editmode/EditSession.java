@@ -74,7 +74,7 @@ public final class EditSession {
         String AZ_LEFT = "left";
         String AZ_RIGHT = "right";
         String AZ_BOTTOM = "bottom";
-        /** {@link #azEdge} only: v1's top edge, which no chip offers. */
+        /** {@link #azEdge} only: the top edge, which no chip offers. */
         String AZ_TOP = "top";
         String LABEL_DEFAULT = "default";
         String LABEL_LARGE = "large";

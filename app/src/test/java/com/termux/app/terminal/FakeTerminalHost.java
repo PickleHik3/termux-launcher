@@ -591,7 +591,7 @@ class FakeTerminalHost implements TerminalHost {
     /** The one tool the tiling desktop takes, or null while it is off. */
     @Nullable String tilingTakes;
 
-    /** The stack's windows the window routes read under Trmx; null for v1's row. */
+    /** The stack's windows the window routes read; null for none. */
     @NonNull TrmxPanes trmxPanes = TrmxPanes.NONE;
 
     @Override @NonNull public TrmxPanes trmxPanes() {

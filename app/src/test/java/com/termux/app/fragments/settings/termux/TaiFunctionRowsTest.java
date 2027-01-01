@@ -492,7 +492,7 @@ public class TaiFunctionRowsTest {
         TaiFunctionModels.Resolution resolution = models(env(12, 34, GpuPath.YES)).resolve(TaiFunction.TIDY_DICTATION);
         // The fake prints the message name; the real line lower-cases the without-model end ("raw text").
         assertEquals("CHAIN[" + E4B + " → raw_text]", TaiFunctionRows.chainLine(resolution.chain, LABELS, false));
-        // Search falls back to the other EmbeddingGemma 2 file, then the v1 300M.
+        // Search falls back to the other EmbeddingGemma 2 file, then EmbeddingGemma 300M.
         assertEquals("CHAIN[" + TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_270M_ID + " → " + TaiModelCatalog.EMBEDDING_GEMMA_300M_ID + "]",
             TaiFunctionRows.chainLine(models(env(12, 34, GpuPath.YES)).resolve(TaiFunction.EMBEDDINGS).chain, LABELS, false));
         // Where Tidy dictation kept its online stand-in, the line names it first.

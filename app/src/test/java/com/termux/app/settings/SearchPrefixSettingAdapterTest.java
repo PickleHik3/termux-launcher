@@ -16,7 +16,7 @@ import java.util.Collections;
 
 /**
  * Workspace › Search: the app search prefix and Open the only match, as registry settings that keep
- * v1's keys and v1's reading (a blank prefix is the default {@code %}).
+ * the preference's keys and reading (a blank prefix is the default {@code %}).
  */
 public class SearchPrefixSettingAdapterTest {
 

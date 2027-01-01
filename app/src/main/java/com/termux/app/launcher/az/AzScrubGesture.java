@@ -159,11 +159,10 @@ public final class AzScrubGesture {
      * ungated view metrics the anchor arithmetic and the row-height thresholds use, which is why
      * they are passed separately rather than read off {@link #azRow}.
      *
-     * <p>{@link #trackSign} is the one thing that was an assumption rather than a measurement: the
-     * matches used to be <em>always</em> on the away side of the letters, because the letters were
-     * always the dock's row with the pinned apps directly above them. It is
-     * {@link AzScrubGesture#FAN_SIGN} now, so the row may stand anywhere in the edge's
-     * stack, on either side of the letters, and every threshold below still points at it.
+     * <p>{@link #trackSign} is which side of the letters the matches are on: the letters can stand
+     * anywhere, so it is worked out and never assumed. It is {@link AzScrubGesture#FAN_SIGN} now,
+     * so the row may stand anywhere in the edge's stack, on either side of the letters, and every
+     * threshold below still points at it.
      */
     public static final class Geometry {
 

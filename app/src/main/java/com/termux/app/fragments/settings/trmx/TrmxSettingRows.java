@@ -26,8 +26,8 @@ import java.util.Map;
 
 /**
  * The rows of a Trmx group page, built from the tree: a setting row from its declaration (a switch
- * for on or off, segments for two or three choices, a list for more, a slider for a number), a
- * link as a row that opens v1's page, a heading as a section. Rows are keyed by registry id, so
+ * for on or off, segments for two or three choices, a list for more, a slider for a number), a link
+ * as a row that opens a page of its own, a heading as a section. Rows are keyed by registry id, so
  * the page's data store saves each through the registry.
  */
 final class TrmxSettingRows {
@@ -46,9 +46,9 @@ final class TrmxSettingRows {
     }
 
     /**
-     * Adds {@code group}'s rows to {@code screen}, under their headings. {@code homeRows} is v1's
-     * Home page inflated, whose rows a {@link TrmxSettingsTree.Item.Kind#HOME_ROW} takes; null for
-     * a group with none.
+     * Adds {@code group}'s rows to {@code screen}, under their headings. {@code homeRows} is {@code
+     * home_preferences.xml} inflated, whose rows a {@link TrmxSettingsTree.Item.Kind#HOME_ROW}
+     * takes; null for a group with none.
      */
     static void addRows(@NonNull Context context, @NonNull PreferenceGroup screen,
                         @NonNull TrmxSettingsTree.Group group, @NonNull SettingsRegistry registry,
@@ -92,9 +92,9 @@ final class TrmxSettingRows {
     }
 
     /**
-     * v1's Home row {@code item} names, taken from the inflated Home page and saved where v1 saves
-     * it (the page's own store, which hands Home's keys to {@code HomeSettings} and the terminal
-     * swipe to the terminal store). Null when the page has no such row.
+     * The Home row {@code item} names, taken from the inflated Home page and saved through that
+     * page's own store (which hands Home's keys to {@code HomeSettings} and the terminal swipe to
+     * the terminal store). Null when the page has no such row.
      */
     @Nullable
     private static Preference homeRow(@NonNull Context context, @NonNull TrmxSettingsTree.Item item,
@@ -176,7 +176,7 @@ final class TrmxSettingRows {
         return row;
     }
 
-    /** Clears the learned app-use ranking after asking, as v1's App search page did. */
+    /** Clears the learned app-use ranking after asking. */
     private static void confirmResetUsageRanking(@NonNull Context context) {
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
             .setTitle(R.string.termux_app_launcher_reset_usage_ranking_confirm_title)

@@ -242,9 +242,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     TerminalView mTerminalView;
 
-    // ---- Split-pane model ----
-    // A "tab" = one primary session, the unit the sessions drawer lists. Each tab owns a recursive
-    // binary pane tree (tmux-style, unlimited splits) managed by mPaneController. Non-primary pane
+    // ---- Split-pane model ---- A "tab" = one primary session. Each tab owns a recursive binary
+    // pane tree (tmux-style, unlimited splits) managed by mPaneController. Non-primary pane
     // sessions are not listed.
     /** Recursive pane-tree engine; source of truth for panes/windows. */
     private com.termux.app.terminal.TerminalPaneController mPaneController;
@@ -478,7 +477,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What every desktop shell tells: its mark and its foreground. Null without the desktop. */
     @Nullable private com.termux.app.terminal.shellwatch.ShellWatch mShellWatch;
-    /** Built once; read live by the notice pill and the sessions drawer. */
+    /** Built once; read live by the notice pill and the sheets. */
     @Nullable private TerminalDress.Source mTerminalDressSource;
     /** Runs a bare Super tap's search toggle after the key event is done (#435). */
     private final Handler mSuperTapHandler = new Handler(Looper.getMainLooper());
@@ -2429,8 +2428,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * What the terminal is wearing, for everything the launcher draws on top of it: the notice pill
-     * and the sessions drawer read the same numbers, so the two can never disagree about the radius
-     * or the fill.
+     * and the sheets read the same numbers, so they never disagree about the radius or the fill.
      */
     @NonNull
     private TerminalDress.Source terminalDressSource() {
@@ -10475,10 +10473,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The bar settled somewhere new (a form or rest changed: back on Home), or what held it let
-     * go (the drawer, the Surface editor, the Dock editor, which may hand back a bar of the same
-     * layout and so move nothing): a grouped side column ends above it again. Compares before
-     * it sets.
+     * The bar settled somewhere new (a form or rest changed: back on Home), or what held it let go
+     * (the drawer, the Dock editor, which may hand back a bar of the same layout and so move
+     * nothing): a grouped side column ends above it again. Compares before it sets.
      */
     void placeAzColumnOverBar() {
         FrameLayout host = findViewById(R.id.place_az_bar_host);
@@ -24395,7 +24392,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!(pages instanceof android.widget.RelativeLayout) || bottomStack == null
             || bottomStack.getParent() != pages) return;
         android.widget.RelativeLayout host = (android.widget.RelativeLayout) pages;
-        // The Start in chosen under v1 lives in the wall's pages: Trmx takes it over once.
+        // The Start in the wall's pages hold: Trmx takes it over once.
         com.termux.app.upgrade.TrmxUpgrade.carryStartInOnce(this, mPreferences);
         mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
@@ -26660,7 +26657,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openDrawer() {
-            // The sheet: v1's Default drawer over the place in front, ending above the bar.
+            // The sheet: the drawer over the place in front, ending above the bar.
             mSheets.openAppDrawerFromHome();
         }
 
@@ -27022,9 +27019,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Home's row as the tiling desktop asks about it and moves it. */
     private final com.termux.app.tiling.desktop.HomeRow mHomeRow = new com.termux.app.tiling.desktop.HomeRow() {
         @Override public void moveHome(float travel, @NonNull com.termux.app.tiling.StackStep step) {
-            // Home is v1's content column: it goes up by its own height (its bottom reaches under
-            // the control bar), so nothing of it jumps at the end of the slide. A translation each
-            // step; away, it is INVISIBLE too (no focus into a Home off the screen), set on change.
+            // Home's content column goes up by its own height (its bottom reaches under the control
+            // bar), so nothing of it jumps at the end of the slide. A translation each step; away,
+            // it is INVISIBLE too (no focus into a Home off the screen), set on change.
             View column = findViewById(R.id.terminal_content_column);
             if (column == null) return;
             // Sideways as far as the window is wide, where the Assistant's sheet reaches: the Workspaces' pages
@@ -27054,12 +27051,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mPaneWallController != null) mPaneWallController.goToHomePageAt(mHomeSeam.index(), slide && isVisible());
         }
 
-        // Home pages' Floats (#421) stand in v1's own float layer, carried with Home's pages.
+        // Home pages' Floats (#421) stand in Home's own float layer, carried with Home's pages.
         @Override @Nullable public ViewGroup homeFloatLayer() {
             return mPaneController == null ? null : mPaneController.homeFloatLayer();
         }
 
-        // By id, as v1's floats keep their page (homePageId): a page removed or moved keeps its Floats.
+        // By id (homePageId): a page removed or moved keeps its Floats.
         @Override @NonNull public java.util.List<Integer> homePageIds() {
             return wallPages().homePageIdsForRepository();
         }

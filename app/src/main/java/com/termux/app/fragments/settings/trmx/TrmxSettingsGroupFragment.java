@@ -208,7 +208,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         mBuiltWith = values(context);
     }
 
-    /** Whether this group builds any of v1's Home rows (Gestures does). */
+    /** Whether this group builds any of Home's rows (Gestures does). */
     private boolean hasHomeRows() {
         for (TrmxSettingsTree.Item item : TrmxSettingsTree.items(group())) {
             if (item.kind == TrmxSettingsTree.Item.Kind.HOME_ROW) return true;
@@ -309,7 +309,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         return row;
     }
 
-    /** Notification dots switched on without notification access ask for it, as v1's row does. */
+    /** Notification dots switched on without notification access ask for it. */
     private void askForNotificationAccess(@NonNull PreferenceScreen screen, @NonNull Context context) {
         Preference dots = screen.findPreference(SettingDeclarations.NOTIFICATION_DOTS.id);
         if (dots == null) return;

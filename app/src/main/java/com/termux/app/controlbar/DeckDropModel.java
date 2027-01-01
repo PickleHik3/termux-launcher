@@ -7,11 +7,11 @@ import com.termux.app.launcher.items.carry.DockReorderPolicy;
  * An app icon carried over Home's App deck under Trmx: one carried in from Home or the app drawer,
  * or one of the deck's own pins lifted off it. It answers where the icons on the page in view
  * stand while the gap is open, which way a rest at either end turns the page, and where in the
- * pin list the icon lands when it is let go. The timing and the parting are v1's dock row's
- * ({@link DockReorderPolicy}), the page spill and the edge turns {@link DockDropPolicy}'s. A rest
- * on the middle of a pin that can take the carried app ({@link #begin}'s {@code mergeable}) arms it
- * to take the app as a folder, as Home's icons do; a release then answers -1 and
- * {@link #mergeTarget} names the pin.
+ * pin list the icon lands when it is let go. The timing and the parting are {@link
+ * DockReorderPolicy}'s, the page spill and the edge turns {@link DockDropPolicy}'s. A rest on the
+ * middle of a pin that can take the carried app ({@link #begin}'s {@code mergeable}) arms it to
+ * take the app as a folder, as Home's icons do; a release then answers -1 and {@link #mergeTarget}
+ * names the pin.
  *
  * <p>Pure: positions are the deck's own ({@link AppDeckLayout.Geometry}), times are passed in. One
  * instance serves every carry; {@link #begin} starts the next.

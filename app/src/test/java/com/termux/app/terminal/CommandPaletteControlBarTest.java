@@ -155,9 +155,8 @@ public class CommandPaletteControlBarTest {
     }
 
     /**
-     * Review P2: under Trmx the glass is the glass service's panel whatever it is granted; v1's
-     * frost (its own radius) is never asked for, and the stored frame stands beneath at Global's
-     * blur without putting the panel's surface away.
+     * The glass is the glass service's panel whatever it is granted, and the stored frame stands
+     * beneath at Global's blur without putting the panel's surface away.
      */
     @Test
     public void theStoredFrameStandsAtGlobalsBlurAndNeverClosesThePanel() {
@@ -179,7 +178,7 @@ public class CommandPaletteControlBarTest {
             host.viewRoot.findViewById(R.id.command_palette_blur).getVisibility());
         palette.dismissImmediately();
 
-        // v1's palette (no material off Trmx) keeps v1's frost.
+        // A palette with no material keeps its own frost.
         trmx.material = null;
         palette.show();
         assertEquals(1, host.v1FrostCalls);
@@ -238,8 +237,8 @@ public class CommandPaletteControlBarTest {
         RecordingTrmxHost trmx = new RecordingTrmxHost();
         palette.setTrmxHost(trmx);
 
-        // Emulator, 094beada9: a printable key on Trmx's Home (keyboard not "always on", a v1
-        // setting) went past the palette into the hidden shell.
+        // A printable key on Trmx's Home (keyboard not "always on") went past the palette into the
+        // hidden shell.
         assertTrue(CommandPaletteHomeTyping.offer('g', false, true, false, palette));
         assertTrue(palette.isOpen());
         assertEquals("g", palette.query());

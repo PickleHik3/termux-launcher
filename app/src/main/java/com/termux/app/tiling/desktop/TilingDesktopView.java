@@ -82,9 +82,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The tiling desktop's Workspaces on screen (#418): one page per live Workspace, stacked below
- * Home, which is v1's Home underneath this view. Each page holds its panes' frames on a strip
- * that scrolls sideways; a frame is a {@link HostedFloatSlot} the pane controller draws a shell in.
+ * The tiling desktop's Workspaces on screen: one page per live Workspace, stacked below Home, which
+ * stands underneath this view. Each page holds its panes' frames on a strip that scrolls sideways;
+ * a frame is a {@link HostedFloatSlot} the pane controller draws a shell in.
  *
  * <p>Motion is derived from one number, the position ({@link TilingLivePolicy#offsetPx}): moving
  * between places animates it and only sets each page's translation, so no frame lays anything out.
@@ -98,10 +98,10 @@ import java.util.Set;
  *
  * <p>Floats (#421) stand above the tiles: each page has a Float layer over its strip, and the
  * pinned Floats share one layer over every page, which stays put while the Workspaces slide under
- * it and leaves with them for Home. A Home page's Floats stand in Home's own float layer
- * ({@link #setHomeFloats}), so they ride with Home's pages as v1's floats do. A Float is moved by
- * a drag on its name strip and sized by a drag on its bottom-right corner; the drag moves only its
- * translation (a resize draws its outline), and the new box goes to the controller on lift.
+ * it and leaves with them for Home. A Home page's Floats stand in Home's own float layer ({@link
+ * #setHomeFloats}), so they ride with Home's pages. A Float is moved by a drag on its name strip
+ * and sized by a drag on its bottom-right corner; the drag moves only its translation (a resize
+ * draws its outline), and the new box goes to the controller on lift.
  *
  * <p>Navigation mode (#433) takes every touch on the view: one finger slides the whole stack, the
  * places by the position and the page nearest the view sideways by its strip's translation, so
@@ -242,8 +242,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         default void onNavigationReleased() {}
 
         /**
-         * v1's Home has gone {@code travel} of the way out ({@link TilingLivePolicy#homeTravel}) along {@code step},
-         * 1 when none of it shows. Told as the position moves: a translation, never a layout.
+         * Home has gone {@code travel} of the way out ({@link TilingLivePolicy#homeTravel}) along
+         * {@code step}, 1 when none of it shows. Told as the position moves: a translation, never a
+         * layout.
          */
         default void onHomeMoved(float travel, @NonNull StackStep step) {}
 
@@ -1099,8 +1100,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /**
      * Shows a Home page's Floats ({@code floats}, in {@code room} in its coordinates) in Home's own
-     * float layer {@code layer}, as frames of their own beside v1's floats; none when
-     * {@code layer} is null.
+     * float layer {@code layer}, as frames of their own; none when {@code layer} is null.
      */
     void setHomeFloats(@Nullable ViewGroup layer, @NonNull List<FloatSpec> floats,
                        @NonNull FloatGeometry.Room room) {
@@ -1753,7 +1753,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         post(mListener::onRoomChanged);
     }
 
-    /** v1's Home rides above Workspace 1: told only when how far it has gone changed. */
+    /** Home rides above Workspace 1: told only when how far it has gone changed. */
     private void placeHome() {
         float travel = TilingLivePolicy.homeTravel(mHasHome, mPosition);
         if (travel == mHomeTravel) return;
@@ -8416,10 +8416,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * claims, which takes the gesture from the terminal. A Float's body never pages a row.
          *
          * <p>The one owner of a sideways swipe on a tile's terminal: the desktop stands over the
-         * v1 wall as a sibling, so a gesture whose DOWN the terminal here took never reaches the
-         * wall's {@code BorderDrag} body swipe, and the tile's terminal is a
-         * hosted float in this frame, never the wall's pane or a {@code HomeFloatLayer} child,
-         * which those paths ask about.
+         * wall as a sibling, so a gesture whose DOWN the terminal here took never reaches the
+         * wall's {@code BorderDrag} body swipe, and the tile's terminal is a hosted float in this
+         * frame, never the wall's pane or a {@code HomeFloatLayer} child, which those paths ask
+         * about.
          */
         private boolean watchSwipe(@NonNull MotionEvent ev) {
             switch (ev.getActionMasked()) {

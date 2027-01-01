@@ -4200,7 +4200,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 if (!mDesktop.toggleFrontKeyboard() && mKeyboardToggle != null) mKeyboardToggle.run();
                 break;
             case MOUSE_MODE:
-                // Workspace Trackpad mode, for every Workspace: v1's Display page is not touched.
+                // Workspace Trackpad mode, for every Workspace: the Display's own touchpad is not
+                // touched.
                 mDesktop.toggleFrontMouseMode();
                 break;
             case SEARCH:

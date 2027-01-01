@@ -43,7 +43,7 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     final List<String> confirmsAsked = new ArrayList<>();
     /** Whether a wallpaper frost is there to lay (the stored frame). */
     boolean frostLays;
-    /** v1's frost asked for, at its own radius. */
+    /** Frost asked for, at its own radius. */
     int v1FrostCalls;
     /** The stored frame asked for at a given blur (Trmx's), in order. */
     final List<Integer> frostBlursDp = new ArrayList<>();

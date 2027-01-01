@@ -55,7 +55,7 @@ public final class TilingStack {
     private final List<TilingWorkspace> workspaces = new ArrayList<>();
     private final List<List<TilingPane>> homeFloats = new ArrayList<>();
     private final List<TilingPane> homeFocus = new ArrayList<>();
-    /** Each Home page's own id (v1's page id), or {@link #NO_PAGE_ID} until one is known. */
+    /** Each Home page's own id (the wall's), or {@link #NO_PAGE_ID} until one is known. */
     private final List<Integer> homePageIds = new ArrayList<>();
     private int homePage;
     /** The Workspace in front by index, or -1 for Home. */
@@ -1108,11 +1108,11 @@ public final class TilingStack {
     }
 
     /**
-     * Home's pages are now {@code ids}, in order (v1's page ids): each page keeps its Floats by
-     * its id, wherever it now stands, and the page in front stays in front. A page with no id yet
-     * (an older saved form) takes the id standing at its index. A new id is an empty page; the
-     * Floats of a page that went move to the last page left, or to the waiting Workspace as
-     * Floats when no page is left, as {@link #setHomePageCount} moves them.
+     * Home's pages are now {@code ids}, in order (the wall's): each page keeps its Floats by its
+     * id, wherever it now stands, and the page in front stays in front. A page with no id yet (an
+     * older saved form) takes the id standing at its index. A new id is an empty page; the Floats
+     * of a page that went move to the last page left, or to the waiting Workspace as Floats when no
+     * page is left, as {@link #setHomePageCount} moves them.
      */
     public void setHomePages(@NonNull List<Integer> ids) {
         if (ids.isEmpty()) {

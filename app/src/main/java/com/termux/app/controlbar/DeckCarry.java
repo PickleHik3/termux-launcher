@@ -47,15 +47,15 @@ import java.util.UUID;
 
 /**
  * Trmx's App deck as the dock: an app carried onto it from Home or the drawer is pinned where it
- * was let go, and a pinned app held and moved is lifted off it ({@link IconCarry}, as v1's dock row
- * lifts one). Back onto the deck it moves along the pins; onto Home it moves there and leaves the
- * deck; onto Remove, or let go where nothing takes it, it leaves the deck with an Undo; onto
- * Uninstall the system asks. A dock folder's tile lifts and moves the same way (onto Home it becomes
- * a Home folder), and an app rested on a pin and let go there goes into it as a folder. An app
- * dragged out of a dock folder's popup carries on here the same way ({@link DockFolderDeck}): onto
- * the deck or a pin it leaves the folder, onto Home it moves there, onto Remove it leaves with an
- * Undo, and let go where nothing takes it, it stays in the folder. A Frequent app is carried as a
- * copy: the deck or a pin takes it as a new pin, Home as an icon, and anywhere else nothing changes.
+ * was let go, and a pinned app held and moved is lifted off it ({@link IconCarry}). Back onto the
+ * deck it moves along the pins; onto Home it moves there and leaves the deck; onto Remove, or let
+ * go where nothing takes it, it leaves the deck with an Undo; onto Uninstall the system asks. A
+ * dock folder's tile lifts and moves the same way (onto Home it becomes a Home folder), and an app
+ * rested on a pin and let go there goes into it as a folder. An app dragged out of a dock folder's
+ * popup carries on here the same way ({@link DockFolderDeck}): onto the deck or a pin it leaves the
+ * folder, onto Home it moves there, onto Remove it leaves with an Undo, and let go where nothing
+ * takes it, it stays in the folder. A Frequent app is carried as a copy: the deck or a pin takes it
+ * as a new pin, Home as an icon, and anywhere else nothing changes.
  *
  * <p>Every change is a command to the one {@link ItemWriter} (over the dock's pin store, through
  * {@link LegacyItemBackend}), named by item id, and the bar reads the store back at once. A change

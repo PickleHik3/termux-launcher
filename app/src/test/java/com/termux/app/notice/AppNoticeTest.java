@@ -179,9 +179,9 @@ public class AppNoticeTest {
     }
 
     /**
-     * The "what did that key just do" read-out used to be its own chip in the terminal's corner.
-     * On the shared pill it has to behave like a read-out, not a message: a second one replaces the
-     * first in place rather than queueing a {@code +1} behind it.
+     * The "what did that key just do" read-out is a notice too. On the shared pill it has to behave
+     * like a read-out, not a message: a second one replaces the first in place rather than queueing
+     * a {@code +1} behind it.
      */
     @Test
     public void aReadoutReplacesTheOneBeforeItInsteadOfQueueing() {

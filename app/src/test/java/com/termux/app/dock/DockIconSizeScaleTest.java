@@ -17,7 +17,7 @@ public class DockIconSizeScaleTest {
     private static final float[] DENSITIES = {1f, 2f, 2.625f, 2.75f, 3f, 3.5f};
     private static final boolean[] STYLES = {false, true};
 
-    /** The icon of a row sharing its container; DockLoneRowIconTest has the lone row's. */
+    /** The icon of a row sharing its container. */
     private static int icon(boolean capsule, float scale, float density) {
         return DockLayoutPolicy.iconPxForScale(capsule, false, scale, density);
     }

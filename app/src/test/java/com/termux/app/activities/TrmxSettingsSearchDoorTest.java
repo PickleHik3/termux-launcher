@@ -33,8 +33,7 @@ import org.robolectric.annotation.ConscryptMode;
 
 /**
  * The Assistant's "No matching setting" door ({@link SettingsActivity#openSearch(Context, String)})
- * opens the search of the Settings on show: Trmx's, with the words typed in, while the Trmx
- * desktop switch is on; v1's while it is off.
+ * opens the search of the Settings on show: The search over the groups, with the words typed in.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)

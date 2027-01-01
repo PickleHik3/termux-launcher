@@ -91,7 +91,8 @@ public final class LauncherWidgetRepositoryPageIdsTest {
         assertEquals(2, again.get(16).page);
     }
 
-    /** An old wall that is refused still had its pages made, and the count said one page. Home itself tidies the empty ones away. */
+    /** A wall that is refused still had its pages made, and the count said one page. Home itself
+     * tidies the empty ones away. */
     @Test public void aRefusedOldWallLeavesAsManyPagesAsTheWallHas() {
         WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
         Owner owner = new Owner(7);

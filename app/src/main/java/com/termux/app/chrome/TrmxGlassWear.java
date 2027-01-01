@@ -375,9 +375,9 @@ public final class TrmxGlassWear {
     /**
      * A sheet at rest covers what it hides (ADR 0029 section 4, {@code GlassCover}): the service
      * takes the Live slots of the surfaces wholly under it, so the sheet and what rides on it are
-     * Live first, as v1's drawer card does. Its rest rectangle is its laid-out place in the window,
-     * the translations of its opening and closing left out; told once per change, never per frame.
-     * The cover goes with the sheet's entry ({@link GlassService#unregister} uncovers).
+     * Live first. Its rest rectangle is its laid-out place in the window, the translations of its
+     * opening and closing left out; told once per change, never per frame. The cover goes with the
+     * sheet's entry ({@link GlassService#unregister} uncovers).
      */
     private void cover(@NonNull GlassHandle place, @NonNull Worn worn) {
         if (!covers(worn.layer)) return;
@@ -564,10 +564,10 @@ public final class TrmxGlassWear {
      * glass, ADR 0033; each surface keeps its program across dresses, {@link KeptPrograms}) the
      * picture is drawn through the physical glass program as the dock's backdrop is
      * ({@link GlassRefraction}, the rim and the bent edge from the shader) and the material lays
-     * no rim of its own: one rim. Without it, or where the program cannot run, the picture is
-     * plain and the material draws the rim, as v1's panels wear their Live picture. A spec that
-     * draws the ground ({@link GlassStack.Spec#drawsGround}) lays the colour of a Linux window's
-     * keyboard over the picture ({@link BelowOverPicture}); the rest of the ground is in it.
+     * no rim of its own: one rim. Without it, or where the program cannot run, the picture is plain
+     * and the material draws the rim. A spec that draws the ground ({@link
+     * GlassStack.Spec#drawsGround}) lays the colour of a Linux window's keyboard over the picture
+     * ({@link BelowOverPicture}); the rest of the ground is in it.
      */
     @NonNull
     public static Drawable overLive(@NonNull GlassSurfaceFactory glass, @NonNull GlassStack.Spec spec,

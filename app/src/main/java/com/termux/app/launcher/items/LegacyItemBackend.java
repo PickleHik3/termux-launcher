@@ -27,8 +27,8 @@ import java.util.UUID;
  * <p>The pin store has no item ids, so this keeps them: a pin keeps the id it was first read
  * under for as long as the process lives, by its key (an app's stable id, a folder's id, a member's
  * folder and app), and every write re-keys the ids from what it wrote, so an item keeps its id when
- * it moves between the dock and a folder. A pin some other path wrote (v1's dock, the pinned-apps
- * editor) takes a fresh id when it is first read.
+ * it moves between the dock and a folder. A pin some other path wrote (the pinned apps' editor)
+ * takes a fresh id when it is first read.
  *
  * <p>A folder this backend brought into the store (moved in from Home, or made by a merge) is
  * marked {@link PinnedFolderItem#dockOnly} there; when it later leaves the dock it leaves the store

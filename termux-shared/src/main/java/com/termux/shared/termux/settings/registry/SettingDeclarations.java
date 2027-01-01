@@ -243,9 +243,9 @@ public final class SettingDeclarations {
         .saidAs("my battery drains too fast", "my phone feels slow").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
-    // ---- The old status bar's switches ----
-    // The launcher draws no status bar of its own; its readings are Dock items. The ids stay, so a
-    // terl.conf that names one still applies, and the Assistant offers none of them.
+    // ---- Status bar switches ---- The launcher draws no status bar; its readings are Dock items.
+    // The ids stay, so a terl.conf that names one still applies, and the Assistant offers none of
+    // them.
 
     @NonNull
     public static final SettingDeclaration STATUS_BATTERY = SettingDeclaration.bool(
@@ -307,7 +307,8 @@ public final class SettingDeclarations {
         "Notification dots", "Marks app icons that have notifications.")
         .saidAs("I can't tell which apps have messages", "show a dot on apps with notifications");
 
-    /** The old menu's switch; nothing draws a number. Its id stays, as the old status bar's do, and the Assistant does not offer it. */
+    /** The old menu's switch; nothing draws a number. Its id stays, and the Assistant does not
+     * offer it. */
     @NonNull
     public static final SettingDeclaration NOTIFICATION_BADGE_STYLE = SettingDeclaration.choice(
         "notifications.badge_style", SettingDeclaration.Store.APP_PREFERENCES,

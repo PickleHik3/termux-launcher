@@ -12,8 +12,8 @@ import com.termux.app.fragments.settings.SettingsTree;
 
 /**
  * Opens a place in Trmx's Settings inside the Settings window: a group's page, landed on a row, or
- * a v1 page a group opens, with the group's page under it so Back walks up as if the reader had
- * come down the tree.
+ * a page a group opens, with the group's page under it so Back walks up as if the reader had come
+ * down the tree.
  */
 final class TrmxSettingsNavigator {
 
@@ -29,7 +29,7 @@ final class TrmxSettingsNavigator {
                 if (entry.group != null) openGroup(activity, entry.group, entry.id);
                 break;
             case EDIT_MODE:
-                // The launcher's edit mode opens on the card, as v1's search opens it (#442).
+                // The launcher's edit mode opens on the card.
                 if (activity != null && entry.card != null) {
                     activity.startActivity(com.termux.app.fragments.settings.termux.SettingsEditorDoors
                         .editModeIntent(activity, entry.card));
@@ -48,7 +48,7 @@ final class TrmxSettingsNavigator {
             group.titleRes, landedOn(key));
     }
 
-    /** Opens v1's {@code page} under its group, landed on {@code key} when not null. */
+    /** Opens {@code page} under its group, landed on {@code key} when not null. */
     static void openPage(@Nullable FragmentActivity activity, @NonNull String page, @Nullable String key) {
         if (!(activity instanceof SettingsActivity)) return;
         if (TrmxSettingsTree.isTrmxPage(page)) {

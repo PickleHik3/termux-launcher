@@ -8,7 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** The dock's page arithmetic, exercised without inflating the row it used to live in. */
+/** The dock's page arithmetic, exercised without inflating a row. */
 public class DockPagingModelTest {
 
     private static final float DENSITY = 2f;

@@ -10,8 +10,8 @@ import java.util.List;
 
 /**
  * Trmx's look model: one Look for everything, own Opacity and Blur on the control bar, the keyboard
- * and windows only, Corners on Global alone. Built beside v1's {@link LookStore} and
- * {@link PageLook}, which it never reads or writes.
+ * and windows only, Corners on Global alone. Built beside {@link LookStore} and {@link PageLook},
+ * which it never reads or writes.
  *
  * <p>A Look is a shipped Look or {@link #CUSTOM}, whose Opacity and Blur are kept while other
  * Looks are tried, with its Tint (the Looks once made from the wallpaper are gone, decided 2026-11-28). A surface
@@ -30,7 +30,7 @@ public interface TrmxLookStore {
     String TINT_AUTO = "auto";
     /**
      * The Tint colours that mix in one of the wallpaper's accents (the theme's colours come only
-     * from the wallpaper). The names are v1's, so the two agree.
+     * from the wallpaper). The names are {@link LookStore}'s, so the two agree.
      */
     String TINT_PRIMARY = TERMUX_APP.GLASS_TINT_HUE_PRIMARY;
     String TINT_SECONDARY = TERMUX_APP.GLASS_TINT_HUE_SECONDARY;
@@ -40,7 +40,7 @@ public interface TrmxLookStore {
         Arrays.asList(TINT_AUTO, TINT_PRIMARY, TINT_SECONDARY, TINT_TERTIARY));
     /**
      * How much of its accent a Tint colour other than Auto mixes into every glass, in percent: the
-     * Tinted Look's Material blend, one number with v1's.
+     * Tinted Look's Material blend.
      */
     int TINT_AMOUNT_PERCENT = com.termux.shared.termux.settings.preferences.GlassMaterial.TINT_LOOK_PERCENT;
 

@@ -49,7 +49,7 @@
     <string name="trmx_settings_heading_voice">Voice</string>
     <string name="trmx_settings_heading_display_input">In Linux apps</string>
 
-    <!-- Links to v1's pages. -->
+    <!-- Links to pages of their own. -->
     <string name="trmx_settings_drawer_title">Drawer</string>
     <string name="trmx_settings_drawer_summary">Categories and how apps are sorted</string>
     <string name="trmx_settings_clipboard_summary">What programs may read from the clipboard</string>

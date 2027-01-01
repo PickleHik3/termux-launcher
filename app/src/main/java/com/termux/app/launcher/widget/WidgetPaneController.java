@@ -201,7 +201,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Nullable default LiftOverlay.Place dropTargetPlace() { return null; }
         /**
          * Whether a second finger's tap adds Home items to a carry (a multi-pick,
-         * {@link HomeMultiPick}): Trmx's Home only; v1 keeps its single carry.
+         * {@link HomeMultiPick}):
          */
         default boolean multiPickOn() { return false; }
     }
@@ -3358,8 +3358,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         boolean takes = (record.isApp() || folder || drag.stack != null)
             && LiftDropPolicy.accepts(folder ? LiftDropPolicy.Item.HOME_FOLDER
                 : LiftDropPolicy.Item.HOME_APP, LiftDropPolicy.Place.DOCK);
-        // What the dock takes is its own (ItemTargets): a folder parts only Trmx's App deck, a
-        // stack lands as its apps and folders; v1's row takes apps only.
+        // What the dock takes is its own (ItemTargets): a folder parts only the App deck, a stack
+        // lands as its apps and folders.
         return hoverDock(drag, takes ? dragPayload(drag, record) : null);
     }
 

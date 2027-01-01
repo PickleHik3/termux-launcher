@@ -11,14 +11,14 @@ import java.util.List;
 
 /**
  * The shipped Looks as Trmx wears them (ADR 0033's presets): Opacity and Blur, and the slab's
- * thickness, Edge brightness and tint mix. Frosted, Tinted and Solid are v1's presets number for
- * number ({@code SurfacePresets}; a test holds them together); Clear and Prism are Trmx's own
- * since 2026-12-09 (Clear wears what Liquid wore, Prism stands in Liquid's tile). Clear and Prism
- * own their floor (2026-12-11): the legibility floors leave them as they are on every surface, so
- * the bar, keyboard, sheets and windows wear their transparency as the Home widgets do; Frosted,
- * Tinted and Solid wear the floors whole. The floors apply only while Thicker glass behind text is
- * on ({@link TrmxLookStore#readableGlass}, off by default since 2026-12-12): off, every Look wears
- * the same numbers on every surface.
+ * thickness, Edge brightness and tint mix. Frosted, Tinted and Solid are {@code SurfacePresets}'
+ * presets number for number (a test holds them together); Clear and Prism are Trmx's own since
+ * 2026-12-09 (Clear wears what Liquid wore, Prism stands in Liquid's tile). Clear and Prism own
+ * their floor (2026-12-11): the legibility floors leave them as they are on every surface, so the
+ * bar, keyboard, sheets and windows wear their transparency as the Home widgets do; Frosted, Tinted
+ * and Solid wear the floors whole. The floors apply only while Thicker glass behind text is on
+ * ({@link TrmxLookStore#readableGlass}, off by default since 2026-12-12): off, every Look wears the
+ * same numbers on every surface.
  */
 public final class TrmxLooks {
 

@@ -338,7 +338,7 @@ public final class LayoutsJson {
         return valueError(key, value);
     }
 
-    /** Whether the old Dock's Drawer tile could stand at {@code stored}: an anchor or a column. */
+    /** Whether the layout's Drawer tile could stand at {@code stored}: an anchor or a column. */
     private static boolean isTilePosition(@NonNull String stored) {
         String value = stored.trim().toLowerCase(java.util.Locale.ROOT);
         return value.matches("[0-9]{1,4}|start|middle|end");

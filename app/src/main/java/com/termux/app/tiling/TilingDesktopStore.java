@@ -27,8 +27,8 @@ import java.util.Map;
  * a launcher restart reattaches a shell that is still running and starts a new one in the saved
  * directory for one that is not. Per Linux window it keeps the Linux windows host's id for the
  * pane it showed (#419), so the app, which outlives the launcher, slots back into it
- * ({@link LinuxWindowReturn}). One file of its own beside v1's arrangement autosave
- * ({@code ~/.termux/workspaces}), written whole through a temporary file.
+ * ({@link LinuxWindowReturn}). One file of its own ({@code ~/.termux/workspaces}), written whole
+ * through a temporary file.
  *
  * <p>No Android views; the caller picks the thread (the desktop writes off the main thread).
  */

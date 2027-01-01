@@ -21,13 +21,13 @@ import java.util.List;
 
 /**
  * Builds the search over Trmx's Settings from its tree: each group, each setting row (its
- * declaration's title, summary and the words people say for it), each link, and the rows of v1's
- * index that live on a page a group opens. Home's hits carry "Home is off" under Use as
- * Terminal; nothing is left out for it.
+ * declaration's title, summary and the words people say for it), each link, and the rows of the
+ * pages a group opens. Home's hits carry "Home is off" under Use as Terminal; nothing is left out
+ * for it.
  */
 final class TrmxSettingsIndex {
 
-    /** v1's Home page, whose gesture rows and terminal swipe Gestures builds. */
+    /** The Home page, whose gesture rows and terminal swipe Gestures builds. */
     private static final String HOME_PAGE =
         com.termux.app.fragments.settings.termux.HomePreferencesFragment.class.getName();
 
@@ -38,7 +38,7 @@ final class TrmxSettingsIndex {
         return build(context, SettingsSearchIndex.get(context));
     }
 
-    /** As {@link #build(Context)}, over v1's {@code rows}, so a caller may keep none of them. */
+    /** As {@link #build(Context)}, over {@code rows}, so a caller may keep none of them. */
     @NonNull
     static TrmxSettingsSearch build(@NonNull Context context, @NonNull SettingsSearchIndex rows) {
         SettingsRegistry registry = TrmxSettings.registry(context);
@@ -123,12 +123,12 @@ final class TrmxSettingsIndex {
                     TrmxSettingsTree.Group.KEYBOARD, null, TrmxSettingsTree.BINDINGS_PAGE, action.tool));
             }
         }
-        // The rows of the v1 pages the groups open, found where Trmx opens them.
+        // The rows of the pages the groups open.
         for (SettingsSearchIndex.Entry row : rows.entries()) {
             // A page a group links or hosts is found as that link or group already.
             if (row.key == null && TrmxSettingsTree.groupLinking(row.screenClass) != null) continue;
-            // v1's Home rows a group builds (Home's gestures, the terminal swipe) are found on
-            // that group's page, landed on the row.
+            // Home's rows a group builds (Home's gestures, the terminal swipe) are found on that
+            // group's page, landed on the row.
             TrmxSettingsTree.Group holding = HOME_PAGE.equals(row.screenClass)
                 ? TrmxSettingsTree.groupHoldingHomeRow(row.key) : null;
             if (holding != null) {

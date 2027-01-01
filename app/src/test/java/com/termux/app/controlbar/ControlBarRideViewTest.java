@@ -37,8 +37,7 @@ import java.util.List;
  * The bar rides the keyboard through real views (#427, terl-integration-1): laid out in a pages
  * host over the accessory stack, the bar's drawn bottom stands its margin above the keyboard's
  * drawn top at the keyboard's rest up, at its rest down, and on a frame between; a Workspace
- * terminal's keyboard folds it to one row. Round 1 saw it stand a keyboard's height too high in a
- * v1 pane, which Trmx no longer shows; this pins the Trmx path off-device.
+ * terminal's keyboard folds it to one row. The bar does not stand a keyboard's height too high.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")

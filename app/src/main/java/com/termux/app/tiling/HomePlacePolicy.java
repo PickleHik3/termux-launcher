@@ -34,7 +34,8 @@ public final class HomePlacePolicy {
         HOME,
         WORKSPACE;
 
-        /** The stored word ({@code workspace}); anything else, a v1 Display or Assistant included, is Home. */
+        /** The stored word ({@code workspace}); anything else, a stored Display or Assistant
+         * included, is Home. */
         @NonNull
         public static StartIn read(@Nullable String stored) {
             return "workspace".equals(stored) ? WORKSPACE : HOME;

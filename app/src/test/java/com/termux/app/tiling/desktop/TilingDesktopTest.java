@@ -8597,7 +8597,7 @@ public class TilingDesktopTest {
         assertEquals(Place.workspace(1), desktop.stack().current());
     }
 
-    /** Close asks first while the shell runs a program, as v1's pane close does; idle closes at once. */
+    /** Close asks first while the shell runs a program; idle closes at once. */
     @Test public void closeAsksWhileAProgramRunsAndClosesAnIdleShellAtOnce() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -12902,7 +12902,7 @@ public class TilingDesktopTest {
         desktop.onPanePressed(id, TilingDesktop.NO_TOUCH);
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
 
-        // A page turned away and back gives the focus back, as v1's floats have it.
+        // A page turned away and back gives the focus back.
         host.homePage = 1;
         desktop.onHomePagesChanged(false);
         host.homePage = 0;
@@ -12911,7 +12911,8 @@ public class TilingDesktopTest {
         assertNotNull(host.panes.focusedHomeFloat());
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
 
-        // A tap beside the Floats lets it go (v1 releases, then tells the desktop): it stays gone.
+        // A tap beside the Floats lets it go (the float layer releases, then tells the desktop): it
+        // stays gone.
         host.panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
         desktop.onTapBesideHomeFloats();
         host.homePage = 1;

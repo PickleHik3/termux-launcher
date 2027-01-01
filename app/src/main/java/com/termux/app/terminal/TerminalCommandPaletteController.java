@@ -1191,9 +1191,9 @@ public final class TerminalCommandPaletteController
     /**
      * The top of the room the glass from the bar stands in, in the palette host's own
      * coordinates: below the status bar and the camera's cutout as the window has them, never a
-     * view's place in the pages. Round 6 (pong, build 25dc7048d): read off v1's terminal host,
-     * which Trmx's stacked places carry up with Home while a Workspace is in front, the room began
-     * far above the screen and the palette opened from a Workspace stood above the status bar.
+     * view's place in the pages. Read off the terminal host, which the stacked places carry up with
+     * Home while a Workspace is in front, the room began far above the screen and the palette
+     * opened from a Workspace stood above the status bar.
      */
     private float barRoomTopPx() {
         androidx.core.view.WindowInsetsCompat insets =

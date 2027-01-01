@@ -1057,8 +1057,8 @@ public class TermuxInAppKeyboardTest {
     }
 
     /**
-     * The keys wear the look's corners; confirming the height grip without moving the radius
-     * leaves them following it and v1's stored radius alone, while a radius moved on the grip is
+     * The keys wear the look's corners; confirming the height grip without moving the radius leaves
+     * them following it and the stored radius of 1.x alone, while a radius moved on the grip is
      * handed to {@link TermuxInAppKeyboard.KeyCorners#keep} as the keys' own.
      */
     @Test

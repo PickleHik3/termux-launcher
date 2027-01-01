@@ -16,10 +16,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The keyboard Trmx types with: the launcher's own, the phone's (the system IME), or none. v1's
- * Keyboard page keeps it as two switches (the in-app keyboard, the soft keyboard), so it answers
- * through an adapter that reads and writes both, as that page's row does; Trmx's Settings row,
- * launcherctl and terl.conf then get the same effect.
+ * The keyboard Trmx types with: the launcher's own, the phone's (the system IME), or none. The
+ * Keyboard page's store keeps it as two switches (the in-app keyboard, the soft keyboard), so it
+ * answers through an adapter that reads and writes both, as that page's row does; Trmx's Settings
+ * row, launcherctl and terl.conf then get the same effect.
  */
 public final class InputMethodAdapter implements SettingAdapter {
 
@@ -81,7 +81,7 @@ public final class InputMethodAdapter implements SettingAdapter {
         return Collections.singletonList(DECLARATION);
     }
 
-    /** The launcher's keyboard wins while on, as v1's page reads the two switches. */
+    /** The launcher's keyboard wins while on. */
     @NonNull
     @Override
     public String get(@NonNull SettingDeclaration declaration) {
@@ -108,7 +108,7 @@ public final class InputMethodAdapter implements SettingAdapter {
         return new SettingsRegistry.Change(DECLARATION, old, next);
     }
 
-    /** A choice's name; v1's word for off ("none") reads as off. */
+    /** A choice's name; the stored word for off ("none") reads as off. */
     @Nullable
     private static String parse(@NonNull String value) {
         String word = value.trim().toLowerCase(Locale.ROOT);
