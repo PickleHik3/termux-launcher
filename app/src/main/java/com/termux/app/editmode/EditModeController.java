@@ -1027,7 +1027,8 @@ public final class EditModeController {
 
     /**
      * Back, one layer at a time: the wallpaper picker, the Add sheet, the list of
-     * everything, a mode the selected thing's card opened ({@link ThingProvider#back}), up one card
+     * everything, a question or field inside the card, a mode the selected thing's card opened
+     * ({@link ThingProvider#back}), up one card
      * ({@link ThingProvider#backTo}), and at the top a palette or keyboard the preview buttons raised, then edit mode.
      * Back never closes the card: something is always selected. False when edit mode is not open.
      */

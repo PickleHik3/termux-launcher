@@ -23,9 +23,10 @@ policy or the registry disagrees with it. To change the order, change this list 
 4. **Search** (`SEARCH`): the bar's search (the command palette) closes.
 5. **Dock editor** (`DOCK_EDITOR`): one level per press: the sheet or a card closes, then the
    selection clears, then the editor. Every step is saved already.
-6. **Edit mode** (`EDIT_MODE`): one level per press: the picker or a sheet closes, then the page
-   opened from another goes back to that one, then a palette or keyboard raised with the preview
-   buttons goes down, then edit mode itself, which asks when something changed.
+6. **Edit mode** (`EDIT_MODE`): one level per press: the picker or a sheet closes, then what opened
+   inside the card (a Look's question is answered no, a colour's field shuts), then the page opened
+   from another goes back to that one, then a palette or keyboard raised with the preview buttons
+   goes down, then edit mode itself, which asks when something changed.
 7. **Quick reply** (`QUICK_REPLY`): the bar's quick reply card closes with no change.
 8. **The bar's sheets** (`SHEET`): the open one closes: a reading's card, the Home hold menu,
    Home's widget picker (the hold menu's Add widget, the palette's), Home edited in place (a held
