@@ -171,7 +171,11 @@ final class CodexWire extends AgentWire {
                 return null;
             }
         }
-        if (error != null) return interrupted ? AgentEnd.STOPPED : AgentEnd.failed(text(error, "message"));
+        if (error != null) {
+            AgentEnd failed = AgentEnd.failed(text(error, "message"));
+            if (id == HELLO || id == THREAD) unopened = failed;
+            return interrupted ? AgentEnd.STOPPED : failed;
+        }
         JSONObject result = in(message, "result");
         if (id == THREAD) {
             String text;

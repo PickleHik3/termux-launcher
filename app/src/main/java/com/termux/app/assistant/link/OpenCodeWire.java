@@ -161,7 +161,11 @@ final class OpenCodeWire extends AgentWire {
             // Without an effort of that name, and in a version that takes no options, it answers all the same.
             boolean fine = id == option && (!"model".equals(options.element()[0]) || error.optInt("code") == NO_METHOD);
             if (!fine && id == option) option = NONE;
-            if (!fine) return interrupted ? AgentEnd.STOPPED : AgentEnd.failed(more.isEmpty() ? text(error, "message") : more);
+            if (!fine) {
+                AgentEnd failed = AgentEnd.failed(more.isEmpty() ? text(error, "message") : more);
+                if (id == HELLO || id == SESSION) unopened = failed;
+                return interrupted ? AgentEnd.STOPPED : failed;
+            }
         }
         if (id == SESSION) {
             String named = text(result, "sessionId");
