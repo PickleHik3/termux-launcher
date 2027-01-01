@@ -306,7 +306,7 @@ and you stay where you are unless you ask it to take you there.
 - **It asks before it changes what is yours.** Changing, moving or deleting a file of yours, or changing
   a setting, waits for your **Run** or **Don't run**. **Always allow** lasts for that chat until the
   launcher restarts. What only looks, such as reading a file of yours, goes ahead, and so does work in the
-  chat's own folder, `~/.assistant/chats`. Choose what it asks about with **Ask before** (below).
+  chat's own folder, in `~/chats`. Choose what it asks about with **Ask before** (below).
 - **A script is read before it runs.** When a shell or Python script would delete or overwrite something
   of yours, the question shows those lines. What a program has `launcherctl` do is looked at again as it
   happens, and may ask while the program runs. Programs in other languages are not looked through, so keep a
@@ -440,7 +440,7 @@ Tap **Chats** on the [Assistant's page](#the-assistants-page). It shows your 15 
 - **Undo a delete**: tap the message that shows at the top for a few seconds.
 
 When the Assistant made files in a chat, the question before it is deleted offers to delete them too. Leave that empty
-and the files stay in `~/.assistant/chats`. To delete every chat, use **Delete all chats** in
+and the files stay in `~/chats`. To delete every chat, use **Delete all chats** in
 [Storage](#see-and-free-the-room-the-assistant-takes).
 
 ## See and free the room the Assistant takes
@@ -488,7 +488,7 @@ run commands. What you attach stands above your message; tap its **×** to take 
 <!-- asked: make the assistant work in my project | where does the assistant save files | change the assistant's folder | project folder for a chat | does the assistant read AGENTS.md of my project -->
 
 The folder of a chat stands over its text field. A new chat has a folder of its own, such as
-`~/.assistant/chats/42`, and its commands start there.
+`~/chats/42`, and its commands start there.
 
 Tap the folder to choose another. The card lists the folders you used and those of your open terminals, then the ones in your
 home folder; the arrow beside one looks inside it. **Search folders** at the top finds a folder anywhere in your home folder by

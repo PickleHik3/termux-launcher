@@ -60,7 +60,7 @@ In Full it applies at once. Either way it is checked against the registry and ha
 
 ## 10. Each chat has a folder of its own
 
-It is `~/.assistant/chats/<id>`. What it writes elsewhere is the user's files. Nothing walls it off.
+It is `~/chats/<id>` ([0096](0096-a-chat-says-where-it-works-and-takes-any-file.md)). What it writes elsewhere is the user's files. Nothing walls it off.
 
 ## 11. Chats are answered side by side
 

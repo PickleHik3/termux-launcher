@@ -789,7 +789,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** Where the chat works with no folder of the user's; "" until a new chat's number is known. */
     @NonNull
     private String ownFolder(@NonNull Conversation.Snapshot snap) {
-        return snap.ownId > 0L ? AssistantAgent.folder(home, snap.ownId).getPath() : "";
+        return snap.ownId > 0L ? AssistantChatStore.getInstance(context).folder(home, snap.ownId).getPath() : "";
     }
 
     @Override

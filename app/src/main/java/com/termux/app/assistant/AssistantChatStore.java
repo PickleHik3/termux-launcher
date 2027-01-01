@@ -173,6 +173,15 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             opened.execSQL("CREATE INDEX IF NOT EXISTS agent_runs_parent ON agent_runs(parent)");
             // How hard it is to think (ADR 0098).
             addColumn(opened, "agent_runs", "effort", "TEXT");
+            // Which chats have their own folder in ~/chats; those from before it was there have it where it was.
+            try (Cursor c = opened.rawQuery("SELECT 1 FROM sqlite_master WHERE name = 'chat_folders'", null)) {
+                boolean there = c.moveToFirst();
+                opened.execSQL("CREATE TABLE IF NOT EXISTS chat_folders (chat_id INTEGER PRIMARY KEY, in_home INTEGER NOT NULL)");
+                if (!there) opened.execSQL("INSERT INTO chat_folders (chat_id, in_home) SELECT id, 0 FROM chats");
+            }
+            try (Cursor c = opened.rawQuery("SELECT chat_id, in_home FROM chat_folders", null)) {
+                while (c.moveToNext()) folders.put(c.getLong(0), c.getInt(1) != 0);
+            }
             // The number that is kept for the user's next new chat: one row at most.
             opened.execSQL("CREATE TABLE IF NOT EXISTS next_chat (id INTEGER PRIMARY KEY)");
             // What an agent was to do next does not begin by itself in another run of the launcher.
@@ -200,10 +209,66 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return usage;
     }
 
+    /** Where the chats' own folders are, in home; and where those of older chats are. */
+    static final String CHATS = "chats", CHATS_BEFORE = ".assistant/chats";
+
+    /** By chat: whether its own folder is in {@link #CHATS}. */
+    private final Map<Long, Boolean> folders = new java.util.concurrent.ConcurrentHashMap<>();
+    private File home = new File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH);
+
+    void setHome(@NonNull File home) {
+        this.home = home;
+    }
+
+    /**
+     * The chat's own folder in {@code home}; made by the first tool that needs it. Decided once for each number: one that
+     * is a file or folder of the user's in {@code ~/chats} by then is left to them, and the chat has the older place.
+     */
+    @NonNull
+    File folder(@NonNull File home, long chatId) {
+        Boolean decided = folders.get(chatId);
+        return new File(home, (decided != null ? decided : decideFolder(chatId)) ? CHATS + "/" + chatId : CHATS_BEFORE + "/" + chatId);
+    }
+
+    private synchronized boolean decideFolder(long chatId) {
+        SQLiteDatabase database = getDb();
+        Boolean decided = folders.get(chatId);
+        if (decided != null) return decided;
+        java.nio.file.Path all = new File(home, CHATS).toPath(), its = all.resolve(String.valueOf(chatId));
+        java.nio.file.LinkOption asIs = java.nio.file.LinkOption.NOFOLLOW_LINKS;
+        boolean free = !java.nio.file.Files.exists(its, asIs) && !new File(home, CHATS_BEFORE + "/" + chatId).exists()
+            && (!java.nio.file.Files.exists(all, asIs) || java.nio.file.Files.isDirectory(all, asIs));
+        ContentValues values = new ContentValues();
+        values.put("chat_id", chatId);
+        values.put("in_home", free);
+        try {
+            // Not kept, it would be taken for the user's when the chat is deleted: then it is not there either.
+            free &= database != null && chatId > 0L && database.insertWithOnConflict("chat_folders", null, values, SQLiteDatabase.CONFLICT_REPLACE) >= 0L;
+        } catch (RuntimeException e) {
+            Log.w(LOG_TAG, "No folder kept: " + e.getMessage());
+            free = false;
+        }
+        folders.put(chatId, free);
+        return free;
+    }
+
+    /** The chats there ever were with a folder in {@link #CHATS}: every other one there is the user's. */
+    @NonNull
+    java.util.Set<Long> inHome() {
+        getDb();
+        java.util.Set<Long> out = new java.util.TreeSet<>();
+        folders.forEach((chat, in) -> {
+            if (in) out.add(chat);
+        });
+        return out;
+    }
+
     /** Makes the user's new, empty chat, under the number of {@link #nextChatId}; its title comes from the first user message. Returns its id, or -1. */
     public synchronized long createChat(long nowMs) {
         SQLiteDatabase database = getDb();
-        return database == null ? -1L : database.insert("chats", null, emptyChat(nowMs, takeNext(database)));
+        long id = database == null ? -1L : database.insert("chats", null, emptyChat(nowMs, takeNext(database)));
+        if (id > 0L) folder(home, id);
+        return id;
     }
 
     /** {@code id} 0 for the next free one. */
@@ -225,7 +290,10 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         SQLiteDatabase database = getDb();
         if (database == null) return -1L;
         long kept = next(database);
-        if (kept > 0L) return kept;
+        if (kept > 0L) {
+            folder(home, kept);
+            return kept;
+        }
         long[] made = {-1L};
         try {
             atOnce(db -> {
@@ -241,6 +309,8 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
             Log.w(LOG_TAG, "No number kept: " + e.getMessage());
             return -1L;
         }
+        // Here, and not first where the page is drawn.
+        folder(home, made[0]);
         return made[0];
     }
 

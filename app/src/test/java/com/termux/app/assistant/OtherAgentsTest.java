@@ -828,7 +828,7 @@ public class OtherAgentsTest {
         StartedAgent its = begin("one", "say x");
         untilEnded(its.chatId);
         assertEquals(1, puppet.running.size());
-        File made = new File(home, ".assistant/chats/" + its.chatId + "/made");
+        File made = new File(home, "chats/" + its.chatId + "/made");
         assertTrue(made.getParentFile().isDirectory() || made.getParentFile().mkdirs());
         Files.write(made.toPath(), new byte[7]);
         assertEquals("what it made is part of the chat's", 7, new AssistantStorage(store, home, null, null, id -> false)
