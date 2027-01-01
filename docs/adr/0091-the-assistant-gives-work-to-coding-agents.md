@@ -26,6 +26,8 @@ Experimental page.
    it cannot answer it. The agent's own settings may allow more: the link has it ask all the same, for the tools of MCP
    servers too. Codex could answer in the user's place with a model of its own, and type into a program that runs on; the
    link switches off both.
+   "Put back" holds for its files too. The file is kept while the agent waits for its yes: a step it only tells of may be done
+   already, and has no "Put back".
 4. **Four tools**: `agent_start`, `agent_status`, `agent_send`, `agent_stop`. An agent that was started this way gets none
    of them, nor does a chat in the sandbox, which they would reach around.
 5. **An answer that gave work away is done when that work is.** It waits, at no cost, until one of its agents ends or the

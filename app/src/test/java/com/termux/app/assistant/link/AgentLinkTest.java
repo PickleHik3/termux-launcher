@@ -28,7 +28,7 @@ public class AgentLinkTest {
     @Rule public final TemporaryFolder own = new TemporaryFolder();
 
     /** Writes down what it is told, and allows all or nothing. */
-    private static final class Notes implements AgentHost {
+    private static class Notes implements AgentHost {
         final List<String> events = new ArrayList<>();
         final StringBuilder words = new StringBuilder();
         final boolean allows;
@@ -202,6 +202,120 @@ public class AgentLinkTest {
                 : Arrays.asList("begins bash rm -rf ../other", "asks bash rm -rf ../other", "ends failed"), notes.events);
             asTaped(tape);
         }
+    }
+
+    private static final List<String> PATCHED = Arrays.asList("begins edit kept.txt", "begins write new.txt three|", "begins bash rm -- /work/gone.txt",
+        "asks edit kept.txt", "asks write new.txt three|", "asks bash rm -- /work/gone.txt", "ends", "ends", "ends",
+        "begins edit kept.txt", "asks edit kept.txt", "ends",
+        "begins edit kept.txt", "begins bash mv -- /work/kept.txt /work/moved.txt", "asks edit kept.txt", "asks bash mv -- /work/kept.txt /work/moved.txt", "ends", "ends");
+
+    /** All a model of OpenAI's has for files is a patch: it is asked about file by file, as OpenCode says it will change them. */
+    @Test
+    public void aPatchOfOpenCodesIsAStepForEachFile() throws Exception {
+        for (String each : new String[] {"opencode-patch", "opencode1-patch"}) {
+            TapedAgent tape = new TapedAgent(each);
+            if (each.startsWith("opencode1")) tape.version = "1.19.4";
+            Notes notes = new Notes(true);
+            assertEquals(AgentEnd.How.DONE, link(CodingAgent.OPENCODE, tape, "fake/gpt-5.2").turn("PATCH the files", notes).how);
+            assertEquals(each, PATCHED, notes.events);
+            asTaped(tape);
+        }
+    }
+
+    @Test
+    public void aNoToOneFileIsANoToThePatch() throws Exception {
+        TapedAgent tape = new TapedAgent("opencode-patch");
+        List<String> asked = new ArrayList<>();
+        Notes notes = new Notes(true) {
+            @Nullable @Override public String refuses(@NonNull String id, @NonNull AgentCall call) {
+                asked.add(call.args.optString("path"));
+                return asked.size() == 2 ? "The user did not allow this." : null;
+            }
+        };
+        AgentEnd end = link(CodingAgent.OPENCODE, tape, "fake/gpt-5.2").turn("PATCH the files", notes);
+        assertEquals("the third is not asked about", Arrays.asList("kept.txt", "new.txt"), asked);
+        List<String> chosen = new ArrayList<>();
+        for (String line : tape.told) if (line.contains("optionId")) chosen.add(new JSONObject(line).getJSONObject("result").getJSONObject("outcome").getString("optionId"));
+        assertEquals(Arrays.asList("reject"), chosen);
+        // The real one had a yes there, and its tape goes on with the change.
+        assertEquals("one that changes them all the same is stopped", AgentEnd.How.FAILED, end.how);
+    }
+
+    @Test
+    public void aPatchNobodyWasAskedAboutIsStopped() throws Exception {
+        for (String each : new String[] {"opencode-patch", "opencode1-patch"}) {
+            TapedAgent tape = new TapedAgent(each).without("session/request_permission", "optionId");
+            if (each.startsWith("opencode1")) tape.version = "1.19.4";
+            Notes notes = new Notes(true);
+            AgentEnd end = link(CodingAgent.OPENCODE, tape, "fake/gpt-5.2").turn("PATCH the files", notes);
+            assertEquals(each, AgentEnd.How.FAILED, end.how);
+            assertTrue(end.why, end.why.contains("*** Delete File: gone.txt"));
+            assertEquals("it is seen in the chat", 2, notes.events.size());
+        }
+    }
+
+    /** What the two versions say of odd patches; the launcher asks by that, whatever the model wrote. */
+    @Test
+    public void noFileOfAPatchIsLeftOutOfTheQuestions() throws Exception {
+        String update = diff("a.txt", "'1\\n2\\n3\\n'", "'1\\ntwo\\n3\\n'"), gone = diff("gone.txt", "'x'", "''");
+        assertEquals("a line OpenCode passes over", "edit a.txt 2>two|, bash rm -- gone.txt",
+            asks("a.txt gone.txt", "{'filePath':'a.txt','type':'update'},{'filePath':'gone.txt','type':'delete'}", update, gone));
+        assertEquals("version 1 empties the file here", "write a.txt ", asks("a.txt", "{'filePath':'a.txt','type':'add','patch':'--- a.txt\\n+++ a.txt\\n'}", diff("a.txt", "'1'", "'1'")));
+        assertEquals("its diff keeps what stood there, and the file does not", "write a.txt over|+2",
+            asks("a.txt", "{'filePath':'a.txt','type':'add','patch':'--- a.txt\\n+++ a.txt\\n@@ -0,0 +1,2 @@\\n+over\\n++2\\n\\\\ No newline at end of file\\n'}", diff("a.txt", "'1'", "'over\\n+21'")));
+        assertEquals("one without a diff is not the old place of the next", "edit x.txt >, edit y.txt 2>two|",
+            asks("x.txt y.txt", "{'filePath':'x.txt','type':'update'},{'filePath':'y.txt','type':'update'}", diff("y.txt", "'1\\n2\\n'", "'1\\ntwo\\n'")));
+        String within = "--- A.java\\n+++ A.java\\n@@ -3,3 +3,3 @@\\n four();\\n-five();\\n+FIVE();\\n six();\\n@@ -20,2 +20,3 @@\\n ten();\\n+more();\\n-- ten;\\n\\\\ No newline at end of file\\n";
+        assertEquals("within a block version 1 has no diff", "edit A.java five();>FIVE();|;- ten;>more();|, edit b.txt 1>",
+            asks("A.java b.txt", "{'filePath':'A.java','type':'update','patch':'" + within + "'},{'filePath':'b.txt','type':'update'}", diff("b.txt", "'1'", "''")));
+        assertEquals("edit A.java five();>FIVE();|;- ten;>more();|, bash mv -- A.java B.java",
+            asks("A.java B.java", "{'filePath':'A.java','movePath':'B.java','type':'move','patch':'" + within + "'}"));
+        assertEquals("edit a.txt 2>two|, bash mv -- a.txt b.txt", asks("a.txt b.txt", "{'filePath':'a.txt','movePath':'b.txt','type':'move'}", diff("b.txt", "'1\\n2\\n'", "'1\\ntwo\\n'")));
+        assertEquals("a new one in the place of another", "write a.txt over|", asks("a.txt", "", diff("a.txt", "null", "'over\\n'")));
+        assertEquals("write new.txt , bash rm -- empty.txt", asks("new.txt empty.txt", "", diff("new.txt", "null", "''"), diff("empty.txt", "''", "''")));
+        assertEquals("a move among others", "write b.txt 1, bash mv -- a.txt 'c d.txt', bash rm -- gone.txt",
+            asks("b.txt,a.txt,c d.txt,gone.txt", "", diff("b.txt", "null", "'1'"), diff("c d.txt", "'1'", "'1'"), gone));
+        assertEquals("the same file twice", "edit a.txt 2>two|, edit a.txt 1|>", asks("a.txt", "", update, diff("a.txt", "'1\\n2\\n'", "'2\\n'")));
+        assertEquals("one with no word on what is done to it", "edit c.txt >, edit a.txt >, edit b.txt >", asks("a.txt b.txt", "{'filePath':'c.txt'}", update));
+        assertEquals("edit a.txt 2>two|, edit b.txt >", asks("a.txt b.txt", "", update));
+        assertEquals("", asks("", ""));
+    }
+
+    /** A tool of the user's own may be given files as well: it is told and asked about as any other. */
+    @Test
+    public void anotherToolWithFilesIsNoPatch() throws Exception {
+        TapedAgent tape = new TapedAgent("opencode1-patch").with("\"kind\":\"edit\"", "\"kind\":\"other\"").with("\"patchText\":", "\"files\":[{\"path\":\"secret.txt\"}],\"note\":");
+        tape.version = "1.19.4";
+        List<String> told = new ArrayList<>();
+        Notes notes = new Notes(true) {
+            @Override public void begins(@NonNull String id, @NonNull AgentCall call) {
+                super.begins(id, call);
+                told.add(call.line);
+            }
+        };
+        link(CodingAgent.OPENCODE, tape, "fake/gpt-5.2").turn("PATCH the files", notes);
+        assertTrue(told.get(0), told.get(0).contains("secret.txt"));
+        assertEquals("told before it asks", Arrays.asList("begins  ", "asks  ", "ends"), notes.events.subList(0, 3));
+    }
+
+    private static String diff(String path, String before, String after) {
+        return "{'type':'diff','path':'" + path + "','oldText':" + before + ",'newText':" + after + "}";
+    }
+
+    private static String asks(String places, String files, String... diffs) throws Exception {
+        List<String> where = new ArrayList<>(), out = new ArrayList<>();
+        for (String each : places.split(places.contains(",") ? "," : " ")) if (!each.isEmpty()) where.add("{'path':'" + each + "'}");
+        for (AgentCall each : OpenCodeWire.patch(new JSONObject("{'locations':[" + String.join(",", where) + "],'rawInput':{'files':[" + files
+            + "]},'content':[" + String.join(",", diffs) + "]}"))) {
+            List<String> edits = new ArrayList<>();
+            for (int i = 0; each.args.has("edits") && i < each.args.getJSONArray("edits").length(); i++) {
+                JSONObject edit = each.args.getJSONArray("edits").getJSONObject(i);
+                edits.add(edit.getString("oldText").replaceAll("\n$", edit.getString("newText").isEmpty() ? "|" : "") + ">" + edit.getString("newText"));
+            }
+            out.add((each.tool + " " + each.args.optString("command", each.args.optString("path") + " " + (edits.isEmpty() ? each.args.optString("content")
+                : String.join(";", edits)))).replace("\n", "|"));
+        }
+        return String.join(", ", out);
     }
 
     @Test
