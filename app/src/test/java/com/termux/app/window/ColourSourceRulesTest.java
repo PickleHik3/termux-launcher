@@ -43,7 +43,7 @@ public class ColourSourceRulesTest {
         // the shared answers: the inks on glass, the theme's colours, the terminal's palette
         "app/chrome/ChromeInk.java:7",
         "app/chrome/ChromeShade.java:4",
-        "app/chrome/GlassInk.java:5",
+        "app/chrome/GlassInk.java:6",
         "app/chrome/OnGlass.java:1",
         "app/terminal/LegibilityPairs.java:1",
         "app/terminal/MaterialTerminalColorScheme.java:8",
@@ -62,7 +62,7 @@ public class ColourSourceRulesTest {
         "app/azrail/AzRailView.java:1",
         "app/chrome/GlassLightModel.java:1",
         "app/chrome/GlassRefraction.java:1", // the weights alone, for its shader
-        "app/chrome/PageMarkInk.java:3",
+        "app/chrome/PageMarkInk.java:1",
         "app/chrome/RetroCase.java:2", // a screen effect's own plastic under its own printed letters
         "app/chrome/StatusIcons.java:1",
         "app/controlbar/BarDrawKit.java:1",

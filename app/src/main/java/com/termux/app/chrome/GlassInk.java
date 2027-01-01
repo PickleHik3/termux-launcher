@@ -266,6 +266,23 @@ public final class GlassInk {
         return OnGlass.resolveBare(surface, OnGlass.composite(themeInk, surface), target, null).ink;
     }
 
+    /**
+     * {@code ink} made quieter: its colour at {@code alpha}, or at as much more as it takes to read at {@code target}
+     * on {@code surface}. Opaque where even that is short.
+     */
+    @ColorInt
+    public static int quieter(@ColorInt int surface, @ColorInt int ink, int alpha, double target) {
+        int base = OnGlass.opaque(surface);
+        int low = alpha;
+        int high = 255;
+        while (low < high) {
+            int mid = (low + high) >>> 1;
+            if (OnGlass.ratio(effective(ink, mid, base), base) >= target) high = mid;
+            else low = mid + 1;
+        }
+        return OnGlass.withAlpha(ink, low);
+    }
+
     // ---------------------------------------------------------------- the halo
 
     /** The halo under a pale glyph: the desaturated near-black both rails have always stroked with. */

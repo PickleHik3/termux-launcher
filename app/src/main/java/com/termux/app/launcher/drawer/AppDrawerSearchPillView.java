@@ -56,7 +56,7 @@ public final class AppDrawerSearchPillView extends View {
 
     private static final float PAD_H_DP = 16f;
     private static final float TEXT_SP = 16f;
-    /** Leading search glyph, drawn at half strength before the query/hint. */
+    /** Leading search glyph, drawn in the quieter ink before the query/hint. */
     private static final String SEARCH_GLYPH = "⌕";
     /**
      * Larger than the text it leads, because this glyph's ink is barely half its point size — at the
@@ -72,10 +72,8 @@ public final class AppDrawerSearchPillView extends View {
     /** Fill of the pill against the glass: a wash of the surface colour, not a second surface. */
     private static final int FILL_ALPHA = 15;
     private static final int STROKE_ALPHA = 33;
-    /** Hint at 42% and the clear glyph at 55%, per the mock. */
-    private static final int HINT_ALPHA = 0x6B;
-    private static final int CLEAR_ALPHA = 0x8C;
-    private static final int GLYPH_ALPHA = 0x80;
+    /** The hint and the two glyphs: half the ink, or as much as reads. */
+    private static final int QUIET_ALPHA = 0x80;
     /**
      * The hint is fully faded by this fold fraction, well before the capsule is too narrow; Trmx's
      * capsule's switch is gone by then too, and its folded pill's short hint fades in over the
@@ -109,6 +107,10 @@ public final class AppDrawerSearchPillView extends View {
     @ColorInt private int mInk = Color.TRANSPARENT;
     @ColorInt private int mAccent = Color.TRANSPARENT;
     @ColorInt private int mVeil = Color.TRANSPARENT;
+    @ColorInt private int mGround = Color.TRANSPARENT;
+    /** What the quieter words are held to, at the user's legibility level. */
+    private double mTarget = com.termux.app.chrome.OnGlass.TARGET_BODY_TEXT;
+    private final AppDrawerQuietInk mQuiet = new AppDrawerQuietInk(QUIET_ALPHA);
     /** Whether the glass slab laid under this view is drawing the capsule's body. */
     private boolean mGlassShown;
     /** True while a DOWN that landed on the clear affordance is still live. */
@@ -230,6 +232,32 @@ public final class AppDrawerSearchPillView extends View {
             ContextCompat.getColor(getContext(), R.color.termux_primary));
     }
 
+    /** What the capsule's text stands on, opaque: solved on the glass, else the solid body. */
+    @ColorInt
+    public int ground() {
+        if (mGlassShown && Color.alpha(mGround) != 0) return mGround;
+        return ColorUtils.compositeColors(ColorUtils.setAlphaComponent(inkColor(), FILL_ALPHA), solidBody());
+    }
+
+    /** The ink of "Search apps" and the magnifier, as it is drawn on {@link #ground}. */
+    @ColorInt
+    public int quietInk() {
+        return mQuiet.on(ground(), inkColor(), mTarget);
+    }
+
+    /** The contrast the capsule's quieter words are held to. */
+    public double target() {
+        return mTarget;
+    }
+
+    /** The card's own surface, which the capsule draws itself in without glass. */
+    @ColorInt
+    private int solidBody() {
+        return com.termux.app.chrome.OnGlass.opaque(MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorSurface,
+            ContextCompat.getColor(getContext(), R.color.termux_surface_panel)));
+    }
+
     /**
      * Applies one fold fraction (0 the full bar, 1 the round button): the view is moved by a
      * draw-time translation and draws its capsule between the morph's drawn edges, so nothing is
@@ -260,10 +288,16 @@ public final class AppDrawerSearchPillView extends View {
     /**
      * The inks solved on what the capsule stands on, as Home's page bar pill's are: the text and
      * glyph ink, the caret's accent and the veil laid over the glass under the ink (transparent for
-     * none). Transparent {@code ink} puts the scheme's own ink back. Dress passes only.
+     * none), on the {@code ground} they were solved on. Transparent {@code ink} puts the scheme's own ink back.
+     * Dress passes only.
+     *
+     * @param target the contrast the quieter words are held to, at the user's legibility level already
      */
-    public void setSolvedInk(@ColorInt int ink, @ColorInt int accent, @ColorInt int veil) {
-        if (mInk == ink && mAccent == accent && mVeil == veil) return;
+    public void setSolvedInk(@ColorInt int ink, @ColorInt int accent, @ColorInt int veil, @ColorInt int ground,
+                             double target) {
+        if (mInk == ink && mAccent == accent && mVeil == veil && mGround == ground && mTarget == target) return;
+        mGround = ground;
+        mTarget = target;
         mInk = ink;
         mAccent = accent;
         mVeil = veil;
@@ -333,9 +367,7 @@ public final class AppDrawerSearchPillView extends View {
         }
         if (!mGlassShown) {
             // No glass: the card's own surface, solid, under the wash.
-            mFill.setColor(MaterialColors.getColor(this,
-                com.google.android.material.R.attr.colorSurface,
-                ContextCompat.getColor(getContext(), R.color.termux_surface_panel)));
+            mFill.setColor(solidBody());
             canvas.drawRoundRect(mBounds, radius, radius, mFill);
             mFill.setColor(ColorUtils.setAlphaComponent(onSurface, FILL_ALPHA));
             canvas.drawRoundRect(mBounds, radius, radius, mFill);
@@ -347,9 +379,10 @@ public final class AppDrawerSearchPillView extends View {
         mText.setTextSize(TEXT_SP * mScaledDensity);
         Paint.FontMetrics metrics = mText.getFontMetrics();
         float baseline = (height * 0.5f) - ((metrics.ascent + metrics.descent) * 0.5f);
-        // Leading search glyph at half strength, then the query/hint after a small gap.
+        // Leading search glyph in the quieter ink, then the query/hint after a small gap.
+        int quiet = quietInk();
         mText.setTextSize(SEARCH_GLYPH_SP * mScaledDensity);
-        mText.setColor(mFieldFocused ? accent : ColorUtils.setAlphaComponent(onSurface, GLYPH_ALPHA));
+        mText.setColor(mFieldFocused ? accent : quiet);
         float glyphWidth = mMeasure.width(SEARCH_GLYPH, mText.getTextSize(), mText.getTypeface());
         // The glyph rides from the leading edge to the middle of the capsule as it folds; in
         // Trmx's capsule it keeps the narrowing leading edge, the short hint beside it.
@@ -376,12 +409,11 @@ public final class AppDrawerSearchPillView extends View {
             int save = canvas.save();
             canvas.clipRect(textLeft, 0f, Math.max(textLeft, textRight), height);
             if (out > 0f) {
-                mText.setColor(ColorUtils.setAlphaComponent(onSurface, Math.round(HINT_ALPHA * out)));
+                mText.setColor(faded(quiet, out));
                 canvas.drawText(mHint, textLeft, baseline, mText);
             }
             if (in > 0f) {
-                mText.setColor(ColorUtils.setAlphaComponent(onSurface,
-                    Math.round(HINT_ALPHA * Math.min(1f, in))));
+                mText.setColor(faded(quiet, Math.min(1f, in)));
                 canvas.drawText(mFoldedHint, textLeft, baseline, mText);
             }
             canvas.restoreToCount(save);
@@ -392,8 +424,7 @@ public final class AppDrawerSearchPillView extends View {
             // Gone before the capsule is too narrow for it.
             float hintFade = 1f - Math.min(1f, fold / HINT_FADE_END_FOLD);
             if (hintFade <= 0f) return;
-            mText.setColor(ColorUtils.setAlphaComponent(onSurface,
-                Math.round(HINT_ALPHA * hintFade)));
+            mText.setColor(faded(quiet, hintFade));
             canvas.drawText(ellipsizeEnd(mHint, available), textLeft, baseline, mText);
             return;
         }
@@ -412,10 +443,16 @@ public final class AppDrawerSearchPillView extends View {
 
         // The capsule's clear button is a view of its own, with its own spoken label.
         if (mCapsule) return;
-        mText.setColor(ColorUtils.setAlphaComponent(onSurface, CLEAR_ALPHA));
+        mText.setColor(quiet);
         mText.setTextSize(CLEAR_GLYPH_SP * mScaledDensity);
         float clearWidth = mMeasure.width(CLEAR_GLYPH, mText.getTextSize(), mText.getTypeface());
         canvas.drawText(CLEAR_GLYPH, right - padH - clearWidth, baseline, mText);
+    }
+
+    /** {@code ink} at {@code share} of its own alpha. */
+    @ColorInt
+    private static int faded(@ColorInt int ink, float share) {
+        return ColorUtils.setAlphaComponent(ink, Math.round(Color.alpha(ink) * share));
     }
 
     /** How many widths the pill has measured: a redraw that changed nothing measures none. */

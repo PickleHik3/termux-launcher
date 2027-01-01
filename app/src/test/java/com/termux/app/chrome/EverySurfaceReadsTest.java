@@ -13,6 +13,9 @@ import androidx.annotation.NonNull;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.app.controlbar.ControlBarLegibility;
+import com.termux.app.launcher.drawer.AppDrawerPillGlass;
+import com.termux.app.launcher.drawer.AppDrawerSearchPillView;
+import com.termux.app.launcher.drawer.AppDrawerSectionSwitchView;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle;
 import com.termux.app.look.MemoryLookStore;
 import com.termux.app.look.StoredTrmxLookStore;
@@ -186,6 +189,36 @@ public class EverySurfaceReadsTest {
         int face = c.ink.drawerFace(new Rect(RECT), c.opacity(), c.base);
         out.add("name", GlassInk.faceInk(face, c.theme(com.google.android.material.R.attr.colorOnSurface),
             c.ink.target(OnGlass.TARGET_BODY_TEXT)), c.ground());
+        searchBar(c, out);
+    }
+
+    /** "Search apps" with its magnifier, and the two pages' names, each on what lies under it. */
+    private static void searchBar(Case c, Texts out) {
+        AppDrawerPillGlass.Ink bar = new AppDrawerPillGlass.Ink();
+        AppDrawerPillGlass.solveOnGlass(c.context, source(c), new Rect(RECT), true,
+            OnGlass.withAlpha(c.base, Math.round(c.opacity() * 255f)),
+            c.theme(androidx.appcompat.R.attr.colorPrimary), new WidgetBody.Answer(), bar);
+        AppDrawerSearchPillView pill = new AppDrawerSearchPillView(c.context);
+        pill.setGlassShown(true);
+        pill.setSolvedInk(bar.ink, bar.accent, bar.veil, bar.ground, c.ink.target(OnGlass.TARGET_BODY_TEXT));
+        int stands = OnGlass.composite(bar.veil, c.ground());
+        out.add("search hint", pill.quietInk(), stands);
+        AppDrawerSectionSwitchView pages = new AppDrawerSectionSwitchView(c.context);
+        pages.setCapsuleStyle(true);
+        pages.setInkSource(pill::inkColor);
+        pages.setAccentSource(pill::accentColor);
+        pages.setGround(new AppDrawerSectionSwitchView.Ground() {
+            @Override public int color() {
+                return pill.ground();
+            }
+
+            @Override public double target() {
+                return pill.target();
+            }
+        });
+        int body = OnGlass.composite(OnGlass.withAlpha(bar.ink, 20), stands);
+        out.add("other page", pages.otherInk(), body);
+        out.add("chosen page", pages.chosenInk(), OnGlass.composite(OnGlass.withAlpha(pill.accentColor(), 66), body));
     }
 
     private static void dock(Case c, Texts out) {

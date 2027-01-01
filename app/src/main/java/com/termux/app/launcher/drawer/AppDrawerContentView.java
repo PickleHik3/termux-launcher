@@ -630,6 +630,15 @@ public final class AppDrawerContentView extends FrameLayout
         mSectionSwitch.setCallbacks(this::onSectionSwitchChosen);
         mSectionSwitch.setInkSource(this::sectionSwitchInk);
         mSectionSwitch.setAccentSource(mPill::accentColor);
+        mSectionSwitch.setGround(new AppDrawerSectionSwitchView.Ground() {
+            @Override public int color() {
+                return mPill.ground();
+            }
+
+            @Override public double target() {
+                return mPill.target();
+            }
+        });
         mSectionSwitch.setVisibility(GONE);
         LayoutParams switchParams = new LayoutParams(LayoutParams.WRAP_CONTENT,
             Math.round(AppDrawerSectionSwitchGeometry.HEIGHT_DP * mDensity),
@@ -4540,8 +4549,8 @@ public final class AppDrawerContentView extends FrameLayout
         com.termux.app.chrome.DrawerCardGlassStyle look = mSearchInkLook;
         if (glass == null || look == null) return;
         if (!mSearchGlassShown) {
-            mPill.setSolvedInk(android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT);
+            mPill.setSolvedInk(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT, look.textTarget());
             glass.setEvenOut(null);
             return;
         }
@@ -4555,7 +4564,7 @@ public final class AppDrawerContentView extends FrameLayout
         mSearchBody.evenOut = null;
         AppDrawerPillGlass.measure(this, mSearchInkRect, look, accent, true, mSearchInk,
             mSearchBody, glass, mSearchOrigin, mSearchRoot, mSearchInkScratch);
-        mPill.setSolvedInk(mSearchInk.ink, mSearchInk.accent, mSearchInk.veil);
+        mPill.setSolvedInk(mSearchInk.ink, mSearchInk.accent, mSearchInk.veil, mSearchInk.ground, look.textTarget());
         // The capsule's switch and clear button draw in the ink just solved.
         if (mCapsule) {
             mSectionSwitch.invalidate();
@@ -4584,8 +4593,8 @@ public final class AppDrawerContentView extends FrameLayout
 
     private void releaseSearchGlass() {
         mPill.setGlassShown(false);
-        mPill.setSolvedInk(android.graphics.Color.TRANSPARENT,
-            android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT);
+        mPill.setSolvedInk(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
+            android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT, mPill.target());
         mSearchGlassShown = false;
         mSearchInkLook = null;
         com.termux.app.terminal.PaneGlassBackdropView glass = mSearchGlass;

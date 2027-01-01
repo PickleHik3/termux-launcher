@@ -48,15 +48,6 @@ public final class PageMarkInk {
     public static int other(@ColorInt int ground, @ColorInt int ink, @ColorInt int current) {
         int base = OnGlass.opaque(ground);
         double target = OnGlass.ratio(GlassInk.effective(current, base), base) / STEP;
-        int opaqueInk = OnGlass.opaque(ink);
-        if (OnGlass.ratio(opaqueInk, base) < target) return opaqueInk;
-        int low = 0;
-        int high = 255;
-        while (low < high) {
-            int mid = (low + high) >>> 1;
-            if (OnGlass.ratio(GlassInk.effective(opaqueInk, mid, base), base) >= target) high = mid;
-            else low = mid + 1;
-        }
-        return OnGlass.withAlpha(opaqueInk, low);
+        return GlassInk.quieter(base, ink, 0, target);
     }
 }
