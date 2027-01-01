@@ -310,6 +310,16 @@ public class KeyboardOwnerTest {
         home.on(Event.ASSISTANT_ARRIVED);
         assertEquals(Do.HIDE, home.on(Event.HOME_ARRIVED));
         assertEquals(Do.SHOW, home.on(Event.HOME_LEFT));
+        // Reached from the drawer whose list had put it away, or with a hardware keyboard: it comes up there, lent.
+        for (Event[] away : new Event[][] {{Event.DRAWER_SCROLLED, Event.DRAWER_CLOSED}, {null, Event.HARDWARE_KEYBOARD_GONE}}) {
+            Board parked = raisedByYou();
+            if (away[0] != null) parked.on(away[0]);
+            else parked.hide(HideReason.HARDWARE_KEYBOARD);
+            parked.on(Event.ASSISTANT_ARRIVED);
+            assertEquals(Do.SHOW, parked.on(away[1]));
+            parked.hide(HideReason.USER_EVENT);
+            assertEquals(away[1].name(), Do.SHOW, parked.on(Event.HOME_LEFT));
+        }
         // The keyboard key there, and one that was down or a field's: nothing comes back.
         Board key = raisedByYou();
         key.on(Event.ASSISTANT_ARRIVED);

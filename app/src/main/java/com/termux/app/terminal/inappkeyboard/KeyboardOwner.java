@@ -272,8 +272,9 @@ public final class KeyboardOwner {
                 }
                 return Do.NOTHING;
             case ASSISTANT_ARRIVED:
-                // It stays as it stands, only lent: what puts it down there gives the Workspace its own back.
-                if (mOwner == Raiser.USER && (mUp || mAway == Away.HARDWARE)) mLent = true;
+                // It stays as it stands, only lent: what puts it down there gives the Workspace its own back. Also one
+                // the drawer's list or a hardware keyboard put away, which comes up there.
+                if (mOwner == Raiser.USER && mAway != Away.HOME) mLent = true;
                 return Do.NOTHING;
             case HOME_TERMINAL_PUT_AWAY:
                 // Whoever raised it: the keyboard follows the focus you ended. Down already (or
