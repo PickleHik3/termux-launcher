@@ -977,7 +977,10 @@ public final class TermuxInAppKeyboard {
             confirmHide(reason, KeyboardOwner.Outcome.REFUSED);
             return;
         }
+        boolean wasUp = mVisible;
         if (mMover != null && (isVisible() || mMover.moving()) && moverHides(reason)) {
+            // Landed inside the ask: the owner has heard it, and a second time would end what it gave back to.
+            if (wasUp && !mVisible) return;
             // A hide turns a pending show's move round: that show will not land.
             forgetMoveShow();
             confirmHide(reason, KeyboardOwner.Outcome.DEFERRED);
