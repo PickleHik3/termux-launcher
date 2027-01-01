@@ -551,12 +551,17 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void openNotificationAccess() {
-        try {
-            open(LauncherNotificationAccess.detailSettingsIntent(context));
-        } catch (RuntimeException e) {
-            // Android 9 and 10 know only the list of every app.
-            open(LauncherNotificationAccess.listSettingsIntent());
+        // Android 9 and 10 know only the list of every app.
+        for (Intent intent : new Intent[] {LauncherNotificationAccess.detailSettingsIntent(context),
+                LauncherNotificationAccess.listSettingsIntent()}) {
+            try {
+                open(intent);
+                return;
+            } catch (RuntimeException ignored) {
+                // The next one, then the notice.
+            }
         }
+        AppNotice.show(context, R.string.termux_app_launcher_notification_access_unavailable);
     }
 
     private void open(@NonNull Intent intent) {

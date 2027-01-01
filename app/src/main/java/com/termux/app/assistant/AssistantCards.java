@@ -140,8 +140,9 @@ public final class AssistantCards {
         // A value that follows another shows a number it does not hold: Undo has it follow again.
         boolean followed = registry.follows(id);
         String shown = registry.shown(id);
-        Map<String, String> before = new HashMap<>();
+        Map<String, String> before = new HashMap<>(), looked = new HashMap<>();
         for (SettingsRegistry.Change each : registry.previewAlong(id, value)) {
+            looked.put(each.id, registry.shown(each.id));
             before.put(each.id, registry.follows(each.id) ? SettingsRegistry.FOLLOW
                 : registry.holdsOwn(each.id) ? each.oldValue : SettingsRegistry.DEFAULT);
         }
@@ -153,8 +154,8 @@ public final class AssistantCards {
         items.add(written(change, shown == null ? change.oldValue : shown,
             followed ? SettingsRegistry.FOLLOW : change.oldValue, false));
         for (SettingsRegistry.Change each : change.along) {
-            String held = before.get(each.id);
-            items.add(written(each, each.oldValue, held == null ? each.oldValue : held, true));
+            String held = before.get(each.id), seen = looked.get(each.id);
+            items.add(written(each, seen == null ? each.oldValue : seen, held == null ? each.oldValue : held, true));
         }
         return new Made(outcome, items);
     }
@@ -172,23 +173,26 @@ public final class AssistantCards {
 
     /**
      * {@code held} and then {@code written}, each setting once: one changed twice keeps its first
-     * "before", and counts as asked for when it was either time.
+     * "before", and counts as asked for when it was either time. One that moved along stands below what moved it.
      */
     @NonNull
     static List<SettingsCard.Item> joined(@NonNull List<SettingsCard.Item> held, @NonNull List<SettingsCard.Item> written) {
         List<SettingsCard.Item> items = new ArrayList<>(held);
+        int after = items.size();
         for (SettingsCard.Item next : written) {
             SettingsCard.Item first = null;
             for (SettingsCard.Item each : items) if (each.id.equals(next.id)) first = each;
             if (first == null) {
-                items.add(next);
+                items.add(after++, next);
                 continue;
             }
             SettingsCard.Item both = new SettingsCard.Item(next.id, next.title, first.oldValue, next.newValue,
                 first.oldLabel, next.newLabel, first.along && next.along);
             both.before = first.written == null ? next.before : first.before;
             both.written = next.written;
-            items.set(items.indexOf(first), both);
+            int at = items.indexOf(first);
+            items.set(at, both);
+            if (!next.along) after = at + 1;
         }
         return items;
     }
@@ -247,6 +251,12 @@ public final class AssistantCards {
      * card's state changed.
      */
     public boolean refresh(long messageId, @NonNull SettingsCard card, @NonNull SettingsRegistry registry) {
+        return refresh(messageId, card, registry, new HashMap<>());
+    }
+
+    /** {@code missing} holds what was asked already, by setting: Android is asked once however many cards there are. */
+    private boolean refresh(long messageId, @NonNull SettingsCard card, @NonNull SettingsRegistry registry,
+                            @NonNull Map<String, Boolean> missing) {
         SettingsCard.State state = card.state();
         if (card.kind != SettingsCard.Kind.CHANGES
             || (state != SettingsCard.State.APPLIED && state != SettingsCard.State.CHANGED_SINCE)) return false;
@@ -254,7 +264,7 @@ public final class AssistantCards {
         for (SettingsCard.Item item : card.items) {
             if (item.written == null) continue;
             if (!item.written.equals(registry.get(item.id))) same = false;
-            item.missing = registry.missing(item.id) != null;
+            item.missing = missing.computeIfAbsent(item.id, id -> registry.missing(id) != null);
         }
         SettingsCard.State next = same ? SettingsCard.State.APPLIED : SettingsCard.State.CHANGED_SINCE;
         if (next == state) return false;
@@ -265,6 +275,7 @@ public final class AssistantCards {
 
     /** {@link #refresh} for every applied card held here. */
     public void refreshAll(@NonNull SettingsRegistry registry) {
-        for (Map.Entry<Long, SettingsCard> e : cards.entrySet()) refresh(e.getKey(), e.getValue(), registry);
+        Map<String, Boolean> missing = new HashMap<>();
+        for (Map.Entry<Long, SettingsCard> e : cards.entrySet()) refresh(e.getKey(), e.getValue(), registry, missing);
     }
 }

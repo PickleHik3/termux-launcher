@@ -48,7 +48,9 @@ public class AssistantCardRenderTest {
     /** The chat after "Turn on glass refraction", with what that moved on its card. */
     private AssistantChatView chat(String mode, float fontScale) {
         return chat(mode, fontScale, "Turn on glass refraction", item("glass.refraction", "Glass refraction", true, false),
-            item("battery.reduce_idle", "Reduce idle activity", false, true), item("glass.live_blur", "Live blur", false, true));
+            item("battery.reduce_idle", "Reduce idle activity", false, true),
+            // Held off before, and off now: kept for Undo, and nothing the user saw move.
+            new SettingsCard.Item("glass.live_blur", "Live blur", "false", "false", "Off", "Off", true));
     }
 
     private AssistantChatView dots(String mode, float fontScale) {
@@ -89,7 +91,7 @@ public class AssistantCardRenderTest {
     public void everySwitchThatMovedIsOnTheCard() {
         List<String> words = new ArrayList<>();
         words(chat("w411dp-h891dp-night-xxhdpi", 1f), words);
-        assertEquals("[It is on., Glass refraction, Off, On, Reduce idle activity, On, Off, Live blur, On, Off, Applied, Undo]",
+        assertEquals("[It is on., Glass refraction, Off, On, Reduce idle activity, On, Off, Applied, Undo]",
             words.subList(words.indexOf("It is on."), words.size()).toString());
     }
 

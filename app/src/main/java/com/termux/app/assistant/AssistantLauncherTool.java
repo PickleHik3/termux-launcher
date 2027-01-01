@@ -175,6 +175,7 @@ public final class AssistantLauncherTool implements AgentTool {
                 continue;
             }
             for (SettingsCard.Item item : made.items) {
+                if (!item.moved()) continue;
                 if (item.along) out.append("With it: ");
                 out.append(item.title).append(" (").append(item.id).append("): ").append(item.oldValue)
                     .append(" → ").append(item.newValue).append('\n');

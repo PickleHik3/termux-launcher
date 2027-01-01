@@ -263,17 +263,38 @@ public class EveryDoorChangesTheSameTest {
 
         String told = tool.run(ask, call).text;
         assertTrue(told, told.contains("With it: Reduce idle activity (battery.reduce_idle): true \u2192 false"));
-        assertTrue(told, told.contains("With it: Live blur (glass.live_blur): true \u2192 false"));
+        assertFalse("it was held off, and is off: " + told, told.contains("Live blur"));
         assertEquals("true", registry.shown(REFRACTION));
         SettingsCard card = cards.get(7);
         assertEquals("what was asked for stands first", "Glass refraction: Off \u2192 On", card.summary());
         assertTrue("the next request says all of it", card.note().contains("Reduce idle activity: On \u2192 Off"));
+        assertFalse(card.note(), card.note().contains("Live blur"));
         assertEquals(card.toJson(), SettingsCard.fromJson(card.toJson()).toJson());
 
         assertTrue(cards.undo(7, registry, LauncherSettings.applier()));
         assertEquals("{battery.reduce_idle=true, glass.live_blur=true, glass.refraction=true}",
             values(new String[] {IDLE, REFRACTION, LIVE_BLUR}).toString());
         assertEquals("false", registry.shown(REFRACTION));
+    }
+
+    /** Of two that were asked for, the first moved it: it stands between them. */
+    @Test
+    public void whatMovedAlongStandsUnderWhatMovedIt() throws Exception {
+        Map<String, Object> from = new TreeMap<>();
+        from.put("lazy_mode", true);
+        start(from);
+        String dots = SettingDeclarations.NOTIFICATION_DOTS.id;
+        List<SettingsCard.Item> offered = new ArrayList<>();
+        for (String id : new String[] {REFRACTION, dots}) {
+            String shown = registry.shown(id);
+            offered.add(new SettingsCard.Item(id, registry.declaration(id).title, shown, shown.equals("true") ? "false" : "true", shown, "x"));
+        }
+        AssistantCards cards = new AssistantCards();
+        cards.put(7, SettingsCard.changes(offered, new ArrayList<>()));
+        assertTrue(cards.apply(7, registry, LauncherSettings.applier()));
+        List<String> order = new ArrayList<>();
+        for (SettingsCard.Item item : cards.get(7).items) if (item.moved()) order.add(item.id);
+        assertEquals(Arrays.asList(REFRACTION, IDLE, dots), order);
     }
 
     @Test
@@ -366,7 +387,7 @@ public class EveryDoorChangesTheSameTest {
                     assertTrue(what.toString(), cards.apply(7, registry, LauncherSettings.applier()));
                 }
                 for (String id : wanted) {
-                    // An agent may not change Live blur by itself; it can still move along, unlisted.
+                    // An agent may not change Live blur by itself; it can still move along, and is not in the summary.
                     SettingDeclaration d = registry.declaration(id);
                     if (d.mayOffer && !registry.get(id).equals(atCall.get(id))) asked.add(d.title);
                 }

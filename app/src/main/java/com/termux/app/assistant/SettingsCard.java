@@ -73,6 +73,14 @@ public final class SettingsCard {
             this.newLabel = newLabel;
         }
 
+        /**
+         * Whether anything moved that the user can see. Live blur is held off by Reduce idle activity and reads Off
+         * before and after the two change places: it is kept for Undo alone.
+         */
+        boolean moved() {
+            return !along || !oldValue.equals(newValue);
+        }
+
         /** "Text size: 100 → 120". */
         @NonNull
         public String line() {
@@ -202,7 +210,7 @@ public final class SettingsCard {
         StringBuilder out = new StringBuilder("Applied: ");
         boolean any = false;
         for (Item item : items) {
-            if (item.written == null) continue;
+            if (item.written == null || !item.moved()) continue;
             if (any) out.append("; ");
             out.append(item.line());
             any = true;

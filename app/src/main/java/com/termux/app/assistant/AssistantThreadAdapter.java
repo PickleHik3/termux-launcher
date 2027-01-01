@@ -1182,6 +1182,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             }
             boolean first = true;
             for (SettingsCard.Item item : c.items) {
+                if (!item.moved()) continue;
                 if (item.along) addAlong(context, p, item, first);
                 else addChange(context, p, item, first);
                 if (c.isMissing(item)) addMissing(context, p);
