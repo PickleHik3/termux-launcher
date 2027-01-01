@@ -206,6 +206,64 @@ public class TrmxJoinedAzRowTest {
         }
     }
 
+    /** What stands bare on Home's wallpaper was read before its tint stood, or on a Workspace's ground. */
+    @Test
+    public void aNewGroundWithHomeInFrontInksItsNamesAndSideLettersAgain() throws Exception {
+        homeWithTheJoinedRow();
+        ReflectionHelpers.<com.termux.app.page.RestingPage>getField(screen, "mResting")
+            .rest(PageKind.HOME, com.termux.app.page.RestingPage.NO_HOME_PAGE);
+        // Home's names ask the page's style for its Look each time they are read.
+        int[] names = {0};
+        com.termux.app.wall.WidgetPaneFrame home = new com.termux.app.wall.WidgetPaneFrame(screen);
+        Class<?> style = com.termux.app.terminal.PaneSurfaceStyle.class;
+        ReflectionHelpers.setField(home, "mStyle", java.lang.reflect.Proxy.newProxyInstance(style.getClassLoader(),
+            new Class<?>[] {style}, (proxy, method, args) -> {
+                names[0]++;
+                return ReflectionHelpers.defaultValueForType(method.getReturnType().getName());
+            }));
+        com.termux.app.wall.PaneWallLayout row = new com.termux.app.wall.PaneWallLayout(screen);
+        com.termux.app.wall.PaneWallController wall = new com.termux.app.wall.PaneWallController(
+            row, com.termux.app.wall.WallFacts.NONE);
+        ReflectionHelpers.setField(wall, "mWidgetsPage", home);
+        DockLayoutStore docks = DockLayoutStore.shared(screen);
+        try {
+            docks.placeAz("left");
+            ReflectionHelpers.callInstanceMethod(screen, "forgetPageLayouts");
+            ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
+            layoutWindow();
+            idle();
+            ReflectionHelpers.setField(screen, "mPaneWallController", wall);
+            AzScrubRowView column = ReflectionHelpers.getField(screen, "mAzBarHostRowView");
+            com.termux.app.chrome.ScreenGround.Host ground = (com.termux.app.chrome.ScreenGround.Host)
+                ReflectionHelpers.callConstructor(Class.forName("com.termux.app.TermuxActivity$GroundHost"),
+                    ReflectionHelpers.ClassParameter.from(TermuxActivity.class, screen));
+
+            column.setTextColor(android.graphics.Color.RED);
+            ReflectionHelpers.setField(screen, "mStackPosition", 1f);
+            ground.onGroundChanged(false);
+            assertEquals("a Workspace's ground is not theirs", android.graphics.Color.RED, column.getCurrentTextColor());
+            assertEquals(0, names[0]);
+
+            ReflectionHelpers.setField(screen, "mStackPosition", 0f);
+            ReflectionHelpers.setField(row, "mCurrent", PageKind.ASSISTANT);
+            ground.onGroundChanged(false);
+            assertEquals("nor the Assistant's", android.graphics.Color.RED, column.getCurrentTextColor());
+            assertEquals(0, names[0]);
+
+            ReflectionHelpers.setField(row, "mCurrent", PageKind.HOME);
+            ground.onGroundChanged(false);
+            assertNotEquals("Home's is", android.graphics.Color.RED, column.getCurrentTextColor());
+            assertTrue(names[0] > 0);
+
+            names[0] = 0;
+            ReflectionHelpers.callInstanceMethod(screen, "doSettlePlaceChrome",
+                ReflectionHelpers.ClassParameter.from(PageKind.class, PageKind.HOME));
+            assertTrue("a slide hears of its ground before it may be read", names[0] > 0);
+        } finally {
+            docks.placeAz("bottom");
+        }
+    }
+
     /** Hide in the letters' popup used to write a layout nothing on Home reads. */
     @Test
     public void hidePutsHomesSideLettersAway() throws Exception {

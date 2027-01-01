@@ -7,6 +7,7 @@ import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
+import android.graphics.Region;
 import android.graphics.RenderNode;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -208,6 +209,26 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (mCover.equals(screenRect)) return;
         mCover.set(screenRect);
         invalidate();
+        // Android asks for gatherTransparentRegion at a layout only.
+        if (isLaidOut()) requestLayout();
+    }
+
+    /**
+     * Over a moving wallpaper, which is a surface behind the window, Android shows nothing of the window where no view
+     * says it draws, and a view says so for its own bounds. The strip paints the whole cover, past them: behind the
+     * status bar's icons a bare window's glass was cut off in a hard line.
+     */
+    @Override
+    public boolean gatherTransparentRegion(@Nullable Region region) {
+        boolean opaque = super.gatherTransparentRegion(region);
+        if (region == null || mCover.isEmpty()) return opaque;
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        int screenX = at[0], screenY = at[1];
+        getLocationInWindow(at);
+        region.op(mCover.left - screenX + at[0], mCover.top - screenY + at[1], mCover.right - screenX + at[0],
+            mCover.bottom - screenY + at[1], Region.Op.DIFFERENCE);
+        return opaque;
     }
 
     /** Sets every stop's ground, in wall order, and the one the wall rests on. */

@@ -1622,7 +1622,6 @@ com.termux.app.tiling.KeyboardFold.arrange(Mode, Layout, long, float, float, flo
 com.termux.app.tiling.KeyboardFold.arrange(Mode, Layout, long, float, float, float, float, float, float, boolean)
 com.termux.app.tiling.KeyboardRoom.arrange(List, long, float, float, float, float, float)
 com.termux.app.tiling.LandingPlan.plan(TilingStack, Map, Metrics, long, boolean, boolean, int, Drop, int)
-com.termux.app.tiling.MaximisedLayout.fills(Layout, long, float, float, float)
 com.termux.app.tiling.PaneSpec.assistant()
 com.termux.app.tiling.PlaceMap.Stop.place()
 com.termux.app.tiling.PlaceMap.lineOf(Place)

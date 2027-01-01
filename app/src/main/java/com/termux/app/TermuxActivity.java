@@ -4579,6 +4579,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * What Home writes straight on the wallpaper, on no glass, reads it again: its names, its hint and grabber, and
+     * the letters at its side.
+     */
+    private void inkHomeOnWallpaper() {
+        com.termux.app.wall.WidgetPaneFrame home = mPaneWallController == null ? null : mPaneWallController.widgetsPage();
+        if (home != null) home.inkOnWallpaper();
+        if (azLettersOnWallpaper()) syncAzScrubLettersAndTint();
+    }
+
+    /**
+     * {@link #inkHomeOnWallpaper} with Home on the screen: on the Assistant's ground or a Workspace's its words would
+     * come out wrong. Asked of the screen, as a drag all the way Home is Home's in the model only once the finger lets go.
+     */
+    private void inkHomeWhereItStands() {
+        if (mStackPosition <= 0f && mPaneWallController != null
+            && mPaneWallController.currentPage() == com.termux.app.page.PageKind.HOME) inkHomeOnWallpaper();
+    }
+
+    /**
      * Trmx's Workspaces moved to {@code axis} ({@code workspaces.place}): the desktop is placed
      * again on it at once, and the wallpaper follows to where the place in front stands now.
      */
@@ -4589,6 +4608,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The ground first: where the picture rests, the ink is chosen on both.
         mGround.onStackMoved(mStackPosition, mStackStep.side);
         mWallpaperPan.follow(false);
+    }
+
+    /** Where the stack stands now; {@code renumbered} when the place in front only has another number. */
+    private void stackStands(float position, @NonNull com.termux.app.tiling.StackStep step, int firstLevel,
+                             int lastLevel, boolean renumbered) {
+        mStackPosition = position;
+        mStackStep = step;
+        mStackFirstLevel = firstLevel;
+        mStackLastLevel = lastLevel;
+        if (mControlBarLayout != null) mControlBarLayout.tellDockCover();
+        // The ground first: where the picture rests, the ink is chosen on both.
+        mGround.onStackMoved(position, step.side);
+        if (renumbered) mWallpaperPan.glide();
+        else mWallpaperPan.follow(false);
+        mRetro.sync();
     }
 
     /** Whether a scene may drift at all, down or sideways: Wallpaper Drift on, motion not reduced, portrait. */
@@ -4884,6 +4918,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (underBar && mControlBar != null) mControlBar.reink();
             else mRetro.skin().readGround();
             syncStatusIcons();
+            // Home's words are first read before its ground is known, or while another place is in front: read again on theirs.
+            if (!mPageSlide.running()) inkHomeWhereItStands();
         }
 
         @Override public void onGroundRead() {
@@ -19332,6 +19368,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             Trace.beginSection("Settle.tail");
             syncLegibilityCrossing();
+            // A slide hears of the arriving page's ground while nothing may be measured.
+            inkHomeWhereItStands();
             // What waits for the landed frame (the even-out's settle) runs just after it.
             postLandingSettle();
             // A store that moved under the slide (its readers read the held arrangements till
@@ -24304,16 +24342,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (slides) mWallpaperPan.follow(false);
             else mWallpaperPan.glide();
         });
-        mTilingDesktop.setStackWatcher((position, step, firstLevel, lastLevel) -> {
-            mStackPosition = position;
-            mStackStep = step;
-            mStackFirstLevel = firstLevel;
-            mStackLastLevel = lastLevel;
-            if (mControlBarLayout != null) mControlBarLayout.tellDockCover();
-            // The ground first: where the picture rests, the ink is chosen on both.
-            mGround.onStackMoved(position, step.side);
-            mWallpaperPan.follow(false);
-            mRetro.sync();
+        mTilingDesktop.setStackWatcher(new com.termux.app.tiling.desktop.TilingDesktop.StackWatcher() {
+            @Override public void moveStack(float position, @NonNull com.termux.app.tiling.StackStep step, int firstLevel,
+                                            int lastLevel) {
+                stackStands(position, step, firstLevel, lastLevel, false);
+            }
+
+            @Override public void renumberStack(float position, @NonNull com.termux.app.tiling.StackStep step,
+                                                int firstLevel, int lastLevel) {
+                stackStands(position, step, firstLevel, lastLevel, true);
+            }
         });
         applyStackAxis(com.termux.app.tiling.StackAxis.read(
             mPreferences == null ? null : mPreferences.getTrmxWorkspacesPlace()));
@@ -25066,10 +25104,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // The windows, the Dock, the keys, an open sheet and edit mode's Reading line hear it as a change of Look.
                 trmxLooks().floorMoved();
                 if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
-                com.termux.app.wall.WidgetPaneFrame home = mPaneWallController == null ? null : mPaneWallController.widgetsPage();
-                if (home != null) home.inkOnWallpaper();
-                // Letters at Home's side stand on glass of their own, not on the Dock's.
-                syncAzScrubLettersAndTint();
+                inkHomeOnWallpaper();
                 break;
             case EDIT_COLOURS:
                 mEditModePanes.forgetScheme();

@@ -73,9 +73,11 @@ void mainImage(out vec4 fragColor,in vec2 fragCoord){
     float t=iTime;
     float page=sin(tlViewOffset.x);
     float px=1./iResolution.x;
-    vec3 c=mix(vec3(.009,.023,.1),vec3(.013,.236,.354),smoothstep(-1.,1.43,p.y));
-    float ray=(p.x+.5)/max(.12,1.92-p.y);
-    c+=vec3(.04,.16,.18)*seaNoise(vec2(ray*21.,.36*t))*(.7+.5*p.y);
+    float dive=tlViewOffset.y*iResolution.y*px;         // Workspaces further down lie deeper
+    float up=p.y-dive;
+    vec3 c=mix(vec3(.009,.023,.1),vec3(.013,.236,.354),smoothstep(-1.,1.43,up));
+    float ray=(p.x+.5)/max(.12,1.92-up);
+    c+=vec3(.04,.16,.18)*seaNoise(vec2(ray*21.,.36*t))*max(0.,.7+.5*up);
     vec3 life=vec3(0.);
     // A window into the sea: each slot holds one jelly at a depth. It rises
     // through the frame, leaves the top, and the slot returns from below as a
@@ -89,7 +91,7 @@ void mainImage(out vec4 fragColor,in vec2 fragCoord){
         float span=2.*top+6.9*size+.3;                  // fully below to fully above
         // Bells surge on each contraction: speed follows the pulse.
         float ph=t+j*4.;
-        float travel=(.045*depth+.012)*(ph-.35*cos(2.7*ph)/2.7)+j*.37*span;
+        float travel=(.045*depth+.012)*(ph-.35*cos(2.7*ph)/2.7)+j*.37*span+dive*depth;
         float n=floor(travel/span);
         float y=fract(travel/span)*span-top-1.5*size-.15;
         float s=cellHash(vec2(n,j*7.3+1.));
@@ -105,7 +107,7 @@ void mainImage(out vec4 fragColor,in vec2 fragCoord){
         life+=vec3(.046,.109,.27)*exp(-dot(q,q)*.7)*fade;
     }
     for(int i=0;i<2;i++){
-        vec2 g=p*(11.+11.*float(i))+vec2(.23*sin(t*.64+p.y*4.)+page,-.55*t);
+        vec2 g=p*(11.+11.*float(i))+vec2(.23*sin(t*.64+p.y*4.)+page,-.55*t-dive*7.);
         float s=cellHash(floor(g));
         vec2 f=fract(g)-.28-.44*vec2(s,cellHash(floor(g)+3.));
         life+=vec3(.33,.7,.9)*smoothstep(.63,.99,s)*glow(length(f),.031+.019*cos(s*567.+t));

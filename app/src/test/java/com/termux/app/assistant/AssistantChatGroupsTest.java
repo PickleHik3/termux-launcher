@@ -66,7 +66,7 @@ public class AssistantChatGroupsTest {
         ConversationFakes.Runner runner = new ConversationFakes.Runner();
         runner.answering(4, 40);
         runner.job = AssistantJob.NONE.with("make", AssistantJob.State.ASKING, null, 0, false);
-        AssistantInbox inbox = new AssistantInbox(() -> runner, () -> NOW);
+        AssistantInbox inbox = new AssistantInbox(ConversationFakes.answers(runner), () -> NOW);
         inbox.panesChanged();
         List<AssistantInboxRow.Shown> waiting = new ArrayList<>();
         for (AssistantInbox.Row row : inbox.rows(java.util.Arrays.asList(new AssistantChatStore.End(3, AssistantMessage.STATE_COMPLETE, NOW, 0))))

@@ -73,8 +73,9 @@ affected, and `tlPageOffset` keeps its meaning and its 0 to 1 range.
 
 - `tlViewOffset` (`vec2`): how far the view has moved from the home view, in screens. `x` is how far
   the pages have panned the wallpaper, divided by the screen's width: 0 on Home page 1, 0.5 half a
-  screen along, negative to the left of it. `y` is 0 until something moves the view up or down; a
-  positive `y` is the view moving up. Every shader gets it, with or without a photo.
+  screen along, negative to the left of it. `y` is 0 on Home and grows
+  as you go down the Workspaces: a positive `y` is the view moving down the wallpaper. Every shader
+  gets it, with or without a photo.
 - `tlPhotoHome` (`vec4`, `u0 v0 u1 v1`): where the home view sits inside the photo in `iChannel0`,
   in the same coordinates `texture(iChannel0, uv)` reads, `0` to `1` across the whole photo with
   `(0, 0)` at the bottom left. A shader with no photo gets `(0, 0, 1, 1)`.
@@ -84,13 +85,14 @@ wallpaper: drag and zoom to place the home screen, and the dotted overlay shows 
 The shader still gets the whole photo; `tlPhotoHome` is the part you framed. A photo chosen before
 this existed has no framing, and `tlPhotoHome` is the centre of the photo cut to the screen's shape.
 
-This shader pans the photo the way a photo wallpaper pans:
+This shader pans the photo the way a photo wallpaper pans. `v` counts up from the bottom, so the
+view goes down by taking `y` off:
 
 ```glsl
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 uv = fragCoord / iResolution.xy;
     vec2 size = tlPhotoHome.zw - tlPhotoHome.xy;
-    vec2 low = clamp(tlPhotoHome.xy + tlViewOffset * size, vec2(0.0), vec2(1.0) - size);
+    vec2 low = clamp(tlPhotoHome.xy + vec2(1.0, -1.0) * tlViewOffset * size, vec2(0.0), vec2(1.0) - size);
     fragColor = texture(iChannel0, low + uv * size);
 }
 ```

@@ -128,10 +128,13 @@ Wax parcel(Wax wax, vec2 p, float t, float ceiling, float id,
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     float px = 1./iResolution.x;
     vec2 p = vec2(fragCoord.x*px-.5,fragCoord.y*px-.13);
+    // Workspaces further down look lower into the lamp.
+    p.y -= .5*tlViewOffset.y*iResolution.y*px;
+    float above = max(p.y,-.13);
     float ceiling = iResolution.y*px-.13;
     float t = iTime*.83*sqrt(uHeat);
     float page = atan(tlViewOffset.x);
-    float level = p.y/ceiling;
+    float level = above/ceiling;
     float power = .66+.68*tlIntensity;
 
     // Put both Material looks on the same dark-to-light scale.
@@ -149,7 +152,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec3 ice = mix(white/max(.01,high(white)),hot,.09);
     vec3 tint = mix(hue,tlColor0/max(.001,high(tlColor0)),.34);
 
-    float coil = exp(-2.6*p.y)*(.65+.35*uHeat);
+    float coil = exp(-2.6*above)*(.65+.35*uHeat);
     float axis = 1.-sq(1.78*p.x);
     vec3 liquid = .23*ink+mix(cold,tint,.35)*(.052+.135*axis)*(.98-.56*level);
     liquid += power*coil*(.07+.4*axis)*mix(tint,hot,.55);
@@ -157,7 +160,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     // Grazing reflections in the glass and the broad cone above the heater.
     float glass = abs(p.x+.014*page);
     float shine = .036*peak((glass-.458)*58.)+.067*peak((glass-.49)*193.);
-    liquid += tint*power*(shine+.067*peak(6.*p.x/(.52+p.y))*coil);
+    liquid += tint*power*(shine+.067*peak(6.*p.x/(.52+above))*coil);
 
     // The other side of the vessel, seen through a thickness of fluid.
     vec2 farP = p+vec2(.046*page,0.);

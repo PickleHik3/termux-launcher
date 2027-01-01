@@ -30,7 +30,7 @@ public class TerminalTextGroundSourceTest {
 
     @Test
     public void onlyWindowWallpaperReadsTheWallpaperForAWindow() throws IOException {
-        for (String read : new String[] {".wholeWallpaper(", ".windowWallpaper(", ".isAdaptive("}) {
+        for (String read : new String[] {".wholeWallpaper(", ".windowWallpaper(", ".windowTextWallpaper(", ".isAdaptive("}) {
             assertEquals("ask WindowWallpaper instead of " + read,
                 Collections.singleton("WindowWallpaper.java"), callers(read).keySet());
         }
