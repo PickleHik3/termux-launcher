@@ -47,6 +47,7 @@ public class WorkspaceTrackpadTest {
     private WorkspaceCursor cursor;
     private boolean pickUpTakes = true;
     @Nullable private View content;
+    private android.widget.FrameLayout room;
 
     @Before public void setUp() {
         cursor = new WorkspaceCursor(RuntimeEnvironment.getApplication());
@@ -91,18 +92,20 @@ public class WorkspaceTrackpadTest {
         assertEquals(Arrays.asList("press 1"), calls);
     }
 
-    /** On a bent picture the click goes to the cell that shows under the cursor, as a finger's does. */
-    @Test public void aClickOnABentTerminalPressesTheCellShownThere() {
-        java.io.ByteArrayOutputStream written = new java.io.ByteArrayOutputStream();
+    /** A terminal on the screen whose program listens to the mouse; {@code written} is what the program hears. */
+    private TerminalView listeningTerminal(java.io.ByteArrayOutputStream written) {
         TerminalView terminal = new TerminalView(RuntimeEnvironment.getApplication(), null);
         terminal.setTerminalViewClient((TerminalViewClient) java.lang.reflect.Proxy.newProxyInstance(
             TerminalViewClient.class.getClassLoader(), new Class<?>[] {TerminalViewClient.class},
-            (proxy, method, args) -> method.getReturnType() == boolean.class ? (Object) false
+            (proxy, method, args) -> method.getName().equals("onLinkTap") && calls.add("link") ? null
+                : method.getReturnType() == boolean.class ? (Object) false
                 : method.getReturnType() == int.class ? (Object) 0 : null));
         terminal.setTextSize(24);
         android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class)
             .setup().get();
-        activity.setContentView(terminal);
+        room = new android.widget.FrameLayout(activity);
+        activity.setContentView(room);
+        room.addView(terminal);
         terminal.layout(0, 0, 400, 1000);
         terminal.mEmulator = new TerminalEmulator(new TerminalOutput() {
             @Override public void write(byte[] data, int offset, int count) { written.write(data, offset, count); }
@@ -112,8 +115,151 @@ public class WorkspaceTrackpadTest {
             @Override public void onBell() { }
             @Override public void onColorsChanged() { }
         }, false, 25, 30, 14, 28, 100, null);
-        byte[] mouse = "\u001b[?1000h\u001b[?1006h".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] mouse = "\u001b[?1002h\u001b[?1006h".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         terminal.mEmulator.append(mouse, mouse.length);
+        return terminal;
+    }
+
+    /** What the program heard of the buttons: M for a press, m for a lift; a drag's moves are left out. */
+    private static String buttons(java.io.ByteArrayOutputStream written) {
+        StringBuilder out = new StringBuilder();
+        for (String each : written.toString().split("\u001b\\[<"))
+            if (each.startsWith("0;")) out.append(each.charAt(each.length() - 1));
+        return out.toString();
+    }
+
+    /** A key took the user to another Workspace while the button was held: its program hears that it came up. */
+    @Test public void aHeldButtonComesUpInAPaneThatLeftTheScreen() {
+        java.io.ByteArrayOutputStream written = new java.io.ByteArrayOutputStream();
+        TerminalView terminal = listeningTerminal(written);
+        content = terminal;
+        for (boolean kept : new boolean[] {false, true}) {
+            written.reset();
+            trackpad.warpForTest(200f, 500f);
+            trackpad.button(TrackpadGesture.LEFT, true, 100L);
+            trackpad.moveForTest(220f, 520f, 116L);
+            assertEquals("M", buttons(written));
+            room.removeView(terminal);
+            content = kept ? terminal : null;
+            trackpad.moveForTest(260f, 560f, 132L);
+            trackpad.button(TrackpadGesture.LEFT, false, 148L);
+            assertEquals("Mm", buttons(written));
+            room.addView(terminal);
+            content = terminal;
+            trackpad.button(TrackpadGesture.LEFT, false, 164L);
+            assertEquals("it comes up once", "Mm", buttons(written));
+        }
+    }
+
+    /** Its view shows another pane by then: that one's program held nothing. */
+    @Test public void aViewThatShowsAnotherProgramByThenHearsNothing() {
+        java.io.ByteArrayOutputStream written = new java.io.ByteArrayOutputStream();
+        TerminalView terminal = listeningTerminal(written);
+        content = terminal;
+        trackpad.warpForTest(200f, 500f);
+        trackpad.button(TrackpadGesture.LEFT, true, 100L);
+        content = null;
+        java.io.ByteArrayOutputStream other = new java.io.ByteArrayOutputStream();
+        terminal.mEmulator = listeningTerminal(other).mEmulator;
+        trackpad.button(TrackpadGesture.LEFT, false, 148L);
+        assertEquals("", other.toString());
+    }
+
+    /** What is not a terminal hears a mouse's touch: its lift where it stands, a cancel once it is gone. */
+    @Test public void aHeldButtonComesUpInAWindowThatLeftTheScreen() {
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        room = new android.widget.FrameLayout(activity);
+        activity.setContentView(room);
+        List<String> heard = new ArrayList<>();
+        View window = new View(activity);
+        window.setOnTouchListener((v, e) -> heard.add(MotionEvent.actionToString(e.getActionMasked()).substring(7) + " " + e.getButtonState()));
+        room.addView(window);
+        content = window;
+        press(200f, 500f);
+        assertEquals(Arrays.asList("DOWN 1", "UP 0"), heard);
+
+        heard.clear();
+        trackpad.warpForTest(200f, 500f);
+        trackpad.button(TrackpadGesture.LEFT, true, 100L);
+        room.removeView(window);
+        content = null;
+        trackpad.button(TrackpadGesture.LEFT, false, 148L);
+        assertEquals(Arrays.asList("DOWN 1", "CANCEL 0"), heard);
+    }
+
+    /** A press on a link opens it when it is lifted, and not when Android takes the touch away. */
+    @Test public void aPressThatIsTakenAwayIsNoClick() {
+        TerminalView terminal = listeningTerminal(new java.io.ByteArrayOutputStream());
+        content = terminal;
+        byte[] text = "\u001b[?1002l\u001b[2J\u001b[Hhttps://example.com".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        terminal.mEmulator.append(text, text.length);
+        terminal.setUrlTapEnabled(true);
+        float x = 0f;
+        while (x < 400f && !terminal.workspacePointerOverLink(x, 20f)) x++;
+        trackpad.warpForTest(x + 2f, 20f);
+        long time = 1000L;
+        for (int end : new int[] {MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP}) {
+            touch(MotionEvent.ACTION_DOWN, 300f, 600f, time += 2000L);
+            touch(MotionEvent.ACTION_UP, 300f, 600f, time += 30L);
+            touch(MotionEvent.ACTION_DOWN, 300f, 600f, time += 80L);
+            calls.clear();
+            touch(end, 300f, 600f, time += 90L);
+            assertEquals(end == MotionEvent.ACTION_UP ? Arrays.asList("link") : new ArrayList<String>(), calls);
+        }
+    }
+
+    /** Presses, moves, panes that go and come back, and each way a touch ends: no button stays down. */
+    @Test public void noButtonStaysDownOnceTheFingerIsGone() {
+        java.io.ByteArrayOutputStream written = new java.io.ByteArrayOutputStream();
+        TerminalView terminal = listeningTerminal(written);
+        content = terminal;
+        long time = 1000L;
+        for (int seed = 0; seed < 400; seed++) {
+            java.util.Random random = new java.util.Random(seed);
+            StringBuilder said = new StringBuilder("seed " + seed + ":");
+            written.reset();
+            trackpad.warpForTest(200f, 500f);
+            // A tap, and the finger down again at once: the left button is held.
+            touch(MotionEvent.ACTION_DOWN, 300f, 600f, time += 2000L);
+            touch(MotionEvent.ACTION_UP, 300f, 600f, time += 30L);
+            touch(MotionEvent.ACTION_DOWN, 300f, 600f, time += 80L);
+            assertEquals(said.toString(), "MmM", buttons(written));
+            for (int step = random.nextInt(6); step > 0; step--) {
+                int what = random.nextInt(4);
+                if (what == 0 && terminal.getParent() != null) {
+                    room.removeView(terminal);
+                    if (random.nextBoolean()) content = null;
+                    said.append(" leaves");
+                } else if (what == 1 && terminal.getParent() == null) {
+                    room.addView(terminal);
+                    content = terminal;
+                    said.append(" returns");
+                } else {
+                    touch(MotionEvent.ACTION_MOVE, 300f + random.nextInt(60), 600f + random.nextInt(60), time += 16L);
+                    said.append(" move");
+                }
+            }
+            int end = random.nextInt(3);
+            said.append(end == 0 ? " lifted" : end == 1 ? " taken" : " mode off");
+            if (end == 2) trackpad.setActive(false);
+            else touch(end == 0 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_CANCEL, 300f, 600f, time += 16L);
+            trackpad.setActive(true);
+            assertEquals(said.toString(), "MmMm", buttons(written));
+            if (terminal.getParent() == null) room.addView(terminal);
+            content = terminal;
+        }
+    }
+
+    private void touch(int action, float x, float y, long time) {
+        MotionEvent event = MotionEvent.obtain(time, time, action, x, y, 0);
+        trackpad.onTouch(event);
+        event.recycle();
+    }
+
+    /** On a bent picture the click goes to the cell that shows under the cursor, as a finger's does. */
+    @Test public void aClickOnABentTerminalPressesTheCellShownThere() {
+        java.io.ByteArrayOutputStream written = new java.io.ByteArrayOutputStream();
+        TerminalView terminal = listeningTerminal(written);
         int[] shownAt = {200, 500};
         TerminalView.PictureMap map = new TerminalView.PictureMap() {
             @Override public void shown(@NonNull float[] point) { }

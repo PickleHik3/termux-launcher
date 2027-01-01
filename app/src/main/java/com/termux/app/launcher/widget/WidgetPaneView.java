@@ -56,6 +56,14 @@ public final class WidgetPaneView extends FrameLayout
         default void onWidgetEditAddWidget() { }
         /** The + on the page's border tab: another page, and the pane turns to it. */
         default void onWidgetAddPage() { }
+        /** The widget being edited, whose bin and gear the edit bar offers; {@link #NO_SELECTION} for none. */
+        default int editedWidget() { return NO_SELECTION; }
+        /** Whether {@link #editedWidget()} has a settings screen of its own. */
+        default boolean editedWidgetHasSettings() { return false; }
+        /** How many changes the open session holds; what Undo, Revert and Done count. */
+        default int widgetEditChanges() { return 0; }
+        /** Whether edit mode is open: its touch owner has the widgets, and this pane only sees presses on bare space. */
+        default boolean editModeOpen() { return false; }
         /**
          * A vertical swipe on the page's free area let go, up ({@code up}) or down: the palette
          * gesture ({@link HomeSwipePolicy}). Also sent for a swipe that starts on a widget that
@@ -239,7 +247,6 @@ public final class WidgetPaneView extends FrameLayout
     private long neighbourRevision;
     @Nullable private LauncherWidgetRepository repository;
 
-    private int pageCount = 1;
     /** The page last drawn, which a swipe goes on from; which one is in front is {@code HomePageInFront}'s. */
     private int drawnPage;
     private boolean pagingTracking;
@@ -941,48 +948,32 @@ public final class WidgetPaneView extends FrameLayout
     public static final int NO_SELECTION = Integer.MIN_VALUE;
 
     /** Whether the session has a widget selected, which is when the bar offers its bin. */
-    public boolean widgetEditSelected() { return widgetEditSelection != NO_SELECTION; }
+    public boolean widgetEditSelected() { return widgetEditSelection() != NO_SELECTION; }
 
     /**
      * The selected widget's id, or {@link #NO_SELECTION}: the bar cancels a bin or gear press
      * held while it changes, so a press never acts on a widget selected after it began.
      */
-    public int widgetEditSelection() { return widgetEditSelection; }
+    public int widgetEditSelection() { return listener == null ? NO_SELECTION : listener.editedWidget(); }
 
     /** Whether the selected widget has a settings screen of its own. */
-    public boolean widgetEditSelectionHasSettings() { return widgetEditSelectionHasSettings; }
-
-    /** The coordinator's selection; the edit bar's watcher hears it when it changes. */
-    public void setWidgetEditSelection(int appWidgetId, boolean hasSettings) {
-        hasSettings &= appWidgetId != NO_SELECTION;
-        if (widgetEditSelection == appWidgetId && widgetEditSelectionHasSettings == hasSettings) return;
-        widgetEditSelection = appWidgetId;
-        widgetEditSelectionHasSettings = hasSettings;
-        if (widgetEditWatcher != null) widgetEditWatcher.run();
+    public boolean widgetEditSelectionHasSettings() {
+        return widgetEditSelected() && listener.editedWidgetHasSettings();
     }
-
-    private int widgetEditSelection = NO_SELECTION;
-    private boolean widgetEditSelectionHasSettings;
 
     /** How many changes the open session holds; what Undo, Revert and Done count. */
-    public int widgetEditChanges() { return widgetEditChanges; }
+    public int widgetEditChanges() { return listener == null ? 0 : listener.widgetEditChanges(); }
 
-    /**
-     * The coordinator's count of the session's changes; the edit bar's watcher hears every change
-     * of it.
-     */
-    public void setWidgetEditChanges(int changes) {
-        if (widgetEditChanges == changes) return;
-        widgetEditChanges = changes;
+    /** The coordinator's word that {@link #widgetEditChanges()} or the selection may have moved. */
+    public void widgetEditMoved() {
         if (widgetEditWatcher != null) widgetEditWatcher.run();
     }
 
-    /** Told whenever {@link #widgetEditChanges()} or the selection moves; the edit bar redresses its glyphs. */
+    /** Told whenever {@link #widgetEditMoved()} is; the edit bar redresses its glyphs. */
     public void setWidgetEditWatcher(@Nullable Runnable watcher) {
         widgetEditWatcher = watcher;
     }
 
-    private int widgetEditChanges;
     @Nullable private Runnable widgetEditWatcher;
 
     /** The + on the page's border tab, relayed the same way. */
@@ -992,17 +983,11 @@ public final class WidgetPaneView extends FrameLayout
 
     public boolean widgetEditActive() { return editOverlay != null && editOverlay.isShowing(); }
 
-    /** Edit mode's touch owner holds the widgets: this pane only sees presses on bare space. */
-    private boolean editModeOwnsTouch;
-
     /**
-     * While edit mode owns the touches on widgets, a widget stays selected without taking the
-     * pane's own swipes: a press on bare space pages Home as it does at rest.
+     * Whether a selected widget keeps this pane's own gestures (page swipes, pinch) from starting. While edit mode
+     * owns the touches on widgets it does not: a press on bare space pages Home as it does at rest.
      */
-    public void setEditModeOwnsTouch(boolean owned) { editModeOwnsTouch = owned; }
-
-    /** Whether a selected widget keeps this pane's own gestures (page swipes, pinch) from starting. */
-    boolean editHoldsTouch() { return widgetEditActive() && !editModeOwnsTouch; }
+    boolean editHoldsTouch() { return widgetEditActive() && !(listener != null && listener.editModeOpen()); }
 
     /**
      * Whether a point, in this view's coordinates, is on the widget edit chrome. The page's frame
@@ -1023,8 +1008,7 @@ public final class WidgetPaneView extends FrameLayout
         List<LauncherWidgetRecord> pageRecords = repository.recordsOnPage(page);
         // Before the layers are filled: a cell asks which page it stands on as it comes in.
         int leaving = drawnPage;
-        pageCount = Math.max(1, repository.pageCount());
-        drawnPage = Math.max(0, Math.min(pageCount - 1, page));
+        drawnPage = Math.max(0, Math.min(pageCount() - 1, page));
         swapWithNeighbour(repository, leaving, page, pageRecords);
         boolean populated = !pageRecords.isEmpty();
         grid.refresh(repository.gridDefinition(), pageRecords);
@@ -1053,6 +1037,9 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     public int currentPage() { return drawnPage; }
+
+    /** How many pages Home has: the store's word, and one before it was drawn. */
+    private int pageCount() { return repository == null ? 1 : Math.max(1, repository.pageCount()); }
 
     private final int[] noticeAt = new int[2];
 
@@ -1115,7 +1102,7 @@ public final class WidgetPaneView extends FrameLayout
                     && !insideNestedScrollingChild(this, event)
                     && (!onFloat || pinnedLayerYieldsSideways(event));
                 // One page still tracks when the seam is open: its forward swipe is the wall's.
-                pagingTracking = (pageCount > 1 || seamOpen() || seamOpenBackward())
+                pagingTracking = (pageCount() > 1 || seamOpen() || seamOpenBackward())
                     && free;
                 // A sideways swipe on a widget pages; a vertical one is Home's too (drawer, shade)
                 // unless the widget under the finger scrolls vertically, and a vertical one on a
@@ -1225,14 +1212,14 @@ public final class WidgetPaneView extends FrameLayout
                     if (!pagingTracking) break;
                     int way = dx < 0 ? 1 : -1;
                     if (com.termux.app.wall.WallRow.swipeLeavesRun(drawnPage,
-                            pageCount, way, way > 0 ? seamOpen() : seamOpenBackward())) {
+                            pageCount(), way, way > 0 ? seamOpen() : seamOpenBackward())) {
                         // Off Home's edge page: the swipe goes on into the row.
                         pagingDragging = true;
                         seamDragging = true;
                         beginSeamDrag(event);
                         return true;
                     }
-                    if (pageCount <= 1) {
+                    if (pageCount() <= 1) {
                         // Nothing to page and no seam this way: the swipe is not Home's.
                         pagingTracking = false;
                         break;
@@ -1554,7 +1541,7 @@ public final class WidgetPaneView extends FrameLayout
 
     private float resistedDrag(float dx) {
         boolean pastStart = dx > 0 && drawnPage <= 0;
-        boolean pastEnd = dx < 0 && drawnPage >= pageCount - 1;
+        boolean pastEnd = dx < 0 && drawnPage >= pageCount() - 1;
         return pastStart || pastEnd ? dx * PAGE_EDGE_RESISTANCE : dx;
     }
 
@@ -1580,7 +1567,7 @@ public final class WidgetPaneView extends FrameLayout
     /** Whether a Home page stands {@code step} away. */
     boolean canDragPage(int step) {
         int to = drawnPage + step;
-        return step != 0 && to >= 0 && to < pageCount;
+        return step != 0 && to >= 0 && to < pageCount();
     }
 
     /** A finger outside the page takes it, from where a settle under way has it; false while it is edited or held. */
@@ -1605,7 +1592,7 @@ public final class WidgetPaneView extends FrameLayout
 
     /** The drag at {@code dx}, begun with the content {@code fromPx} off its rest, ends on the page {@code direction} away. */
     private void turnPage(int direction, float dx, float fromPx, float velocityX) {
-        int target = Math.max(0, Math.min(pageCount - 1, drawnPage + direction));
+        int target = Math.max(0, Math.min(pageCount() - 1, drawnPage + direction));
         // The content moved with the finger, at its speed, except into an end, where it only
         // ever took the resistance's share of the travel and so of the speed too.
         float contentVelocity = resistedDrag(dx) != dx ? velocityX * PAGE_EDGE_RESISTANCE
@@ -1736,7 +1723,7 @@ public final class WidgetPaneView extends FrameLayout
         int width = getWidth();
         float position = width <= 0 ? 0f : contentShiftPx / width;
         // A turn is a page with another page that way; a pull against either end only slides.
-        boolean turning = position < 0f ? drawnPage < pageCount - 1
+        boolean turning = position < 0f ? drawnPage < pageCount() - 1
             : position > 0f && drawnPage > 0;
         float x = contentTranslationPx();
         grid.setTranslationX(x);

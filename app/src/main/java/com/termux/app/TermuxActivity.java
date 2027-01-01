@@ -21547,10 +21547,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyHomeSettings() {
         if (mWidgetPaneController == null) return;
         mWidgetPaneController.setIconStyle(com.termux.app.launcher.home.HomeSettings.iconStyle(this));
-        mWidgetPaneController.setLayoutLocked(
-            com.termux.app.launcher.home.HomeSettings.isLayoutLocked(this));
-        mWidgetPaneController.setFolderStyle(
-            com.termux.app.launcher.home.HomeSettings.folderDensity(this));
         mWidgetPaneController.setSwipeUpAction(com.termux.app.launcher.home.HomeSettings
             .gestureAction(this, com.termux.app.launcher.home.HomeGestures.Gesture.SWIPE_UP));
         mWidgetPaneController.setDoubleTapWatched(
@@ -25061,6 +25057,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case HOME_ICONS:
                 applyHomeSettings();
+                break;
+            case HOME_LOCK:
+                if (mWidgetPaneController != null) mWidgetPaneController.onLayoutLockChanged();
                 break;
             case HOME_WIDGETS:
                 if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();

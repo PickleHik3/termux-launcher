@@ -442,6 +442,7 @@ public class WidgetAddReplaceUndoTest {
 
         void settle() throws Exception {
             if (others != null) others.settle();
+            f.bar.showsWhatIsSo("mix " + seed + ": " + told);
         }
 
         java.util.Map<String, String> othersNow() {
@@ -521,6 +522,7 @@ public class WidgetAddReplaceUndoTest {
             java.util.List<Object> steps = steps();
             if (others == null || random.nextBoolean()) {
                 changeHome();
+                f.bar.showsWhatIsSo("mix " + seed + ": " + told);
             } else {
                 java.util.List<String[]> was = home();
                 tell(others.change(random));
@@ -1119,6 +1121,7 @@ public class WidgetAddReplaceUndoTest {
         LauncherWidgetHostController widgets;
         WidgetPaneView pane;
         WidgetPaneController controller;
+        EditBarTold bar;
         EditJournal journal = new EditJournal();
         /** Home's pages by wall id, for the ones with a name. */
         final java.util.Map<Integer, String> names = new java.util.HashMap<>();
@@ -1137,7 +1140,7 @@ public class WidgetAddReplaceUndoTest {
         WidgetPaneController newController() {
             pane = new WidgetPaneView(activity);
             activity.setContentView(pane);
-            return new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
+            WidgetPaneController made = new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
                 @Override public boolean reducedMotion() { return true; }
                 @Override public PagesJournal visitPages() { return pages; }
                 @Override public boolean isWidgetSurfaceShowing() { return true; }
@@ -1148,6 +1151,8 @@ public class WidgetAddReplaceUndoTest {
                     remove.run();
                 }
             });
+            bar = new EditBarTold(pane);
+            return made;
         }
 
         /** The window goes and comes back under edit mode, with everything read anew. */

@@ -209,11 +209,13 @@ public class HomeDragMixTest {
     private static final class World {
         final HomeDockMoveTest.FakeDock dock = new HomeDockMoveTest.FakeDock(true);
         final WidgetDropSettleTest.Fixture finger;
+        final EditBarTold bar;
         private HomeAppDrop drop;
 
         World() {
             dock.under = false;
             finger = new WidgetDropSettleTest.Fixture(true, dock);
+            bar = new EditBarTold(finger.pane);
         }
 
         HomeDrag held() { return ReflectionHelpers.getField(finger.controller, "inHand"); }
@@ -333,6 +335,7 @@ public class HomeDragMixTest {
 
         /** What is on screen says the same as what is in the hand. */
         void agrees(String after) {
+            bar.showsWhatIsSo(after);
             WidgetDropSettleTest.idle();
             HomeDrag held = held();
             HomeDrag.Item item = item();
