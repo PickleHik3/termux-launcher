@@ -198,6 +198,77 @@ public class WallpaperPanTest {
         assertEquals(125f, mOffset.offsetPx(), 0.01f);
     }
 
+    /** In the middle of the change the place in front is told by its old number: nothing of that shows. */
+    @Test public void whatIsSaidBeforeTheNewPagesShowMovesNothing() {
+        go(1f, 0f);
+        mPan.follow(false);
+        mPlace.placed.clear();
+        mPlace.homePages = 2;
+        go(2f, 0f);
+        mPan.follow(false);
+        mPan.glide();
+        assertFalse("not at rest before it is read", mPan.atRest());
+        go(1f, 0f);
+        mPan.follow(false);
+        pass(3000);
+        assertTrue("stood still: " + mPlace.placed, mPlace.placed.stream().allMatch(column -> column == 1f));
+        assertTrue(mPan.atRest());
+    }
+
+    /** A new page slides in: the slide takes the picture there, and no glide beside it. */
+    @Test public void aNewPageThatSlidesInTakesThePictureAlong() {
+        go(2f, 0f);
+        mPan.follow(false);
+        mPlace.homePages = 4;
+        go(3f, 0f);
+        mPan.follow(false);
+        // The page stands at its start, a screen to the right.
+        go(2f, 0f);
+        mPan.follow(false);
+        pass(16);
+        assertEquals(250f, mOffset.offsetPx(), 0.01f);
+        go(2.5f, 0f);
+        mPan.follow(false);
+        assertEquals("with the page, not ahead of it", 312.5f, mOffset.offsetPx(), 0.01f);
+    }
+
+    /** Two pages before the front one go, the second while the picture still glides for the first. */
+    @Test public void aSecondPageLessDuringAGlideIsNoJump() {
+        go(2f, 0f);
+        mPan.follow(false);
+        mPlace.homePages = 2;
+        go(1f, 0f);
+        mPan.follow(false);
+        pass(100);
+        mPlace.homePages = 1;
+        go(0f, 0f);
+        mPan.follow(false);
+        pass(3000);
+        float at = 2f;
+        for (float column : mPlace.placed) {
+            assertTrue("one way, and no step of it far: " + mPlace.placed, column <= at + 0.001f && at - column < 0.2f);
+            at = column;
+        }
+        assertEquals(0f, at, 0f);
+    }
+
+    /** The launcher comes up on page 3: Home's pages are known only after the picture was first placed. */
+    @Test public void theLauncherComesUpWithThePictureInPlace() {
+        mPlace.homePages = 1;
+        go(0f, 0f);
+        mPan.follow(false);
+        mPlace.homePages = 3;
+        mPan.follow(false);
+        go(2f, 0f);
+        mPan.follow(false);
+        mPan.land();
+        assertEquals(250f, mOffset.offsetPx(), 0f);
+        assertTrue(mPan.atRest());
+        mPlace.placed.clear();
+        pass(3000);
+        assertTrue("and no glide after: " + mPlace.placed, mPlace.placed.isEmpty());
+    }
+
     @Test public void withMotionReducedItLandsAtOnce() {
         mPlace.still = true;
         go(3f, 0f);

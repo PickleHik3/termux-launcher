@@ -129,7 +129,7 @@ public class LauncherWidgetEmptyPageTest {
         assertTrue(repository.reservePending(repository.revision(), new WidgetAddTransaction(
             "token", 7, WidgetTestFixtures.PROVIDER, 0,
             WidgetAddTransaction.Stage.ALLOCATED, new WidgetCellRect(0, 0, 1, 1), 2,
-            repository.revision(), null, new Bundle(), 0L)));
+            repository.revision(), new Bundle(), 0L)));
 
         assertTrue(repository.trimEmptyPages());
 

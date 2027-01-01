@@ -2271,6 +2271,13 @@ public class DepthEffectsTest {
         assertFalse("Done closes it", depth.picking());
 
         depth.chooseFront();
+        selection.cover(true);
+        depth.selectionChanged(selection);
+        assertTrue("the palette over the photo is a look, and choosing goes on under it", depth.picking());
+        selection.cover(false);
+        depth.selectionChanged(selection);
+        assertTrue(depth.picking());
+
         select(ThingIds.BEHIND);
         assertFalse("leaving the Depth card stops picking", depth.picking());
     }

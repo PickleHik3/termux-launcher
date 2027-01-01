@@ -223,8 +223,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @NonNull private final HomeAppIconFactory appIcons;
     /** The popup a folder on Home opens; made on the first tap. */
     @Nullable private HomeFolderPopup folderPopup;
-    private String liveOrigin;
-    private boolean awaitingExternal;
     /** Which of Home's pages is shown: read it here each time, turn Home through it. */
     @NonNull private final com.termux.app.launcher.home.HomePageInFront inFront;
     /** Settings › Home › Lock Home layout: nothing on the pages moves or changes by hand. */
@@ -1106,37 +1104,39 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     // ---- Pin requests ------------------------------------------------------------------------
 
-    /** The widget add a pin request is waiting on, or null; {@link #pinAddObserver} answers it. */
-    @Nullable private HomePinTarget.WidgetResult pinResult;
-    /** The page that add made for itself, or -1 when it used one that was there. */
-    private int pinCreatedPage = -1;
+    /** A pin request's widget on its way: who hears how it ended, and whether a page was made for it. */
+    private static final class PinnedAdd {
+        @NonNull final HomePinTarget.WidgetResult told;
+        final boolean madePage;
+
+        PinnedAdd(@NonNull HomePinTarget.WidgetResult told, boolean madePage) {
+            this.told = told;
+            this.madePage = madePage;
+        }
+    }
+
+    /** The one under way, or null; {@link #pinAddObserver} answers it. */
+    @Nullable private PinnedAdd pinned;
 
     private final LauncherWidgetHostController.AddObserver pinAddObserver =
         new LauncherWidgetHostController.AddObserver() {
             @Override public void onAddCommitted(int appWidgetId) {
-                HomePinTarget.WidgetResult waiting = pinResult;
-                if (waiting == null) return;
-                pinResult = null;
-                boolean newPage = pinCreatedPage >= 0;
-                pinCreatedPage = -1;
-                waiting.onPlaced(appWidgetId, newPage);
+                PinnedAdd placed = pinned;
+                pinned = null;
+                if (placed != null) placed.told.onPlaced(appWidgetId, placed.madePage);
             }
             @Override public void onAddAbandoned(int appWidgetId) {
                 failPinnedWidget();
             }
         };
 
-    /** The add ended without the widget: the page it made for itself goes again, the card is told. */
+    /** The add ended without the widget: a page made for it goes again, as every empty page does, and the card is told. */
     private void failPinnedWidget() {
-        HomePinTarget.WidgetResult waiting = pinResult;
-        if (waiting == null) return;
-        pinResult = null;
-        int made = pinCreatedPage;
-        pinCreatedPage = -1;
-        if (made >= 0 && widgets.repository().recordsOnPage(made).isEmpty()) {
-            widgets.repository().removePage(made);
-        }
-        waiting.onFailed();
+        PinnedAdd failed = pinned;
+        pinned = null;
+        if (failed == null) return;
+        if (failed.madePage) trimPages();
+        failed.told.onFailed();
     }
 
     /**
@@ -1190,7 +1190,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Override public void placeWidget(@NonNull AppWidgetProviderInfo info,
                                           @NonNull HomePinTarget.WidgetResult result) {
             LauncherWidgetRepository repository = widgets.repository();
-            if (pinResult != null || repository.pending() != null) {
+            if (repository.pending() != null) {
                 pane.showNotice(messageFor(LauncherWidgetHostController.AddResult.BUSY));
                 result.onFailed();
                 return;
@@ -1204,16 +1204,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 result.onFailed();
                 return;
             }
-            int page = choice.page;
-            int made = -1;
-            if (choice.appendsPage) {
-                page = repository.addFreshPage();
-                if (page < 0) {
-                    pane.showNotice(messageFor(LauncherWidgetHostController.AddResult.STORAGE_FAILURE));
-                    result.onFailed();
-                    return;
-                }
-                made = page;
+            int page = choice.appendsPage ? repository.addPage() : choice.page;
+            if (page < 0) {
+                pane.showNotice(messageFor(LauncherWidgetHostController.AddResult.STORAGE_FAILURE));
+                result.onFailed();
+                return;
             }
             Bundle options = new Bundle();
             if (pane.grid().getWidth() > 0 && pane.grid().getHeight() > 0) {
@@ -1224,24 +1219,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                     bounds.width() - 2 * gutter - padding.left - padding.right,
                     bounds.height() - 2 * gutter - padding.top - padding.bottom);
             }
-            pinResult = result;
-            pinCreatedPage = made;
-            liveOrigin = UUID.randomUUID().toString();
+            pinned = new PinnedAdd(result, choice.appendsPage);
             host.captureWidgetSurfaceOrigin();
             LauncherWidgetHostController.AddResult started = widgets.beginAdd(info, choice.cell,
-                page, repository.revision(), options, liveOrigin);
-            if (started == LauncherWidgetHostController.AddResult.STARTED) {
-                awaitingExternal = true;
-            } else if (started == LauncherWidgetHostController.AddResult.READY) {
+                page, repository.revision(), options);
+            if (started == LauncherWidgetHostController.AddResult.READY) {
                 render();
-                liveOrigin = null;
-            } else {
+            } else if (started != LauncherWidgetHostController.AddResult.STARTED && pinned != null) {
                 // Before the add had a transaction nobody was told; after, the observer was.
-                if (pinResult != null) {
-                    pane.showNotice(messageFor(started));
-                    failPinnedWidget();
-                }
-                liveOrigin = null;
+                pane.showNotice(messageFor(started));
+                failPinnedWidget();
             }
         }
 
@@ -2396,7 +2383,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** Whether the drag under way made a page for what it carries, empty until it lands. */
     private boolean dragMadePage() {
-        return carry != null && carry.turn.createdPage >= 0 || appDrop != null && appDrop.turn.createdPage >= 0;
+        PageTurn turn = dragTurn();
+        return turn != null && turn.createdPage >= 0;
     }
 
     /** Takes away every empty page ({@link LauncherWidgetRepository#trimEmptyPages}). */
@@ -2561,15 +2549,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetHostController.AddResult result = beginAddAt(item, placement.rect,
             inFront.index(), revision);
         if (result == LauncherWidgetHostController.AddResult.STARTED) {
-            awaitingExternal = true; pane.picker().close();
+            pane.picker().close();
         } else if (result == LauncherWidgetHostController.AddResult.READY) {
-            pane.picker().close(); render(); liveOrigin = null;
+            pane.picker().close(); render();
         } else if (result == LauncherWidgetHostController.AddResult.NO_SPACE) {
             // The span fitted the grid a moment ago, so it is the page that filled up.
             pane.picker().adapter().setFitPredicate(this::fitsGrid);
             pane.picker().showNoRoomOnPage();
         } else {
-            pane.showNotice(messageFor(result)); liveOrigin = null;
+            pane.showNotice(messageFor(result));
         }
     }
 
@@ -2605,9 +2593,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         Bundle options = initialOptions(
             bounds.width() - 2 * gutter - padding.left - padding.right,
             bounds.height() - 2 * gutter - padding.top - padding.bottom);
-        liveOrigin = UUID.randomUUID().toString();
         host.captureWidgetSurfaceOrigin();
-        return widgets.beginAdd(item.info, rect, page, revision, options, liveOrigin, replacesId);
+        return widgets.beginAdd(item.info, rect, page, revision, options, replacesId);
     }
 
     /** The padding the framework's host view will put around this provider's widget. */
@@ -2641,19 +2628,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (result == LauncherWidgetHostController.AddResult.WALL_RESET) {
             pane.showNotice(pane.getContext().getString(R.string.widget_wall_reset));
         }
-        if (awaitingExternal && result != LauncherWidgetHostController.AddResult.IGNORED
-            && result != LauncherWidgetHostController.AddResult.STARTED) {
-            awaitingExternal = false;
-            if (!host.isWidgetSurfaceShowing()) host.restoreWidgetSurfaceOrigin();
-            boolean sheetAdd = pendingAdd != null;
-            settlePendingAdd(result);
-            if (result != LauncherWidgetHostController.AddResult.READY
-                && result != LauncherWidgetHostController.AddResult.WALL_RESET) {
-                if (sheetAdd) addNotice(messageFor(result));
-                else pane.showNotice(messageFor(result));
-            }
-        }
-        if (result != LauncherWidgetHostController.AddResult.IGNORED) liveOrigin = null;
+    }
+
+    @Override public void onAnswered(@NonNull LauncherWidgetHostController.AddResult result) {
+        if (!host.isWidgetSurfaceShowing()) host.restoreWidgetSurfaceOrigin();
+        boolean sheetAdd = pendingAdd != null;
+        settlePendingAdd(result);
+        if (result == LauncherWidgetHostController.AddResult.READY) return;
+        if (sheetAdd) addNotice(messageFor(result));
+        else pane.showNotice(messageFor(result));
     }
 
     /** Live widget-edit session; non-null only while the edit chrome owns the pane. */
@@ -3121,9 +3104,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         exitEditMode();
         host.captureWidgetSurfaceOrigin();
         LauncherWidgetHostController.AddResult result = widgets.reconfigureWidget(appWidgetId);
-        if (result == LauncherWidgetHostController.AddResult.STARTED) {
-            awaitingExternal = true;
-        } else if (result != LauncherWidgetHostController.AddResult.IGNORED) {
+        if (result != LauncherWidgetHostController.AddResult.STARTED
+            && result != LauncherWidgetHostController.AddResult.IGNORED) {
             pane.showNotice(messageFor(result));
         }
     }
@@ -4794,7 +4776,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * refuses the tap, so the one rule about space is stated in one place.
      */
     void beginCarry(@NonNull WidgetProviderItem item, @NonNull View card, float rawX, float rawY) {
-        if (carry != null || edit != null || awaitingExternal) return;
+        if (carry != null || edit != null || widgets.awaitsAnswer()) return;
         if (!fitsGrid(item)) return;
         WidgetCellRect span = new WidgetCellRect(0, 0, item.columnSpan, item.rowSpan);
         Rect cell = pane.grid().metrics().boundsFor(span);
@@ -4949,14 +4931,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetHostController.AddResult result = beginAddAt(state.item, candidate.rect,
             inFront.index(), repository.revision());
         if (result == LauncherWidgetHostController.AddResult.STARTED) {
-            awaitingExternal = true;
             WidgetAddTransaction pending = repository.pending();
             if (addMark != null && pending != null) pendingAdd = new PendingAdd(addMark, pending.appWidgetId, null);
             render();
             return true;
         }
         if (result == LauncherWidgetHostController.AddResult.READY) {
-            liveOrigin = null;
             render();
             if (addMark != null) {
                 int added = addedSince(addMark);
@@ -4965,7 +4945,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return true;
         }
         if (!restore.isEmpty()) repository.putRecords(restore);
-        liveOrigin = null;
         pane.showNotice(result == LauncherWidgetHostController.AddResult.NO_SPACE
             ? pane.getContext().getString(R.string.widget_no_room_on_page)
             : messageFor(result));
@@ -5008,7 +4987,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     public boolean canTakeAppDrop() {
         return HomeAppDropPolicy.handsOverToHome(true, layoutLocked,
-            carry != null || edit != null || appDrop != null || awaitingExternal);
+            carry != null || edit != null || appDrop != null || widgets.awaitsAnswer());
     }
 
     /**
@@ -5735,7 +5714,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 if (newest == NO_THING_WIDGET) newest = id;
                 else others.add(id);
             }
-            if (newest == NO_THING_WIDGET) {
+            if (newest == NO_THING_WIDGET || selection.covered()) {
                 if (edit != null) exitEditMode();
                 return;
             }
@@ -6047,17 +6026,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetHostController.AddResult result = beginAddAt(item, rect, page,
             repository.revision(), replacesId);
         if (result == LauncherWidgetHostController.AddResult.STARTED) {
-            awaitingExternal = true;
             WidgetAddTransaction pending = repository.pending();
             pendingAdd = pending == null ? null : new PendingAdd(mark, pending.appWidgetId, old);
             return com.termux.app.things.ThingIds.HOME;
         }
         if (result != LauncherWidgetHostController.AddResult.READY) {
-            liveOrigin = null;
             addNotice(messageFor(result));
             return null;
         }
-        liveOrigin = null;
         int added = addedSince(mark);
         if (old != null && edit != null && edit.appWidgetId == old.appWidgetId) exitEditMode();
         render();
@@ -6133,10 +6109,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void resumePendingAdd(@NonNull PendingAdd parked) {
         WidgetAddTransaction reserved = widgets.repository().pending();
         pendingAdd = parked;
-        if (reserved != null && reserved.appWidgetId == parked.appWidgetId) {
-            awaitingExternal = true;
-            return;
-        }
+        if (reserved != null && reserved.appWidgetId == parked.appWidgetId && widgets.awaitsAnswer()) return;
         settlePendingAdd(widgets.repository().get(parked.appWidgetId) != null
             ? LauncherWidgetHostController.AddResult.READY : LauncherWidgetHostController.AddResult.FAILED);
     }
@@ -6190,7 +6163,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
 
         @Override public boolean canCarry() {
-            return pane.isShown() && pane.getWidth() > 0 && carry == null && !awaitingExternal;
+            return pane.isShown() && pane.getWidth() > 0 && carry == null && !widgets.awaitsAnswer();
         }
 
         @Override public boolean beginCarry(@NonNull WidgetProviderItem item, @NonNull View card,

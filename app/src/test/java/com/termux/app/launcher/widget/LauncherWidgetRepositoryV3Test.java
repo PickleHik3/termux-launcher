@@ -116,7 +116,7 @@ public class LauncherWidgetRepositoryV3Test {
             repository.canReserve(revision, new WidgetCellRect(1, 1, 2, 2), 1));
         WidgetAddTransaction reservation = new WidgetAddTransaction("token", 20,
             new ComponentName("pkg", "P"), 0, WidgetAddTransaction.Stage.ALLOCATED,
-            new WidgetCellRect(1, 1, 2, 2), 1, revision, null, new Bundle(), 10);
+            new WidgetCellRect(1, 1, 2, 2), 1, revision, new Bundle(), 10);
         assertTrue(repository.reservePending(revision, reservation));
         // Persisted by page id: index 1 is id 2.
         assertEquals(2, new JSONObject(storage.value).getJSONObject("pending").getInt("page"));

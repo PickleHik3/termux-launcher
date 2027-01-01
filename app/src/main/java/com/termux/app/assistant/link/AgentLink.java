@@ -111,19 +111,12 @@ public final class AgentLink {
     /** What {@code program} answers to {@code --version}. */
     private static String version(File program, File folder, Starter starter, Consumer<Process> kill) throws IOException {
         Process process = starter.start(java.util.Arrays.asList(program.getPath(), "--version"), folder, Collections.emptyMap());
-        Thread ends = new Thread(() -> {
-            try {
-                if (!process.waitFor(VERSION_MS, TimeUnit.MILLISECONDS)) kill.accept(process);
-            } catch (InterruptedException e) {
-                kill.accept(process);
-            }
-        }, "agent-version");
-        ends.setDaemon(true);
-        ends.start();
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-            process.getOutputStream().close();
-            String line = in.readLine();
-            return line == null ? "" : line;
+        process.getOutputStream().close();
+        try {
+            return ProgramAnswer.of(process, Collections.emptyList(), line -> true, VERSION_MS, kill).get(0);
+        } catch (IOException | IndexOutOfBoundsException e) {
+            // It does not say.
+            return "";
         }
     }
 

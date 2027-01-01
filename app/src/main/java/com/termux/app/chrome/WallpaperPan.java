@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.wall.SettleSpring;
 import com.termux.app.wall.WallMap;
+import com.termux.app.window.FrameBeat;
 
 /**
  * Keeps the wallpaper on the part that the place in front shows ({@link WallMap}). A place that slides takes the
@@ -65,6 +66,8 @@ public final class WallpaperPan {
     /** The picture stays where it stands: the activity is going away. */
     private boolean mHeld;
     private int mHomePages = -1;
+    /** Booked when Home's pages changed just now: until that frame the picture stands ({@link #follow}). */
+    private final FrameBeat mRenumbered = new FrameBeat(frameMs -> glide());
     /** The column and the row the picture stands on. */
     private float mColumn;
     private float mRow;
@@ -85,8 +88,22 @@ public final class WallpaperPan {
         int homePages = mHost.homePages();
         boolean renumbered = mHomePages >= 0 && homePages != mHomePages;
         mHomePages = homePages;
-        if (renumbered) glide();
-        else put(pagesReaimed);
+        if (renumbered && !mRenumbered.isBooked()) {
+            // In the middle of the change the place in front has its old number, or is about to slide in: the way the
+            // picture has to go is read in the frame that first shows the new pages.
+            stop();
+            mRenumbered.book(0L, 0L);
+        }
+        if (!mRenumbered.isBooked()) put(pagesReaimed);
+    }
+
+    /** The launcher comes up, in a new window too, on the place it was left on: the picture stands there at once. */
+    public void land() {
+        if (mHeld) return;
+        stop();
+        mRenumbered.cancel();
+        mHomePages = mHost.homePages();
+        put(false);
     }
 
     private void put(boolean pagesReaimed) {
@@ -118,7 +135,7 @@ public final class WallpaperPan {
      * itself, on a page's spring over the way a slide would have gone.
      */
     public void glide() {
-        if (mHeld) return;
+        if (mHeld || mRenumbered.isBooked()) return;
         stop();
         float gap = mColumn - mHost.column();
         float rowGap = mRow - mHost.row();
@@ -158,7 +175,7 @@ public final class WallpaperPan {
 
     /** Whether the picture stands still on a place's own part: no slide and no glide under way. */
     public boolean atRest() {
-        if (mHeld || mGlide != null) return false;
+        if (mHeld || mRenumbered.isBooked() || mGlide != null) return false;
         return whole(mHost.column()) && whole(mHost.row());
     }
 
