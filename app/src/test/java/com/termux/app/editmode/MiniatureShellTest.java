@@ -1089,6 +1089,21 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
+    /** Under the palette nothing on the board could be picked, and its button is not there to put it down. */
+    @Test public void editDockPutsThePaletteDown() {
+        controller.registerProvider(new FakeBoard());
+        openAndLayOut();
+        controller.select(ThingIds.DOCK);
+        controller.previewPaletteButton().performClick();
+        ShadowLooper.idleMainLooper();
+        assertTrue(palette);
+        controller.openDockFromCard();
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        assertFalse(palette);
+        controller.leave();
+    }
+
     /** Why a place refuses is said on every visit, not only the first that needed it. */
     @Test public void aRefusalIsSaidOnALaterVisitToo() {
         FakeBoard board = arrange();

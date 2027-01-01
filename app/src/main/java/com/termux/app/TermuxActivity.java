@@ -11738,9 +11738,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void previewKeyboard(boolean shown) {
+            if (mInAppKeyboard == null) return;
             if (shown) {
-                raiseKeyboardForEditor();
-            } else if (mInAppKeyboard != null) {
+                // The user's own again, so it outlives a rebuild as theirs does.
+                mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TOOL);
+            } else {
                 // Put down whoever raised it: the preview shows the place without a keyboard.
                 mInAppKeyboard.hide(
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
@@ -11975,7 +11977,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean isKeyboardShown() {
-            return TermuxActivity.this.isInAppKeyboardShown();
+            // One sliding down is no longer up: leaving in that moment gives it back.
+            return mInAppKeyboard != null && mInAppKeyboard.isHeadingUp();
         }
 
         @Override public boolean showKeyboard() {

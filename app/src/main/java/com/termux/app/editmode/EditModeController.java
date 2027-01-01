@@ -82,6 +82,7 @@ public final class EditModeController {
         @Nullable
         View keyboardView();
 
+        /** Whether it is up or on its way there; one sliding down is not. */
         boolean isKeyboardShown();
 
         /**
@@ -945,7 +946,10 @@ public final class EditModeController {
 
     /** Shows {@code place}. The Workspaces share one keyboard; one with its own beside them gets it as it was. */
     private boolean goTo(@NonNull PlaceHost host, int place) {
-        if (host.frontPage() <= EditPlaces.HOME || place <= EditPlaces.HOME) mKeyboard.putBack();
+        if (host.frontPage() <= EditPlaces.HOME || place <= EditPlaces.HOME) {
+            putPaletteDown();
+            mKeyboard.putBack();
+        }
         return host.goToPlace(place);
     }
 
@@ -3348,6 +3352,8 @@ public final class EditModeController {
     private void beginArrange() {
         DockBoard board = board();
         if (mArranging || board == null || !isOpen()) return;
+        // Nothing under the palette can be picked, and its button is not here to put it down.
+        putPaletteDown();
         mArranging = true;
         // The board takes the miniature's place: a sheet still on its way is at its height.
         mRise.set(mRise.raised());
@@ -5473,6 +5479,7 @@ public final class EditModeController {
         if (!(mHost instanceof MiniatureHost)) return;
         MiniatureHost host = (MiniatureHost) mHost;
         boolean show = !host.paletteShown();
+        if (show) mKeyboard.note();
         host.showPalette(show);
         place();
     }

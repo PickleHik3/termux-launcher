@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
 final class MiniatureKeyboard {
 
     @NonNull private final EditModeController.Host mHost;
-    /** Whether it was up before edit mode raised or lowered it; null while it did neither. */
+    /** Whether it was up before edit mode, or the palette it shows, raised or lowered it; null while neither did. */
     @Nullable private Boolean mFound;
     /** Raised with the preview's button: Back lowers it before it leaves. The Keyboard card's stays until then. */
     private boolean mByButton;
@@ -20,18 +20,27 @@ final class MiniatureKeyboard {
         mHost = host;
     }
 
+    /** Notes how it stands, before something of edit mode's moves it: the palette's preview raises one by itself. */
+    void note() {
+        if (mFound == null) mFound = mHost.isKeyboardShown();
+    }
+
     /** The Keyboard card shows the keyboard it edits. */
     void raiseForCard() {
         if (mHost.isKeyboardShown()) return;
+        note();
         mByButton = false;
-        show(true);
+        raise();
     }
 
     /** The preview's button: the other way round, whoever raised it. */
     void toggle() {
-        boolean up = !mHost.isKeyboardShown();
-        mByButton = up;
-        show(up);
+        note();
+        mByButton = !mHost.isKeyboardShown();
+        if (mByButton) raise();
+        else if (mHost instanceof EditModeController.MiniatureHost)
+            ((EditModeController.MiniatureHost) mHost).previewKeyboard(false);
+        else mHost.hideKeyboard();
     }
 
     /** Whether edit mode raised the one that is up. */
@@ -54,20 +63,18 @@ final class MiniatureKeyboard {
     /** The keyboard as edit mode found it. */
     void putBack() {
         Boolean found = mFound;
-        if (found != null && found != mHost.isKeyboardShown()) show(found);
+        if (found != null && found != mHost.isKeyboardShown()) {
+            if (found) raise();
+            else mHost.hideKeyboard();
+        }
         mFound = null;
         mByButton = false;
     }
 
-    private void show(boolean up) {
-        if (mFound == null) mFound = !up;
-        if (Boolean.TRUE.equals(mFound) && mHost instanceof EditModeController.MiniatureHost) {
-            // The user's own keyboard: the host lowers it whoever raised it, and raises it again.
-            ((EditModeController.MiniatureHost) mHost).previewKeyboard(up);
-        } else if (up) {
-            mHost.showKeyboard();
-        } else {
-            mHost.hideKeyboard();
-        }
+    /** Raises it: the user's own again where they had one up, else one that is edit mode's. */
+    private void raise() {
+        if (Boolean.TRUE.equals(mFound) && mHost instanceof EditModeController.MiniatureHost)
+            ((EditModeController.MiniatureHost) mHost).previewKeyboard(true);
+        else mHost.showKeyboard();
     }
 }

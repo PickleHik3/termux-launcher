@@ -54,6 +54,8 @@ public class EditModeVisitMixTest extends SweepBase {
         int last = 1;
         int homePage;
         boolean palette;
+        /** The palette raised the keyboard that is up: it goes with the palette, and an editor's end leaves it. */
+        boolean byPalette;
         /** The inner page is being opened. */
         boolean picked;
 
@@ -93,12 +95,23 @@ public class EditModeVisitMixTest extends SweepBase {
             keyboard[Math.min(front, 1)] = true;
             return true;
         }
-        @Override public void hideKeyboard() { keyboard[Math.min(front, 1)] = false; }
-        @Override public void previewKeyboard(boolean shown) { keyboard[Math.min(front, 1)] = shown; }
+        @Override public void hideKeyboard() {
+            if (!byPalette) keyboard[Math.min(front, 1)] = false;
+        }
+        @Override public void previewKeyboard(boolean shown) {
+            keyboard[Math.min(front, 1)] = shown;
+            byPalette = false;
+        }
         @Override public void holdDesktop(boolean hold) { }
         @Nullable @Override public BottomInsetFrameLayout shell() { return shell; }
         @Override public boolean paletteShown() { return palette; }
-        @Override public void showPalette(boolean show) { palette = show; }
+        @Override public void showPalette(boolean show) {
+            if (palette == show) return;
+            palette = show;
+            if (show ? !isKeyboardShown() : byPalette) keyboard[Math.min(front, 1)] = show;
+            else show = false;
+            byPalette = show;
+        }
         @Override public int lastWorkspace() { return last; }
         @Override public int workspaceCount() { return WORKSPACES; }
         @Override public boolean goToPlace(int place) {
