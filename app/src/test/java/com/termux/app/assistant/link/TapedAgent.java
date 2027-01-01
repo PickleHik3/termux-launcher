@@ -87,6 +87,13 @@ public final class TapedAgent extends Process implements AgentLink.Starter {
         }
     }
 
+    /** Has the real one say {@code other} for {@code words}. */
+    @NonNull
+    TapedAgent with(@NonNull String words, @NonNull String other) {
+        tape.replaceAll(line -> line.replace(words, other));
+        return this;
+    }
+
     /** Leaves out what the real one said, and was told, with {@code words} in it. */
     @NonNull
     TapedAgent without(@NonNull String... words) {

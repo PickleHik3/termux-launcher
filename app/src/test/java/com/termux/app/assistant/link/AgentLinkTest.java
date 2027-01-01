@@ -28,7 +28,7 @@ public class AgentLinkTest {
     @Rule public final TemporaryFolder own = new TemporaryFolder();
 
     /** Writes down what it is told, and allows all or nothing. */
-    private static final class Notes implements AgentHost {
+    private static class Notes implements AgentHost {
         final List<String> events = new ArrayList<>();
         final StringBuilder words = new StringBuilder();
         final boolean allows;
@@ -235,11 +235,54 @@ public class AgentLinkTest {
             assertEquals(2, asked.size());
             assertEquals(tape, told, asked);
         }
+        for (String line : new String[] {"*** Remove File: gone.txt", "***Delete File: gone.txt", "*** Delete File: ", "*** Delete file: gone.txt"}) {
+            assertEquals("what may be one more file is never left out", Arrays.asList(""), tools(wire, "*** Update File: kept.txt\n@@\n-one\n+1\n" + line));
+        }
+        assertEquals("OpenCode needs no space there", Arrays.asList("edit", "bash", "write"),
+            tools(wire, "*** Update File:kept.txt\n@@\n-one\n+1\n*** Delete File:gone.txt\n*** Add File:new.txt\n+three"));
         assertEquals("one it cannot read is asked about as it stands", "", wire.calls("edit", "patch", new JSONObject().put("patchText", "what")).get(0).tool);
         List<AgentCall> moves = wire.calls("edit", "patch", new JSONObject().put("patchText",
             "*** Begin Patch\r\n*** Update File: a b.txt\r\n*** Move to: c.txt\r\n@@\r\n-x\r\n+y\r\n*** Update File: d.txt\r\n-one\r\n+1\r\n@@ here\r\n same\r\n+more\r\n*** End of File\r\n*** End Patch"));
         assertEquals("mv -- 'a b.txt' c.txt", moves.get(0).args.optString("command"));
         assertEquals("[{\"oldText\":\"one\",\"newText\":\"1\"},{\"oldText\":\"same\",\"newText\":\"same\\nmore\"}]", moves.get(1).args.optString("edits"));
+    }
+
+    private static List<String> tools(OpenCodeWire wire, String changes) throws Exception {
+        List<String> out = new ArrayList<>();
+        for (AgentCall each : wire.calls("edit", "patch", new JSONObject().put("patchText", "*** Begin Patch\n" + changes + "\n*** End Patch"))) out.add(each.tool);
+        return out;
+    }
+
+    /** However the patch was read: what OpenCode says it will change is what the user is asked about. */
+    @Test
+    public void noFileOfAPatchIsLeftOutOfTheQuestions() throws Exception {
+        for (String each : new String[] {"opencode-patch", "opencode1-patch"}) {
+            TapedAgent tape = new TapedAgent(each).with("*** Delete File: gone.txt\\n", "");
+            if (each.startsWith("opencode1")) tape.version = "1.19.4";
+            Notes notes = new Notes(true);
+            link(CodingAgent.OPENCODE, tape, "fake/gpt-5.2").turn("PATCH the files", notes);
+            assertEquals(each, Arrays.asList("begins edit kept.txt", "begins write new.txt three|", "begins edit gone.txt",
+                "asks edit kept.txt", "asks write new.txt three|", "asks edit gone.txt", "ends", "ends", "ends"), notes.events.subList(0, 9));
+        }
+    }
+
+    @Test
+    public void aNoToOneFileIsANoToThePatch() throws Exception {
+        TapedAgent tape = new TapedAgent("opencode-patch");
+        List<String> asked = new ArrayList<>();
+        Notes notes = new Notes(true) {
+            @Nullable @Override public String refuses(@NonNull String id, @NonNull AgentCall call) {
+                asked.add(call.args.optString("path"));
+                return asked.size() == 2 ? "The user did not allow this." : null;
+            }
+        };
+        AgentEnd end = link(CodingAgent.OPENCODE, tape, "fake/gpt-5.2").turn("PATCH the files", notes);
+        assertEquals("the third is not asked about", Arrays.asList("kept.txt", "new.txt"), asked);
+        List<String> chosen = new ArrayList<>();
+        for (String line : tape.told) if (line.contains("optionId")) chosen.add(new JSONObject(line).getJSONObject("result").getJSONObject("outcome").getString("optionId"));
+        assertEquals(Arrays.asList("reject"), chosen);
+        // The real one had a yes there, and its tape goes on with the change.
+        assertEquals("one that changes them all the same is stopped", AgentEnd.How.FAILED, end.how);
     }
 
     private static String said(OpenCodeWire wire, JSONObject step) {

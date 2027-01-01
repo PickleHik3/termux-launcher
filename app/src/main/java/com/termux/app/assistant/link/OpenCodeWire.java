@@ -28,8 +28,9 @@ final class OpenCodeWire extends AgentWire {
         "skill", "allow", "todowrite", "allow", "todoread", "allow", "webfetch", "allow", "websearch", "allow", "codesearch", "allow",
         "external_directory", "allow", "question", "deny", "doom_loop", "deny", "task", "deny", "subagent", "deny");
 
-    /** Where a file's part of a patch begins. */
-    private static final java.util.regex.Pattern PATCH_HEAD = java.util.regex.Pattern.compile("\\*\\*\\* (Add|Update|Delete) File: (.+)");
+    /** A line of a patch's that is no file's text; as OpenCode reads it, which needs no space before the name. */
+    private static final java.util.regex.Pattern PATCH_HEAD = java.util.regex.Pattern.compile("\\*\\*\\* (?:(Add|Update|Delete) File|(Move) to):(.*)");
+    private static final java.util.regex.Pattern PATCH_MARK = java.util.regex.Pattern.compile("\\*\\*\\* (?:Begin Patch|End Patch|End of File)\\s*");
 
     /** What a method nobody has is answered with. */
     private static final int NO_METHOD = -32601;
@@ -274,7 +275,9 @@ final class OpenCodeWire extends AgentWire {
         JSONObject of = in(about, "toolCall");
         String id = text(of, "toolCallId");
         if (!begun.contains(id)) begins(id, calls(text(of, "kind"), text(of, "title"), in(of, "rawInput")), host);
-        List<AgentCall> does = calls.get(id);
+        List<AgentCall> told = calls.get(id), does = withAll(told, of);
+        calls.put(id, does);
+        for (int i = told.size(); i < does.size(); i++) begin(host, of(id, i), does.get(i));
         boolean yes = true;
         for (int i = 0; yes && i < does.size(); i++) yes = refused(host, of(id, i), does.get(i)) == null;
         if (yes) allowed.add(id);
@@ -294,31 +297,70 @@ final class OpenCodeWire extends AgentWire {
             // Version 1 asks with these. Its "filepath" has them all in one, and named from the Git project's folder.
             for (JSONObject each : list(input.optJSONArray("files"))) {
                 String patch = text(each, "patch");
-                out.add(change(text(each, "type"), text(each, "filePath"), text(each, "movePath"), patch.substring(Math.max(0, patch.indexOf("@@")))));
+                int first = patch.indexOf("@@");
+                out.add(change(text(each, "type"), text(each, "filePath"), text(each, "movePath"), first < 0 ? "" : patch.substring(first)));
             }
-            if (out.isEmpty()) patched(text(input, "patchText"), out);
+            if (out.isEmpty()) out = patched(text(input, "patchText"));
         }
         return out.isEmpty() ? Collections.singletonList(call(kind, title, input)) : out;
     }
 
-    /** The changes of {@code patch}, the text the model wrote. */
-    private static void patched(String patch, List<AgentCall> into) {
+    /** The changes of {@code patch}, the text the model wrote; none where a line of it is not understood, which may be one more file. */
+    private static List<AgentCall> patched(String patch) {
+        List<AgentCall> out = new ArrayList<>();
         String type = "", path = "", moved = "";
         StringBuilder lines = new StringBuilder();
-        for (String line : (patch + "\n*** End Patch").replace("\r\n", "\n").split("\n", -1)) {
+        for (String line : patch.replace("\r\n", "\n").split("\n", -1)) {
             java.util.regex.Matcher head = PATCH_HEAD.matcher(line);
-            if (line.startsWith("*** Move to: ")) {
-                moved = line.substring(13).trim();
-            } else if (head.matches() || line.trim().equals("*** End Patch")) {
-                if (!path.isEmpty()) into.add(change(type, path, moved, lines.toString()));
-                boolean next = head.matches();
-                type = next ? head.group(1).toLowerCase(java.util.Locale.ROOT) : "";
-                path = next ? head.group(2).trim() : "";
-                moved = "";
-                lines.setLength(0);
-            } else if (!line.startsWith("*** ")) {
-                lines.append(line).append('\n');
+            if (!head.matches()) {
+                if (!line.startsWith("***")) lines.append(line).append('\n');
+                else if (!PATCH_MARK.matcher(line).matches()) return Collections.emptyList();
+                continue;
             }
+            String named = head.group(3).trim();
+            if (named.isEmpty() || head.group(2) != null && path.isEmpty()) return Collections.emptyList();
+            if (head.group(2) != null) {
+                moved = named;
+                continue;
+            }
+            if (!path.isEmpty()) out.add(change(type, path, moved, lines.toString()));
+            type = head.group(1).toLowerCase(java.util.Locale.ROOT);
+            path = named;
+            moved = "";
+            lines.setLength(0);
+        }
+        if (!path.isEmpty()) out.add(change(type, path, moved, lines.toString()));
+        return out;
+    }
+
+    /**
+     * {@code does}, and a change of each file that {@code asks} names besides: what the model wrote is read here and there, and
+     * no file may be one that only OpenCode saw.
+     */
+    @NonNull
+    private List<AgentCall> withAll(@NonNull List<AgentCall> does, @NonNull JSONObject asks) {
+        if (!text(asks, "kind").equals("edit") || does.get(0).tool.isEmpty()) return does;
+        List<AgentCall> out = new ArrayList<>(does);
+        for (JSONObject each : list(asks.optJSONArray("locations"))) {
+            String path = text(each, "path");
+            if (!path.isEmpty() && does.stream().noneMatch(one -> names(one, path))) out.add(AgentCall.edit(path, "", ""));
+        }
+        return out;
+    }
+
+    private boolean names(AgentCall call, String path) {
+        if (!call.tool.equals("bash")) return whole(text(call.args, "path")).equals(whole(path));
+        String command = text(call.args, "command") + " ", within = start.folder.getPath() + "/";
+        return command.contains(" " + AgentCall.quoted(path) + " ")
+            || path.startsWith(within) && command.contains(" " + AgentCall.quoted(path.substring(within.length())) + " ");
+    }
+
+    private String whole(String path) {
+        File file = path.startsWith("/") ? new File(path) : new File(start.folder, path);
+        try {
+            return file.getCanonicalPath();
+        } catch (IOException e) {
+            return file.getPath();
         }
     }
 
