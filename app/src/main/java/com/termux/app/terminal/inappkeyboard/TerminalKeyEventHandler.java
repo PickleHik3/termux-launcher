@@ -385,7 +385,8 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
     }
 
     private void dispatchString(String text, TerminalModifiers modifiers) {
-        if (!modifiers.isCtrl() && !modifiers.isAlt()) {
+        // With no terminal in front it is typed like letters, which open Search on Home.
+        if (!modifiers.isCtrl() && !modifiers.isAlt() && mTerminalSink.terminalInFront()) {
             mTerminalSink.write(text);
             return;
         }
@@ -646,6 +647,13 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
 
         void stopTextSelectionMode();
 
+        /** Whether a terminal has the keys; on Home and over a Linux window none does. */
+        boolean terminalInFront();
+
+        /**
+         * The terminal used last, which stays over a change of place: a macro that goes to another
+         * place and types on is one macro, and only a terminal replaced under it ends it.
+         */
         Object currentSessionIdentity();
     }
 
@@ -710,8 +718,14 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
         }
 
         @Override
+        public boolean terminalInFront() {
+            return mCurrentSession.get() != null;
+        }
+
+        @Override
         public Object currentSessionIdentity() {
-            return mCurrentSession.get();
+            TerminalView view = mTerminalView.get();
+            return view == null ? null : view.getCurrentSession();
         }
     }
 

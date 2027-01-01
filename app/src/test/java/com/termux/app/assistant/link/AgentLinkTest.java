@@ -146,6 +146,18 @@ public class AgentLinkTest {
         isRefused(CodingAgent.CODEX, null, "Deleted, or not.");
     }
 
+    /** A quick one gives its conversation's name before the first message goes out. It was lost then, and the chat began anew later. */
+    @Test
+    public void aNameGivenBeforeTheFirstMessageIsKept() throws Exception {
+        TapedAgent tape = new TapedAgent("codex-make");
+        AgentLink link = link(CodingAgent.CODEX, tape, null);
+        Thread.sleep(300);
+        Notes notes = new Notes(true);
+        assertEquals(AgentEnd.How.DONE, link.turn("MAKE the files", notes).how);
+        assertFalse(notes.session.isEmpty());
+        link.close();
+    }
+
     /** Keys for a program that runs come with that program's command: allowing it again would allow whatever they say. */
     @Test
     public void codexTypesNothingIntoWhatRuns() throws Exception {

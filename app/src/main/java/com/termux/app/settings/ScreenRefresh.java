@@ -43,8 +43,10 @@ public final class ScreenRefresh {
         DOCK_FACES,
         /** Whether the status shows, and where. */
         DOCK_STATUS,
-        /** Home's icons and folders with their names, and whether its layout is locked. */
+        /** Home's icons and folders with their names. */
         HOME_ICONS,
+        /** An edit of Home's widgets under way, which ends when the layout is locked. */
+        HOME_LOCK,
         /** Home's built-in widgets. */
         HOME_WIDGETS,
         /** The dots on app icons, wherever those show, and the ticks of a finger moving over them. */
@@ -104,8 +106,8 @@ public final class ScreenRefresh {
         on(TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, Part.READING);
         on(TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED, Part.EDIT_COLOURS);
         for (SettingDeclaration each : new SettingDeclaration[] {SettingDeclarations.HOME_LABELS, SettingDeclarations.HOME_LABEL_SIZE,
-            SettingDeclarations.HOME_LABEL_SHADOW, SettingDeclarations.HOME_LABEL_TWO_LINES, SettingDeclarations.HOME_FOLDERS,
-            SettingDeclarations.HOME_LOCK_LAYOUT}) on(each.key, Part.HOME_ICONS);
+            SettingDeclarations.HOME_LABEL_SHADOW, SettingDeclarations.HOME_LABEL_TWO_LINES}) on(each.key, Part.HOME_ICONS);
+        on(SettingDeclarations.HOME_LOCK_LAYOUT.key, Part.HOME_LOCK);
         on(SettingDeclarations.HOME_NUMERALS.key, Part.HOME_WIDGETS);
         on(SettingDeclarations.NOTIFICATION_DOTS.key, Part.APP_ICONS);
         on(SettingDeclarations.LAUNCHER_VIBRATION.key, Part.APP_ICONS);

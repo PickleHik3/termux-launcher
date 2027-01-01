@@ -2579,6 +2579,8 @@ public final class TerminalView extends View {
     public static final int POINTER_UP = 2;
     /** x and y are a scroll's distance in px of content; (0, 0) ends the scroll. */
     public static final int POINTER_SCROLL = 3;
+    /** The held button is let go with no click: its touch was taken away, or this terminal left the screen under it. */
+    public static final int POINTER_CANCEL = 4;
     /** {@link #workspacePointer} buttons. */
     public static final int POINTER_LEFT = 1;
     public static final int POINTER_RIGHT = 2;
@@ -2685,6 +2687,14 @@ public final class TerminalView extends View {
                 } else if (tracking && button == POINTER_MIDDLE) {
                     sendPointerCode(XTERM_MIDDLE, false, x, y, time);
                 }
+                break;
+            case POINTER_CANCEL:
+                if (button == POINTER_LEFT) {
+                    mPointerLeftDown = false;
+                    mPointerSelecting = false;
+                }
+                if (tracking) sendPointerCode(button == POINTER_RIGHT ? XTERM_RIGHT : button == POINTER_MIDDLE ? XTERM_MIDDLE
+                    : TerminalEmulator.MOUSE_LEFT_BUTTON, false, x, y, time);
                 break;
             case POINTER_SCROLL: {
                 if (x == 0f && y == 0f) {

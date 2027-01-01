@@ -242,9 +242,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     TerminalView mTerminalView;
 
-    /** The pane that currently has focus. Backs {@link #getTerminalView()} (== {@link #mTerminalView}). */
-    TerminalView mActivePane;
-
     // ---- Split-pane model ----
     // A "tab" = one primary session, the unit the sessions drawer lists. Each tab owns a recursive
     // binary pane tree (tmux-style, unlimited splits) managed by mPaneController. Non-primary pane
@@ -479,9 +476,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mHelpController != null && mHelpController.onBackPressed();
     }
 
-    /** Focused shell of the current window (mirrors the controller's active pane session). */
-    @Nullable private TerminalSession mCurrentTabPrimary;
-
     /** What every desktop shell tells: its mark and its foreground. Null without the desktop. */
     @Nullable private com.termux.app.terminal.shellwatch.ShellWatch mShellWatch;
     /** Built once; read live by the notice pill and the sessions drawer. */
@@ -645,6 +639,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public static final int REQUEST_CODE_PALETTE_CONTACTS = 4719;
     /** Whether this process has already asked for the calendar once; see the widget host. */
     private boolean mWidgetCalendarAsked;
+    /** Android's recognizer was opened, and the terminal it was opened over; null where none was in front. */
+    private boolean mVoiceTypingAsked;
     @Nullable private TerminalSession mVoiceTypingTargetSession;
     /** The on-device voice input in progress, from the voice key to its end; null between. */
     @Nullable private VoiceInputSession mVoiceInput;
@@ -11274,7 +11270,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         };
         com.termux.app.terminal.inappkeyboard.KeyboardLayoutSetting.follow(this, mKeyboardLayoutReload);
         // Split panes: the controller owns the TerminalViews (one per pane leaf) and inflates
-        // them into terminal_pane_host. mTerminalView / mActivePane are repointed to the focused
+        // them into terminal_pane_host. mTerminalView is repointed to the focused
         // pane via PaneHost.onActivePaneChanged, so the single-view call sites act on it.
         android.widget.FrameLayout paneHost = findViewById(R.id.terminal_pane_host);
         mPaneController = new com.termux.app.terminal.TerminalPaneController(
@@ -11288,7 +11284,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Bootstrap a sessionless pane so the many single-view call sites (in-app keyboard,
         // font setup) have a non-null active view before the first session/tab is shown.
         mTerminalView = mPaneController.createBootstrapView();
-        mActivePane = mTerminalView;
         // It stands in the parked pane host, which is never on screen.
         mTerminalView.setWallPageOffScreen(true);
         syncTerminalWallpaperRenderingMode();
@@ -13314,7 +13309,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override
         public TerminalSession getCurrentSession() {
-            return TermuxActivity.this.getCurrentSession();
+            return typingShell();
         }
 
         @Override
@@ -13339,26 +13334,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTermuxTerminalSessionActivityClient == null)
                 return;
             com.termux.app.terminal.inappkeyboard.RecentScreenshot.Shot screenshot =
-                mInAppKeyboard == null ? null : mInAppKeyboard.takeScreenshotToPaste();
+                mInAppKeyboard == null || typingShell() == null ? null : mInAppKeyboard.takeScreenshotToPaste();
             if (screenshot != null)
                 mTermuxTerminalSessionActivityClient.pasteContentIntoFocused(screenshot.uri(), screenshot.mime);
             else
-                mTermuxTerminalSessionActivityClient.onPasteTextFromClipboard(getCurrentSession());
+                mTermuxTerminalSessionActivityClient.pasteWhereTypingGoes();
         }
 
         @Override
         public void pasteClipboard() {
             if (mTermuxTerminalSessionActivityClient != null)
-                mTermuxTerminalSessionActivityClient.onPasteTextFromClipboard(getCurrentSession());
+                mTermuxTerminalSessionActivityClient.pasteWhereTypingGoes();
         }
 
         @Override
         public void copySelection() {
-            if (mTerminalView == null)
+            TerminalView view = typingView();
+            if (view == null)
                 return;
-            String selectedText = mTerminalView.getSelectedText();
+            String selectedText = view.getSelectedText();
             if (DataUtils.isNullOrEmpty(selectedText))
-                selectedText = mTerminalView.getStoredSelectedText();
+                selectedText = view.getStoredSelectedText();
             // The keyboard's own copy key: a copy made inside the launcher, so it goes into
             // the keyboard's clipboard history beside the Android clipboard.
             if (!DataUtils.isNullOrEmpty(selectedText))
@@ -13367,24 +13363,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override
         public void selectAll() {
-            if (mTerminalView == null)
+            TerminalView view = typingView();
+            if (view == null)
                 return;
-            mTerminalView.selectAllText();
+            view.selectAllText();
         }
 
         @Override
         public boolean prepareCut() {
-            if (mTerminalView == null)
+            TerminalView view = typingView();
+            if (view == null)
                 return false;
-            String selectedText = mTerminalView.getSelectedText();
+            String selectedText = view.getSelectedText();
             if (DataUtils.isNullOrEmpty(selectedText))
-                selectedText = mTerminalView.getStoredSelectedText();
+                selectedText = view.getStoredSelectedText();
             if (!DataUtils.isNullOrEmpty(selectedText)) {
                 ClipboardHistory.copy(TermuxActivity.this, selectedText);
-                mTerminalView.stopTextSelectionMode();
+                view.stopTextSelectionMode();
                 return false;
             }
-            String currentInput = mTerminalView.getCurrentInput();
+            String currentInput = view.getCurrentInput();
             if (!DataUtils.isNullOrEmpty(currentInput))
                 ClipboardHistory.copy(TermuxActivity.this, currentInput);
             // Ctrl+U is the terminal-native cut for the current prompt line. Sending it even when
@@ -13508,8 +13506,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * keyboard key's. False when no terminal is focused.
      */
     private boolean closeFocusedPaneAsking() {
-        TerminalView active = getTerminalView();
-        TerminalSession session = active == null ? null : active.getCurrentSession();
+        TerminalSession session = typingShell();
         if (session == null) return false;
         confirmCloseShell(session, null, session::finishIfRunning);
         return true;
@@ -14995,7 +14992,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The long-press action dialog's rows, and the two legacy menu items that share their ids. */
     public boolean handleTerminalAction(int itemId) {
-        TerminalSession session = getCurrentSession();
+        TerminalSession session = typingShell();
         switch(itemId) {
             case CONTEXT_MENU_SELECT_URL_ID:
                 mTermuxTerminalViewClient.showUrlSelection();
@@ -16438,7 +16435,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (target == com.termux.app.terminal.rename.TerminalRenameTarget.WINDOW && !isSplitPanesEnabled())
             return false;
         if (target == com.termux.app.terminal.rename.TerminalRenameTarget.PANE
-            && getCurrentSession() == null) return false;
+            && typingShell() == null) return false;
         // The palette, the sheet plane and the drawer all own the same interceptor slot the chip
         // needs, so a rename starts from a clean surface rather than fighting one of them for
         // typing. The sheets also have to go for a second reason: the chip anchors to the window
@@ -16467,7 +16464,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Opens the find strip on the focused pane, or the compact fallback with no keyboard to type. */
     public boolean beginScrollbackFind() {
-        return getFindCoordinator().begin(getTerminalView());
+        TerminalView view = typingView();
+        return view != null && getFindCoordinator().begin(view);
     }
 
     public boolean isScrollbackFindActive() {
@@ -16748,7 +16746,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             case WINDOW: return null;
             case PANE:
             default: {
-                TerminalSession session = getCurrentSession();
+                TerminalSession session = typingShell();
                 return session == null ? null : session.mSessionName;
             }
         }
@@ -16874,9 +16872,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
         } else if (requestCode == REQUEST_CODE_VOICE_TYPING) {
-            TerminalSession target = mVoiceTypingTargetSession;
+            TerminalSession startedFrom = mVoiceTypingTargetSession;
+            boolean asked = mVoiceTypingAsked;
             mVoiceTypingTargetSession = null;
-            if (resultCode != RESULT_OK || data == null || target == null) return;
+            mVoiceTypingAsked = false;
+            if (resultCode != RESULT_OK || data == null || !asked) return;
             java.util.ArrayList<String> results = data.getStringArrayListExtra(
                 android.speech.RecognizerIntent.EXTRA_RESULTS);
             if (results == null) return;
@@ -16886,13 +16886,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // one has claimed it, into the shell it was started from otherwise. With no
                     // shell in front (the Dictate key on Home or on a display) it goes where ✓
                     // would, or to the clipboard.
-                    if (dictationShell() == null) {
+                    TerminalSession target = typingShell();
+                    if (target == null) {
                         String text = VoiceTextSanitizer.clean(result);
                         if (!text.isEmpty() && !typeVoiceText(text) && copyVoiceText(text))
                             AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_input_no_target_copied), false);
                     } else if (!offerToInAppKeyboardInterceptor(
                             juloo.keyboard2.KeyValue.makeStringKey(result), false, false, false)) {
-                        target.write(result);
+                        (startedFrom == null ? target : startedFrom).write(result);
                     }
                     break;
                 }
@@ -16901,8 +16902,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void launchVoiceTyping(boolean chooser) {
-        TerminalSession target = getCurrentSession();
-        if (target == null) return;
         Intent recognition = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         recognition.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
             android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -16913,10 +16912,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         Intent launch = createVoiceTypingIntent(this, chooser);
         try {
-            mVoiceTypingTargetSession = target;
+            mVoiceTypingTargetSession = typingShell();
+            mVoiceTypingAsked = true;
             startActivityForResult(launch, REQUEST_CODE_VOICE_TYPING);
         } catch (android.content.ActivityNotFoundException e) {
-            mVoiceTypingTargetSession = null;
+            mVoiceTypingAsked = false;
             AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_typing_unavailable), false);
         }
     }
@@ -17429,7 +17429,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * search, a rename, a sheet, or on the Display place the display itself; then, on the Display
      * place without a launcher keyboard, the display through the same bridge; then a focused text
      * field of the launcher's own (a widget's editor, typed into by the phone's keyboard); and then
-     * the shell in front ({@link #dictationShell}). Home alone has no shell and a display with no
+     * the shell in front ({@link #typingShell}). Home alone has no shell and a display with no
      * server has nobody listening, so false there, and the caller copies instead.
      */
     private boolean typeVoiceText(@NonNull String text) {
@@ -17453,22 +17453,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             }
         }
-        TerminalSession session = dictationShell();
+        TerminalSession session = typingShell();
         if (session == null || !session.isRunning()) return false;
         mDictationMarks.type(session, text);
         return true;
     }
 
     /**
-     * The shell dictated text goes to now, or null. A recogniser answers before the launcher counts
+     * The shell typed, pasted and dictated text goes to now, or null. A recogniser answers before the launcher counts
      * as visible again, so that is not asked. On Home it is the terminal that has the keys, a
      * Float's or a widget's: the desktop still names a Float after a Home press took them.
      */
     @Nullable
-    private TerminalSession dictationShell() {
+    private TerminalSession typingShell() {
         if (!homeInFrontNow()) return shellOnScreen();
         return mPaneController == null || !mPages.isCommitted(com.termux.app.page.PageKind.HOME)
             ? null : mPaneController.getActiveSession();
+    }
+
+    @Nullable
+    private TerminalView typingView() {
+        TerminalSession shell = typingShell();
+        return shell == null || mPaneController == null ? null : mPaneController.getViewForSession(shell);
     }
 
     /**
@@ -17844,7 +17850,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             showVoiceIndicator();
             // Only a shell in front can show where the words will land; the text itself goes
             // wherever ✓ finds a taker, later.
-            mDictationMarks.listen(dictationShell());
+            mDictationMarks.listen(typingShell());
         }
 
         @Override
@@ -18054,9 +18060,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mTermuxService;
     }
 
+    /** The terminal used last, maybe out of sight; what a person types or asks for goes to {@link #typingView()}. */
     public TerminalView getTerminalView() {
-        // Returns the focused pane so all single-view client callbacks act on it.
-        return mActivePane != null ? mActivePane : mTerminalView;
+        return mTerminalView;
     }
 
     /** Every terminal pane view that exists, in view or not. */
@@ -18853,7 +18859,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Seam for {@code terminal.reset}: reset the focused shell's emulator state. */
     boolean resetCurrentSession() {
-        TerminalSession session = getCurrentSession();
+        TerminalSession session = typingShell();
         if (session == null) return false;
         onResetTerminalSession(session);
         return true;
@@ -19172,7 +19178,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void flushPendingAccessoryGeometry() { TermuxActivity.this.flushPendingAccessoryGeometry(); }
         @Override public void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) { TermuxActivity.this.applyInAppKeyboardTypingClaim(palette, sheet, drawer); }
         // -------------------------------------------------------------- the actions sheet
-        @Override public @Nullable TerminalSession currentSession() { return TermuxActivity.this.getCurrentSession(); }
+        @Override public @Nullable TerminalSession currentSession() { return typingShell(); }
         @Override public void onActionsSheetChanged() { syncTrackpadSheet(); }
         @Override public boolean shouldUseWallpaperPassthroughMode() { return TermuxActivity.this.shouldUseWallpaperPassthroughMode(); }
         @Override public boolean isTerminalStylingAvailable() { return TermuxActivity.this.isTerminalStylingAvailable(); }
@@ -21019,10 +21025,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * com.termux.app.chrome.TrmxBackPolicy.Surface#KEYBOARD}).
      */
     private boolean closeKeyboardForBack() {
-        // The wallpaper picker covers the keyboard: a press spent on it would seem to do nothing. In edit mode the
-        // keyboard is part of the miniature: Back is the edit page's own, and leaving finds the keyboard as it was.
+        // The wallpaper picker and the terminal's menu cover the keyboard: a press spent on it would seem to do
+        // nothing. In edit mode the keyboard is part of the miniature: Back is the edit page's own, and leaving finds
+        // the keyboard as it was.
         boolean settingHeight = mInAppKeyboard != null && mInAppKeyboard.isHeightAdjusting();
-        if (mPicker.isOpen() || mEditMode.isOpen() && !settingHeight) return false;
+        boolean covered = mPicker.isOpen()
+            || mSheets.terminalActionsSheetIfBuilt() != null && mSheets.terminalActionsSheetIfBuilt().isOpen();
+        if (covered || mEditMode.isOpen() && !settingHeight) return false;
         boolean onHome = homeInFrontNow();
         // A keyboard the drawer is already sliding out is going: the next press is the drawer's.
         com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();
@@ -21529,10 +21538,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyHomeSettings() {
         if (mWidgetPaneController == null) return;
         mWidgetPaneController.setIconStyle(com.termux.app.launcher.home.HomeSettings.iconStyle(this));
-        mWidgetPaneController.setLayoutLocked(
-            com.termux.app.launcher.home.HomeSettings.isLayoutLocked(this));
-        mWidgetPaneController.setFolderStyle(
-            com.termux.app.launcher.home.HomeSettings.folderDensity(this));
         mWidgetPaneController.setSwipeUpAction(com.termux.app.launcher.home.HomeSettings
             .gestureAction(this, com.termux.app.launcher.home.HomeGestures.Gesture.SWIPE_UP));
         mWidgetPaneController.setDoubleTapWatched(
@@ -22271,7 +22276,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ShareUtils.copyTextToClipboard(TermuxActivity.this, text);
                 if (mInAppKeyboard != null && mInAppKeyboard.pasteThroughKeyboard()) return;
                 if (mTermuxTerminalSessionActivityClient != null)
-                    mTermuxTerminalSessionActivityClient.onPasteTextFromClipboard(getCurrentSession());
+                    mTermuxTerminalSessionActivityClient.pasteWhereTypingGoes();
             }
         }, ClipboardHistory.get(this));
         return mClipboardPanel;
@@ -23865,11 +23870,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return getPreferences() == null || !getPreferences().isCompatibilityModeEnabled();
     }
 
-    @Nullable
-    TerminalSession getCurrentTabPrimary() {
-        return mCurrentTabPrimary;
-    }
-
     /** The focused pane's pinned font size, or 0 while it follows the app-wide default. */
     public int getActivePaneFontSize() {
         return mPaneController == null ? 0 : mPaneController.getActivePaneFontSize();
@@ -25048,6 +25048,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case HOME_ICONS:
                 applyHomeSettings();
+                break;
+            case HOME_LOCK:
+                if (mWidgetPaneController != null) mWidgetPaneController.onLayoutLockChanged();
                 break;
             case HOME_WIDGETS:
                 if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
@@ -27106,13 +27109,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         private void adoptActivePane() {
             TerminalView v = mPaneController.getActivePaneView();
             if (v != null) {
-                mActivePane = v;
                 mTerminalView = v;
                 if (mTermuxTerminalExtraKeys != null)
                     mTermuxTerminalExtraKeys.setTerminalView(v);
                 if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.onFocusedPaneChanged();
             }
-            mCurrentTabPrimary = mPaneController.getActiveSession();
         }
 
         @Override public void onHostedFloatEnded(@NonNull com.termux.app.terminal.HostedOwner owner) {
@@ -27179,6 +27180,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override @Nullable public TerminalSession currentSession() {
             return TermuxActivity.this.getCurrentSession();
+        }
+
+        @Override @Nullable public TerminalSession typingShell() {
+            return TermuxActivity.this.typingShell();
         }
 
         @Override @NonNull public ExtraKeyModifiers extraKeyModifiers() {
@@ -27857,10 +27862,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public int indexOf(@Nullable TerminalSession session) {
                 return getDrawerIndexOfSession(session);
-            }
-
-            @Override @Nullable public TerminalSession currentTabPrimary() {
-                return getCurrentTabPrimary();
             }
 
             @Override @Nullable public String nameOf(@Nullable TerminalSession shell) {

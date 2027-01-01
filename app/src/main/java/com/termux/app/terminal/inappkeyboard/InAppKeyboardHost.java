@@ -54,6 +54,7 @@ public interface InAppKeyboardHost extends HostActions {
     /** Shows or hides the activity-owned geometry sliders, drag handle, and transaction controls. */
     void setKeyboardHeightAdjustmentVisible(boolean visible);
 
+    /** The terminal used last, maybe out of sight: keys go by way of it, and its client keeps what is not for it. */
     TerminalView getTerminalView();
 
     /**
@@ -62,6 +63,7 @@ public interface InAppKeyboardHost extends HostActions {
      */
     default boolean keepKeysWithDisplay() { return false; }
 
+    /** The terminal the keys are for; null where none has them. */
     TerminalSession getCurrentSession();
 
     /** Re-run the pre-in-app-keyboard soft-input policy exactly once after disabling the feature. */

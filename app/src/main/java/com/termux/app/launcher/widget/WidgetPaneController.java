@@ -225,12 +225,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @Nullable private HomeFolderPopup folderPopup;
     /** Which of Home's pages is shown: read it here each time, turn Home through it. */
     @NonNull private final com.termux.app.launcher.home.HomePageInFront inFront;
-    /** Settings › Home › Lock Home layout: nothing on the pages moves or changes by hand. */
-    private boolean layoutLocked;
     /** Home's records as the one writer's items (spec step 3b); made on first use. */
     @Nullable private HomeItemBackend homeItems;
-    /** How a folder's popup lays its apps out. */
-    @NonNull private HomeFolderDensity folderDensity = HomeFolderDensity.DEFAULT;
     private boolean editorFocusActive;
 
     public WidgetPaneController(@NonNull WidgetPaneView pane,
@@ -314,7 +310,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                     // The drag a long-press began is one step of the history, as a drag on the
                     // chrome is; edit mode's bar hears of it.
                     settleGesture();
-                    if (editModeVisit) thingsChanged();
+                    if (inEditMode()) thingsChanged();
                 }
             }
             @Override public void onEmptySpaceLongPressed(float rawX, float rawY) {
@@ -325,6 +321,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
         });
         pane.setListener(new WidgetPaneView.Listener() {
+            /** None for an icon in the air: it rides the session's drag and is no widget to edit. */
+            @Override public int editedWidget() {
+                return edit == null || iconLiftSession ? WidgetPaneView.NO_SELECTION : edit.appWidgetId;
+            }
+            @Override public boolean editedWidgetHasSettings() {
+                LauncherWidgetRecord record = widgets.repository().get(editedWidget());
+                return record != null && (record.isBuiltin() ? builtins.hasSettings(record)
+                    : widgets.canReconfigure(record.appWidgetId));
+            }
+            @Override public int widgetEditChanges() { return edits.steps.size(); }
+            @Override public boolean editModeOpen() { return inEditMode(); }
             @Override public void onPageChangeRequested(int page) { setCurrentPage(page); }
             @Override public void onWidgetEditCommit() { commitEditSession(); }
             @Override public void onWidgetEditDiscard() { discardEditSession(); }
@@ -751,23 +758,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (now != before) pane.slideInFrom(now > before ? 1 : -1);
     }
 
-    /**
-     * Settings › Home › Lock Home layout. Locking while the widgets are being edited closes the
-     * edit as its tick would; told again that it is locked, nothing changes (every restyle says so).
-     */
-    public void setLayoutLocked(boolean locked) {
-        boolean locking = locked && !layoutLocked;
-        layoutLocked = locked;
-        if (locking && pane.widgetEditActive()) commitEditSession();
+    /** Settings › Home › Lock Home layout: nothing on the pages moves or changes by hand. Asked each time. */
+    public boolean isLayoutLocked() {
+        return com.termux.app.launcher.home.HomeSettings.isLayoutLocked(pane.getContext());
     }
 
-    public boolean isLayoutLocked() {
-        return layoutLocked;
+    /** The lock was just written. Locking while the widgets are being edited closes the edit as its tick would. */
+    public void onLayoutLockChanged() {
+        if (isLayoutLocked() && pane.widgetEditActive()) commitEditSession();
     }
 
     /** Unlocks the layout from Home itself (its menu, a pin's Unlock and add), and saves it so. */
     public void unlockLayout() {
-        setLayoutLocked(false);
         com.termux.app.launcher.home.HomeSettings.setLayoutLocked(pane.getContext(), false);
     }
 
@@ -776,18 +778,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * with the way to unlock: Home's menu, or Settings from edit mode, where a hold opens no menu.
      */
     public boolean refusedWhileLocked(@NonNull HomeLayoutLock.Edit edit) {
-        if (HomeLayoutLock.allows(layoutLocked, edit)) return false;
-        pane.showNotice(pane.getContext().getString(editModeVisit
+        if (HomeLayoutLock.allows(isLayoutLocked(), edit)) return false;
+        pane.showNotice(pane.getContext().getString(inEditMode()
             ? R.string.home_layout_locked_refusal_editing : R.string.home_layout_locked_refusal));
         return true;
-    }
-
-    /**
-     * Settings › Home › Folders: how tightly an open folder lays its apps out. A folder takes
-     * {@link HomeFolderPolicy#MAX_APPS} apps for everyone; one already past that keeps its apps.
-     */
-    public void setFolderStyle(@NonNull HomeFolderDensity density) {
-        folderDensity = density;
     }
 
     /** How Home's app icons and folders are drawn (Settings › Home › Icons and labels). */
@@ -830,7 +824,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * is left out: edit mode takes Back itself.
      */
     public boolean inPlaceEditOpen() {
-        return !destroyed && !editModeVisit && (newApp() != null || pane.widgetEditActive());
+        return !destroyed && !inEditMode() && (newApp() != null || pane.widgetEditActive());
     }
 
     /**
@@ -884,7 +878,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // Locked, the pencil is spent on the notice: no edit mode, and no grid wheels either.
         if (refusedWhileLocked(HomeLayoutLock.Edit.EDIT_WIDGETS)) return true;
         // Under one edit mode the door opens edit mode with nothing selected: every widget a tap away.
-        if (!editModeVisit && host.openEditModeOn(null)) return true;
+        if (!inEditMode() && host.openEditModeOn(null)) return true;
         return menuEditWidgets();
     }
 
@@ -1227,7 +1221,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
         }
 
-        @Override public boolean layoutLocked() { return layoutLocked; }
+        @Override public boolean layoutLocked() { return isLayoutLocked(); }
 
         @Override public void unlockLayout() { WidgetPaneController.this.unlockLayout(); }
 
@@ -1254,7 +1248,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (pane.widgetEditActive()) return;
         LauncherWidgetRecord folder = widgets.repository().get(id);
         if (folder == null || !folder.isFolder()) return;
-        folderPopup().show(folder, anchor, folderDensity, layoutLocked);
+        // Settings › Home › Folders says how tightly it lays its apps out.
+        folderPopup().show(folder, anchor,
+            com.termux.app.launcher.home.HomeSettings.folderDensity(pane.getContext()), isLayoutLocked());
     }
 
     @NonNull private HomeFolderPopup folderPopup() {
@@ -1399,7 +1395,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private boolean carryOutOfFolder(int folderId, @NonNull String stableId,
                                      @NonNull View source, float rawX, float rawY) {
-        if (layoutLocked || !handFree() || hold != null) return false;
+        if (isLayoutLocked() || !handFree() || hold != null) return false;
         TakenOut out = takeOutOfFolder(folderId, stableId, false);
         LauncherWidgetRecord record = out == null ? null
             : widgets.repository().get(out.placed.appWidgetId);
@@ -1412,7 +1408,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         overlay.setListener(overlayListener);
         // The chrome a crossing widget has: nothing selected on the page, the drag under way.
         overlay.show(new Rect(), false, false, editableOutlines(record.appWidgetId));
-        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
+        tellEditBar();
         overlay.setSpan(1, 1);
         WidgetGridDefinition definition = pane.grid().metrics().definition();
         overlay.setGrid(paneBounds(new WidgetCellRect(0, 0, definition.columns, definition.rows)),
@@ -1639,7 +1635,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** Whether a carry is held that more items may join. */
     private boolean stackOpen() {
-        return !destroyed && host.multiPickOn() && !layoutLocked && heldItem() != null;
+        return !destroyed && host.multiPickOn() && !isLayoutLocked() && heldItem() != null;
     }
 
     /**
@@ -2033,7 +2029,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 : null;
             pane.widgetDragLayer().drop(home, !host.reducedMotion());
         }
-        if (moved && undoable && !iconLiftSession) publishEditChanges();
+        if (moved && undoable && !iconLiftSession) tellEditBar();
     }
 
     /**
@@ -2767,7 +2763,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 before.beforeRevert = true;
                 recordStep(before);
             }
-            publishEditChanges();
+            tellEditBar();
             return true;
         }
 
@@ -2777,14 +2773,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 // The steps go only once the store took the layout back: a refusal keeps them.
                 // The journal lets go of them, once the pages are back too.
                 if (!restoreOpening(edits.opening, false)) return false;
-                publishEditChanges();
+                tellEditBar();
             }
             return true;
         }
 
         @Override public void forget(long token) {
             edits.steps.forget(token);
-            publishEditChanges();
+            tellEditBar();
         }
 
         @Override public boolean survivesRebuild() {
@@ -2840,7 +2836,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (!mark.sameLayout(now) || !mark.sameSettings(now)) {
             recordStep(mark);
         }
-        publishEditChanges();
+        tellEditBar();
     }
 
     /** One change is done, and {@code before} is the layout it started from: one more step Undo can take back. */
@@ -2849,9 +2845,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (editJournal != null) editJournal.recorded(editDomain, token);
     }
 
-    /** Tells the pane (and so the edit bar) how many changes the session holds. */
-    private void publishEditChanges() {
-        pane.setWidgetEditChanges(edits.steps.size());
+    /** The edit bar reads again how many changes the session holds and which widget its bin and gear are for. */
+    private void tellEditBar() {
+        pane.widgetEditMoved();
     }
 
     /**
@@ -2867,6 +2863,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     private final WidgetEditOverlayView.Listener overlayListener =
         new WidgetEditOverlayView.Listener() {
+            @Override public boolean editModeOpen() { return inEditMode(); }
             @Override public void onMoveDragStart(float rawX, float rawY) {
                 if (edit == null) return;
                 beginMoveDrag(rawX, rawY);
@@ -2974,8 +2971,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
         overlay.show(paneBounds(record.cell), horizontal, vertical, editableOutlines(appWidgetId));
-        overlay.setTouchOwnedElsewhere(editModeVisit);
-        selectInEditBar(record);
+        tellEditBar();
         overlay.setSpan(record.cell.columnSpan(), record.cell.rowSpan());
         WidgetGridDefinition definition = metrics.definition();
         overlay.setGrid(paneBounds(new WidgetCellRect(0, 0, definition.columns, definition.rows)),
@@ -3061,13 +3057,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clearDisplacementPreview(false);
         edit = null;
         // In an edit mode visit the history is the visit's: a selection moving away keeps it.
-        if (!editModeVisit) edits = edits.next();
+        if (!inEditMode()) edits = edits.next();
         gestureMark = null;
-        publishEditChanges();
         iconLiftSession = false;
+        tellEditBar();
         syncNewPageCue(null);
         pane.hideWidgetEditOverlay();
-        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
         syncEditSession();
     }
 
@@ -3098,7 +3093,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return false;
         }
         edits.steps.removeLast();
-        publishEditChanges();
+        tellEditBar();
         return true;
     }
 
@@ -3110,7 +3105,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return;
         }
         edits.steps.clear();
-        publishEditChanges();
+        tellEditBar();
     }
 
     /**
@@ -3286,7 +3281,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void syncEditSession() {
         // An icon lifted off Home rides the session's drag without being an edit: the page's tab
         // keeps its resting face for the moment the icon is in the air.
-        boolean active = pane.widgetEditActive() && !iconLiftSession && !editModeVisit;
+        boolean active = pane.widgetEditActive() && !iconLiftSession && !inEditMode();
         if (active == editSessionAnnounced) return;
         editSessionAnnounced = active;
         host.onWidgetEditSessionChanged(active);
@@ -3464,7 +3459,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private void syncNewPageCue(@Nullable HomeDrag.Turn turn) {
         int pages = widgets.repository().pageCount();
-        boolean offered = turn != null && !layoutLocked && inFront.index() == pages - 1
+        boolean offered = turn != null && !isLayoutLocked() && inFront.index() == pages - 1
             && canTurnTo(turn, pages, 1);
         // Most renders have no drag and no cue: the layer is not made for them.
         if (!offered && !newPageCueShown) return;
@@ -3982,7 +3977,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         com.termux.app.launcher.model.LauncherAppEntry entry = record != null && record.isApp()
             ? appIcons.menuEntryFor(record) : null;
         switch (HomeIconLift.onLongPress(pane.widgetEditActive(), entry != null, iconLike,
-                layoutLocked)) {
+                isLayoutLocked())) {
             case MENU:
                 if (beginIconHold(appWidgetId, entry, rawX, rawY)) return;
                 // No menu to show after all: the hold lifts the icon, as a folder's does.
@@ -4027,7 +4022,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             ViewConfiguration.get(pane.getContext()).getScaledTouchSlop());
         boolean past = HomeIconLift.pastLiftDistance(rawX - held.downRawX, rawY - held.downRawY,
             distance);
-        switch (HomeIconLift.onHoldMove(past, layoutLocked, held.refused)) {
+        switch (HomeIconLift.onHoldMove(past, isLayoutLocked(), held.refused)) {
             case LIFT:
                 hold = null;
                 host.dismissHomeAppMenu();
@@ -4235,7 +4230,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Nullable @Override public Rect onScreen() {
             LiftOverlay.Place place = host.dropTargetPlace();
             Rect dock = place == null ? null : place.onScreen();
-            WidgetPaneView.WidgetBin bin = editModeVisit ? null : pane.widgetBin();
+            WidgetPaneView.WidgetBin bin = inEditMode() ? null : pane.widgetBin();
             int barTop = bin == null ? Integer.MAX_VALUE : bin.barTopOnScreen();
             if (barTop == Integer.MAX_VALUE) return dock;
             // Beside a Dock on a side the bar is what stands under them.
@@ -4257,7 +4252,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * back when the finger leaves. Edit mode's own visit has no such bar.
      */
     private boolean overBin(@NonNull HomeDrag.Item drag) {
-        WidgetPaneView.WidgetBin bin = editModeVisit || iconLiftSession || drag.stack != null ? null
+        WidgetPaneView.WidgetBin bin = inEditMode() || iconLiftSession || drag.stack != null ? null
             : pane.widgetBin();
         boolean over = bin != null && bin.isOver(drag.lastRawX, drag.lastRawY);
         if (over && !drag.clearOfBin) {
@@ -4779,7 +4774,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                                  @NonNull WidgetEditPolicy.Candidate candidate) {
         LauncherWidgetRepository repository = widgets.repository();
         // Under edit mode the add (the neighbours it pushed aside with it) is one Undo step.
-        EditSnapshot addMark = editModeVisit ? layoutBefore(state.turn) : null;
+        EditSnapshot addMark = inEditMode() ? layoutBefore(state.turn) : null;
         List<LauncherWidgetRecord> restore = Collections.emptyList();
         if (!candidate.displaced.isEmpty()) {
             List<LauncherWidgetRecord> batch = new ArrayList<>();
@@ -4823,7 +4818,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * locked, and not while another drag, edit session or widget add is already in flight.
      */
     public boolean canTakeAppDrop() {
-        return HomeAppDropPolicy.handsOverToHome(true, layoutLocked,
+        return HomeAppDropPolicy.handsOverToHome(true, isLayoutLocked(),
             !handFree() || widgets.awaitsAnswer());
     }
 
@@ -5253,6 +5248,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (held != null && iconLiftSession) { exitEditMode(); return; }
         forgetDrag();
         edit = null;
+        tellEditBar();
     }
 
     /** Home drew itself while the finger carries {@code drag}: the finger goes on with it, over the page as it is now. */
@@ -5283,16 +5279,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
         overlay.show(new Rect(), false, false, editableOutlines(edit.appWidgetId));
-        // The bar keeps the carried widget's own actions: its bin takes it from this page too.
-        LauncherWidgetRecord carried = widgets.repository().get(edit.appWidgetId);
-        if (carried != null) selectInEditBar(carried);
+        tellEditBar();
         overlay.resumeMoveDrag();
-    }
-
-    /** The edit bar's bin, and its cog where the widget has settings, are for {@code record}. */
-    private void selectInEditBar(@NonNull LauncherWidgetRecord record) {
-        pane.setWidgetEditSelection(record.appWidgetId, record.isBuiltin()
-            ? builtins.hasSettings(record) : widgets.canReconfigure(record.appWidgetId));
     }
 
     @NonNull private String messageFor(LauncherWidgetHostController.AddResult result) {
@@ -5324,8 +5312,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * Edit mode is open with this pane's widgets as things ({@link #thingProvider}): the widget
      * session's history lasts the whole visit (a selection moving away keeps it), the pane's own
      * edit bar stays down (edit mode's bar serves) and the edit chrome takes no touch of its own.
+     * It is open for as long as it lends its journal.
      */
-    private boolean editModeVisit;
+    private boolean inEditMode() { return editJournal != null; }
     @Nullable private Runnable thingsChanged;
     /** The handle a size gesture from edit mode's touch owner holds, or null. */
     @Nullable private WidgetEditPolicy.Handle thingHandle;
@@ -5333,7 +5322,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /** Whether a session's history is open: a widget selected, or an edit mode visit. */
     private boolean sessionOpen() {
-        return edit != null || editModeVisit;
+        return edit != null || inEditMode();
     }
 
     /** Home's widgets as edit mode's things; the activity registers it once. */
@@ -5483,7 +5472,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private final class WidgetThings implements com.termux.app.things.ThingProvider,
             com.termux.app.things.AddTarget {
         @Nullable @Override public com.termux.app.things.Thing hitTest(float x, float y) {
-            if (!editModeVisit) return null;
+            if (!inEditMode()) return null;
             LauncherWidgetRecord best = null;
             long bestArea = Long.MAX_VALUE;
             for (LauncherWidgetRecord record : widgets.repository().recordsOnPage(inFront.index())) {
@@ -5497,7 +5486,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
         @Nullable @Override public Handle handleAt(float x, float y,
                                                    @NonNull com.termux.app.things.Selection selection) {
-            if (!editModeVisit || edit == null) return null;
+            if (!inEditMode() || edit == null) return null;
             String id = com.termux.app.things.ThingIds.widget(edit.appWidgetId);
             if (!selection.contains(id)) return null;
             WidgetEditOverlayView overlay = pane.widgetEditOverlay();
@@ -5529,7 +5518,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
 
         @Override public void selectionChanged(@NonNull com.termux.app.things.Selection selection) {
-            if (!editModeVisit) return;
+            if (!inEditMode()) return;
             List<String> ids = selection.ids();
             int newest = NO_THING_WIDGET;
             java.util.Set<Integer> others = new java.util.HashSet<>();
@@ -5617,8 +5606,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             if (journal != null) {
                 ParkedHistory parked = parkedHistory;
                 parkedHistory = null;
-                editModeVisit = true;
-                pane.setEditModeOwnsTouch(true);
                 // A rebuilt window's visit: the history parked over the rebuild is this visit's. The
                 // pages join the journal after the widgets, so what they carried still waits here.
                 boolean carriesOn = parked != null && (journal.awaits(EditJournal.DOMAIN_WIDGETS)
@@ -5627,7 +5614,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 if (carriesOn) widgets.repository().keepKeysFrom(parked.lowestKey);
                 if (parked != null && edits.untouched() && journal.awaits(EditJournal.DOMAIN_WIDGETS)) {
                     edits = parked.edits;
-                    publishEditChanges();
+                    tellEditBar();
                 }
                 edits.pagesOpened = pagesOpened;
                 attachEditJournal(journal);
@@ -5639,8 +5626,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 return;
             }
             attachEditJournal(null);
-            editModeVisit = false;
-            pane.setEditModeOwnsTouch(false);
             thingHandle = null;
             // Asked first: closing the session below ends these edits already.
             boolean held = !edits.held.isEmpty();
@@ -5648,7 +5633,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             edits = edits.next();
             if (held) widgets.releasePending();
             addNotices = null;
-            publishEditChanges();
+            tellEditBar();
             pane.widgetEditOverlay().setAlsoSelected(java.util.Collections.emptySet());
             widgetCards.clear();
             widgetLabels.clear();
@@ -5656,7 +5641,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
         @Override public void park() {
             parkedHistory = null;
-            if (!editModeVisit) return;
+            if (!inEditMode()) return;
             HomeEdits parked = edits.copy();
             if (parked.opening == null && pendingAdd != null) parked.opening = pendingAdd.mark;
             parkedHistory = new ParkedHistory(parked, widgets.repository().lowestKey(), pendingAdd);
@@ -5892,17 +5877,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     private void recordAddStep(@NonNull EditSnapshot mark, int addedId, @Nullable LauncherWidgetRecord replaced) {
-        if (!editModeVisit) return;
+        if (!inEditMode()) return;
         edits.adds.add(addedId);
         if (replaced != null && !replaced.hasPlatformId()) edits.replaced.put(replaced.appWidgetId, replaced);
         recordStep(mark);
-        publishEditChanges();
+        tellEditBar();
     }
 
     /** A refusal of the Add sheet's pick, said where the user is. */
     private void addNotice(@NonNull String message) {
         java.util.function.Consumer<String> sink = addNotices;
-        if (editModeVisit && sink != null) sink.accept(message);
+        if (inEditMode() && sink != null) sink.accept(message);
         else pane.showNotice(message);
     }
 
@@ -6116,7 +6101,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (!widgets.repository().putRecords(changed)) return;
         if (sessionOpen()) {
             recordStep(mark);
-            publishEditChanges();
+            tellEditBar();
         }
         render();
         thingsChanged();

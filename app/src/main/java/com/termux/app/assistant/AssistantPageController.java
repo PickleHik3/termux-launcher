@@ -196,8 +196,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void onCard() { AssistantPageController.this.onCard(); }
             @Override public void cardLies(@Nullable android.graphics.RectF at, float cornerPx) { shade.setCardLies(at, cornerPx); }
         };
-        popup = new AssistantPopupCard(page, under);
         chatsPopup = new AssistantPopupCard(page, under);
+        popup = new AssistantPopupCard(page, chatsPopup.over(under));
         sharePicker = new AssistantSharePicker(popup);
         modelMenu = new AssistantModelMenu(popup, this);
         notifications = new AssistantMissedSource(app);
