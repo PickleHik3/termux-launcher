@@ -36,11 +36,6 @@ final class AssistantAgentSettings {
         return prefs == null ? null : prefs.getAssistantInstructions();
     }
 
-    /** Whether the model is asked for its mood. */
-    boolean moods() {
-        return prefs == null || prefs.hasAssistantMoods();
-    }
-
     /** How hard an online model is to think; null for its own choice. */
     @Nullable
     String thinking() {

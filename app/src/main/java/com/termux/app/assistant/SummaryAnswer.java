@@ -49,7 +49,6 @@ final class SummaryAnswer {
         String body = request(picked, modelId);
         if (body == null) return AnswerEnd.failed(AssistantMessage.ERROR_OTHER);
         AnswerEnd cut = g.requests.ask(body, UsageLedger.Purpose.MISSED);
-        g.live.mood();
         if (cut != null) return cut;
         String wrote = g.live.text();
         if (wrote.trim().isEmpty()) return AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER);
@@ -87,6 +86,6 @@ final class SummaryAnswer {
     @NonNull
     private AnswerEnd says(@NonNull String text) {
         g.live.replace(text);
-        return AnswerEnd.complete(null, null);
+        return AnswerEnd.complete(null);
     }
 }

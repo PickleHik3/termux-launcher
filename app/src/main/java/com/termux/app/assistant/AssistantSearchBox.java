@@ -15,7 +15,6 @@ import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
-import androidx.core.graphics.ColorUtils;
 import androidx.core.widget.ImageViewCompat;
 
 import com.termux.R;
@@ -36,7 +35,7 @@ final class AssistantSearchBox extends LinearLayout {
         super(c);
         setGravity(Gravity.CENTER_VERTICAL);
         int high = AssistantUi.dp(c, HIGH_DP);
-        setBackground(AssistantUi.fill(ColorUtils.setAlphaComponent(p.onSurface, 20), high / 2f));
+        setBackground(AssistantUi.fill(p.fill(), high / 2f));
         setPaddingRelative(AssistantUi.dp(c, 14), 0, 0, 0);
         ImageView mark = new ImageView(c);
         mark.setImageResource(R.drawable.ic_assistant_search);
@@ -45,7 +44,7 @@ final class AssistantSearchBox extends LinearLayout {
         addView(mark, new LayoutParams(AssistantUi.dp(c, 20), AssistantUi.dp(c, 20)));
         field = new EditText(c);
         field.setBackground(null);
-        AssistantUi.body(field, p.onSurface);
+        AssistantUi.row(field, p.onSurface);
         field.setHint(hint);
         field.setHintTextColor(p.onSurfaceVariant);
         field.setSingleLine(true);

@@ -18,6 +18,9 @@ public interface PageDock {
      */
     void setField(@NonNull View field, @NonNull Seat seat);
 
+    /** The page is open in another place's Dock: it keeps its field with it until it is back. */
+    default void lendField(boolean lent) { }
+
     /** The page is gone for good: its field leaves the Dock. */
     void removeField(@NonNull View field);
 
@@ -42,6 +45,34 @@ public interface PageDock {
     /** Where the item or button of {@code action} stands in the window; false when the Dock shows none. */
     boolean inWindow(@NonNull String action, @NonNull Rect out);
 
+    /** A button the user gave the page's Dock. */
+    interface Own {
+        /** Its icon; null for one that is its {@link #words}. */
+        @Nullable android.graphics.drawable.Drawable icon();
+        /** Whether the icon takes the colour of what stands beside it. */
+        boolean takesInk();
+        @NonNull CharSequence words();
+        /** As it is spoken. */
+        @NonNull CharSequence name();
+        void tap();
+        /** Whether a swipe up does something of its own. */
+        boolean hasUp();
+        void up();
+    }
+
+    /** What a field that stands free has of its Dock: the way to the chats, how many of them wait, and the user's own buttons. */
+    final class Free {
+        public final boolean chats;
+        public final int waiting;
+        @NonNull public final java.util.List<Own> own;
+
+        public Free(boolean chats, int waiting, @NonNull java.util.List<Own> own) {
+            this.chats = chats;
+            this.waiting = waiting;
+            this.own = own;
+        }
+    }
+
     /** Where the page keeps its field while no Dock holds it. */
     interface Seat {
         /** The Dock gave the field back: the page stands it at its foot. */
@@ -52,6 +83,11 @@ public interface PageDock {
         default void wear(int ink, int accent) { }
         /** Whether the Dock shows no button beside the field, as while typing. */
         default void alone(boolean alone) { }
+        /**
+         * The Dock is not drawn round the field, which stands free on its page with what the Dock would have; null: it
+         * stands on the Dock's plate.
+         */
+        default void free(@Nullable Free carried) { }
         /** Runs {@code reparent}, which moves the field between the two; the page keeps its focus through it. */
         default void move(@NonNull Runnable reparent) {
             reparent.run();

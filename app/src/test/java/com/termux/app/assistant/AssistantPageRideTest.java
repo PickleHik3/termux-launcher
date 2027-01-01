@@ -3,11 +3,9 @@ package com.termux.app.assistant;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.app.Application;
-import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -23,7 +21,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
-import java.time.Duration;
 
 /** The Assistant page's foot riding the keyboard, and the Chats list sliding over the chat. */
 @RunWith(RobolectricTestRunner.class)
@@ -77,108 +74,6 @@ public class AssistantPageRideTest {
         assertNull(room.getClipBounds());
     }
 
-    @Test public void theFaceGoesWithTheKeyboardBothWaysAndNoFrameOfARideLaysOut() {
-        final boolean[] keyboard = new boolean[1];
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
-        AssistantPageView view = new AssistantPageView(activity, new PageHost() {
-            @Override public void fieldFocusChanged(boolean focused) { }
-            @Override public boolean keyboardUp() { return keyboard[0]; }
-        });
-        activity.setContentView(view, new ViewGroup.LayoutParams(WIDTH, 1800));
-        AssistantChatView chat = first(view, AssistantChatView.class);
-        assertNotNull(chat);
-        relayout(view);
-        int tall = chat.bandHeightPx();
-        float cellDown = chat.botCellDp();
-        float density = view.getResources().getDisplayMetrics().density;
-        assertEquals("rest, keyboard down: no step", cellDown * density, chat.sheet().cellPx(), 0.01f);
-
-        // The ride's start: the first frame's cut asks the chat once for a layout with the keyboard
-        // up (the page itself stays where it was), and the face is at its new pitch from it.
-        keyboard[0] = true;
-        view.setKeyboardRidePx(0);
-        shadowOf(Looper.getMainLooper()).idle();
-        relayout(view);
-        // Android's keyboard moves some frames later: until it does, the face keeps its old size.
-        view.setKeyboardRidePx(0);
-        assertEquals(cellDown / 2f, chat.botCellDp(), 0.25f);
-        assertEquals(true, chat.bandHeightPx() < tall);
-        float small = chat.bandHeightPx();
-        float from = chat.sheet().cellPx(), to = chat.botCellDp() * density;
-        assertEquals("the face starts at the old size", cellDown * density, from, 0.01f);
-        // The thread has its new room, and starts where the face still ends.
-        view.setKeyboardRidePx(1);
-        View room = (View) chat.thread().getParent();
-        assertEquals(tall, room.getTop() + room.getClipBounds().top, 2f);
-        // Half way up, on the first ride too, the face is between its sizes; the sheet alone moves it.
-        view.setKeyboardRidePx(300);
-        float mid = chat.sheet().cellPx();
-        assertEquals(true, mid > to + 1f && mid < from - 1f);
-        for (int cut = 0; cut <= 500; cut += 50) {
-            view.setKeyboardRidePx(cut == 0 ? 1 : cut);
-            assertEquals("no frame of the ride lays the page out", false, chat.isLayoutRequested());
-            assertEquals(small, chat.bandHeightPx(), 0f);
-        }
-        // The landing: the page is laid out at its rest and the cut is 0; the face is at its size.
-        float landed = chat.sheet().cellPx();
-        view.setKeyboardRidePx(0);
-        assertEquals("the landing itself moves nothing", landed, chat.sheet().cellPx(), 0.3f);
-        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400));
-        assertEquals(to, chat.sheet().cellPx(), 0.01f);
-        assertEquals(small, chat.bandHeightPx(), 0f);
-        assertNull(room.getClipBounds());
-
-        // The ride down: the page hears that the keyboard is gone only after it has landed.
-        view.setKeyboardRidePx(600);
-        float last = chat.sheet().cellPx();
-        for (int cut = 500; cut > 0; cut -= 50) {
-            view.setKeyboardRidePx(cut);
-            assertEquals("the face grows with it", true, chat.sheet().cellPx() > last);
-            last = chat.sheet().cellPx();
-        }
-        view.setKeyboardRidePx(0);
-        assertEquals("and does not go back to small", last, chat.sheet().cellPx(), 0.01f);
-        keyboard[0] = false;
-        view.setKeyboardRidePx(0);
-        shadowOf(Looper.getMainLooper()).idle();
-        relayout(view);
-        assertEquals(cellDown * density, chat.sheet().cellPx(), 0.01f);
-        assertEquals(tall, chat.bandHeightPx());
-    }
-
-    /** A Dock row that is hidden while typing leaves the page taller for the length of the ride. */
-    @Test public void aRideThatLaysThePageOutTallerMovesTheFaceNoFurther() {
-        final boolean[] keyboard = new boolean[1];
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
-        AssistantPageView view = new AssistantPageView(activity, new PageHost() {
-            @Override public void fieldFocusChanged(boolean focused) { }
-            @Override public boolean keyboardUp() { return keyboard[0]; }
-        });
-        activity.setContentView(view, new ViewGroup.LayoutParams(WIDTH, 2000));
-        AssistantChatView chat = first(view, AssistantChatView.class);
-        assertNotNull(chat);
-        relayout(view, 1800);
-        float cell = chat.sheet().cellPx(), y = chat.sheet().faceY();
-        keyboard[0] = true;
-        relayout(view, 1950);
-        view.setKeyboardRidePx(150);
-        assertEquals("up, first frame", cell, chat.sheet().cellPx(), 0.01f);
-        assertEquals(y, chat.sheet().faceY(), 0.01f);
-        view.setKeyboardRidePx(0);
-        relayout(view, 1100);
-        view.setKeyboardRidePx(700);
-        relayout(view, 1950);
-        view.setKeyboardRidePx(151);
-        assertEquals("down, last frame", cell, chat.sheet().cellPx(), 0.1f);
-        assertEquals(y, chat.sheet().faceY(), 1f);
-        keyboard[0] = false;
-        view.setKeyboardRidePx(0);
-        relayout(view, 1800);
-        assertEquals(cell, chat.sheet().cellPx(), 0.01f);
-    }
-
     private static void relayout(@NonNull AssistantPageView view) {
         relayout(view, 1800);
     }
@@ -203,20 +98,17 @@ public class AssistantPageRideTest {
         assertEquals(tall, chat.composer().getHeight());
     }
 
-    @Test public void theChatMovesOutAsTheChatsListMovesInAndBack() {
-        AssistantPageView view = page();
+    /** The chat moves with what the window's frames bring: without them its rows would stand still over a keyboard that comes. */
+    @Test public void thePageGivesTheChatTheWindowsFrames() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
+        com.termux.app.window.FramePipeline frames = new com.termux.app.window.FramePipeline();
+        AssistantPageView view = new AssistantPageView(activity, new PageHost() {
+            @Override public void fieldFocusChanged(boolean focused) { }
+            @Override public com.termux.app.window.FramePipeline frames() { return frames; }
+        });
         AssistantChatView chat = first(view, AssistantChatView.class);
-        AssistantChatsView chats = first(view, AssistantChatsView.class);
         assertNotNull(chat);
-        assertNotNull(chats);
-        view.showChat(AssistantEntry.CHATS);
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(AssistantPageController.CHATS_SLIDE_MS + 50));
-        assertEquals("the chat moved out a page's width", WIDTH, chat.getTranslationX(), 0.5f);
-        assertEquals("the list stands in its place", 0f, chats.getTranslationX(), 0.5f);
-
-        view.onBack();
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(AssistantPageController.CHATS_SLIDE_MS + 50));
-        assertEquals("the chat is back", 0f, chat.getTranslationX(), 0.5f);
-        assertEquals(-WIDTH, chats.getTranslationX(), 0.5f);
+        assertEquals(frames, chat.framesForTest());
     }
 }

@@ -243,7 +243,7 @@ public class WidgetPanePagingTest {
             addView(terminal, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         }
 
-        @Override public void onHomePageShown(int page) { }
+        @Override public void onHomePageShown() { }
         @Override public boolean holdsPoint(float x, float y) { return true; }
         @Override public boolean yieldsSidewaysSwipe(float x, float y) { return yields; }
     }

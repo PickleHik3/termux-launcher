@@ -59,19 +59,33 @@ seen. It draws the same scenes as the hint's pictures. Code: `DockCues`, `DockCu
 _Avoid_: animated icon (the icon at rest is still)
 
 **Assistant's widget** (2026-12-29, `assistant:status` in a row line):
-The Assistant's dot face on a Dock, which shows what the Assistant is doing in all its chats: eyes shut at
-rest, at work, waiting for the user (amber), done (green). One button's cell or a square holds the face
-alone, a wide one a word beside it, the top row its features without the head. It moves only from one state
-to the next and draws nothing in between. A question comes before work, and work before an end; an end stays
-until the Assistant's page was in view, and an answer that broke off is amber too, with no smile.
-A tap opens the page at that chat. While a step waits for the user's word a tap shows the page's own question
-in a card at the widget, and the face looks at it. A yes makes it glad for a moment, then it is at work; a no
-rests for the rest of that answer unless the agent does more; closed with no answer it rests with an amber dot,
-since the question still waits, and a tap brings the card back.
+What the Assistant is doing in all its chats, on a Dock: its text field, which turns into the job, the question and the
+answer. Its size says how much of that it shows (`DockItemForm`): the **cursor** alone in one cell, a word under it in two
+narrow lines, the step or the answer with Stop or the microphone in a wide line, and at the Dock's whole width also the
+chats, the folder, the model and a question with its answers. A question comes before work, and work before an
+end; an end stays until its chat was in view. A tap calls the Assistant over the place in front; with a question, an end
+or a step to show it opens that chat in the Dock. On a side Dock a question opens in a card at the widget.
+In the top row and in a side Dock it is the cursor and at most a word, with no buttons.
 It took the place of the Go to Assistant button: a stored one is read as the widget, where it stood and as
 wide, once in each Dock. A second one, and one the user named or gave a swipe up, stay buttons.
-Code: `AssistantStatus`, `AssistantDock`, `DockAssistant`, `DockAssistantDrawer`, `DockFace`.
+Code: `AssistantStatus`, `AssistantDock`, `DockAssistant`, `DockAssistantLayout`, `DockAssistantDrawer`.
 _Avoid_: AI button, status dot
+
+**Assistant's cursor** (ADR 0099):
+The Assistant's sign everywhere: a terminal's cursor that turns while it works, a "!" when it needs the user, a check, a
+cross. Code: `CursorSign`, `CursorView`.
+_Avoid_: face, bot, spinner
+
+**Assistant's line** (ADR 0099):
+The one line on top of a Dock in every place but the Assistant's page, while a chat works, asks or has ended unseen
+(`PlaceLine`, `AssistantDockLine`). A question opens in it. It is not there while the **Assistant's widget** in that Dock
+says the same by itself (`ControlBarView.assistantSays`): one with room for words, and for a question one that asks it.
+_Avoid_: job card, pill, banner
+
+**Dock chat** (ADR 0099):
+The chat open inside the Dock's glass, in the place of its rows, as a text (`AssistantDockChat`). It is the page's one
+view, lent to the Dock. Called, it is the text field alone, with what is on the screen as the chip **This screen**.
+_Avoid_: overlay, sheet, mini chat
 
 **Button names** (decided 2026-12-22, setting `dock.button_names`):
 A small name under each of the Dock's icon buttons; on for a new install, off for one from before it.
@@ -190,8 +204,9 @@ mode, key set, target
 **Assistant's text field** (ADR 0079):
 The first line of the Assistant's Dock: a view its page lends the Dock (`PageDock`, `DockFieldHolder`), never an
 item of the layout. A question, an error, an offer or the answer's checklist opens in it, and the Dock grows by that.
-In a chat the Assistant's face stands at its start, and while an answer is written the empty field says which step it is
-at (ADR 0092). Beside a side Dock it stands at the foot of the page. In code the view is `AssistantComposer`.
+It is one thing at a time: the words, the job with its step and Stop, or a question. Over a Dock that holds only buttons
+and the model it stands free, with the folder, the model and those buttons over it, and the Dock is not drawn (`FreeField`,
+ADR 0099). Beside a side Dock it stands at the foot of the page. In code the view is `AssistantComposer`.
 _Avoid_: message box, composer, input pill
 
 **Folded tabs**, or **capsules** (#487; a mode since 2026-12-16, spec

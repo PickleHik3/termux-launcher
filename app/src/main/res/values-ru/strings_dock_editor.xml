@@ -68,8 +68,13 @@
     <string name="dock_item_assistant">Ассистент</string>
     <string name="dock_assistant_works">Работает</string>
     <string name="dock_assistant_asks">Ждёт вас</string>
+    <string name="dock_assistant_needs">Нужен ответ</string>
     <string name="dock_assistant_done">Готово</string>
     <string name="dock_assistant_failed">Ошибка</string>
+    <string name="dock_assistant_ask">Спросить</string>
+    <string name="dock_assistant_broke_off">Ответ прервался</string>
+    <string name="dock_assistant_above">Вопрос выше</string>
+    <string name="dock_assistant_minutes">%1$d мин</string>
     <string name="dock_item_media">Сейчас играет</string>
     <string name="dock_editor_card_text">Новый текст</string>
     <string name="dock_editor_text">Текст</string>

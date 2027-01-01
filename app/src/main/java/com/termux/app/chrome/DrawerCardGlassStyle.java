@@ -159,6 +159,10 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         return mFrame;
     }
 
+    @Override public int paneGlassBlurDp() {
+        return mHost.cardBlurDp();
+    }
+
     @Override @Nullable public Bitmap paneGlassClearFrame() {
         View wallpaperFrame = mHost.wallpaperFrame();
         if (!wantsFrost() || wallpaperFrame == null) {

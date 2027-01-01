@@ -371,7 +371,7 @@ public class HomeDockMoveTest {
                     controller.onAppDropStarted(drop, rawX, rawY);
                 }
             };
-            ReflectionHelpers.setField(controller, "currentPage", 2);
+            controller.setCurrentPage(2);
             controller.onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
             View root = activity.getWindow().getDecorView();
             root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),

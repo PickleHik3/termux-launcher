@@ -6,7 +6,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.ai.TaiCallerRequests;
-import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.assistant.usage.UsageLedger;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
@@ -73,11 +72,6 @@ final class GuidedAnswer {
             }
         }
         boolean settingsTurn = system != null;
-        String asksMood = kit.moodLine(modelId);
-        if (asksMood != null) {
-            system = system == null ? asksMood : system + "\n\n" + asksMood;
-            window = Math.max(window / 2, window - asksMood.length() / 3);
-        }
         if (!settingsTurn && help != null) {
             system = system == null ? AssistantHelpTurn.LOCAL_INSTRUCTIONS
                 : AssistantHelpTurn.LOCAL_INSTRUCTIONS + "\n\n" + system;
@@ -109,11 +103,9 @@ final class GuidedAnswer {
         g.live.begins();
         AnswerEnd cut = g.requests.ask(body, UsageLedger.Purpose.ANSWER);
         if (cut != null) return cut;
-        // The held tag is read and dropped before anything below sees the text.
-        MoodTag mood = g.live.mood();
-        if (settle()) return AnswerEnd.complete(mood, null);
+        if (settle()) return AnswerEnd.complete(null);
         if (g.requests.refusedCall() != null) return AnswerEnd.failed(AssistantMessage.ERROR_OTHER);
-        return g.live.text().isEmpty() ? AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER) : AnswerEnd.complete(mood, null);
+        return g.live.text().isEmpty() ? AnswerEnd.failed(AssistantMessage.ERROR_EMPTY_ANSWER) : AnswerEnd.complete(null);
     }
 
     /** Finds the settings the request may be about: from here on the reply may be a change of them. */

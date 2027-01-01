@@ -34,6 +34,7 @@
     <string name="palette_words_wall_terminal">command line|console</string>
     <string name="palette_words_wall_display">linux desktop|graphical apps</string>
     <string name="palette_words_wall_assistant">chat bot|ask ai</string>
+    <string name="palette_words_assistant_call">ask ai|about this screen|help with this</string>
     <string name="palette_words_assistant_chats">history|past chats</string>
     <string name="palette_words_assistant_new_chat">ask something new|start over</string>
     <string name="palette_words_assistant_share_terminal">add a file, picture or document, let the ai see a terminal</string>

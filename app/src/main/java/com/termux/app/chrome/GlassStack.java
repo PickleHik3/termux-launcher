@@ -364,6 +364,7 @@ public final class GlassStack {
             backdrop.setRefraction(spec.look, density, spec.cornerRadiusPx, spec.seams);
             programEdge = probe.drawsEdge(backdrop);
             layers.add(backdrop);
+            backdrop.setBlurDp(spec.frameBlurDp());
             backdrop.setGround(null);
             // The page's ground over the frame and under the tint (#283), drawn where the stack's
             // view stands; the frame covers the ground strip otherwise.

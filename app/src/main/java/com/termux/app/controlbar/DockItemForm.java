@@ -15,10 +15,18 @@ import com.termux.app.controlbar.dock.MediaLook;
 final class DockItemForm {
 
     enum Form {
-        /** The Assistant's face alone, as large as the item. */
-        ASSISTANT_FACE,
-        /** The Assistant's face, then what it is doing. */
-        ASSISTANT_WORDS,
+        /** The Assistant's cursor alone. */
+        ASSISTANT_SIGN,
+        /** The cursor, what it does, and a button at the end: one line. */
+        ASSISTANT_LINE,
+        /** A large cursor over one word. */
+        ASSISTANT_TALL,
+        /** Half a Dock: the cursor and a button over what it does. */
+        ASSISTANT_HALF,
+        /** A whole Dock wide: the Assistant's field, its job, its question with the answers, or its answer. */
+        ASSISTANT_CARD,
+        /** As {@link #ASSISTANT_CARD}, with what was asked over it. */
+        ASSISTANT_FULL,
         /** The Assistant's model: its dot, its name and a chevron on one line. */
         MODEL_LINE,
         /** The item's one-line drawing as it was: the clock's time, the note and title, the bell and count. */
@@ -81,8 +89,10 @@ final class DockItemForm {
     static final float WORDS_DP = 150f;
     /** From this width the clock at three lines names the next alarm under the date. */
     static final float CLOCK_FULL_DP = 190f;
-    /** The Assistant's words need this much beside its face, and the face about this much for each line. */
-    static final float ASSISTANT_WORDS_DP = 84f, ASSISTANT_LINE_DP = 50f;
+    /** From these widths the Assistant has words beside its cursor on one line, and under it on more. */
+    static final float ASSISTANT_LINE_DP = 134f, ASSISTANT_TALL_DP = 72f;
+    /** From this width it has a button over its words, and from this one its field. */
+    static final float ASSISTANT_HALF_DP = 150f, ASSISTANT_CARD_DP = 280f;
     /** From this width Now playing has room for a title beside a button or a cover. */
     static final float MEDIA_TITLE_DP = 110f;
     /** From this width Now playing has room for its three buttons. */
@@ -133,7 +143,10 @@ final class DockItemForm {
             case MODEL:
                 return narrow ? Form.PLAIN : Form.MODEL_LINE;
             case ASSISTANT:
-                return widthDp >= ASSISTANT_WORDS_DP + ASSISTANT_LINE_DP * lines ? Form.ASSISTANT_WORDS : Form.ASSISTANT_FACE;
+                if (lines == 1) return widthDp >= ASSISTANT_LINE_DP ? Form.ASSISTANT_LINE : Form.ASSISTANT_SIGN;
+                if (widthDp < ASSISTANT_HALF_DP) return widthDp >= ASSISTANT_TALL_DP ? Form.ASSISTANT_TALL : Form.ASSISTANT_SIGN;
+                if (widthDp < ASSISTANT_CARD_DP) return Form.ASSISTANT_HALF;
+                return lines >= 3 ? Form.ASSISTANT_FULL : Form.ASSISTANT_CARD;
             case WEATHER:
                 if (lines == 1) return widthDp >= WORDS_DP ? Form.WEATHER_LINE : Form.GLYPH_LINE;
                 if (narrow) return Form.STACK;

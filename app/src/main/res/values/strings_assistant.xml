@@ -7,7 +7,6 @@
     <string name="assistant_title">Assistant</string>
     <string name="assistant_chip_ready">Chat model: %1$s, ready</string>
     <string name="assistant_chip_full">Chat model: %1$s, ready. %2$d%% of its context is used</string>
-    <string name="assistant_context">Context</string>
     <string name="assistant_ai_settings">AI settings</string>
     <string name="assistant_context_of">%1$s of %2$s tokens</string>
     <string name="assistant_cost_about">About %1$s</string>
@@ -17,8 +16,10 @@
     <string name="assistant_chip_none">Chat model: none</string>
     <string name="assistant_chip_no_model">No model</string>
     <string name="assistant_empty_heading">What can I help with?</string>
-    <string name="assistant_all_chats">All chats</string>
     <string name="assistant_composer_hint">Ask anything</string>
+    <!-- In the field under all the changes an answer made to files. -->
+    <string name="assistant_composer_hint_changes">Say what to change</string>
+    <string name="assistant_back_to_chat">Back to the chat</string>
     <string name="assistant_send">Send</string>
     <string name="assistant_stop">Stop</string>
     <string name="assistant_dictate">Dictation</string>
@@ -51,7 +52,6 @@
     <string name="assistant_thinking_hide">Hide thinking</string>
     <string name="assistant_copy">Copy</string>
     <string name="assistant_try_again">Try again</string>
-    <string name="assistant_face_ready">Assistant, ready</string>
     <string name="assistant_card_not_now">Not now</string>
     <string name="assistant_card_not_applied">Not applied</string>
     <string name="assistant_idle_subline">Runs on this phone. Nothing leaves it.</string>
@@ -70,6 +70,7 @@
     <string name="assistant_share_stop">Stop sharing %1$s</string>
     <string name="assistant_add_title">Attach</string>
     <string name="assistant_add_terminal">Terminal</string>
+    <!-- At the end of a coding agent's row in the model card, where the phone's own models say Local. -->
     <string name="assistant_add_file">File</string>
     <string name="assistant_add_file_blind">%1$s takes no files</string>
     <string name="assistant_add_folder">Project folder</string>
@@ -86,7 +87,6 @@
     <string name="assistant_files_coming">A file is still being read</string>
     <string name="assistant_message_actions">Message actions</string>
     <string name="assistant_work_step">%1$s of %2$s</string>
-    <string name="assistant_work_asks">Waits for you</string>
     <string name="assistant_select_text">Select text</string>
     <string name="assistant_ask_about">Ask about this</string>
     <string name="assistant_answer_actions">Actions for this answer</string>
@@ -148,14 +148,6 @@
     <string name="assistant_work_lines">%1$d lines added, %2$d removed</string>
     <string name="assistant_work_changed_since">%1$s had changed since. Apply brings that back.</string>
     <string name="assistant_work_not_put_back">%1$s couldn’t be put back</string>
-    <plurals name="assistant_file_lines">
-        <item quantity="one">%1$d line</item>
-        <item quantity="other">%1$d lines</item>
-    </plurals>
-    <plurals name="assistant_files_more">
-        <item quantity="one">%1$d more file</item>
-        <item quantity="other">%1$d more files</item>
-    </plurals>
     <string name="assistant_file_folder">Terminal in its folder</string>
     <string name="assistant_file_no_app">No app here opens %1$s</string>
     <string name="assistant_file_gone">%1$s is not there any more</string>
@@ -187,9 +179,6 @@
         <item quantity="one">%1$d failed</item>
         <item quantity="other">%1$d failed</item>
     </plurals>
-    <string name="assistant_status_asking">Waiting for your answer</string>
-    <string name="assistant_away_working">Working on it</string>
-    <string name="assistant_away_done">See the answer</string>
     <string name="assistant_code">Code</string>
     <string name="assistant_code_to_terminal">Type it in a terminal</string>
     <string name="assistant_copied">Copied</string>
@@ -276,8 +265,6 @@
     <string name="assistant_search_clear">Clear search</string>
     <string name="assistant_group_today">Today</string>
     <string name="assistant_group_yesterday">Yesterday</string>
-    <string name="assistant_group_week">This week</string>
-    <string name="assistant_group_earlier">Earlier</string>
     <string name="assistant_current_chat">Current chat</string>
     <string name="assistant_delete">Delete</string>
     <string name="assistant_delete_title">Delete this chat?</string>
@@ -330,4 +317,12 @@
     <string name="assistant_missed_keep">Don’t send</string>
     <string name="assistant_missed_kept">Your notifications are not sent to %1$s, so it can’t sum them up.</string>
     <string name="assistant_missed_change">Change this</string>
+    <!-- In the Dock: what the next question goes with, and its × ; the button to the page; and what an answer changed. -->
+    <string name="assistant_sees_screen">This screen</string>
+    <string name="assistant_sees_screen_off">Don’t show it this screen</string>
+    <string name="assistant_open_page">Open on the page</string>
+    <plurals name="assistant_files_changed">
+        <item quantity="one">%1$d file changed</item>
+        <item quantity="other">%1$d files changed</item>
+    </plurals>
 </resources>

@@ -32,6 +32,7 @@
     <string name="palette_words_wall_terminal">командная строка|консоль</string>
     <string name="palette_words_wall_display">рабочий стол linux|графические приложения</string>
     <string name="palette_words_wall_assistant">чат-бот|спросить ИИ</string>
+    <string name="palette_words_assistant_call">спросить ИИ|об этом экране|помощь здесь</string>
     <string name="palette_words_assistant_chats">история|прошлые чаты</string>
     <string name="palette_words_assistant_new_chat">спросить новое|начать заново</string>
     <string name="palette_words_assistant_share_terminal">добавить файл, изображение или документ, показать терминал ИИ</string>

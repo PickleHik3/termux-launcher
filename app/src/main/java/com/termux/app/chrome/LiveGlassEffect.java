@@ -29,6 +29,9 @@ public final class LiveGlassEffect {
     private float mCurveBend;
     @NonNull private final float[] mCurveRect = new float[4];
 
+    /** How far past the surface its outline runs, px. */
+    private float mOutlineOutPx;
+
     private final float mDensity;
     @Nullable private GlassRefraction.Program mProgram;
     private boolean mFailed;
@@ -50,6 +53,13 @@ public final class LiveGlassEffect {
         if (bend == mCurveBend && (bend == 0f || java.util.Arrays.equals(rect, mCurveRect))) return;
         mCurveBend = bend;
         System.arraycopy(rect, 0, mCurveRect, 0, 4);
+        forget();
+    }
+
+    /** Draws the outline {@code px} past the surface on every side; the next {@link #effect} is made with it. */
+    public void setOutlineOut(float px) {
+        if (px == mOutlineOutPx) return;
+        mOutlineOutPx = px;
         forget();
     }
 
@@ -84,7 +94,8 @@ public final class LiveGlassEffect {
         program.setLocal(null);
         // In the node's px: the outline stands margin in. Every sample is kept inside the node,
         // and a turn's shift is held to the margin past the outline.
-        program.setRect(margin, margin, margin + width, margin + height, radiusPx);
+        float out = mOutlineOutPx;
+        program.setRect(margin - out, margin - out, margin + width + out, margin + height + out, radiusPx);
         program.setFrameSize(width + 2f * margin, height + 2f * margin);
         program.setShiftReach(heldReachPx(margin));
         program.setLook(look);

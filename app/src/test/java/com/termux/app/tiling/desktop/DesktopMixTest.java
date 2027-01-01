@@ -141,6 +141,22 @@ public class DesktopMixTest {
         assertEquals(Collections.emptyList(), red);
     }
 
+    /** Whatever has the focus, a sideways drag of the screen goes on to the window beside the one in view. */
+    @Test public void theScreenDragsToEveryWindowBesideTheOneInView() throws Exception {
+        List<String> red = new ArrayList<>();
+        for (int seed = 0; seed < RUNS; seed++) {
+            Run run = new Run(seed);
+            for (int i = 0; i < STEPS; i++) {
+                if (run.random.nextInt(4) == 0) run.run(TilingInput.Command.FLOAT);
+                else run.step();
+                run.settle();
+                run.drags("seed " + seed, red);
+            }
+            run.end();
+        }
+        assertEquals(Collections.emptyList(), red);
+    }
+
     /** What each Linux app is told of its window is what the window's pane is. */
     @Test public void aLinuxWindowIsToldWhatItsPaneIs() throws Exception {
         List<String> red = new ArrayList<>();
@@ -242,6 +258,35 @@ public class DesktopMixTest {
 
         void settle() {
             for (int i = 0; i < 3; i++) Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700));
+        }
+
+        /** Drags the screen to the window at each side of the one in view, and adds a drag that ends elsewhere. */
+        void drags(@NonNull String when, @NonNull List<String> red) {
+            Place front = desktop.stack().current();
+            if (front.isHome() || !view().hasPage(front.workspaceNumber())) return;
+            TilingDesktopView.Page page = view().pageAt(front.workspaceNumber());
+            float seen = page.windowInView();
+            // On its side two windows are in view, and the one beside the first may be the one in front already.
+            if (Float.isNaN(seen) || view().getWidth() > view().getHeight()) return;
+            for (int step = -1; step <= 1; step += 2) {
+                float beside = seen + step;
+                if (beside < 0f || beside > page.picture().stops().length - 1) continue;
+                com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
+                screen.begin(true, step);
+                float commit = screen.commitPx();
+                screen.follow(-2f * step * commit, commit);
+                screen.end(-2f * step * commit, 0f, commit);
+                settle();
+                did("drag " + step);
+                float now = desktop.columnAt(front.workspaceNumber());
+                if (now != beside) {
+                    red.add("\n" + when + ": a drag from window " + seen + " to " + beside + " ends at " + now + " after " + done);
+                    return;
+                }
+                // A maximised pane there has the room to itself: no row to drag on.
+                if (Float.isNaN(page.windowInView())) return;
+                seen = now;
+            }
         }
 
         void look() {

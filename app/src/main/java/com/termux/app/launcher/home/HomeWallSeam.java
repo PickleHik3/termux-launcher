@@ -65,10 +65,11 @@ public final class HomeWallSeam implements WallHome {
         return widgets == null ? 0f : widgets.homePageShiftFraction();
     }
 
-    /** The id of the Home page the widget grid shows; -1 when there is none. */
+    /** The id of the Home page in front, the first one until Home is built; -1 when there is none. */
     public int pageInFront() {
+        WidgetPaneController widgets = mWidgets.get();
+        if (widgets != null) return widgets.homePageId();
         List<Integer> ids = mShownIds.get();
-        if (ids.isEmpty()) return -1;
-        return ids.get(Math.max(0, Math.min(index(), ids.size() - 1)));
+        return ids.isEmpty() ? -1 : ids.get(0);
     }
 }

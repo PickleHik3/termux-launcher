@@ -12,9 +12,6 @@
     <string name="assistant_set_ask_deleting">Only deleting or moving your files</string>
     <string name="assistant_set_instructions_title">Instructions</string>
     <string name="assistant_set_instructions_line">What the Assistant is told at the start of every chat.</string>
-    <string name="assistant_set_moods_title">Moods on the face</string>
-    <string name="assistant_set_moods_line">The face shows how the chat feels to the model. Adds a few lines to the instructions.</string>
-    <string name="assistant_set_moods_adds">Moods on the face adds:</string>
     <string name="assistant_set_temperature_title">Temperature</string>
     <string name="assistant_set_temperature_line">Low keeps answers steady, high makes them more varied.</string>
     <string name="assistant_set_thinking_title">Thinking</string>

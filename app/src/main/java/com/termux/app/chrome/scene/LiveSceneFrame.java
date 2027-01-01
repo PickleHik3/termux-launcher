@@ -58,23 +58,21 @@ public final class LiveSceneFrame {
         void invalidateLive();
     }
 
-    private static final int MAX_SURFACES = 32;
-    /** The blur radius is the smallest one asked for in a window this long, so it follows a slider. */
-    private static final long RADIUS_WINDOW_MS = 3000L;
-
     @Nullable private static volatile Frame sFrame;
     /** Process-wide, so a frame from a recreated pass never reads as one a surface already took. */
     @NonNull private static final java.util.concurrent.atomic.AtomicInteger sGeneration =
         new java.util.concurrent.atomic.AtomicInteger();
-    private static volatile int sRadiusDp;
-    private static int sWindowMinDp;
-    private static long sWindowStartMs;
+    private static volatile int sBlurDp;
 
     // Main thread only from here.
     private static int sLeft, sTop, sRight, sBottom;
     @Nullable private static Rect sRect;
-    @NonNull private static final Surface[] sDrawn = new Surface[MAX_SURFACES];
-    private static int sDrawnCount;
+    @NonNull private static final SceneGlassList sDrawn = new SceneGlassList();
+    private static boolean sSettlePosted;
+    /** New glass wants more blur than the frame has: the next frame tells whether the rest still shows. */
+    private static boolean sAskAll;
+    @NonNull private static final Runnable SETTLE_BLUR = LiveSceneFrame::settleBlur;
+    @Nullable private static Runnable sBlurListener;
     @Nullable private static Handler sMain;
     @NonNull private static final AtomicBoolean sInvalPending = new AtomicBoolean();
     @NonNull private static final Runnable INVALIDATE = LiveSceneFrame::invalidateDrawn;
@@ -115,40 +113,40 @@ public final class LiveSceneFrame {
     }
 
     /**
-     * Main thread: a glass surface asked for a frame at {@code blurRadiusDp}, from the blur cache
-     * or, each time it plans a frame over the scene, a Live glass. The live frame is blurred at
-     * one radius for every surface, the smallest one asked for in the last few seconds: a Live
-     * glass adds what its own radius still lacks ({@link Frame#sigmaPx}), and none takes off what
-     * a larger ask put in. A surface that draws the frame as it is gets at most its own blur.
-     * Because the glass on screen asks with every frame it draws, a one-off ask from a surface
-     * that is not drawn (the Terminal's own Blur on a return to Home) cannot hold the radius.
-     * Touches no Android class, so the cache stays testable.
+     * The blur, in dp, the live frame is drawn at: one for every surface, the smallest worn by the
+     * glass that has drawn it ({@link #noteDrawn}). A Live glass adds what its own blur still lacks
+     * ({@link Frame#sigmaPx}); none takes off what a larger one put in. Only a draw counts: a
+     * picture asked of the blur cache and drawn by nobody has no say. 0 before any glass has drawn.
      */
-    public static void noteBlurRadius(int blurRadiusDp) {
-        noteBlurRadius(blurRadiusDp, System.nanoTime() / 1_000_000L);
-    }
-
-    static void noteBlurRadius(int blurRadiusDp, long now) {
-        if (blurRadiusDp <= 0) return;
-        if (sRadiusDp == 0) sRadiusDp = blurRadiusDp;
-        if (now - sWindowStartMs > RADIUS_WINDOW_MS) {
-            if (sWindowMinDp > 0) sRadiusDp = sWindowMinDp;
-            sWindowMinDp = 0;
-            sWindowStartMs = now;
-        }
-        if (sWindowMinDp == 0 || blurRadiusDp < sWindowMinDp) sWindowMinDp = blurRadiusDp;
-    }
-
-    /** Forgets every ask, for tests. */
-    static void resetRadius() {
-        sRadiusDp = 0;
-        sWindowMinDp = 0;
-        sWindowStartMs = 0;
-    }
-
-    /** The radius, in dp, the live frame is blurred at; 0 until glass has asked for any. */
     public static int blurRadiusDp() {
-        return sRadiusDp;
+        return sBlurDp;
+    }
+
+    /** Main thread: the blur of the first frame of all, before any glass has drawn one. */
+    public static void startBlur(int blurDp) {
+        if (sBlurDp == 0) sBlurDp = Math.max(0, blurDp);
+    }
+
+    /**
+     * Main thread: {@code listener} runs when a scene at rest is to draw its frame once more:
+     * {@link #blurRadiusDp} has moved, or new glass wants a larger one, which the glass that drew
+     * the frame holds down without still being there. One listener at a time; {@link #clear} takes
+     * it down.
+     */
+    static void setBlurListener(@NonNull Runnable listener) {
+        sBlurListener = listener;
+    }
+
+    /** Main thread, once every surface of a window frame has drawn: the frame follows their blur. */
+    private static void settleBlur() {
+        sSettlePosted = false;
+        int smallest = sDrawn.smallestBlurDp();
+        boolean moves = smallest != 0 && smallest != sBlurDp;
+        if (moves) sBlurDp = smallest;
+        boolean askAll = sAskAll;
+        sAskAll = false;
+        Runnable listener = sBlurListener;
+        if ((moves || askAll) && listener != null) listener.run();
     }
 
     /** Any thread: a new frame is ready; the visible glass is invalidated once, on the main thread. */
@@ -197,6 +195,9 @@ public final class LiveSceneFrame {
 
     /** Main thread: the scene is gone; glass is back on the still frame and told so now. */
     public static void clear() {
+        sBlurListener = null;
+        main().removeCallbacks(SETTLE_BLUR);
+        sSettlePosted = false;
         sReadable.drop();
         sFrame = null;
         sSweep = true;
@@ -230,15 +231,19 @@ public final class LiveSceneFrame {
     }
 
     /**
-     * Main thread, from a glass draw that used the live frame: this surface is visible and is to be
-     * invalidated at the next publish. A surface is listed once; the list is emptied by each publish
-     * and refilled by the draws it causes.
+     * Main thread, from a glass draw that used the live frame: this surface is visible, wears a
+     * blur of {@code blurDp} (0: it asks for none here) and is to be invalidated at the next
+     * publish. A surface is listed once; the list is emptied by each publish and refilled by the
+     * draws it causes.
      */
-    public static void noteDrawn(@NonNull Surface surface) {
-        for (int i = 0; i < sDrawnCount; i++) {
-            if (sDrawn[i] == surface) return;
-        }
-        if (sDrawnCount < MAX_SURFACES) sDrawn[sDrawnCount++] = surface;
+    public static void noteDrawn(@NonNull Surface surface, int blurDp) {
+        boolean joined = sDrawn.drew(surface, blurDp);
+        int smallest = sDrawn.smallestBlurDp();
+        if (joined && blurDp > smallest) sAskAll = true;
+        if (sSettlePosted || !sAskAll && (smallest == 0 || smallest == sBlurDp)) return;
+        // Settled after this window frame: a surface with a smaller blur may still be to draw.
+        sSettlePosted = true;
+        main().post(SETTLE_BLUR);
     }
 
     /** Main thread: the root of the window whose glass reads the live frame. */
@@ -257,12 +262,17 @@ public final class LiveSceneFrame {
 
     private static void postInvalidate() {
         if (!sInvalPending.compareAndSet(false, true)) return;
+        main().post(INVALIDATE);
+    }
+
+    @NonNull
+    private static Handler main() {
         Handler main = sMain;
         if (main == null) {
             main = new Handler(Looper.getMainLooper());
             sMain = main;
         }
-        main.post(INVALIDATE);
+        return main;
     }
 
     /** Main thread: whether the glass surfaces are being invalidated for a new frame right now. */
@@ -291,14 +301,10 @@ public final class LiveSceneFrame {
                 android.view.View root = sRoot == null ? null : sRoot.get();
                 if (root != null) sweep(root);
             }
-            int n = sDrawnCount;
+            sAskAll = false; // this very frame asks them all
+            settleBlur();
             sPublishing = true;
-            for (int i = 0; i < n; i++) {
-                Surface s = sDrawn[i];
-                sDrawn[i] = null;
-                s.invalidateLive();
-            }
-            sDrawnCount = 0;
+            sDrawn.redraw();
         } finally {
             sPublishing = false;
             Trace.endSection();

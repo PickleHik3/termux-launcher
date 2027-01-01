@@ -26,6 +26,7 @@ public class HomeFloatStyleTest {
     private static final class Base implements PaneSurfaceStyle {
         boolean glass;
         @Override public boolean isPaneGlassActive() { return glass; }
+        @Override public int paneGlassBlurDp() { return 0; }
         @Nullable @Override public Bitmap paneGlassBlurFrame() { return null; }
         @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
         @Nullable @Override public ColorFilter paneGlassFrostFilter() { return null; }
@@ -71,6 +72,7 @@ public class HomeFloatStyleTest {
         assertEquals("Trmx off: the base's", 26, style.paneCornerRadiusDp());
         source.windows = windows();
         assertEquals("the float wears the windows' Corners", 4, style.paneCornerRadiusDp());
+        assertEquals("and their Blur", source.windows.blurDp, style.paneGlassBlurDp());
         source.corners = 0;
         assertEquals("0 is square, not unset", 0, style.paneCornerRadiusDp());
         assertEquals("Home's own style keeps its radius", 26, base.paneCornerRadiusDp());

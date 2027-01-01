@@ -391,7 +391,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         if (!showsLive() || !(canvas instanceof android.graphics.RecordingCanvas)) return false;
         // A scene on: the recording holds its frame, so this slab is redrawn at each publish and
         // the recorder (a pre-draw of that frame) records the new one.
-        if (LiveSceneFrame.current() != null) LiveSceneFrame.noteDrawn(this);
+        // Its picture asks for the blur ({@code LivePicture.followScene}).
+        if (LiveSceneFrame.current() != null) LiveSceneFrame.noteDrawn(this, 0);
         LivePicture picture = mLivePicture;
         GlassRefraction.Look look = mLook;
         float density = getResources().getDisplayMetrics().density;
@@ -416,9 +417,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 look, density);
         }
         builder.setCurve(mCurveBend, mCurveRect);
-        android.graphics.RenderEffect effect = builder.effect(width, height, margin,
-            slabRadiusPx(mRadiusPx, mCapRadius, width, height),
-            look, mPose);
+        float radius = slabRadiusPx(mRadiusPx, mCapRadius, width, height);
+        builder.setOutlineOut(outlineOutPx(radius));
+        android.graphics.RenderEffect effect = builder.effect(width, height, margin, radius, look, mPose);
         if (effect == null) return false;
         android.graphics.RenderNode node = mLiveNode;
         if (node == null) {
@@ -533,6 +534,18 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                                  @Nullable android.util.AttributeSet attrs) {
         super(context, attrs);
         setWillNotDraw(false);
+    }
+
+    /** The blur this slab wears, dp: what it asks of the wallpaper scene's frame when it draws that. */
+    private int mBlurDp;
+
+    public void setBlurDp(int blurDp) {
+        mBlurDp = blurDp;
+    }
+
+    @androidx.annotation.VisibleForTesting
+    public int blurDp() {
+        return mBlurDp;
     }
 
     /**
@@ -737,6 +750,27 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         // first use, the shader's matrix after the program cleared it.
         mAimStale = true;
         invalidate();
+    }
+
+    /** Whether this slab has no outline to bend and light the picture along ({@link #setOpen}). */
+    private boolean mOpen;
+
+    /**
+     * An open slab is a sheet that goes on past its bounds: its outline is pushed out as a seam's is
+     * ({@link GlassRefraction#seamReachPx}), so the picture is neither bent nor lit where the sheet
+     * is cut by the screen. It keeps its look, which the live picture is drawn with. Idempotent.
+     */
+    public void setOpen(boolean open) {
+        if (open == mOpen) return;
+        mOpen = open;
+        mAimStale = true;
+        invalidate();
+    }
+
+    /** How far past the slab its outline is drawn, px, at the corner {@code radiusPx}: none but for an open one. */
+    float outlineOutPx(float radiusPx) {
+        return mOpen && mLook != null
+            ? GlassRefraction.seamReachPx(mLook, getResources().getDisplayMetrics().density, radiusPx) : 0f;
     }
 
     /**
@@ -1261,7 +1295,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     if (!mPrograms.rebind(aimShader)) mFramePaint.setShader(aimShader);
                 }
                 mAimStale = true;
-                LiveSceneFrame.noteDrawn(this);
+                LiveSceneFrame.noteDrawn(this, mBlurDp);
             }
             // Where this slab is on screen through its page's slide, sink and tilt: the frame is
             // aimed past all of it, so the wallpaper in the slab stays where the wallpaper behind
@@ -1308,7 +1342,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     // the light move with the page while the wallpaper they bend stays put. The
                     // picture it crossfades from stands on the same slab.
                     mPrograms.aim(aim, aimFrame.getWidth(), aimFrame.getHeight(), mAim.local);
-                    mPrograms.rect(0f, 0f, width, height, rectRadius);
+                    float out = outlineOutPx(rectRadius);
+                    mPrograms.rect(0f - out, 0f - out, width + out, height + out, rectRadius);
                     if (!mPrograms.crossfading() && mPreviousFrameShader != null) {
                         // No program for the retiring frame: it fades out drawn plain.
                         mAim.shaderMatrix(mFrameMatrix);

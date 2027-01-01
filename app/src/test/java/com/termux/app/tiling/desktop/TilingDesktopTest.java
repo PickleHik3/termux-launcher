@@ -3446,6 +3446,31 @@ public class TilingDesktopTest {
         }
     }
 
+    /** [1] [2 3], 3 floated: the pane used last is no tile any more, and the screen still drags on to 1. */
+    @Test public void aSidewaysDragGoesOnFromTheWindowUnderAFloat() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.frontFocusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.split();
+        idle();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        assertTrue("a Float has the focus", desktop.floatsInFront());
+        assertEquals("the map shows the window under it", 1f, desktop.columnAt(1), 0f);
+
+        com.termux.app.touch.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(true, -1));
+        assertTrue("there is a window that way", screen.canStep(-1));
+        float commit = screen.commitPx();
+        screen.follow(2f * commit, commit);
+        screen.end(2f * commit, 0f, commit);
+        idle();
+
+        assertEquals(first, desktop.frontFocusedPaneId());
+    }
+
     /** [1] [2] [3], visited 1 then 3: 3 minimised lands where 3 closed does, on the window visited last. */
     @Test public void aWindowMinimisedLandsOnTheWindowVisitedLastAsAClosedOneDoes() {
         TilingDesktop desktop = start();
@@ -4282,6 +4307,25 @@ public class TilingDesktopTest {
             layTall(view, height + growth);
             assertEquals(bottom + growth, inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight());
         }
+    }
+
+    /** A long answer in the Dock left the panes a room wider than tall, and the lower one went beside the upper one. */
+    @Test public void theAssistantsChatInTheDockTurnsNoPanes() {
+        TilingDesktop desktop = twoRows();
+        int[] takes = {0};
+        desktop.setDockTakes(ahead -> takes[0]);
+        View view = desktop.view();
+        int height = view.getHeight(), width = frame(desktop, 1).getWidth();
+        assertTrue("one over the other", inRoot(frame(desktop, 2))[1] > inRoot(frame(desktop, 1))[1]);
+        takes[0] = height - view.getWidth() / 2;
+        layTall(view, height - takes[0]);
+        idle();
+        assertTrue("still", inRoot(frame(desktop, 2))[1] > inRoot(frame(desktop, 1))[1]);
+        assertEquals("as wide", width, frame(desktop, 1).getWidth());
+        takes[0] = 0;
+        layTall(view, height);
+        idle();
+        assertTrue("and after", inRoot(frame(desktop, 2))[1] > inRoot(frame(desktop, 1))[1]);
     }
 
     /** Android's keyboard shortened the room, and for a frame the lower window lay over the upper one. */

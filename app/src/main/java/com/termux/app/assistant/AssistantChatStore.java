@@ -339,6 +339,28 @@ public final class AssistantChatStore implements Conversation.Store, ProjectTrus
         return out;
     }
 
+    /** What the user asked last in the chat; "" for nothing. */
+    @NonNull
+    synchronized String lastAsked(long chatId) {
+        return newest("text", AssistantMessage.ROLE_USER, chatId);
+    }
+
+    /** The code of what the chat's newest answer broke off with; "" for one that did not. */
+    @NonNull
+    synchronized String lastError(long chatId) {
+        return newest("error_code", AssistantMessage.ROLE_ASSISTANT, chatId);
+    }
+
+    @NonNull
+    private String newest(@NonNull String column, @NonNull String role, long chatId) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return "";
+        try (Cursor c = database.rawQuery("SELECT " + column + " FROM messages WHERE chat_id = ? AND role = ? ORDER BY id DESC LIMIT 1",
+            new String[]{String.valueOf(chatId), role})) {
+            return c.moveToFirst() && !c.isNull(0) ? c.getString(0) : "";
+        }
+    }
+
     /** The answers that wait for a model or their turn, oldest first. */
     @NonNull
     public synchronized List<AssistantMessage> waiting() {

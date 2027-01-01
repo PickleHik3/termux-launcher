@@ -2163,6 +2163,7 @@
     <string name="tool_wall_terminal">Перейти в терминал</string>
     <string name="tool_wall_display">Перейти к дисплею</string>
     <string name="tool_wall_assistant">Перейти к ассистенту</string>
+    <string name="tool_assistant_call">Вызвать ассистента</string>
     <string name="tool_assistant_chats">Чаты с ассистентом</string>
     <string name="tool_assistant_new_chat">Новый чат с ассистентом</string>
     <string name="tool_assistant_share_terminal">Прикрепить к чату ассистента</string>
@@ -2348,6 +2349,7 @@
     <string name="tool_desc_wall_terminal">Показывает терминал.</string>
     <string name="tool_desc_wall_display">Показывает дисплей Linux.</string>
     <string name="tool_desc_wall_assistant">Показывает страницу ассистента, добавляя её, если её нет.</string>
+    <string name="tool_desc_assistant_call">Спросить ассистента о том, что на экране, не уходя отсюда.</string>
     <string name="tool_desc_assistant_chats">Показывает ваши чаты с ассистентом.</string>
     <string name="tool_desc_assistant_new_chat">Показывает страницу ассистента с пустым чатом.</string>
     <string name="tool_desc_assistant_share_terminal">Дайте ассистенту файл или терминал.</string>

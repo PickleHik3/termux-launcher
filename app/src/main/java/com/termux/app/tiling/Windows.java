@@ -752,9 +752,9 @@ public final class Windows {
         }
         State state = new State(windows, NONE, before.first, toArray(trail));
         if (shownFocus != null) {
-            // Focus that moved brings its pane into view; focus that stayed leaves pushes as they are.
-            state = shownFocus == previousFocus ? state.derive(state.windows, shownFocus, state.first)
-                : focus(state, shownFocus);
+            // Focus that moved brings its pane into view; focus that stayed leaves pushes as they are. Either is the
+            // one used last: a pane that traded places or joined tabs may stand behind another in the visits.
+            state = used(state, shownFocus, shownFocus != previousFocus);
         }
         return withFirst(state, metrics.shown());
     }
@@ -875,6 +875,12 @@ public final class Windows {
      */
     @NonNull
     public static State focus(@NonNull State state, long id) {
+        return used(state, id, true);
+    }
+
+    /** Focus on {@code id}, first in its window and in the trail; brought fully into view with {@code pins}. */
+    @NonNull
+    private static State used(@NonNull State state, long id, boolean pins) {
         int b = state.windowOf(id);
         if (b < 0) return state.derive(state.windows, NONE, state.first);
         Window window = state.windows.get(b);
@@ -882,7 +888,7 @@ public final class Windows {
         recent.add(id);
         for (long r : window.recent) if (r != id) recent.add(r);
         List<Window> windows = new ArrayList<>(state.windows);
-        windows.set(b, window.derive(pinToward(window.root, id), toArray(recent)));
+        windows.set(b, window.derive(pins ? pinToward(window.root, id) : window.root, toArray(recent)));
         // The window's visit comes first; each other window keeps its order, once.
         List<Long> trail = new ArrayList<>();
         trail.add(id);
@@ -1199,18 +1205,6 @@ public final class Windows {
         if (b > 0) return paneOf(state.windows.get(b - 1));
         if (b + 1 < state.windows.size()) return paneOf(state.windows.get(b + 1));
         return NONE;
-    }
-
-    /**
-     * The pane that takes focus when a Float over the windows goes: {@code last}, the pane focused
-     * before it, while its window shows, else the one that stands in front without the Float
-     * ({@link State#front}). {@link #NONE} with no window.
-     */
-    public static long landingUnderFloat(@NonNull State state, long last, @NonNull Metrics metrics) {
-        if (state.windows.isEmpty()) return NONE;
-        int at = state.windowOf(last);
-        if (at >= state.first && at < state.first + metrics.shown()) return last;
-        return state.front(metrics);
     }
 
     /** The pane focused last in {@code window}, else its first in fill order; {@link #NONE} for an empty one. */
