@@ -122,11 +122,13 @@ public class DesktopMixTest {
 
     @Test public void aPageMadeAnewShowsWhatTheOldOneShowed() throws Exception {
         List<String> red = new ArrayList<>();
+        int onWidget = 0, drops = 0;
         for (int seed = 0; seed < RUNS; seed++) {
             Run run = new Run(seed);
             for (int i = 0; i < STEPS; i++) {
                 run.step();
                 run.settle();
+                if (run.host.panes.focusedHomeFloat() == run.widget) onWidget++;
                 // As the app does once a shell has a folder.
                 run.desktop.refreshHeaders();
                 run.apps.differ("seed " + seed, red);
@@ -141,9 +143,11 @@ public class DesktopMixTest {
                 run.settle();
                 again.differs(run.shown(), "seed " + seed + ", made anew", run.done, red);
             }
+            drops += run.drops;
             run.end();
         }
         assertEquals(Collections.emptyList(), red);
+        assertTrue("the widget had the keys after " + onWidget + " steps, and " + drops + " drops landed", onWidget >= RUNS / 2 && drops >= RUNS / 2);
     }
 
     /**
@@ -169,7 +173,7 @@ public class DesktopMixTest {
                 float was = front == 0L ? 0f : run.desktop.columnAt(number);
                 long pane = stack.focusedPaneId();
                 View shown = front == 0L || stack.pane(pane) == null ? null : run.view().frameOf(pane);
-                boolean floats = shown != null && stack.pane(pane).isFloat();
+                boolean floats = shown != null && stack.pane(pane).isFloat(), full = shown != null && stack.pane(pane).isFullScreen();
                 int[] left = {0};
                 View.OnAttachStateChangeListener leaves = new View.OnAttachStateChangeListener() {
                     @Override public void onViewAttachedToWindow(View v) { }
@@ -185,9 +189,11 @@ public class DesktopMixTest {
                 run.settle();
                 if (shown != null) shown.removeOnAttachStateChangeListener(leaves);
                 if (front == 0L || now == 0) continue;
-                // The same Workspace, or the one that has its number now and the pane with it.
+                // The same Workspace, or the one that has its number now and the pane with it. A Float in full screen
+                // has another frame than over the windows.
                 if ((now == number || stack.numberOfUid(front) == now) && left[0] > 0 && stack.pane(pane) != null
-                    && stack.focusedPaneId() == pane && stack.pane(pane).isFloat() == floats)
+                    && stack.focusedPaneId() == pane && stack.pane(pane).isFloat() == floats
+                    && (!floats || stack.pane(pane).isFullScreen() == full))
                     red.add("\nseed " + seed + ": Workspace " + number + " is " + now + " and its window " + pane
                         + " left the screen after " + run.done);
                 if (now == number || stack.numberOfUid(front) != now) continue;
@@ -274,6 +280,8 @@ public class DesktopMixTest {
         boolean up;
         boolean turned;
         int search;
+        /** How many carried panes landed somewhere. */
+        int drops;
         final Apps apps = new Apps(this);
         boolean fold, bottom, off, single = true, alone;
         /** The Terminal widget on Home, which the stack does not know. */
@@ -330,8 +338,10 @@ public class DesktopMixTest {
         }
 
         void settle() {
-            leaveWidget();
-            for (int i = 0; i < 3; i++) Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700));
+            for (int i = 0; i < 3; i++) {
+                leaveWidget();
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700));
+            }
         }
 
         /** Drags the screen to the window at each side of the one in view, and adds a drag that ends elsewhere. */
@@ -404,7 +414,7 @@ public class DesktopMixTest {
             long id = ids.isEmpty() ? -1 : ids.get(random.nextInt(ids.size()));
             long other = ids.isEmpty() ? -1 : ids.get(random.nextInt(ids.size()));
             int count = desktop.stack().workspaceCount();
-            int pick = ids.size() < 2 ? 0 : random.nextInt(40);
+            int pick = ids.size() < 2 ? 0 : random.nextInt(42);
             if (ids.size() > 8 && pick <= 3) pick = 5;
             switch (pick) {
                 case 0: case 1: run(TilingInput.Command.NEW_PANE); break;
@@ -438,9 +448,9 @@ public class DesktopMixTest {
                 case 28: { int n = desktop.displayPlaceNumber(); did(n > 0 ? "display place goes" : "display place"); if (n > 0) desktop.removeDisplayPlace(); else desktop.addDisplayPlace(1 + random.nextInt(count)); break; }
                 case 29: did("navigation on and off"); desktop.toggleNavigation(); settle(); desktop.toggleNavigation(); break;
                 case 30: alone = !alone; did("linux alone " + alone); look(); break;
-                case 31: case 32: drop(id); break;
-                case 33: case 34: tapWidget(); break;
-                case 35: tapBesideFloats(); break;
+                case 31: case 32: case 33: drop(id); break;
+                case 34: case 35: case 36: tapWidget(); break;
+                case 37: tapBesideFloats(); break;
                 default: {
                     TilingInput.Command[] all = TilingInput.Command.values();
                     TilingInput.Command c = all[random.nextInt(all.length)];
@@ -475,15 +485,16 @@ public class DesktopMixTest {
             int width = view().getWidth(), height = view().getHeight();
             NavigationDrop.Drop drop = NavigationDrop.at(tiles, id, random.nextFloat() * width, random.nextFloat() * height, 56f,
                 new float[] {0f, 0f, width, height});
+            if (drop.type != NavigationDrop.Type.NONE) drops++;
             boolean header = random.nextBoolean(), whole = random.nextBoolean();
             did("drop " + id + (header ? whole ? " by its header" : " by its tab" : "") + ", " + drop.type + " " + drop.targetId + " " + drop.side);
             if (header) desktop.onHeaderDrop(id, whole, front.workspaceNumber(), drop, -1);
             else desktop.onNavigationDrop(id, front.workspaceNumber(), drop);
         }
 
-        /** The Terminal widget on Home tapped: beside every Float, as their layer hears it, then on the widget. */
+        /** Home gone to and its Terminal widget tapped: beside every Float, as their layer hears it, then on the widget. */
         private void tapWidget() {
-            if (!desktop.stack().current().isHome()) return;
+            if (!desktop.stack().current().isHome()) { did("go home"); desktop.goTo(Place.home(0)); settle(); }
             tapBesideFloats();
             did("tap the widget");
             host.panes.focusHomeFloat(widget, TerminalFocus.Cause.TAP);
