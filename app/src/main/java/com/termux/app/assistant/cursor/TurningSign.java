@@ -54,8 +54,8 @@ abstract class TurningSign implements DockAssistantSign {
      */
     abstract void paint(@NonNull Canvas canvas, @NonNull State state, float turned, long worked, float works, int lit);
 
-    /** In how many ms it looks another way, {@code in} ms into a step of its work whose turn is over; the next step is {@code next} away. */
-    long waitAfterTurn(long in, long next) {
+    /** In how many ms it looks another way, {@code worked} ms into its work, where the step's turn is over; the next step is {@code next} away. */
+    long waitAfterTurn(long worked, long next) {
         return next;
     }
 
@@ -116,10 +116,10 @@ abstract class TurningSign implements DockAssistantSign {
         if (still) return STILL;
         if (changesAt(time)) return 0L;
         if (state != State.WORKS) return STILL;
-        long in = workedAt(time) % stepMs;
+        long worked = workedAt(time), in = worked % stepMs;
         float turn = in / (float) turnMs;
         if (turn < SETS_OUT) return (long) Math.ceil((SETS_OUT - turn) * turnMs);
-        return turn < ARRIVES ? TURNS_EVERY_MS : waitAfterTurn(in, (long) Math.ceil(stepMs - in + SETS_OUT * turnMs));
+        return turn < ARRIVES ? TURNS_EVERY_MS : waitAfterTurn(worked, (long) Math.ceil(stepMs - in + SETS_OUT * turnMs));
     }
 
     @Override

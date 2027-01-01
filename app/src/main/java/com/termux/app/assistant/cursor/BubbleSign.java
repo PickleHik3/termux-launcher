@@ -155,14 +155,21 @@ public final class BubbleSign extends TurningSign {
     }
 
     @Override
-    long waitAfterTurn(long in, long next) {
-        return in < FADES_TO ? TURNS_EVERY_MS : next;
+    long waitAfterTurn(long worked, long next) {
+        // The dot stands in the large star's place, and does not fade.
+        boolean fades = dot == 0 || fading(worked) != 0;
+        return fades && worked % STEP_MS < FADES_TO ? TURNS_EVERY_MS : next;
     }
 
-    /** How much of star {@code i} shows, {@code worked} ms into its work: each has every third rest of the cursor. */
+    /** Whose rest it is: each star has every third one of the cursor's. */
+    private static int fading(long worked) {
+        return (int) (worked / STEP_MS % STARS.length);
+    }
+
+    /** How much of star {@code i} shows, {@code worked} ms into its work. */
     @VisibleForTesting
     static float starAt(int i, long worked) {
-        if (worked < 0L || worked / STEP_MS % STARS.length != i) return 1f;
+        if (worked < 0L || fading(worked) != i) return 1f;
         float t = (worked % STEP_MS - TURN_MS) / (float) FADE_MS;
         if (t <= 0f || t >= 1f) return 1f;
         float gone = t < .5f ? 2f * t : 2f - 2f * t;

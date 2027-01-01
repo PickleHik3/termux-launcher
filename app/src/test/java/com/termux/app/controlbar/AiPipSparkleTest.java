@@ -67,8 +67,6 @@ public class AiPipSparkleTest {
     @Test
     public void theSparkleStaysInsideTheThumbInACompressedCell() {
         BarDrawKit kit = new BarDrawKit(DENSITY);
-        ToolDrawer tools = new ToolDrawer(kit, new EnumMap<>(ControlBarTool.class), new ArrayList<>(),
-            new ArrayList<>(), new ArrayList<>());
         PagePill pill = new PagePill(kit);
         float height = PageSegments.heightPx(36f * DENSITY, DENSITY);
         for (float cellDp = 8f; cellDp <= 40f; cellDp += 1f) {

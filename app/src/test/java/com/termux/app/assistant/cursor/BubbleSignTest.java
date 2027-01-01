@@ -110,6 +110,15 @@ public class BubbleSignTest {
         assertTrue("one that asks says it itself", alone.sameAs(drawn(asks, 0L)));
     }
 
+    @Test
+    public void underTheDotNothingIsDrawnForTheLargeStar() {
+        sign.show(State.WORKS, WHITE, 0L, false);
+        sign.showWaits(AMBER);
+        long large = BubbleSign.TURN_MS + BubbleSign.FADE_MS / 2;
+        assertTrue(sign.waitAt(large) > BubbleSign.TURNS_EVERY_MS);
+        assertEquals("the small ones go on", BubbleSign.TURNS_EVERY_MS, sign.waitAt(STEP + large));
+    }
+
     /** The icons are drawn from a list of points, the sign from its parts: they are to be one picture. */
     @Test
     public void theIconsAreTheSignStandingStill() {

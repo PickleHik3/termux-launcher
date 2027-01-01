@@ -40,7 +40,9 @@ import java.util.List;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class OpenWindowsRenderTest {
     private static final float D = 3f;
-    private static final int WIDE = 250, HIGH = 52;
+    private static final int WIDE = 250, HIGH = 96;
+    /** From this one on the item is two lines tall. */
+    private static final int TALL = 6;
 
     private static ControlBarFront workspace(int count) {
         List<ControlBarFront.Pane> panes = new ArrayList<>();
@@ -53,7 +55,8 @@ public class OpenWindowsRenderTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         DockAssistant[] states = {DockAssistant.REST, new DockAssistant(State.WORKS, false), new DockAssistant(State.ASKS, false),
             new DockAssistant(State.REST, true), new DockAssistant(State.DONE, false), new DockAssistant(State.DONE, true), new DockAssistant(State.FAILED, false)};
-        ControlBarFront[] fronts = {workspace(1), workspace(2), workspace(5), ControlBarFront.home(2, 0, true, false), ControlBarFront.home(2, 0, true, true)};
+        ControlBarFront[] fronts = {workspace(1), workspace(2), workspace(5), workspace(12), ControlBarFront.home(2, 0, true, false),
+            ControlBarFront.home(2, 0, true, true), workspace(1), workspace(3)};
         Bitmap sheet = Bitmap.createBitmap(Math.round(WIDE * D * fronts.length), Math.round(HIGH * D * states.length), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(sheet);
         canvas.drawColor(ground);
@@ -67,7 +70,7 @@ public class OpenWindowsRenderTest {
                 });
                 view.setInks(ink, accent);
                 view.setButtonRows(DockButtonRows.of(DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true,
-                    Collections.singletonList(DockItem.block(DockBlock.MARKS, 0, DockLayout.UNITS))))), ControlBarPlacement.Place.of(fronts[f].home)));
+                    Collections.singletonList(DockItem.block(DockBlock.MARKS, 0, DockLayout.UNITS).withHeight(f < TALL ? 1 : 2))))), ControlBarPlacement.Place.of(fronts[f].home)));
                 view.setRows(ControlBarRows.of(fronts[f]));
                 view.setAssistant(states[s]);
                 view.measure(View.MeasureSpec.makeMeasureSpec(Math.round(WIDE * D), View.MeasureSpec.EXACTLY),

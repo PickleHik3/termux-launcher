@@ -29,8 +29,10 @@ final class AssistantMark {
         boolean another = next.sign() != value.sign() || next.marksWaiting() != value.marksWaiting()
             || (next.ask != null && next.ask.loses) != (value.ask != null && value.ask.loses);
         value = next;
-        if (another) sign.read();
-        return another && sign.stands();
+        // Held still, it asks for nothing: that it may move again is heard with the job's next step.
+        boolean held = sign.isStill();
+        sign.read();
+        return sign.stands() && (another || held && !sign.isStill());
     }
 
     boolean setVisible(boolean visible) {

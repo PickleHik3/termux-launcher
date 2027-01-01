@@ -53,6 +53,9 @@ public class ControlBarGridBlocksTest {
     private static final float CELL = (WIDTH - 2 * ControlBarView.SIDE_PAD_DP) / 10;
 
     private final List<String> heard = new ArrayList<>();
+    /** What the Assistant's sign was last told to show, and how often one was drawn. */
+    private DockAssistant.State shown;
+    private int signs;
     private Activity activity;
     private ControlBarView view;
 
@@ -61,6 +64,13 @@ public class ControlBarGridBlocksTest {
         view = new ControlBarView(activity, new ControlBarView.Listener() {
             @Override public void onMark(int index) { heard.add("mark " + index); }
             @Override public void onAssistantMark() { heard.add("assistant"); }
+            @Override public DockAssistantSign assistantSign() {
+                return new DockAssistantSign() {
+                    @Override public void show(@NonNull DockAssistant.State state, int lit, long time, boolean still) { shown = state; }
+                    @Override public long waitAt(long time) { return STILL; }
+                    @Override public void draw(@NonNull android.graphics.Canvas canvas, float cx, float cy, float size, long time) { signs++; }
+                };
+            }
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) { heard.add("held app " + index); }
@@ -680,6 +690,32 @@ public class ControlBarGridBlocksTest {
                 assertFalse(where, along(y).contains(ControlBarView.ASSISTANT_NODE));
                 org.junit.Assert.assertNull(where, view.labelOf(ControlBarView.ASSISTANT_NODE));
             }
+        }
+    }
+
+    /** With no widget of the Assistant's in the Dock, Open windows alone says how its job goes: in a Workspace and on Home. */
+    @Test public void theAssistantsIconSaysHowItsJobGoes() {
+        List<DockRow> rows = Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 7)));
+        for (boolean home : new boolean[] {false, true}) {
+            show(rows, DockLayoutDefaults.terminal(), home ? ControlBarFront.home(2, 0, true, false) : windows(2, 0, true));
+            for (DockAssistant.State state : new DockAssistant.State[] {DockAssistant.State.WORKS, DockAssistant.State.DONE, DockAssistant.State.REST}) {
+                view.setAssistant(new DockAssistant(state, false));
+                signs = 0;
+                view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(WIDTH, 120, android.graphics.Bitmap.Config.ARGB_8888)));
+                assertEquals(state, shown);
+                assertEquals(1, signs);
+                assertEquals(new DockAssistant(state, false).spokenOn(activity, "Assistant page"),
+                    view.labelOf(home ? 0 : ControlBarView.ASSISTANT_NODE).toString());
+            }
+        }
+    }
+
+    /** Two lines tall the windows are cards, and the icon keeps to its own size before them. */
+    @Test public void beforeCardsTheAssistantsIconKeepsItsSmallPlace() {
+        for (int count : new int[] {0, 1, 3}) {
+            show(Collections.singletonList(row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 10).withHeight(2))), DockLayoutDefaults.terminal(), windows(count, 0, true));
+            float[] icon = spanOf(ControlBarView.ASSISTANT_NODE, 50f);
+            assertTrue(count + " windows: " + icon[0] + " to " + icon[1], icon[1] - icon[0] <= PageSegments.HEIGHT_DP + StatusRun.GAP_DP);
         }
     }
 

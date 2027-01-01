@@ -3961,7 +3961,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     } else {
                         // Spread, the Assistant's icon takes a share as each window does: all stand equally far apart.
                         float all = room + lead - more, least = WindowPips.leastCellPx(band, mKit.density);
-                        if (lead > 0f && shown > 0 && WindowPips.packedPx(shown + 1, least, markGap) <= all) {
+                        // Before cards it stays as it stands before a tab: in a card's room it would be lost.
+                        if (lead > 0f && shown > 0 && WindowPips.form(cell, band, mKit.density) == WindowPips.Form.PIP
+                            && WindowPips.packedPx(shown + 1, least, markGap) <= all) {
                             cell = WindowPips.spreadCellPx(shown + 1, all, markGap, least, band, mKit.density);
                             mAssistantMark.set(from, top, from + cell, bottom);
                             mStripStart = from + cell + markGap;
