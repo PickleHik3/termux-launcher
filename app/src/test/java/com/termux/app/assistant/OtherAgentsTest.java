@@ -17,6 +17,7 @@ import com.termux.app.assistant.agent.AgentPrompt;
 import com.termux.app.assistant.agent.ApprovalMode;
 import com.termux.app.assistant.agent.ToolRegistry;
 import com.termux.app.assistant.agent.tools.BashTool;
+import com.termux.app.assistant.agent.tools.EarlierFiles;
 import com.termux.app.assistant.agent.tools.WriteTool;
 import com.termux.app.assistant.link.AgentLink;
 import com.termux.app.assistant.link.CodingAgent;
@@ -389,6 +390,46 @@ public class OtherAgentsTest {
         assertEquals("in one conversation", 1, puppet.starts.size());
 
         assertEquals("a folder that is gone", -1L, engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), home + "/gone"));
+    }
+
+    @Test
+    public void whatAnAgentWroteOverCanBePutBack() throws Exception {
+        File root = new File(home, "earlier"), project = new File(home, "app"), file = new File(project, "a.txt");
+        engine.setEarlier(new EarlierFiles(root));
+        assertTrue(project.mkdirs());
+        long own = engine.beginWith(new AgentPick(CodingAgent.CLAUDE, null, null), project.getPath());
+        for (ApprovalMode each : new ApprovalMode[] {ApprovalMode.AUTO, ApprovalMode.FULL}) {
+            mode = each;
+            asked.clear();
+            Files.write(file.toPath(), "one".getBytes());
+            assertNotNull(each + ": the step has what was there", writes(own, "write " + file + " two").earlier);
+            assertEquals("the user was asked", each == ApprovalMode.AUTO ? 1 : 0, asked.size());
+            assertEquals("two", text(file));
+            assertEquals(EarlierFiles.Outcome.BACK, swap(own));
+            assertEquals("one", text(file));
+            assertEquals(EarlierFiles.Outcome.BACK, swap(own));
+            assertEquals("two", text(file));
+        }
+        int kept = new File(root, String.valueOf(own)).list().length;
+        assertNull("it was written before the launcher heard of it", writes(own, "slip " + file + " three").earlier);
+        mode = ApprovalMode.ASK;
+        word = AssistantApprovals.Answer.REFUSE;
+        assertNull("the user said no", writes(own, "write " + file + " four").earlier);
+        assertEquals("three", text(file));
+        assertEquals("nothing is kept for these", kept, new File(root, String.valueOf(own)).list().length);
+    }
+
+    private AssistantJob.Step writes(long own, String task) throws InterruptedException {
+        long before = last(own) == null ? 0L : last(own).id;
+        assertTrue(engine.send(own, task));
+        until("the answer", () -> !engine.isGenerating(own) && last(own) != null && last(own).id > before && !AssistantMessage.STATE_WAITING.equals(last(own).state));
+        return last(own).job().steps.get(0);
+    }
+
+    private EarlierFiles.Outcome swap(long own) throws InterruptedException {
+        BlockingQueue<EarlierFiles.Outcome> told = new LinkedBlockingQueue<>();
+        engine.swapEarlier(own, last(own).id, 0, (outcome, of) -> told.add(outcome));
+        return told.poll(20, java.util.concurrent.TimeUnit.SECONDS);
     }
 
     /** The agent here only asks for it. */

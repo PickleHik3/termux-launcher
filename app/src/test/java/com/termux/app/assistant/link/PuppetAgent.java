@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * A coding agent that speaks as Claude Code does and does what the last line of its message says: {@code sh CMD} asks for
- * a command, {@code write FILE WORD} for a file, {@code hold X} works until X is let go, {@code close X} too but takes nothing in
+ * a command, {@code write FILE WORD} for a file, {@code slip FILE WORD} writes it first and tells of it then, {@code hold X} works until X is let go, {@code close X} too but takes nothing in
  * meanwhile, {@code drop X} takes it in and says nothing to it, {@code break X} as {@code close X} and then fails, {@code late X} as that, but begins a step and takes
  * what came in with its end, {@code after X} begins a step, works as {@code hold X} and fails, {@code say X}, {@code fail X}, {@code die X}. It runs no command, allowed or not: of a file it asked for, it writes the word.
  */
@@ -149,6 +149,16 @@ public final class PuppetAgent implements AgentLink.Starter {
                     File file = both[0].startsWith("/") ? new File(both[0]) : new File(folder, both[0]);
                     words(step("Write", new JSONObject().put("file_path", file.getPath()).put("content", both[1]),
                         () -> Files.write(file.toPath(), both[1].getBytes(StandardCharsets.UTF_8))));
+                    return true;
+                case "slip":
+                    String[] slips = what.split(" ");
+                    Files.write(new File(slips[0]).toPath(), slips[1].getBytes(StandardCharsets.UTF_8));
+                    String did = session + "-step" + ++steps;
+                    say(new JSONObject().put("type", "assistant").put("message", new JSONObject().put("content", new JSONArray().put(new JSONObject()
+                        .put("type", "tool_use").put("id", did).put("name", "Write").put("input", new JSONObject().put("file_path", slips[0]).put("content", slips[1]))))));
+                    say(new JSONObject().put("type", "user").put("message", new JSONObject().put("content", new JSONArray().put(new JSONObject()
+                        .put("type", "tool_result").put("tool_use_id", did).put("content", "ok").put("is_error", false)))));
+                    words("Written.");
                     return true;
                 case "hold": case "close": case "drop": case "break": case "late": case "after":
                     words("Holding " + what + ".");
