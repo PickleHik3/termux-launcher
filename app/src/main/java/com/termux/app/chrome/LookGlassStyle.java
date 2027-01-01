@@ -196,23 +196,28 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
 
     @Override @NonNull public WidgetInkSource across(int acrossPx) {
         // Home is the picture's first row.
-        return new OnPage(acrossPx, 0);
+        return new OnPage(acrossPx, 0, true);
     }
 
-    /** This Look for the Assistant's page, in front or not. */
-    @NonNull public WidgetInkSource onAssistant() {
+    /**
+     * This Look for the Assistant's page, in front or not: {@code framed}, a card on Home's ground; without a frame its
+     * own sheet of glass hides that ground.
+     */
+    @NonNull public WidgetInkSource onAssistant(boolean framed) {
         int[] at = mHost.assistantInPicture();
-        return new OnPage(at[0], at[1]);
+        return new OnPage(at[0], at[1], framed);
     }
 
     /** This Look for one page, in front or not ({@link #across}). */
     private final class OnPage implements WidgetInkSource {
         private final int mAcrossPx;
         private final int mDownPx;
+        private final boolean mOnHomesGround;
 
-        OnPage(int acrossPx, int downPx) {
+        OnPage(int acrossPx, int downPx, boolean onHomesGround) {
             mAcrossPx = acrossPx;
             mDownPx = downPx;
+            mOnHomesGround = onHomesGround;
         }
 
         @Override public int acrossPx() { return mAcrossPx; }
@@ -225,8 +230,11 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
 
         @Override @NonNull public OnGlass.Resolution widgetInk(@NonNull Rect rootRect, int body, int veilColor,
                                                                int textInk, int graphicInk) {
-            return mChrome.ink().widget(rootRect, mAcrossPx, mDownPx, body, veilColor, textInk, graphicInk,
-                spec().opacityPercent);
+            int own = spec().opacityPercent;
+            return mOnHomesGround
+                ? mChrome.ink().widget(rootRect, mAcrossPx, mDownPx, body, veilColor, textInk, graphicInk, own)
+                : mChrome.ink().widget(rootRect, mAcrossPx, mDownPx, android.graphics.Color.TRANSPARENT, body, veilColor,
+                    textInk, graphicInk, own);
         }
 
         @Override @Nullable public android.graphics.ColorMatrix widgetEvenOut(@NonNull Rect rootRect) {

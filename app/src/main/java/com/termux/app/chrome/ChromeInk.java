@@ -729,10 +729,11 @@ public final class ChromeInk {
             ownOpacityPercent);
     }
 
+    /** The same for a page that lies on {@code dim} at rest. */
     @NonNull
-    private OnGlass.Resolution widget(@NonNull Rect rootRect, int acrossPx, int downPx, @ColorInt int dim,
-                                      @ColorInt int body, @ColorInt int veilColor, @ColorInt int textInk,
-                                      @ColorInt int graphicInk, int ownOpacityPercent) {
+    OnGlass.Resolution widget(@NonNull Rect rootRect, int acrossPx, int downPx, @ColorInt int dim,
+                              @ColorInt int body, @ColorInt int veilColor, @ColorInt int textInk,
+                              @ColorInt int graphicInk, int ownOpacityPercent) {
         readMode();
         double textTarget = mLevel.target(OnGlass.TARGET_BODY_TEXT);
         double graphicTarget = mLevel.target(OnGlass.TARGET_LARGE_TEXT);
@@ -1107,7 +1108,9 @@ public final class ChromeInk {
         if (!answer.sampled) {
             int read = mCache.sampleUncached(rootRect);
             answer.sampled = Color.alpha(read) != 0;
-            int wallpaper = answer.sampled ? read : mCache.fallbackWallpaper();
+            // Nothing is read during a slide: the whole picture's mean, once known, is nearer than its description.
+            if (!answer.sampled) read = mCache.wholeMean();
+            int wallpaper = Color.alpha(read) != 0 ? read : mCache.fallbackWallpaper();
             if (wallpaper != answer.wallpaper) answer.answered = false;
             answer.wallpaper = wallpaper;
         }

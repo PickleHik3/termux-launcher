@@ -19418,6 +19418,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             syncLegibilityCrossing();
             // A slide hears of the arriving page's ground while nothing may be measured.
             inkHomeWhereItStands();
+            if (page == com.termux.app.page.PageKind.ASSISTANT && mPaneWallController != null
+                && mPaneWallController.assistantView() instanceof com.termux.app.assistant.AssistantPageView)
+                ((com.termux.app.assistant.AssistantPageView) mPaneWallController.assistantView()).rests();
             // What waits for the landed frame (the even-out's settle) runs just after it.
             postLandingSettle();
             // A store that moved under the slide (its readers read the held arrangements till

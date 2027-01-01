@@ -140,6 +140,92 @@ public class AssistantPaneLiveGlassTest {
         }
     }
 
+    /**
+     * The page's veil is its own ground ({@link PageHost#ground}), and while it slides in nothing may be read: dressed
+     * at rest, dressed again on its own veil, and first dressed in a slide, it comes out as dark.
+     */
+    @Test
+    @Config(qualifiers = "night")
+    public void thePageIsAsDarkHoweverItWasReached() {
+        for (boolean adaptive : new boolean[] {false, true}) {
+            Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+            activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
+            FakeChromeSurfaces surfaces = new FakeChromeSurfaces(activity);
+            surfaces.adaptive = adaptive;
+            surfaces.homeGround = 0;
+            surfaces.frontGround = 0;
+            PageHost host = new PageHost() {
+                @Override public void fieldFocusChanged(boolean focused) { }
+                @Override public void ground(int colour) { surfaces.frontGround = colour; }
+            };
+            ChromeRenderer chrome = new ChromeRenderer(surfaces, null);
+            chrome.ink().setWholePictureForTest(new Rect(0, 0, 1080, 2400));
+            chrome.ink().backdrops().setSampler(rect -> 0xFFF3EEE6);
+            boolean[] sliding = {false};
+            chrome.ink().setMeasureFreeze(() -> sliding[0]);
+            // The terminals' colours are made on the whole picture from the start.
+            assertEquals(0xFFF3EEE6, chrome.ink().wholeWallpaper());
+
+            AssistantPageView rested = laidOut(activity, host);
+            rested.applyStyle(style(look(activity, chrome)));
+            int atRest = surfaces.frontGround;
+            assertTrue("bright behind a dark page: more than its least", android.graphics.Color.alpha(atRest) > 128);
+            rested.applyStyle(style(look(activity, chrome)));
+            assertEquals("again, on its own veil", atRest, (int) surfaces.frontGround);
+            surfaces.homeGround = 0x80000000;
+            rested.applyStyle(style(look(activity, chrome)));
+            assertEquals("Home's Wallpaper tint is not under it", atRest, (int) surfaces.frontGround);
+            surfaces.homeGround = 0;
+
+            surfaces.frontGround = 0;
+            sliding[0] = true;
+            AssistantPageView slid = laidOut(activity, host);
+            slid.layout(0, 0, 1080, 1300);
+            slid.applyStyle(style(look(activity, chrome)));
+            assertEquals("in the slide already, adaptive " + adaptive, atRest, (int) surfaces.frontGround);
+            sliding[0] = false;
+            slid.rests();
+            assertEquals("and at rest", atRest, (int) surfaces.frontGround);
+        }
+    }
+
+    /** With Adaptive legibility on, the page's own part of the picture is read once the slide is over. */
+    @Test
+    @Config(qualifiers = "night")
+    public void aPageThatSlidInReadsItsOwnPartAtRest() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
+        FakeChromeSurfaces surfaces = new FakeChromeSurfaces(activity);
+        surfaces.homeGround = 0;
+        int[] ground = {0};
+        PageHost host = new PageHost() {
+            @Override public void fieldFocusChanged(boolean focused) { }
+            @Override public void ground(int colour) { ground[0] = colour; }
+        };
+        ChromeRenderer chrome = new ChromeRenderer(surfaces, null);
+        Rect whole = new Rect(0, 0, 1080, 2400);
+        chrome.ink().setWholePictureForTest(whole);
+        chrome.ink().backdrops().setSampler(rect -> rect.equals(whole) ? 0xFF101010 : 0xFFF3EEE6);
+        boolean[] sliding = {true};
+        chrome.ink().setMeasureFreeze(() -> sliding[0]);
+        AssistantPageView page = laidOut(activity, host);
+        page.applyStyle(style(look(activity, chrome)));
+        int inTheSlide = android.graphics.Color.alpha(ground[0]);
+        sliding[0] = false;
+        page.rests();
+        assertTrue(inTheSlide + " then " + android.graphics.Color.alpha(ground[0]), android.graphics.Color.alpha(ground[0]) > inTheSlide);
+    }
+
+    @NonNull private static AssistantPageView laidOut(@NonNull Activity activity, @NonNull PageHost host) {
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root, new ViewGroup.LayoutParams(1080, 1800));
+        AssistantPageView view = new AssistantPageView(activity, host);
+        root.addView(view, new FrameLayout.LayoutParams(1080, 1800));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertTrue(view.getWidth() > 0);
+        return view;
+    }
+
     @NonNull private static LookGlassStyle look(@NonNull Activity activity) {
         return look(activity, new ChromeRenderer(new FakeChromeSurfaces(activity), null));
     }
