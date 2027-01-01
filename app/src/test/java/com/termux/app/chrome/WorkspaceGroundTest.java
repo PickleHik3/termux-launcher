@@ -197,7 +197,7 @@ public class WorkspaceGroundTest {
         screen.add(layer, 0, 0, 80, 200);
         View stack = new View(screen.strip.getContext());
         layer.addView(stack, new android.widget.FrameLayout.LayoutParams(60, 200));
-        Attached.settle();
+        screen.settle();
         screen.strip.setStack(stack);
         screen.strip.setStackBare(true);
         for (float at : new float[] {0.4f, 0.5f, 0.75f, 1f}) {
@@ -612,7 +612,7 @@ public class WorkspaceGroundTest {
         android.widget.FrameLayout.LayoutParams in = new android.widget.FrameLayout.LayoutParams(80, 50);
         in.topMargin = 10;
         stack.addView(keyboard, in);
-        Attached.settle();
+        screen.settle();
         screen.strip.setChromeCard(keyboard, 0f, true);
         stack.setClipBounds(new Rect(0, -100, 80, 40));
         screen.strip.setStackPosition(1f, PlaceSide.BELOW);
@@ -922,7 +922,8 @@ public class WorkspaceGroundTest {
         ground.attach();
         picture.setGround(ground);
 
-        assertEquals(0, drawnBy(picture));
+        assertEquals("the Dock at " + dock.getLeft() + "," + dock.getTop() + " of a window " + dock.getRootView().getWidth()
+            + " wide", 0, drawnBy(picture));
         screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.6f, 1f, 0xFF013A4C);
         assertEquals("while the colour comes", 0xFFFF0000, drawnBy(picture));
         screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, 0xFF013A4C);
@@ -1048,8 +1049,18 @@ public class WorkspaceGroundTest {
             return new float[] {at[0], at[1]};
         }
 
-        private static void settle() {
+        /**
+         * Runs what waits, the layout with it. On CI a test's window has come out at 0 x 0 with no layout owed, for a
+         * reason not known; then, or with one still owed, it is laid out by hand, at the display's size as ever.
+         */
+        private void settle() {
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            View window = root.getRootView();
+            if (!root.isLayoutRequested() && window.getWidth() > 0) return;
+            android.util.DisplayMetrics screen = root.getResources().getDisplayMetrics();
+            window.measure(View.MeasureSpec.makeMeasureSpec(screen.widthPixels, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(screen.heightPixels, View.MeasureSpec.EXACTLY));
+            window.layout(0, 0, screen.widthPixels, screen.heightPixels);
         }
     }
 
