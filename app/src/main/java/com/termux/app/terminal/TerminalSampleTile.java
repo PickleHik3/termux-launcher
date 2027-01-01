@@ -8,6 +8,7 @@ import android.graphics.RectF;
 import android.graphics.RenderEffect;
 import android.graphics.Typeface;
 import android.os.Build;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -48,6 +49,7 @@ public final class TerminalSampleTile extends FrameLayout {
     /** Between two jumps of a playing trail, and from the last one to the frame it rests on. */
     static final long JUMP_MS = 850L;
     static final long REST_MS = 90L;
+    private static final long REST_STEP_MS = 10L;
 
     /** The sample: {@code {text, colour index, bold}} runs, a line each. Code, not words to translate. */
     private static final Object[][][] LINES = {
@@ -80,6 +82,8 @@ public final class TerminalSampleTile extends FrameLayout {
     @Nullable private PaneMotionOverlayView mTrail;
     private int mJump;
     private long mJumpedAt;
+    /** The place the playing began at: with reduced motion the last but one. */
+    private int mFirst;
     private final Runnable mNextJump = this::jump;
     private final Runnable mRest = this::rest;
 
@@ -269,7 +273,7 @@ public final class TerminalSampleTile extends FrameLayout {
         stop();
         mTrail.setCursorTrailEnabled(true);
         mTrail.setAlpha(still ? 0f : 1f);
-        mJump = still ? JUMPS.length - 2 : 0;
+        mFirst = mJump = still ? JUMPS.length - 2 : 0;
         place(JUMPS[mJump]);
         mTrail.clearMotion();
         mTrail.requestCursorTrailFrame();
@@ -298,14 +302,26 @@ public final class TerminalSampleTile extends FrameLayout {
 
     private void rest() {
         if (mTrail == null) return;
-        mTrail.holdCursorTrailFrame();
+        // The whole play once more, in even steps: its frames differ from one time to the next. Every jump of
+        // it, because a spark's pattern goes by how many jumps came before.
+        mTrail.clearMotion();
+        place(JUMPS[mFirst]);
+        // With reduced motion the cursor did not stand long enough for the trail to gain strength by it.
+        long stood = mFirst == 0 ? JUMP_MS : 0L;
+        for (int i = mFirst + 1; i < JUMPS.length; i++) {
+            long at = mJumpedAt + stood;
+            mTrail.holdCursorTrailFrame(at);
+            place(JUMPS[i]);
+            mJumpedAt = at;
+            for (long ms = 0; ms <= REST_MS; ms += REST_STEP_MS) mTrail.holdCursorTrailFrame(at + ms);
+        }
         mTrail.setAlpha(1f);
     }
 
     private void place(@NonNull int[] at) {
         mSample.cursorLine = at[0];
         mSample.cursorColumn = at[1];
-        mJumpedAt = TerminalEmulator.monotonicMillis();
+        mJumpedAt = SystemClock.uptimeMillis();
         mSample.invalidate();
     }
 

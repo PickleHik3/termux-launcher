@@ -49,7 +49,7 @@ public final class CursorTrailParticles {
     /** When each move was made, on the caller's millisecond clock. */
     private final long[] mAt = new long[MAX_MOVES];
     private int mCount;
-    /** Moves recorded so far; mixed into each seed so two identical moves still differ. */
+    /** Moves recorded since the last reset; mixed into each seed so two identical moves still differ. */
     private long mSequence;
 
     private final float[] mR = new float[4];
@@ -57,6 +57,7 @@ public final class CursorTrailParticles {
 
     public void reset() {
         mCount = 0;
+        mSequence = 0;
     }
 
     public int moveCount() {
